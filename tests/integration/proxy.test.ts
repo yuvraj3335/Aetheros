@@ -1,0 +1,196 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import http from 'node:http';
+import pino from 'pino';
+import { PlugCoreServer } from '../../src/core/server.js';
+import { createTestBackend, TestBackend } from '../fixtures/test-backend.js';
+
+function httpRequest(
+  url: string,
+  method = 'GET',
+  body?: string,
+  headers?: Record<string, string>,
+): Promise<{ statusCode: number; headers: http.IncomingHttpHeaders; body: string }> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const reqHeaders: Record<string, string> = { ...headers };
+    if (body) {
+      reqHeaders['content-type'] = 'application/json';
+      reqHeaders['content-length'] = Buffer.byteLength(body).toString();
+    }
+    const req = http.request({
+      hostname: parsed.hostname,
+      port: parsed.port,
+      path: parsed.pathname + parsed.search,
+      method,
+      headers: reqHeaders,
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => resolve({
+        statusCode: res.statusCode!,
+        headers: res.headers,
+        body: Buffer.concat(chunks).toString(),
+      }));
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+describe('Proxy integration tests', () => {
+  let backend: TestBackend;
+  let server: PlugCoreServer;
+  let serverUrl: string;
+  const logger = pino({ level: 'silent' });
+
+  beforeAll(async () => {
+    backend = await createTestBackend();
+    server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+    });
+    await server.start();
+    serverUrl = `http://127.0.0.1:${server.address!.port}`;
+  });
+
+  afterAll(async () => {
+    await server.stop();
+    await backend.close();
+  });
+
+  describe('HTTP method forwarding', () => {
+    it('should forward GET requests', async () => {
+      const res = await httpRequest(`${serverUrl}/echo`, 'GET');
+      const body = JSON.parse(res.body);
+      expect(body.method).toBe('GET');
+    });
+
+    it('should forward POST requests', async () => {
+      const res = await httpRequest(`${serverUrl}/echo`, 'POST', '{"action":"create"}');
+      const body = JSON.parse(res.body);
+      expect(body.method).toBe('POST');
+      expect(body.body).toBe('{"action":"create"}');
+    });
+
+    it('should forward PUT requests', async () => {
+      const res = await httpRequest(`${serverUrl}/echo`, 'PUT', '{"action":"update"}');
+      const body = JSON.parse(res.body);
+      expect(body.method).toBe('PUT');
+      expect(body.body).toBe('{"action":"update"}');
+    });
+
+    it('should forward DELETE requests', async () => {
+      const res = await httpRequest(`${serverUrl}/echo`, 'DELETE');
+      const body = JSON.parse(res.body);
+      expect(body.method).toBe('DELETE');
+    });
+
+    it('should forward PATCH requests', async () => {
+      const res = await httpRequest(`${serverUrl}/echo`, 'PATCH', '{"field":"value"}');
+      const body = JSON.parse(res.body);
+      expect(body.method).toBe('PATCH');
+    });
+  });
+
+  describe('request header forwarding', () => {
+    it('should forward custom headers to the backend', async () => {
+      const res = await httpRequest(`${serverUrl}/echo`, 'GET', undefined, {
+        'x-custom-header': 'hello',
+        'x-another': 'world',
+      });
+      const body = JSON.parse(res.body);
+      expect(body.headers['x-custom-header']).toBe('hello');
+      expect(body.headers['x-another']).toBe('world');
+    });
+
+    it('should add X-Request-Id header to proxied request', async () => {
+      const res = await httpRequest(`${serverUrl}/echo`);
+      const body = JSON.parse(res.body);
+      expect(body.headers['x-request-id']).toBeDefined();
+      expect(body.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    });
+  });
+
+  describe('response status and headers', () => {
+    it('should preserve 200 status code', async () => {
+      const res = await httpRequest(`${serverUrl}/echo?status=200`);
+      expect(res.statusCode).toBe(200);
+    });
+
+    it('should preserve 404 status code', async () => {
+      const res = await httpRequest(`${serverUrl}/echo?status=404`);
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('should preserve 500 status code', async () => {
+      const res = await httpRequest(`${serverUrl}/echo?status=500`);
+      expect(res.statusCode).toBe(500);
+    });
+
+    it('should preserve backend response headers', async () => {
+      const res = await httpRequest(`${serverUrl}/custom-headers`);
+      expect(res.headers['x-custom-header']).toBe('custom-value');
+      expect(res.headers['x-backend']).toBe('test');
+    });
+
+    it('should add X-Request-Id to response headers', async () => {
+      const res = await httpRequest(`${serverUrl}/health`);
+      expect(res.headers['x-request-id']).toBeDefined();
+    });
+  });
+
+  describe('request body forwarding', () => {
+    it('should forward JSON body correctly', async () => {
+      const payload = JSON.stringify({ users: [{ name: 'Alice' }, { name: 'Bob' }] });
+      const res = await httpRequest(`${serverUrl}/echo`, 'POST', payload);
+      const body = JSON.parse(res.body);
+      expect(body.body).toBe(payload);
+    });
+
+    it('should handle empty body', async () => {
+      const res = await httpRequest(`${serverUrl}/echo`, 'POST');
+      const body = JSON.parse(res.body);
+      expect(body.body).toBeNull();
+    });
+  });
+
+  describe('proxy error handling', () => {
+    it('should return 502 when backend is unreachable', async () => {
+      const badServer = new PlugCoreServer({
+        port: 0,
+        host: '127.0.0.1',
+        proxy: { target: 'http://127.0.0.1:1' },
+        logger,
+      });
+      await badServer.start();
+      const badUrl = `http://127.0.0.1:${badServer.address!.port}`;
+
+      const res = await httpRequest(`${badUrl}/anything`);
+      await badServer.stop();
+
+      expect(res.statusCode).toBe(502);
+      const body = JSON.parse(res.body);
+      expect(body.error).toBe('Bad Gateway');
+    });
+  });
+
+  describe('query string forwarding', () => {
+    it('should forward query parameters to the backend', async () => {
+      const res = await httpRequest(`${serverUrl}/echo?foo=bar&baz=qux`);
+      const body = JSON.parse(res.body);
+      expect(body.url).toContain('foo=bar');
+      expect(body.url).toContain('baz=qux');
+    });
+  });
+
+  describe('path forwarding', () => {
+    it('should forward nested paths correctly', async () => {
+      const res = await httpRequest(`${serverUrl}/echo/nested/deep/path`);
+      const body = JSON.parse(res.body);
+      expect(body.path).toBe('/echo/nested/deep/path');
+    });
+  });
+});

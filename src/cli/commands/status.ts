@@ -1,0 +1,37 @@
+import type { Command } from 'commander';
+import { apiRequest, ensureApiSuccess, getAdminUrl } from '../api-client.js';
+
+export function registerStatusCommand(program: Command): void {
+  program
+    .command('status')
+    .description('Show running proxy status')
+    .action(async () => {
+      try {
+        const response = await apiRequest('/health');
+        ensureApiSuccess(response, 'Failed to fetch admin health');
+        const health = response.data as Record<string, unknown>;
+
+        console.log('PlugCore Status');
+        console.log('───────────────');
+        console.log(`Status:  ${health.status}`);
+        console.log(`Uptime:  ${formatUptime(health.uptime as number)}`);
+        console.log(`Plugins: ${health.plugins}`);
+        console.log(`Admin:   ${getAdminUrl()}`);
+      } catch (err) {
+        console.error(`Cannot reach admin API: ${(err as Error).message}`);
+        process.exit(1);
+      }
+    });
+}
+
+function formatUptime(ms: number): string {
+  const secs = Math.floor(ms / 1000);
+  const mins = Math.floor(secs / 60);
+  const hours = Math.floor(mins / 60);
+  const days = Math.floor(hours / 24);
+
+  if (days > 0) return `${days}d ${hours % 24}h ${mins % 60}m`;
+  if (hours > 0) return `${hours}h ${mins % 60}m ${secs % 60}s`;
+  if (mins > 0) return `${mins}m ${secs % 60}s`;
+  return `${secs}s`;
+}

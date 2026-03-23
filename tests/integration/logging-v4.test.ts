@@ -1,0 +1,421 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { Writable } from 'node:stream';
+import pino from 'pino';
+import { PlugCoreServer } from '../../src/core/server.js';
+import { PluginRegistry } from '../../src/plugins/registry.js';
+import { createTestBackend, TestBackend } from '../fixtures/test-backend.js';
+import { createLoggingPlugin, setLogFields } from '../../src/plugins/logging.plugin.js';
+import type { Plugin } from '../../src/plugins/plugin.interface.js';
+import type { RuleConfig } from '../../src/config/schema.js';
+
+function httpRequest(
+  url: string,
+  method = 'GET',
+  body?: string,
+  headers?: Record<string, string>,
+): Promise<{ statusCode: number; headers: http.IncomingHttpHeaders; body: string }> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const reqHeaders: Record<string, string> = { ...headers };
+    if (body) {
+      reqHeaders['content-type'] = 'application/json';
+      reqHeaders['content-length'] = Buffer.byteLength(body).toString();
+    }
+
+    const req = http.request({
+      hostname: parsed.hostname,
+      port: parsed.port,
+      path: parsed.pathname + parsed.search,
+      method,
+      headers: reqHeaders,
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => resolve({
+        statusCode: res.statusCode!,
+        headers: res.headers,
+        body: Buffer.concat(chunks).toString(),
+      }));
+    });
+
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+function createCapturingLogger(
+  logs: Record<string, unknown>[],
+  level: 'debug' | 'info' | 'warn' | 'error' | 'silent' = 'debug',
+) {
+  const stream = new Writable({
+    write(chunk, _encoding, callback) {
+      try {
+        const line = chunk.toString().trim();
+        if (line) {
+          logs.push(JSON.parse(line));
+        }
+      } catch {
+        // Ignore non-JSON lines.
+      }
+      callback();
+    },
+  });
+
+  return pino({ level }, stream);
+}
+
+describe('logging plugin v4 integration', () => {
+  let backend: TestBackend;
+
+  beforeAll(async () => {
+    backend = await createTestBackend();
+  });
+
+  afterAll(async () => {
+    await backend.close();
+  });
+
+  it('uses the service preset by default and logs responses without request-start events', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const logger = createCapturingLogger(logs);
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+    });
+    await server.start();
+
+    await httpRequest(`http://127.0.0.1:${server.address!.port}/health`);
+    await server.stop();
+
+    expect(logs.find((entry) => entry.eventType === 'http.request')).toBeUndefined();
+    expect(logs.find((entry) => entry.eventType === 'http.response')).toEqual(
+      expect.objectContaining({
+        channel: 'http',
+        outcome: 'success',
+        statusCode: 200,
+      }),
+    );
+  });
+
+  it('emits local dev logs even when the injected parent logger level is info', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const logger = createCapturingLogger(logs, 'info');
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+    await registry.updateConfig('logging', {
+      preset: 'dev',
+      outputs: {
+        stdout: { format: 'json' },
+      },
+    });
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+    });
+    await server.start();
+
+    await httpRequest(`http://127.0.0.1:${server.address!.port}/health`);
+    await server.stop();
+
+    expect(logs.filter((entry) => entry.eventType === 'http.request')).toHaveLength(1);
+    expect(logs.filter((entry) => entry.eventType === 'http.response')).toHaveLength(1);
+  });
+
+  it('uses the rule engine for route-specific suppression and debug overrides', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const logger = createCapturingLogger(logs);
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+
+    const rules: RuleConfig[] = [
+      {
+        plugin: 'logging',
+        match: { path: '/health' },
+        config: {
+          capture: {
+            response: { enabled: false },
+            error: { enabled: false },
+          },
+        },
+      },
+      {
+        plugin: 'logging',
+        match: { path: '/echo/{*rest}' },
+        config: {
+          preset: 'dev',
+          outputs: {
+            stdout: { format: 'json' },
+          },
+        },
+      },
+    ];
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+      rules,
+    });
+    await server.start();
+    const baseUrl = `http://127.0.0.1:${server.address!.port}`;
+
+    await httpRequest(`${baseUrl}/health`);
+    await httpRequest(`${baseUrl}/echo/debug`);
+    await server.stop();
+
+    const healthLogs = logs.filter((entry) => entry.path === '/health');
+    const debugRequestLog = logs.find((entry) => entry.eventType === 'http.request' && entry.path === '/echo/debug');
+    const debugResponseLog = logs.find((entry) => entry.eventType === 'http.response' && entry.path === '/echo/debug');
+
+    expect(healthLogs).toHaveLength(0);
+    expect(debugRequestLog).toBeDefined();
+    expect(debugResponseLog).toBeDefined();
+  });
+
+  it('uses programmatic logging trace header priority when creating request context', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const logger = createCapturingLogger(logs, 'info');
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+    await registry.updateConfig('logging', {
+      preset: 'service',
+      trace: {
+        headerPriority: ['x-custom-trace', 'x-request-id'],
+      },
+      outputs: {
+        stdout: { format: 'json' },
+      },
+    });
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+    });
+    await server.start();
+
+    await httpRequest(
+      `http://127.0.0.1:${server.address!.port}/custom-headers`,
+      'GET',
+      undefined,
+      {
+        'x-custom-trace': 'custom-correlation-id',
+        'x-request-id': 'fallback-request-id',
+      },
+    );
+    await server.stop();
+
+    expect(logs.find((entry) => entry.eventType === 'http.response')).toEqual(
+      expect.objectContaining({
+        path: '/custom-headers',
+        correlationId: 'custom-correlation-id',
+      }),
+    );
+  });
+
+  it('applies trace header priority overrides from matching logging rules to the current request', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const logger = createCapturingLogger(logs, 'info');
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+      rules: [
+        {
+          plugin: 'logging',
+          match: { path: '/trace-override' },
+          config: {
+            trace: {
+              headerPriority: ['x-custom-trace', 'x-request-id'],
+            },
+          },
+        },
+      ],
+    });
+    await server.start();
+    const baseUrl = `http://127.0.0.1:${server.address!.port}`;
+    const headers = {
+      'x-custom-trace': 'rule-custom-correlation-id',
+      'x-request-id': 'rule-fallback-request-id',
+    };
+
+    await httpRequest(`${baseUrl}/health`, 'GET', undefined, headers);
+    await httpRequest(`${baseUrl}/trace-override`, 'GET', undefined, headers);
+    await server.stop();
+
+    const defaultResponseLog = logs.find(
+      (entry) => entry.eventType === 'http.response' && entry.path === '/health',
+    );
+    const overriddenResponseLog = logs.find(
+      (entry) => entry.eventType === 'http.response' && entry.path === '/trace-override',
+    );
+
+    expect(defaultResponseLog).toEqual(
+      expect.objectContaining({
+        correlationId: 'rule-fallback-request-id',
+      }),
+    );
+    expect(overriddenResponseLog).toEqual(
+      expect.objectContaining({
+        correlationId: 'rule-custom-correlation-id',
+      }),
+    );
+  });
+
+  it('hot-swaps logging behavior through runtime config updates', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const logger = createCapturingLogger(logs);
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+    });
+    await server.start();
+    const baseUrl = `http://127.0.0.1:${server.address!.port}`;
+
+    await httpRequest(`${baseUrl}/health`);
+    await registry.updateConfig('logging', {
+      preset: 'dev',
+      outputs: {
+        stdout: { format: 'json' },
+      },
+    });
+    await httpRequest(`${baseUrl}/health`);
+    await server.stop();
+
+    const requestLogs = logs.filter((entry) => entry.eventType === 'http.request');
+    const responseLogs = logs.filter((entry) => entry.eventType === 'http.response');
+
+    expect(responseLogs.length).toBe(2);
+    expect(requestLogs.length).toBe(1);
+  });
+
+  it('writes general and error events to file outputs', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-logging-v4-'));
+    const appLog = path.join(tmpDir, 'app.log');
+    const errorLog = path.join(tmpDir, 'error.log');
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+    await registry.updateConfig('logging', {
+      preset: 'service',
+      outputs: {
+        stdout: { enabled: false },
+        file: { enabled: true, path: appLog },
+        errorFile: { enabled: true, path: errorLog },
+      },
+    });
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger: pino({ level: 'silent' }),
+      registry,
+    });
+    await server.start();
+    const baseUrl = `http://127.0.0.1:${server.address!.port}`;
+
+    await httpRequest(`${baseUrl}/health`);
+    await httpRequest(`${baseUrl}/echo?status=500`);
+    await server.stop();
+    let appLogFile: string | undefined;
+    let errorLogFile: string | undefined;
+    let appLogLines: string[] = [];
+    let errorLogLines: string[] = [];
+
+    await expect.poll(() => {
+      const entries = fs.readdirSync(tmpDir);
+      appLogFile = entries.find((entry) => entry.startsWith('app.'));
+      errorLogFile = entries.find((entry) => entry.startsWith('error.'));
+
+      if (!appLogFile || !errorLogFile) {
+        return false;
+      }
+
+      appLogLines = fs.readFileSync(path.join(tmpDir, appLogFile), 'utf-8').trim().split('\n').filter(Boolean);
+      errorLogLines = fs.readFileSync(path.join(tmpDir, errorLogFile), 'utf-8').trim().split('\n').filter(Boolean);
+      return appLogLines.length >= 2
+        && errorLogLines.length >= 1
+        && errorLogLines.some((line) => line.includes('"statusCode":500'));
+    }, {
+      timeout: 5000,
+      interval: 100,
+    }).toBe(true);
+
+    expect(appLogLines.length).toBeGreaterThanOrEqual(2);
+    expect(errorLogLines.length).toBeGreaterThanOrEqual(1);
+    expect(errorLogLines.some((line) => line.includes('"statusCode":500'))).toBe(true);
+  });
+
+  it('preserves trace, correlation, and _log enrichments in response logs', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const logger = createCapturingLogger(logs);
+    const enrichmentPlugin: Plugin = {
+      metadata: { name: 'enricher', version: '1.0.0', priority: 1 },
+      async onRequest(ctx) {
+        setLogFields(ctx, { tenantId: 'tenant-abc' });
+      },
+    };
+
+    const registry = new PluginRegistry();
+    registry.register(enrichmentPlugin);
+    registry.register(createLoggingPlugin());
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+    });
+    await server.start();
+
+    await httpRequest(
+      `http://127.0.0.1:${server.address!.port}/health`,
+      'GET',
+      undefined,
+      {
+        traceparent: '00-abcdef1234567890abcdef1234567890-1234567890abcdef-01',
+      },
+    );
+    await server.stop();
+
+    expect(logs.find((entry) => entry.eventType === 'http.response')).toEqual(
+      expect.objectContaining({
+        correlationId: 'abcdef1234567890abcdef1234567890',
+        traceId: 'abcdef1234567890abcdef1234567890',
+        spanId: '1234567890abcdef',
+        tenantId: 'tenant-abc',
+      }),
+    );
+  });
+});

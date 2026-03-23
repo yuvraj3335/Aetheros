@@ -1,0 +1,150 @@
+import { EventEmitter } from 'node:events';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { httpRequestMock, httpsRequestMock } = vi.hoisted(() => ({
+  httpRequestMock: vi.fn(),
+  httpsRequestMock: vi.fn(),
+}));
+
+vi.mock('node:http', () => ({
+  default: {
+    request: httpRequestMock,
+  },
+}));
+
+vi.mock('node:https', () => ({
+  default: {
+    request: httpsRequestMock,
+  },
+}));
+
+import { apiRequest, ensureApiSuccess } from '../../../src/cli/api-client.js';
+
+function mockTransport(
+  requestMock: ReturnType<typeof vi.fn>,
+  response: { statusCode?: number; body?: string },
+) {
+  requestMock.mockImplementation((options: unknown, callback: (response: EventEmitter & { statusCode?: number }) => void) => {
+    const req = new EventEmitter() as EventEmitter & {
+      write: ReturnType<typeof vi.fn>;
+      end: ReturnType<typeof vi.fn>;
+    };
+    req.write = vi.fn();
+    req.end = vi.fn(() => {
+      const res = new EventEmitter() as EventEmitter & { statusCode?: number };
+      res.statusCode = response.statusCode ?? 200;
+      callback(res);
+      if (response.body) {
+        res.emit('data', Buffer.from(response.body));
+      }
+      res.emit('end');
+    });
+
+    Object.assign(req, { options });
+    return req;
+  });
+}
+
+describe('CLI api-client helpers', () => {
+  beforeEach(() => {
+    httpRequestMock.mockReset();
+    httpsRequestMock.mockReset();
+    delete process.env.PLUGCORE_ADMIN_URL;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete process.env.PLUGCORE_ADMIN_URL;
+  });
+
+  describe('ensureApiSuccess', () => {
+    it('should not throw for successful responses', () => {
+      expect(() => ensureApiSuccess({ statusCode: 200, data: { ok: true } }, 'fallback')).not.toThrow();
+    });
+
+    it('should use structured API error messages when present', () => {
+      expect(() =>
+        ensureApiSuccess(
+          { statusCode: 500, data: { error: 'service unavailable' } },
+          'fallback',
+        ),
+      ).toThrow('service unavailable');
+    });
+
+    it('should use plain-string response bodies when present', () => {
+      expect(() => ensureApiSuccess({ statusCode: 500, data: 'server exploded' }, 'fallback')).toThrow('server exploded');
+    });
+
+    it('should fall back to the provided message when no API error is available', () => {
+      expect(() => ensureApiSuccess({ statusCode: 500, data: { ok: false } }, 'fallback')).toThrow('fallback');
+    });
+  });
+
+  describe('apiRequest', () => {
+    it('should use node:http for HTTP admin URLs', async () => {
+      process.env.PLUGCORE_ADMIN_URL = 'http://127.0.0.1:9090';
+      mockTransport(httpRequestMock, {
+        statusCode: 200,
+        body: JSON.stringify({ ok: true }),
+      });
+
+      const response = await apiRequest('/health');
+
+      expect(response).toEqual({ statusCode: 200, data: { ok: true } });
+      expect(httpRequestMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hostname: '127.0.0.1',
+          port: '9090',
+          path: '/health',
+          method: 'GET',
+        }),
+        expect.any(Function),
+      );
+      expect(httpsRequestMock).not.toHaveBeenCalled();
+    });
+
+    it('should use node:https for HTTPS admin URLs', async () => {
+      process.env.PLUGCORE_ADMIN_URL = 'https://admin.example.com:9443';
+      mockTransport(httpsRequestMock, {
+        statusCode: 200,
+        body: JSON.stringify({ ok: true }),
+      });
+
+      const response = await apiRequest('/plugins');
+
+      expect(response).toEqual({ statusCode: 200, data: { ok: true } });
+      expect(httpsRequestMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hostname: 'admin.example.com',
+          port: '9443',
+          path: '/plugins',
+          method: 'GET',
+        }),
+        expect.any(Function),
+      );
+      expect(httpRequestMock).not.toHaveBeenCalled();
+    });
+
+    it('should send JSON payloads with content headers', async () => {
+      process.env.PLUGCORE_ADMIN_URL = 'http://127.0.0.1:9090';
+      mockTransport(httpRequestMock, {
+        statusCode: 200,
+        body: JSON.stringify({ ok: true }),
+      });
+
+      await apiRequest('/config', 'PUT', { enabled: true });
+
+      expect(httpRequestMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: '/config',
+          method: 'PUT',
+          headers: expect.objectContaining({
+            'content-type': 'application/json',
+            'content-length': expect.any(String),
+          }),
+        }),
+        expect.any(Function),
+      );
+    });
+  });
+});

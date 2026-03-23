@@ -1,0 +1,255 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import http from 'node:http';
+import { ProxyManager, buildProxyPath, parseTargetUrl } from '../../../src/core/proxy.js';
+import { createContext } from '../../../src/core/context.js';
+
+function startTestBackend(handler: http.RequestListener): Promise<{ server: http.Server; port: number }> {
+  return new Promise((resolve) => {
+    const server = http.createServer(handler);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address() as { port: number };
+      resolve({ server, port: addr.port });
+    });
+  });
+}
+
+describe('ProxyManager', () => {
+  const servers: http.Server[] = [];
+  const proxies: ProxyManager[] = [];
+
+  afterEach(() => {
+    for (const s of servers) s.close();
+    for (const p of proxies) p.close();
+    servers.length = 0;
+    proxies.length = 0;
+  });
+
+  it('should forward a GET request and capture the response', async () => {
+    const { server: backend, port: backendPort } = await startTestBackend((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ message: 'hello', method: req.method, url: req.url }));
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({ target: `http://127.0.0.1:${backendPort}` });
+    proxies.push(proxy);
+
+    // Create a request to the proxy
+    const { ctx, cleanup } = await createProxyRequest(proxy, backendPort, '/test');
+    cleanup();
+
+    expect(ctx.response.statusCode).toBe(200);
+    expect(ctx.response.headers['content-type']).toBe('application/json');
+
+    const body = JSON.parse(ctx.response.body!.toString());
+    expect(body.message).toBe('hello');
+    expect(body.method).toBe('GET');
+    expect(body.url).toBe('/test');
+  });
+
+  it('should set X-Request-Id header on proxied requests', async () => {
+    let receivedHeaders: http.IncomingHttpHeaders = {};
+
+    const { server: backend, port: backendPort } = await startTestBackend((req, res) => {
+      receivedHeaders = req.headers;
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({ target: `http://127.0.0.1:${backendPort}` });
+    proxies.push(proxy);
+
+    const { ctx, cleanup } = await createProxyRequest(proxy, backendPort, '/headers-test');
+    cleanup();
+
+    expect(receivedHeaders['x-request-id']).toBe(ctx.request.id);
+  });
+
+  it('should handle proxy errors (ECONNREFUSED)', async () => {
+    // Point to a port nothing is listening on
+    const proxy = new ProxyManager({ target: 'http://127.0.0.1:1' });
+    proxies.push(proxy);
+
+    const { error, cleanup } = await createProxyRequest(proxy, 1, '/fail');
+    cleanup();
+
+    expect(error).toBeDefined();
+    expect(error!.message).toMatch(/ECONNREFUSED/);
+  });
+
+  it('should measure proxy duration', async () => {
+    const { server: backend, port: backendPort } = await startTestBackend((req, res) => {
+      setTimeout(() => {
+        res.writeHead(200);
+        res.end('delayed');
+      }, 50);
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({ target: `http://127.0.0.1:${backendPort}` });
+    proxies.push(proxy);
+
+    const { ctx, cleanup } = await createProxyRequest(proxy, backendPort, '/slow');
+    cleanup();
+
+    expect(ctx.timing.proxyDuration).toBeGreaterThan(40);
+  });
+
+  it('should forward POST body correctly', async () => {
+    let receivedBody = '';
+
+    const { server: backend, port: backendPort } = await startTestBackend((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk) => chunks.push(chunk));
+      req.on('end', () => {
+        receivedBody = Buffer.concat(chunks).toString();
+        res.writeHead(200);
+        res.end('ok');
+      });
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({ target: `http://127.0.0.1:${backendPort}` });
+    proxies.push(proxy);
+
+    const { cleanup } = await createProxyRequestWithBody(proxy, backendPort, '/post', 'POST', '{"key":"value"}');
+    cleanup();
+
+    expect(receivedBody).toBe('{"key":"value"}');
+  });
+
+  it('should strip connection-token headers before forwarding', async () => {
+    let receivedHeaders: http.IncomingHttpHeaders = {};
+
+    const { server: backend, port: backendPort } = await startTestBackend((req, res) => {
+      receivedHeaders = req.headers;
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({ target: `http://127.0.0.1:${backendPort}` });
+    proxies.push(proxy);
+
+    const { cleanup } = await createProxyRequest(proxy, backendPort, '/header-sanitize', {
+      connection: 'x-hop-by-hop',
+      'x-hop-by-hop': 'should-not-reach-backend',
+      'x-keep-this': 'expected',
+    });
+    cleanup();
+
+    expect(receivedHeaders['x-hop-by-hop']).toBeUndefined();
+    expect(receivedHeaders['x-keep-this']).toBe('expected');
+  });
+
+  it('should preserve a target base path when forwarding requests', async () => {
+    const { server: backend, port: backendPort } = await startTestBackend((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ url: req.url }));
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({ target: `http://127.0.0.1:${backendPort}/base` });
+    proxies.push(proxy);
+
+    const { ctx, cleanup } = await createProxyRequest(
+      proxy,
+      backendPort,
+      '/nested/path?x=1',
+      {},
+      `http://127.0.0.1:${backendPort}/base`,
+    );
+    cleanup();
+
+    const body = JSON.parse(ctx.response.body!.toString());
+    expect(body.url).toBe('/base/nested/path?x=1');
+  });
+
+  it('should validate proxy target URLs eagerly', () => {
+    expect(() => parseTargetUrl('not-a-url')).toThrow('Invalid proxy target URL');
+    expect(() => parseTargetUrl('ftp://example.com')).toThrow('Unsupported proxy target protocol');
+  });
+
+  it('should merge target and request query parameters when building the upstream path', () => {
+    const path = buildProxyPath(
+      parseTargetUrl('http://127.0.0.1:8080/base?fixed=1'),
+      '/nested/path?x=2&x=3',
+    );
+
+    expect(path).toBe('/base/nested/path?fixed=1&x=2&x=3');
+  });
+
+  // Helper: creates a real HTTP server, sends a request, creates a context, and proxies
+  async function createProxyRequest(
+    proxy: ProxyManager,
+    backendPort: number,
+    path: string,
+    clientHeaders: Record<string, string> = {},
+    targetUrl = `http://127.0.0.1:${backendPort}`,
+  ): Promise<{ ctx: ReturnType<typeof createContext>; error?: Error; cleanup: () => void }> {
+    return new Promise((resolve) => {
+      const frontServer = http.createServer(async (req, res) => {
+        const ctx = createContext(req, res, { targetUrl });
+        try {
+          await proxy.forward(ctx);
+          resolve({ ctx, cleanup: () => frontServer.close() });
+        } catch (err) {
+          resolve({ ctx, error: err as Error, cleanup: () => frontServer.close() });
+        }
+      });
+      servers.push(frontServer);
+
+      frontServer.listen(0, '127.0.0.1', () => {
+        const addr = frontServer.address() as { port: number };
+        const clientReq = http.request({
+          hostname: '127.0.0.1',
+          port: addr.port,
+          path,
+          method: 'GET',
+          headers: { host: `localhost:${addr.port}`, ...clientHeaders },
+        });
+        clientReq.end();
+      });
+    });
+  }
+
+  async function createProxyRequestWithBody(
+    proxy: ProxyManager,
+    backendPort: number,
+    path: string,
+    method: string,
+    body: string,
+    targetUrl = `http://127.0.0.1:${backendPort}`,
+  ): Promise<{ ctx: ReturnType<typeof createContext>; cleanup: () => void }> {
+    return new Promise((resolve) => {
+      const frontServer = http.createServer(async (req, res) => {
+        const ctx = createContext(req, res, { targetUrl });
+        try {
+          await proxy.forward(ctx);
+          resolve({ ctx, cleanup: () => frontServer.close() });
+        } catch {
+          resolve({ ctx, cleanup: () => frontServer.close() });
+        }
+      });
+      servers.push(frontServer);
+
+      frontServer.listen(0, '127.0.0.1', () => {
+        const addr = frontServer.address() as { port: number };
+        const clientReq = http.request({
+          hostname: '127.0.0.1',
+          port: addr.port,
+          path,
+          method,
+          headers: {
+            host: `localhost:${addr.port}`,
+            'content-type': 'application/json',
+            'content-length': Buffer.byteLength(body).toString(),
+          },
+        });
+        clientReq.write(body);
+        clientReq.end();
+      });
+    });
+  }
+});

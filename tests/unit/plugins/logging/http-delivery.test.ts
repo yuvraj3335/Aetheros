@@ -1,0 +1,292 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpDeliveryManager, normalizeDeliveryConfig, resolveHttpOutputs } from '../../../../src/plugins/logging/http-delivery.js';
+
+describe('logging HTTP delivery manager', () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.DD_API_KEY;
+  });
+
+  it('normalizes delivery defaults', () => {
+    const delivery = normalizeDeliveryConfig(undefined);
+
+    expect(delivery.queue.maxItems).toBe(5000);
+    expect(delivery.batch.maxItems).toBe(200);
+    expect(delivery.retry.maxAttempts).toBe(5);
+    expect(delivery.retry.statusCodes).toContain(503);
+  });
+
+  it('resolves Datadog outputs from env-backed api keys', () => {
+    process.env.DD_API_KEY = 'test-key';
+
+    const outputs = resolveHttpOutputs([
+      {
+        profile: 'datadog',
+        datadog: {
+          apiKeyEnv: 'DD_API_KEY',
+          source: 'plugcore-tests',
+          tags: ['team:platform'],
+        },
+      },
+    ]);
+
+    expect(outputs[0]).toEqual(expect.objectContaining({
+      id: 'datadog-1',
+      profile: 'datadog',
+      url: 'https://http-intake.logs.datadoghq.com/api/v2/logs',
+      headers: expect.objectContaining({
+        'dd-api-key': 'test-key',
+      }),
+    }));
+  });
+
+  it('drops oldest events when the queue is full and overflow policy is drop-oldest', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 202 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        queue: {
+          maxItems: 1,
+          overflow: 'drop-oldest',
+        },
+        batch: {
+          maxItems: 10,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    await manager.enqueue({ msg: 'first' });
+    await manager.enqueue({ msg: 'second' });
+
+    const runtime = manager.getRuntimeState().destinations[0];
+    expect(runtime.queueSize).toBe(1);
+    expect(runtime.acceptedEvents).toBe(2);
+    expect(runtime.droppedEvents).toBe(1);
+
+    await manager.close();
+  });
+
+  it('retries retryable failures and eventually reports success', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 1,
+        },
+        retry: {
+          maxAttempts: 2,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+      },
+    );
+
+    await manager.enqueue({ msg: 'hello', eventType: 'http.response' });
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    const runtime = manager.getRuntimeState().destinations[0];
+    expect(runtime.sentEvents).toBe(1);
+    expect(runtime.retriedBatches).toBe(1);
+    expect(runtime.health).toBe('healthy');
+
+    await manager.close();
+  });
+
+  it('serializes Datadog-compatible payloads and headers', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 202 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          profile: 'datadog',
+          url: 'https://logs.example.com/api/v2/logs',
+          datadog: {
+            apiKey: 'dd-test-key',
+            source: 'plugcore',
+            tags: ['env:test', 'team:platform'],
+          },
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 1,
+        },
+      },
+    );
+
+    await manager.enqueue({
+      msg: 'response sent',
+      serviceName: 'orders-api',
+      hostname: 'host-1',
+      environment: 'test',
+      eventType: 'http.response',
+      statusCode: 200,
+    });
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.headers).toEqual(expect.objectContaining({
+      'dd-api-key': 'dd-test-key',
+      'content-type': 'application/json',
+    }));
+
+    const payload = JSON.parse(options.body as string);
+    expect(payload).toHaveLength(1);
+    expect(payload[0]).toEqual(expect.objectContaining({
+      message: 'response sent',
+      service: 'orders-api',
+      hostname: 'host-1',
+      ddsource: 'plugcore',
+      ddtags: expect.stringContaining('team:platform'),
+    }));
+
+    await manager.close();
+  });
+
+  it('supports pause, resume, flush, and diagnostic controls with richer runtime state', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 202 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 10,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    const pause = await manager.control('pause', { destinationId: 'remote-main' });
+    expect(pause.destinations[0]).toEqual(expect.objectContaining({
+      id: 'remote-main',
+      ok: true,
+      changed: true,
+      runtime: expect.objectContaining({
+        paused: true,
+        health: 'paused',
+      }),
+    }));
+
+    await manager.enqueue({ msg: 'queued-while-paused' });
+
+    const pausedRuntime = manager.getRuntimeState().destinations[0];
+    expect(pausedRuntime.queueSize).toBe(1);
+    expect(pausedRuntime.oldestQueuedAt).toBeDefined();
+    expect(pausedRuntime.oldestQueuedAgeMs).toBeGreaterThanOrEqual(0);
+
+    const diagnostic = await manager.control('test', { destinationId: 'remote-main' });
+    expect(diagnostic.destinations[0].ok).toBe(true);
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    const [, diagnosticOptions] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const diagnosticPayload = JSON.parse(diagnosticOptions.body as string);
+    expect(diagnosticPayload[0]).toEqual(expect.objectContaining({
+      eventType: 'plugcore.delivery.test',
+      diagnostic: expect.objectContaining({
+        destinationId: 'remote-main',
+      }),
+    }));
+
+    const resume = await manager.control('resume', { destinationId: 'remote-main' });
+    expect(resume.destinations[0]).toEqual(expect.objectContaining({
+      ok: true,
+      runtime: expect.objectContaining({
+        paused: false,
+      }),
+    }));
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    await manager.enqueue({ msg: 'flush-me' });
+    const flush = await manager.control('flush', { destinationId: 'remote-main' });
+    expect(flush.destinations[0].ok).toBe(true);
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    await manager.close();
+  });
+
+  it('tracks consecutive failures and resets health after a successful delivery', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('bad gateway', { status: 502 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 1,
+        },
+        retry: {
+          maxAttempts: 1,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+      },
+    );
+
+    await manager.enqueue({ msg: 'first-failure' });
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      health: 'degraded',
+      consecutiveFailures: 1,
+      failedBatches: 1,
+    }));
+
+    await manager.enqueue({ msg: 'recovered' });
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      health: 'healthy',
+      consecutiveFailures: 0,
+      sentEvents: 1,
+    }));
+
+    await manager.close();
+  });
+});

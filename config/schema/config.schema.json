@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "plugcore-config",
+  "title": "PlugCore Bootstrap Configuration",
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "object",
+      "properties": {
+        "port": { "type": "integer", "minimum": 0, "maximum": 65535, "default": 3000 },
+        "host": { "type": "string", "default": "0.0.0.0" },
+        "trustProxy": { "type": "boolean", "default": false },
+        "bufferRequestBody": { "type": "boolean", "default": false }
+      },
+      "additionalProperties": false
+    },
+    "proxy": {
+      "type": "object",
+      "required": ["target"],
+      "properties": {
+        "target": { "type": "string" },
+        "timeout": { "type": "integer", "minimum": 0, "default": 30000 },
+        "changeOrigin": { "type": "boolean", "default": true },
+        "xfwd": { "type": "boolean", "default": true }
+      },
+      "additionalProperties": false
+    },
+    "admin": {
+      "type": "object",
+      "properties": {
+        "port": { "type": "integer", "minimum": 0, "maximum": 65535, "default": 9090 },
+        "enabled": { "type": "boolean", "default": true }
+      },
+      "additionalProperties": false
+    },
+    "plugins": {
+      "type": "object",
+      "properties": {
+        "logging": { "$ref": "plugcore-plugin-logging" }
+      },
+      "additionalProperties": false
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["plugin", "match"],
+        "properties": {
+          "id": { "type": "string" },
+          "plugin": { "type": "string", "enum": ["logging"] },
+          "match": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "oneOf": [
+                  { "type": "string" },
+                  { "type": "array", "items": { "type": "string" } }
+                ]
+              },
+              "methods": { "type": "array", "items": { "type": "string" } },
+              "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+              "clientIp": {
+                "oneOf": [
+                  { "type": "string" },
+                  { "type": "array", "items": { "type": "string" } }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "config": { "type": "object" },
+          "enabled": { "type": "boolean", "default": true }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["proxy"],
+  "additionalProperties": false
+}

@@ -1,0 +1,97 @@
+server:
+  port: 3000
+  host: '0.0.0.0'
+  trustProxy: false
+  bufferRequestBody: false
+
+proxy:
+  target: 'http://localhost:8787'
+  timeout: 30000
+  changeOrigin: true
+  xfwd: true
+
+admin:
+  port: 9090
+  enabled: true
+
+plugins:
+  logging:
+    enabled: true
+    priority: 90
+    config:
+      preset: 'service'
+      # level: 'info'                    # 'debug' | 'info' | 'warn' | 'error'
+      # schemaProfile: 'plugcore'        # 'plugcore' | 'ecs' | 'otel-flat'
+      # outputs:
+      #   stdout:
+      #     enabled: true
+      #     format: 'json'               # 'json' | 'pretty'
+      #   file:
+      #     enabled: true
+      #     path: './logs/app.log'
+      #     frequency: 'daily'
+      #     maxFiles: 14
+      #   errorFile:
+      #     enabled: true
+      #     path: './logs/error.log'
+      #     frequency: 'daily'
+      #     maxFiles: 30
+      #   http:
+      #     - id: 'datadog-main'
+      #       profile: 'datadog'          # 'generic' | 'datadog'
+      #       datadog:
+      #         site: 'datadoghq.com'
+      #         apiKeyEnv: 'DD_API_KEY'
+      #         source: 'plugcore'
+      #         tags: ['team:platform', 'env:production']
+      #   otlp:
+      #     - id: 'otel-main'
+      #       url: 'http://otel-collector:4318/v1/logs'
+      #       protocol: 'http/json'
+      #   sinks:
+      #     - id: 'splunk-main'
+      #       type: 'buffered-http'
+      #       profile: 'splunk-hec'
+      #       config:
+      #         url: 'https://logs.example.com/services/collector/event'
+      # delivery:
+      #   queue:
+      #     maxItems: 5000
+      #     maxBytes: 20000000
+      #     overflow: 'drop-oldest'
+      #     blockTimeoutMs: 250
+      # capture:
+      #   response:
+      #     enabled: true
+      #     headers: false
+      #     body: false
+      #   error:
+      #     enabled: true
+      #     includeStack: true
+      # redaction:
+      #   profile: 'strict'
+      # trace:
+      #   headerPriority: ['traceparent', 'b3', 'x-b3-traceid', 'x-request-id', 'x-correlation-id']
+      # service:
+      #   name: 'orders-api'
+      #   version: '1.0.0'
+      #   environment: 'production'
+      # processors:
+      #   - type: 'header-enricher'
+      #     events: ['http.response', 'http.error']
+      #     config:
+      #       mappings:
+      #         - from: 'x-tenant-id'
+      #           to: 'tenant.id'
+      # audit:
+      #   enabled: false
+      #   include:
+      #     response: true
+      #     error: true
+      #   preset: 'compliance'
+      #   outputs:
+      #     file:
+      #       enabled: true
+      #       path: './logs/audit.log'
+
+rules: []

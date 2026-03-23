@@ -1,0 +1,432 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "plugcore-plugin-logging",
+  "title": "Logging Plugin Configuration",
+  "type": "object",
+  "definitions": {
+    "scalarFieldValue": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" }
+      ]
+    },
+    "stdoutOutput": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "format": { "type": "string", "enum": ["json", "pretty"], "default": "json" },
+        "level": { "type": "string", "enum": ["debug", "info", "warn", "error"] }
+      },
+      "additionalProperties": false
+    },
+    "fileOutput": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "path": { "type": "string" },
+        "level": { "type": "string", "enum": ["debug", "info", "warn", "error"] },
+        "frequency": { "type": "string", "enum": ["daily", "hourly"], "default": "daily" },
+        "maxFiles": { "type": "integer", "minimum": 1 },
+        "maxSize": { "type": "string" },
+        "compress": { "type": "boolean", "default": false }
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "httpOutput": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "enabled": { "type": "boolean", "default": true },
+        "profile": {
+          "type": "string",
+          "enum": ["generic", "datadog"],
+          "default": "generic"
+        },
+        "url": { "type": "string" },
+        "format": {
+          "type": "string",
+          "enum": ["json-array", "ndjson"],
+          "default": "json-array"
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "timeoutMs": { "type": "integer", "minimum": 0, "default": 5000 },
+        "compression": {
+          "type": "string",
+          "enum": ["none", "gzip"],
+          "default": "none"
+        },
+        "datadog": {
+          "type": "object",
+          "properties": {
+            "site": { "type": "string" },
+            "apiKey": { "type": "string" },
+            "apiKeyEnv": { "type": "string" },
+            "source": { "type": "string" },
+            "service": { "type": "string" },
+            "host": { "type": "string" },
+            "tags": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "otlpOutput": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "enabled": { "type": "boolean", "default": true },
+        "protocol": {
+          "type": "string",
+          "enum": ["http/json"],
+          "default": "http/json"
+        },
+        "url": { "type": "string" },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "timeoutMs": { "type": "integer", "minimum": 0, "default": 5000 },
+        "compression": {
+          "type": "string",
+          "enum": ["none", "gzip"],
+          "default": "none"
+        },
+        "resourceAttributes": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/scalarFieldValue" }
+        },
+        "scopeName": { "type": "string" },
+        "scopeVersion": { "type": "string" }
+      },
+      "required": ["url"],
+      "additionalProperties": false
+    },
+    "sinkOutput": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "enabled": { "type": "boolean", "default": true },
+        "type": { "type": "string" },
+        "profile": { "type": "string" },
+        "config": {
+          "type": "object"
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "outputs": {
+      "type": "object",
+      "properties": {
+        "stdout": { "$ref": "#/definitions/stdoutOutput" },
+        "file": { "$ref": "#/definitions/fileOutput" },
+        "errorFile": { "$ref": "#/definitions/fileOutput" },
+        "http": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/httpOutput" }
+        },
+        "otlp": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/otlpOutput" }
+        },
+        "sinks": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/sinkOutput" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "delivery": {
+      "type": "object",
+      "properties": {
+        "queue": {
+          "type": "object",
+          "properties": {
+            "maxItems": { "type": "integer", "minimum": 0 },
+            "maxBytes": { "type": "integer", "minimum": 0 },
+            "overflow": {
+              "type": "string",
+              "enum": ["drop-oldest", "drop-newest", "block"]
+            },
+            "blockTimeoutMs": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "batch": {
+          "type": "object",
+          "properties": {
+            "maxItems": { "type": "integer", "minimum": 0 },
+            "maxBytes": { "type": "integer", "minimum": 0 },
+            "flushIntervalMs": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "maxAttempts": { "type": "integer", "minimum": 0 },
+            "initialDelayMs": { "type": "integer", "minimum": 0 },
+            "maxDelayMs": { "type": "integer", "minimum": 0 },
+            "statusCodes": {
+              "type": "array",
+              "items": { "type": "integer", "minimum": 100, "maximum": 599 }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "capture": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "headers": { "type": "boolean" },
+            "body": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "response": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "headers": { "type": "boolean" },
+            "body": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "includeStack": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "maxSize": { "type": "integer", "minimum": 0 },
+            "excludeContentTypes": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "sampling": {
+      "type": "object",
+      "properties": {
+        "successRate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "errorRate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "slowRequests": {
+          "type": "object",
+          "properties": {
+            "thresholdMs": { "type": "number", "minimum": 0 },
+            "rate": { "type": "number", "minimum": 0, "maximum": 1 },
+            "level": { "type": "string", "enum": ["warn", "error"] }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "redaction": {
+      "type": "object",
+      "properties": {
+        "profile": { "type": "string", "enum": ["default", "strict"], "default": "strict" },
+        "headers": { "type": "array", "items": { "type": "string" } },
+        "queryParams": { "type": "array", "items": { "type": "string" } },
+        "bodyFields": { "type": "array", "items": { "type": "string" } },
+        "masking": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "builtinPatterns": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  { "type": "string", "enum": ["email", "phone", "creditCard", "ssn"] },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": { "type": "string", "enum": ["email", "phone", "creditCard", "ssn"] },
+                      "mode": { "type": "string", "enum": ["full", "partial"] }
+                    },
+                    "required": ["name", "mode"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "customPatterns": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "pattern": { "type": "string" },
+                  "flags": { "type": "string" },
+                  "replacement": { "type": "string" }
+                },
+                "required": ["name", "pattern"],
+                "additionalProperties": false
+              }
+            },
+            "maskFields": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "replacement": { "type": "string", "default": "[MASKED]" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "trace": {
+      "type": "object",
+      "properties": {
+        "headerPriority": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "environment": { "type": "string" },
+        "hostname": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "enrichment": {
+      "type": "object",
+      "properties": {
+        "staticFields": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/scalarFieldValue" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "processors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "enabled": { "type": "boolean", "default": true },
+          "type": { "type": "string" },
+          "channels": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["http", "audit"] }
+          },
+          "events": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["http.request", "http.response", "http.error"] }
+          },
+          "config": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": ["type"],
+        "additionalProperties": false
+      }
+    },
+    "audit": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "include": {
+          "type": "object",
+          "properties": {
+            "request": { "type": "boolean" },
+            "response": { "type": "boolean" },
+            "error": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "preset": {
+          "type": "string",
+          "enum": ["dev", "service", "high-volume", "compliance"]
+        },
+        "level": {
+          "type": "string",
+          "enum": ["debug", "info", "warn", "error"]
+        },
+        "schemaProfile": {
+          "type": "string",
+          "enum": ["plugcore", "ecs", "otel-flat"]
+        },
+        "outputs": { "$ref": "#/definitions/outputs" },
+        "delivery": { "$ref": "#/definitions/delivery" },
+        "capture": { "$ref": "#/definitions/capture" },
+        "sampling": { "$ref": "#/definitions/sampling" },
+        "redaction": { "$ref": "#/definitions/redaction" },
+        "trace": { "$ref": "#/definitions/trace" },
+        "service": { "$ref": "#/definitions/service" },
+        "enrichment": { "$ref": "#/definitions/enrichment" },
+        "processors": { "$ref": "#/definitions/processors" }
+      },
+      "additionalProperties": false
+    },
+    "loggingConfig": {
+      "type": "object",
+      "properties": {
+        "preset": {
+          "type": "string",
+          "enum": ["dev", "service", "high-volume", "compliance"],
+          "default": "service"
+        },
+        "level": {
+          "type": "string",
+          "enum": ["debug", "info", "warn", "error"],
+          "default": "info"
+        },
+        "schemaProfile": {
+          "type": "string",
+          "enum": ["plugcore", "ecs", "otel-flat"],
+          "default": "plugcore"
+        },
+        "outputs": { "$ref": "#/definitions/outputs" },
+        "delivery": { "$ref": "#/definitions/delivery" },
+        "capture": { "$ref": "#/definitions/capture" },
+        "sampling": { "$ref": "#/definitions/sampling" },
+        "redaction": { "$ref": "#/definitions/redaction" },
+        "trace": { "$ref": "#/definitions/trace" },
+        "service": { "$ref": "#/definitions/service" },
+        "enrichment": { "$ref": "#/definitions/enrichment" },
+        "processors": { "$ref": "#/definitions/processors" },
+        "audit": { "$ref": "#/definitions/audit" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "enabled": { "type": "boolean", "default": true },
+    "priority": { "type": "integer", "minimum": 0, "default": 90 },
+    "config": { "$ref": "#/definitions/loggingConfig" }
+  },
+  "additionalProperties": false
+}
