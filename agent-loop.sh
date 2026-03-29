@@ -328,22 +328,32 @@ while true; do
   echo "[$START_TS] Iteration $ITERATION started (pending=$PENDING_BEFORE)" >> "$LOG_FILE"
 
   # --- Write prompt to a temp file ---
-  PROMPT_FILE="$(mktemp /tmp/plugcore-agent-prompt-XXXXXX.txt)"
+  PROMPT_FILE="$(mktemp /tmp/plugcore-agent-prompt-XXXXXX)"
   agent_prompt > "$PROMPT_FILE"
 
   # --- Run Codex in the FOREGROUND ---
-  # This is critical: codex must NOT be backgrounded. Backgrounding causes
-  # silent hangs, output buffering, and stdin read failures.
-  #
-  # -a never              → never pause for human approval
-  # --sandbox workspace-write → full repo write access, no external network
-  # Note: -a must come BEFORE the 'exec' subcommand (global flag)
+  # Kept foreground to avoid stdin detachment, output buffering, and silent hangs.
+  # Output is redirected to the log file to keep the terminal clean.
+  echo " Codex is working... (tail -f agent-loop-raw.log to watch)"
+  _TIMER_START=$(date +%s)
+  ( while true; do
+      _elapsed_s=$(( $(date +%s) - _TIMER_START ))
+      printf "\r   elapsed: %02dh %02dm %02ds" \
+        $(( _elapsed_s/3600 )) $(( (_elapsed_s%3600)/60 )) $(( _elapsed_s%60 ))
+      sleep 1
+    done ) &
+  _TIMER_PID=$!
+
   codex -a never exec \
-    --sandbox workspace-write \
+    --sandbox read-write \
     -C "$REPO_DIR" \
-    - < "$PROMPT_FILE"
+    - < "$PROMPT_FILE" >> "$REPO_DIR/agent-loop-raw.log" 2>&1
 
   CODEX_EXIT=$?
+  kill $_TIMER_PID 2>/dev/null
+  wait $_TIMER_PID 2>/dev/null
+  printf "\r\033[K"
+  echo " Codex finished in $(_elapsed $(( $(date +%s) - _TIMER_START ))) (exit=$CODEX_EXIT)"
 
   rm -f "$PROMPT_FILE"
 
