@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R09
+> **Next recommended slice:** R10
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 8 |
+| Done | 9 |
 | In progress | 0 |
-| Pending | 23 |
+| Pending | 22 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -27,7 +27,7 @@
 | R06 | config/schema+diagnostics | P2 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R07 | config/interop import | P2 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R08 | config/interop export+utils | P2 | done | 2026-03-30 | 2026-03-30 | 5 | 3 | pass |
-| R09 | modularize interop/otel | P3 | pending | - | - | - | - | - |
+| R09 | modularize interop/otel | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R10 | modularize interop/fluentbit | P3 | pending | - | - | - | - | - |
 | R11 | modularize interop/shared+barrel | P3 | pending | - | - | - | - | - |
 | R12 | modularize logging/channel-runtime | P3 | pending | - | - | - | - | - |
@@ -709,29 +709,44 @@ _None_
 
 ### R09 -- Extract OTel Import/Export from interop.ts
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/config/interop.ts`
+- **Function:** module-level OTel import/export cluster (lines 183-626, 1058-1286, 1465-1477 before extraction)
+- **Category:** fragile
+- **Confidence:** confirmed
+- **Description:** OpenTelemetry Collector import/export logic and its private helpers lived inside the public `config/interop` entry module alongside native and Fluent Bit code, which made the file hard to audit and increased the odds of cross-path regressions during future edits.
+- **Failure scenario:** A follow-up change to OTel translation or shared auth/TLS handling would have to touch the same monolithic file that owns every interop path, making it easier to accidentally break unrelated import/export formats or the public `config/interop.js` surface.
+- **Recommended fix:** Extract the OTel import/export cluster into an internal `src/config/interop/otel.ts` module, move reused helpers into `src/config/interop/shared.ts`, and keep `src/config/interop.ts` as the unchanged public entry point.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/config/interop.ts`, module-level OTel import/export cluster
+- **Failure scenario:** The public interop entry point stayed tightly coupled to private OTel translator internals, so future OTel changes would continue to raise the risk of regressions across unrelated import/export formats.
+- **Root cause:** `src/config/interop.ts` bundled native import, Fluent Bit import, OTel import/export, and shared helpers into one 1945-line module with no internal separation.
+- **Code change:** Extracted OTel import/export logic into `src/config/interop/otel.ts`, moved shared parsing/auth/TLS/normalization helpers into `src/config/interop/shared.ts`, and rewired `src/config/interop.ts` to keep the same `importLoggingConfig` / `exportLoggingConfig` public API.
+- **Why correct:** The OTel logic now lives in a focused internal module, the shared helpers are reusable for the next interop slices, and existing callers still resolve through the original `src/config/interop.js` entry point without any export-surface change.
+- **Compatibility:** Public exports from `src/config/interop.js` remain exactly `importLoggingConfig` and `exportLoggingConfig`; existing callers and tests continued to compile and pass unchanged.
 
 #### Safe Cleanup Applied
-_None yet_
+- Moved 1095 lines out of `src/config/interop.ts` (`1945` -> `850` via `wc -l`).
+- Created `src/config/interop/otel.ts` (`848` lines) and `src/config/interop/shared.ts` (`302` lines).
+- Preserved the public API of `src/config/interop.js`; the compiled export surface remains only `importLoggingConfig` and `exportLoggingConfig`.
 
 #### Likely Issues Deferred
 _None yet_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 60 files, 725 tests
+- original file size: PASS (`wc -l src/config/interop.ts src/config/interop/otel.ts src/config/interop/shared.ts`) -- `src/config/interop.ts` 1945 -> 850 lines
+- import path verification: PASS (`dist/config/interop.js` export check + existing callers build/test`) -- `src/admin/services/config.ts` and `tests/unit/config/interop.test.ts` continued to work without import changes, and no new public exports were introduced
 
 #### Follow-up Items
-_None yet_
+- R10 can extract the Fluent Bit import path into `src/config/interop/fluentbit.ts` against the new internal `shared.ts` module without changing the public `src/config/interop.ts` entry point.
 
 ---
 
