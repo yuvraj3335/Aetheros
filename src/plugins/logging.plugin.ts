@@ -1,11 +1,9 @@
-import pino, { Logger } from 'pino';
 import type { RuleConfig } from '../config/schema.js';
 import type { PlugContext } from '../core/context.js';
 import type { Plugin, PluginConfig } from './plugin.interface.js';
 import { createMasker, type Masker } from './logging/masking.js';
 import { HttpDeliveryManager } from './logging/http-delivery.js';
 import { OtlpDeliveryManager } from './logging/otlp-delivery.js';
-import { buildTransportConfig, type OutputConfig } from './logging/transports.js';
 import {
   compileLoggingProcessors,
   listLoggingProcessorTypes,
@@ -16,7 +14,6 @@ import {
 } from './logging/processors.js';
 import { SUPPORTED_DELIVERY_ACTIONS, type DeliveryControlAction } from './logging/delivery-controls.js';
 import {
-  compileLoggingSinks,
   createBufferedHttpLoggingSink,
   listLoggingSinkTypes,
   registerLoggingSink,
@@ -31,7 +28,15 @@ import {
   resetLoggingVendorProfileRegistry,
   unregisterLoggingVendorProfile,
 } from './logging/vendor-profiles.js';
-import { matchesOutputRouting } from './logging/routing.js';
+import {
+  createChannelRuntime,
+  createEmptyChannelRuntime,
+  closeChannelRuntime,
+  emptySamplingCounters,
+  resolveChannelLogger,
+  resolveChannelMasker,
+  resolveChannelProcessors,
+} from './logging/channel-runtime.js';
 import {
   EventRingBuffer,
   resolveInspectorConfig,
@@ -47,7 +52,6 @@ import {
   assertSafeLogFieldName,
   mergeLoggingConfig,
   normalizeConfig,
-  requiresDedicatedLogger,
   sanitizeLoggingConfigView,
   shouldBufferRequestBody,
   validateLoggingConfig,
@@ -86,15 +90,6 @@ import type {
   RuntimeChannelPolicy,
   RuntimePolicy,
 } from './logging/types.js';
-
-function createEmptyChannelRuntime(): ChannelRuntime {
-  return {
-    logger: null,
-    httpDeliveryManager: null,
-    otlpDeliveryManager: null,
-    sinks: [],
-  };
-}
 
 function normalizeLoggingRuntimeError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
@@ -376,162 +371,6 @@ function normalizeRuntimeControlRequest(
   };
 }
 
-function createDedicatedLogger(outputs: OutputConfig, channelLabel: string): Logger {
-  const transportConfig = buildTransportConfig(outputs);
-  if (!transportConfig) {
-    throw new Error(`No dedicated transports are configured for the ${channelLabel} logging channel`);
-  }
-
-  try {
-    return pino(
-      {
-        level: 'debug',
-        base: undefined,
-      },
-      pino.transport({ targets: transportConfig.targets }),
-    );
-  } catch (error) {
-    throw new Error(
-      `${channelLabel} logging transport creation failed: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-      { cause: error },
-    );
-  }
-}
-
-function createHttpDeliveryDiagnosticEvent(
-  destinationId: string,
-  profile: string,
-): LoggingSinkEvent {
-  return {
-    shaped: {
-      msg: 'PlugCore delivery diagnostic',
-      eventType: 'plugcore.delivery.test',
-      outcome: 'success',
-      timestamp: new Date().toISOString(),
-      requestId: `delivery-test-${destinationId}`,
-      correlationId: `delivery-test-${destinationId}`,
-      serviceName: 'plugcore',
-      serviceVersion: '4.0.0',
-      environment: process.env.NODE_ENV ?? 'development',
-      hostname: 'plugcore',
-      diagnostic: {
-        destinationId,
-        profile,
-        kind: 'http-delivery',
-      },
-    },
-  };
-}
-
-function mergeRuntimeOutputs(
-  baseOutputs: OutputConfig,
-  ruleTemplateOutputs: OutputConfig,
-): OutputConfig {
-  return {
-    ...baseOutputs,
-    http: [...(baseOutputs.http ?? []), ...(ruleTemplateOutputs.http ?? [])],
-    otlp: [...(baseOutputs.otlp ?? []), ...(ruleTemplateOutputs.otlp ?? [])],
-    sinks: [...(baseOutputs.sinks ?? []), ...(ruleTemplateOutputs.sinks ?? [])],
-  };
-}
-
-function createChannelRuntime(
-  policy: RuntimeChannelPolicy,
-  channelLabel: string,
-  ruleTemplateOutputs: OutputConfig,
-): ChannelRuntime {
-  const runtimeOutputs = mergeRuntimeOutputs(policy.outputs, ruleTemplateOutputs);
-  const hasRuntimeHttpOutputs = Array.isArray(runtimeOutputs.http) && runtimeOutputs.http.some((output) => output.enabled !== false);
-  const hasRuntimeOtlpOutputs = Array.isArray(runtimeOutputs.otlp) && runtimeOutputs.otlp.some((output) => output.enabled !== false);
-  return {
-    logger: policy.localOutputsEnabled && requiresDedicatedLogger(policy.outputs)
-      ? createDedicatedLogger(policy.outputs, channelLabel)
-      : null,
-    httpDeliveryManager: hasRuntimeHttpOutputs
-      ? new HttpDeliveryManager<LoggingSinkEvent>(
-        runtimeOutputs.http,
-        policy.delivery,
-        {
-          shouldEnqueue: ({ event, routing }) => !event.canonical || matchesOutputRouting(routing, event.canonical),
-          createDiagnosticEvent: (output) => createHttpDeliveryDiagnosticEvent(output.id, output.profile),
-          scope: {
-            channel: channelLabel as LoggingRuntimeChannelName,
-            transport: 'http',
-          },
-        },
-      )
-      : null,
-    otlpDeliveryManager: hasRuntimeOtlpOutputs
-      ? new OtlpDeliveryManager(runtimeOutputs.otlp, policy.delivery, {
-        channel: channelLabel as LoggingRuntimeChannelName,
-        transport: 'otlp',
-      })
-      : null,
-    sinks: compileLoggingSinks(runtimeOutputs.sinks, channelLabel as LoggingRuntimeChannelName, policy.delivery),
-  };
-}
-
-async function closeChannelRuntime(runtime: ChannelRuntime): Promise<void> {
-  runtime.logger?.flush();
-  await Promise.all([
-    runtime.httpDeliveryManager?.close(),
-    runtime.otlpDeliveryManager?.close(),
-    ...runtime.sinks.map((sink) => sink.instance.close()),
-  ]);
-}
-
-function resolveChannelMasker(
-  effectivePolicy: RuntimeChannelPolicy,
-  basePolicy: RuntimeChannelPolicy,
-  baseMasker: Masker | null,
-): Masker | null {
-  if (effectivePolicy === basePolicy) {
-    return baseMasker;
-  }
-
-  if (!effectivePolicy.redaction.masking?.enabled) {
-    return null;
-  }
-
-  return createMasker(effectivePolicy.redaction.masking);
-}
-
-function resolveChannelLogger(
-  ctx: PlugContext,
-  effectivePolicy: RuntimeChannelPolicy,
-  runtime: ChannelRuntime,
-): Logger | null {
-  if (!effectivePolicy.localOutputsEnabled) {
-    return null;
-  }
-
-  return runtime.logger ?? ctx.logger.child({}, { level: effectivePolicy.level });
-}
-
-function resolveChannelProcessors(
-  effectivePolicy: RuntimeChannelPolicy,
-  basePolicy: RuntimeChannelPolicy,
-  baseProcessors: CompiledLoggingProcessor[],
-  label: string,
-): CompiledLoggingProcessor[] {
-  if (effectivePolicy === basePolicy) {
-    return baseProcessors;
-  }
-
-  return compileLoggingProcessors(effectivePolicy.processors, label);
-}
-
-function emptySamplingCounters(): SamplingCounters {
-  return {
-    totalRequests: 0,
-    sampledResponses: 0,
-    droppedBySuccessRate: 0,
-    droppedByErrorRate: 0,
-    droppedBySlowRate: 0,
-  };
-}
 
 export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
   let storedConfig: LoggingConfig = defaultConfig ? cloneValue(defaultConfig) : {};
