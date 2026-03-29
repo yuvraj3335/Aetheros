@@ -1,8 +1,6 @@
 import { load } from 'js-yaml';
-import type { LoggingConfig } from '../../plugins/logging/types.js';
 import type {
   HttpOutputConfig,
-  OutputConfig,
   TransportAuthConfig,
   TransportTlsConfig,
 } from '../../plugins/logging/transports.js';
@@ -11,41 +9,6 @@ export type RecommendedSchemaProfile = 'ecs' | 'otel-flat';
 export type SecretReference = { env?: string; inline?: string };
 
 const ENV_PLACEHOLDER_PATTERN = /^\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)\}$/;
-const DEFAULT_IMPORT_PRESET: LoggingConfig['preset'] = 'service';
-
-export function buildImportedLoggingConfig(
-  outputs: OutputConfig,
-  recommendedProfiles: Set<RecommendedSchemaProfile>,
-  warnings: string[],
-): LoggingConfig {
-  const config: LoggingConfig = {
-    preset: DEFAULT_IMPORT_PRESET,
-    outputs: compactOutputConfig(outputs),
-  };
-
-  if (recommendedProfiles.size === 1) {
-    config.schemaProfile = [...recommendedProfiles][0];
-  } else if (recommendedProfiles.size > 1) {
-    warnings.push('PlugCore did not auto-select a schemaProfile because the imported destinations prefer different event shapes. Review schemaProfile before applying.');
-  }
-
-  return config;
-}
-
-function compactOutputConfig(outputs: OutputConfig): OutputConfig {
-  return compactObject({
-    stdout: outputs.stdout,
-    file: outputs.file,
-    errorFile: outputs.errorFile,
-    http: outputs.http && outputs.http.length > 0 ? outputs.http : undefined,
-    otlp: outputs.otlp && outputs.otlp.length > 0 ? outputs.otlp : undefined,
-    sinks: outputs.sinks && outputs.sinks.length > 0 ? outputs.sinks : undefined,
-  });
-}
-
-export function countRemoteOutputs(outputs: OutputConfig): number {
-  return (outputs.http?.length ?? 0) + (outputs.otlp?.length ?? 0) + (outputs.sinks?.length ?? 0);
-}
 
 export function parseYamlDocument(content: string): unknown {
   const parsed = load(content);

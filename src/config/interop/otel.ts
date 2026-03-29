@@ -8,10 +8,8 @@ import type {
 } from '../../plugins/logging/transports.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import {
-  buildImportedLoggingConfig,
   buildSecretReference,
   compactObject,
-  countRemoteOutputs,
   ensurePathSuffix,
   extractHeaderAndAuthConfig,
   isPlainObject,
@@ -27,6 +25,10 @@ import {
   type RecommendedSchemaProfile,
   type SecretReference,
 } from './shared.js';
+import {
+  buildImportedLoggingConfig,
+  countRemoteOutputs,
+} from './validation.js';
 
 export function importOtelCollectorConfig(
   content: string,

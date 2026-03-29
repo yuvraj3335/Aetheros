@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R11
+> **Next recommended slice:** R12
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 10 |
+| Done | 11 |
 | In progress | 0 |
-| Pending | 21 |
+| Pending | 20 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -29,7 +29,7 @@
 | R08 | config/interop export+utils | P2 | done | 2026-03-30 | 2026-03-30 | 5 | 3 | pass |
 | R09 | modularize interop/otel | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R10 | modularize interop/fluentbit | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R11 | modularize interop/shared+barrel | P3 | pending | - | - | - | - | - |
+| R11 | modularize interop/shared+barrel | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R12 | modularize logging/channel-runtime | P3 | pending | - | - | - | - | - |
 | R13 | modularize logging/event-pipeline | P3 | pending | - | - | - | - | - |
 | R14 | modularize core/policy+body | P3 | pending | - | - | - | - | - |
@@ -796,29 +796,46 @@ _None yet_
 
 ### R11 -- Extract Shared Utilities & Finalize interop/ Barrel
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/config/interop.ts`
+- **Function:** remaining native import / validation / entrypoint cluster (lines 1-195 before extraction) plus shared import-construction helpers in `src/config/interop/shared.ts`
+- **Category:** fragile
+- **Confidence:** confirmed
+- **Description:** The public interop entry module still owned native import parsing, validation, warning helpers, and the remaining type/dispatch logic, while `shared.ts` still mixed low-level helpers with logging-config construction helpers.
+- **Failure scenario:** Any follow-up change to native import validation, export warnings, or shared config-construction helpers would still require editing the same public `config/interop` surface, increasing the chance of export drift or unrelated interop regressions.
+- **Recommended fix:** Finish the mechanical extraction into internal `native.ts`, `validation.ts`, and `index.ts` modules, leave `shared.ts` focused on low-level helpers, and keep `src/config/interop.ts` as a pure public barrel re-export.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/config/interop.ts`, remaining native import / validation / entrypoint cluster; `src/config/interop/shared.ts`, imported-config construction helpers
+- **Failure scenario:** The public interop entrypoint stayed coupled to internal native-import and validation details, so future interop changes would continue to carry unnecessary risk for the exported `config/interop.js` API.
+- **Root cause:** R09/R10 extracted OTel and Fluent Bit internals, but the remaining dispatch/types/native-import/validation helpers were still split between the public entry module and `shared.ts`.
+- **Code change:** Created `src/config/interop/index.ts`, `src/config/interop/native.ts`, and `src/config/interop/validation.ts`; moved the remaining native import, validation, redaction-warning, and imported-config construction helpers into those internal modules; trimmed `src/config/interop/shared.ts` down to low-level reusable helpers; and reduced `src/config/interop.ts` to a pure re-export barrel for the existing public API.
+- **Why correct:** The extraction is mechanical, preserves the same runtime export surface and call paths, and leaves the public `src/config/interop.js` entrypoint stable while isolating private helper logic into focused internal modules.
+- **Compatibility:** Existing callers still import `importLoggingConfig`, `exportLoggingConfig`, `ConfigImportFormat`, and `ConfigExportFormat` from `src/config/interop.js`; no runtime exports were added or removed.
 
 #### Safe Cleanup Applied
-_None yet_
+- Moved 185 lines out of `src/config/interop.ts` (`195` -> `10` via `wc -l`).
+- Moved the imported-config construction helpers out of `src/config/interop/shared.ts` (`302` -> `265` via `wc -l`) so `shared.ts` now only contains low-level parsing/auth/TLS/secret utilities.
+- Created `src/config/interop/index.ts` (`113` lines), `src/config/interop/native.ts` (`64` lines), and `src/config/interop/validation.ts` (`63` lines).
+- Final internal interop layout is now 6 focused modules: `index.ts`, `native.ts`, `validation.ts`, `shared.ts`, `otel.ts`, and `fluentbit.ts`.
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 60 files, 725 tests
+- original file size: PASS (`wc -l src/config/interop.ts src/config/interop/index.ts src/config/interop/native.ts src/config/interop/validation.ts src/config/interop/shared.ts src/config/interop/otel.ts src/config/interop/fluentbit.ts`) -- `src/config/interop.ts` 195 -> 10 lines
+- new files created: PASS (`wc -l src/config/interop/index.ts src/config/interop/native.ts src/config/interop/validation.ts`) -- `index.ts` 113 lines, `native.ts` 64 lines, `validation.ts` 63 lines
+- import path verification: PASS (`node --input-type=module -e "const mod = await import('./dist/config/interop.js'); console.log(JSON.stringify(Object.keys(mod).sort()));"`) -- `dist/config/interop.js` still exports only `importLoggingConfig` and `exportLoggingConfig`, and the existing callers in `src/admin/services/config.ts`, `src/shared/api-types.ts`, and `tests/unit/config/interop.test.ts` continued to build/test unchanged
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 

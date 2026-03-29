@@ -7,9 +7,7 @@ import type {
 } from '../../plugins/logging/transports.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import {
-  buildImportedLoggingConfig,
   compactObject,
-  countRemoteOutputs,
   isPlainObject,
   normalizeId,
   parseYamlDocument,
@@ -17,6 +15,10 @@ import {
   readSecretReference,
   type RecommendedSchemaProfile,
 } from './shared.js';
+import {
+  buildImportedLoggingConfig,
+  countRemoteOutputs,
+} from './validation.js';
 
 type FluentBitBlockValue = string | string[];
 type FluentBitBlock = Record<string, FluentBitBlockValue>;
