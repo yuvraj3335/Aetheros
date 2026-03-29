@@ -15,6 +15,8 @@ import type {
   ConfigExportResponse,
   ConfigImportRequest,
   ConfigImportResponse,
+  ConfigValidateRequest,
+  ConfigValidationResponse,
   ConfigResponse,
   HealthResponse,
   LoggingPluginDetail,
@@ -165,6 +167,13 @@ export const api = {
 
   importConfig(payload: ConfigImportRequest): Promise<ConfigImportResponse> {
     return requestJson<ConfigImportResponse>('/config/import', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  validateConfig(payload: ConfigValidateRequest): Promise<ConfigValidationResponse> {
+    return requestJson<ConfigValidationResponse>('/config/validate', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

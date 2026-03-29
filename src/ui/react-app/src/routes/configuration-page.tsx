@@ -6,7 +6,7 @@ import { cloneLoggingConfig, downloadLoggingConfig, downloadTextFile, parseJsonT
 import { formatRelativeTime, formatTime } from '../lib/format.js';
 import { useConfigHistoryQuery } from '../hooks/use-operator-data.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import type { ConfigExportResponse, ConfigImportResponse } from '../types/api.js';
+import type { ConfigExportResponse, ConfigImportResponse, ConfigValidationResponse } from '../types/api.js';
 import { Badge, Button, Card, CodeBlock, DataTable, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 interface RuleDraft {
@@ -132,6 +132,8 @@ export function ConfigurationPage(): JSX.Element {
   const [selectedRevisionId, setSelectedRevisionId] = useState('');
   const [historyPayload, setHistoryPayload] = useState<Record<string, unknown> | null>(null);
   const [ruleDraft, setRuleDraft] = useState<RuleDraft>(DEFAULT_RULE_DRAFT);
+  const [validationResult, setValidationResult] = useState<ConfigValidationResponse | null>(null);
+  const [validationBusy, setValidationBusy] = useState(false);
 
   const configLoaded = pluginQuery.data?.config;
   useEffect(() => {
@@ -184,6 +186,16 @@ export function ConfigurationPage(): JSX.Element {
       return;
     }
 
+    const diagnostics = await validateConfig();
+    if (!diagnostics) {
+      return;
+    }
+
+    if (!diagnostics.valid) {
+      pushToast('Fix the validation errors before applying this config.', 'error');
+      return;
+    }
+
     const response = await applyMutation.mutateAsync({
       actor: 'operator-ui',
       changeSummary: changeSummary.trim() || 'Updated logging config from the Configuration page',
@@ -194,6 +206,44 @@ export function ConfigurationPage(): JSX.Element {
       pushToast('Logging config applied.', 'success');
     } else {
       pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to apply config', 'error');
+    }
+  };
+
+  const validateConfig = async (): Promise<ConfigValidationResponse | null> => {
+    const parsed = parseJsonText<Record<string, unknown>>(configText, 'Logging config JSON');
+    if (!parsed.ok) {
+      pushToast(parsed.error ?? 'Invalid config JSON', 'error');
+      setValidationResult(null);
+      return null;
+    }
+
+    setValidationBusy(true);
+    try {
+      const response = await api.validateConfig({
+        scope: 'logging',
+        config: parsed.value,
+      });
+      setValidationResult(response);
+      if (response.valid) {
+        pushToast(
+          response.summary.warningCount > 0
+            ? `Validation passed with ${response.summary.warningCount} warning${response.summary.warningCount === 1 ? '' : 's'}.`
+            : 'Validation passed.',
+          response.summary.warningCount > 0 ? 'warning' : 'success',
+        );
+      } else {
+        pushToast(
+          `Validation found ${response.summary.errorCount} error${response.summary.errorCount === 1 ? '' : 's'}.`,
+          'error',
+        );
+      }
+      return response;
+    } catch (error) {
+      setValidationResult(null);
+      pushToast(getRequestErrorMessage(error, 'Failed to validate config'), 'error');
+      return null;
+    } finally {
+      setValidationBusy(false);
     }
   };
 
@@ -301,9 +351,15 @@ export function ConfigurationPage(): JSX.Element {
           <TextInput value={changeSummary} onChange={(event) => setChangeSummary(event.currentTarget.value)} placeholder="Describe what this change does" />
         </Field>
         <Field {...withHelpId({ label: 'Logging config JSON' }, 'config-history')}>
-          <TextArea rows={18} value={configText} onChange={(event) => setConfigText(event.currentTarget.value)} />
+          <TextArea rows={18} value={configText} onChange={(event) => {
+            setConfigText(event.currentTarget.value);
+            setValidationResult(null);
+          }} />
         </Field>
         <div className="button-row">
+          <Button disabled={validationBusy} onClick={() => void validateConfig()}>
+            {validationBusy ? 'Validating...' : 'Validate config'}
+          </Button>
           <Button tone="primary" disabled={applyMutation.isPending} onClick={applyConfig}>
             Apply config
           </Button>
@@ -311,6 +367,44 @@ export function ConfigurationPage(): JSX.Element {
             Export YAML
           </Button>
         </div>
+        {validationResult ? (
+          validationResult.summary.totalCount > 0 ? (
+            <div className="stack-list">
+              {validationResult.groups.map((group) => (
+                <section key={group.id} className="nested-card">
+                  <div className="nested-card-header">
+                    <div>
+                      <h3 className="subsection-heading">{group.title}</h3>
+                      <p className="table-subtle">
+                        {group.errorCount} error{group.errorCount === 1 ? '' : 's'}, {group.warningCount} warning{group.warningCount === 1 ? '' : 's'}
+                      </p>
+                    </div>
+                    <Badge tone={group.severity === 'error' ? 'error' : 'warning'}>
+                      {group.severity === 'error' ? 'Needs attention' : 'Warning only'}
+                    </Badge>
+                  </div>
+                  <ul className="compact-list">
+                    {group.diagnostics.map((diagnostic) => (
+                      <li key={`${group.id}-${diagnostic.code}-${diagnostic.location}`}>
+                        <strong>{diagnostic.location}</strong>: {diagnostic.message}
+                        {diagnostic.suggestion ? (
+                          <>
+                            {' '}
+                            <span className="muted-copy">Suggestion: {diagnostic.suggestion}</span>
+                          </>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <Notice tone="info">No validation issues found. This config is ready to apply.</Notice>
+          )
+        ) : (
+          <Notice tone="info">Run validation to catch mistakes and delivery warnings before you apply changes.</Notice>
+        )}
       </Card>
 
       <Card

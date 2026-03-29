@@ -151,6 +151,7 @@ describe('admin OpenAPI integration', () => {
       openapi: '3.1.0',
       paths: expect.objectContaining({
         '/health': expect.any(Object),
+        '/config/validate': expect.any(Object),
         '/config/import': expect.any(Object),
         '/config/export/{format}': expect.any(Object),
         '/recipes': expect.any(Object),

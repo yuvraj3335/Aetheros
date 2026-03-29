@@ -4,6 +4,7 @@ import { render } from '@testing-library/react';
 import type { RenderResult } from '@testing-library/react';
 import { vi } from 'vitest';
 import { getBuiltInConfigRecipe, listBuiltInConfigRecipes } from '../../../src/admin/recipes/library.js';
+import { getConfigDiagnostics } from '../../../src/config/diagnostics.js';
 import { getCapabilityCatalog } from '../../../src/ui/capabilities.js';
 import { OperatorUiApp } from '../../../src/ui/react-app/src/app.js';
 
@@ -648,6 +649,16 @@ export function installOperatorUiMocks(fixtures: FixtureResponses = createOperat
     }
     if (requestUrl.pathname === '/config' && method === 'GET') {
       return jsonResponse(fixtures.config);
+    }
+    if (requestUrl.pathname === '/config/validate' && method === 'POST') {
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as { scope?: 'bootstrap' | 'logging'; config?: Record<string, unknown> }
+        : {};
+      const scope = body.scope === 'bootstrap' ? 'bootstrap' : 'logging';
+      const config = body.config && typeof body.config === 'object' && !Array.isArray(body.config)
+        ? body.config
+        : {};
+      return jsonResponse(getConfigDiagnostics(scope, config));
     }
     if (requestUrl.pathname === '/config/import' && method === 'POST') {
       const body = typeof init?.body === 'string'

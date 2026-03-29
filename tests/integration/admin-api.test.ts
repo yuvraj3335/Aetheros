@@ -1119,6 +1119,39 @@ describe('admin API integration', () => {
     expect(server.getConfig()).toBeUndefined();
   });
 
+  it('returns structured diagnostics through the admin validate route', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/config/validate', 'POST', {
+      scope: 'logging',
+      config: {
+        preset: 'service',
+        outputs: {
+          http: [
+            {
+              profile: 'splunk_hec',
+              url: 'logs.example.com/intake',
+            },
+          ],
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({
+      scope: 'logging',
+      valid: false,
+      groups: expect.arrayContaining([
+        expect.objectContaining({
+          title: 'HTTP output #1',
+          diagnostics: expect.arrayContaining([
+            expect.objectContaining({
+              suggestion: 'Did you mean "splunk-hec"?',
+            }),
+          ]),
+        }),
+      ]),
+    });
+  });
+
   it('serves the React operator UI at /ui with correct content type', async () => {
     const res = await httpRawRequest(adminBaseUrl, '/ui');
 

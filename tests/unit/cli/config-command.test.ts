@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Command } from 'commander';
 
 const { apiRequestMock } = vi.hoisted(() => ({
@@ -14,10 +17,12 @@ import { registerConfigCommand } from '../../../src/cli/commands/config.js';
 
 describe('config CLI command', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
+  let logSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     apiRequestMock.mockReset();
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -60,5 +65,41 @@ describe('config CLI command', () => {
 
     expect(errorSpy).toHaveBeenCalledWith('Error: admin offline');
     expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+
+  it('prints grouped validation diagnostics for local config files', async () => {
+    const filePath = path.join(os.tmpdir(), `plugcore-config-${Date.now()}.yaml`);
+    fs.writeFileSync(filePath, [
+      'preset: service',
+      'outputs:',
+      '  http:',
+      '    - profile: splunk_hec',
+      '      url: logs.example.com/intake',
+    ].join('\n'));
+
+    try {
+      const exitSpy = vi
+        .spyOn(process, 'exit')
+        .mockImplementation(((code?: number) => {
+          throw new Error(`process.exit:${code ?? 0}`);
+        }) as never);
+
+      const program = new Command();
+      registerConfigCommand(program);
+
+      await expect(
+        program.parseAsync(['node', 'plugcore', 'config', 'validate', filePath]),
+      ).rejects.toThrow('process.exit:1');
+
+      expect(apiRequestMock).not.toHaveBeenCalled();
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('Validation summary for'));
+      expect(errorSpy).toHaveBeenCalledWith('HTTP output #1');
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('does not recognize it'));
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('Did you mean "splunk-hec"?'));
+      expect(logSpy).not.toHaveBeenCalled();
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    } finally {
+      fs.unlinkSync(filePath);
+    }
   });
 });

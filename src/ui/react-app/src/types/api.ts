@@ -15,6 +15,12 @@ export type ConfigImportRequest =
 export type ConfigImportResponse =
   operations['importConfig']['responses']['200']['content']['application/json'];
 
+export type ConfigValidateRequest =
+  operations['validateConfigDraft']['requestBody']['content']['application/json'];
+
+export type ConfigValidationResponse =
+  operations['validateConfigDraft']['responses']['200']['content']['application/json'];
+
 export type ConfigExportResponse =
   operations['exportConfig']['responses']['200']['content']['application/json'];
 

@@ -436,6 +436,47 @@ describe('Admin API', () => {
     expect(config.proxy.timeout).toBe(5000);
   });
 
+  it('returns structured diagnostics through /config/validate', async () => {
+    const res = await admin.fastify.inject({
+      method: 'POST',
+      url: '/config/validate',
+      payload: {
+        scope: 'logging',
+        config: {
+          preset: 'service',
+          outputs: {
+            http: [
+              {
+                profile: 'splunk_hec',
+                url: 'logs.example.com/intake',
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      scope: 'logging',
+      valid: false,
+      summary: expect.objectContaining({
+        errorCount: expect.any(Number),
+        warningCount: expect.any(Number),
+      }),
+      groups: expect.arrayContaining([
+        expect.objectContaining({
+          title: 'HTTP output #1',
+          diagnostics: expect.arrayContaining([
+            expect.objectContaining({
+              suggestion: 'Did you mean "splunk-hec"?',
+            }),
+          ]),
+        }),
+      ]),
+    });
+  });
+
   it('imports external config drafts through /config/import', async () => {
     const res = await admin.fastify.inject({
       method: 'POST',

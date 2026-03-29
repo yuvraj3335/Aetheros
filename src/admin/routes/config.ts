@@ -5,6 +5,8 @@ import type {
   ConfigGetResponse,
   ConfigImportRequest,
   ConfigImportResponse,
+  ConfigValidateRequest,
+  ConfigValidationResponse,
   ConfigUpdateRequest,
   ConfigUpdateResponse,
 } from '../../shared/api-types.js';
@@ -13,6 +15,7 @@ import type { ConfigService } from '../services/config.js';
 import {
   resolveConfigExportFormat,
   resolveConfigImportRequest,
+  resolveConfigValidationRequest,
   resolveRuntimeConfigUpdate,
 } from '../services/config.js';
 import { sendServiceError } from './service-errors.js';
@@ -21,6 +24,20 @@ export function registerConfigRoutes(app: FastifyInstance, configService: Config
   app.get<{ Reply: ConfigGetResponse }>('/config', {
     schema: getAdminRouteSchema('getConfig'),
   }, async () => configService.getConfig());
+
+  app.post<{
+    Body: ConfigValidateRequest;
+    Reply: ConfigValidationResponse | ApiErrorResponse;
+  }>('/config/validate', {
+    schema: getAdminRouteSchema('validateConfigDraft'),
+  }, async (request, reply) => {
+    try {
+      const validationRequest = resolveConfigValidationRequest(request.body);
+      return reply.send(configService.validateConfigDraft(validationRequest));
+    } catch (error) {
+      return sendServiceError(reply, error);
+    }
+  });
 
   app.post<{
     Body: ConfigImportRequest;

@@ -4,6 +4,8 @@ import type {
   ConfigGetResponse,
   ConfigImportRequest,
   ConfigImportResponse,
+  ConfigValidateRequest,
+  ConfigValidationResponse,
   ConfigSnapshotResponse,
   ConfigUpdateRequest,
   ConfigUpdateResponse,
@@ -11,6 +13,7 @@ import type {
 } from '../../shared/api-types.js';
 import type { ConfigExportFormat, ConfigImportFormat } from '../../config/interop.js';
 import { exportLoggingConfig, importLoggingConfig } from '../../config/interop.js';
+import { getConfigDiagnostics, type ConfigValidationScope } from '../../config/diagnostics.js';
 import type { LoggingConfig } from '../../plugins/logging/types.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import { sanitizeAdminConfigView } from '../auth.js';
@@ -21,14 +24,21 @@ export interface RuntimeConfigUpdate {
   timeout: number;
 }
 
+export interface RuntimeConfigValidation {
+  scope: ConfigValidationScope;
+  config: Record<string, unknown>;
+}
+
 const CONFIG_IMPORT_FORMATS: readonly ConfigImportFormat[] = ['otel', 'fluentbit', 'yaml', 'json'];
 const CONFIG_EXPORT_FORMATS: readonly ConfigExportFormat[] = ['otel', 'yaml', 'json'];
+const CONFIG_VALIDATE_SCOPES: readonly ConfigValidationScope[] = ['bootstrap', 'logging'];
 
 export interface ConfigService {
   getConfig(): ConfigGetResponse;
   updateRuntimeConfig(update: RuntimeConfigUpdate): Promise<ConfigUpdateResponse>;
   importConfig(request: ConfigImportRequest): ConfigImportResponse;
   exportConfig(format: ConfigExportFormat): ConfigExportResponse;
+  validateConfigDraft(request: RuntimeConfigValidation): ConfigValidationResponse;
 }
 
 export function buildRuntimeConfigUpdateRequest(path: string, value: string): ConfigUpdateRequest {
@@ -125,6 +135,29 @@ export function resolveConfigExportFormat(value: string): ConfigExportFormat {
   }
 
   return format as ConfigExportFormat;
+}
+
+export function resolveConfigValidationRequest(body: unknown): ConfigValidateRequest {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new AdminServiceError(400, 'Request body must be a JSON object');
+  }
+
+  const scope = typeof (body as { scope?: unknown }).scope === 'string'
+    ? (body as { scope: string }).scope.trim().toLowerCase()
+    : '';
+  if (!CONFIG_VALIDATE_SCOPES.includes(scope as ConfigValidationScope)) {
+    throw new AdminServiceError(400, `scope must be one of: ${CONFIG_VALIDATE_SCOPES.join(', ')}`);
+  }
+
+  const config = (body as { config?: unknown }).config;
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    throw new AdminServiceError(400, 'config must be a JSON object');
+  }
+
+  return {
+    scope: scope as ConfigValidationScope,
+    config: config as Record<string, unknown>,
+  };
 }
 
 export function createConfigService(ctx: ConfigServiceContext): ConfigService {
@@ -228,6 +261,10 @@ export function createConfigService(ctx: ConfigServiceContext): ConfigService {
       } catch (error) {
         throw new AdminServiceError(400, `Failed to export config: ${getErrorMessage(error)}`);
       }
+    },
+
+    validateConfigDraft(request: RuntimeConfigValidation): ConfigValidationResponse {
+      return getConfigDiagnostics(request.scope, request.config);
     },
   };
 }

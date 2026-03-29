@@ -77,6 +77,8 @@ export type GeneratedContractAssertions = [
   AssertTrue<IsAssignable<Generated['EventBufferStats'], EventBufferStats>>,
   AssertTrue<IsAssignable<Generated['EventAggregationSummary'], EventAggregationSummary>>,
   AssertTrue<IsAssignable<Generated['CapabilitiesResponse'], CapabilityCatalog>>,
+  AssertTrue<IsAssignable<ConfigValidateRequest, Generated['ConfigValidateRequest']>>,
+  AssertTrue<IsAssignable<ConfigValidationResponse, Generated['ConfigValidationResponse']>>,
   AssertTrue<IsAssignable<ConfigImportRequest, Generated['ConfigImportRequest']>>,
   AssertTrue<IsAssignable<ConfigImportResponse, Generated['ConfigImportResponse']>>,
   AssertTrue<IsAssignable<ConfigExportResponse, Generated['ConfigExportResponse']>>,
@@ -119,6 +121,50 @@ export interface ConfigUpdateResponse {
       timeout: number;
     };
   };
+}
+
+export type ConfigValidateScope = Generated['ConfigValidateScope'];
+
+export interface ConfigValidateRequest {
+  scope: ConfigValidateScope;
+  config: Record<string, unknown>;
+}
+
+export type ConfigValidationSeverity = Generated['ConfigValidationSeverity'];
+
+export interface ConfigDiagnostic {
+  severity: ConfigValidationSeverity;
+  code: string;
+  path: string;
+  location: string;
+  message: string;
+  suggestion?: string;
+  groupId: string;
+  groupTitle: string;
+}
+
+export interface ConfigDiagnosticGroup {
+  id: string;
+  title: string;
+  severity: ConfigValidationSeverity;
+  errorCount: number;
+  warningCount: number;
+  diagnostics: ConfigDiagnostic[];
+}
+
+export interface ConfigValidationSummary {
+  errorCount: number;
+  warningCount: number;
+  totalCount: number;
+  groupCount: number;
+}
+
+export interface ConfigValidationResponse {
+  scope: ConfigValidateScope;
+  valid: boolean;
+  summary: ConfigValidationSummary;
+  diagnostics: ConfigDiagnostic[];
+  groups: ConfigDiagnosticGroup[];
 }
 
 export interface ConfigImportRequest {

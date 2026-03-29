@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/config/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["validateConfigDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config/import": {
         parameters: {
             query?: never;
@@ -708,6 +724,45 @@ export interface components {
                     timeout: number;
                 };
             };
+        };
+        /** @enum {string} */
+        ConfigValidateScope: "bootstrap" | "logging";
+        ConfigValidateRequest: {
+            scope: components["schemas"]["ConfigValidateScope"];
+            config: components["schemas"]["FreeformObject"];
+        };
+        /** @enum {string} */
+        ConfigValidationSeverity: "error" | "warning";
+        ConfigDiagnostic: {
+            severity: components["schemas"]["ConfigValidationSeverity"];
+            code: string;
+            path: string;
+            location: string;
+            message: string;
+            suggestion?: string;
+            groupId: string;
+            groupTitle: string;
+        };
+        ConfigDiagnosticGroup: {
+            id: string;
+            title: string;
+            severity: components["schemas"]["ConfigValidationSeverity"];
+            errorCount: number;
+            warningCount: number;
+            diagnostics: components["schemas"]["ConfigDiagnostic"][];
+        };
+        ConfigValidationSummary: {
+            errorCount: number;
+            warningCount: number;
+            totalCount: number;
+            groupCount: number;
+        };
+        ConfigValidationResponse: {
+            scope: components["schemas"]["ConfigValidateScope"];
+            valid: boolean;
+            summary: components["schemas"]["ConfigValidationSummary"];
+            diagnostics: components["schemas"]["ConfigDiagnostic"][];
+            groups: components["schemas"]["ConfigDiagnosticGroup"][];
         };
         /** @enum {string} */
         ConfigImportFormat: "otel" | "fluentbit" | "yaml" | "json";
@@ -1531,6 +1586,48 @@ export interface operations {
                 };
             };
             /** @description Runtime update failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    validateConfigDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigValidateRequest"];
+            };
+        };
+        responses: {
+            /** @description Human-readable validation diagnostics for a bootstrap or logging config draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigValidationResponse"];
+                };
+            };
+            /** @description Invalid validation request payload. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation request failure. */
             default: {
                 headers: {
                     [name: string]: unknown;

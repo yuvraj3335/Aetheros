@@ -5,6 +5,7 @@ import {
   validatePluginConfig,
   validateRules,
 } from '../../../src/config/validator.js';
+import { getConfigDiagnostics } from '../../../src/config/diagnostics.js';
 import {
   registerLoggingVendorProfile,
   resetLoggingVendorProfileRegistry,
@@ -963,5 +964,80 @@ describe('validateRules', () => {
 
     expect(result.valid).toBe(false);
     expect(result.errors[0]?.path).toContain('/rules/0/match/clientIp');
+  });
+});
+
+describe('getConfigDiagnostics', () => {
+  it('suggests the closest vendor profile name for common typos', () => {
+    const diagnostics = getConfigDiagnostics('logging', {
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            profile: 'splunk_hec',
+            url: 'https://logs.example.com/intake',
+          },
+        ],
+      },
+    });
+
+    expect(diagnostics.valid).toBe(false);
+    expect(diagnostics.groups).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        title: 'HTTP output #1',
+        diagnostics: expect.arrayContaining([
+          expect.objectContaining({
+            code: 'unknown-profile',
+            suggestion: 'Did you mean "splunk-hec"?',
+          }),
+        ]),
+      }),
+    ]));
+  });
+
+  it('turns malformed URL failures into plain-English diagnostics', () => {
+    const diagnostics = getConfigDiagnostics('logging', {
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            profile: 'generic',
+            url: 'logs.example.com/intake',
+          },
+        ],
+      },
+    });
+
+    expect(diagnostics.valid).toBe(false);
+    expect(diagnostics.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        code: 'invalid-url',
+        message: expect.stringContaining('must start with http:// or https://'),
+        suggestion: 'Enter a full URL such as https://logs.example.com/intake.',
+      }),
+    ]));
+  });
+
+  it('includes warnings for destinations that have compression disabled', () => {
+    const diagnostics = getConfigDiagnostics('logging', {
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            profile: 'generic',
+            url: 'https://logs.example.com/intake',
+          },
+        ],
+      },
+    });
+
+    expect(diagnostics.summary.warningCount).toBeGreaterThan(0);
+    expect(diagnostics.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'compression-disabled',
+        suggestion: 'Set compression to "gzip" to reduce bandwidth and egress overhead.',
+      }),
+    ]));
   });
 });

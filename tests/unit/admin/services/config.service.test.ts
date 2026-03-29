@@ -161,4 +161,42 @@ service:
       },
     });
   });
+
+  it('returns structured validation diagnostics for logging drafts', () => {
+    const { plugins } = createPluginCatalogWithLogging();
+    const service = createConfigService({
+      plugins,
+      config: createBaseConfig(),
+      getRules: () => [],
+      proxyConfigUpdater: vi.fn(),
+    });
+
+    const validation = service.validateConfigDraft({
+      scope: 'logging',
+      config: {
+        preset: 'service',
+        outputs: {
+          http: [
+            {
+              profile: 'splunk_hec',
+              url: 'logs.example.com/intake',
+            },
+          ],
+        },
+      },
+    });
+
+    expect(validation.valid).toBe(false);
+    expect(validation.summary.errorCount).toBeGreaterThan(0);
+    expect(validation.groups).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        title: 'HTTP output #1',
+        diagnostics: expect.arrayContaining([
+          expect.objectContaining({
+            suggestion: 'Did you mean "splunk-hec"?',
+          }),
+        ]),
+      }),
+    ]));
+  });
 });

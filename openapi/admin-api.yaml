@@ -77,6 +77,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+  /config/validate:
+    post:
+      operationId: validateConfigDraft
+      tags: [Config]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigValidateRequest'
+      responses:
+        '200':
+          description: Human-readable validation diagnostics for a bootstrap or logging config draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigValidationResponse'
+        '400':
+          description: Invalid validation request payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Validation request failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /config/import:
     post:
       operationId: importConfig
@@ -1370,6 +1399,93 @@ components:
           required: [proxy]
           additionalProperties: false
       required: [ok, config]
+      additionalProperties: false
+    ConfigValidateScope:
+      type: string
+      enum: [bootstrap, logging]
+    ConfigValidateRequest:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/ConfigValidateScope'
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+      required: [scope, config]
+      additionalProperties: false
+    ConfigValidationSeverity:
+      type: string
+      enum: [error, warning]
+    ConfigDiagnostic:
+      type: object
+      properties:
+        severity:
+          $ref: '#/components/schemas/ConfigValidationSeverity'
+        code:
+          type: string
+        path:
+          type: string
+        location:
+          type: string
+        message:
+          type: string
+        suggestion:
+          type: string
+        groupId:
+          type: string
+        groupTitle:
+          type: string
+      required: [severity, code, path, location, message, groupId, groupTitle]
+      additionalProperties: false
+    ConfigDiagnosticGroup:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        severity:
+          $ref: '#/components/schemas/ConfigValidationSeverity'
+        errorCount:
+          type: integer
+        warningCount:
+          type: integer
+        diagnostics:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigDiagnostic'
+      required: [id, title, severity, errorCount, warningCount, diagnostics]
+      additionalProperties: false
+    ConfigValidationSummary:
+      type: object
+      properties:
+        errorCount:
+          type: integer
+        warningCount:
+          type: integer
+        totalCount:
+          type: integer
+        groupCount:
+          type: integer
+      required: [errorCount, warningCount, totalCount, groupCount]
+      additionalProperties: false
+    ConfigValidationResponse:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/ConfigValidateScope'
+        valid:
+          type: boolean
+        summary:
+          $ref: '#/components/schemas/ConfigValidationSummary'
+        diagnostics:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigDiagnostic'
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigDiagnosticGroup'
+      required: [scope, valid, summary, diagnostics, groups]
       additionalProperties: false
     ConfigImportFormat:
       type: string

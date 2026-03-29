@@ -253,4 +253,31 @@ describe('React operator UI pages', () => {
     });
     expect(await within(exportSection as HTMLElement).findByText(/"preset": "service"/)).toBeInTheDocument();
   });
+
+  it('shows grouped validation diagnostics on the configuration route', async () => {
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+    fireEvent.change(screen.getByLabelText('Logging config JSON'), {
+      target: {
+        value: JSON.stringify({
+          preset: 'service',
+          outputs: {
+            http: [
+              {
+                profile: 'splunk_hec',
+                url: 'logs.example.com/intake',
+              },
+            ],
+          },
+        }, null, 2),
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Validate config' }));
+
+    const diagnosticGroup = (await screen.findByRole('heading', { name: 'HTTP output #1' })).closest('section');
+    expect(diagnosticGroup).not.toBeNull();
+    expect(diagnosticGroup).toHaveTextContent(/error/i);
+    expect(diagnosticGroup).toHaveTextContent(/warning/i);
+  });
 });
