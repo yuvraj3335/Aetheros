@@ -46,6 +46,7 @@ const MUTATING_OPERATION_IDS = new Set([
   'updateConfig',
   'applyRecipe',
   'runPluginRuntimeAction',
+  'runPluginPreflight',
   'updatePluginConfig',
   'applyPluginConfigHistory',
   'rollbackPluginConfigHistory',

@@ -643,6 +643,44 @@ service:
     });
   });
 
+  it('requires authentication for plugin preflight checks when admin API keys are configured', async () => {
+    await admin.stop().catch(() => undefined);
+    config.admin.auth = {
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          value: 'top-secret-admin-key',
+        },
+      ],
+    };
+    admin = createAdminServer();
+
+    const unauthenticated = await admin.fastify.inject({
+      method: 'POST',
+      url: '/plugins/logging/preflight',
+      payload: {
+        includeConnectivity: true,
+      },
+    });
+    expect(unauthenticated.statusCode).toBe(401);
+
+    const authenticated = await admin.fastify.inject({
+      method: 'POST',
+      url: '/plugins/logging/preflight',
+      headers: {
+        authorization: 'Bearer top-secret-admin-key',
+      },
+      payload: {
+        includeConnectivity: true,
+      },
+    });
+
+    expect(authenticated.statusCode).toBe(200);
+    expect(plugin.controlRuntime).toHaveBeenCalledWith('preflight', {
+      includeConnectivity: true,
+    });
+  });
+
   it('supports X-API-Key authentication and key rotation', async () => {
     await admin.stop().catch(() => undefined);
     config.admin.auth = {

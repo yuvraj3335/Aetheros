@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R15
+> **Next recommended slice:** R16
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 14 |
+| Done | 15 |
 | In progress | 0 |
-| Pending | 17 |
+| Pending | 16 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -33,7 +33,7 @@
 | R12 | modularize logging/channel-runtime | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R13 | modularize logging/event-pipeline | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R14 | modularize core/policy+body | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R15 | admin/server+auth | P4 | pending | - | - | - | - | - |
+| R15 | admin/server+auth | P4 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R16 | admin/routes | P4 | pending | - | - | - | - | - |
 | R17 | admin/services core | P4 | pending | - | - | - | - | - |
 | R18 | admin/services secondary | P4 | pending | - | - | - | - | - |
@@ -973,29 +973,40 @@ _None_
 
 ### R15 -- Admin Server & Auth
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/admin/auth.ts`
+- **Function:** `MUTATING_OPERATION_IDS` (line 45) / `isMutatingRequest` (line 216)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The admin auth gate classified `runPluginPreflight` as a non-mutating read, so `/plugins/:name/preflight` bypassed authentication whenever `requireAuthForReads` was left at its default `false`.
+- **Failure scenario:** An unauthenticated caller could trigger logging preflight runs against live plugin config, which can perform outbound HTTP/OTLP connectivity probes and filesystem spillover write checks using the admin server's configured destinations and credentials.
+- **Recommended fix:** Add `runPluginPreflight` to `MUTATING_OPERATION_IDS` so the pre-handler requires admin authentication for the preflight route the same way it already does for runtime actions and other privileged operations.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/admin/auth.ts:45`, `MUTATING_OPERATION_IDS`; regression coverage in `tests/unit/admin/admin-api.test.ts:646`
+- **Failure scenario:** `POST /plugins/logging/preflight` stayed publicly reachable even when admin API keys were configured, allowing unauthenticated preflight probes against live remote destinations.
+- **Root cause:** `shouldRequireAuthentication()` only treats routes as protected-by-default when their OpenAPI `operationId` is present in `MUTATING_OPERATION_IDS`, and the preflight route's `runPluginPreflight` operation ID was missing from that set.
+- **Code change:** Added `runPluginPreflight` to the protected operation ID set and added a unit test that verifies the route now returns `401` without credentials and `200` with a valid admin API key.
+- **Why correct:** Plugin preflight is not a passive read; it invokes `controlRuntime('preflight')`, which can make live connectivity probes and spillover filesystem checks. Reusing the existing mutating-route auth path closes the gap without changing the public route surface.
+- **Compatibility:** Read-only routes remain unchanged. The only behavior change is that plugin preflight now requires the same authentication already expected for other privileged admin operations when admin auth is configured.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 60 files, 726 tests
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 
