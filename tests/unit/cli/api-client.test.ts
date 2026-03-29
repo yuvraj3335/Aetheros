@@ -50,11 +50,13 @@ describe('CLI api-client helpers', () => {
     httpRequestMock.mockReset();
     httpsRequestMock.mockReset();
     delete process.env.PLUGCORE_ADMIN_URL;
+    delete process.env.PLUGCORE_ADMIN_API_KEY;
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     delete process.env.PLUGCORE_ADMIN_URL;
+    delete process.env.PLUGCORE_ADMIN_API_KEY;
   });
 
   describe('ensureApiSuccess', () => {
@@ -141,6 +143,26 @@ describe('CLI api-client helpers', () => {
           headers: expect.objectContaining({
             'content-type': 'application/json',
             'content-length': expect.any(String),
+          }),
+        }),
+        expect.any(Function),
+      );
+    });
+
+    it('sends the configured admin API key as a bearer token', async () => {
+      process.env.PLUGCORE_ADMIN_URL = 'http://127.0.0.1:9090';
+      process.env.PLUGCORE_ADMIN_API_KEY = 'top-secret-admin-key';
+      mockTransport(httpRequestMock, {
+        statusCode: 200,
+        body: JSON.stringify({ ok: true }),
+      });
+
+      await apiRequest('/plugins');
+
+      expect(httpRequestMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            authorization: 'Bearer top-secret-admin-key',
           }),
         }),
         expect.any(Function),

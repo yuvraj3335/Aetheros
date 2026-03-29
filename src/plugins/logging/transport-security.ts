@@ -25,13 +25,13 @@ export interface PreparedTransportTls {
   posture?: SecretComponentPostureRuntimeState;
 }
 
-interface TlsMaterialSelection {
+export interface SecretMaterialSelection {
   inline?: string;
   env?: string;
   file?: string;
 }
 
-interface EvaluatedTlsMaterial {
+export interface ResolvedSecretMaterial {
   ready: boolean;
   value?: string;
   source?: string;
@@ -102,25 +102,25 @@ export function prepareTransportTls(
 
   const verify = config.verify !== false;
   const serverName = normalizeOptionalString(config.serverName, `${label}.tls.serverName`);
-  const ca = evaluateTlsMaterial(
+  const ca = resolveConfiguredSecretMaterial(
     { inline: config.ca, env: config.caEnv, file: config.caFile },
     `${label}.tls.ca`,
     'ca',
     options.strict === true,
   );
-  const cert = evaluateTlsMaterial(
+  const cert = resolveConfiguredSecretMaterial(
     { inline: config.cert, env: config.certEnv, file: config.certFile },
     `${label}.tls.cert`,
     'cert',
     options.strict === true,
   );
-  const key = evaluateTlsMaterial(
+  const key = resolveConfiguredSecretMaterial(
     { inline: config.key, env: config.keyEnv, file: config.keyFile },
     `${label}.tls.key`,
     'key',
     options.strict === true,
   );
-  const passphrase = evaluateTlsMaterial(
+  const passphrase = resolveConfiguredSecretMaterial(
     { inline: config.passphrase, env: config.passphraseEnv, file: config.passphraseFile },
     `${label}.tls.passphrase`,
     'passphrase',
@@ -253,25 +253,25 @@ export function inspectTransportTlsPosture(
     return undefined;
   }
 
-  const ca = evaluateTlsMaterial(
+  const ca = resolveConfiguredSecretMaterial(
     { inline: config.ca, env: config.caEnv, file: config.caFile },
     `${label}.tls.ca`,
     'ca',
     false,
   );
-  const cert = evaluateTlsMaterial(
+  const cert = resolveConfiguredSecretMaterial(
     { inline: config.cert, env: config.certEnv, file: config.certFile },
     `${label}.tls.cert`,
     'cert',
     false,
   );
-  const key = evaluateTlsMaterial(
+  const key = resolveConfiguredSecretMaterial(
     { inline: config.key, env: config.keyEnv, file: config.keyFile },
     `${label}.tls.key`,
     'key',
     false,
   );
-  const passphrase = evaluateTlsMaterial(
+  const passphrase = resolveConfiguredSecretMaterial(
     { inline: config.passphrase, env: config.passphraseEnv, file: config.passphraseFile },
     `${label}.tls.passphrase`,
     'passphrase',
@@ -351,12 +351,12 @@ export async function closeTransportDispatchers(
   }));
 }
 
-function evaluateTlsMaterial(
-  selection: TlsMaterialSelection,
+export function resolveConfiguredSecretMaterial(
+  selection: SecretMaterialSelection,
   label: string,
   field: string,
   strict: boolean,
-): EvaluatedTlsMaterial {
+): ResolvedSecretMaterial {
   const inlineConfigured = typeof selection.inline === 'string' && selection.inline.trim().length > 0;
   const envConfigured = typeof selection.env === 'string' && selection.env.trim().length > 0;
   const fileConfigured = typeof selection.file === 'string' && selection.file.trim().length > 0;

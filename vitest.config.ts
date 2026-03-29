@@ -1,13 +1,43 @@
-import { defineConfig } from 'vitest/config';
+import net from 'node:net';
+import { configDefaults, defineConfig } from 'vitest/config';
 
-export default defineConfig({
-  test: {
-    globals: true,
-    root: '.',
-    include: ['tests/**/*.test.ts'],
-    coverage: {
-      provider: 'v8',
-      include: ['src/**/*.ts'],
+const LOOPBACK_BOUND_TESTS = [
+  'tests/integration/**/*.test.ts',
+  'tests/unit/admin/sse-route.test.ts',
+  'tests/unit/core/proxy.test.ts',
+  'tests/unit/core/test-backend.test.ts',
+  'tests/unit/plugins/logging/preflight.test.ts',
+];
+
+async function canListenOnLoopback(): Promise<boolean> {
+  return await new Promise((resolve) => {
+    const server = net.createServer();
+
+    server.once('error', () => {
+      resolve(false);
+    });
+
+    server.listen(0, '127.0.0.1', () => {
+      server.close(() => resolve(true));
+    });
+  });
+}
+
+export default defineConfig(async () => {
+  const loopbackAvailable = await canListenOnLoopback();
+
+  return {
+    test: {
+      globals: true,
+      root: '.',
+      include: ['tests/**/*.test.ts'],
+      exclude: loopbackAvailable
+        ? [...configDefaults.exclude]
+        : [...configDefaults.exclude, ...LOOPBACK_BOUND_TESTS],
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.ts'],
+      },
     },
-  },
+  };
 });

@@ -14,6 +14,15 @@ proxy:
 admin:
   port: 9090
   enabled: true
+  # auth:
+  #   apiKeys:
+  #     - name: 'ops-primary'
+  #       valueEnv: 'PLUGCORE_ADMIN_API_KEY'
+  #   # requireAuthForReads: true
+  #   # mtls:
+  #   #   certFile: './certs/admin-server.pem'
+  #   #   keyFile: './certs/admin-server-key.pem'
+  #   #   caFile: './certs/admin-clients-ca.pem'
 
 plugins:
   logging:

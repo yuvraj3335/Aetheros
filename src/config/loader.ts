@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import yaml from 'js-yaml';
 import type {
   AdminConfig,
+  AdminApiKeyConfig,
+  AdminAuthConfig,
+  AdminMtlsConfig,
   PlugCoreConfig,
   PluginEntry,
   PluginsConfig,
@@ -113,10 +116,7 @@ export function loadConfig(filePath?: string): PlugCoreConfig {
     ...rawProxy,
   };
 
-  const admin: AdminConfig = {
-    ...DEFAULT_ADMIN,
-    ...(raw.admin as Partial<AdminConfig> | undefined),
-  };
+  const admin = normalizeAdminConfig(raw.admin, env);
 
   const plugins = normalizePlugins(raw.plugins);
   const rules = (raw.rules ?? []) as PlugCoreConfig['rules'];
@@ -155,6 +155,96 @@ function normalizePlugins(rawPlugins: unknown): PluginsConfig {
       config: isPlainObject(loggingEntry.config) ? { ...loggingEntry.config } : {},
     },
   };
+}
+
+function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): AdminConfig {
+  const adminRecord = isPlainObject(rawAdmin) ? rawAdmin : {};
+  const auth = normalizeAdminAuthConfig(adminRecord.auth, env);
+
+  return {
+    ...DEFAULT_ADMIN,
+    ...(adminRecord as Partial<AdminConfig>),
+    ...(auth ? { auth } : {}),
+  };
+}
+
+function normalizeAdminAuthConfig(rawAuth: unknown, env: Record<string, string>): AdminAuthConfig | undefined {
+  const authRecord = isPlainObject(rawAuth) ? rawAuth : {};
+  const apiKeys = normalizeAdminApiKeys(authRecord.apiKeys, env);
+  const requireAuthForReads = authRecord.requireAuthForReads === true;
+  const mtls = normalizeAdminMtlsConfig(authRecord.mtls);
+
+  if (apiKeys.length === 0 && !requireAuthForReads && !mtls) {
+    return undefined;
+  }
+
+  return {
+    ...(apiKeys.length > 0 ? { apiKeys } : {}),
+    ...(requireAuthForReads ? { requireAuthForReads: true } : {}),
+    ...(mtls ? { mtls } : {}),
+  };
+}
+
+function normalizeAdminApiKeys(rawApiKeys: unknown, env: Record<string, string>): AdminApiKeyConfig[] {
+  const apiKeys: AdminApiKeyConfig[] = [];
+
+  if (Array.isArray(rawApiKeys)) {
+    for (const entry of rawApiKeys) {
+      if (!isPlainObject(entry)) {
+        continue;
+      }
+
+      apiKeys.push({
+        name: typeof entry.name === 'string' ? entry.name.trim() : '',
+        ...(typeof entry.value === 'string' ? { value: entry.value } : {}),
+        ...(typeof entry.valueEnv === 'string' ? { valueEnv: entry.valueEnv.trim() } : {}),
+        ...(typeof entry.valueFile === 'string' ? { valueFile: entry.valueFile.trim() } : {}),
+      });
+    }
+  }
+
+  const envAdminApiKey = env.PLUGCORE_ADMIN_API_KEY;
+  if (typeof envAdminApiKey === 'string' && envAdminApiKey.trim().length > 0) {
+    const envKeyName = 'env:PLUGCORE_ADMIN_API_KEY';
+    const existingEntry = apiKeys.find((entry) => entry.name === envKeyName || entry.valueEnv === 'PLUGCORE_ADMIN_API_KEY');
+    if (!existingEntry) {
+      apiKeys.push({
+        name: envKeyName,
+        valueEnv: 'PLUGCORE_ADMIN_API_KEY',
+      });
+    }
+  }
+
+  return apiKeys;
+}
+
+function normalizeAdminMtlsConfig(rawMtls: unknown): AdminMtlsConfig | undefined {
+  if (!isPlainObject(rawMtls)) {
+    return undefined;
+  }
+
+  const normalized: Record<string, string> = {};
+  for (const key of [
+    'ca',
+    'caEnv',
+    'caFile',
+    'cert',
+    'certEnv',
+    'certFile',
+    'key',
+    'keyEnv',
+    'keyFile',
+    'passphrase',
+    'passphraseEnv',
+    'passphraseFile',
+  ]) {
+    const value = rawMtls[key];
+    if (typeof value === 'string' && value.trim().length > 0) {
+      normalized[key] = value;
+    }
+  }
+
+  return Object.keys(normalized).length > 0 ? normalized as AdminMtlsConfig : undefined;
 }
 
 function applyPluginEnvOverrides(

@@ -91,13 +91,14 @@ export function registerStartCommand(program: Command): void {
 
           const proxyPort = server.address?.port ?? opts.port ?? 3000;
           const adminHost = opts.host ?? 'localhost';
+          const adminProtocol = adminServer.protocol ?? 'http';
 
           console.log('');
           console.log('  PlugCore is running');
           console.log('');
           console.log(`  Proxy:    http://${adminHost}:${proxyPort}`);
-          console.log(`  Admin:    http://${adminHost}:${adminPort}`);
-          console.log(`  UI:       http://${adminHost}:${adminPort}/ui`);
+          console.log(`  Admin:    ${adminProtocol}://${adminHost}:${adminPort}`);
+          console.log(`  UI:       ${adminProtocol}://${adminHost}:${adminPort}/ui`);
           console.log('');
           console.log('  Open the UI to configure logging, inspect events, and manage delivery.');
           console.log('');

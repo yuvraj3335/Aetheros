@@ -28,11 +28,13 @@ export interface PluginService {
   applyConfigHistory(
     name: string,
     request: PluginConfigHistoryApplyRequest,
+    authenticatedActor?: string,
   ): Promise<PluginConfigMutationResponse>;
   rollbackConfig(
     name: string,
     revisionId: string,
     request?: PluginConfigRollbackRequest,
+    authenticatedActor?: string,
   ): Promise<PluginConfigRollbackResponse>;
   setEnabledState(name: string, enabled: boolean): Promise<PluginToggleResponse>;
 }
@@ -163,6 +165,7 @@ export function createPluginService(
     async applyConfigHistory(
       name: string,
       request: PluginConfigHistoryApplyRequest,
+      authenticatedActor?: string,
     ): Promise<PluginConfigMutationResponse> {
       ensurePlugin(name);
 
@@ -173,7 +176,7 @@ export function createPluginService(
       try {
         const revision = await applyConfigUpdate(name, request.config, {
           source: typeof request.actor === 'string' && request.actor.trim() === 'operator-ui' ? 'operator-ui' : 'admin-api',
-          actor: typeof request.actor === 'string' ? request.actor : undefined,
+          actor: authenticatedActor ?? (typeof request.actor === 'string' ? request.actor : undefined),
           changeSummary: typeof request.changeSummary === 'string' ? request.changeSummary : undefined,
         });
 
@@ -193,6 +196,7 @@ export function createPluginService(
       name: string,
       revisionId: string,
       request?: PluginConfigRollbackRequest,
+      authenticatedActor?: string,
     ): Promise<PluginConfigRollbackResponse> {
       ensurePlugin(name);
       const targetRevision = configHistory.getRevisionRecord(name, revisionId);
@@ -203,7 +207,7 @@ export function createPluginService(
       try {
         const revision = await applyConfigUpdate(name, targetRevision.config as Record<string, unknown>, {
           source: 'rollback',
-          actor: typeof request?.actor === 'string' ? request.actor : undefined,
+          actor: authenticatedActor ?? (typeof request?.actor === 'string' ? request.actor : undefined),
           changeSummary: typeof request?.changeSummary === 'string' ? request.changeSummary : undefined,
           rollbackTargetId: revisionId,
         });

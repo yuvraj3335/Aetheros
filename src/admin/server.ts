@@ -4,6 +4,7 @@ import type { PlugCoreConfig, RuleConfig } from '../config/schema.js';
 import { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
 import type { PluginRegistry } from '../plugins/registry.js';
 import type { RuleMatchStats } from '../rules/engine.js';
+import { createAdminHttpsOptions, isAdminTlsEnabled, registerAdminSecurity } from './auth.js';
 import { registerAdminOpenApi } from './openapi.js';
 import { registerConfigRoutes } from './routes/config.js';
 import { registerEventRoutes } from './routes/events.js';
@@ -32,9 +33,12 @@ export class AdminServer {
   private readonly app: FastifyInstance;
   private readonly options: AdminServerOptions;
   private readonly startTime = Date.now();
+  private readonly tlsEnabled: boolean;
 
   constructor(options: AdminServerOptions) {
     this.options = options;
+    const httpsOptions = createAdminHttpsOptions(this.options.config?.admin);
+    this.tlsEnabled = isAdminTlsEnabled(this.options.config?.admin);
     this.app = Fastify({
       logger: false,
       ajv: {
@@ -42,8 +46,13 @@ export class AdminServer {
           removeAdditional: false,
         },
       },
+      ...(httpsOptions ? { https: httpsOptions } : {}),
     });
     this.configureValidationErrors();
+    registerAdminSecurity(this.app, {
+      getAdminConfig: () => this.options.config?.admin,
+      logger: this.options.logger,
+    });
     registerAdminOpenApi(this.app);
     this.registerRoutes();
   }
@@ -197,7 +206,7 @@ export class AdminServer {
     const host = this.options.host ?? '0.0.0.0';
 
     await this.app.listen({ port, host });
-    this.options.logger?.info({ port, host }, 'Admin API server started');
+    this.options.logger?.info({ port, host, protocol: this.protocol }, 'Admin API server started');
   }
 
   async stop(): Promise<void> {
@@ -214,5 +223,9 @@ export class AdminServer {
 
   get fastify(): FastifyInstance {
     return this.app;
+  }
+
+  get protocol(): 'http' | 'https' {
+    return this.tlsEnabled ? 'https' : 'http';
   }
 }

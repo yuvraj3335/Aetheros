@@ -284,6 +284,7 @@ export function getAdminRouteSchema(operationId: string): FastifySchema {
     ...(body ? { body } : {}),
     ...(Object.keys(response).length > 0 ? { response } : {}),
   };
+  (schema as Record<string, unknown>).operationId = operationId;
 
   cachedOperationSchemas.set(operationId, deepClone(schema));
   return schema;

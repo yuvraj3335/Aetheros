@@ -44,6 +44,10 @@ export async function apiRequest(
     const payload = body ? JSON.stringify(body) : undefined;
     const headers: Record<string, string> = {};
     const requestImpl = url.protocol === 'https:' ? https.request : http.request;
+    const adminApiKey = process.env.PLUGCORE_ADMIN_API_KEY;
+    if (typeof adminApiKey === 'string' && adminApiKey.trim().length > 0) {
+      headers.authorization = `Bearer ${adminApiKey.trim()}`;
+    }
     if (payload) {
       headers['content-type'] = 'application/json';
       headers['content-length'] = Buffer.byteLength(payload).toString();

@@ -187,7 +187,10 @@ export function registerPluginRoutes(
       }
 
       try {
-        return reply.send(await services.plugins.updatePluginConfig(request.params.name, newConfig));
+        return reply.send(await services.plugins.updatePluginConfig(request.params.name, newConfig, {
+          source: 'admin-api',
+          actor: request.adminAuth?.actor,
+        }));
       } catch (error) {
         return sendServiceError(reply, error);
       }
@@ -212,7 +215,11 @@ export function registerPluginRoutes(
       }
 
       try {
-        return reply.send(await services.plugins.applyConfigHistory(request.params.name, body));
+        return reply.send(await services.plugins.applyConfigHistory(
+          request.params.name,
+          body,
+          request.adminAuth?.actor,
+        ));
       } catch (error) {
         return sendServiceError(reply, error);
       }
@@ -241,6 +248,7 @@ export function registerPluginRoutes(
           request.params.name,
           request.params.revisionId,
           body,
+          request.adminAuth?.actor,
         ));
       } catch (error) {
         return sendServiceError(reply, error);

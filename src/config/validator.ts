@@ -4,8 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeLoggingConfig, validateLoggingConfig } from '../plugins/logging.plugin.js';
 import { validateRuleDeliveryIntent } from '../plugins/logging/rule-delivery-intent.js';
+import { resolveConfiguredSecretMaterial } from '../plugins/logging/transport-security.js';
 import { compilePathMatcher } from '../rules/matchers.js';
 import ipaddr from 'ipaddr.js';
+import type { AdminMtlsConfig } from './schema.js';
 
 export interface ValidationError {
   path: string;
@@ -114,6 +116,11 @@ export function validateConfig(config: unknown): ValidationResult {
   const matcherErrors = validateRuleMatchers(config);
   if (matcherErrors.length > 0) {
     return { valid: false, errors: matcherErrors };
+  }
+
+  const adminAuthErrors = validateAdminAuthConfig(config);
+  if (adminAuthErrors.length > 0) {
+    return { valid: false, errors: adminAuthErrors };
   }
 
   return { valid: true, errors: [] };
@@ -377,6 +384,155 @@ function validateRuleClientIps(clientIpValue: unknown, basePath: string): Valida
     errors.push({
       path: Array.isArray(clientIpValue) ? `${basePath}/${index}` : basePath,
       message: 'must be a valid IP address or CIDR range',
+    });
+  }
+
+  return errors;
+}
+
+function validateAdminAuthConfig(config: unknown): ValidationError[] {
+  if (!config || typeof config !== 'object') {
+    return [];
+  }
+
+  const adminAuth = (config as {
+    admin?: {
+      auth?: {
+        apiKeys?: unknown;
+        requireAuthForReads?: unknown;
+        mtls?: unknown;
+      };
+    };
+  }).admin?.auth;
+
+  if (!adminAuth || typeof adminAuth !== 'object' || Array.isArray(adminAuth)) {
+    return [];
+  }
+
+  const errors: ValidationError[] = [];
+  const authRecord = adminAuth as {
+    apiKeys?: unknown;
+    requireAuthForReads?: unknown;
+    mtls?: unknown;
+  };
+  const apiKeys = Array.isArray(authRecord.apiKeys) ? authRecord.apiKeys : [];
+  const seenNames = new Set<string>();
+
+  for (const [index, candidate] of apiKeys.entries()) {
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      continue;
+    }
+
+    const keyRecord = candidate as {
+      name?: unknown;
+      value?: unknown;
+      valueEnv?: unknown;
+      valueFile?: unknown;
+    };
+    const basePath = `/admin/auth/apiKeys/${index}`;
+    const name = typeof keyRecord.name === 'string' ? keyRecord.name.trim() : '';
+
+    if (!name) {
+      errors.push({
+        path: `${basePath}/name`,
+        message: 'must be a non-empty string',
+      });
+    } else if (seenNames.has(name)) {
+      errors.push({
+        path: `${basePath}/name`,
+        message: `duplicate admin API key name "${name}"`,
+      });
+    } else {
+      seenNames.add(name);
+    }
+
+    try {
+      const selection = resolveConfiguredSecretMaterial(
+        {
+          inline: typeof keyRecord.value === 'string' ? keyRecord.value : undefined,
+          env: typeof keyRecord.valueEnv === 'string' ? keyRecord.valueEnv : undefined,
+          file: typeof keyRecord.valueFile === 'string' ? keyRecord.valueFile : undefined,
+        },
+        `admin.auth.apiKeys[${index}].value`,
+        'value',
+        true,
+      );
+
+      if (!selection.configured) {
+        errors.push({
+          path: basePath,
+          message: 'must configure exactly one of value, valueEnv, or valueFile',
+        });
+      }
+    } catch (error) {
+      errors.push({
+        path: basePath,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  const hasApiKeys = apiKeys.length > 0;
+  const hasMtls = authRecord.mtls !== undefined;
+  if (hasMtls) {
+    errors.push(...validateAdminMtlsConfig(authRecord.mtls as AdminMtlsConfig, '/admin/auth/mtls'));
+  }
+
+  if (authRecord.requireAuthForReads === true && !hasApiKeys && !hasMtls) {
+    errors.push({
+      path: '/admin/auth/requireAuthForReads',
+      message: 'cannot be enabled unless admin authentication is configured',
+    });
+  }
+
+  return errors;
+}
+
+function validateAdminMtlsConfig(config: AdminMtlsConfig, basePath: string): ValidationError[] {
+  const errors: ValidationError[] = [];
+
+  for (const field of ['cert', 'key', 'ca'] as const) {
+    try {
+      const selection = resolveConfiguredSecretMaterial(
+        {
+          inline: config[field],
+          env: config[`${field}Env`],
+          file: config[`${field}File`],
+        },
+        `admin.auth.mtls.${field}`,
+        field,
+        true,
+      );
+
+      if (!selection.configured) {
+        errors.push({
+          path: `${basePath}/${field}`,
+          message: `must configure ${field}, ${field}Env, or ${field}File`,
+        });
+      }
+    } catch (error) {
+      errors.push({
+        path: `${basePath}/${field}`,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  try {
+    resolveConfiguredSecretMaterial(
+      {
+        inline: config.passphrase,
+        env: config.passphraseEnv,
+        file: config.passphraseFile,
+      },
+      'admin.auth.mtls.passphrase',
+      'passphrase',
+      true,
+    );
+  } catch (error) {
+    errors.push({
+      path: `${basePath}/passphrase`,
+      message: error instanceof Error ? error.message : String(error),
     });
   }
 

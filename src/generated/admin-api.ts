@@ -537,6 +537,32 @@ export interface components {
         AdminConfig: {
             port: number;
             enabled: boolean;
+            auth?: components["schemas"]["AdminAuthConfig"];
+        };
+        AdminApiKeyConfig: {
+            name: string;
+            value?: string;
+            valueEnv?: string;
+            valueFile?: string;
+        } & (unknown | unknown | unknown);
+        AdminMtlsConfig: {
+            ca?: string;
+            caEnv?: string;
+            caFile?: string;
+            cert?: string;
+            certEnv?: string;
+            certFile?: string;
+            key?: string;
+            keyEnv?: string;
+            keyFile?: string;
+            passphrase?: string;
+            passphraseEnv?: string;
+            passphraseFile?: string;
+        };
+        AdminAuthConfig: {
+            apiKeys?: components["schemas"]["AdminApiKeyConfig"][];
+            requireAuthForReads?: boolean;
+            mtls?: components["schemas"]["AdminMtlsConfig"];
         };
         PluginEntry: {
             enabled: boolean;
@@ -1359,6 +1385,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Runtime update failure. */
             default: {
                 headers: {
@@ -1570,6 +1605,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Runtime action failure. */
             default: {
                 headers: {
@@ -1658,6 +1702,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Plugin config update failure. */
             default: {
                 headers: {
@@ -1695,6 +1748,15 @@ export interface operations {
             };
             /** @description Invalid config apply payload. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1747,6 +1809,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Rollback failure. */
             default: {
                 headers: {
@@ -1778,6 +1849,15 @@ export interface operations {
                     "application/json": components["schemas"]["PluginToggleResponse"];
                 };
             };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Plugin enable failure. */
             default: {
                 headers: {
@@ -1807,6 +1887,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginToggleResponse"];
+                };
+            };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
             /** @description Plugin disable failure. */
@@ -1864,6 +1953,15 @@ export interface operations {
             };
             /** @description Invalid rule payload. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1957,6 +2055,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Rule update failure. */
             default: {
                 headers: {
@@ -1986,6 +2093,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RuleDeleteResponse"];
+                };
+            };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
             /** @description Rule delete failure. */
@@ -2113,6 +2229,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventsClearResponse"];
+                };
+            };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
             /** @description Event clear failure. */

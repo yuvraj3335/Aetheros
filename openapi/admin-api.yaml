@@ -41,6 +41,10 @@ paths:
     put:
       operationId: updateConfig
       tags: [Config]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       requestBody:
         required: true
         content:
@@ -56,6 +60,12 @@ paths:
                 $ref: '#/components/schemas/ConfigUpdateResponse'
         '400':
           description: Invalid config update request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
           content:
             application/json:
               schema:
@@ -175,6 +185,10 @@ paths:
     post:
       operationId: runPluginRuntimeAction
       tags: [Plugins]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       requestBody:
         required: false
         content:
@@ -190,6 +204,12 @@ paths:
                 $ref: '#/components/schemas/PluginRuntimeActionResponse'
         '400':
           description: Invalid runtime action payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
           content:
             application/json:
               schema:
@@ -237,6 +257,10 @@ paths:
     put:
       operationId: updatePluginConfig
       tags: [Plugins]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       requestBody:
         required: true
         content:
@@ -256,6 +280,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Plugin config update failure.
           content:
@@ -268,6 +298,10 @@ paths:
     post:
       operationId: applyPluginConfigHistory
       tags: [Plugins]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       requestBody:
         required: true
         content:
@@ -287,6 +321,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Config apply failure.
           content:
@@ -300,6 +340,10 @@ paths:
     post:
       operationId: rollbackPluginConfigHistory
       tags: [Plugins]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       requestBody:
         required: false
         content:
@@ -319,6 +363,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Rollback failure.
           content:
@@ -331,6 +381,10 @@ paths:
     post:
       operationId: enablePlugin
       tags: [Plugins]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       responses:
         '200':
           description: Plugin enabled.
@@ -338,6 +392,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PluginToggleResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Plugin enable failure.
           content:
@@ -350,6 +410,10 @@ paths:
     post:
       operationId: disablePlugin
       tags: [Plugins]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       responses:
         '200':
           description: Plugin disabled.
@@ -357,6 +421,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PluginToggleResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Plugin disable failure.
           content:
@@ -377,6 +447,10 @@ paths:
     post:
       operationId: createRule
       tags: [Rules]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       requestBody:
         required: true
         content:
@@ -392,6 +466,12 @@ paths:
                 $ref: '#/components/schemas/RuleConfig'
         '400':
           description: Invalid rule payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
           content:
             application/json:
               schema:
@@ -437,6 +517,10 @@ paths:
     put:
       operationId: updateRule
       tags: [Rules]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       requestBody:
         required: true
         content:
@@ -456,6 +540,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Rule update failure.
           content:
@@ -465,6 +555,10 @@ paths:
     delete:
       operationId: deleteRule
       tags: [Rules]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       responses:
         '200':
           description: Deleted rule.
@@ -472,6 +566,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RuleDeleteResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Rule delete failure.
           content:
@@ -550,6 +650,10 @@ paths:
     delete:
       operationId: clearRecentEvents
       tags: [Events]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       responses:
         '200':
           description: Inspector buffer cleared.
@@ -557,6 +661,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EventsClearResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Event clear failure.
           content:
@@ -713,6 +823,17 @@ paths:
               schema:
                 type: string
 components:
+  securitySchemes:
+    AdminApiKeyBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API key
+    AdminApiKeyHeaderAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+    AdminMutualTlsAuth:
+      type: mutualTLS
   parameters:
     PluginNameParam:
       name: name
@@ -907,7 +1028,66 @@ components:
           type: integer
         enabled:
           type: boolean
+        auth:
+          $ref: '#/components/schemas/AdminAuthConfig'
       required: [port, enabled]
+      additionalProperties: false
+    AdminApiKeyConfig:
+      type: object
+      properties:
+        name:
+          type: string
+        value:
+          type: string
+        valueEnv:
+          type: string
+        valueFile:
+          type: string
+      required: [name]
+      oneOf:
+        - required: [value]
+        - required: [valueEnv]
+        - required: [valueFile]
+      additionalProperties: false
+    AdminMtlsConfig:
+      type: object
+      properties:
+        ca:
+          type: string
+        caEnv:
+          type: string
+        caFile:
+          type: string
+        cert:
+          type: string
+        certEnv:
+          type: string
+        certFile:
+          type: string
+        key:
+          type: string
+        keyEnv:
+          type: string
+        keyFile:
+          type: string
+        passphrase:
+          type: string
+        passphraseEnv:
+          type: string
+        passphraseFile:
+          type: string
+      additionalProperties: false
+    AdminAuthConfig:
+      type: object
+      properties:
+        apiKeys:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminApiKeyConfig'
+        requireAuthForReads:
+          type: boolean
+        mtls:
+          $ref: '#/components/schemas/AdminMtlsConfig'
       additionalProperties: false
     PluginEntry:
       type: object

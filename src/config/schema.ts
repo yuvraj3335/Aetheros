@@ -1,4 +1,4 @@
-import type { OutputRoutingConfig } from '../plugins/logging/transports.js';
+import type { OutputRoutingConfig, TransportTlsConfig } from '../plugins/logging/transports.js';
 
 export interface ServerConfig {
   port: number;
@@ -18,6 +18,22 @@ export interface ProxyConfig {
 export interface AdminConfig {
   port: number;
   enabled: boolean;
+  auth?: AdminAuthConfig;
+}
+
+export interface AdminApiKeyConfig {
+  name: string;
+  value?: string;
+  valueEnv?: string;
+  valueFile?: string;
+}
+
+export type AdminMtlsConfig = Omit<TransportTlsConfig, 'verify' | 'serverName'>;
+
+export interface AdminAuthConfig {
+  apiKeys?: AdminApiKeyConfig[];
+  requireAuthForReads?: boolean;
+  mtls?: AdminMtlsConfig;
 }
 
 export interface PluginEntry {

@@ -30,7 +30,51 @@
       "type": "object",
       "properties": {
         "port": { "type": "integer", "minimum": 0, "maximum": 65535, "default": 9090 },
-        "enabled": { "type": "boolean", "default": true }
+        "enabled": { "type": "boolean", "default": true },
+        "auth": {
+          "type": "object",
+          "properties": {
+            "apiKeys": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "value": { "type": "string" },
+                  "valueEnv": { "type": "string" },
+                  "valueFile": { "type": "string" }
+                },
+                "oneOf": [
+                  { "required": ["value"] },
+                  { "required": ["valueEnv"] },
+                  { "required": ["valueFile"] }
+                ],
+                "additionalProperties": false
+              }
+            },
+            "requireAuthForReads": { "type": "boolean", "default": false },
+            "mtls": {
+              "type": "object",
+              "properties": {
+                "ca": { "type": "string" },
+                "caEnv": { "type": "string" },
+                "caFile": { "type": "string" },
+                "cert": { "type": "string" },
+                "certEnv": { "type": "string" },
+                "certFile": { "type": "string" },
+                "key": { "type": "string" },
+                "keyEnv": { "type": "string" },
+                "keyFile": { "type": "string" },
+                "passphrase": { "type": "string" },
+                "passphraseEnv": { "type": "string" },
+                "passphraseFile": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
       },
       "additionalProperties": false
     },

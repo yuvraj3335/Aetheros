@@ -91,6 +91,21 @@ describe('loadConfig', () => {
     expect(config.plugins.logging?.config.schemaProfile).toBe('ecs');
   });
 
+  it('exposes PLUGCORE_ADMIN_API_KEY as a named admin auth entry', () => {
+    process.env.PLUGCORE_ADMIN_API_KEY = 'super-secret-admin-key';
+
+    const config = loadConfig();
+
+    expect(config.admin.auth).toEqual({
+      apiKeys: [
+        {
+          name: 'env:PLUGCORE_ADMIN_API_KEY',
+          valueEnv: 'PLUGCORE_ADMIN_API_KEY',
+        },
+      ],
+    });
+  });
+
   it('ignores env overrides for removed plugins', () => {
     process.env.PLUGCORE_PLUGIN_RATE_LIMIT_MAX_REQUESTS = '10';
 

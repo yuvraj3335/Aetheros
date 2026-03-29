@@ -7,6 +7,7 @@ import type {
   ConfigUnavailableResponse,
 } from '../../shared/api-types.js';
 import { getErrorMessage } from '../../utils/errors.js';
+import { sanitizeAdminConfigView } from '../auth.js';
 import { AdminServiceError } from './errors.js';
 import { sanitizePluginConfigView } from './plugin-config-view.js';
 
@@ -127,7 +128,7 @@ export function createConfigService(ctx: ConfigServiceContext): ConfigService {
           changeOrigin: ctx.config.proxy.changeOrigin,
           xfwd: ctx.config.proxy.xfwd,
         },
-        admin: ctx.config.admin,
+        admin: sanitizeAdminConfigView(ctx.config.admin),
         plugins: buildPluginConfigView(),
         rules: ctx.getRules(),
       } satisfies ConfigSnapshotResponse;

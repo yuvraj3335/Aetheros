@@ -4,6 +4,10 @@ import type { PlugCoreConfig } from '../../../src/config/schema.js';
 import type { CapturedEvent } from '../../../src/plugins/logging/event-inspector.js';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
+import {
+  createGeneratedTlsAssets,
+  type GeneratedTlsAssets,
+} from '../../fixtures/tls-assets.js';
 
 function createMockPlugin(name: string, priority = 90): Plugin {
   return {
@@ -58,6 +62,11 @@ describe('Admin API', () => {
   let config: PlugCoreConfig;
   let updatedRules: Array<PlugCoreConfig['rules'][number]>;
   let proxyUpdateSpy: ReturnType<typeof vi.fn<(proxyConfig: Partial<PlugCoreConfig['proxy']>) => void>>;
+  let adminLogger: {
+    info: ReturnType<typeof vi.fn>;
+    warn: ReturnType<typeof vi.fn>;
+  };
+  let tlsAssets: GeneratedTlsAssets | null;
 
   beforeEach(async () => {
     registry = new PluginRegistry();
@@ -68,21 +77,33 @@ describe('Admin API', () => {
     config = createBaseConfig();
     updatedRules = [];
     proxyUpdateSpy = vi.fn<(proxyConfig: Partial<PlugCoreConfig['proxy']>) => void>();
+    adminLogger = {
+      info: vi.fn(),
+      warn: vi.fn(),
+    };
+    tlsAssets = null;
 
-    admin = new AdminServer({
+    admin = createAdminServer();
+  });
+
+  afterEach(async () => {
+    await admin.stop().catch(() => undefined);
+    tlsAssets?.cleanup();
+    tlsAssets = null;
+  });
+
+  function createAdminServer(): AdminServer {
+    return new AdminServer({
       registry,
       config,
+      logger: adminLogger as never,
       ruleEngineUpdater: (rules) => {
         updatedRules = [...rules];
       },
       rulesGetter: () => updatedRules,
       proxyConfigUpdater: proxyUpdateSpy,
     });
-  });
-
-  afterEach(async () => {
-    await admin.stop().catch(() => undefined);
-  });
+  }
 
   it('returns health status', async () => {
     const res = await admin.fastify.inject({ method: 'GET', url: '/health' });
@@ -358,6 +379,246 @@ describe('Admin API', () => {
     expect(res.statusCode).toBe(200);
     expect(proxyUpdateSpy).toHaveBeenCalledWith({ timeout: 5000 });
     expect(config.proxy.timeout).toBe(5000);
+  });
+
+  it('requires authentication for mutating routes when admin API keys are configured', async () => {
+    await admin.stop().catch(() => undefined);
+    config.admin.auth = {
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          value: 'top-secret-admin-key',
+        },
+      ],
+    };
+    admin = createAdminServer();
+
+    const readRes = await admin.fastify.inject({ method: 'GET', url: '/plugins/logging' });
+    expect(readRes.statusCode).toBe(200);
+
+    const unauthenticated = await admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+    expect(unauthenticated.statusCode).toBe(401);
+    expect(unauthenticated.json()).toEqual({
+      error: 'Admin API authentication required via API key',
+    });
+
+    const authenticated = await admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      headers: {
+        authorization: 'Bearer top-secret-admin-key',
+      },
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+
+    expect(authenticated.statusCode).toBe(200);
+    expect(proxyUpdateSpy).toHaveBeenCalledWith({ timeout: 5000 });
+  });
+
+  it('supports X-API-Key authentication and key rotation', async () => {
+    await admin.stop().catch(() => undefined);
+    config.admin.auth = {
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          value: 'initial-admin-key',
+        },
+      ],
+    };
+    admin = createAdminServer();
+
+    const initial = await admin.fastify.inject({
+      method: 'POST',
+      url: '/rules',
+      headers: {
+        'x-api-key': 'initial-admin-key',
+      },
+      payload: {
+        plugin: 'logging',
+        match: { path: '/auth-initial' },
+      },
+    });
+    expect(initial.statusCode).toBe(201);
+
+    config.admin.auth.apiKeys = [
+      {
+        name: 'ops-primary',
+        value: 'rotated-admin-key',
+      },
+    ];
+
+    const stale = await admin.fastify.inject({
+      method: 'POST',
+      url: '/rules',
+      headers: {
+        'x-api-key': 'initial-admin-key',
+      },
+      payload: {
+        plugin: 'logging',
+        match: { path: '/auth-stale' },
+      },
+    });
+    expect(stale.statusCode).toBe(401);
+
+    const rotated = await admin.fastify.inject({
+      method: 'POST',
+      url: '/rules',
+      headers: {
+        'x-api-key': 'rotated-admin-key',
+      },
+      payload: {
+        plugin: 'logging',
+        match: { path: '/auth-rotated' },
+      },
+    });
+    expect(rotated.statusCode).toBe(201);
+  });
+
+  it('can require authentication for read routes', async () => {
+    await admin.stop().catch(() => undefined);
+    config.admin.auth = {
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          value: 'top-secret-admin-key',
+        },
+      ],
+      requireAuthForReads: true,
+    };
+    admin = createAdminServer();
+
+    const unauthenticated = await admin.fastify.inject({ method: 'GET', url: '/plugins/logging' });
+    expect(unauthenticated.statusCode).toBe(401);
+
+    const authenticated = await admin.fastify.inject({
+      method: 'GET',
+      url: '/plugins/logging',
+      headers: {
+        authorization: 'Bearer top-secret-admin-key',
+      },
+    });
+    expect(authenticated.statusCode).toBe(200);
+  });
+
+  it('redacts admin auth secrets from /config', async () => {
+    await admin.stop().catch(() => undefined);
+    tlsAssets = createGeneratedTlsAssets();
+    config.admin.auth = {
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          value: 'super-secret-admin-key',
+        },
+      ],
+      mtls: {
+        certFile: tlsAssets.serverCertPath,
+        keyFile: tlsAssets.serverKeyPath,
+        caFile: tlsAssets.caCertPath,
+      },
+    };
+    admin = createAdminServer();
+
+    const res = await admin.fastify.inject({ method: 'GET', url: '/config' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().admin.auth).toEqual({
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          value: '[REDACTED]',
+        },
+      ],
+      mtls: {
+        certFile: tlsAssets.serverCertPath,
+        keyFile: tlsAssets.serverKeyPath,
+        caFile: tlsAssets.caCertPath,
+      },
+    });
+  });
+
+  it('records the authenticated actor in config history revisions', async () => {
+    await admin.stop().catch(() => undefined);
+    config.admin.auth = {
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          value: 'top-secret-admin-key',
+        },
+      ],
+    };
+    admin = createAdminServer();
+
+    const res = await admin.fastify.inject({
+      method: 'POST',
+      url: '/plugins/logging/config/history/apply',
+      headers: {
+        authorization: 'Bearer top-secret-admin-key',
+      },
+      payload: {
+        config: { preset: 'dev', level: 'debug' },
+        actor: 'operator-ui',
+        changeSummary: 'Promote debug preset',
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      revision: expect.objectContaining({
+        source: 'operator-ui',
+        actor: 'ops-primary',
+        changeSummary: 'Promote debug preset',
+      }),
+    });
+  });
+
+  it('emits actor-aware audit logs for mutating operations', async () => {
+    await admin.stop().catch(() => undefined);
+    config.admin.auth = {
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          value: 'top-secret-admin-key',
+        },
+      ],
+    };
+    admin = createAdminServer();
+    adminLogger.info.mockClear();
+
+    const res = await admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      headers: {
+        authorization: 'Bearer top-secret-admin-key',
+      },
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(adminLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor: 'ops-primary',
+        authMethod: 'api-key',
+        operationId: 'updateConfig',
+        statusCode: 200,
+      }),
+      'Admin API mutating operation completed',
+    );
   });
 
   it('creates, updates, and deletes logging rules', async () => {

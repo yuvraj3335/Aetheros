@@ -157,6 +157,44 @@ describe('admin OpenAPI integration', () => {
     });
   });
 
+  it('documents admin auth config and mutating operation security', async () => {
+    const res = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      components: {
+        securitySchemes: {
+          AdminApiKeyBearerAuth: { type: 'http', scheme: 'bearer' },
+          AdminApiKeyHeaderAuth: { type: 'apiKey', in: 'header', name: 'X-API-Key' },
+          AdminMutualTlsAuth: { type: 'mutualTLS' },
+        },
+        schemas: {
+          AdminConfig: {
+            properties: expect.objectContaining({
+              auth: expect.objectContaining({
+                $ref: '#/components/schemas/AdminAuthConfig',
+              }),
+            }),
+          },
+        },
+      },
+      paths: {
+        '/config': {
+          put: expect.objectContaining({
+            security: [
+              { AdminApiKeyBearerAuth: [] },
+              { AdminApiKeyHeaderAuth: [] },
+              { AdminMutualTlsAuth: [] },
+            ],
+            responses: expect.objectContaining({
+              '401': expect.any(Object),
+            }),
+          }),
+        },
+      },
+    });
+  });
+
   it('returns PlugCore-style validation errors when schema validation fails', async () => {
     const res = await admin.fastify.inject({
       method: 'GET',

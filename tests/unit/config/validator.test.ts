@@ -63,6 +63,32 @@ describe('validateConfig', () => {
     expect(result.valid).toBe(true);
   });
 
+  it('accepts admin API authentication config', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        port: 9090,
+        enabled: true,
+        auth: {
+          apiKeys: [
+            {
+              name: 'ops-primary',
+              value: 'top-secret-admin-key',
+            },
+          ],
+          requireAuthForReads: true,
+          mtls: {
+            cert: 'SERVER CERT DATA',
+            key: 'SERVER KEY DATA',
+            ca: 'CLIENT CA DATA',
+          },
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
   it('rejects unknown top-level sections', () => {
     const result = validateConfig({
       proxy: { target: 'http://localhost:8080' },
@@ -118,6 +144,51 @@ describe('validateConfig', () => {
     });
 
     expect(result.valid).toBe(false);
+  });
+
+  it('rejects duplicate admin API key names', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        auth: {
+          apiKeys: [
+            { name: 'ops-primary', value: 'one' },
+            { name: 'ops-primary', value: 'two' },
+          ],
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/auth/apiKeys/1/name',
+          message: expect.stringContaining('duplicate admin API key name'),
+        }),
+      ]),
+    );
+  });
+
+  it('rejects read-auth policy when no admin auth method is configured', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        auth: {
+          requireAuthForReads: true,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/auth/requireAuthForReads',
+          message: expect.stringContaining('cannot be enabled'),
+        }),
+      ]),
+    );
   });
 });
 

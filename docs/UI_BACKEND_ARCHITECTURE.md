@@ -2,10 +2,11 @@
 
 <!-- Changed 2026-03-29: Enterprise architecture and React pivot -->
 <!-- Changed 2026-03-29: P64 shipped with the canonical OpenAPI contract, generated types, Fastify validation, and /api-docs Swagger UI -->
+<!-- Changed 2026-03-29: P65 shipped with admin API authentication, optional mTLS, and authenticated audit-trail identity -->
 
 > **Version:** 2.0.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration in progress — P64 complete, P65–P69 queued
+> **Status:** V2 migration in progress — P64–P65 complete, P66–P69 queued
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -365,7 +366,7 @@ Key rules:
 
 Migration phase status (check PROGRESS_TRACKER.md for current state):
 - P64: OpenAPI Contract Formalization (done)
-- P65: Admin API Security
+- P65: Admin API Security (done)
 - P66: Backend Decoupling (interface boundaries)
 - P67: Vite + React Toolchain Setup
 - P68: UI Framework Migration (React components)

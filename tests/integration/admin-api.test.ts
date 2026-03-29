@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import pino from 'pino';
 import { AdminServer } from '../../src/admin/server.js';
 import { PlugCoreServer } from '../../src/core/server.js';
 import { createLoggingPlugin } from '../../src/plugins/logging.plugin.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
+import { createGeneratedTlsAssets } from '../fixtures/tls-assets.js';
 import { createTestBackend, type TestBackend } from '../fixtures/test-backend.js';
 
 function httpJsonRequest(
@@ -12,23 +15,83 @@ function httpJsonRequest(
   path: string,
   method = 'GET',
   body?: Record<string, unknown>,
+  headers?: Record<string, string>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): Promise<{ statusCode: number; body: Record<string, any> }> {
   return new Promise((resolve, reject) => {
     const url = new URL(path, baseUrl);
     const payload = body ? JSON.stringify(body) : undefined;
+    const requestHeaders = {
+      ...(headers ?? {}),
+      ...(payload
+        ? {
+          'content-type': 'application/json',
+          'content-length': Buffer.byteLength(payload).toString(),
+        }
+        : {}),
+    };
 
     const req = http.request({
       hostname: url.hostname,
       port: url.port,
       path: url.pathname + url.search,
       method,
-      headers: payload
+      headers: Object.keys(requestHeaders).length > 0 ? requestHeaders : undefined,
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => {
+        const raw = Buffer.concat(chunks).toString();
+        resolve({
+          statusCode: res.statusCode ?? 0,
+          body: raw.length > 0 ? JSON.parse(raw) : null,
+        });
+      });
+    });
+
+    req.on('error', reject);
+    if (payload) {
+      req.write(payload);
+    }
+    req.end();
+  });
+}
+
+function httpsJsonRequest(
+  baseUrl: string,
+  path: string,
+  method = 'GET',
+  body?: Record<string, unknown>,
+  options: {
+    headers?: Record<string, string>;
+    ca?: string;
+    cert?: string;
+    key?: string;
+  } = {},
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): Promise<{ statusCode: number; body: Record<string, any> }> {
+  return new Promise((resolve, reject) => {
+    const url = new URL(path, baseUrl);
+    const payload = body ? JSON.stringify(body) : undefined;
+    const requestHeaders = {
+      ...(options.headers ?? {}),
+      ...(payload
         ? {
-            'content-type': 'application/json',
-            'content-length': Buffer.byteLength(payload).toString(),
-          }
-        : undefined,
+          'content-type': 'application/json',
+          'content-length': Buffer.byteLength(payload).toString(),
+        }
+        : {}),
+    };
+
+    const req = https.request({
+      hostname: url.hostname,
+      port: url.port,
+      path: url.pathname + url.search,
+      method,
+      headers: Object.keys(requestHeaders).length > 0 ? requestHeaders : undefined,
+      ...(options.ca ? { ca: options.ca } : {}),
+      ...(options.cert ? { cert: options.cert } : {}),
+      ...(options.key ? { key: options.key } : {}),
     }, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (chunk) => chunks.push(chunk));
@@ -432,6 +495,152 @@ describe('admin API integration', () => {
     expect(pluginState.statusCode).toBe(200);
     expect(pluginState.body.config).toEqual(previousRevisionRes.body.revision.config);
     expect(pluginState.body.configHistory.totalRevisions).toBeGreaterThanOrEqual(3);
+  });
+
+  it('enforces API key auth on mutating routes and records the authenticated actor', async () => {
+    const secureRegistry = new PluginRegistry();
+    secureRegistry.register(createLoggingPlugin());
+    await secureRegistry.updateConfig('logging', { preset: 'service' });
+
+    const secureAdmin = new AdminServer({
+      port: 0,
+      host: '127.0.0.1',
+      logger,
+      registry: secureRegistry,
+      config: {
+        server: { port: 0, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
+        proxy: { target: backend.url, timeout: 30000, changeOrigin: true, xfwd: true },
+        admin: {
+          port: 0,
+          enabled: true,
+          auth: {
+            apiKeys: [
+              {
+                name: 'ops-primary',
+                value: 'top-secret-admin-key',
+              },
+            ],
+          },
+        },
+        plugins: {
+          logging: { enabled: true, priority: 90, config: { preset: 'service' } },
+        },
+        rules: [],
+      },
+      rulesGetter: () => [],
+    });
+
+    try {
+      await secureAdmin.start();
+      const secureBaseUrl = `http://127.0.0.1:${secureAdmin.address!.port}`;
+
+      const unauthenticated = await httpJsonRequest(secureBaseUrl, '/plugins/logging/config', 'PUT', {
+        preset: 'dev',
+      });
+      expect(unauthenticated.statusCode).toBe(401);
+
+      const authenticated = await httpJsonRequest(
+        secureBaseUrl,
+        '/plugins/logging/config/history/apply',
+        'POST',
+        {
+          config: { preset: 'dev', level: 'debug' },
+          actor: 'operator-ui',
+          changeSummary: 'Rotate secure config',
+        },
+        {
+          authorization: 'Bearer top-secret-admin-key',
+        },
+      );
+
+      expect(authenticated.statusCode).toBe(200);
+      expect(authenticated.body.revision).toMatchObject({
+        source: 'operator-ui',
+        actor: 'ops-primary',
+        changeSummary: 'Rotate secure config',
+      });
+    } finally {
+      await secureAdmin.stop().catch(() => undefined);
+    }
+  });
+
+  it('enforces admin mTLS on mutating routes and records the certificate CN', async () => {
+    const tlsAssets = createGeneratedTlsAssets();
+    const secureRegistry = new PluginRegistry();
+    secureRegistry.register(createLoggingPlugin());
+    await secureRegistry.updateConfig('logging', { preset: 'service' });
+
+    const secureAdmin = new AdminServer({
+      port: 0,
+      host: '127.0.0.1',
+      logger,
+      registry: secureRegistry,
+      config: {
+        server: { port: 0, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
+        proxy: { target: backend.url, timeout: 30000, changeOrigin: true, xfwd: true },
+        admin: {
+          port: 0,
+          enabled: true,
+          auth: {
+            mtls: {
+              certFile: tlsAssets.serverCertPath,
+              keyFile: tlsAssets.serverKeyPath,
+              caFile: tlsAssets.caCertPath,
+            },
+          },
+        },
+        plugins: {
+          logging: { enabled: true, priority: 90, config: { preset: 'service' } },
+        },
+        rules: [],
+      },
+      rulesGetter: () => [],
+    });
+
+    const ca = fs.readFileSync(tlsAssets.caCertPath, 'utf8');
+    const cert = fs.readFileSync(tlsAssets.clientCertPath, 'utf8');
+    const key = fs.readFileSync(tlsAssets.clientKeyPath, 'utf8');
+
+    try {
+      await secureAdmin.start();
+      const secureBaseUrl = `https://localhost:${secureAdmin.address!.port}`;
+
+      const unauthorized = await httpsJsonRequest(
+        secureBaseUrl,
+        '/plugins/logging/config/history/apply',
+        'POST',
+        {
+          config: { preset: 'dev' },
+          changeSummary: 'Missing client cert',
+        },
+        { ca },
+      );
+      expect(unauthorized.statusCode).toBe(401);
+
+      const authorized = await httpsJsonRequest(
+        secureBaseUrl,
+        '/plugins/logging/config/history/apply',
+        'POST',
+        {
+          config: { preset: 'dev', level: 'debug' },
+          changeSummary: 'Client certificate update',
+        },
+        {
+          ca,
+          cert,
+          key,
+        },
+      );
+
+      expect(authorized.statusCode).toBe(200);
+      expect(authorized.body.revision).toMatchObject({
+        actor: 'plugcore-client',
+        changeSummary: 'Client certificate update',
+      });
+    } finally {
+      await secureAdmin.stop().catch(() => undefined);
+      tlsAssets.cleanup();
+    }
   });
 
   it('redacts logging transport secrets in admin config views', async () => {
