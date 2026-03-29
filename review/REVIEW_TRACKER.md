@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R03
+> **Next recommended slice:** R04
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 2 |
+| Done | 3 |
 | In progress | 0 |
-| Pending | 29 |
+| Pending | 28 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -21,7 +21,7 @@
 |-------|------|-------|--------|---------|-----------|----------|-------|------|
 | R01 | core/server.ts | P1 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R02 | core/pipeline+proxy+context | P1 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
-| R03 | plugins/logging.plugin.ts | P1 | pending | - | - | - | - | - |
+| R03 | plugins/logging.plugin.ts | P1 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R04 | plugins/logging/delivery | P1 | pending | - | - | - | - | - |
 | R05 | config/loader+validator | P2 | pending | - | - | - | - | - |
 | R06 | config/schema+diagnostics | P2 | pending | - | - | - | - | - |
@@ -188,29 +188,55 @@ _None_
 
 ### R03 -- Logging Plugin Orchestrator
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/plugins/logging.plugin.ts`
+- **Function:** `onRequest` / `onResponse` / `onError` (lines 846, 894, 945)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Channel-local emission failures bubbled out of the hook and aborted the rest of the hook body instead of staying fail-open inside the logging plugin.
+- **Failure scenario:** A throwing default-channel processor or event-building error during `onResponse` rejected the whole hook, so the audit channel never emitted its event even when audit logging was enabled for the request.
+- **Recommended fix:** Wrap each default/audit channel emission path in a per-channel error boundary that logs the failure and allows the sibling channel to continue.
+
+- **File:** `src/plugins/logging.plugin.ts`
+- **Function:** `controlRuntime` (`inspector-clear`, line 1062)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** `inspector-clear` ignored the disabled-inspector state and always returned live ring-buffer stats, which marked the inspector as enabled even when the feature was configured off.
+- **Failure scenario:** Admin/API consumers clearing recent events while the inspector was disabled received `stats.enabled === true`, which contradicted `inspector-query`/`inspector-aggregate` and misrepresented runtime capability state.
+- **Recommended fix:** Short-circuit `inspector-clear` with the same disabled stats payload used by the other inspector runtime actions.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/plugins/logging.plugin.ts:652`, `runChannelEmission` plus hook call sites at lines 846, 894, 945
+- **Failure scenario:** A processor or event-construction failure in the default channel caused the logging hook to reject before the audit channel ran, so sibling-channel delivery was skipped for that request.
+- **Root cause:** The plugin awaited each channel emission directly and relied on the outer plugin pipeline to catch hook failures, which was too coarse to preserve channel independence inside the logging plugin itself.
+- **Code change:** Added `runChannelEmission()` as a local error boundary and routed the default and audit request/response/error paths through it so each channel failure is logged and contained independently.
+- **Why correct:** The plugin now preserves fail-open behavior at the channel boundary, which keeps audit/default emission independent while still surfacing the underlying error through the request logger.
+- **Compatibility:** Public plugin APIs and successful event flows are unchanged; only previously uncaught channel-local failures now stay inside the plugin instead of aborting the hook.
+
+- **Location:** `src/plugins/logging.plugin.ts:1062`, `controlRuntime`
+- **Failure scenario:** Calling `inspector-clear` while the inspector was disabled returned live buffer stats with `enabled: true`, which confused admin/event consumers about whether the inspector was available.
+- **Root cause:** `inspector-clear` skipped the `inspectorEnabled` guard that already existed for `inspector-query` and `inspector-aggregate`.
+- **Code change:** Added an early disabled-state return for `inspector-clear` that mirrors the existing inspector-off responses.
+- **Why correct:** All inspector runtime actions now report a consistent disabled state, so downstream consumers no longer get contradictory runtime metadata.
+- **Compatibility:** The only behavior change is for disabled inspectors; enabled inspector clear behavior is unchanged.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 

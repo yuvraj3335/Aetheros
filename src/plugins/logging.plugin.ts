@@ -649,6 +649,26 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
     });
   }
 
+  async function runChannelEmission(
+    ctx: PlugContext,
+    channel: LoggingRuntimeChannelName,
+    hook: 'onRequest' | 'onResponse' | 'onError',
+    emit: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await emit();
+    } catch (error) {
+      ctx.logger.error(
+        {
+          err: normalizeLoggingRuntimeError(error),
+          channel,
+          hook,
+        },
+        'Logging channel emission failed',
+      );
+    }
+  }
+
   async function emitRequestForChannel(
     ctx: PlugContext,
     channel: CanonicalLogEvent['channel'],
@@ -825,93 +845,101 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
 
     onRequest: async (ctx: PlugContext) => {
       const effectivePolicy = resolveEffectivePolicy(ctx);
-      const effectiveDefaultMasker = resolveChannelMasker(effectivePolicy, policy, defaultMasker);
-      const effectiveDefaultProcessors = resolveChannelProcessors(
-        effectivePolicy,
-        policy,
-        defaultProcessors,
-        'logging.processors',
-      );
-      const defaultEnrichments = collectLogEnrichments(ctx.state, effectiveDefaultMasker);
+      await runChannelEmission(ctx, 'default', 'onRequest', async () => {
+        const effectiveDefaultMasker = resolveChannelMasker(effectivePolicy, policy, defaultMasker);
+        const effectiveDefaultProcessors = resolveChannelProcessors(
+          effectivePolicy,
+          policy,
+          defaultProcessors,
+          'logging.processors',
+        );
+        const defaultEnrichments = collectLogEnrichments(ctx.state, effectiveDefaultMasker);
 
-      await emitRequestForChannel(
-        ctx,
-        'http',
-        effectivePolicy,
-        defaultRuntime,
-        effectiveDefaultMasker,
-        effectiveDefaultProcessors,
-        defaultEnrichments,
-      );
+        await emitRequestForChannel(
+          ctx,
+          'http',
+          effectivePolicy,
+          defaultRuntime,
+          effectiveDefaultMasker,
+          effectiveDefaultProcessors,
+          defaultEnrichments,
+        );
+      });
 
       if (!effectivePolicy.audit.enabled || !effectivePolicy.audit.include.request) {
         return;
       }
 
-      const effectiveAuditMasker = resolveChannelMasker(effectivePolicy.audit, policy.audit, auditMasker);
-      const effectiveAuditProcessors = resolveChannelProcessors(
-        effectivePolicy.audit,
-        policy.audit,
-        auditProcessors,
-        'logging.audit.processors',
-      );
-      const auditEnrichments = collectLogEnrichments(ctx.state, effectiveAuditMasker, ['_log.', '_audit.']);
-      await emitRequestForChannel(
-        ctx,
-        'audit',
-        effectivePolicy.audit,
-        auditRuntime,
-        effectiveAuditMasker,
-        effectiveAuditProcessors,
-        auditEnrichments,
-      );
+      await runChannelEmission(ctx, 'audit', 'onRequest', async () => {
+        const effectiveAuditMasker = resolveChannelMasker(effectivePolicy.audit, policy.audit, auditMasker);
+        const effectiveAuditProcessors = resolveChannelProcessors(
+          effectivePolicy.audit,
+          policy.audit,
+          auditProcessors,
+          'logging.audit.processors',
+        );
+        const auditEnrichments = collectLogEnrichments(ctx.state, effectiveAuditMasker, ['_log.', '_audit.']);
+        await emitRequestForChannel(
+          ctx,
+          'audit',
+          effectivePolicy.audit,
+          auditRuntime,
+          effectiveAuditMasker,
+          effectiveAuditProcessors,
+          auditEnrichments,
+        );
+      });
     },
 
     onResponse: async (ctx: PlugContext) => {
       const effectivePolicy = resolveEffectivePolicy(ctx);
       const durationMs = Number(process.hrtime.bigint() - ctx.request.startTime) / 1_000_000;
-      const effectiveDefaultMasker = resolveChannelMasker(effectivePolicy, policy, defaultMasker);
-      const effectiveDefaultProcessors = resolveChannelProcessors(
-        effectivePolicy,
-        policy,
-        defaultProcessors,
-        'logging.processors',
-      );
-      const defaultEnrichments = collectLogEnrichments(ctx.state, effectiveDefaultMasker);
+      await runChannelEmission(ctx, 'default', 'onResponse', async () => {
+        const effectiveDefaultMasker = resolveChannelMasker(effectivePolicy, policy, defaultMasker);
+        const effectiveDefaultProcessors = resolveChannelProcessors(
+          effectivePolicy,
+          policy,
+          defaultProcessors,
+          'logging.processors',
+        );
+        const defaultEnrichments = collectLogEnrichments(ctx.state, effectiveDefaultMasker);
 
-      await emitResponseForChannel(
-        ctx,
-        'http',
-        effectivePolicy,
-        defaultRuntime,
-        effectiveDefaultMasker,
-        effectiveDefaultProcessors,
-        defaultEnrichments,
-        durationMs,
-      );
+        await emitResponseForChannel(
+          ctx,
+          'http',
+          effectivePolicy,
+          defaultRuntime,
+          effectiveDefaultMasker,
+          effectiveDefaultProcessors,
+          defaultEnrichments,
+          durationMs,
+        );
+      });
 
       if (!effectivePolicy.audit.enabled || !effectivePolicy.audit.include.response) {
         return;
       }
 
-      const effectiveAuditMasker = resolveChannelMasker(effectivePolicy.audit, policy.audit, auditMasker);
-      const effectiveAuditProcessors = resolveChannelProcessors(
-        effectivePolicy.audit,
-        policy.audit,
-        auditProcessors,
-        'logging.audit.processors',
-      );
-      const auditEnrichments = collectLogEnrichments(ctx.state, effectiveAuditMasker, ['_log.', '_audit.']);
-      await emitResponseForChannel(
-        ctx,
-        'audit',
-        effectivePolicy.audit,
-        auditRuntime,
-        effectiveAuditMasker,
-        effectiveAuditProcessors,
-        auditEnrichments,
-        durationMs,
-      );
+      await runChannelEmission(ctx, 'audit', 'onResponse', async () => {
+        const effectiveAuditMasker = resolveChannelMasker(effectivePolicy.audit, policy.audit, auditMasker);
+        const effectiveAuditProcessors = resolveChannelProcessors(
+          effectivePolicy.audit,
+          policy.audit,
+          auditProcessors,
+          'logging.audit.processors',
+        );
+        const auditEnrichments = collectLogEnrichments(ctx.state, effectiveAuditMasker, ['_log.', '_audit.']);
+        await emitResponseForChannel(
+          ctx,
+          'audit',
+          effectivePolicy.audit,
+          auditRuntime,
+          effectiveAuditMasker,
+          effectiveAuditProcessors,
+          auditEnrichments,
+          durationMs,
+        );
+      });
     },
 
     onError: async (ctx: PlugContext, error: Error) => {
@@ -919,50 +947,54 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       const durationMs = ctx.timing.totalDuration > 0
         ? ctx.timing.totalDuration
         : Number(process.hrtime.bigint() - ctx.request.startTime) / 1_000_000;
-      const effectiveDefaultMasker = resolveChannelMasker(effectivePolicy, policy, defaultMasker);
-      const effectiveDefaultProcessors = resolveChannelProcessors(
-        effectivePolicy,
-        policy,
-        defaultProcessors,
-        'logging.processors',
-      );
-      const defaultEnrichments = collectLogEnrichments(ctx.state, effectiveDefaultMasker);
+      await runChannelEmission(ctx, 'default', 'onError', async () => {
+        const effectiveDefaultMasker = resolveChannelMasker(effectivePolicy, policy, defaultMasker);
+        const effectiveDefaultProcessors = resolveChannelProcessors(
+          effectivePolicy,
+          policy,
+          defaultProcessors,
+          'logging.processors',
+        );
+        const defaultEnrichments = collectLogEnrichments(ctx.state, effectiveDefaultMasker);
 
-      await emitErrorForChannel(
-        ctx,
-        'http',
-        effectivePolicy,
-        defaultRuntime,
-        effectiveDefaultMasker,
-        effectiveDefaultProcessors,
-        defaultEnrichments,
-        error,
-        durationMs,
-      );
+        await emitErrorForChannel(
+          ctx,
+          'http',
+          effectivePolicy,
+          defaultRuntime,
+          effectiveDefaultMasker,
+          effectiveDefaultProcessors,
+          defaultEnrichments,
+          error,
+          durationMs,
+        );
+      });
 
       if (!effectivePolicy.audit.enabled || !effectivePolicy.audit.include.error) {
         return;
       }
 
-      const effectiveAuditMasker = resolveChannelMasker(effectivePolicy.audit, policy.audit, auditMasker);
-      const effectiveAuditProcessors = resolveChannelProcessors(
-        effectivePolicy.audit,
-        policy.audit,
-        auditProcessors,
-        'logging.audit.processors',
-      );
-      const auditEnrichments = collectLogEnrichments(ctx.state, effectiveAuditMasker, ['_log.', '_audit.']);
-      await emitErrorForChannel(
-        ctx,
-        'audit',
-        effectivePolicy.audit,
-        auditRuntime,
-        effectiveAuditMasker,
-        effectiveAuditProcessors,
-        auditEnrichments,
-        error,
-        durationMs,
-      );
+      await runChannelEmission(ctx, 'audit', 'onError', async () => {
+        const effectiveAuditMasker = resolveChannelMasker(effectivePolicy.audit, policy.audit, auditMasker);
+        const effectiveAuditProcessors = resolveChannelProcessors(
+          effectivePolicy.audit,
+          policy.audit,
+          auditProcessors,
+          'logging.audit.processors',
+        );
+        const auditEnrichments = collectLogEnrichments(ctx.state, effectiveAuditMasker, ['_log.', '_audit.']);
+        await emitErrorForChannel(
+          ctx,
+          'audit',
+          effectivePolicy.audit,
+          auditRuntime,
+          effectiveAuditMasker,
+          effectiveAuditProcessors,
+          auditEnrichments,
+          error,
+          durationMs,
+        );
+      });
     },
 
     onDestroy: async () => {
@@ -1028,6 +1060,9 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       }
 
       if (action === 'inspector-clear') {
+        if (!inspectorEnabled) {
+          return { ok: true, stats: { enabled: false, bufferSize: 0, currentCount: 0, totalCaptured: 0, oldestSeq: null, newestSeq: null } };
+        }
         eventBuffer.clear();
         return { ok: true, stats: eventBuffer.getStats() };
       }

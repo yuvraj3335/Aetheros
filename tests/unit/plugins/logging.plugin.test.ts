@@ -2302,6 +2302,85 @@ describe('logging plugin v4', () => {
     await plugin.onDestroy?.();
   });
 
+  it('keeps audit emission fail-open when a default processor throws', async () => {
+    const auditEnqueue = vi.fn().mockResolvedValue(undefined);
+    registerLoggingProcessor({
+      type: 'broken-processor',
+      create() {
+        return {
+          process() {
+            throw new Error('processor exploded');
+          },
+        };
+      },
+    });
+    registerLoggingSink({
+      type: 'audit-collector',
+      create() {
+        return {
+          enqueue: auditEnqueue,
+          async control(action) {
+            return { action, destinations: [] };
+          },
+          getRuntimeState() {
+            return {
+              supportedActions: ['pause', 'resume', 'flush', 'test'],
+              destinations: [],
+            };
+          },
+          async close() {},
+        };
+      },
+    });
+
+    const plugin = createLoggingPlugin();
+    await plugin.onInit!({
+      outputs: {
+        stdout: { enabled: true, format: 'json' },
+      },
+      processors: [
+        {
+          id: 'broken-default-processor',
+          type: 'broken-processor',
+        },
+      ],
+      audit: {
+        enabled: true,
+        include: {
+          response: true,
+        },
+        processors: [],
+        outputs: {
+          stdout: { enabled: false },
+          sinks: [
+            {
+              id: 'audit-collector',
+              type: 'audit-collector',
+            },
+          ],
+        },
+      },
+    });
+
+    const { ctx, logger } = createMockContext();
+    await expect(plugin.onResponse!(ctx)).resolves.toBeUndefined();
+
+    expect(auditEnqueue).toHaveBeenCalledWith(expect.objectContaining({
+      canonical: expect.objectContaining({
+        channel: 'audit',
+        eventType: 'http.response',
+      }),
+    }), undefined);
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({
+      channel: 'default',
+      hook: 'onResponse',
+      err: expect.any(Error),
+    }), 'Logging channel emission failed');
+
+    await plugin.onDestroy?.();
+    unregisterLoggingProcessor('broken-processor');
+  });
+
   it('exposes effective sampling policy and counters in runtime state', async () => {
     const plugin = createLoggingPlugin();
 
@@ -2858,6 +2937,24 @@ describe('logging plugin v4', () => {
     expect(result.ok).toBe(true);
     expect(result.events).toHaveLength(0);
     expect(result.stats.enabled).toBe(false);
+
+    await plugin.onDestroy?.();
+  });
+
+  it('inspector-clear returns disabled stats when inspector is off', async () => {
+    const plugin = createLoggingPlugin();
+    await plugin.onInit?.({ preset: 'service', inspector: { enabled: false } });
+
+    const result = await plugin.controlRuntime?.('inspector-clear') as RuntimeState;
+    expect(result.ok).toBe(true);
+    expect(result.stats).toEqual({
+      enabled: false,
+      bufferSize: 0,
+      currentCount: 0,
+      totalCaptured: 0,
+      oldestSeq: null,
+      newestSeq: null,
+    });
 
     await plugin.onDestroy?.();
   });
