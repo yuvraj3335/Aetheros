@@ -175,7 +175,7 @@ class OtlpDeliverySink {
   private queue: QueueEntry[] = [];
   private queuedBytes = 0;
   private flushTimer: NodeJS.Timeout | null = null;
-  private flushPromise: Promise<void> | null = null;
+  private flushPromise: Promise<boolean> | null = null;
   private closed = false;
   private retrying = false;
   private paused = false;
@@ -400,13 +400,15 @@ class OtlpDeliverySink {
     }
 
     this.requestFlush();
-    await this.flushPromise;
+    const flushed = this.flushPromise ? await this.flushPromise : true;
 
     return this.buildControlResult(
       'flush',
-      true,
-      true,
-      'Flush completed for the selected destination',
+      flushed,
+      flushed,
+      flushed
+        ? 'Flush completed for the selected destination'
+        : 'Flush stopped before the selected destination drained',
     );
   }
 
@@ -448,13 +450,15 @@ class OtlpDeliverySink {
     }
 
     this.requestFlush();
-    await this.flushPromise;
+    const replayed = this.flushPromise ? await this.flushPromise : true;
 
     return this.buildControlResult(
       'replay',
-      true,
-      true,
-      'Replay completed for the selected destination',
+      replayed,
+      replayed,
+      replayed
+        ? 'Replay completed for the selected destination'
+        : 'Replay stopped before the selected destination drained',
     );
   }
 
@@ -574,11 +578,17 @@ class OtlpDeliverySink {
   }
 
   private serializeEvent(event: CanonicalLogEvent): QueueEntry {
-    const encoded = JSON.stringify(event);
+    const snapshot = cloneValue(event);
+    const enqueuedAt = Date.now();
+    const encoded = JSON.stringify(toOtlpExportRequest(this.output, [{
+      event: snapshot,
+      bytes: 0,
+      enqueuedAt,
+    }]));
     return {
-      event,
+      event: snapshot,
       bytes: Buffer.byteLength(encoded),
-      enqueuedAt: Date.now(),
+      enqueuedAt,
     };
   }
 
@@ -717,10 +727,10 @@ class OtlpDeliverySink {
     });
   }
 
-  private async flushLoop(): Promise<void> {
+  private async flushLoop(): Promise<boolean> {
     while (this.queue.length > 0 || this.spillover.hasItems) {
       if (this.paused) {
-        break;
+        return false;
       }
 
       const replayBatch = this.spillover.hasItems
@@ -729,11 +739,14 @@ class OtlpDeliverySink {
       const batch = replayBatch
         ? this.buildBatchPayload(replayBatch.entries)
         : this.takeQueueBatch();
+      if (batch.entries.length === 0) {
+        continue;
+      }
       if (replayBatch) {
         this.spillover.beginReplay();
       }
 
-      const delivered = await this.sendBatchWithRetry(batch);
+      const delivered = await this.sendBatchWithRetry(batch, replayBatch !== null);
       if (replayBatch) {
         if (delivered) {
           await this.spillover.ackBatch(replayBatch.spilloverBatch);
@@ -744,9 +757,11 @@ class OtlpDeliverySink {
       }
 
       if (!delivered) {
-        break;
+        return false;
       }
     }
+
+    return true;
   }
 
   private takeQueueBatch(): BatchPayload {
@@ -815,7 +830,7 @@ class OtlpDeliverySink {
     return this.output.secretPosture?.ready !== false;
   }
 
-  private async sendBatchWithRetry(batch: BatchPayload): Promise<boolean> {
+  private async sendBatchWithRetry(batch: BatchPayload, replaying = false): Promise<boolean> {
     for (let attempt = 1; attempt <= this.delivery.retry.maxAttempts; attempt += 1) {
       this.lastAttemptAt = new Date().toISOString();
 
@@ -836,7 +851,9 @@ class OtlpDeliverySink {
         if (!this.delivery.retry.statusCodes.includes(response.status) || attempt === this.delivery.retry.maxAttempts) {
           this.markFailure(message);
           this.failedBatches += 1;
-          await this.persistOrDrop(batch.entries, message);
+          if (!replaying) {
+            await this.persistOrDrop(batch.entries, message);
+          }
           return false;
         }
 
@@ -847,7 +864,9 @@ class OtlpDeliverySink {
         if (attempt === this.delivery.retry.maxAttempts) {
           this.markFailure(message);
           this.failedBatches += 1;
-          await this.persistOrDrop(batch.entries, message);
+          if (!replaying) {
+            await this.persistOrDrop(batch.entries, message);
+          }
           return false;
         }
 
@@ -1036,7 +1055,7 @@ export class OtlpDeliveryManager {
 
   private selectSinks(destinationId?: string): OtlpDeliverySink[] {
     if (!destinationId) {
-      return [...this.sinks];
+      return this.sinks.filter((sink) => !sink.isRuleOnly());
     }
 
     return this.sinks.filter((sink) => sink.matchesDestinationId(destinationId));

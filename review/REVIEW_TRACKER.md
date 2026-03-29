@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R04
+> **Next recommended slice:** R05
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 3 |
+| Done | 4 |
 | In progress | 0 |
-| Pending | 28 |
+| Pending | 27 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -22,7 +22,7 @@
 | R01 | core/server.ts | P1 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R02 | core/pipeline+proxy+context | P1 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R03 | plugins/logging.plugin.ts | P1 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R04 | plugins/logging/delivery | P1 | pending | - | - | - | - | - |
+| R04 | plugins/logging/delivery | P1 | done | 2026-03-30 | 2026-03-30 | 13 | 10 | pass |
 | R05 | config/loader+validator | P2 | pending | - | - | - | - | - |
 | R06 | config/schema+diagnostics | P2 | pending | - | - | - | - | - |
 | R07 | config/interop import | P2 | pending | - | - | - | - | - |
@@ -242,29 +242,215 @@ _None_
 
 ### R04 -- Logging Delivery (HTTP & OTLP)
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/plugins/logging/http-delivery.ts`
+- **Function:** `flush` / `replay` (lines 562, 603)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Delivery control responses always reported success after awaiting `flushPromise`, even when the flush loop stopped because delivery failed.
+- **Failure scenario:** An operator forcing `flush` or `replay` against a failing HTTP collector received `ok: true` even though `sentEvents` stayed at `0` and `failedBatches` increased.
+- **Recommended fix:** Have `flushLoop()` return whether the destination fully drained and propagate that boolean into the `flush` / `replay` control result.
+
+- **File:** `src/plugins/logging/http-delivery.ts`
+- **Function:** `flushLoop` / `sendBatchWithRetry` (lines 890, 1001)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Replay batches that failed terminally were persisted back into spillover even though their original spill files were still unacked on disk.
+- **Failure scenario:** Replaying a still-failing destination doubled the spillover backlog (`storedItems` went from `1` to `2`) and created duplicate delivery risk after recovery.
+- **Recommended fix:** Skip `persistOrDrop()` for replay batches on terminal failure so the original spillover files remain the single source of truth until a later successful replay.
+
+- **File:** `src/plugins/logging/http-delivery.ts`
+- **Function:** `selectSinks` (line 1222)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Manager-wide runtime controls selected hidden `ruleOnly` destinations that `getRuntimeState()` intentionally omits.
+- **Failure scenario:** A global `pause`, `resume`, `flush`, `replay`, or `purge` mutated hidden rule-template outputs that operators could not see in runtime state.
+- **Recommended fix:** Exclude `ruleOnly` sinks from manager-wide control selection unless the caller explicitly targets a destination ID.
+
+- **File:** `src/plugins/logging/http-delivery.ts`
+- **Function:** `flushLoop` (line 890)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** When spillover recovery removed corrupt files and returned no replay entries, the flush loop still built and sent an empty HTTP batch.
+- **Failure scenario:** One corrupt spillover file triggered a bogus empty POST (`[]` for generic JSON-array outputs) and made replay look active even though no event was delivered.
+- **Recommended fix:** Skip sending when the resolved batch contains zero entries.
+
+- **File:** `src/plugins/logging/otlp-delivery.ts`
+- **Function:** `flush` / `replay` (lines 374, 415)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** OTLP delivery controls had the same false-success behavior as HTTP and returned `ok: true` after a failed drain attempt.
+- **Failure scenario:** A forced OTLP `flush` or `replay` against a failing collector reported success even though runtime state showed `failedBatches` growth and `sentEvents: 0`.
+- **Recommended fix:** Propagate the `flushLoop()` drain result back into the control response.
+
+- **File:** `src/plugins/logging/otlp-delivery.ts`
+- **Function:** `flushLoop` / `sendBatchWithRetry` (lines 730, 833)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Failed OTLP replay batches were persisted again even though their original spillover files were still present.
+- **Failure scenario:** A replay against a still-down collector duplicated backlog on disk and could later deliver the same event twice.
+- **Recommended fix:** Treat replay batches as already persisted and skip re-spooling them on terminal failure.
+
+- **File:** `src/plugins/logging/otlp-delivery.ts`
+- **Function:** `selectSinks` (line 1056)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** OTLP manager-wide controls included hidden `ruleOnly` destinations that runtime state does not expose.
+- **Failure scenario:** Operators could unintentionally pause or replay hidden rule-only destinations while only seeing visible destinations in runtime state.
+- **Recommended fix:** Filter hidden `ruleOnly` sinks out of manager-wide control actions unless a destination ID is explicitly supplied.
+
+- **File:** `src/plugins/logging/otlp-delivery.ts`
+- **Function:** `flushLoop` (line 730)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** When corrupt OTLP spillover files were cleaned up before replay, the flush loop still sent an empty OTLP export request.
+- **Failure scenario:** A corrupted spillover file triggered a bogus empty `resourceLogs` POST instead of simply clearing the broken backlog entry.
+- **Recommended fix:** Skip transport sends when the resolved batch has zero entries.
+
+- **File:** `src/plugins/logging/otlp-delivery.ts`
+- **Function:** `serializeEvent` (line 580)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** OTLP queued the live `CanonicalLogEvent` reference instead of a snapshot.
+- **Failure scenario:** Mutating the event after `enqueue()` but before `flush()` changed the exported OTLP payload, so buffered delivery no longer matched the event state at enqueue time.
+- **Recommended fix:** Clone the canonical event at enqueue time and keep the snapshot in the queue entry.
+
+- **File:** `src/plugins/logging/otlp-delivery.ts`
+- **Function:** `serializeEvent` (line 580)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** OTLP size accounting used `JSON.stringify(event)` instead of the real serialized OTLP export body and threw on runtime values like `BigInt`.
+- **Failure scenario:** Queue/batch byte enforcement undercounted outbound payload size, and `enqueue()` rejected with `TypeError` when a canonical event contained `BigInt` enrichments.
+- **Recommended fix:** Size OTLP queue entries from the real single-entry OTLP export payload so byte accounting reflects exported shape and `BigInt` values flow through `toAnyValue()`.
+
+- **File:** `src/plugins/logging/http-delivery.ts`
+- **Function:** `takeQueueBatch` / `buildBatchPayload` (lines 927, 970)
+- **Category:** fragile
+- **Confidence:** confirmed
+- **Description:** HTTP queue/batch `maxBytes` enforcement still uses per-entry payload bytes rather than the final serialized wire body size for vendor/custom batch formats.
+- **Failure scenario:** A batch that appears to fit by entry byte totals can still produce a larger on-the-wire request after JSON-array wrappers, NDJSON separators, or vendor reshaping are added.
+- **Recommended fix:** Rebalance or reject batches using actual serialized body size after batch construction, including the oversize-single-entry path.
+
+- **File:** `src/plugins/logging/http-delivery.ts`
+- **Function:** `resolveGenericHttpOutput` (line 1391)
+- **Category:** missing
+- **Confidence:** confirmed
+- **Description:** Custom vendor profiles with their own `buildBatch()` still cannot opt into `format: "json"` because the generic resolver rejects that format unconditionally.
+- **Failure scenario:** A registered custom HTTP vendor profile that needs a single JSON-object batch payload cannot be configured through `resolveHttpOutputs()`.
+- **Recommended fix:** Add vendor-profile capability metadata so the resolver can allow JSON-object batches when the selected profile provides custom batch serialization.
+
+- **File:** `src/plugins/logging/otlp-delivery.ts`
+- **Function:** `close` (line 530)
+- **Category:** fragile
+- **Confidence:** confirmed
+- **Description:** Shutdown only persists `this.queue`, not the batch already shifted out by `takeQueueBatch()` and actively in flight when the close timeout expires.
+- **Failure scenario:** An OTLP request that hangs past the 2s close timeout can leave `queueSize: 0`, `spillover.storedItems: 0`, and `inFlight: true`, so the in-flight batch is at risk if the process exits immediately after `close()`.
+- **Recommended fix:** Track the active in-flight batch and abort/persist it as part of the close-timeout path before returning.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/plugins/logging/http-delivery.ts:562`, `flush`; `src/plugins/logging/http-delivery.ts:603`, `replay`; `src/plugins/logging/http-delivery.ts:890`, `flushLoop`
+- **Failure scenario:** Forced HTTP flush/replay actions reported success even when delivery stopped on a failed batch.
+- **Root cause:** `flushPromise` resolved whenever the loop exited, but the control surface never knew whether the loop drained or stopped early.
+- **Code change:** Changed `flushLoop()` to return a drain-success boolean and wired `flush()` / `replay()` to return `ok: false` / `changed: false` when delivery did not complete.
+- **Why correct:** Runtime controls now match actual delivery outcome instead of implying success whenever asynchronous work merely finished.
+- **Compatibility:** Successful drains still return the same success shape; only previously misleading failure responses changed.
+
+- **Location:** `src/plugins/logging/http-delivery.ts:890`, `flushLoop`; `src/plugins/logging/http-delivery.ts:1001`, `sendBatchWithRetry`
+- **Failure scenario:** Replaying a failed HTTP spillover entry doubled the disk backlog and created duplicate-send risk on later recovery.
+- **Root cause:** Replay batches reused spillover files that remained on disk, but terminal failures still called `persistOrDrop()` on the same entries.
+- **Code change:** Threaded a `replaying` flag into `sendBatchWithRetry()` and skipped re-spooling replay batches on terminal failure.
+- **Why correct:** Replay batches already have durable storage, so leaving the original spill files untouched preserves backlog without duplicating it.
+- **Compatibility:** Normal in-memory failure handling is unchanged; only replay retries stop multiplying spillover files.
+
+- **Location:** `src/plugins/logging/http-delivery.ts:1222`, `selectSinks`
+- **Failure scenario:** Global HTTP delivery controls acted on hidden rule-only destinations that operators could not see.
+- **Root cause:** Manager-wide selection returned every sink while runtime-state reporting filtered out `ruleOnly` sinks.
+- **Code change:** Filtered `ruleOnly` sinks out of manager-wide control selection unless a destination ID is explicitly targeted.
+- **Why correct:** The control surface now operates on the same destination set that runtime state exposes by default.
+- **Compatibility:** Explicit destination targeting still works for hidden destinations when callers intentionally supply an ID.
+
+- **Location:** `src/plugins/logging/http-delivery.ts:890`, `flushLoop`
+- **Failure scenario:** Corrupt HTTP spillover cleanup triggered an empty POST even though no replayable events remained.
+- **Root cause:** The replay path fell back to an empty queue batch after cleanup removed invalid spillover files.
+- **Code change:** Added a zero-entry guard before beginning replay/send work.
+- **Why correct:** Cleanup-only iterations now skip transport I/O and simply continue until the queue/spillover state is truly empty.
+- **Compatibility:** Non-empty batches are unaffected; only the bogus empty-send case changes.
+
+- **Location:** `src/plugins/logging/otlp-delivery.ts:374`, `flush`; `src/plugins/logging/otlp-delivery.ts:415`, `replay`; `src/plugins/logging/otlp-delivery.ts:730`, `flushLoop`
+- **Failure scenario:** Forced OTLP flush/replay operations reported success even when delivery stopped on a failed collector response.
+- **Root cause:** The OTLP control surface awaited `flushPromise` completion but did not distinguish a complete drain from an early failure exit.
+- **Code change:** Returned a boolean from `flushLoop()` and surfaced that boolean through `flush()` / `replay()`.
+- **Why correct:** Operators now get an accurate success/failure result for forced OTLP drain actions.
+- **Compatibility:** Successful drains still look the same; only failed drains no longer masquerade as success.
+
+- **Location:** `src/plugins/logging/otlp-delivery.ts:730`, `flushLoop`; `src/plugins/logging/otlp-delivery.ts:833`, `sendBatchWithRetry`
+- **Failure scenario:** A failed OTLP replay duplicated spillover backlog and could later deliver the same event twice.
+- **Root cause:** Replay batches still called `persistOrDrop()` on terminal failure even though the original spill files remained unacked.
+- **Code change:** Added replay-aware failure handling that skips re-spooling replay batches.
+- **Why correct:** The original spillover files remain the single durable copy until a successful replay acknowledges them.
+- **Compatibility:** Only replay failure handling changed; non-replay batch failures still spool/drop exactly as before.
+
+- **Location:** `src/plugins/logging/otlp-delivery.ts:1056`, `selectSinks`
+- **Failure scenario:** Manager-wide OTLP control actions operated on hidden rule-only destinations.
+- **Root cause:** `control()` selected all sinks even though runtime-state reporting intentionally omitted `ruleOnly` sinks.
+- **Code change:** Filtered manager-wide OTLP control actions to visible sinks by default.
+- **Why correct:** Global controls now align with the runtime-state surface that operators can inspect.
+- **Compatibility:** Explicit destination IDs still allow intentional control of hidden destinations.
+
+- **Location:** `src/plugins/logging/otlp-delivery.ts:730`, `flushLoop`
+- **Failure scenario:** Corrupt OTLP spillover cleanup still emitted an empty OTLP export request.
+- **Root cause:** The replay path continued into `buildBatchPayload()` / `sendBatchWithRetry()` even when cleanup removed every replayable entry.
+- **Code change:** Added a zero-entry guard before replay/send work.
+- **Why correct:** Cleanup-only replay iterations no longer produce empty network requests.
+- **Compatibility:** All non-empty replay and queue batches behave as before.
+
+- **Location:** `src/plugins/logging/otlp-delivery.ts:580`, `serializeEvent`
+- **Failure scenario:** Mutating a canonical OTLP event after `enqueue()` changed the eventual exported payload.
+- **Root cause:** The queue stored the caller’s live object reference instead of an enqueue-time snapshot.
+- **Code change:** Cloned the canonical event before storing it in the queue entry.
+- **Why correct:** Buffered OTLP delivery now reflects the event state at enqueue time, matching snapshot semantics used elsewhere in the logging pipeline.
+- **Compatibility:** Exported content only changes for previously drifting events; stable inputs are unchanged.
+
+- **Location:** `src/plugins/logging/otlp-delivery.ts:580`, `serializeEvent`
+- **Failure scenario:** OTLP enqueue byte accounting undercounted the exported payload and `BigInt` enrichments threw before delivery even began.
+- **Root cause:** `serializeEvent()` sized entries with `JSON.stringify(event)`, which neither matched OTLP export shape nor handled `BigInt`.
+- **Code change:** Switched OTLP entry sizing to the real single-entry OTLP export payload generated via `toOtlpExportRequest()`.
+- **Why correct:** Byte accounting now matches exported OTLP structure much more closely and inherits `toAnyValue()`’s safe coercion for `BigInt` and other non-JSON primitives.
+- **Compatibility:** Queue/batch gating may become slightly more conservative, but it now reflects actual exported payload size instead of a lossy approximation.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `src/plugins/logging/otlp-delivery.ts`
+- **Function:** `resolveOtlpOutput` / spillover scoping (line 1070 and `delivery-spillover.ts`)
+- **Category:** likely
+- **Confidence:** likely
+- **Description:** Destination IDs are preserved verbatim and later sanitized into filesystem path segments, so two distinct IDs could collapse to the same spillover directory.
+- **Failure scenario:** IDs such as `foo/bar` and `foo bar` could share a spool path after sanitization and interfere with replay/purge isolation.
+- **Recommended fix:** Validate or normalize destination IDs against their spillover path representation and reject collisions up front.
+
+- **File:** `src/plugins/logging/otlp-delivery.ts`
+- **Function:** `normalizeTraceId` / `normalizeSpanId` (lines 1332, 1341)
+- **Category:** likely
+- **Confidence:** likely
+- **Description:** OTLP trace/span normalization only lowercases and regex-checks, so all-zero IDs may still be exported.
+- **Failure scenario:** Invalid upstream trace context made entirely of zeroes could appear as real OTLP trace/span IDs instead of being dropped.
+- **Recommended fix:** Reject all-zero trace and span identifiers in addition to malformed hex strings.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+- Defer a broader HTTP batch-size enforcement pass so custom/vendor serializers are rebalanced against actual serialized wire size without breaking partner-format batching rules.
+- Defer custom-profile JSON-object batch support until vendor-profile capability metadata is exposed to `resolveHttpOutputs()`.
+- Defer OTLP close-timeout hardening until the delivery sink can track and persist in-flight batches that have already been shifted out of memory queues.
 
 ---
 

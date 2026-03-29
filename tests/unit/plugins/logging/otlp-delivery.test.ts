@@ -324,6 +324,101 @@ describe('logging OTLP delivery manager', () => {
     await manager.close();
   });
 
+  it('snapshots canonical OTLP events at enqueue time before flush', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'http://collector:4318/v1/logs',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 10,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    const event = createEvent({ message: 'before flush' });
+    await manager.enqueue(event);
+
+    event.message = 'after enqueue';
+    event.service.serviceName = 'mutated-service';
+
+    const flush = await manager.control('flush', { destinationId: 'otel-main' });
+    expect(flush.destinations[0].ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const payload = JSON.parse(options.body as string);
+    const [resourceLog] = payload.resourceLogs;
+    const [logRecord] = resourceLog.scopeLogs[0].logRecords;
+
+    expect(logRecord.body).toEqual({ stringValue: 'before flush' });
+    expect(resourceLog.resource.attributes).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        key: 'service.name',
+        value: { stringValue: 'orders-api' },
+      }),
+    ]));
+
+    await manager.close();
+  });
+
+  it('stringifies BigInt OTLP enrichments without failing enqueue', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'http://collector:4318/v1/logs',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    await expect(manager.enqueue(createEvent({
+      enrichments: {
+        orderId: 123n,
+      },
+    }))).resolves.toBeUndefined();
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const payload = JSON.parse(options.body as string);
+    const [logRecord] = payload.resourceLogs[0].scopeLogs[0].logRecords;
+
+    expect(logRecord.attributes).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        key: 'plugcore.enrichments',
+        value: expect.objectContaining({
+          kvlistValue: expect.objectContaining({
+            values: expect.arrayContaining([
+              expect.objectContaining({
+                key: 'orderId',
+                value: { stringValue: '123' },
+              }),
+            ]),
+          }),
+        }),
+      }),
+    ]));
+
+    await manager.close();
+  });
+
   it('retries retryable OTLP failures and reports runtime health', async () => {
     fetchMock
       .mockResolvedValueOnce(new Response('busy', { status: 503 }))
@@ -547,6 +642,67 @@ describe('logging OTLP delivery manager', () => {
     await manager.close();
   });
 
+  it('reports failed OTLP flush controls when delivery does not drain', async () => {
+    fetchMock.mockResolvedValue(new Response('collector down', { status: 503 }));
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'http://collector:4318/v1/logs',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 10,
+          flushIntervalMs: 60_000,
+        },
+        retry: {
+          maxAttempts: 1,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+      },
+    );
+
+    await manager.enqueue(createEvent());
+
+    const flush = await manager.control('flush', { destinationId: 'otel-main' });
+    expect(flush.destinations[0]).toEqual(expect.objectContaining({
+      ok: false,
+      changed: false,
+      runtime: expect.objectContaining({
+        failedBatches: 1,
+        sentEvents: 0,
+      }),
+    }));
+
+    await manager.close();
+  });
+
+  it('applies global OTLP delivery controls only to non-rule-only destinations', async () => {
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'visible',
+          url: 'http://collector:4318/v1/logs',
+        },
+        {
+          id: 'hidden',
+          url: 'http://collector:4318/v1/logs',
+          __ruleOnly: true,
+        },
+      ],
+      undefined,
+    );
+
+    const pause = await manager.control('pause');
+    expect(pause.destinations.map((destination) => destination.id)).toEqual(['visible']);
+    expect(manager.getRuntimeState().destinations.map((destination) => destination.id)).toEqual(['visible']);
+
+    await manager.close();
+  });
+
   it('tracks consecutive failures and resets OTLP health after a successful delivery', async () => {
     fetchMock
       .mockResolvedValueOnce(new Response('downstream error', { status: 500 }))
@@ -587,6 +743,101 @@ describe('logging OTLP delivery manager', () => {
       consecutiveFailures: 0,
       sentEvents: 1,
     }));
+
+    await manager.close();
+  });
+
+  it('does not duplicate OTLP spillover entries when replay fails terminally', async () => {
+    const spilloverPath = createTempDir();
+    fetchMock.mockResolvedValue(new Response('collector down', { status: 503 }));
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'http://collector:4318/v1/logs',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+        retry: {
+          maxAttempts: 1,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    await manager.enqueue(createEvent({ requestId: 'req-spill', correlationId: 'corr-spill' }));
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0].spillover.storedItems).toBe(1);
+
+    const replay = await manager.control('replay', { destinationId: 'otel-main' });
+    expect(replay.destinations[0]).toEqual(expect.objectContaining({
+      ok: false,
+      changed: false,
+      action: 'replay',
+      runtime: expect.objectContaining({
+        failedBatches: 2,
+        spillover: expect.objectContaining({
+          storedItems: 1,
+          spooledEvents: 1,
+        }),
+      }),
+    }));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await manager.close();
+  });
+
+  it('skips empty OTLP replay sends when spillover recovery removes corrupt files', async () => {
+    const spilloverPath = createTempDir();
+    const corruptDir = path.join(spilloverPath, 'default', 'otlp', 'otel-main');
+    fs.mkdirSync(corruptDir, { recursive: true });
+    fs.writeFileSync(path.join(corruptDir, '0000000000000-000001-1.json'), '{not json', 'utf8');
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'http://collector:4318/v1/logs',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    const replay = await manager.control('replay', { destinationId: 'otel-main' });
+    expect(replay.destinations[0]).toEqual(expect.objectContaining({
+      ok: true,
+      action: 'replay',
+      runtime: expect.objectContaining({
+        spillover: expect.objectContaining({
+          storedItems: 0,
+          purgedEvents: 1,
+        }),
+      }),
+    }));
+    expect(fetchMock).not.toHaveBeenCalled();
 
     await manager.close();
   });

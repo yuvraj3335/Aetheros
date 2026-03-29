@@ -964,6 +964,67 @@ describe('logging HTTP delivery manager', () => {
     await manager.close();
   });
 
+  it('applies global HTTP delivery controls only to non-rule-only destinations', async () => {
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'visible',
+          url: 'https://logs.example.com/intake',
+        },
+        {
+          id: 'hidden',
+          url: 'https://logs.example.com/intake',
+          __ruleOnly: true,
+        },
+      ],
+      undefined,
+    );
+
+    const pause = await manager.control('pause');
+    expect(pause.destinations.map((destination) => destination.id)).toEqual(['visible']);
+    expect(manager.getRuntimeState().destinations.map((destination) => destination.id)).toEqual(['visible']);
+
+    await manager.close();
+  });
+
+  it('reports failed HTTP flush controls when delivery does not drain', async () => {
+    fetchMock.mockResolvedValue(new Response('collector down', { status: 503 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 10,
+          flushIntervalMs: 60_000,
+        },
+        retry: {
+          maxAttempts: 1,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+      },
+    );
+
+    await manager.enqueue({ msg: 'needs-flush' });
+
+    const flush = await manager.control('flush', { destinationId: 'remote-main' });
+    expect(flush.destinations[0]).toEqual(expect.objectContaining({
+      ok: false,
+      changed: false,
+      runtime: expect.objectContaining({
+        failedBatches: 1,
+        sentEvents: 0,
+      }),
+    }));
+
+    await manager.close();
+  });
+
   it('tracks consecutive failures and resets health after a successful delivery', async () => {
     fetchMock
       .mockResolvedValueOnce(new Response('bad gateway', { status: 502 }))
@@ -1004,6 +1065,58 @@ describe('logging HTTP delivery manager', () => {
       consecutiveFailures: 0,
       sentEvents: 1,
     }));
+
+    await manager.close();
+  });
+
+  it('does not duplicate HTTP spillover entries when replay fails terminally', async () => {
+    const spilloverPath = createTempDir();
+    fetchMock.mockResolvedValue(new Response('collector down', { status: 503 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+        retry: {
+          maxAttempts: 1,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    await manager.enqueue({ msg: 'needs-replay' });
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0].spillover.storedItems).toBe(1);
+
+    const replay = await manager.control('replay', { destinationId: 'remote-main' });
+    expect(replay.destinations[0]).toEqual(expect.objectContaining({
+      ok: false,
+      changed: false,
+      action: 'replay',
+      runtime: expect.objectContaining({
+        failedBatches: 2,
+        spillover: expect.objectContaining({
+          storedItems: 1,
+          spooledEvents: 1,
+        }),
+      }),
+    }));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
     await manager.close();
   });
@@ -1069,6 +1182,49 @@ describe('logging HTTP delivery manager', () => {
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
+
+    await manager.close();
+  });
+
+  it('skips empty HTTP replay sends when spillover recovery removes corrupt files', async () => {
+    const spilloverPath = createTempDir();
+    const corruptDir = path.join(spilloverPath, 'default', 'http', 'remote-main');
+    fs.mkdirSync(corruptDir, { recursive: true });
+    fs.writeFileSync(path.join(corruptDir, '0000000000000-000001-1.json'), '{not json', 'utf8');
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    const replay = await manager.control('replay', { destinationId: 'remote-main' });
+    expect(replay.destinations[0]).toEqual(expect.objectContaining({
+      ok: true,
+      action: 'replay',
+      runtime: expect.objectContaining({
+        spillover: expect.objectContaining({
+          storedItems: 0,
+          purgedEvents: 1,
+        }),
+      }),
+    }));
+    expect(fetchMock).not.toHaveBeenCalled();
 
     await manager.close();
   });
