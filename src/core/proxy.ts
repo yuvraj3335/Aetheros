@@ -135,6 +135,7 @@ export class ProxyManager {
       const parsed = ctx.targetUrl ? parseTargetUrl(ctx.targetUrl) : this.defaultTarget;
       const streamResponse = options.streamResponse ?? false;
       const captureResponseBody = options.captureResponseBody ?? !streamResponse;
+      const bufferResponseBody = captureResponseBody || !streamResponse;
       const maxCaptureBytes = options.maxCaptureBytes;
 
       const headers = stripHopByHopHeaders(req.headers);
@@ -205,7 +206,7 @@ export class ProxyManager {
             });
           }
 
-          if (captureResponseBody) {
+          if (bufferResponseBody) {
             proxyRes.on('data', (chunk: Buffer | string) => {
               const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
               capturedBytes += buffer.length;
@@ -236,7 +237,7 @@ export class ProxyManager {
           }
 
           proxyRes.on('end', () => {
-            if (captureResponseBody) {
+            if (bufferResponseBody) {
               if (omittedResponseBody) {
                 ctx.response.body = null;
 

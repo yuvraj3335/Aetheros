@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import http from 'node:http';
-import { ProxyManager, buildProxyPath, parseTargetUrl } from '../../../src/core/proxy.js';
+import { ProxyManager, buildProxyPath, parseTargetUrl, stripHopByHopHeaders } from '../../../src/core/proxy.js';
 import { createContext } from '../../../src/core/context.js';
 
 function startTestBackend(handler: http.RequestListener): Promise<{ server: http.Server; port: number }> {
@@ -210,6 +210,26 @@ describe('ProxyManager', () => {
     });
   });
 
+  it('buffers the upstream body when streaming is disabled even if captureResponseBody is false', async () => {
+    const { server: backend, port: backendPort } = await startTestBackend((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.end('buffer-me');
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({ target: `http://127.0.0.1:${backendPort}` });
+    proxies.push(proxy);
+
+    const { ctx, clientBody, cleanup } = await createBufferedProxyRequest(proxy, backendPort, '/buffered', {
+      streamResponse: false,
+      captureResponseBody: false,
+    });
+    cleanup();
+
+    expect(ctx.response.body?.toString()).toBe('buffer-me');
+    expect(clientBody).toBe('buffer-me');
+  });
+
   // Helper: creates a real HTTP server, sends a request, creates a context, and proxies
   async function createProxyRequest(
     proxy: ProxyManager,
@@ -328,6 +348,64 @@ describe('ProxyManager', () => {
             });
           });
         });
+        clientReq.end();
+      });
+    });
+  }
+
+  async function createBufferedProxyRequest(
+    proxy: ProxyManager,
+    backendPort: number,
+    path: string,
+    options: { streamResponse: false; captureResponseBody: false },
+    targetUrl = `http://127.0.0.1:${backendPort}`,
+  ): Promise<{ ctx: ReturnType<typeof createContext>; clientBody: string; cleanup: () => void }> {
+    return new Promise((resolve) => {
+      let currentContext: ReturnType<typeof createContext> | null = null;
+
+      const frontServer = http.createServer(async (req, res) => {
+        const ctx = createContext(req, res, { targetUrl });
+        currentContext = ctx;
+
+        try {
+          await proxy.forward(ctx, options);
+
+          const headers = stripHopByHopHeaders({ ...ctx.response.headers });
+          if (ctx.response.body) {
+            headers['content-length'] = String(ctx.response.body.length);
+          } else {
+            delete headers['content-length'];
+          }
+
+          res.writeHead(ctx.response.statusCode, headers);
+          res.end(ctx.response.body ?? undefined);
+        } catch {
+          res.writeHead(500);
+          res.end();
+        }
+      });
+      servers.push(frontServer);
+
+      frontServer.listen(0, '127.0.0.1', () => {
+        const addr = frontServer.address() as { port: number };
+        const clientReq = http.request({
+          hostname: '127.0.0.1',
+          port: addr.port,
+          path,
+          method: 'GET',
+          headers: { host: `localhost:${addr.port}` },
+        }, (clientRes) => {
+          const chunks: Buffer[] = [];
+          clientRes.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+          clientRes.on('end', () => {
+            resolve({
+              ctx: currentContext!,
+              clientBody: Buffer.concat(chunks).toString(),
+              cleanup: () => frontServer.close(),
+            });
+          });
+        });
+
         clientReq.end();
       });
     });

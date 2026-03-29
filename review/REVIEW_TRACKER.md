@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R02
+> **Next recommended slice:** R03
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 1 |
+| Done | 2 |
 | In progress | 0 |
-| Pending | 30 |
+| Pending | 29 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -20,7 +20,7 @@
 | Slice | Area | Phase | Status | Started | Completed | Findings | Fixes | Lint |
 |-------|------|-------|--------|---------|-----------|----------|-------|------|
 | R01 | core/server.ts | P1 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R02 | core/pipeline+proxy+context | P1 | pending | - | - | - | - | - |
+| R02 | core/pipeline+proxy+context | P1 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R03 | plugins/logging.plugin.ts | P1 | pending | - | - | - | - | - |
 | R04 | plugins/logging/delivery | P1 | pending | - | - | - | - | - |
 | R05 | config/loader+validator | P2 | pending | - | - | - | - | - |
@@ -113,29 +113,76 @@ _None_
 
 ### R02 -- Core Pipeline, Proxy & Context
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/core/context.ts`
+- **Function:** `extractTraceInfo` (line 103)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Trace and correlation header parsing accepted empty values and malformed `traceparent`/`b3` segments as real identifiers.
+- **Failure scenario:** A request carrying `traceparent: 00-- -01` or a blank `x-request-id` would overwrite the fallback request ID with an empty correlation ID, leaving logs and downstream context with missing trace metadata.
+- **Recommended fix:** Ignore blank header entries and only adopt `traceparent`/`b3` values when both trace and span segments are present.
+
+- **File:** `src/core/context.ts`
+- **Function:** `getClientIp` (line 73)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Trusted proxy client IP extraction only inspected the first `x-forwarded-for` header entry when the runtime header value was an array.
+- **Failure scenario:** Requests with duplicated or array-valued `x-forwarded-for` headers where the first entry was blank would fall back to the socket address instead of the trusted forwarded client IP.
+- **Recommended fix:** Scan `x-forwarded-for` header arrays for the first non-empty value before extracting the first hop.
+
+- **File:** `src/core/proxy.ts`
+- **Function:** `ProxyManager.forward` (line 132)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The proxy could be invoked with `streamResponse: false` and `captureResponseBody: false`, but that combination never buffered the upstream body.
+- **Failure scenario:** Callers using non-streaming mode with capture disabled would finish the proxy step with `ctx.response.body === null`, so any later response writer would send an empty body even though the upstream returned content.
+- **Recommended fix:** Always buffer the response body whenever streaming is disabled; only skip buffering in streamed mode when body capture is explicitly off.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/core/context.ts:103`, `extractTraceInfo`
+- **Failure scenario:** Blank correlation headers or malformed `traceparent`/`b3` values replaced the request ID fallback with empty trace metadata.
+- **Root cause:** The parser consumed the first raw header value without trimming or validating required trace/span segments.
+- **Code change:** Added a shared non-empty header normalizer and now ignore blank correlation headers plus malformed `traceparent`/`b3` identifiers that are missing required segments.
+- **Why correct:** `createContext` and `refreshRequestTraceContext` now keep valid later headers and the generated request ID as fallbacks instead of accepting empty identifiers.
+- **Compatibility:** Valid non-empty trace and correlation headers still win according to the configured priority order; only blank or malformed values are skipped.
+
+- **Location:** `src/core/context.ts:73`, `getClientIp`
+- **Failure scenario:** With `trustProxy` enabled, array-valued `x-forwarded-for` headers with an empty first entry resolved to the socket address instead of the forwarded client IP.
+- **Root cause:** The client IP helper only examined array index `0` instead of the first non-empty forwarded header value.
+- **Code change:** Reused the header normalizer to scan header arrays and then extract the first non-empty forwarded hop.
+- **Why correct:** `IncomingHttpHeaders` allows `string[]`, and picking the first non-empty hop matches the existing single-header behavior while restoring trusted proxy semantics for duplicate header values.
+- **Compatibility:** Single-string `x-forwarded-for` handling is unchanged; the fix only affects array-valued headers that previously degraded to the remote socket IP.
+
+- **Location:** `src/core/proxy.ts:132`, `ProxyManager.forward`
+- **Failure scenario:** A non-streaming caller that disabled body capture received an empty downstream body even though the upstream returned data.
+- **Root cause:** The proxy only attached response buffering listeners when `captureResponseBody` was true, even though non-streaming mode still depends on a buffered body to complete the response later.
+- **Code change:** Added `bufferResponseBody` so the proxy always buffers when `streamResponse` is false, while preserving the existing streamed no-capture behavior.
+- **Why correct:** Non-streaming mode now always leaves `ctx.response.body` populated for later response writers, which is the only way that mode can faithfully reproduce the upstream response body.
+- **Compatibility:** Existing streamed responses behave the same; only the previously broken `streamResponse: false` + `captureResponseBody: false` combination changes.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `src/core/pipeline.ts`
+- **Function:** `withTimeout` (line 6)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** Timed-out plugin hooks are raced, not cancelled, so the underlying async work can continue after the pipeline logs a timeout and moves on.
+- **Failure scenario:** A hook that eventually writes to an external sink or mutates shared runtime state may still complete after the request has advanced or shutdown has started.
+- **Recommended fix:** Introduce cooperative cancellation for plugin hooks in a future slice, most likely via an `AbortSignal` or equivalent timeout-aware hook contract.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+- Evaluate whether plugin hook timeouts should grow an `AbortSignal`-style cancellation path in a later slice to prevent timed-out work from continuing in the background.
 
 ---
 

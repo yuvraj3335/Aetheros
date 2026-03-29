@@ -65,6 +65,18 @@ describe('Context trace extraction', () => {
     expect(ctx.request.spanId).toBe('tpspanabc');
   });
 
+  it('should ignore malformed traceparent values and fall back to a later correlation header', () => {
+    const req = createMockReq({
+      traceparent: '00-- -01',
+      'x-request-id': 'ext-req-id-123',
+    });
+    const ctx = createContext(req, createMockRes(), {});
+
+    expect(ctx.request.correlationId).toBe('ext-req-id-123');
+    expect(ctx.request.traceId).toBeUndefined();
+    expect(ctx.request.spanId).toBeUndefined();
+  });
+
   it('should fall back to x-request-id for correlationId when no trace headers present', () => {
     const req = createMockReq({
       'x-request-id': 'ext-req-id-123',

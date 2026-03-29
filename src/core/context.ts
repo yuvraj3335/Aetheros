@@ -57,13 +57,25 @@ function parseQuery(searchParams: URLSearchParams): Record<string, string | stri
   return query;
 }
 
+function getFirstNonEmptyHeaderValue(value: string | string[] | undefined): string | null {
+  const values = Array.isArray(value) ? value : value ? [value] : [];
+
+  for (const entry of values) {
+    const normalized = entry.trim();
+    if (normalized.length > 0) {
+      return normalized;
+    }
+  }
+
+  return null;
+}
+
 function getClientIp(req: IncomingMessage, trustProxy = false): string {
   const remoteAddress = req.socket.remoteAddress ?? '127.0.0.1';
-  const xff = req.headers['x-forwarded-for'];
-  if (trustProxy && xff) {
-    const first = Array.isArray(xff) ? xff[0] : xff.split(',')[0];
-    const candidate = first.trim();
-    if (candidate.length > 0) {
+  if (trustProxy) {
+    const firstForwardedHeader = getFirstNonEmptyHeaderValue(req.headers['x-forwarded-for']);
+    const candidate = firstForwardedHeader?.split(',')[0]?.trim();
+    if (candidate && candidate.length > 0) {
       return candidate;
     }
   }
@@ -100,26 +112,24 @@ export function extractTraceInfo(headers: IncomingHttpHeaders, headerPriority: s
     }
 
     const lh = header.toLowerCase();
-    const value = headers[lh];
-    if (!value) continue;
-    const raw = Array.isArray(value) ? value[0] : value;
+    const raw = getFirstNonEmptyHeaderValue(headers[lh]);
     if (!raw) continue;
 
     if (lh === 'traceparent') {
       // W3C traceparent: version-traceid-parentid-traceflags
       const parts = raw.split('-');
-      if (parts.length >= 4) {
-        traceId = traceId ?? parts[1] ?? null;
-        spanId = spanId ?? parts[2] ?? null;
-        correlationId = correlationId ?? traceId;
+      if (parts.length >= 4 && parts[1]?.length && parts[2]?.length) {
+        traceId = traceId ?? parts[1];
+        spanId = spanId ?? parts[2];
+        correlationId = correlationId ?? parts[1];
       }
     } else if (lh === 'b3') {
       // B3 single-header: traceid-spanid-sampled-parentspanid
       const parts = raw.split('-');
-      if (parts.length >= 2) {
-        traceId = traceId ?? parts[0] ?? null;
-        spanId = spanId ?? parts[1] ?? null;
-        correlationId = correlationId ?? traceId;
+      if (parts.length >= 2 && parts[0]?.length && parts[1]?.length) {
+        traceId = traceId ?? parts[0];
+        spanId = spanId ?? parts[1];
+        correlationId = correlationId ?? parts[0];
       }
     } else if (lh === 'x-b3-traceid') {
       traceId = traceId ?? raw;
