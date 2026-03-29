@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R13
+> **Next recommended slice:** R14
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 12 |
+| Done | 13 |
 | In progress | 0 |
-| Pending | 19 |
+| Pending | 18 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -31,7 +31,7 @@
 | R10 | modularize interop/fluentbit | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R11 | modularize interop/shared+barrel | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R12 | modularize logging/channel-runtime | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R13 | modularize logging/event-pipeline | P3 | pending | - | - | - | - | - |
+| R13 | modularize logging/event-pipeline | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R14 | modularize core/policy+body | P3 | pending | - | - | - | - | - |
 | R15 | admin/server+auth | P4 | pending | - | - | - | - | - |
 | R16 | admin/routes | P4 | pending | - | - | - | - | - |
@@ -885,29 +885,45 @@ _None_
 
 ### R13 -- Extract Event Pipeline from logging.plugin.ts
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/plugins/logging.plugin.ts`
+- **Function:** module-level event pipeline helper cluster (lines 94-235 before extraction)
+- **Category:** fragile
+- **Confidence:** confirmed
+- **Description:** Processor execution, event shaping, inspector capture, and delivery-failure reporting still lived inside the public `logging.plugin` entry module alongside hook orchestration and runtime controls.
+- **Failure scenario:** A follow-up change to event shaping or delivery enqueue behavior would still require editing the same public plugin module that owns the exported API surface and hook lifecycle, increasing the chance of unrelated regressions or accidental export drift.
+- **Recommended fix:** Extract the event pipeline helper cluster into an internal `src/plugins/logging/event-pipeline.ts` module and keep `src/plugins/logging.plugin.ts` as the unchanged public entry point.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/plugins/logging.plugin.ts`, module-level event pipeline helper cluster
+- **Failure scenario:** Event-pipeline changes would continue to touch the same monolithic public plugin module, which raised regression risk across unrelated hook orchestration, runtime controls, and exported logging helpers.
+- **Root cause:** `src/plugins/logging.plugin.ts` bundled normalization, processor execution, event shaping, inspector capture, and delivery enqueue handling directly into the public plugin entrypoint instead of isolating that pipeline behind an internal module boundary.
+- **Code change:** Created `src/plugins/logging/event-pipeline.ts`, moved `normalizeLoggingRuntimeError`, `reportLoggingRuntimeFailure`, `runProcessorChain`, and `emitEvent` into it, and rewired `src/plugins/logging.plugin.ts` to import those helpers without changing behavior.
+- **Why correct:** The extraction is mechanical, preserves the original helper names and call signatures, keeps the plugin closure behavior unchanged, and isolates the core event data-flow into a focused internal module for the remaining logging modularization work.
+- **Compatibility:** Existing imports from `src/plugins/logging.plugin.js` remain unchanged; no public exports were added or removed, and the built runtime export surface stayed identical.
 
 #### Safe Cleanup Applied
-_None yet_
+- Moved 138 implementation lines out of `src/plugins/logging.plugin.ts` (`git diff --numstat`) and reduced the original file from `986` to `853` lines (`wc -l`).
+- Created `src/plugins/logging/event-pipeline.ts` (`149` lines).
+- Preserved the public `src/plugins/logging.plugin.js` API; `dist/plugins/logging.plugin.js` still exports the same 21 runtime symbols and no extracted internals.
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 60 files, 725 tests
+- original file size: PASS (`wc -l src/plugins/logging.plugin.ts src/plugins/logging/event-pipeline.ts`) -- `src/plugins/logging.plugin.ts` `986` -> `853` lines
+- new files created: PASS (`wc -l src/plugins/logging/event-pipeline.ts`) -- `event-pipeline.ts` `149` lines
+- import path verification: PASS (`node --input-type=module -e "const mod = await import('./dist/plugins/logging.plugin.js'); console.log(JSON.stringify(Object.keys(mod).sort()));"`) -- `dist/plugins/logging.plugin.js` still exports the same 21 public symbols, and existing callers in `src/index.ts`, `src/core/server.ts`, `src/config/validator.ts`, internal type importers under `src/plugins/logging/`, and the integration/unit suites continued to build and test without import changes
 
 #### Follow-up Items
-_None yet_
+- R14 can extract the policy-resolution and body-handling helpers from `src/core/server.ts` while keeping the public server entrypoints unchanged.
 
 ---
 
