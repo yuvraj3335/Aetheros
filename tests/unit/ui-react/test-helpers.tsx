@@ -601,6 +601,69 @@ export function createOperatorUiFixtures(): FixtureResponses {
   return clone(BASE_FIXTURE_RESPONSES);
 }
 
+export function createFirstRunOperatorUiFixtures(): FixtureResponses {
+  const fixtures = createOperatorUiFixtures();
+
+  fixtures.config.plugins.logging.config.outputs.http = [];
+  fixtures.config.plugins.logging.config.outputs.otlp = [];
+  fixtures.config.plugins.logging.config.outputs.sinks = [];
+
+  fixtures.plugin.config.outputs.http = [];
+  fixtures.plugin.config.outputs.otlp = [];
+  fixtures.plugin.config.outputs.sinks = [];
+
+  fixtures.plugin.runtime.deliveryHealth = {
+    overallHealth: 'unconfigured',
+    pressure: 'idle',
+  };
+
+  fixtures.plugin.runtime.channels.default.remote.summary = {
+    overallHealth: 'unconfigured',
+    pressure: 'idle',
+    totalDestinations: 0,
+    degradedDestinations: 0,
+  };
+  fixtures.plugin.runtime.channels.default.remote.http.destinations = [];
+  fixtures.plugin.runtime.channels.default.remote.otlp.destinations = [];
+  fixtures.plugin.runtime.channels.default.remote.sinks = [];
+
+  fixtures.plugin.runtime.channels.audit.remote.summary = {
+    overallHealth: 'unconfigured',
+    pressure: 'idle',
+    totalDestinations: 0,
+    degradedDestinations: 0,
+  };
+  fixtures.plugin.runtime.channels.audit.remote.http.destinations = [];
+  fixtures.plugin.runtime.channels.audit.remote.otlp.destinations = [];
+  fixtures.plugin.runtime.channels.audit.remote.sinks = [];
+
+  fixtures.plugin.runtime.spilloverOperations.summary = {
+    status: 'unconfigured',
+    totalDestinations: 0,
+    backloggedDestinations: 0,
+    totalSpooledItems: 0,
+    totalSpooledBytes: 0,
+    guidance: ['Local-only mode is active. Add a remote destination when you are ready to ship logs out of process.'],
+  };
+  fixtures.plugin.runtime.spilloverOperations.destinations = [];
+
+  fixtures.metricsJson.overallHealth = 'unconfigured';
+  fixtures.metricsJson.overallPressure = 'idle';
+  fixtures.metricsJson.metrics = [];
+  fixtures.metricsJson.recentTransitions = [];
+
+  fixtures.alerts.summary = {
+    status: 'healthy',
+    activeAlerts: 0,
+    noisy: false,
+    noisyTransitions: 0,
+    guidance: ['PlugCore is running locally and waiting for you to choose a remote destination.'],
+  };
+  fixtures.alerts.recommendations = [];
+
+  return fixtures;
+}
+
 export function installOperatorUiMocks(fixtures: FixtureResponses = createOperatorUiFixtures()): void {
   MockEventSource.instances.length = 0;
 
@@ -652,6 +715,7 @@ export function renderOperatorUiAt(pathname: string): RenderResult {
 
 export function resetOperatorUiTestState(): void {
   vi.unstubAllGlobals();
+  window.localStorage.clear();
   window.history.replaceState({}, '', '/ui/');
 }
 

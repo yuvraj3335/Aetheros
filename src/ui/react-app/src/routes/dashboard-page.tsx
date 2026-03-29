@@ -1,7 +1,60 @@
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAlertsQuery, useCapabilitiesQuery, useHealthQuery, useLoggingPluginQuery, useMetricsQuery, useRulesQuery } from '../hooks/use-operator-data.js';
-import { Badge, Card, EmptyState, HealthBadge, MetricCard, MetricGrid, Notice, PageHeader } from '../components/ui.js';
-import { formatNumber, formatRelativeTime, formatUptimeMs } from '../lib/format.js';
+import type { CapturedEvent, LoggingConfig } from '../../../../shared/api-types.js';
+import {
+  Badge,
+  Button,
+  Card,
+  CodeBlock,
+  EmptyState,
+  HealthBadge,
+  MetricCard,
+  MetricGrid,
+  Notice,
+  PageHeader,
+} from '../components/ui.js';
+import {
+  useAlertsQuery,
+  useCapabilitiesQuery,
+  useConfigQuery,
+  useHealthQuery,
+  useLoggingPluginQuery,
+  useMetricsQuery,
+  useRulesQuery,
+} from '../hooks/use-operator-data.js';
+import { recentEventsQueryOptions } from '../lib/api.js';
+import { formatNumber, formatRelativeTime, formatUptimeMs, safeJsonStringify } from '../lib/format.js';
+
+const FIRST_RUN_WELCOME_STORAGE_PREFIX = 'plugcore:first-run-welcome';
+
+const FIRST_RUN_PATHS = [
+  {
+    id: 'datadog',
+    label: 'Send to Datadog',
+    summary: 'Preload the setup wizard with the Datadog profile, intake URL, and DD API key env wiring.',
+  },
+  {
+    id: 'elastic',
+    label: 'Send to Elastic',
+    summary: 'Preload Elastic bulk delivery with the common endpoint and basic-auth env placeholders.',
+  },
+  {
+    id: 'loki',
+    label: 'Send to Loki',
+    summary: 'Start with the Loki partner profile and push endpoint PlugCore already knows how to shape.',
+  },
+  {
+    id: 'otlp',
+    label: 'Send to OTLP Collector',
+    summary: 'Prefill OTLP/HTTP defaults with a collector URL and bearer-token env wiring.',
+  },
+  {
+    id: 'local',
+    label: 'Just local logs',
+    summary: 'Stay on the local-only path with JSON stdout enabled and no remote destinations added yet.',
+  },
+] as const;
 
 function countDestinations(runtime: NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime'] | undefined): number {
   if (!runtime?.channels) {
@@ -17,16 +70,96 @@ function countDestinations(runtime: NonNullable<ReturnType<typeof useLoggingPlug
   }, 0);
 }
 
+function isDefaultLocalOnlyConfig(config: LoggingConfig | undefined): boolean {
+  if (!config) {
+    return false;
+  }
+
+  return (config.preset ?? 'service') === 'service'
+    && (config.outputs?.stdout?.enabled ?? true) !== false
+    && (config.outputs?.stdout?.format ?? 'json') === 'json'
+    && !config.outputs?.file?.enabled
+    && !config.outputs?.errorFile?.enabled;
+}
+
+function buildDismissalStorageKey(target: string | undefined): string {
+  const normalizedTarget = typeof target === 'string' && target.trim() ? target.trim() : 'unknown-target';
+  return `${FIRST_RUN_WELCOME_STORAGE_PREFIX}:${encodeURIComponent(normalizedTarget)}`;
+}
+
+function formatEventSummary(event: CapturedEvent | undefined): string {
+  if (!event) {
+    return 'No traffic captured yet.';
+  }
+
+  const method = event.method.toUpperCase();
+  const status = typeof event.statusCode === 'number' ? ` -> ${event.statusCode}` : '';
+  return `${method} ${event.path}${status} (${event.eventType})`;
+}
+
+function getLatestSuccessfulEvent(events: CapturedEvent[]): CapturedEvent | undefined {
+  return events.find((event) => event.eventType === 'http.response');
+}
+
 export function DashboardPage(): JSX.Element {
   const healthQuery = useHealthQuery();
+  const configQuery = useConfigQuery();
   const pluginQuery = useLoggingPluginQuery();
   const rulesQuery = useRulesQuery();
   const capabilitiesQuery = useCapabilitiesQuery();
   const metricsQuery = useMetricsQuery();
   const alertsQuery = useAlertsQuery();
+  const recentEventsQuery = useQuery(recentEventsQueryOptions());
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+  const [dismissalLoaded, setDismissalLoaded] = useState(false);
 
+  const config = pluginQuery.data?.config;
   const runtime = pluginQuery.data?.runtime;
   const alertsSummary = alertsQuery.data?.summary;
+  const remoteDestinations = countDestinations(runtime);
+  const recentEvents = recentEventsQuery.data?.events ?? [];
+  const latestEvent = recentEvents[0];
+  const latestSuccessfulEvent = useMemo(() => getLatestSuccessfulEvent(recentEvents), [recentEvents]);
+  const proxyTarget = configQuery.data && 'proxy' in configQuery.data ? configQuery.data.proxy.target : undefined;
+  const welcomeEligible = pluginQuery.data?.enabled === true
+    && runtime?.deliveryHealth?.overallHealth === 'unconfigured'
+    && remoteDestinations === 0
+    && isDefaultLocalOnlyConfig(config);
+
+  useEffect(() => {
+    if (!welcomeEligible) {
+      setWelcomeDismissed(false);
+      setDismissalLoaded(true);
+      return;
+    }
+
+    try {
+      setWelcomeDismissed(window.localStorage.getItem(buildDismissalStorageKey(proxyTarget)) === 'dismissed');
+    } catch {
+      setWelcomeDismissed(false);
+    }
+    setDismissalLoaded(true);
+  }, [proxyTarget, welcomeEligible]);
+
+  const showWelcome = welcomeEligible && dismissalLoaded && !welcomeDismissed;
+  const latestTrafficSummary = formatEventSummary(latestEvent);
+  const reachabilitySummary = latestSuccessfulEvent
+    ? `Confirmed through live traffic: ${formatEventSummary(latestSuccessfulEvent)}.`
+    : latestEvent?.eventType === 'http.error'
+      ? `PlugCore captured traffic, but the upstream target has not returned a successful response yet. Latest event: ${latestTrafficSummary}.`
+      : proxyTarget
+        ? `Send any request through PlugCore to confirm ${proxyTarget}.`
+        : 'Send any request through PlugCore to confirm the upstream target.';
+
+  const dismissWelcome = (): void => {
+    try {
+      window.localStorage.setItem(buildDismissalStorageKey(proxyTarget), 'dismissed');
+    } catch {
+      // Ignore storage failures so the UI can continue even in restricted environments.
+    }
+
+    setWelcomeDismissed(true);
+  };
 
   return (
     <div className="page-layout">
@@ -45,6 +178,92 @@ export function DashboardPage(): JSX.Element {
         <Notice tone="danger">The admin API health request failed. Some data on this page may be stale.</Notice>
       ) : null}
 
+      {showWelcome ? (
+        <Card
+          tone="info"
+          title="Get Started"
+          subtitle="PlugCore is running with the zero-config local defaults. Confirm the upstream target, watch the first live event arrive, and choose where the logs should go next."
+          actions={(
+            <Button aria-label="Dismiss welcome" tone="ghost" onClick={dismissWelcome}>
+              Dismiss
+            </Button>
+          )}
+        >
+          <div className="welcome-grid">
+            <div className="welcome-column">
+              <article className="welcome-step-card">
+                <div className="welcome-step-header">
+                  <strong>1. Confirm the upstream target</strong>
+                  <Badge tone={latestSuccessfulEvent ? 'success' : latestEvent?.eventType === 'http.error' ? 'warning' : 'info'}>
+                    {latestSuccessfulEvent ? 'Confirmed' : latestEvent?.eventType === 'http.error' ? 'Waiting' : 'Pending'}
+                  </Badge>
+                </div>
+                <p className="muted-copy">
+                  {proxyTarget ? `Target: ${proxyTarget}` : 'The current proxy target will appear here once the config query resolves.'}
+                </p>
+                <p className="muted-copy">{reachabilitySummary}</p>
+              </article>
+
+              <article className="welcome-step-card">
+                <div className="welcome-step-header">
+                  <strong>2. Watch your first log</strong>
+                  <Badge tone={latestEvent ? 'success' : 'info'}>
+                    {latestEvent ? 'Live' : 'Waiting'}
+                  </Badge>
+                </div>
+                <p className="muted-copy">
+                  {latestEvent
+                    ? `Your live preview updates from the same recent-event buffer that powers the Event Inspector. Latest event: ${latestTrafficSummary}.`
+                    : 'Once traffic reaches PlugCore, the first captured event will appear here automatically.'}
+                </p>
+                <div className="button-row">
+                  <Link className="panel-link welcome-inline-link" to="/events">
+                    Open Event Inspector
+                  </Link>
+                </div>
+              </article>
+
+              <article className="welcome-step-card">
+                <div className="welcome-step-header">
+                  <strong>3. Pick where logs go next</strong>
+                  <Badge tone="info">One-click paths</Badge>
+                </div>
+                <p className="muted-copy">
+                  These shortcuts open the existing setup wizard with partner-specific defaults so you can review, tweak, and apply without starting from a blank form.
+                </p>
+              </article>
+            </div>
+
+            <Card
+              title="Your first log"
+              subtitle={latestEvent ? `${formatRelativeTime(latestEvent.capturedAt)} · live preview` : 'Waiting for the first captured event'}
+            >
+              {latestEvent ? (
+                <CodeBlock language="json" value={safeJsonStringify(latestEvent)} />
+              ) : (
+                <EmptyState
+                  title="No live events yet"
+                  message="Send a request through PlugCore and this panel will fill with the first captured canonical event."
+                />
+              )}
+            </Card>
+          </div>
+
+          <div className="welcome-path-grid">
+            {FIRST_RUN_PATHS.map((path) => (
+              <Link
+                key={path.id}
+                className="welcome-path-card"
+                to={{ pathname: '/setup', search: `?welcome=${path.id}` }}
+              >
+                <strong>{path.label}</strong>
+                <p>{path.summary}</p>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
       <MetricGrid>
         <MetricCard
           label="Admin API"
@@ -61,7 +280,7 @@ export function DashboardPage(): JSX.Element {
         <MetricCard
           label="Delivery Health"
           value={<HealthBadge value={runtime?.deliveryHealth?.overallHealth} />}
-          detail={`${formatNumber(countDestinations(runtime))} remote destinations`}
+          detail={`${formatNumber(remoteDestinations)} remote destinations`}
         />
         <MetricCard
           label="Rules"

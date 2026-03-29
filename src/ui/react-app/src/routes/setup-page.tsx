@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dump as toYaml } from 'js-yaml';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import type { LoggingConfig } from '../../../../shared/api-types.js';
 import {
   Button,
   Card,
   CodeBlock,
   Field,
+  Notice,
   PageHeader,
   SelectInput,
   TextInput,
@@ -23,6 +25,9 @@ import { getLoggingConfig } from '../lib/runtime.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 
 const STEPS = ['Basics', 'Local Outputs', 'Remote Destination', 'Delivery', 'Privacy', 'Audit', 'Review'] as const;
+const WELCOME_QUERY_PARAM = 'welcome';
+
+type WelcomeSetupPath = 'datadog' | 'elastic' | 'loki' | 'otlp' | 'local';
 
 interface SetupDraft {
   preset: string;
@@ -128,15 +133,121 @@ const DEFAULT_DRAFT: SetupDraft = {
   changeSummary: '',
 };
 
+function createDefaultDraft(): SetupDraft {
+  return { ...DEFAULT_DRAFT };
+}
+
+function resolveWelcomeSetupPath(search: string): WelcomeSetupPath | null {
+  const value = new URLSearchParams(search).get(WELCOME_QUERY_PARAM);
+  if (value === 'datadog' || value === 'elastic' || value === 'loki' || value === 'otlp' || value === 'local') {
+    return value;
+  }
+
+  return null;
+}
+
+function buildWelcomeDraft(path: WelcomeSetupPath): SetupDraft {
+  const draft = createDefaultDraft();
+
+  if (path === 'datadog') {
+    return {
+      ...draft,
+      schemaProfile: 'ecs',
+      destinationType: 'http',
+      destinationId: 'http-dest-datadog',
+      destinationUrl: 'https://http-intake.logs.datadoghq.com/api/v2/logs',
+      destinationProfile: 'datadog',
+      authType: 'header',
+      authHeader: 'dd-api-key',
+      authValueEnv: 'DD_API_KEY',
+      changeSummary: 'Prepare Datadog delivery from the first-run welcome flow',
+    };
+  }
+
+  if (path === 'elastic') {
+    return {
+      ...draft,
+      schemaProfile: 'ecs',
+      destinationType: 'http',
+      destinationId: 'http-dest-elastic',
+      destinationUrl: 'https://elastic.example.com/_bulk',
+      destinationProfile: 'elastic',
+      authType: 'basic',
+      authUsernameEnv: 'ELASTIC_USERNAME',
+      authPasswordEnv: 'ELASTIC_PASSWORD',
+      changeSummary: 'Prepare Elastic delivery from the first-run welcome flow',
+    };
+  }
+
+  if (path === 'loki') {
+    return {
+      ...draft,
+      destinationType: 'http',
+      destinationId: 'http-dest-loki',
+      destinationUrl: 'https://loki.example.com/loki/api/v1/push',
+      destinationProfile: 'loki',
+      changeSummary: 'Prepare Loki delivery from the first-run welcome flow',
+    };
+  }
+
+  if (path === 'otlp') {
+    return {
+      ...draft,
+      schemaProfile: 'otel-flat',
+      destinationType: 'otlp',
+      destinationId: 'otlp-dest-collector',
+      destinationUrl: 'https://otel-collector.internal:4318/v1/logs',
+      authType: 'bearer',
+      authTokenEnv: 'OTLP_TOKEN',
+      changeSummary: 'Prepare OTLP collector delivery from the first-run welcome flow',
+    };
+  }
+
+  return {
+    ...draft,
+    destinationType: 'none',
+    changeSummary: 'Keep PlugCore on local JSON logs from the first-run welcome flow',
+  };
+}
+
+function getWelcomeSetupStep(path: WelcomeSetupPath): number {
+  return path === 'local' ? 1 : 2;
+}
+
+function describeWelcomePath(path: WelcomeSetupPath): string {
+  if (path === 'datadog') {
+    return 'Datadog path loaded. The remote-destination step is prefilled with the Datadog profile, intake URL, and DD API key env placeholder.';
+  }
+  if (path === 'elastic') {
+    return 'Elastic path loaded. The wizard is prefilled with the bulk endpoint and common basic-auth env placeholders.';
+  }
+  if (path === 'loki') {
+    return 'Loki path loaded. The wizard is prefilled with the Loki partner profile and push endpoint so you can review it before apply.';
+  }
+  if (path === 'otlp') {
+    return 'OTLP Collector path loaded. The wizard is prefilled with OTLP/HTTP defaults, a collector URL, and bearer-token env wiring.';
+  }
+
+  return 'Local-only path loaded. The wizard stays on the local JSON logging defaults with no remote destination selected yet.';
+}
+
 export function SetupPage(): JSX.Element {
-  const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<SetupDraft>(DEFAULT_DRAFT);
+  const location = useLocation();
+  const welcomePath = useMemo(() => resolveWelcomeSetupPath(location.search), [location.search]);
+  const [step, setStep] = useState(() => (welcomePath ? getWelcomeSetupStep(welcomePath) : 0));
+  const [draft, setDraft] = useState<SetupDraft>(() => (welcomePath ? buildWelcomeDraft(welcomePath) : createDefaultDraft()));
   const [preflightResult, setPreflightResult] = useState<Record<string, unknown> | null>(null);
   const queryClient = useQueryClient();
   const { pushToast } = useOperatorUiState();
   const configQuery = useQuery(configQueryOptions());
 
   const previewConfig = useMemo(() => buildSetupConfig(draft, getLoggingConfig(asConfigSnapshot(configQuery.data))), [configQuery.data, draft]);
+
+  useEffect(() => {
+    setDraft(welcomePath ? buildWelcomeDraft(welcomePath) : createDefaultDraft());
+    setStep(welcomePath ? getWelcomeSetupStep(welcomePath) : 0);
+    setPreflightResult(null);
+  }, [welcomePath]);
 
   const applyMutation = useMutation({
     mutationFn: async () => {
@@ -182,6 +293,10 @@ export function SetupPage(): JSX.Element {
         title="Setup"
         subtitle="Guided logging setup with smart defaults, config preview, preflight checks, and one-click apply."
       />
+
+      {welcomePath ? (
+        <Notice tone="info">{describeWelcomePath(welcomePath)}</Notice>
+      ) : null}
 
       <Card title="Wizard Progress">
         <div className="wizard-steps">

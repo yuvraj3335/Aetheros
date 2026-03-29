@@ -482,6 +482,9 @@ textarea {
 .section-grid,
 .split-columns,
 .link-grid,
+.welcome-grid,
+.welcome-path-grid,
+.welcome-column,
 .form-grid,
 .filter-grid {
   display: grid;
@@ -491,6 +494,15 @@ textarea {
 .dashboard-grid,
 .card-grid {
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.welcome-grid {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
+  align-items: start;
+}
+
+.welcome-path-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
 .split-columns,
@@ -527,6 +539,50 @@ textarea {
 
 .list-row:last-child {
   border-bottom: none;
+}
+
+.welcome-step-card,
+.welcome-path-card {
+  border-radius: 1rem;
+  border: 1px solid rgba(16, 35, 58, 0.1);
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.welcome-step-card {
+  padding: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.welcome-step-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+}
+
+.welcome-path-card {
+  display: grid;
+  gap: 0.55rem;
+  padding: 1rem;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.welcome-path-card strong,
+.welcome-path-card p {
+  margin: 0;
+}
+
+.welcome-path-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(16, 35, 58, 0.18);
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.welcome-inline-link {
+  padding: 0.7rem 0.95rem;
 }
 
 .list-row-wrap {
@@ -853,6 +909,10 @@ textarea {
   .topbar,
   .page-header {
     flex-direction: column;
+  }
+
+  .welcome-grid {
+    grid-template-columns: 1fr;
   }
 
   .kv-row {

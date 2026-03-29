@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  createFirstRunOperatorUiFixtures,
   createOperatorUiFixtures,
   installOperatorUiMocks,
   renderOperatorUiAt,
@@ -26,6 +27,40 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Event Buffer')).toBeInTheDocument();
   });
 
+  it('renders the first-run welcome when only local defaults are configured', async () => {
+    installOperatorUiMocks(createFirstRunOperatorUiFixtures());
+
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+    expect(await screen.findByRole('heading', { name: 'Get Started' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Send to Datadog/i })).toHaveAttribute('href', '/ui/setup?welcome=datadog');
+    expect(screen.getByText(/Target:/)).toHaveTextContent('http://127.0.0.1:8080');
+    expect(screen.getByRole('heading', { name: 'Your first log' })).toBeInTheDocument();
+  });
+
+  it('dismisses the first-run welcome and keeps it hidden after rerender', async () => {
+    installOperatorUiMocks(createFirstRunOperatorUiFixtures());
+
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Get Started' });
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss welcome' }));
+    expect(screen.queryByRole('heading', { name: 'Get Started' })).not.toBeInTheDocument();
+
+    cleanup();
+    renderOperatorUiAt('/ui/');
+    await screen.findByRole('heading', { name: 'Dashboard' });
+    expect(screen.queryByRole('heading', { name: 'Get Started' })).not.toBeInTheDocument();
+  });
+
+  it('hides the first-run welcome when remote destinations are already configured', async () => {
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+    expect(screen.queryByRole('heading', { name: 'Get Started' })).not.toBeInTheDocument();
+  });
+
   it('renders the capabilities route', async () => {
     renderOperatorUiAt('/ui/capabilities');
     await screen.findByRole('heading', { name: 'Capabilities' });
@@ -39,6 +74,20 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Wizard Progress')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
     expect(screen.getByLabelText('File path')).toBeInTheDocument();
+  });
+
+  it('prefills the setup wizard when opened from a first-run Datadog path', async () => {
+    installOperatorUiMocks(createFirstRunOperatorUiFixtures());
+
+    renderOperatorUiAt('/ui/setup?welcome=datadog');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    expect(await screen.findByText(/Datadog path loaded/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Destination type')).toHaveValue('http');
+    expect(screen.getByLabelText('Destination URL')).toHaveValue('https://http-intake.logs.datadoghq.com/api/v2/logs');
+    expect(screen.getByDisplayValue('datadog')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('dd-api-key')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('DD_API_KEY')).toBeInTheDocument();
   });
 
   it('renders the channels route', async () => {
