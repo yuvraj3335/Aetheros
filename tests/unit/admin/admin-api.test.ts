@@ -1052,6 +1052,7 @@ service:
 
     const categoryIds = catalog.categories.map((c: { id: string }) => c.id);
     expect(categoryIds).toContain('logging');
+    expect(categoryIds).toContain('guided-workflows');
     expect(categoryIds).toContain('remote-delivery');
     expect(categoryIds).toContain('partners');
     expect(categoryIds).toContain('routing');
@@ -1069,6 +1070,10 @@ service:
         expect(cap.name).toBeTruthy();
         expect(cap.summary).toBeTruthy();
         expect(cap.details).toBeInstanceOf(Array);
+        if (cap.help) {
+          expect(cap.help.whyItMatters).toBeTruthy();
+          expect(cap.help.example).toBeTruthy();
+        }
       }
     }
   });

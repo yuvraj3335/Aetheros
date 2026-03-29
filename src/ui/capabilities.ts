@@ -1,9 +1,15 @@
+export interface CapabilityHelpContent {
+  whyItMatters: string;
+  example: string;
+}
+
 export interface CapabilityItem {
   id: string;
   name: string;
   summary: string;
   details: string[];
   configHint?: string;
+  help?: CapabilityHelpContent;
 }
 
 export interface CapabilityCategory {
@@ -29,6 +35,66 @@ export function getCapabilityCatalog(): CapabilityCatalog {
     },
     categories: [
       {
+        id: 'guided-workflows',
+        name: 'Guided Workflows',
+        description: 'Operator-first onboarding flows for setup, recipes, and config migration without YAML-first work.',
+        capabilities: [
+          {
+            id: 'guided-setup',
+            name: 'Guided Setup',
+            summary: 'Walk through PlugCore’s main logging decisions with a staged setup wizard, live preview, preflight checks, and one-click apply.',
+            details: [
+              'Preset-aware setup for service, dev, high-volume, and compliance starting points',
+              'Step-by-step flow for local outputs, remote destinations, delivery, privacy, audit, and review',
+              'Welcome-path prefills for Datadog, Elastic, Loki, OTLP, and local-only onboarding',
+              'Preview and export before apply so operators can inspect the exact config change',
+            ],
+            configHint: 'GET /ui/setup',
+            help: {
+              whyItMatters:
+                'Guided setup keeps the five-minute promise by turning the core logging decisions into a short, validated workflow instead of a blank config editor.',
+              example:
+                'Example: start from the Datadog welcome path, review the prefilled intake URL and API-key env var, run preflight, then apply the config.',
+            },
+          },
+          {
+            id: 'config-recipes',
+            name: 'Config Recipes',
+            summary: 'Start from validated scenario bundles for common PlugCore setups instead of building a config from scratch.',
+            details: [
+              'Built-in recipes for local development, Datadog, Elastic, Loki, OTLP Collector, compliance audit, and high-volume production',
+              'Preview, customize, export, and apply each recipe through the Recipes page',
+              'Recipe apply still uses the same config-history and validation path as manual edits',
+            ],
+            configHint: 'GET /ui/recipes',
+            help: {
+              whyItMatters:
+                'Recipes are the fastest way to reach a working baseline when you know the outcome you want but do not want to assemble every field yourself.',
+              example:
+                'Example: preview the High-Volume Production recipe, tweak the endpoint, and apply it as the starting point for a busy service.',
+            },
+          },
+          {
+            id: 'config-interop',
+            name: 'Config Import / Export',
+            summary: 'Import OTel Collector, Fluent Bit, YAML, or JSON config into a PlugCore draft and export the current config in reusable formats.',
+            details: [
+              'Best-effort translation for OTel Collector exporters and Fluent Bit outputs',
+              'Warnings highlight fields PlugCore could not translate directly',
+              'Export the current logging config as OTel-compatible YAML or native PlugCore YAML / JSON',
+              'Load translated drafts straight into the Configuration editor for review and apply',
+            ],
+            configHint: 'GET /ui/configuration',
+            help: {
+              whyItMatters:
+                'Interop lowers migration risk and lock-in anxiety by letting teams bring familiar collector configs into PlugCore and take them back out in standard formats.',
+              example:
+                'Example: drop a Fluent Bit output block into Import / Export, review the translated HTTP destination, then load it into the editor.',
+            },
+          },
+        ],
+      },
+      {
         id: 'logging',
         name: 'HTTP Logging',
         description: 'Automatic structured logging for every request, response, and error flowing through the proxy.',
@@ -44,6 +110,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Service name, version, and environment metadata',
             ],
             configHint: 'plugins.logging.config',
+            help: {
+              whyItMatters:
+                'Canonical events keep every downstream destination aligned around the same request, response, and error facts instead of vendor-specific payloads.',
+              example:
+                'Example: an `http.response` event can show `POST /checkout`, `statusCode 500`, duration, trace IDs, and the shaped request metadata.',
+            },
           },
           {
             id: 'schema-profiles',
@@ -55,6 +127,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'otel-flat: OpenTelemetry-compatible flat key structure',
             ],
             configHint: 'plugins.logging.config.schemaProfile',
+            help: {
+              whyItMatters:
+                'Schema profiles let you meet downstream expectations without hand-building processor chains for every destination.',
+              example:
+                'Example: choose `ecs` before shipping to Elastic so field names already line up with common Kibana dashboards.',
+            },
           },
           {
             id: 'log-levels',
@@ -66,6 +144,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Level-based routing to specific destinations',
             ],
             configHint: 'plugins.logging.config.level',
+            help: {
+              whyItMatters:
+                'Level controls are the fastest way to cut noisy logs while still surfacing warnings and errors in the right places.',
+              example:
+                'Example: keep the default channel at `info`, then add a rule that raises `/checkout` traffic to `warn` during an incident.',
+            },
           },
           {
             id: 'sampling',
@@ -81,6 +165,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Prometheus metrics: plugcore_sampling_* for alerting and dashboards',
             ],
             configHint: 'plugins.logging.config.sampling',
+            help: {
+              whyItMatters:
+                'Sampling keeps cost and volume under control without turning logging into a black box because PlugCore still exposes the policy and counters.',
+              example:
+                'Example: set success sampling to `0.1` for high-volume traffic while keeping errors at `1.0` so every failure still lands in your logs.',
+            },
           },
         ],
       },
@@ -99,6 +189,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Configurable per-preset (service, dev)',
             ],
             configHint: 'plugins.logging.config.outputs.stdout',
+            help: {
+              whyItMatters:
+                'A local stdout stream gives you the fastest possible feedback loop while you verify that PlugCore is capturing and shaping events correctly.',
+              example:
+                'Example: enable pretty stdout in development so every request shows up in the terminal before you send anything to Datadog or Elastic.',
+            },
           },
           {
             id: 'file-outputs',
@@ -110,6 +206,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Separate general and error-only log files',
             ],
             configHint: 'plugins.logging.config.outputs.file',
+            help: {
+              whyItMatters:
+                'File outputs give operators a local safety net for debugging or compliance when remote delivery is not the only retention path.',
+              example:
+                'Example: write audit logs to `./logs/audit.log` with daily rotation and 14 retained files for short-term local review.',
+            },
           },
         ],
       },
@@ -119,6 +221,23 @@ export function getCapabilityCatalog(): CapabilityCatalog {
         description:
           'Ship logs to any HTTP endpoint, OpenTelemetry collector, or custom sink with batching, retry, and fail-open semantics.',
         capabilities: [
+          {
+            id: 'destination-workflows',
+            name: 'Destination Workflows',
+            summary: 'Add HTTP, OTLP, or sink destinations through the Setup and Outputs pages with guided forms, previews, and server-side validation.',
+            details: [
+              'Guided forms for HTTP, OTLP, and sink-backed delivery',
+              'Template-aware destination authoring with preview-before-apply flows',
+              'Secret-safe auth entry plus routing controls from the operator UI',
+            ],
+            configHint: 'GET /ui/outputs',
+            help: {
+              whyItMatters:
+                'Destination workflows keep auth, routing, partner profiles, and validation on the safe path so operators do not need to hand-author every remote output.',
+              example:
+                'Example: add an OTLP collector destination with `https://collector.internal:4318/v1/logs`, gzip compression, and resource attributes in the Outputs page.',
+            },
+          },
           {
             id: 'http-destinations',
             name: 'HTTP Destinations',
@@ -131,6 +250,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Automatic retry with exponential backoff',
             ],
             configHint: 'plugins.logging.config.outputs.http',
+            help: {
+              whyItMatters:
+                'HTTP destinations are the most flexible way to ship logs into managed observability platforms and custom collectors from the same delivery plane.',
+              example:
+                'Example: send ECS-shaped logs to `https://logs.example.com/v1/input` with gzip compression and the Elastic partner profile.',
+            },
           },
           {
             id: 'otlp-destinations',
@@ -143,6 +268,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Guided setup, partner onboarding, and Outputs-page workflows in the operator UI',
             ],
             configHint: 'plugins.logging.config.outputs.otlp',
+            help: {
+              whyItMatters:
+                'OTLP keeps PlugCore aligned with standard collector workflows when teams already centralize telemetry in OpenTelemetry tooling.',
+              example:
+                'Example: point PlugCore at `https://otel-collector.internal:4318/v1/logs`, add `service.name` and `deployment.environment`, and ship directly to your collector.',
+            },
           },
           {
             id: 'buffered-sinks',
@@ -155,6 +286,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Custom sink registration for specialized backends',
             ],
             configHint: 'plugins.logging.config.outputs.sinks',
+            help: {
+              whyItMatters:
+                'Sink workflows let PlugCore keep the same queueing, spillover, and control model even when delivery needs a custom transport shape.',
+              example:
+                'Example: add a `buffered-http` sink for a partner endpoint that needs retry and spillover semantics but does not fit a plain HTTP output.',
+            },
           },
           {
             id: 'delivery-config',
@@ -167,6 +304,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Fail-open: request handling is never blocked by delivery',
             ],
             configHint: 'plugins.logging.config.delivery',
+            help: {
+              whyItMatters:
+                'Delivery settings control how PlugCore behaves under pressure, which is the difference between graceful degradation and silent loss during downstream outages.',
+              example:
+                'Example: raise `queue.maxItems`, switch overflow to `drop-oldest`, and shorten the flush interval for a bursty API.',
+            },
           },
         ],
       },
@@ -239,6 +382,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Audit channel for compliance and security events',
               'Each destination can filter by channel',
             ],
+            help: {
+              whyItMatters:
+                'Channel filters keep default request logs and audit traffic from sharing the exact same retention and alerting path unless you want them to.',
+              example:
+                'Example: send the default channel to Datadog while keeping the audit channel on a separate compliance destination.',
+            },
           },
           {
             id: 'event-routing',
@@ -249,6 +398,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'http.response events for response logging',
               'http.error events for error tracking',
             ],
+            help: {
+              whyItMatters:
+                'Event-type filters let operators keep high-volume request logs out of expensive destinations while still preserving failures and responses where they matter.',
+              example:
+                'Example: deliver only `http.error` events to an alerting destination while keeping `http.response` events in long-term analytics storage.',
+            },
           },
           {
             id: 'level-routing',
@@ -259,6 +414,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Send errors to dedicated alerting destinations',
               'Keep verbose debug logs in cheaper storage',
             ],
+            help: {
+              whyItMatters:
+                'Level-based routing is a quick way to split operational signal from bulk traffic without maintaining separate outputs per route.',
+              example:
+                'Example: keep `info` traffic in low-cost storage while routing `error` events to a destination watched by the on-call team.',
+            },
           },
           {
             id: 'outcome-routing',
@@ -268,6 +429,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Track successful vs failed requests separately',
               'Route failures to high-priority destinations',
             ],
+            help: {
+              whyItMatters:
+                'Outcome routing focuses expensive or urgent destinations on failed traffic instead of every single successful request.',
+              example:
+                'Example: route only failed outcomes to a pager-friendly destination while successes continue to flow to bulk retention.',
+            },
           },
         ],
       },
@@ -287,6 +454,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Built-in base profiles plus explicit header/query/body override lists',
             ],
             configHint: 'plugins.logging.config.redaction',
+            help: {
+              whyItMatters:
+                'Redaction protects sensitive fields before they ever enter the event buffer, local outputs, or remote destinations.',
+              example:
+                'Example: redact `authorization`, `cookie`, and `token` so credential values never leave PlugCore in clear text.',
+            },
           },
           {
             id: 'masking',
@@ -300,6 +473,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Field-level masking by name',
             ],
             configHint: 'plugins.logging.config.masking',
+            help: {
+              whyItMatters:
+                'Masking helps you keep logs useful without leaking full PII values into searchable stores or support tools.',
+              example:
+                'Example: mask email addresses and credit-card numbers while still keeping the rest of the payload visible for debugging.',
+            },
           },
           {
             id: 'privacy-preview',
@@ -311,6 +490,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Highlights which fields were redacted or masked',
             ],
             configHint: 'GET /ui/processing',
+            help: {
+              whyItMatters:
+                'Privacy preview gives operators confidence that a new redaction or masking policy works before it reaches live delivery.',
+              example:
+                'Example: run a sample checkout payload through the privacy preview and confirm `authorization` and `customerEmail` are protected.',
+            },
           },
           {
             id: 'transport-tls',
@@ -333,6 +518,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Custom header-based credentials',
               'Environment variable-backed secrets',
             ],
+            help: {
+              whyItMatters:
+                'Transport auth settings keep credentials out of the UI while still letting operators wire destination access safely through env-backed references.',
+              example:
+                'Example: configure header auth with `DD_API_KEY` or bearer auth with `OTLP_TOKEN` instead of pasting secrets directly into the config.',
+            },
           },
         ],
       },
@@ -353,6 +544,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Usage visibility showing which channels reference each profile',
             ],
             configHint: 'plugins.logging.config.templates.enrichmentProfiles',
+            help: {
+              whyItMatters:
+                'Enrichment profiles keep team, environment, and service metadata consistent across outputs without repeating the same fields in every config block.',
+              example:
+                'Example: create a `payments-prod` profile that stamps `team`, `service`, and `environment` onto every default-channel event.',
+            },
           },
           {
             id: 'processor-templates',
@@ -365,6 +562,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Reference visibility showing which profiles and channels use each template',
             ],
             configHint: 'plugins.logging.config.templates.processors',
+            help: {
+              whyItMatters:
+                'Processor templates let you reuse the same extraction and field-mapping logic across multiple policies without copy-pasting JSON arrays.',
+              example:
+                'Example: build a processor template that extracts `x-request-id`, normalizes path fields, and adds Datadog correlation in one reusable chain.',
+            },
           },
           {
             id: 'built-in-processors',
@@ -399,6 +602,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Audit-specific schema profile',
             ],
             configHint: 'plugins.logging.config.audit',
+            help: {
+              whyItMatters:
+                'The audit channel lets you preserve high-signal security or compliance events without forcing the same posture onto every request log.',
+              example:
+                'Example: enable the audit channel for sensitive admin routes, capture only error details, and ship it to a dedicated retention destination.',
+            },
           },
         ],
       },
@@ -417,6 +626,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Per-destination spillover state tracking',
             ],
             configHint: 'plugins.logging.config.delivery.spillover',
+            help: {
+              whyItMatters:
+                'Spillover gives PlugCore a durable buffer when downstream systems stall, which keeps request handling fail-open without losing every queued event immediately.',
+              example:
+                'Example: enable spillover on the default channel with a bounded disk path so backlog can survive a temporary collector outage.',
+            },
           },
           {
             id: 'replay-purge',
@@ -482,6 +697,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Admin alert endpoint returns the active policy, live alerts, and PromQL starter rules aligned with the current default thresholds',
             ],
             configHint: 'plugins.logging.config.delivery.thresholds',
+            help: {
+              whyItMatters:
+                'Thresholds turn runtime delivery state into an operator workflow so queue pressure and degraded destinations become visible before they create data loss.',
+              example:
+                'Example: warn when queue depth exceeds 75% and mark the channel critical when consecutive failures cross the incident threshold.',
+            },
           },
           {
             id: 'runtime-state',
@@ -528,6 +749,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Buffer size configurable (10–2000 events, default 200)',
             ],
             configHint: 'plugins.logging.config.inspector',
+            help: {
+              whyItMatters:
+                'The Event Inspector is the fastest way to confirm that PlugCore is shaping, redacting, and routing the events you expect without tailing raw logs.',
+              example:
+                'Example: search for `checkout timeout`, filter to `http.error`, and inspect the most recent shaped event before you adjust routing or privacy rules.',
+            },
           },
           {
             id: 'payload-simulator',
@@ -540,6 +767,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Preview destination-specific HTTP, OTLP, and buffered-http sink request bodies with secret-safe headers',
               'Supports an advanced config-override draft so operators can test changes before applying them',
             ],
+            help: {
+              whyItMatters:
+                'The simulator lets operators prove that a proposed config change will shape and route events correctly before it reaches production traffic.',
+              example:
+                'Example: replay a recent checkout error against an OTLP template and inspect the exact request body PlugCore would send to the collector.',
+            },
           },
           {
             id: 'templates-defaults',
@@ -553,6 +786,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Guided Reusable Config page plus template-aware Setup and Outputs workflows for HTTP, OTLP, and sinks',
             ],
             configHint: 'plugins.logging.config.templates',
+            help: {
+              whyItMatters:
+                'Templates and defaults keep large logging setups maintainable by centralizing the auth, delivery, and destination pieces that repeat across many outputs.',
+              example:
+                'Example: define a shared OTLP template once, then reference it from multiple destinations while overriding only the endpoint URL per environment.',
+            },
           },
           {
             id: 'config-history',
@@ -565,6 +804,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Configuration page shows revision history, human-readable diffs, rollback actions, and audit-friendly summaries',
             ],
             configHint: 'plugins.logging.config',
+            help: {
+              whyItMatters:
+                'Config history makes UI-driven changes safe by keeping every apply auditable, previewable, and reversible.',
+              example:
+                'Example: add a change summary before applying a new destination, then inspect the diff and roll back if the result is not what you expected.',
+            },
           },
           {
             id: 'rule-overrides',
@@ -581,6 +826,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Test rules against recent inspector events before deploying',
               'Full CRUD: create, edit, toggle, delete rules from the UI',
             ],
+            help: {
+              whyItMatters:
+                'Rules keep PlugCore adaptable at request granularity so you can quiet noisy traffic, elevate sensitive paths, and route exceptions without cloning whole configs.',
+              example:
+                'Example: create a rule for `POST /checkout` that raises the level to `warn` and directs failures to a dedicated incident destination.',
+            },
           },
         ],
       },

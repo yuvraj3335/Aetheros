@@ -24,6 +24,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/');
     await screen.findByRole('heading', { name: 'Dashboard' });
     await screen.findByText('Quick paths');
+    expect(screen.getByRole('heading', { name: "What's Next" })).toBeInTheDocument();
     expect(screen.getByText('Event Buffer')).toBeInTheDocument();
   });
 
@@ -34,6 +35,11 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     expect(await screen.findByRole('heading', { name: 'Get Started' })).toBeInTheDocument();
+    const recommendationCard = screen.getByRole('heading', { name: "What's Next" }).closest('section');
+    expect(recommendationCard).not.toBeNull();
+    expect(within(recommendationCard as HTMLElement).getByText('Remote destinations')).toBeInTheDocument();
+    expect(within(recommendationCard as HTMLElement).getByText('You have no remote destinations yet. Set one up to ship logs to your monitoring stack.')).toBeInTheDocument();
+    expect(within(recommendationCard as HTMLElement).getByRole('link', { name: 'Open recommended workflow' })).toHaveAttribute('href', '/ui/outputs');
     expect(screen.getByRole('link', { name: /Send to Datadog/i })).toHaveAttribute('href', '/ui/setup?welcome=datadog');
     expect(screen.getByText(/Target:/)).toHaveTextContent('http://127.0.0.1:8080');
     expect(screen.getByRole('heading', { name: 'Your first log' })).toBeInTheDocument();
@@ -64,7 +70,9 @@ describe('React operator UI pages', () => {
   it('renders the capabilities route', async () => {
     renderOperatorUiAt('/ui/capabilities');
     await screen.findByRole('heading', { name: 'Capabilities' });
-    await screen.findByRole('heading', { name: 'Logging' });
+    await screen.findByRole('heading', { name: 'Guided Workflows' });
+    await screen.findByRole('heading', { name: 'HTTP Logging' });
+    expect(screen.getByText(/Guided setup keeps the five-minute promise/i)).toBeInTheDocument();
     expect(screen.getByText('event-inspector')).toBeInTheDocument();
   });
 
@@ -74,6 +82,24 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Wizard Progress')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
     expect(screen.getByLabelText('File path')).toBeInTheDocument();
+  });
+
+  it('renders contextual help for setup fields with learn-more links', async () => {
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Help for File path' }));
+
+    const helpPopover = screen.getByRole('note');
+    expect(within(helpPopover).getByText('Local Outputs')).toBeInTheDocument();
+    expect(within(helpPopover).getByText('Rolling File Outputs')).toBeInTheDocument();
+    expect(within(helpPopover).getByText(/File outputs give operators a local safety net/i)).toBeInTheDocument();
+    expect(within(helpPopover).getByRole('link', { name: 'Learn more' })).toHaveAttribute(
+      'href',
+      '/ui/capabilities#capability-file-outputs',
+    );
   });
 
   it('renders the recipes route with scenario cards and a preview panel', async () => {

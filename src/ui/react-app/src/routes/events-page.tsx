@@ -37,6 +37,10 @@ interface EventSummary {
   topPaths: EventSummaryPath[];
 }
 
+function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
+  return (helpId ? { ...props, helpId } : props) as Props;
+}
+
 export function EventsPage(): JSX.Element {
   const queryClient = useQueryClient();
   const { eventFilters, setEventFilters, resetEventFilters, pushToast } = useOperatorUiState();
@@ -73,34 +77,41 @@ export function EventsPage(): JSX.Element {
   return (
     <div className="page-stack">
       <PageHeader
-        title="Event Inspector"
-        subtitle="Inspect the recent canonical event buffer, search across shaped payloads, and verify redaction, enrichment, and routing behavior without leaving PlugCore."
-        actions={(
-          <div className="button-row">
-            <Button
-              tone={paused ? 'success' : 'warning'}
-              onClick={() => {
-                if (paused) {
-                  setPaused(false);
-                  setPausedSnapshot([]);
-                  return;
-                }
-                setPaused(true);
-                setPausedSnapshot(recentEventsQuery.data?.events ?? []);
-              }}
-            >
-              {paused ? 'Resume Live' : 'Pause Live'}
-            </Button>
-            <Button disabled={clearMutation.isPending} onClick={() => clearMutation.mutate()}>
-              Clear Buffer
-            </Button>
-          </div>
-        )}
+        {...withHelpId({
+          title: 'Event Inspector',
+          subtitle: 'Inspect the recent canonical event buffer, search across shaped payloads, and verify redaction, enrichment, and routing behavior without leaving PlugCore.',
+          actions: (
+            <div className="button-row">
+              <Button
+                tone={paused ? 'success' : 'warning'}
+                onClick={() => {
+                  if (paused) {
+                    setPaused(false);
+                    setPausedSnapshot([]);
+                    return;
+                  }
+                  setPaused(true);
+                  setPausedSnapshot(recentEventsQuery.data?.events ?? []);
+                }}
+              >
+                {paused ? 'Resume Live' : 'Pause Live'}
+              </Button>
+              <Button disabled={clearMutation.isPending} onClick={() => clearMutation.mutate()}>
+                Clear Buffer
+              </Button>
+            </div>
+          ),
+        }, 'event-inspector')}
       />
 
-      <Card title="Filters">
+      <Card {...withHelpId({ title: 'Filters' }, 'event-inspector')}>
         <div className="filter-grid">
-          <Field label="Search" hint={isPending ? 'Updating…' : 'Case-insensitive search across metadata and event payload'}>
+          <Field
+            {...withHelpId({
+              label: 'Search',
+              hint: isPending ? 'Updating…' : 'Case-insensitive search across metadata and event payload',
+            }, 'event-inspector')}
+          >
             <TextInput
               placeholder="status 500 checkout auth"
               value={eventFilters.search}
@@ -110,37 +121,37 @@ export function EventsPage(): JSX.Element {
               }}
             />
           </Field>
-          <Field label="Channel">
+          <Field {...withHelpId({ label: 'Channel' }, 'event-inspector')}>
             <SelectInput value={eventFilters.channel} onChange={(event) => setEventFilters({ channel: event.currentTarget.value })}>
               <option value="">All channels</option>
               {channels.map((value) => <option key={value} value={value}>{value}</option>)}
             </SelectInput>
           </Field>
-          <Field label="Event type">
+          <Field {...withHelpId({ label: 'Event type' }, 'event-inspector')}>
             <SelectInput value={eventFilters.eventType} onChange={(event) => setEventFilters({ eventType: event.currentTarget.value })}>
               <option value="">All events</option>
               {eventTypes.map((value) => <option key={value} value={value}>{value}</option>)}
             </SelectInput>
           </Field>
-          <Field label="Level">
+          <Field {...withHelpId({ label: 'Level' }, 'event-inspector')}>
             <SelectInput value={eventFilters.level} onChange={(event) => setEventFilters({ level: event.currentTarget.value })}>
               <option value="">All levels</option>
               {levels.map((value) => <option key={value} value={value}>{value}</option>)}
             </SelectInput>
           </Field>
-          <Field label="Method">
+          <Field {...withHelpId({ label: 'Method' }, 'event-inspector')}>
             <SelectInput value={eventFilters.method} onChange={(event) => setEventFilters({ method: event.currentTarget.value })}>
               <option value="">All methods</option>
               {methods.map((value) => <option key={value} value={value}>{value}</option>)}
             </SelectInput>
           </Field>
-          <Field label="Path contains">
+          <Field {...withHelpId({ label: 'Path contains' }, 'event-inspector')}>
             <TextInput value={eventFilters.path} onChange={(event) => setEventFilters({ path: event.currentTarget.value })} />
           </Field>
-          <Field label="Min status">
+          <Field {...withHelpId({ label: 'Min status' }, 'event-inspector')}>
             <TextInput value={eventFilters.statusMin} onChange={(event) => setEventFilters({ statusMin: event.currentTarget.value })} />
           </Field>
-          <Field label="Max status">
+          <Field {...withHelpId({ label: 'Max status' }, 'event-inspector')}>
             <TextInput value={eventFilters.statusMax} onChange={(event) => setEventFilters({ statusMax: event.currentTarget.value })} />
           </Field>
         </div>
@@ -150,13 +161,13 @@ export function EventsPage(): JSX.Element {
       </Card>
 
       <div className="section-grid">
-        <Card title="Matches">
+        <Card {...withHelpId({ title: 'Matches' }, 'event-inspector')}>
           <div className="metric-inline">
             <strong>{formatNumber(summary.totalMatches)}</strong>
             <span>{recentEventsQuery.data?.stats ? `${formatNumber(recentEventsQuery.data.stats.currentCount)} buffered` : 'waiting on buffer stats'}</span>
           </div>
         </Card>
-        <Card title="Failure Signals">
+        <Card {...withHelpId({ title: 'Failure Signals' }, 'event-inspector')}>
           <div className="inline-badges">
             {summary.statusClasses.slice(0, 4).map((entry) => (
               <span key={entry.key} className="inline-pair">
@@ -166,7 +177,7 @@ export function EventsPage(): JSX.Element {
             ))}
           </div>
         </Card>
-        <Card title="Channels">
+        <Card {...withHelpId({ title: 'Channels' }, 'event-inspector')}>
           <div className="inline-badges">
             {summary.channels.map((entry) => (
               <span key={entry.key} className="inline-pair">
@@ -178,7 +189,7 @@ export function EventsPage(): JSX.Element {
         </Card>
       </div>
 
-      <Card title="Top Paths">
+      <Card {...withHelpId({ title: 'Top Paths' }, 'event-inspector')}>
         {summary.topPaths.length ? (
           <div className="stack-list">
             {summary.topPaths.map((entry) => (
@@ -198,7 +209,7 @@ export function EventsPage(): JSX.Element {
         )}
       </Card>
 
-      <Card title="Matched Events">
+      <Card {...withHelpId({ title: 'Matched Events' }, 'event-inspector')}>
         {filteredEvents.length === 0 ? (
           <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
         ) : (

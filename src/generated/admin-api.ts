@@ -1333,12 +1333,17 @@ export interface components {
         MetricsAlertsResponse: components["schemas"]["DeliveryThresholdEvaluation"] & {
             recommendations: components["schemas"]["AlertRecommendation"][];
         };
+        CapabilityHelp: {
+            whyItMatters: string;
+            example: string;
+        };
         CapabilityItem: {
             id: string;
             name: string;
             summary: string;
             details: string[];
             configHint?: string;
+            help?: components["schemas"]["CapabilityHelp"];
         };
         CapabilityCategory: {
             id: string;

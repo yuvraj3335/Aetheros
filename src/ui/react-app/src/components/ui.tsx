@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react';
+import { cloneElement, isValidElement, useId, useMemo, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
+import { buildCapabilityLearnMoreTo, findCapabilityHelp } from '../lib/capability-help.js';
 import { cn, formatMs, formatNumber, formatPercent } from '../lib/format.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 
@@ -78,12 +81,14 @@ export function PageHeader({
   subtitle,
   description,
   actions,
+  helpId,
 }: {
   eyebrow?: string;
   title: string;
   subtitle?: string;
   description?: ReactNode;
   actions?: ReactNode;
+  helpId?: string;
 }): JSX.Element {
   return (
     <div className="page-header">
@@ -93,7 +98,7 @@ export function PageHeader({
         {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
         {description ? <div className="page-description">{description}</div> : null}
       </div>
-      {actions ? <div className="page-header-actions">{actions}</div> : null}
+      <SectionSupport helpId={helpId} actions={actions} />
     </div>
   );
 }
@@ -104,12 +109,14 @@ export function Card({
   actions,
   children,
   tone,
+  helpId,
 }: {
   title?: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   tone?: 'default' | 'warning' | 'error' | 'info';
+  helpId?: string;
 }): JSX.Element {
   return (
     <section className={cn('card', tone && tone !== 'default' && `card-${tone}`)}>
@@ -119,7 +126,7 @@ export function Card({
             {title ? <h2>{title}</h2> : null}
             {subtitle ? <p className="table-subtle">{subtitle}</p> : null}
           </div>
-          {actions ? <div className="card-header-actions">{actions}</div> : null}
+          <SectionSupport helpId={helpId} actions={actions} />
         </header>
       ) : null}
       <div className="card-body">{children}</div>
@@ -251,17 +258,35 @@ export function Field({
   label,
   hint,
   children,
+  helpId,
 }: {
   label: string;
   hint?: string;
   children: ReactNode;
+  helpId?: string;
 }): JSX.Element {
+  const generatedId = useId();
+  const hintId = useId();
+  const control = withFieldMetadata(children, generatedId, hint ? hintId : undefined);
+  const controlId = isValidElement(control) && 'id' in control.props
+    ? control.props.id as string | undefined
+    : undefined;
+
   return (
-    <label className="field">
-      <span className="field-label">{label}</span>
-      {children}
-      {hint ? <span className="field-hint">{hint}</span> : null}
-    </label>
+    <div className="field">
+      <div className="field-label-row">
+        {controlId ? (
+          <label className="field-label" htmlFor={controlId}>
+            {label}
+          </label>
+        ) : (
+          <span className="field-label">{label}</span>
+        )}
+        {helpId ? <CapabilityHelpButton capabilityId={helpId} label={label} /> : null}
+      </div>
+      {control}
+      {hint ? <span id={hintId} className="field-hint">{hint}</span> : null}
+    </div>
   );
 }
 
@@ -308,6 +333,26 @@ export function Notice({
   return <div className={cn('notice', `notice-${normalizedTone}`)}>{children}</div>;
 }
 
+export function LearnMoreLink({
+  capabilityId,
+  className,
+  children = 'Learn more',
+}: {
+  capabilityId?: string;
+  className?: string;
+  children?: ReactNode;
+}): JSX.Element | null {
+  if (!capabilityId) {
+    return null;
+  }
+
+  return (
+    <Link className={cn('learn-more-link', className)} to={buildCapabilityLearnMoreTo(capabilityId)}>
+      {children}
+    </Link>
+  );
+}
+
 export function SectionGrid({ children }: { children: ReactNode }): JSX.Element {
   return <div className="section-grid">{children}</div>;
 }
@@ -327,6 +372,105 @@ export function KeyValueList({
       ))}
     </dl>
   );
+}
+
+function SectionSupport({
+  helpId,
+  actions,
+}: {
+  helpId?: string;
+  actions?: ReactNode;
+}): JSX.Element | null {
+  if (!helpId && !actions) {
+    return null;
+  }
+
+  return (
+    <div className="section-support">
+      {actions ? <div className="section-support-actions">{actions}</div> : null}
+      {helpId ? (
+        <div className="section-support-links">
+          <LearnMoreLink capabilityId={helpId} />
+          <CapabilityHelpButton capabilityId={helpId} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function CapabilityHelpButton({
+  capabilityId,
+  label,
+}: {
+  capabilityId: string;
+  label?: string;
+}): JSX.Element | null {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const capabilitiesQuery = useCapabilitiesQuery();
+  const descriptor = useMemo(
+    () => findCapabilityHelp(capabilitiesQuery.data, capabilityId),
+    [capabilitiesQuery.data, capabilityId],
+  );
+
+  if (!descriptor?.capability.help) {
+    return null;
+  }
+
+  return (
+    <div className="help-anchor">
+      <button
+        aria-controls={panelId}
+        aria-expanded={open}
+        aria-label={label ? `Help for ${label}` : `Help for ${descriptor.capability.name}`}
+        className={cn('help-button', open && 'help-button-open')}
+        onClick={() => setOpen((current) => !current)}
+        type="button"
+      >
+        ?
+      </button>
+      {open ? (
+        <div id={panelId} className="help-popover" role="note">
+          <p className="help-popover-kicker">{descriptor.category.name}</p>
+          <strong>{descriptor.capability.name}</strong>
+          <p className="help-popover-copy">{descriptor.capability.summary}</p>
+          <div className="help-popover-section">
+            <span>Why it matters</span>
+            <p>{descriptor.capability.help.whyItMatters}</p>
+          </div>
+          <div className="help-popover-section">
+            <span>Example</span>
+            <p>{descriptor.capability.help.example}</p>
+          </div>
+          {descriptor.capability.configHint ? (
+            <p className="help-config-hint">Config: {descriptor.capability.configHint}</p>
+          ) : null}
+          <LearnMoreLink capabilityId={capabilityId}>Learn more</LearnMoreLink>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function withFieldMetadata(
+  children: ReactNode,
+  generatedId: string,
+  hintId?: string,
+): ReactNode {
+  if (!isValidElement(children)) {
+    return children;
+  }
+
+  const childProps = children.props as {
+    id?: string;
+    'aria-describedby'?: string;
+  };
+  const describedBy = [childProps['aria-describedby'], hintId].filter(Boolean).join(' ') || undefined;
+
+  return cloneElement(children, {
+    id: childProps.id ?? generatedId,
+    ...(describedBy ? { 'aria-describedby': describedBy } : {}),
+  });
 }
 
 function formatKeyFactValue(

@@ -48,6 +48,20 @@ const DEFAULT_PRIVACY_SAMPLE: PrivacySampleDraft = {
   state: '{\n  "_log.customerEmail": "user@example.com"\n}',
 };
 
+function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
+  return (helpId ? { ...props, helpId } : props) as Props;
+}
+
+function getProcessingDraftHelpId(kind: ProcessingKind): string {
+  if (kind === 'redaction-profile') {
+    return 'redaction';
+  }
+  if (kind === 'masking-profile') {
+    return 'masking';
+  }
+  return 'enrichment-profiles';
+}
+
 function applyProcessingDraft(config: Record<string, unknown>, draft: ProcessingDraft) {
   const parsed = parseJsonText<Record<string, unknown>>(draft.json, 'Processing JSON');
   if (!parsed.ok) {
@@ -151,8 +165,10 @@ export function ProcessingPage(): JSX.Element {
   return (
     <div className="page-layout">
       <PageHeader
-        title="Processing"
-        subtitle="Manage enrichment profiles, processor templates, privacy profiles, and safe before/after preview workflows."
+        {...withHelpId({
+          title: 'Processing',
+          subtitle: 'Manage enrichment profiles, processor templates, privacy profiles, and safe before/after preview workflows.',
+        }, 'enrichment-profiles')}
       />
 
       {!config ? (
@@ -160,13 +176,13 @@ export function ProcessingPage(): JSX.Element {
       ) : (
         <>
           <div className="card-grid">
-            <Card title="Enrichment profiles">
+            <Card {...withHelpId({ title: 'Enrichment profiles' }, 'enrichment-profiles')}>
               <CodeBlock language="json" value={JSON.stringify((config.templates as Record<string, unknown> | undefined)?.enrichmentProfiles ?? {}, null, 2)} />
             </Card>
-            <Card title="Processor templates">
+            <Card {...withHelpId({ title: 'Processor templates' }, 'enrichment-profiles')}>
               <CodeBlock language="json" value={JSON.stringify((config.templates as Record<string, unknown> | undefined)?.processors ?? {}, null, 2)} />
             </Card>
-            <Card title="Privacy profiles">
+            <Card {...withHelpId({ title: 'Privacy profiles' }, 'redaction')}>
               <CodeBlock language="json" value={JSON.stringify({
                 redactionProfiles: (config.templates as Record<string, unknown> | undefined)?.redactionProfiles ?? {},
                 maskingProfiles: (config.templates as Record<string, unknown> | undefined)?.maskingProfiles ?? {},
@@ -174,9 +190,9 @@ export function ProcessingPage(): JSX.Element {
             </Card>
           </div>
 
-          <Card title="Create or update processing assets">
+          <Card {...withHelpId({ title: 'Create or update processing assets' }, 'enrichment-profiles')}>
             <div className="form-grid">
-              <Field label="Kind">
+              <Field {...withHelpId({ label: 'Kind' }, getProcessingDraftHelpId(draft.kind))}>
                 <SelectInput value={draft.kind} onChange={(event) => setDraft((current) => ({ ...current, kind: event.currentTarget.value as ProcessingKind }))}>
                   <option value="enrichment-profile">Enrichment profile</option>
                   <option value="processor-template">Processor template</option>
@@ -184,14 +200,14 @@ export function ProcessingPage(): JSX.Element {
                   <option value="masking-profile">Masking profile</option>
                 </SelectInput>
               </Field>
-              <Field label="Name">
+              <Field {...withHelpId({ label: 'Name' }, getProcessingDraftHelpId(draft.kind))}>
                 <TextInput value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.currentTarget.value }))} />
               </Field>
-              <Field label="Change summary">
+              <Field {...withHelpId({ label: 'Change summary' }, getProcessingDraftHelpId(draft.kind))}>
                 <TextInput value={draft.changeSummary} onChange={(event) => setDraft((current) => ({ ...current, changeSummary: event.currentTarget.value }))} />
               </Field>
             </div>
-            <Field label="Template / profile JSON">
+            <Field {...withHelpId({ label: 'Template / profile JSON' }, getProcessingDraftHelpId(draft.kind))}>
               <TextArea rows={14} value={draft.json} onChange={(event) => setDraft((current) => ({ ...current, json: event.currentTarget.value }))} placeholder='{"staticFields":{"team":"payments"}}' />
             </Field>
             <div className="button-row">
@@ -203,22 +219,27 @@ export function ProcessingPage(): JSX.Element {
               </Button>
             </div>
             {preview ? (
-              <Card title="Preview">
+              <Card {...withHelpId({ title: 'Preview' }, getProcessingDraftHelpId(draft.kind))}>
                 <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
               </Card>
             ) : null}
           </Card>
 
-          <Card title="Privacy preview" subtitle="Run a safe before/after preview against a recent event or guided sample.">
+          <Card
+            {...withHelpId({
+              title: 'Privacy preview',
+              subtitle: 'Run a safe before/after preview against a recent event or guided sample.',
+            }, 'privacy-preview')}
+          >
             <div className="form-grid">
-              <Field label="Source type">
+              <Field {...withHelpId({ label: 'Source type' }, 'privacy-preview')}>
                 <SelectInput value={privacySource} onChange={(event) => setPrivacySource(event.currentTarget.value as 'recent' | 'sample')}>
                   <option value="sample">Guided sample</option>
                   <option value="recent">Recent event</option>
                 </SelectInput>
               </Field>
               {privacySource === 'recent' ? (
-                <Field label="Recent event">
+                <Field {...withHelpId({ label: 'Recent event' }, 'privacy-preview')}>
                   <SelectInput value={privacySeq} onChange={(event) => setPrivacySeq(event.currentTarget.value)}>
                     <option value="">Choose an event</option>
                     {(recentEventsQuery.data?.events ?? []).map((entry) => (
@@ -234,42 +255,42 @@ export function ProcessingPage(): JSX.Element {
             {privacySource === 'sample' ? (
               <>
                 <div className="form-grid">
-                  <Field label="Event type">
+                  <Field {...withHelpId({ label: 'Event type' }, 'privacy-preview')}>
                     <SelectInput value={privacySample.eventType} onChange={(event) => setPrivacySample((current) => ({ ...current, eventType: event.currentTarget.value }))}>
                       <option value="http.request">http.request</option>
                       <option value="http.response">http.response</option>
                       <option value="http.error">http.error</option>
                     </SelectInput>
                   </Field>
-                  <Field label="Channel">
+                  <Field {...withHelpId({ label: 'Channel' }, 'privacy-preview')}>
                     <SelectInput value={privacySample.channel} onChange={(event) => setPrivacySample((current) => ({ ...current, channel: event.currentTarget.value }))}>
                       <option value="http">default</option>
                       <option value="audit">audit</option>
                     </SelectInput>
                   </Field>
-                  <Field label="Method">
+                  <Field {...withHelpId({ label: 'Method' }, 'privacy-preview')}>
                     <TextInput value={privacySample.method} onChange={(event) => setPrivacySample((current) => ({ ...current, method: event.currentTarget.value }))} />
                   </Field>
-                  <Field label="Path">
+                  <Field {...withHelpId({ label: 'Path' }, 'privacy-preview')}>
                     <TextInput value={privacySample.path} onChange={(event) => setPrivacySample((current) => ({ ...current, path: event.currentTarget.value }))} />
                   </Field>
                 </div>
                 <div className="form-grid">
-                  <Field label="Request headers JSON">
+                  <Field {...withHelpId({ label: 'Request headers JSON' }, 'privacy-preview')}>
                     <TextArea rows={4} value={privacySample.requestHeaders} onChange={(event) => setPrivacySample((current) => ({ ...current, requestHeaders: event.currentTarget.value }))} />
                   </Field>
-                  <Field label="Response headers JSON">
+                  <Field {...withHelpId({ label: 'Response headers JSON' }, 'privacy-preview')}>
                     <TextArea rows={4} value={privacySample.responseHeaders} onChange={(event) => setPrivacySample((current) => ({ ...current, responseHeaders: event.currentTarget.value }))} />
                   </Field>
-                  <Field label="State JSON">
+                  <Field {...withHelpId({ label: 'State JSON' }, 'privacy-preview')}>
                     <TextArea rows={4} value={privacySample.state} onChange={(event) => setPrivacySample((current) => ({ ...current, state: event.currentTarget.value }))} />
                   </Field>
                 </div>
                 <div className="form-grid">
-                  <Field label="Request body">
+                  <Field {...withHelpId({ label: 'Request body' }, 'privacy-preview')}>
                     <TextArea rows={5} value={privacySample.requestBody} onChange={(event) => setPrivacySample((current) => ({ ...current, requestBody: event.currentTarget.value }))} />
                   </Field>
-                  <Field label="Response body">
+                  <Field {...withHelpId({ label: 'Response body' }, 'privacy-preview')}>
                     <TextArea rows={5} value={privacySample.responseBody} onChange={(event) => setPrivacySample((current) => ({ ...current, responseBody: event.currentTarget.value }))} />
                   </Field>
                 </div>
@@ -284,13 +305,13 @@ export function ProcessingPage(): JSX.Element {
 
             {privacyMutation.data ? (
               <div className="card-grid">
-                <Card title="Before">
+                <Card {...withHelpId({ title: 'Before' }, 'privacy-preview')}>
                   <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.before, null, 2)} />
                 </Card>
-                <Card title="After">
+                <Card {...withHelpId({ title: 'After' }, 'privacy-preview')}>
                   <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.after, null, 2)} />
                 </Card>
-                <Card title="Changes">
+                <Card {...withHelpId({ title: 'Changes' }, 'privacy-preview')}>
                   <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.changes, null, 2)} />
                 </Card>
               </div>

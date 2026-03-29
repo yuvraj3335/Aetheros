@@ -46,6 +46,10 @@ const EXPORT_FORMAT_OPTIONS: Array<{ value: ConfigExportResponse['format']; labe
   { value: 'json', label: 'PlugCore JSON', hint: 'Current logging config as JSON.' },
 ];
 
+function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
+  return (helpId ? { ...props, helpId } : props) as Props;
+}
+
 function inferImportFormat(
   fileName: string,
   currentFormat: ConfigImportResponse['format'],
@@ -281,15 +285,22 @@ export function ConfigurationPage(): JSX.Element {
   return (
     <div className="page-layout">
       <PageHeader
-        title="Configuration"
-        subtitle="Edit the active logging config, manage rules, and inspect config history, diffs, and rollbacks."
+        {...withHelpId({
+          title: 'Configuration',
+          subtitle: 'Edit the active logging config, manage rules, and inspect config history, diffs, and rollbacks.',
+        }, 'config-history')}
       />
 
-      <Card title="Logging config editor" subtitle="All edits still apply through config-history so changes remain auditable.">
-        <Field label="Change summary">
+      <Card
+        {...withHelpId({
+          title: 'Logging config editor',
+          subtitle: 'All edits still apply through config-history so changes remain auditable.',
+        }, 'config-history')}
+      >
+        <Field {...withHelpId({ label: 'Change summary' }, 'config-history')}>
           <TextInput value={changeSummary} onChange={(event) => setChangeSummary(event.currentTarget.value)} placeholder="Describe what this change does" />
         </Field>
-        <Field label="Logging config JSON">
+        <Field {...withHelpId({ label: 'Logging config JSON' }, 'config-history')}>
           <TextArea rows={18} value={configText} onChange={(event) => setConfigText(event.currentTarget.value)} />
         </Field>
         <div className="button-row">
@@ -303,8 +314,10 @@ export function ConfigurationPage(): JSX.Element {
       </Card>
 
       <Card
-        title="Import / Export"
-        subtitle="Translate OTel Collector or Fluent Bit outputs into a PlugCore draft, then export the current config in a reusable format."
+        {...withHelpId({
+          title: 'Import / Export',
+          subtitle: 'Translate OTel Collector or Fluent Bit outputs into a PlugCore draft, then export the current config in a reusable format.',
+        }, 'config-interop')}
       >
         <div className="split-columns">
           <section className="nested-card">
@@ -316,7 +329,12 @@ export function ConfigurationPage(): JSX.Element {
             </div>
 
             <div className="form-grid">
-              <Field label="Source format" hint={IMPORT_FORMAT_OPTIONS.find((option) => option.value === importFormat)?.hint}>
+              <Field
+                {...withHelpId({
+                  label: 'Source format',
+                  hint: IMPORT_FORMAT_OPTIONS.find((option) => option.value === importFormat)?.hint,
+                }, 'config-interop')}
+              >
                 <SelectInput value={importFormat} onChange={(event) => setImportFormat(event.currentTarget.value as ConfigImportResponse['format'])}>
                   {IMPORT_FORMAT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -375,7 +393,12 @@ export function ConfigurationPage(): JSX.Element {
             </label>
 
             <div className="split-columns import-preview-grid">
-              <Field label="Source config" hint={importSourceName ? `Loaded from ${importSourceName}` : 'Paste config here if you prefer not to upload a file.'}>
+              <Field
+                {...withHelpId({
+                  label: 'Source config',
+                  hint: importSourceName ? `Loaded from ${importSourceName}` : 'Paste config here if you prefer not to upload a file.',
+                }, 'config-interop')}
+              >
                 <TextArea
                   rows={16}
                   value={importSourceText}
@@ -387,8 +410,10 @@ export function ConfigurationPage(): JSX.Element {
                 />
               </Field>
               <Field
-                label="Translated PlugCore config"
-                hint={importPreview ? importPreview.summary : 'Translate to see the PlugCore draft that will load into the JSON editor.'}
+                {...withHelpId({
+                  label: 'Translated PlugCore config',
+                  hint: importPreview ? importPreview.summary : 'Translate to see the PlugCore draft that will load into the JSON editor.',
+                }, 'config-interop')}
               >
                 {importPreview ? (
                   <CodeBlock language="json" value={JSON.stringify(importPreview.config, null, 2)} />
@@ -428,7 +453,12 @@ export function ConfigurationPage(): JSX.Element {
             </div>
 
             <div className="form-grid">
-              <Field label="Export format" hint={EXPORT_FORMAT_OPTIONS.find((option) => option.value === exportFormat)?.hint}>
+              <Field
+                {...withHelpId({
+                  label: 'Export format',
+                  hint: EXPORT_FORMAT_OPTIONS.find((option) => option.value === exportFormat)?.hint,
+                }, 'config-interop')}
+              >
                 <SelectInput value={exportFormat} onChange={(event) => setExportFormat(event.currentTarget.value as ConfigExportResponse['format'])}>
                   {EXPORT_FORMAT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -470,7 +500,12 @@ export function ConfigurationPage(): JSX.Element {
         </div>
       </Card>
 
-      <Card title="Rules" subtitle="Create, update, test, and delete route-level logging rules.">
+      <Card
+        {...withHelpId({
+          title: 'Rules',
+          subtitle: 'Create, update, test, and delete route-level logging rules.',
+        }, 'rule-overrides')}
+      >
         <DataTable
           columns={[
             { key: 'id', header: 'Rule', render: (row) => row.id ?? '(generated)' },
@@ -531,39 +566,39 @@ export function ConfigurationPage(): JSX.Element {
         />
 
         <div className="form-grid">
-          <Field label="Mode">
+          <Field {...withHelpId({ label: 'Mode' }, 'rule-overrides')}>
             <SelectInput value={ruleDraft.mode} onChange={(event) => setRuleDraft((current) => ({ ...current, mode: event.currentTarget.value as 'create' | 'update' }))}>
               <option value="create">Create</option>
               <option value="update">Update</option>
             </SelectInput>
           </Field>
-          <Field label="Rule ID">
+          <Field {...withHelpId({ label: 'Rule ID' }, 'rule-overrides')}>
             <TextInput value={ruleDraft.id} onChange={(event) => setRuleDraft((current) => ({ ...current, id: event.currentTarget.value }))} />
           </Field>
-          <Field label="Enabled">
+          <Field {...withHelpId({ label: 'Enabled' }, 'rule-overrides')}>
             <SelectInput value={ruleDraft.enabled ? 'true' : 'false'} onChange={(event) => setRuleDraft((current) => ({ ...current, enabled: event.currentTarget.value === 'true' }))}>
               <option value="true">enabled</option>
               <option value="false">disabled</option>
             </SelectInput>
           </Field>
-          <Field label="Path">
+          <Field {...withHelpId({ label: 'Path' }, 'rule-overrides')}>
             <TextInput value={ruleDraft.path} onChange={(event) => setRuleDraft((current) => ({ ...current, path: event.currentTarget.value }))} placeholder="/checkout" />
           </Field>
-          <Field label="Methods">
+          <Field {...withHelpId({ label: 'Methods' }, 'rule-overrides')}>
             <TextInput value={ruleDraft.methods} onChange={(event) => setRuleDraft((current) => ({ ...current, methods: event.currentTarget.value }))} placeholder="GET, POST" />
           </Field>
-          <Field label="Client IP">
+          <Field {...withHelpId({ label: 'Client IP' }, 'rule-overrides')}>
             <TextInput value={ruleDraft.clientIp} onChange={(event) => setRuleDraft((current) => ({ ...current, clientIp: event.currentTarget.value }))} placeholder="10.0.0.0/24" />
           </Field>
         </div>
         <div className="form-grid">
-          <Field label="Headers JSON">
+          <Field {...withHelpId({ label: 'Headers JSON' }, 'rule-overrides')}>
             <TextArea rows={5} value={ruleDraft.headersJson} onChange={(event) => setRuleDraft((current) => ({ ...current, headersJson: event.currentTarget.value }))} />
           </Field>
-          <Field label="Config override JSON">
+          <Field {...withHelpId({ label: 'Config override JSON' }, 'rule-overrides')}>
             <TextArea rows={5} value={ruleDraft.configJson} onChange={(event) => setRuleDraft((current) => ({ ...current, configJson: event.currentTarget.value }))} />
           </Field>
-          <Field label="Delivery JSON">
+          <Field {...withHelpId({ label: 'Delivery JSON' }, 'rule-overrides')}>
             <TextArea rows={5} value={ruleDraft.deliveryJson} onChange={(event) => setRuleDraft((current) => ({ ...current, deliveryJson: event.currentTarget.value }))} />
           </Field>
         </div>
@@ -574,9 +609,14 @@ export function ConfigurationPage(): JSX.Element {
         </div>
       </Card>
 
-      <Card title="Config history" subtitle="Inspect revisions, open sanitized snapshots and diffs, then roll back safely.">
+      <Card
+        {...withHelpId({
+          title: 'Config history',
+          subtitle: 'Inspect revisions, open sanitized snapshots and diffs, then roll back safely.',
+        }, 'config-history')}
+      >
         <div className="form-grid">
-          <Field label="Selected revision">
+          <Field {...withHelpId({ label: 'Selected revision' }, 'config-history')}>
             <SelectInput value={selectedRevisionId} onChange={(event) => setSelectedRevisionId(event.currentTarget.value)}>
               <option value="">Choose a revision</option>
               {(historyQuery.data?.revisions ?? []).map((revision) => (
@@ -619,7 +659,7 @@ export function ConfigurationPage(): JSX.Element {
         />
 
         {historyPayload ? (
-          <Card title="Selected history payload">
+          <Card {...withHelpId({ title: 'Selected history payload' }, 'config-history')}>
             <CodeBlock language="json" value={JSON.stringify(historyPayload, null, 2)} />
           </Card>
         ) : null}

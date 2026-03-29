@@ -29,6 +29,10 @@ interface AddDestinationDraft {
   changeSummary: string;
 }
 
+function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
+  return (helpId ? { ...props, helpId } : props) as Props;
+}
+
 function createInitialDraft(): AddDestinationDraft {
   return {
     type: 'http',
@@ -229,16 +233,18 @@ export function OutputsPage(): JSX.Element {
   return (
     <div className="page-layout">
       <PageHeader
-        title="Outputs"
-        subtitle="Remote HTTP, OTLP, and sink-backed destinations across both logging channels."
-        actions={(
-          <Button tone="primary" onClick={() => setShowForm((current) => !current)}>
-            {showForm ? 'Close draft' : 'Add destination'}
-          </Button>
-        )}
+        {...withHelpId({
+          title: 'Outputs',
+          subtitle: 'Remote HTTP, OTLP, and sink-backed destinations across both logging channels.',
+          actions: (
+            <Button tone="primary" onClick={() => setShowForm((current) => !current)}>
+              {showForm ? 'Close draft' : 'Add destination'}
+            </Button>
+          ),
+        }, 'destination-workflows')}
       />
 
-      <Card title="Current destinations">
+      <Card {...withHelpId({ title: 'Current destinations' }, 'destination-workflows')}>
         <DataTable
           columns={[
             { key: 'id', header: 'ID', render: (row) => row.id },
@@ -258,61 +264,66 @@ export function OutputsPage(): JSX.Element {
       </Card>
 
       {showForm ? (
-        <Card title="Add destination draft" subtitle="Preview the full logging config before apply.">
+        <Card
+          {...withHelpId({
+            title: 'Add destination draft',
+            subtitle: 'Preview the full logging config before apply.',
+          }, 'destination-workflows')}
+        >
           {preview?.error ? <Notice tone="danger">{preview.error}</Notice> : null}
 
           <div className="form-grid">
-            <Field label="Destination type">
+            <Field {...withHelpId({ label: 'Destination type' }, 'destination-workflows')}>
               <SelectInput value={draft.type} onChange={(event) => setDraft((current) => ({ ...current, type: event.currentTarget.value as AddDestinationType }))}>
                 <option value="http">HTTP destination</option>
                 <option value="otlp">OTLP destination</option>
                 <option value="sinks">Sink destination</option>
               </SelectInput>
             </Field>
-            <Field label="Destination ID">
+            <Field {...withHelpId({ label: 'Destination ID' }, 'destination-workflows')}>
               <TextInput value={draft.id} onChange={(event) => setDraft((current) => ({ ...current, id: event.currentTarget.value }))} />
             </Field>
-            <Field label="Reusable template">
+            <Field {...withHelpId({ label: 'Reusable template' }, 'templates-defaults')}>
               <TextInput value={draft.template} onChange={(event) => setDraft((current) => ({ ...current, template: event.currentTarget.value }))} />
             </Field>
             {draft.type !== 'sinks' ? (
-              <Field label="Destination URL">
+              <Field {...withHelpId({ label: 'Destination URL' }, 'destination-workflows')}>
                 <TextInput value={draft.url} onChange={(event) => setDraft((current) => ({ ...current, url: event.currentTarget.value }))} />
               </Field>
             ) : null}
             {draft.type === 'http' ? (
-              <Field label="HTTP profile">
+              <Field {...withHelpId({ label: 'HTTP profile' }, 'destination-workflows')}>
                 <TextInput value={draft.profile} onChange={(event) => setDraft((current) => ({ ...current, profile: event.currentTarget.value }))} placeholder="generic / datadog / elastic / loki / splunk-hec" />
               </Field>
             ) : null}
             {draft.type === 'otlp' ? (
               <>
-                <Field label="Protocol">
+                <Field {...withHelpId({ label: 'Protocol' }, 'destination-workflows')}>
                   <SelectInput value={draft.otlpProtocol} onChange={(event) => setDraft((current) => ({ ...current, otlpProtocol: event.currentTarget.value }))}>
                     <option value="http/json">OTLP/HTTP JSON</option>
                   </SelectInput>
                 </Field>
-                <Field label="Compression">
+                <Field {...withHelpId({ label: 'Compression' }, 'destination-workflows')}>
                   <SelectInput value={draft.otlpCompression} onChange={(event) => setDraft((current) => ({ ...current, otlpCompression: event.currentTarget.value }))}>
                     <option value="">Runtime default</option>
                     <option value="none">none</option>
                     <option value="gzip">gzip</option>
                   </SelectInput>
                 </Field>
-                <Field label="Scope name">
+                <Field {...withHelpId({ label: 'Scope name' }, 'destination-workflows')}>
                   <TextInput value={draft.otlpScopeName} onChange={(event) => setDraft((current) => ({ ...current, otlpScopeName: event.currentTarget.value }))} />
                 </Field>
-                <Field label="Scope version">
+                <Field {...withHelpId({ label: 'Scope version' }, 'destination-workflows')}>
                   <TextInput value={draft.otlpScopeVersion} onChange={(event) => setDraft((current) => ({ ...current, otlpScopeVersion: event.currentTarget.value }))} />
                 </Field>
               </>
             ) : null}
             {draft.type === 'sinks' ? (
               <>
-                <Field label="Sink type">
+                <Field {...withHelpId({ label: 'Sink type' }, 'destination-workflows')}>
                   <TextInput value={draft.sinkType} onChange={(event) => setDraft((current) => ({ ...current, sinkType: event.currentTarget.value }))} placeholder="buffered-http" />
                 </Field>
-                <Field label="Sink profile">
+                <Field {...withHelpId({ label: 'Sink profile' }, 'destination-workflows')}>
                   <TextInput value={draft.sinkProfile} onChange={(event) => setDraft((current) => ({ ...current, sinkProfile: event.currentTarget.value }))} />
                 </Field>
               </>
@@ -320,37 +331,42 @@ export function OutputsPage(): JSX.Element {
           </div>
 
           <div className="form-grid">
-            <Field label="Auth JSON" hint="Optional auth object that matches the logging transport-auth shape.">
+            <Field
+              {...withHelpId({
+                label: 'Auth JSON',
+                hint: 'Optional auth object that matches the logging transport-auth shape.',
+              }, 'transport-auth')}
+            >
               <TextArea value={draft.authJson} rows={5} onChange={(event) => setDraft((current) => ({ ...current, authJson: event.currentTarget.value }))} placeholder='{"type":"bearer","tokenEnv":"DD_API_KEY"}' />
             </Field>
             {draft.type === 'otlp' ? (
-              <Field label="OTLP resource attributes JSON">
+              <Field {...withHelpId({ label: 'OTLP resource attributes JSON' }, 'destination-workflows')}>
                 <TextArea value={draft.otlpResourceAttributes} rows={5} onChange={(event) => setDraft((current) => ({ ...current, otlpResourceAttributes: event.currentTarget.value }))} placeholder='{"service.name":"orders-api","deployment.environment":"prod"}' />
               </Field>
             ) : null}
             {draft.type === 'sinks' ? (
-              <Field label="Sink config JSON">
+              <Field {...withHelpId({ label: 'Sink config JSON' }, 'destination-workflows')}>
                 <TextArea value={draft.sinkConfigJson} rows={6} onChange={(event) => setDraft((current) => ({ ...current, sinkConfigJson: event.currentTarget.value }))} placeholder='{"url":"https://logs.example","auth":{"type":"bearer","tokenEnv":"LOG_TOKEN"}}' />
               </Field>
             ) : null}
           </div>
 
           <div className="form-grid">
-            <Field label="Routing channels">
+            <Field {...withHelpId({ label: 'Routing channels' }, 'channel-routing')}>
               <TextInput value={draft.routingChannels} onChange={(event) => setDraft((current) => ({ ...current, routingChannels: event.currentTarget.value }))} placeholder="http, audit" />
             </Field>
-            <Field label="Routing events">
+            <Field {...withHelpId({ label: 'Routing events' }, 'event-routing')}>
               <TextInput value={draft.routingEvents} onChange={(event) => setDraft((current) => ({ ...current, routingEvents: event.currentTarget.value }))} placeholder="http.response, http.error" />
             </Field>
-            <Field label="Routing levels">
+            <Field {...withHelpId({ label: 'Routing levels' }, 'level-routing')}>
               <TextInput value={draft.routingLevels} onChange={(event) => setDraft((current) => ({ ...current, routingLevels: event.currentTarget.value }))} placeholder="warn, error" />
             </Field>
-            <Field label="Routing outcomes">
+            <Field {...withHelpId({ label: 'Routing outcomes' }, 'outcome-routing')}>
               <TextInput value={draft.routingOutcomes} onChange={(event) => setDraft((current) => ({ ...current, routingOutcomes: event.currentTarget.value }))} placeholder="success, failure" />
             </Field>
           </div>
 
-          <Field label="Change summary">
+          <Field {...withHelpId({ label: 'Change summary' }, 'destination-workflows')}>
             <TextInput value={draft.changeSummary} onChange={(event) => setDraft((current) => ({ ...current, changeSummary: event.currentTarget.value }))} placeholder="Explain what this destination adds" />
           </Field>
 
@@ -364,7 +380,7 @@ export function OutputsPage(): JSX.Element {
           </div>
 
           {preview ? (
-            <Card title="Preview">
+            <Card {...withHelpId({ title: 'Preview' }, 'destination-workflows')}>
               <pre className="code-block"><code>{JSON.stringify(preview.nextConfig, null, 2)}</code></pre>
             </Card>
           ) : null}

@@ -4,6 +4,7 @@ import { render } from '@testing-library/react';
 import type { RenderResult } from '@testing-library/react';
 import { vi } from 'vitest';
 import { getBuiltInConfigRecipe, listBuiltInConfigRecipes } from '../../../src/admin/recipes/library.js';
+import { getCapabilityCatalog } from '../../../src/ui/capabilities.js';
 import { OperatorUiApp } from '../../../src/ui/react-app/src/app.js';
 
 function clone<TValue>(value: TValue): TValue {
@@ -397,41 +398,7 @@ const BASE_FIXTURE_RESPONSES = {
       },
     },
   ],
-  capabilities: {
-    product: {
-      name: 'PlugCore',
-      tagline: 'See what you are doing in minutes.',
-      description: 'Operator-visible delivery, privacy, and runtime workflows.',
-    },
-    categories: [
-      {
-        id: 'logging',
-        name: 'Logging',
-        description: 'Delivery and inspection capabilities.',
-        capabilities: [
-          {
-            id: 'event-inspector',
-            name: 'Event Inspector',
-            summary: 'Inspect the canonical recent-event buffer.',
-            details: ['Search events', 'Pause live updates'],
-          },
-        ],
-      },
-      {
-        id: 'operations',
-        name: 'Operations',
-        description: 'Configuration, history, and runtime controls.',
-        capabilities: [
-          {
-            id: 'config-history',
-            name: 'Config History',
-            summary: 'Review revision history and rollback safely.',
-            details: ['Diff revisions', 'Audit operator changes'],
-          },
-        ],
-      },
-    ],
-  },
+  capabilities: getCapabilityCatalog(),
   recipes: {
     recipes: listBuiltInConfigRecipes(),
   },

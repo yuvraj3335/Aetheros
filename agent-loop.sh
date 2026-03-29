@@ -178,14 +178,6 @@ _on_exit() {
 }
 trap _on_exit INT TERM
 
-# ---------------------------------------------------------------------------
-# Background log cleaner — truncates agent-loop-raw.log every 4 minutes
-# ---------------------------------------------------------------------------
-( while true; do
-    sleep 240
-    > "$REPO_DIR/agent-loop-raw.log"
-    echo "--- log auto-cleared at $(date '+%Y-%m-%d %H:%M:%S') ---" >> "$REPO_DIR/agent-loop-raw.log"
-  done ) &
 
 # ---------------------------------------------------------------------------
 # The prompt (heredoc — safe from all shell quoting issues)
@@ -335,6 +327,9 @@ while true; do
   echo " Iteration $ITERATION — $START_TS  ($PENDING_BEFORE tasks pending)"
   echo "────────────────────────────────────────────────"
   echo "[$START_TS] Iteration $ITERATION started (pending=$PENDING_BEFORE)" >> "$LOG_FILE"
+
+  # --- Clear raw log at the start of each iteration ---
+  : > "$REPO_DIR/agent-loop-raw.log"
 
   # --- Write prompt to a temp file ---
   PROMPT_FILE="$(mktemp /tmp/plugcore-agent-prompt-XXXXXX)"

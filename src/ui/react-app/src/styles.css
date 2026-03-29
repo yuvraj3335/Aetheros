@@ -216,6 +216,67 @@ textarea {
   line-height: 1.55;
 }
 
+.sidebar-progress {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.sidebar-progress-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.sidebar-progress-copy {
+  margin: 0;
+  color: var(--text-soft);
+  line-height: 1.55;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 0.7rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(216, 137, 47, 0.98), rgba(255, 238, 185, 0.94));
+}
+
+.progress-list {
+  gap: 0.65rem;
+}
+
+.progress-link {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.9rem;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff8ef;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.progress-link span {
+  color: var(--text-soft);
+  line-height: 1.45;
+}
+
+.progress-link:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
 .content {
   padding: 2rem;
 }
@@ -249,6 +310,16 @@ textarea {
   color: var(--accent-deep);
   text-decoration: none;
   font-weight: 600;
+}
+
+.learn-more-link {
+  color: var(--accent-deep);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.learn-more-link:hover {
+  text-decoration: underline;
 }
 
 .docs-link,
@@ -342,6 +413,22 @@ textarea {
 .page-subtitle {
   margin: 0;
   color: var(--text-muted);
+}
+
+.section-support {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.section-support-actions,
+.section-support-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
 }
 
 .metric-grid,
@@ -656,8 +743,80 @@ textarea {
   gap: 0.45rem;
 }
 
+.field-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
 .field-label {
   font-weight: 700;
+}
+
+.help-anchor {
+  position: relative;
+}
+
+.help-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 35, 58, 0.14);
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--accent-deep);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.help-button-open {
+  border-color: rgba(216, 137, 47, 0.45);
+  background: rgba(255, 244, 217, 0.92);
+}
+
+.help-popover {
+  position: absolute;
+  top: calc(100% + 0.55rem);
+  right: 0;
+  z-index: 20;
+  width: min(22rem, calc(100vw - 3rem));
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(16, 35, 58, 0.12);
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 24px 48px rgba(16, 35, 58, 0.18);
+}
+
+.help-popover strong,
+.help-popover p,
+.help-popover span {
+  margin: 0;
+}
+
+.help-popover-kicker,
+.help-popover-section span {
+  color: var(--accent-deep);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.help-popover-copy,
+.help-popover-section p,
+.help-config-hint {
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.help-popover-section {
+  display: grid;
+  gap: 0.25rem;
 }
 
 .sr-only {
@@ -839,6 +998,19 @@ textarea {
   display: grid;
   gap: 0.35rem;
   color: var(--text-muted);
+}
+
+.capability-focus {
+  margin: 0 -0.2rem;
+  padding: 0.9rem;
+  border-radius: 1rem;
+  background: rgba(255, 244, 217, 0.5);
+}
+
+.capability-help-copy {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
 }
 
 .badge {

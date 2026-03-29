@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  createFirstRunOperatorUiFixtures,
   getLatestEventSource,
   installOperatorUiMocks,
   renderOperatorUiAt,
@@ -26,11 +27,32 @@ describe('React operator UI shell', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Recipes' })).toBeInTheDocument();
     expect(screen.getByText(/\/ui-legacy/i)).toBeInTheDocument();
+    expect(screen.getByText('Setup Progress')).toBeInTheDocument();
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     await screen.findByText('Quick paths');
     await waitFor(() => {
+      expect(screen.getByRole('progressbar', { name: /Setup progress 100% complete/i })).toBeInTheDocument();
       expect(screen.getByText('Logging active')).toBeInTheDocument();
+    });
+  });
+
+  it('shows incomplete setup progress with links to the missing workflow', async () => {
+    installOperatorUiMocks(createFirstRunOperatorUiFixtures());
+
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+    await waitFor(() => {
+      const progressBar = screen.getByRole('progressbar', { name: /Setup progress 80% complete/i });
+      const sidebarProgress = progressBar.closest('.sidebar-progress');
+
+      expect(progressBar).toBeInTheDocument();
+      expect(sidebarProgress).not.toBeNull();
+      expect(within(sidebarProgress as HTMLElement).getByRole('link', { name: /^Remote destinations/i })).toHaveAttribute(
+        'href',
+        '/ui/outputs',
+      );
     });
   });
 

@@ -25,6 +25,7 @@ import {
 } from '../hooks/use-operator-data.js';
 import { recentEventsQueryOptions } from '../lib/api.js';
 import { formatNumber, formatRelativeTime, formatUptimeMs, safeJsonStringify } from '../lib/format.js';
+import { buildSetupProgress } from '../lib/setup-progress.js';
 
 const FIRST_RUN_WELCOME_STORAGE_PREFIX = 'plugcore:first-run-welcome';
 
@@ -121,6 +122,11 @@ export function DashboardPage(): JSX.Element {
   const latestEvent = recentEvents[0];
   const latestSuccessfulEvent = useMemo(() => getLatestSuccessfulEvent(recentEvents), [recentEvents]);
   const proxyTarget = configQuery.data && 'proxy' in configQuery.data ? configQuery.data.proxy.target : undefined;
+  const setupProgress = buildSetupProgress({
+    config: configQuery.data,
+    rules: rulesQuery.data,
+    capabilities: capabilitiesQuery.data,
+  });
   const welcomeEligible = pluginQuery.data?.enabled === true
     && runtime?.deliveryHealth?.overallHealth === 'unconfigured'
     && remoteDestinations === 0
@@ -166,6 +172,7 @@ export function DashboardPage(): JSX.Element {
       <PageHeader
         eyebrow="Runtime Overview"
         title="Dashboard"
+        helpId="guided-setup"
         description={(
           <p>
             Delivery posture, event visibility, and the next operator moves all live in one place. This
@@ -330,7 +337,7 @@ export function DashboardPage(): JSX.Element {
           )}
         </Card>
 
-        <Card title="Capability catalog" subtitle="What PlugCore exposes through the operator surface today.">
+        <Card title="Capability catalog" subtitle="What PlugCore exposes through the operator surface today." helpId="guided-setup">
           {!capabilitiesQuery.data ? (
             <EmptyState title="Loading capability catalog." />
           ) : (
@@ -348,7 +355,41 @@ export function DashboardPage(): JSX.Element {
           )}
         </Card>
 
-        <Card title="Quick paths" subtitle="Jump straight into the workflow you need.">
+        <Card
+          title="What's Next"
+          subtitle="The single highest-impact step based on the current config state."
+          helpId={setupProgress.recommendation?.capabilityId ?? 'guided-setup'}
+        >
+          {setupProgress.recommendation ? (
+            <div className="stack-list">
+              <div className="list-row">
+                <div>
+                  <strong>{setupProgress.recommendation.title}</strong>
+                  <p className="muted-copy">{setupProgress.recommendation.message}</p>
+                </div>
+                <Badge tone="info">{setupProgress.percentComplete}% complete</Badge>
+              </div>
+              <p className="muted-copy">{setupProgress.recommendation.summary}</p>
+              {setupProgress.recommendation.whyItMatters ? (
+                <Notice tone="info">{setupProgress.recommendation.whyItMatters}</Notice>
+              ) : null}
+              {setupProgress.recommendation.example ? (
+                <p className="muted-copy">{setupProgress.recommendation.example}</p>
+              ) : null}
+              <div className="button-row">
+                <Link className="panel-link" to={setupProgress.recommendation.route}>
+                  Open recommended workflow
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <Notice tone="info">
+              Core onboarding steps are complete. Use PlugCore’s runtime pages to keep tuning delivery, privacy, and rule-driven behavior.
+            </Notice>
+          )}
+        </Card>
+
+        <Card title="Quick paths" subtitle="Jump straight into the workflow you need." helpId="guided-setup">
           <div className="link-grid">
             <Link className="panel-link" to="/setup">Setup wizard</Link>
             <Link className="panel-link" to="/events">Event Inspector</Link>

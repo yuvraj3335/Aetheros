@@ -1,7 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
 import { NavLink, Outlet } from 'react-router-dom';
-import { healthQueryOptions, pluginQueryOptions } from './lib/api.js';
+import { Badge } from './components/ui.js';
+import {
+  useCapabilitiesQuery,
+  useConfigQuery,
+  useHealthQuery,
+  useLoggingPluginQuery,
+  useRulesQuery,
+} from './hooks/use-operator-data.js';
 import { formatUptime } from './lib/format.js';
+import { buildSetupProgress } from './lib/setup-progress.js';
 import { useOperatorUiState } from './lib/ui-state.js';
 
 const NAV_ITEMS = [
@@ -27,8 +34,16 @@ function linkClass({ isActive }: { isActive: boolean }): string {
 
 export function AppShell(): JSX.Element {
   const { sidebarOpen, setSidebarOpen } = useOperatorUiState();
-  const healthQuery = useQuery(healthQueryOptions());
-  const pluginQuery = useQuery(pluginQueryOptions());
+  const healthQuery = useHealthQuery();
+  const configQuery = useConfigQuery();
+  const pluginQuery = useLoggingPluginQuery();
+  const rulesQuery = useRulesQuery();
+  const capabilitiesQuery = useCapabilitiesQuery();
+  const setupProgress = buildSetupProgress({
+    config: configQuery.data,
+    rules: rulesQuery.data,
+    capabilities: capabilitiesQuery.data,
+  });
 
   return (
     <div className="app-shell">
@@ -66,11 +81,54 @@ export function AppShell(): JSX.Element {
           ))}
         </nav>
 
-        <div className="sidebar-callout">
-          <p className="sidebar-callout-title">Compatibility Alias</p>
-          <p>
-            `/ui-legacy` now points to the React app too, so older links still land on the migrated interface.
-          </p>
+        <div className="sidebar-foot">
+          <div className="sidebar-progress">
+            <div className="sidebar-progress-header">
+              <div>
+                <p className="sidebar-status-label">Setup Progress</p>
+                <strong>Your setup is {setupProgress.percentComplete}% complete</strong>
+              </div>
+              <Badge tone={setupProgress.percentComplete === 100 ? 'success' : 'info'}>
+                {setupProgress.completedCount}/{setupProgress.totalCount}
+              </Badge>
+            </div>
+            <div
+              aria-label={`Setup progress ${setupProgress.percentComplete}% complete`}
+              aria-valuemax={100}
+              aria-valuemin={0}
+              aria-valuenow={setupProgress.percentComplete}
+              className="progress-bar"
+              role="progressbar"
+            >
+              <span className="progress-fill" style={{ width: `${setupProgress.percentComplete}%` }} />
+            </div>
+            {setupProgress.incompleteMilestones.length > 0 ? (
+              <div className="stack-list progress-list">
+                {setupProgress.incompleteMilestones.map((milestone) => (
+                  <NavLink
+                    key={milestone.id}
+                    className="progress-link"
+                    onClick={() => setSidebarOpen(false)}
+                    to={milestone.route}
+                  >
+                    <strong>{milestone.label}</strong>
+                    <span>{milestone.summary}</span>
+                  </NavLink>
+                ))}
+              </div>
+            ) : (
+              <p className="sidebar-progress-copy">
+                Core onboarding steps are complete. Use the dashboard and capabilities catalog to keep refining delivery and visibility.
+              </p>
+            )}
+          </div>
+
+          <div className="sidebar-callout">
+            <p className="sidebar-callout-title">Compatibility Alias</p>
+            <p>
+              `/ui-legacy` now points to the React app too, so older links still land on the migrated interface.
+            </p>
+          </div>
         </div>
       </aside>
 

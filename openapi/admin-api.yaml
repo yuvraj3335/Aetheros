@@ -2904,6 +2904,15 @@ components:
                 $ref: '#/components/schemas/AlertRecommendation'
           required: [recommendations]
           additionalProperties: false
+    CapabilityHelp:
+      type: object
+      properties:
+        whyItMatters:
+          type: string
+        example:
+          type: string
+      required: [whyItMatters, example]
+      additionalProperties: false
     CapabilityItem:
       type: object
       properties:
@@ -2919,6 +2928,8 @@ components:
             type: string
         configHint:
           type: string
+        help:
+          $ref: '#/components/schemas/CapabilityHelp'
       required: [id, name, summary, details]
       additionalProperties: false
     CapabilityCategory:

@@ -27,6 +27,10 @@ const DEFAULT_DRAFT: ReuseDraft = {
   changeSummary: '',
 };
 
+function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
+  return (helpId ? { ...props, helpId } : props) as Props;
+}
+
 function applyReuseDraft(config: Record<string, unknown>, draft: ReuseDraft) {
   const parsed = parseJsonText<Record<string, unknown>>(draft.json, 'Reusable config JSON');
   if (!parsed.ok) {
@@ -132,8 +136,10 @@ export function ReusePage(): JSX.Element {
   return (
     <div className="page-layout">
       <PageHeader
-        title="Reusable Config"
-        subtitle="Manage remote defaults plus reusable HTTP, OTLP, sink, and delivery templates without leaving the UI."
+        {...withHelpId({
+          title: 'Reusable Config',
+          subtitle: 'Manage remote defaults plus reusable HTTP, OTLP, sink, and delivery templates without leaving the UI.',
+        }, 'templates-defaults')}
       />
 
       {!config ? (
@@ -141,20 +147,20 @@ export function ReusePage(): JSX.Element {
       ) : (
         <>
           <div className="card-grid">
-            <Card title="Remote defaults">
+            <Card {...withHelpId({ title: 'Remote defaults' }, 'templates-defaults')}>
               <CodeBlock language="json" value={JSON.stringify(config.remoteDefaults ?? {}, null, 2)} />
             </Card>
-            <Card title="Output templates">
+            <Card {...withHelpId({ title: 'Output templates' }, 'templates-defaults')}>
               <CodeBlock language="json" value={JSON.stringify((config.templates as Record<string, unknown> | undefined)?.outputs ?? {}, null, 2)} />
             </Card>
-            <Card title="Delivery templates">
+            <Card {...withHelpId({ title: 'Delivery templates' }, 'templates-defaults')}>
               <CodeBlock language="json" value={JSON.stringify((config.templates as Record<string, unknown> | undefined)?.delivery ?? {}, null, 2)} />
             </Card>
           </div>
 
-          <Card title="Create or update reusable config">
+          <Card {...withHelpId({ title: 'Create or update reusable config' }, 'templates-defaults')}>
             <div className="form-grid">
-              <Field label="Kind">
+              <Field {...withHelpId({ label: 'Kind' }, 'templates-defaults')}>
                 <SelectInput value={draft.kind} onChange={(event) => setDraft((current) => ({ ...current, kind: event.currentTarget.value as ReuseKind }))}>
                   <option value="remote-http-default">Remote default: HTTP</option>
                   <option value="remote-otlp-default">Remote default: OTLP</option>
@@ -165,14 +171,19 @@ export function ReusePage(): JSX.Element {
                   <option value="delivery-template">Template: delivery</option>
                 </SelectInput>
               </Field>
-              <Field label="Name / type" hint="Required for sink defaults and named templates.">
+              <Field
+                {...withHelpId({
+                  label: 'Name / type',
+                  hint: 'Required for sink defaults and named templates.',
+                }, 'templates-defaults')}
+              >
                 <TextInput value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.currentTarget.value }))} />
               </Field>
-              <Field label="Change summary">
+              <Field {...withHelpId({ label: 'Change summary' }, 'templates-defaults')}>
                 <TextInput value={draft.changeSummary} onChange={(event) => setDraft((current) => ({ ...current, changeSummary: event.currentTarget.value }))} />
               </Field>
             </div>
-            <Field label="Reusable config JSON">
+            <Field {...withHelpId({ label: 'Reusable config JSON' }, 'templates-defaults')}>
               <TextArea rows={14} value={draft.json} onChange={(event) => setDraft((current) => ({ ...current, json: event.currentTarget.value }))} placeholder='{"headers":{"x-env":"prod"},"timeoutMs":2000}' />
             </Field>
 
@@ -186,13 +197,18 @@ export function ReusePage(): JSX.Element {
             </div>
 
             {preview ? (
-              <Card title="Preview">
+              <Card {...withHelpId({ title: 'Preview' }, 'templates-defaults')}>
                 <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
               </Card>
             ) : null}
           </Card>
 
-          <Card title="Quick deletes" subtitle="Remove a reusable definition by name from the current config.">
+          <Card
+            {...withHelpId({
+              title: 'Quick deletes',
+              subtitle: 'Remove a reusable definition by name from the current config.',
+            }, 'templates-defaults')}
+          >
             <div className="stack-list">
               {Object.keys((config.templates as Record<string, unknown> | undefined)?.delivery as Record<string, unknown> ?? {}).map((name) => (
                 <div key={`delivery-${name}`} className="list-row">

@@ -7,6 +7,10 @@ import type { RecipesResponse } from '../types/api.js';
 
 type ConfigRecipe = RecipesResponse['recipes'][number];
 
+function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
+  return (helpId ? { ...props, helpId } : props) as Props;
+}
+
 export function RecipesPage(): JSX.Element {
   const recipesQuery = useRecipesQuery();
   const applyMutation = useApplyRecipeMutation();
@@ -102,8 +106,10 @@ export function RecipesPage(): JSX.Element {
   return (
     <div className="page-layout">
       <PageHeader
-        title="Recipes"
-        subtitle="Scenario-driven logging bundles you can preview, customize, and apply without starting from a blank config."
+        {...withHelpId({
+          title: 'Recipes',
+          subtitle: 'Scenario-driven logging bundles you can preview, customize, and apply without starting from a blank config.',
+        }, 'config-recipes')}
       />
 
       <Notice tone="info">
@@ -124,9 +130,11 @@ export function RecipesPage(): JSX.Element {
               return (
                 <Card
                   key={recipe.id}
-                  title={recipe.name}
-                  tone={selected ? 'info' : 'default'}
-                  actions={<Badge tone={selected ? 'info' : 'muted'}>{selected ? 'Previewing' : 'Ready'}</Badge>}
+                  {...withHelpId({
+                    title: recipe.name,
+                    tone: selected ? 'info' : 'default',
+                    actions: <Badge tone={selected ? 'info' : 'muted'}>{selected ? 'Previewing' : 'Ready'}</Badge>,
+                  }, 'config-recipes')}
                 >
                   <p className="muted-copy">{recipe.description}</p>
                   <ul className="compact-list">
@@ -152,8 +160,10 @@ export function RecipesPage(): JSX.Element {
 
           {selectedRecipe ? (
             <Card
-              title={`Preview: ${selectedRecipe.name}`}
-              subtitle="Review the full recipe bundle, export it, or switch into JSON editing before you apply it."
+              {...withHelpId({
+                title: `Preview: ${selectedRecipe.name}`,
+                subtitle: 'Review the full recipe bundle, export it, or switch into JSON editing before you apply it.',
+              }, 'config-recipes')}
             >
               <p className="muted-copy">{selectedRecipe.description}</p>
               <ul className="compact-list">
@@ -162,7 +172,7 @@ export function RecipesPage(): JSX.Element {
                 ))}
               </ul>
 
-              <Field label="Change summary">
+              <Field {...withHelpId({ label: 'Change summary' }, 'config-recipes')}>
                 <TextInput
                   value={changeSummary}
                   onChange={(event) => setChangeSummary(event.currentTarget.value)}
@@ -171,7 +181,7 @@ export function RecipesPage(): JSX.Element {
               </Field>
 
               {customizeMode ? (
-                <Field label="Recipe config JSON">
+                <Field {...withHelpId({ label: 'Recipe config JSON' }, 'config-recipes')}>
                   <TextArea
                     rows={20}
                     value={configText}

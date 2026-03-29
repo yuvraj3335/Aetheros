@@ -35,6 +35,10 @@ const DEFAULT_SAMPLE: SimulatorSample = {
   state: '{\n  "_log.tenant": "acme"\n}',
 };
 
+function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
+  return (helpId ? { ...props, helpId } : props) as Props;
+}
+
 export function SimulatorPage(): JSX.Element {
   const { pushToast } = useOperatorUiState();
   const configQuery = useQuery(configQueryOptions());
@@ -97,19 +101,21 @@ export function SimulatorPage(): JSX.Element {
   return (
     <div className="page-layout">
       <PageHeader
-        title="Payload Simulator"
-        subtitle="Run a recent event or a guided sample through PlugCore’s processing, shaping, and routing logic without performing real delivery."
+        {...withHelpId({
+          title: 'Payload Simulator',
+          subtitle: 'Run a recent event or a guided sample through PlugCore’s processing, shaping, and routing logic without performing real delivery.',
+        }, 'payload-simulator')}
       />
 
-      <Card title="Simulator input">
+      <Card {...withHelpId({ title: 'Simulator input' }, 'payload-simulator')}>
         <div className="form-grid">
-          <Field label="Source type">
+          <Field {...withHelpId({ label: 'Source type' }, 'payload-simulator')}>
             <SelectInput value={sourceType} onChange={(event) => setSourceType(event.currentTarget.value as SimulatorSource)}>
               <option value="recent">Recent event</option>
               <option value="sample">Guided sample</option>
             </SelectInput>
           </Field>
-          <Field label="Target output / template">
+          <Field {...withHelpId({ label: 'Target output / template' }, 'payload-simulator')}>
             <SelectInput value={target} onChange={(event) => setTarget(event.currentTarget.value)}>
               {targetOptions.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
@@ -119,7 +125,7 @@ export function SimulatorPage(): JSX.Element {
         </div>
 
         {sourceType === 'recent' ? (
-          <Field label="Recent event">
+          <Field {...withHelpId({ label: 'Recent event' }, 'payload-simulator')}>
             <SelectInput value={selectedSeq} onChange={(event) => setSelectedSeq(event.currentTarget.value)}>
               <option value="">Choose an event</option>
               {(recentEventsQuery.data?.events ?? []).map((entry) => (
@@ -132,52 +138,57 @@ export function SimulatorPage(): JSX.Element {
         ) : (
           <>
             <div className="form-grid">
-              <Field label="Event type">
+              <Field {...withHelpId({ label: 'Event type' }, 'payload-simulator')}>
                 <SelectInput value={sample.eventType} onChange={(event) => setSample((current) => ({ ...current, eventType: event.currentTarget.value }))}>
                   <option value="http.request">http.request</option>
                   <option value="http.response">http.response</option>
                   <option value="http.error">http.error</option>
                 </SelectInput>
               </Field>
-              <Field label="Channel">
+              <Field {...withHelpId({ label: 'Channel' }, 'payload-simulator')}>
                 <SelectInput value={sample.channel} onChange={(event) => setSample((current) => ({ ...current, channel: event.currentTarget.value }))}>
                   <option value="http">default</option>
                   <option value="audit">audit</option>
                 </SelectInput>
               </Field>
-              <Field label="Method">
+              <Field {...withHelpId({ label: 'Method' }, 'payload-simulator')}>
                 <TextInput value={sample.method} onChange={(event) => setSample((current) => ({ ...current, method: event.currentTarget.value }))} />
               </Field>
-              <Field label="Path">
+              <Field {...withHelpId({ label: 'Path' }, 'payload-simulator')}>
                 <TextInput value={sample.path} onChange={(event) => setSample((current) => ({ ...current, path: event.currentTarget.value }))} />
               </Field>
-              <Field label="Status code">
+              <Field {...withHelpId({ label: 'Status code' }, 'payload-simulator')}>
                 <TextInput value={sample.statusCode} onChange={(event) => setSample((current) => ({ ...current, statusCode: event.currentTarget.value }))} />
               </Field>
             </div>
             <div className="form-grid">
-              <Field label="Request headers JSON">
+              <Field {...withHelpId({ label: 'Request headers JSON' }, 'payload-simulator')}>
                 <TextArea rows={4} value={sample.requestHeaders} onChange={(event) => setSample((current) => ({ ...current, requestHeaders: event.currentTarget.value }))} />
               </Field>
-              <Field label="Response headers JSON">
+              <Field {...withHelpId({ label: 'Response headers JSON' }, 'payload-simulator')}>
                 <TextArea rows={4} value={sample.responseHeaders} onChange={(event) => setSample((current) => ({ ...current, responseHeaders: event.currentTarget.value }))} />
               </Field>
-              <Field label="State JSON">
+              <Field {...withHelpId({ label: 'State JSON' }, 'payload-simulator')}>
                 <TextArea rows={4} value={sample.state} onChange={(event) => setSample((current) => ({ ...current, state: event.currentTarget.value }))} />
               </Field>
             </div>
             <div className="form-grid">
-              <Field label="Request body">
+              <Field {...withHelpId({ label: 'Request body' }, 'payload-simulator')}>
                 <TextArea rows={5} value={sample.requestBody} onChange={(event) => setSample((current) => ({ ...current, requestBody: event.currentTarget.value }))} />
               </Field>
-              <Field label="Response body">
+              <Field {...withHelpId({ label: 'Response body' }, 'payload-simulator')}>
                 <TextArea rows={5} value={sample.responseBody} onChange={(event) => setSample((current) => ({ ...current, responseBody: event.currentTarget.value }))} />
               </Field>
             </div>
           </>
         )}
 
-        <Field label="Config override JSON" hint="Optional override config to simulate a proposed change without applying it.">
+        <Field
+          {...withHelpId({
+            label: 'Config override JSON',
+            hint: 'Optional override config to simulate a proposed change without applying it.',
+          }, 'payload-simulator')}
+        >
           <TextArea rows={8} value={overrideConfig} onChange={(event) => setOverrideConfig(event.currentTarget.value)} />
         </Field>
 
@@ -192,13 +203,13 @@ export function SimulatorPage(): JSX.Element {
         <EmptyState title="No simulation run yet" message="Choose a recent event or guided sample and run the simulator." />
       ) : (
         <>
-          <Card title="Routing summary">
+          <Card {...withHelpId({ title: 'Routing summary' }, 'payload-simulator')}>
             <CodeBlock language="json" value={safeJsonStringify(mutation.data.routing)} />
           </Card>
-          <Card title="Canonical event preview">
+          <Card {...withHelpId({ title: 'Canonical event preview' }, 'canonical-events')}>
             <CodeBlock language="json" value={safeJsonStringify(mutation.data.event)} />
           </Card>
-          <Card title="Destination payload preview">
+          <Card {...withHelpId({ title: 'Destination payload preview' }, 'destination-workflows')}>
             <CodeBlock language="json" value={safeJsonStringify(mutation.data.target)} />
           </Card>
         </>
