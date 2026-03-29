@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R08
+> **Next recommended slice:** R09
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 7 |
+| Done | 8 |
 | In progress | 0 |
-| Pending | 24 |
+| Pending | 23 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -26,7 +26,7 @@
 | R05 | config/loader+validator | P2 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R06 | config/schema+diagnostics | P2 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R07 | config/interop import | P2 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R08 | config/interop export+utils | P2 | pending | - | - | - | - | - |
+| R08 | config/interop export+utils | P2 | done | 2026-03-30 | 2026-03-30 | 5 | 3 | pass |
 | R09 | modularize interop/otel | P3 | pending | - | - | - | - | - |
 | R10 | modularize interop/fluentbit | P3 | pending | - | - | - | - | - |
 | R11 | modularize interop/shared+barrel | P3 | pending | - | - | - | - | - |
@@ -609,29 +609,101 @@ _None_
 
 ### R08 -- Config Interop Export Path & Shared Utilities
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/config/interop.ts`
+- **Function:** `exportDatadogOutputToOtel` (line 1156)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Datadog exports derived `api.site` only from `output.url`, so valid PlugCore configs that relied on `datadog.site` defaults exported Collector fragments without a site.
+- **Failure scenario:** A Datadog output configured with `datadog.site: datadoghq.eu` and no explicit `url` exported a Collector fragment that defaulted back to `datadoghq.com`, changing the destination region.
+- **Recommended fix:** Fall back to `output.datadog.site` whenever the URL is absent and the Datadog profile relies on its normal site-based endpoint defaulting.
+
+- **File:** `src/config/interop.ts`
+- **Function:** `exportDatadogOutputToOtel` (line 1156)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Explicit non-standard Datadog URLs were exported as partial Datadog collector exporters even though the Collector format cannot reproduce arbitrary Datadog proxy endpoints.
+- **Failure scenario:** A PlugCore Datadog output pointed at an internal proxy such as `https://proxy.internal.example.com/logs` exported as a normal Datadog exporter and would send Collector traffic to the default Datadog site instead of the proxy.
+- **Recommended fix:** Detect custom Datadog URLs, warn, and omit the unsupported exporter rather than serializing a misleading fallback destination.
+
+- **File:** `src/config/interop.ts`
+- **Function:** `extractHeaderAndAuthConfig` (line 1540)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** OTel import only converted `Authorization: Bearer ...` into auth config and left other Authorization schemes as plain headers.
+- **Failure scenario:** Exporting and re-importing an OTLP output that used `Authorization: ApiKey ${env:OTEL_API_KEY}` degraded the secret into a literal header string, so runtime secret resolution no longer ran and `${env:OTEL_API_KEY}` could be sent upstream verbatim.
+- **Recommended fix:** Normalize Authorization headers with secret-bearing values into `auth` config for bearer, header-scheme, and bare-token forms so round-trips preserve resolved transport auth semantics.
+
+- **File:** `src/config/interop.ts`
+- **Function:** `buildOtelHeaderExport` / `extractHeaderAndAuthConfig` (lines 1365, 1540)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** Secret-bearing non-Authorization headers still export as plain `${env:...}` strings and re-import as ordinary headers because the interop layer only reconstructs `auth` from Authorization today.
+- **Failure scenario:** A generic OTLP exporter that authenticates with `X-API-Key: ${env:API_KEY}` would round-trip into a PlugCore config whose `headers` map contains the literal placeholder instead of a resolvable auth secret.
+- **Recommended fix:** Add first-class support for secret-backed arbitrary auth headers during export/import, or extend the runtime header model so env references in headers are resolved safely.
+
+- **File:** `src/config/interop.ts`
+- **Function:** `buildOtelTlsExport` / `buildSplunkTlsExport` (lines 1396, 1410)
+- **Category:** missing
+- **Confidence:** likely
+- **Description:** The Collector export path only preserves file-backed TLS material and silently drops inline/env/passphrase TLS fields from PlugCore transport configs.
+- **Failure scenario:** Outputs that rely on `caEnv`, `certEnv`, `keyEnv`, or passphrase fields can export a Collector fragment that no longer carries the same trust or client-auth material.
+- **Recommended fix:** Surface explicit warnings whenever TLS fields cannot be represented in the target Collector fragment, and decide whether any env/file mapping can be preserved safely.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/config/interop.ts:1156`, `exportDatadogOutputToOtel`
+- **Failure scenario:** Datadog outputs that relied on `datadog.site` defaults exported OTel fragments without `api.site`, which silently changed EU/US site selection during Collector migration.
+- **Root cause:** The exporter only tried to infer the Datadog site from `output.url` and ignored the profile-level site field that the runtime resolver already honors when no explicit URL is set.
+- **Code change:** Reused the existing URL-derived site extraction, then fell back to `output.datadog.site` when the URL was absent.
+- **Why correct:** PlugCore's Datadog runtime path already treats `datadog.site` as the source of truth for implicit intake URLs, so the export path now mirrors the same endpoint selection logic.
+- **Compatibility:** Outputs with explicit standard Datadog intake URLs are unchanged; only site-defaulted Datadog exports now preserve the configured region.
+
+- **Location:** `src/config/interop.ts:1156`, `exportDatadogOutputToOtel`
+- **Failure scenario:** Datadog outputs using explicit custom proxy URLs exported as standard Collector Datadog exporters and could redirect logs to the default Datadog SaaS endpoint instead of the configured proxy.
+- **Root cause:** The export path had no guard for Datadog URLs that the Collector format cannot encode, so it serialized a partial Datadog exporter when site resolution failed.
+- **Code change:** Added a non-standard URL guard that emits a warning and omits the unsupported Datadog exporter instead of exporting a misleading fallback destination.
+- **Why correct:** When the target format cannot represent the configured endpoint, omission plus warning is safer than producing a fragment that points at the wrong backend.
+- **Compatibility:** Only unsupported custom-URL Datadog exports change; supported Datadog outputs still export normally, while unsupported ones now surface a warning and are excluded.
+
+- **Location:** `src/config/interop.ts:1540`, `extractHeaderAndAuthConfig`
+- **Failure scenario:** OTel export/import round-trips for Authorization-based header auth downgraded env-backed credentials into literal headers, bypassing PlugCore's auth secret resolution.
+- **Root cause:** The importer special-cased Bearer auth but preserved other Authorization schemes and bare tokens in the `headers` map, which PlugCore treats as plain static strings.
+- **Code change:** Normalized secret-bearing Authorization headers into `auth` config for custom schemes and bare values, while continuing to use the dedicated bearer shape for Bearer tokens.
+- **Why correct:** PlugCore resolves auth secrets through `auth`, not through arbitrary header literals, so reconstructing auth objects preserves both runtime behavior and OTel round-trip fidelity.
+- **Compatibility:** Imported configs may now surface Authorization credentials under `auth` instead of `headers`, but the generated on-wire header remains the same and secret resolution works again.
 
 #### Safe Cleanup Applied
-_None yet_
+- Removed the obsolete unused `label` plumbing and plain-header fallback branch from `extractHeaderAndAuthConfig` after Authorization headers were normalized into real auth config.
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `src/config/interop.ts`
+- **Function:** `buildOtelHeaderExport` / `extractHeaderAndAuthConfig` (lines 1365, 1540)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** Secret-bearing non-Authorization headers still round-trip as plain header literals rather than resolvable auth config.
+- **Failure scenario:** Generic auth flows that use `X-API-Key` or similar custom headers can still come back from OTel export/import with `${env:...}` embedded directly in `headers`.
+- **Recommended fix:** Decide whether interop should promote a single secret-bearing custom header into `auth`, or add safe secret-resolution support for arbitrary header values.
+
+- **File:** `src/config/interop.ts`
+- **Function:** `buildOtelTlsExport` / `buildSplunkTlsExport` (lines 1396, 1410)
+- **Category:** missing
+- **Confidence:** likely
+- **Description:** TLS exports still omit inline/env/passphrase material with no warning.
+- **Failure scenario:** Collector fragments exported from outputs that rely on env-backed TLS material can lose trust or client-cert settings silently.
+- **Recommended fix:** Add explicit warning coverage for unsupported TLS secret fields during Collector export.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+- Decide how PlugCore should represent env-backed non-Authorization auth headers in Collector round-trips without losing secret resolution.
+- Add export warnings or omission policy coverage for TLS secret fields that cannot be represented directly in Collector fragments.
 
 ---
 

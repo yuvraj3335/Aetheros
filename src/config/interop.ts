@@ -357,8 +357,6 @@ function translateOtelHttpExporter(
 
   const { headers, auth } = extractHeaderAndAuthConfig(
     readStringRecord(config.headers),
-    warnings,
-    `exporter "${outputId}"`,
   );
   const compression = normalizeCompression(config.compression, warnings, `exporter "${outputId}"`);
 
@@ -544,7 +542,7 @@ function translateOtelLokiExporter(
     }),
   };
 
-  const authExtract = extractHeaderAndAuthConfig(headers, warnings, `exporter "${outputId}"`);
+  const authExtract = extractHeaderAndAuthConfig(headers);
   if (authExtract.auth) {
     output.auth = authExtract.auth;
   }
@@ -1159,13 +1157,19 @@ function exportDatadogOutputToOtel(
   exporterName: string,
   output: HttpOutputConfig,
   warnings: string[],
-): Record<string, unknown> {
+): Record<string, unknown> | null {
   const apiKey = buildSecretReference(output.datadog?.apiKeyEnv, output.datadog?.apiKey);
   if (!apiKey) {
     warnings.push(`Datadog output "${output.id ?? exporterName}" is missing an API key reference, so the exported Collector fragment does not include api.key.`);
   }
 
-  const site = resolveDatadogSite(output.url);
+  const siteFromUrl = resolveDatadogSite(output.url);
+  if (readTrimmedString(output.url) && !siteFromUrl) {
+    warnings.push(`Datadog output "${output.id ?? exporterName}" uses a custom URL that the Collector export could not reproduce, so PlugCore omitted that exporter rather than exporting a misleading default Datadog site.`);
+    return null;
+  }
+
+  const site = siteFromUrl ?? readTrimmedString(output.datadog?.site);
   const api = compactObject({
     ...(apiKey
       ? { key: renderSecretReference(apiKey) }
@@ -1535,8 +1539,6 @@ function normalizeCompression(
 
 function extractHeaderAndAuthConfig(
   rawHeaders: Record<string, string> | undefined,
-  warnings: string[],
-  label: string,
 ): {
   headers?: Record<string, string>;
   auth?: TransportAuthConfig;
@@ -1567,11 +1569,35 @@ function extractHeaderAndAuthConfig(
     }
   }
 
-  const basicMatch = authorization.match(/^Basic\s+(.+)$/i);
-  if (basicMatch) {
-    warnings.push(`${label} used an Authorization: Basic header that PlugCore preserved as a plain header because it could not safely decompose the credentials.`);
-    headers.authorization = authorization;
-    return { headers };
+  const prefixedAuthorizationMatch = authorization.match(/^(\S+)\s+(.+)$/);
+  if (prefixedAuthorizationMatch) {
+    const [, scheme, value] = prefixedAuthorizationMatch;
+    const valueReference = readSecretReference(value);
+    if (valueReference) {
+      return {
+        ...(Object.keys(headers).length > 0 ? { headers } : {}),
+        auth: {
+          type: 'header',
+          header: 'authorization',
+          scheme,
+          ...(valueReference.env ? { valueEnv: valueReference.env } : { value: valueReference.inline }),
+        },
+      };
+    }
+  }
+
+  const authorizationReference = readSecretReference(authorization);
+  if (authorizationReference) {
+    return {
+      ...(Object.keys(headers).length > 0 ? { headers } : {}),
+      auth: {
+        type: 'header',
+        header: 'authorization',
+        ...(authorizationReference.env
+          ? { valueEnv: authorizationReference.env }
+          : { value: authorizationReference.inline }),
+      },
+    };
   }
 
   headers.authorization = authorization;

@@ -235,6 +235,111 @@ service:
     ]));
   });
 
+  it('exports datadog.site when the PlugCore output relies on profile defaults instead of an explicit URL', () => {
+    const config: LoggingConfig = {
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            id: 'datadog-eu',
+            profile: 'datadog',
+            datadog: {
+              apiKeyEnv: 'DD_API_KEY',
+              site: 'datadoghq.eu',
+            },
+          },
+        ],
+      },
+    };
+
+    const exported = exportLoggingConfig('otel', config);
+    const parsed = load(exported.content) as {
+      exporters: Record<string, Record<string, unknown>>;
+    };
+
+    expect(parsed.exporters['datadog/datadog-eu']).toMatchObject({
+      api: {
+        key: '${env:DD_API_KEY}',
+        site: 'datadoghq.eu',
+      },
+    });
+  });
+
+  it('omits datadog exporters that use custom URLs the Collector format cannot reproduce', () => {
+    const config: LoggingConfig = {
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            id: 'datadog-proxy',
+            profile: 'datadog',
+            url: 'https://proxy.internal.example.com/logs',
+            datadog: {
+              apiKeyEnv: 'DD_API_KEY',
+            },
+          },
+          {
+            id: 'elastic-main',
+            profile: 'elastic',
+            url: 'https://elastic.example.com/_bulk',
+          },
+        ],
+      },
+    };
+
+    const exported = exportLoggingConfig('otel', config);
+    const parsed = load(exported.content) as {
+      exporters: Record<string, Record<string, unknown>>;
+      service: { pipelines: { logs: { exporters: string[] } } };
+    };
+
+    expect(parsed.exporters['datadog/datadog-proxy']).toBeUndefined();
+    expect(parsed.exporters['elasticsearch/elastic-main']).toBeDefined();
+    expect(parsed.service.pipelines.logs.exporters).toEqual(['elasticsearch/elastic-main']);
+    expect(exported.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('uses a custom URL'),
+    ]));
+  });
+
+  it('round-trips authorization header auth through OTel export/import without downgrading env refs into literal headers', () => {
+    const config: LoggingConfig = {
+      preset: 'service',
+      outputs: {
+        otlp: [
+          {
+            id: 'otel-api-key',
+            url: 'https://otel.example.com/v1/logs',
+            protocol: 'http/json',
+            auth: {
+              type: 'header',
+              header: 'Authorization',
+              scheme: 'ApiKey',
+              valueEnv: 'OTEL_API_KEY',
+            },
+          },
+        ],
+      },
+    };
+
+    const exported = exportLoggingConfig('otel', config);
+    const imported = importLoggingConfig('otel', exported.content);
+
+    expect(imported.config.outputs?.otlp).toMatchObject([
+      {
+        id: 'otlp-http-otel-api-key',
+        url: 'https://otel.example.com/v1/logs',
+        protocol: 'http/json',
+        auth: {
+          type: 'header',
+          header: 'authorization',
+          scheme: 'ApiKey',
+          valueEnv: 'OTEL_API_KEY',
+        },
+      },
+    ]);
+    expect(imported.config.outputs?.otlp?.[0]?.headers).toBeUndefined();
+  });
+
   it('imports PlugCore bootstrap config snippets from YAML and warns about ignored root keys', () => {
     const imported = importLoggingConfig('yaml', `
 server:
