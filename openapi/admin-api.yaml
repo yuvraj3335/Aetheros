@@ -9,6 +9,7 @@ servers:
 tags:
   - name: Health
   - name: Config
+  - name: Recipes
   - name: Plugins
   - name: Rules
   - name: Events
@@ -72,6 +73,56 @@ paths:
                 $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Runtime update failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /recipes:
+    get:
+      operationId: listRecipes
+      tags: [Recipes]
+      responses:
+        '200':
+          description: Built-in config recipes for common PlugCore scenarios.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipesListResponse'
+  /recipes/apply:
+    post:
+      operationId: applyRecipe
+      tags: [Recipes]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeApplyRequest'
+      responses:
+        '200':
+          description: Applied recipe config and recorded a new logging revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeApplyResponse'
+        '400':
+          description: Invalid recipe request payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Recipe apply failure.
           content:
             application/json:
               schema:
@@ -1252,6 +1303,80 @@ components:
           additionalProperties: false
       required: [ok, config]
       additionalProperties: false
+    RecipeId:
+      type: string
+      enum:
+        - local-dev
+        - datadog
+        - elastic
+        - loki
+        - otlp-collector
+        - compliance-audit
+        - high-volume-production
+    ConfigRecipeResponse:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/RecipeId'
+        name:
+          type: string
+        description:
+          type: string
+        enables:
+          type: array
+          items:
+            type: string
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+      required: [id, name, description, enables, config]
+      additionalProperties: false
+    RecipesListResponse:
+      type: object
+      properties:
+        recipes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigRecipeResponse'
+      required: [recipes]
+      additionalProperties: false
+    RecipeApplyRequest:
+      type: object
+      properties:
+        recipeId:
+          $ref: '#/components/schemas/RecipeId'
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+        actor:
+          type: string
+        changeSummary:
+          type: string
+      required: [recipeId]
+      additionalProperties: false
+    RecipeApplyResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        name:
+          type: string
+        recipe:
+          type: object
+          properties:
+            id:
+              $ref: '#/components/schemas/RecipeId'
+            name:
+              type: string
+          required: [id, name]
+          additionalProperties: false
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+        revision:
+          $ref: '#/components/schemas/PluginConfigRevisionSummaryResponse'
+        configHistory:
+          $ref: '#/components/schemas/PluginConfigHistorySummaryResponse'
+      required: [ok, name, recipe, config, revision, configHistory]
+      additionalProperties: false
     PluginListItemResponse:
       type: object
       properties:
@@ -1329,9 +1454,7 @@ components:
             - type: string
             - type: 'null'
         changeSummary:
-          oneOf:
-            - type: string
-            - type: 'null'
+          type: string
         baseRevisionId:
           oneOf:
             - type: string

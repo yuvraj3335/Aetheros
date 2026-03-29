@@ -1,6 +1,7 @@
 export const queryKeys = {
   health: ['health'] as const,
   config: ['config'] as const,
+  recipes: ['recipes'] as const,
   plugin: ['plugin', 'logging'] as const,
   rules: ['rules'] as const,
   capabilities: ['capabilities'] as const,

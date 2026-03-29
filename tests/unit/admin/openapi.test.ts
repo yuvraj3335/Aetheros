@@ -151,6 +151,8 @@ describe('admin OpenAPI integration', () => {
       openapi: '3.1.0',
       paths: expect.objectContaining({
         '/health': expect.any(Object),
+        '/recipes': expect.any(Object),
+        '/recipes/apply': expect.any(Object),
         '/plugins/{name}': expect.any(Object),
         '/ui-legacy': expect.any(Object),
         '/sse': expect.any(Object),
@@ -182,6 +184,18 @@ describe('admin OpenAPI integration', () => {
       paths: {
         '/config': {
           put: expect.objectContaining({
+            security: [
+              { AdminApiKeyBearerAuth: [] },
+              { AdminApiKeyHeaderAuth: [] },
+              { AdminMutualTlsAuth: [] },
+            ],
+            responses: expect.objectContaining({
+              '401': expect.any(Object),
+            }),
+          }),
+        },
+        '/recipes/apply': {
+          post: expect.objectContaining({
             security: [
               { AdminApiKeyBearerAuth: [] },
               { AdminApiKeyHeaderAuth: [] },

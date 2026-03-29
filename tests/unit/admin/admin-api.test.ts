@@ -200,6 +200,60 @@ describe('Admin API', () => {
     expect(config.plugins.logging?.config).toEqual({ preset: 'dev' });
   });
 
+  it('lists built-in recipes and applies them through /recipes/apply', async () => {
+    const listRes = await admin.fastify.inject({ method: 'GET', url: '/recipes' });
+
+    expect(listRes.statusCode).toBe(200);
+    expect(listRes.json().recipes).toHaveLength(7);
+    expect(listRes.json().recipes.map((recipe: { id: string }) => recipe.id)).toEqual([
+      'local-dev',
+      'datadog',
+      'elastic',
+      'loki',
+      'otlp-collector',
+      'compliance-audit',
+      'high-volume-production',
+    ]);
+
+    const applyRes = await admin.fastify.inject({
+      method: 'POST',
+      url: '/recipes/apply',
+      payload: {
+        recipeId: 'datadog',
+        actor: 'operator-ui',
+      },
+    });
+
+    expect(applyRes.statusCode).toBe(200);
+    expect(applyRes.json()).toMatchObject({
+      ok: true,
+      recipe: {
+        id: 'datadog',
+        name: 'Send to Datadog',
+      },
+      config: expect.objectContaining({
+        schemaProfile: 'ecs',
+        outputs: expect.objectContaining({
+          http: expect.arrayContaining([
+            expect.objectContaining({
+              profile: 'datadog',
+            }),
+          ]),
+        }),
+      }),
+    });
+    expect(registry.getConfig('logging')).toMatchObject({
+      schemaProfile: 'ecs',
+      outputs: expect.objectContaining({
+        http: expect.arrayContaining([
+          expect.objectContaining({
+            profile: 'datadog',
+          }),
+        ]),
+      }),
+    });
+  });
+
   it('lists redacted config revision history and diff details', async () => {
     plugin.getPublicConfig = vi.fn((cfg) => ({
       preset: cfg.preset,
@@ -427,6 +481,51 @@ describe('Admin API', () => {
     expect(proxyUpdateSpy).toHaveBeenCalledWith({ timeout: 5000 });
   });
 
+  it('requires authentication for recipe apply when admin API keys are configured', async () => {
+    await admin.stop().catch(() => undefined);
+    config.admin.auth = {
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          value: 'top-secret-admin-key',
+        },
+      ],
+    };
+    admin = createAdminServer();
+
+    const unauthenticated = await admin.fastify.inject({
+      method: 'POST',
+      url: '/recipes/apply',
+      payload: {
+        recipeId: 'local-dev',
+      },
+    });
+    expect(unauthenticated.statusCode).toBe(401);
+
+    const authenticated = await admin.fastify.inject({
+      method: 'POST',
+      url: '/recipes/apply',
+      headers: {
+        authorization: 'Bearer top-secret-admin-key',
+      },
+      payload: {
+        recipeId: 'local-dev',
+        actor: 'operator-ui',
+      },
+    });
+
+    expect(authenticated.statusCode).toBe(200);
+    expect(authenticated.json()).toMatchObject({
+      recipe: {
+        id: 'local-dev',
+        name: 'Local Dev',
+      },
+      revision: expect.objectContaining({
+        actor: 'ops-primary',
+      }),
+    });
+  });
+
   it('supports X-API-Key authentication and key rotation', async () => {
     await admin.stop().catch(() => undefined);
     config.admin.auth = {
@@ -619,6 +718,53 @@ describe('Admin API', () => {
       }),
       'Admin API mutating operation completed',
     );
+  });
+
+  it('protects recipe apply as a mutating admin operation', async () => {
+    await admin.stop().catch(() => undefined);
+    config.admin.auth = {
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          value: 'top-secret-admin-key',
+        },
+      ],
+    };
+    admin = createAdminServer();
+
+    const unauthorized = await admin.fastify.inject({
+      method: 'POST',
+      url: '/recipes/apply',
+      payload: {
+        recipeId: 'local-dev',
+      },
+    });
+
+    expect(unauthorized.statusCode).toBe(401);
+
+    const authorized = await admin.fastify.inject({
+      method: 'POST',
+      url: '/recipes/apply',
+      headers: {
+        authorization: 'Bearer top-secret-admin-key',
+      },
+      payload: {
+        recipeId: 'local-dev',
+        actor: 'operator-ui',
+      },
+    });
+
+    expect(authorized.statusCode).toBe(200);
+    expect(authorized.json()).toMatchObject({
+      recipe: {
+        id: 'local-dev',
+        name: 'Local Dev',
+      },
+      revision: expect.objectContaining({
+        actor: 'ops-primary',
+        source: 'operator-ui',
+      }),
+    });
   });
 
   it('creates, updates, and deletes logging rules', async () => {

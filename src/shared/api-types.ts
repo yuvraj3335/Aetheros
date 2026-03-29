@@ -66,6 +66,9 @@ export type GeneratedContractAssertions = [
   AssertTrue<IsAssignable<Generated['HealthTransition'], HealthTransition>>,
   AssertTrue<IsAssignable<Generated['MetricsJsonResponse'], DeliveryMetricsSnapshot>>,
   AssertTrue<IsAssignable<Generated['LoggingChannelSamplingResponse'], ChannelSamplingSnapshot>>,
+  AssertTrue<IsAssignable<Generated['ConfigRecipeResponse'], ConfigRecipeResponse>>,
+  AssertTrue<IsAssignable<Generated['RecipesListResponse'], RecipesListResponse>>,
+  AssertTrue<IsAssignable<Generated['RecipeApplyResponse'], RecipeApplyResponse>>,
   AssertTrue<IsAssignable<
     Generated['MetricsAlertsResponse'],
     DeliveryThresholdEvaluation & { recommendations: AlertRecommendation[] }
@@ -112,6 +115,20 @@ export interface ConfigUpdateResponse {
       timeout: number;
     };
   };
+}
+
+export type RecipeId = Generated['RecipeId'];
+
+export interface ConfigRecipeResponse {
+  id: RecipeId;
+  name: string;
+  description: string;
+  enables: string[];
+  config: LoggingConfig;
+}
+
+export interface RecipesListResponse {
+  recipes: ConfigRecipeResponse[];
 }
 
 export interface PluginListItemResponse {
@@ -340,6 +357,17 @@ export interface PluginConfigMutationResponse {
   config: Record<string, unknown>;
   revision: PluginConfigRevisionSummaryResponse;
   configHistory: PluginConfigHistorySummaryResponse;
+}
+
+export interface RecipeApplyRequest {
+  recipeId: RecipeId;
+  config?: Record<string, unknown>;
+  actor?: string;
+  changeSummary?: string;
+}
+
+export interface RecipeApplyResponse extends PluginConfigMutationResponse {
+  recipe: Pick<ConfigRecipeResponse, 'id' | 'name'>;
 }
 
 export interface PluginConfigHistoryApplyRequest {

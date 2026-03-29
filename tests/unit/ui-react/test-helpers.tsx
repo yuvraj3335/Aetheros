@@ -3,6 +3,7 @@
 import { render } from '@testing-library/react';
 import type { RenderResult } from '@testing-library/react';
 import { vi } from 'vitest';
+import { getBuiltInConfigRecipe, listBuiltInConfigRecipes } from '../../../src/admin/recipes/library.js';
 import { OperatorUiApp } from '../../../src/ui/react-app/src/app.js';
 
 function clone<TValue>(value: TValue): TValue {
@@ -431,6 +432,9 @@ const BASE_FIXTURE_RESPONSES = {
       },
     ],
   },
+  recipes: {
+    recipes: listBuiltInConfigRecipes(),
+  },
   metricsJson: {
     overallHealth: 'healthy',
     overallPressure: 'nominal',
@@ -668,35 +672,89 @@ export function installOperatorUiMocks(fixtures: FixtureResponses = createOperat
   MockEventSource.instances.length = 0;
 
   vi.stubGlobal('EventSource', MockEventSource as unknown as typeof EventSource);
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const requestUrl = new URL(String(input), 'http://localhost');
+    const method = init?.method ?? 'GET';
 
-    if (requestUrl.pathname === '/health') {
+    if (requestUrl.pathname === '/health' && method === 'GET') {
       return jsonResponse(fixtures.health);
     }
-    if (requestUrl.pathname === '/config') {
+    if (requestUrl.pathname === '/config' && method === 'GET') {
       return jsonResponse(fixtures.config);
     }
-    if (requestUrl.pathname === '/plugins/logging') {
+    if (requestUrl.pathname === '/recipes' && method === 'GET') {
+      return jsonResponse(fixtures.recipes);
+    }
+    if (requestUrl.pathname === '/plugins/logging' && method === 'GET') {
       return jsonResponse(fixtures.plugin);
     }
-    if (requestUrl.pathname === '/rules') {
+    if (requestUrl.pathname === '/rules' && method === 'GET') {
       return jsonResponse(fixtures.rules);
     }
-    if (requestUrl.pathname === '/capabilities') {
+    if (requestUrl.pathname === '/capabilities' && method === 'GET') {
       return jsonResponse(fixtures.capabilities);
     }
-    if (requestUrl.pathname === '/metrics/json') {
+    if (requestUrl.pathname === '/metrics/json' && method === 'GET') {
       return jsonResponse(fixtures.metricsJson);
     }
-    if (requestUrl.pathname === '/metrics/alerts') {
+    if (requestUrl.pathname === '/metrics/alerts' && method === 'GET') {
       return jsonResponse(fixtures.alerts);
     }
-    if (requestUrl.pathname === '/plugins/logging/config/history') {
+    if (requestUrl.pathname === '/plugins/logging/config/history' && method === 'GET') {
       return jsonResponse(fixtures.configHistory);
     }
-    if (requestUrl.pathname === '/events/recent') {
+    if (requestUrl.pathname === '/events/recent' && method === 'GET') {
       return jsonResponse(fixtures.recentEvents);
+    }
+    if (requestUrl.pathname === '/recipes/apply' && method === 'POST') {
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body)
+        : {};
+      const selectedRecipe = getBuiltInConfigRecipe(body.recipeId) ?? fixtures.recipes.recipes[0];
+      const nextConfig = clone((body.config ?? selectedRecipe?.config ?? fixtures.plugin.config) as typeof fixtures.plugin.config);
+      const nextRevisionId = `logging-cfg-${fixtures.configHistory.totalRevisions + 1}`;
+
+      fixtures.config.plugins.logging.config = clone(nextConfig);
+      fixtures.plugin.config = clone(nextConfig);
+      fixtures.plugin.configHistory.currentRevisionId = nextRevisionId;
+      fixtures.plugin.configHistory.totalRevisions += 1;
+      fixtures.plugin.configHistory.lastUpdatedAt = '2026-03-29T11:00:00.000Z';
+      fixtures.configHistory.currentRevisionId = nextRevisionId;
+      fixtures.configHistory.totalRevisions += 1;
+      fixtures.configHistory.revisions.unshift({
+        id: nextRevisionId,
+        sequence: fixtures.configHistory.totalRevisions,
+        createdAt: '2026-03-29T11:00:00.000Z',
+        source: 'operator-ui',
+        actor: 'operator-ui',
+        changeSummary: body.changeSummary ?? `Applied recipe "${selectedRecipe?.name ?? 'Recipe'}"`,
+        baseRevisionId: fixtures.configHistory.revisions[0]?.id ?? null,
+        rollbackTargetId: null,
+        isCurrent: true,
+        diffSummary: { total: 4, added: 2, removed: 1, changed: 1 },
+        samplePaths: ['outputs.http[0]', 'sampling.successRate'],
+      });
+      fixtures.configHistory.revisions = fixtures.configHistory.revisions.map((revision, index) => ({
+        ...revision,
+        isCurrent: index === 0,
+      }));
+
+      return jsonResponse({
+        ok: true,
+        recipe: {
+          id: selectedRecipe?.id ?? 'local-dev',
+          name: selectedRecipe?.name ?? 'Local Dev',
+        },
+        name: 'logging',
+        config: nextConfig,
+        revision: clone(fixtures.configHistory.revisions[0]),
+        configHistory: {
+          currentRevisionId: fixtures.configHistory.currentRevisionId,
+          totalRevisions: fixtures.configHistory.totalRevisions,
+          lastUpdatedAt: fixtures.plugin.configHistory.lastUpdatedAt,
+          maxRevisions: fixtures.configHistory.maxRevisions,
+        },
+      });
     }
 
     return new Response(JSON.stringify({ error: `Unhandled test request: ${requestUrl.pathname}` }), {

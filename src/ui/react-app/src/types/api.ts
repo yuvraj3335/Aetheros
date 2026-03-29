@@ -9,6 +9,9 @@ export type HealthResponse =
 export type ConfigResponse =
   operations['getConfig']['responses']['200']['content']['application/json'];
 
+export type RecipesResponse =
+  operations['listRecipes']['responses']['200']['content']['application/json'];
+
 export type LoggingPluginDetail =
   operations['getPluginDetail']['responses']['200']['content']['application/json'];
 
@@ -53,6 +56,12 @@ export type ApplyConfigRequest =
 
 export type ApplyConfigResponse =
   operations['applyPluginConfigHistory']['responses']['200']['content']['application/json'];
+
+export type RecipeApplyRequest =
+  operations['applyRecipe']['requestBody']['content']['application/json'];
+
+export type RecipeApplyResponse =
+  operations['applyRecipe']['responses']['200']['content']['application/json'];
 
 export type RollbackConfigRequest =
   operations['rollbackPluginConfigHistory']['requestBody']['content']['application/json'];
@@ -113,4 +122,3 @@ export type PrivacyPreviewRequest =
 
 export type PrivacyPreviewResponse =
   operations['previewPrivacy']['responses']['200']['content']['application/json'];
-

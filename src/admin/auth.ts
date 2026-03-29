@@ -44,6 +44,7 @@ const ADMIN_API_KEY_ENV = 'PLUGCORE_ADMIN_API_KEY';
 const DEFAULT_ENV_ADMIN_API_KEY_NAME = 'env:PLUGCORE_ADMIN_API_KEY';
 const MUTATING_OPERATION_IDS = new Set([
   'updateConfig',
+  'applyRecipe',
   'runPluginRuntimeAction',
   'updatePluginConfig',
   'applyPluginConfigHistory',

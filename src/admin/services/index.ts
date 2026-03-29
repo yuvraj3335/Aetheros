@@ -17,6 +17,7 @@ import { createEventsService, type EventsService } from './events.js';
 import { createHealthService, type HealthService } from './health.js';
 import { createMetricsService, type MetricsService } from './metrics.js';
 import { createPluginService, type PluginService } from './plugins.js';
+import { createRecipesService, type RecipesService } from './recipes.js';
 import { createRulesService, type RulesService } from './rules.js';
 import { createSseService, type SseService } from './sse.js';
 import { createUiService, type UiService } from './ui.js';
@@ -28,6 +29,7 @@ export interface AdminServices {
   events: EventsService;
   metrics: MetricsService;
   plugins: PluginService;
+  recipes: RecipesService;
   rules: RulesService;
   sse: SseService;
   ui: UiService;
@@ -51,6 +53,7 @@ export function createAdminServices(contexts: AdminServiceContexts): AdminServic
   const events = createEventsService(contexts.events);
   const metrics = createMetricsService(contexts.metrics);
   const plugins = createPluginService(contexts.plugins, configHistory);
+  const recipes = createRecipesService(plugins);
   const rules = createRulesService(contexts.rules);
   const ui = createUiService();
 
@@ -61,6 +64,7 @@ export function createAdminServices(contexts: AdminServiceContexts): AdminServic
     events,
     metrics,
     plugins,
+    recipes,
     rules,
     sse: createSseService({
       health,

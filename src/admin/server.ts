@@ -12,6 +12,7 @@ import { registerEventRoutes } from './routes/events.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerMetricsRoutes } from './routes/metrics.js';
 import { registerPluginRoutes } from './routes/plugins.js';
+import { registerRecipeRoutes } from './routes/recipes.js';
 import { registerRulesRoutes } from './routes/rules.js';
 import { registerSseRoutes } from './routes/sse.js';
 import { registerUiRoutes } from './routes/ui.js';
@@ -215,6 +216,7 @@ export class AdminServer {
       plugins: services.plugins,
       configHistory: services.configHistory,
     });
+    registerRecipeRoutes(this.app, services.recipes);
     registerConfigRoutes(this.app, services.config);
     registerRulesRoutes(this.app, services.rules);
     registerUiRoutes(this.app, services.ui);

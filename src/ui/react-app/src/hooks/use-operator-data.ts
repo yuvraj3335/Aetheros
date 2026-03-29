@@ -3,6 +3,7 @@ import {
   ApiError,
   alertsQueryOptions,
   applyLoggingConfigSafe,
+  applyRecipeSafe,
   capabilitiesQueryOptions,
   configHistoryQueryOptions,
   configQueryOptions,
@@ -12,6 +13,7 @@ import {
   metricsQueryOptions,
   OPERATOR_QUERY_KEYS,
   pluginQueryOptions,
+  recipesQueryOptions,
   rollbackLoggingConfig,
   rulesQueryOptions,
   testRule,
@@ -20,6 +22,7 @@ import {
 import type {
   ApiErrorResponse,
   ApplyConfigRequest,
+  RecipeApplyRequest,
   RollbackConfigRequest,
   RollbackConfigResponse,
   RuleCreateRequest,
@@ -37,6 +40,10 @@ export function useHealthQuery() {
 
 export function useConfigQuery() {
   return useQuery(configQueryOptions());
+}
+
+export function useRecipesQuery() {
+  return useQuery(recipesQueryOptions());
 }
 
 export function useLoggingPluginQuery() {
@@ -68,6 +75,26 @@ export function useApplyLoggingConfigMutation() {
 
   return useMutation({
     mutationFn: async (payload: ApplyConfigRequest) => applyLoggingConfigSafe(payload),
+    onSuccess: async (response) => {
+      if (!response.ok) {
+        return;
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.config }),
+        queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.plugin }),
+        queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.configHistory }),
+        queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.metricsJson }),
+      ]);
+    },
+  });
+}
+
+export function useApplyRecipeMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: RecipeApplyRequest) => applyRecipeSafe(payload),
     onSuccess: async (response) => {
       if (!response.ok) {
         return;

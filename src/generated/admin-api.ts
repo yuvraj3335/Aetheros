@@ -36,6 +36,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRecipes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recipes/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["applyRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plugins": {
         parameters: {
             query?: never;
@@ -645,6 +677,36 @@ export interface components {
                 };
             };
         };
+        /** @enum {string} */
+        RecipeId: "local-dev" | "datadog" | "elastic" | "loki" | "otlp-collector" | "compliance-audit" | "high-volume-production";
+        ConfigRecipeResponse: {
+            id: components["schemas"]["RecipeId"];
+            name: string;
+            description: string;
+            enables: string[];
+            config: components["schemas"]["FreeformObject"];
+        };
+        RecipesListResponse: {
+            recipes: components["schemas"]["ConfigRecipeResponse"][];
+        };
+        RecipeApplyRequest: {
+            recipeId: components["schemas"]["RecipeId"];
+            config?: components["schemas"]["FreeformObject"];
+            actor?: string;
+            changeSummary?: string;
+        };
+        RecipeApplyResponse: {
+            /** @constant */
+            ok: true;
+            name: string;
+            recipe: {
+                id: components["schemas"]["RecipeId"];
+                name: string;
+            };
+            config: components["schemas"]["FreeformObject"];
+            revision: components["schemas"]["PluginConfigRevisionSummaryResponse"];
+            configHistory: components["schemas"]["PluginConfigHistorySummaryResponse"];
+        };
         PluginListItemResponse: {
             name: string;
             version: string;
@@ -678,7 +740,7 @@ export interface components {
             createdAt: string;
             source: string;
             actor: string | null;
-            changeSummary: string | null;
+            changeSummary: string;
             baseRevisionId: string | null;
             rollbackTargetId: string | null;
             isCurrent: boolean;
@@ -1411,6 +1473,77 @@ export interface operations {
                 };
             };
             /** @description Runtime update failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    listRecipes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Built-in config recipes for common PlugCore scenarios. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipesListResponse"];
+                };
+            };
+        };
+    };
+    applyRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Applied recipe config and recorded a new logging revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeApplyResponse"];
+                };
+            };
+            /** @description Invalid recipe request payload. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Recipe apply failure. */
             default: {
                 headers: {
                     [name: string]: unknown;

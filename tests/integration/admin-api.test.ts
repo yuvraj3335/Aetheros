@@ -1162,6 +1162,42 @@ describe('admin API integration', () => {
     expect(ids).toContain('operations');
   });
 
+  it('lists built-in recipes and applies them through integration', async () => {
+    const listRes = await httpJsonRequest(adminBaseUrl, '/recipes');
+
+    expect(listRes.statusCode).toBe(200);
+    expect(listRes.body.recipes).toHaveLength(7);
+    expect(listRes.body.recipes.map((recipe: { id: string }) => recipe.id)).toContain('datadog');
+
+    const applyRes = await httpJsonRequest(adminBaseUrl, '/recipes/apply', 'POST', {
+      recipeId: 'datadog',
+      actor: 'operator-ui',
+    });
+
+    expect(applyRes.statusCode).toBe(200);
+    expect(applyRes.body).toMatchObject({
+      ok: true,
+      recipe: {
+        id: 'datadog',
+        name: 'Send to Datadog',
+      },
+      revision: expect.objectContaining({
+        changeSummary: 'Applied recipe "Send to Datadog"',
+      }),
+    });
+    expect(server.getRegistry().getConfig('logging')).toMatchObject({
+      schemaProfile: 'ecs',
+      outputs: {
+        http: [
+          expect.objectContaining({
+            id: 'datadog-main',
+            profile: 'datadog',
+          }),
+        ],
+      },
+    });
+  });
+
   it('serves consistent UI content on repeated requests', async () => {
     const first = await httpRawRequest(adminBaseUrl, '/ui');
     const second = await httpRawRequest(adminBaseUrl, '/ui');
@@ -1207,6 +1243,70 @@ describe('admin API integration', () => {
     expect(pluginState.body.config).toMatchObject({
       preset: 'dev',
       level: 'debug',
+    });
+  });
+
+  it('lists built-in recipes and applies a customized recipe through /recipes/apply', async () => {
+    const listRes = await httpJsonRequest(adminBaseUrl, '/recipes');
+
+    expect(listRes.statusCode).toBe(200);
+    expect(listRes.body.recipes).toHaveLength(7);
+    const datadogRecipe = listRes.body.recipes.find((recipe: { id: string }) => recipe.id === 'datadog');
+    expect(datadogRecipe).toBeDefined();
+
+    const customizedConfig = JSON.parse(JSON.stringify(datadogRecipe.config));
+    customizedConfig.service = {
+      name: 'billing-api',
+      version: '2.4.0',
+      environment: 'production',
+    };
+
+    const applyRes = await httpJsonRequest(adminBaseUrl, '/recipes/apply', 'POST', {
+      recipeId: 'datadog',
+      actor: 'operator-ui',
+      changeSummary: 'Apply Datadog recipe for billing-api',
+      config: customizedConfig,
+    });
+
+    expect(applyRes.statusCode).toBe(200);
+    expect(applyRes.body).toMatchObject({
+      ok: true,
+      recipe: {
+        id: 'datadog',
+        name: 'Send to Datadog',
+      },
+      revision: expect.objectContaining({
+        changeSummary: 'Apply Datadog recipe for billing-api',
+      }),
+      config: expect.objectContaining({
+        schemaProfile: 'ecs',
+        service: expect.objectContaining({
+          name: 'billing-api',
+        }),
+        outputs: expect.objectContaining({
+          http: expect.arrayContaining([
+            expect.objectContaining({
+              profile: 'datadog',
+            }),
+          ]),
+        }),
+      }),
+    });
+
+    const pluginState = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
+    expect(pluginState.statusCode).toBe(200);
+    expect(pluginState.body.config).toMatchObject({
+      schemaProfile: 'ecs',
+      service: expect.objectContaining({
+        name: 'billing-api',
+      }),
+      outputs: expect.objectContaining({
+        http: expect.arrayContaining([
+          expect.objectContaining({
+            profile: 'datadog',
+          }),
+        ]),
+      }),
     });
   });
 

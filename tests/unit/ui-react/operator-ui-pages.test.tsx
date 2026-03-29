@@ -76,6 +76,26 @@ describe('React operator UI pages', () => {
     expect(screen.getByLabelText('File path')).toBeInTheDocument();
   });
 
+  it('renders the recipes route with scenario cards and a preview panel', async () => {
+    renderOperatorUiAt('/ui/recipes');
+
+    await screen.findByRole('heading', { name: 'Recipes' });
+    expect(await screen.findByRole('heading', { name: 'Local Dev' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Send to Datadog' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Preview: Local Dev' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Customize before applying' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Apply Local Dev' })).toBeInTheDocument();
+  });
+
+  it('applies a recipe from the recipes route', async () => {
+    renderOperatorUiAt('/ui/recipes');
+
+    await screen.findByRole('heading', { name: 'Recipes' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply Send to Datadog' }));
+
+    expect(await screen.findByRole('button', { name: 'Send to Datadog recipe applied.' })).toBeInTheDocument();
+  });
+
   it('prefills the setup wizard when opened from a first-run Datadog path', async () => {
     installOperatorUiMocks(createFirstRunOperatorUiFixtures());
 

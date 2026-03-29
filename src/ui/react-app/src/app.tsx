@@ -13,6 +13,7 @@ import { EventsPage } from './routes/events-page.js';
 import { MetricsPage } from './routes/metrics-page.js';
 import { OutputsPage } from './routes/outputs-page.js';
 import { ProcessingPage } from './routes/processing-page.js';
+import { RecipesPage } from './routes/recipes-page.js';
 import { ReusePage } from './routes/reuse-page.js';
 import { SetupPage } from './routes/setup-page.js';
 import { SimulatorPage } from './routes/simulator-page.js';
@@ -23,6 +24,7 @@ const CANONICAL_ROUTES = new Set([
   '/',
   '/capabilities',
   '/setup',
+  '/recipes',
   '/channels',
   '/outputs',
   '/events',
@@ -91,6 +93,7 @@ export function OperatorUiApp(): JSX.Element {
               <Route index element={<DashboardPage />} />
               <Route path="capabilities" element={<CapabilitiesPage />} />
               <Route path="setup" element={<SetupPage />} />
+              <Route path="recipes" element={<RecipesPage />} />
               <Route path="channels" element={<ChannelsPage />} />
               <Route path="outputs" element={<OutputsPage />} />
               <Route path="events" element={<EventsPage />} />

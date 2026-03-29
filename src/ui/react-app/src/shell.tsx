@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', end: true, group: 'overview' },
   { to: '/capabilities', label: 'Capabilities', group: 'overview' },
   { to: '/setup', label: 'Setup', group: 'overview' },
+  { to: '/recipes', label: 'Recipes', group: 'overview' },
   { to: '/channels', label: 'Channels', group: 'runtime' },
   { to: '/outputs', label: 'Outputs', group: 'runtime' },
   { to: '/events', label: 'Event Inspector', group: 'runtime' },

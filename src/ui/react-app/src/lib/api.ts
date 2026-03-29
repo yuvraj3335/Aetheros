@@ -5,6 +5,8 @@ import type {
   ApiErrorResponse,
   ApplyConfigRequest,
   ApplyConfigResponse,
+  RecipeApplyRequest,
+  RecipeApplyResponse,
   CapabilitiesResponse,
   ClearEventsResponse,
   ConfigHistoryDiffResponse,
@@ -20,6 +22,7 @@ import type {
   PreflightResponse,
   PrivacyPreviewRequest,
   PrivacyPreviewResponse,
+  RecipesResponse,
   RecentEventsQuery,
   RecentEventsResponse,
   RollbackConfigRequest,
@@ -45,6 +48,7 @@ const SLOW_REFETCH_MS = 60_000;
 export const OPERATOR_QUERY_KEYS = {
   health: queryKeys.health,
   config: queryKeys.config,
+  recipes: queryKeys.recipes,
   plugin: queryKeys.plugin,
   rules: queryKeys.rules,
   capabilities: queryKeys.capabilities,
@@ -156,6 +160,10 @@ export const api = {
     return requestJson<ConfigResponse>('/config');
   },
 
+  getRecipes(): Promise<RecipesResponse> {
+    return requestJson<RecipesResponse>('/recipes');
+  },
+
   getLoggingPlugin(): Promise<LoggingPluginDetail> {
     return requestJson<LoggingPluginDetail>('/plugins/logging');
   },
@@ -198,6 +206,13 @@ export const api = {
 
   applyConfig(payload: ApplyConfigRequest): Promise<ApplyConfigResponse> {
     return requestJson<ApplyConfigResponse>('/plugins/logging/config/history/apply', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  applyRecipe(payload: RecipeApplyRequest): Promise<RecipeApplyResponse> {
+    return requestJson<RecipeApplyResponse>('/recipes/apply', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -304,6 +319,15 @@ export function configQueryOptions(): QueryOptions<ConfigResponse> {
   };
 }
 
+export function recipesQueryOptions(): QueryOptions<RecipesResponse> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.recipes,
+    queryFn: api.getRecipes,
+    refetchInterval: SLOW_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
 export function pluginQueryOptions(): QueryOptions<LoggingPluginDetail> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.plugin,
@@ -403,6 +427,18 @@ export async function applyLoggingConfigSafe(
 
 export async function applyLoggingConfig(payload: ApplyConfigRequest): Promise<ApplyConfigResponse> {
   return api.applyConfig(payload);
+}
+
+export async function applyRecipeSafe(
+  payload: RecipeApplyRequest,
+): Promise<SafeResponse<RecipeApplyResponse>> {
+  return safeRequestJson<RecipeApplyResponse>('/recipes/apply', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    headers: {
+      'content-type': 'application/json',
+    },
+  });
 }
 
 export async function rollbackLoggingConfig(

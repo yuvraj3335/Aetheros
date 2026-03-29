@@ -24,6 +24,7 @@ describe('React operator UI shell', () => {
 
     expect(screen.getByRole('heading', { name: 'Operator UI' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Recipes' })).toBeInTheDocument();
     expect(screen.getByText(/\/ui-legacy/i)).toBeInTheDocument();
 
     await screen.findByRole('heading', { name: 'Dashboard' });
