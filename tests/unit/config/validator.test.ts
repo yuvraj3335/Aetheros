@@ -191,6 +191,28 @@ describe('validateConfig', () => {
       ]),
     );
   });
+
+  it('ignores admin auth secret validation when the admin server is disabled', () => {
+    delete process.env.MISSING_ADMIN_KEY;
+
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        enabled: false,
+        auth: {
+          apiKeys: [
+            {
+              name: 'ops-primary',
+              valueEnv: 'MISSING_ADMIN_KEY',
+            },
+          ],
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
 });
 
 describe('validatePluginConfig', () => {

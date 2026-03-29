@@ -395,15 +395,22 @@ function validateAdminAuthConfig(config: unknown): ValidationError[] {
     return [];
   }
 
-  const adminAuth = (config as {
+  const adminConfig = (config as {
     admin?: {
+      enabled?: unknown;
       auth?: {
         apiKeys?: unknown;
         requireAuthForReads?: unknown;
         mtls?: unknown;
       };
     };
-  }).admin?.auth;
+  }).admin;
+
+  if (adminConfig?.enabled === false) {
+    return [];
+  }
+
+  const adminAuth = adminConfig?.auth;
 
   if (!adminAuth || typeof adminAuth !== 'object' || Array.isArray(adminAuth)) {
     return [];

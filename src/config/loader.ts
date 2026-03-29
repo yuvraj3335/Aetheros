@@ -69,8 +69,12 @@ function getEnvOverrides(): Record<string, string> {
 
 function applyEnvOverrides(config: Record<string, unknown>, env: Record<string, string>): void {
   for (const [key, value] of Object.entries(env)) {
+    if (!key.startsWith('PLUGCORE_')) {
+      continue;
+    }
+
     const parts = key
-      .replace('PLUGCORE_', '')
+      .slice('PLUGCORE_'.length)
       .toLowerCase()
       .split('_')
       .filter(Boolean);
@@ -420,12 +424,18 @@ function normalizePlugins(rawPlugins: unknown): PluginsConfig {
 function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): AdminConfig {
   const adminRecord = isPlainObject(rawAdmin) ? rawAdmin : {};
   const auth = normalizeAdminAuthConfig(adminRecord.auth, env);
-
-  return {
+  const normalizedAdmin: AdminConfig = {
     ...DEFAULT_ADMIN,
     ...(adminRecord as Partial<AdminConfig>),
-    ...(auth ? { auth } : {}),
   };
+
+  if (auth) {
+    normalizedAdmin.auth = auth;
+  } else if (shouldOmitEmptyAdminAuthConfig(adminRecord.auth)) {
+    delete normalizedAdmin.auth;
+  }
+
+  return normalizedAdmin;
 }
 
 function normalizeAdminAuthConfig(rawAuth: unknown, env: Record<string, string>): AdminAuthConfig | undefined {
@@ -443,6 +453,17 @@ function normalizeAdminAuthConfig(rawAuth: unknown, env: Record<string, string>)
     ...(requireAuthForReads ? { requireAuthForReads: true } : {}),
     ...(mtls ? { mtls } : {}),
   };
+}
+
+function shouldOmitEmptyAdminAuthConfig(rawAuth: unknown): boolean {
+  if (!isPlainObject(rawAuth)) {
+    return false;
+  }
+
+  const apiKeys = rawAuth.apiKeys;
+  return (apiKeys === undefined || (Array.isArray(apiKeys) && apiKeys.length === 0))
+    && rawAuth.requireAuthForReads !== true
+    && rawAuth.mtls === undefined;
 }
 
 function normalizeAdminApiKeys(rawApiKeys: unknown, env: Record<string, string>): AdminApiKeyConfig[] {

@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R05
+> **Next recommended slice:** R06
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 4 |
+| Done | 5 |
 | In progress | 0 |
-| Pending | 27 |
+| Pending | 26 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -23,7 +23,7 @@
 | R02 | core/pipeline+proxy+context | P1 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R03 | plugins/logging.plugin.ts | P1 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R04 | plugins/logging/delivery | P1 | done | 2026-03-30 | 2026-03-30 | 13 | 10 | pass |
-| R05 | config/loader+validator | P2 | pending | - | - | - | - | - |
+| R05 | config/loader+validator | P2 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R06 | config/schema+diagnostics | P2 | pending | - | - | - | - | - |
 | R07 | config/interop import | P2 | pending | - | - | - | - | - |
 | R08 | config/interop export+utils | P2 | pending | - | - | - | - | - |
@@ -456,29 +456,55 @@ _None_
 
 ### R05 -- Config Loader & Validator
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/config/loader.ts`
+- **Function:** `applyEnvOverrides` (line 70)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The top-level env override pass parsed every environment variable as a potential override path instead of requiring the `PLUGCORE_` prefix first.
+- **Failure scenario:** A host environment that exported `SERVER_PORT=7777` or `ADMIN_ENABLED=false` changed PlugCore's bootstrap config even though those variables were not part of the documented PlugCore env namespace.
+- **Recommended fix:** Ignore non-`PLUGCORE_` keys before deriving override sections and fields.
+
+- **File:** `src/config/validator.ts`
+- **Function:** `validateAdminAuthConfig` (line 393)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Admin auth secret validation still ran when `admin.enabled` was explicitly `false`, even though the admin server would never start or consume that material.
+- **Failure scenario:** A deployment that disabled the admin server but left placeholder `valueEnv` or mTLS file references in config failed `validateConfig()` and blocked PlugCore startup on secrets that were inactive by configuration.
+- **Recommended fix:** Short-circuit admin auth validation when `admin.enabled === false` and continue enforcing the existing checks only when the admin surface is enabled.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/config/loader.ts:70`, `applyEnvOverrides`
+- **Failure scenario:** Unprefixed process env vars like `SERVER_PORT` mutated PlugCore server/admin/bootstrap settings during `loadConfig()`.
+- **Root cause:** The override parser stripped `PLUGCORE_` with a plain string replace but never first verified that the key actually belonged to the PlugCore env namespace.
+- **Code change:** Added an early `key.startsWith('PLUGCORE_')` guard and switched the field parsing to `slice('PLUGCORE_'.length)` so only real PlugCore override keys reach the section/field mapper.
+- **Why correct:** Supported `PLUGCORE_*` overrides still behave the same, while unrelated process env values can no longer hijack config loading by coincidence.
+- **Compatibility:** This only removes accidental override behavior for non-`PLUGCORE_` keys; documented PlugCore env overrides and partner bootstrap envs continue to work.
+
+- **Location:** `src/config/validator.ts:393`, `validateAdminAuthConfig`
+- **Failure scenario:** `validateConfig()` rejected configs with `admin.enabled: false` when admin API keys or mTLS references pointed at missing secret material, preventing the proxy from starting even though the admin surface was disabled.
+- **Root cause:** The validator always inspected `admin.auth` when present and never considered the enclosing admin `enabled` flag before running strict secret resolution.
+- **Code change:** Read the full admin config first and return early from `validateAdminAuthConfig()` whenever `admin.enabled === false`.
+- **Why correct:** Disabled admin auth settings are inert at runtime because `AdminServer` is not started, so skipping strict secret validation in that state restores alignment between validation and actual execution.
+- **Compatibility:** Admin auth validation still runs unchanged when `admin.enabled` is true or omitted, which preserves the existing strictness for active admin endpoints.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 

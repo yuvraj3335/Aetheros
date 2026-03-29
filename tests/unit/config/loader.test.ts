@@ -13,6 +13,7 @@ describe('loadConfig', () => {
       if (
         key.startsWith('PLUGCORE_')
         || [
+          'ADMIN_ENABLED',
           'DD_API_KEY',
           'DD_SITE',
           'ELASTIC_URL',
@@ -21,6 +22,8 @@ describe('loadConfig', () => {
           'LOKI_URL',
           'OTLP_URL',
           'OTLP_TOKEN',
+          'PROXY_TARGET',
+          'SERVER_PORT',
           'SPLUNK_HEC_TOKEN',
           'SPLUNK_HEC_URL',
         ].includes(key)
@@ -91,6 +94,35 @@ describe('loadConfig', () => {
     expect(config.server.maxRequestBodyBytes).toBe(2048);
     expect(config.proxy.target).toBe('http://env-backend:3000');
     expect(config.admin.enabled).toBe(false);
+  });
+
+  it('ignores non-PLUGCORE env vars that look like config paths', () => {
+    process.env.SERVER_PORT = '5000';
+    process.env.PROXY_TARGET = 'http://env-backend:3000';
+    process.env.ADMIN_ENABLED = 'false';
+
+    const config = loadConfig(testConfigPath);
+
+    expect(config.server.port).toBe(3100);
+    expect(config.proxy.target).toBe('http://localhost:8787');
+    expect(config.admin.enabled).toBe(true);
+  });
+
+  it('ignores similarly named env vars that do not use the PLUGCORE_ prefix', () => {
+    const originalServerPort = process.env.SERVER_PORT;
+    process.env.SERVER_PORT = '7777';
+
+    try {
+      const config = loadConfig();
+
+      expect(config.server.port).toBe(3000);
+    } finally {
+      if (originalServerPort === undefined) {
+        delete process.env.SERVER_PORT;
+      } else {
+        process.env.SERVER_PORT = originalServerPort;
+      }
+    }
   });
 
   it('applies plugin env overrides for logging', () => {
@@ -210,6 +242,47 @@ describe('loadConfig', () => {
         },
       ],
     });
+  });
+
+  it('omits empty admin auth blocks after normalization', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-auth-'));
+    const configPath = path.join(tempDir, 'plugcore-auth.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  auth:
+    apiKeys: []
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin).toEqual({
+      port: 9090,
+      enabled: true,
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('preserves non-empty invalid admin auth config so validation can reject it later', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-invalid-auth-'));
+    const configPath = path.join(tempDir, 'plugcore-invalid-auth.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  auth:
+    apiKeys: invalid
+`.trimStart());
+
+    const config = loadConfig(configPath) as unknown as {
+      admin: {
+        auth?: unknown;
+      };
+    };
+
+    expect(config.admin.auth).toEqual({
+      apiKeys: 'invalid',
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
   it('ignores env overrides for removed plugins', () => {
