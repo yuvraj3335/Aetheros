@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R18
+> **Next recommended slice:** R19
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 17 |
+| Done | 18 |
 | In progress | 0 |
-| Pending | 14 |
+| Pending | 13 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -36,7 +36,7 @@
 | R15 | admin/server+auth | P4 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R16 | admin/routes | P4 | done | 2026-03-30 | 2026-03-30 | 2 | 1 | pass |
 | R17 | admin/services core | P4 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
-| R18 | admin/services secondary | P4 | pending | - | - | - | - | - |
+| R18 | admin/services secondary | P4 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R19 | admin/openapi+interfaces | P4 | pending | - | - | - | - | - |
 | R20 | cli/commands | P5 | pending | - | - | - | - | - |
 | R21 | cli/utils+entry | P5 | pending | - | - | - | - | - |
@@ -1185,29 +1185,76 @@ _None_
 
 ### R18 -- Admin Services Secondary
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/admin/services/sse.ts`
+- **Function:** `collectRecentEventUpdates` (line 186)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The SSE event cursor advanced to `recent.stats.newestSeq` even when the returned batch skipped older unseen inspector events, so a burst larger than one poll response silently turned into a partial delta.
+- **Failure scenario:** If the session last saw `seq=100` and the next poll returned only `seq=800..799` because the inspector skipped ahead, the client received a delta-shaped payload and the next request moved the cursor past the missing middle range forever.
+- **Recommended fix:** Detect sequence discontinuity in the returned batch, downgrade that response to `snapshot: true`, and reset the cursor to the newest available sequence instead of pretending the batch is lossless.
+
+- **File:** `src/admin/services/sse.ts`
+- **Function:** `collectTransitionEvents` (line 216)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Health-transition polling used an inclusive timestamp cursor without any sibling disambiguation, so previously emitted transitions reappeared on every later poll.
+- **Failure scenario:** A single `healthy -> degraded` destination transition kept re-emitting on the same SSE session even after nothing else changed, wasting bandwidth and repeatedly firing the same client update path.
+- **Recommended fix:** Track stable transition keys for the latest emitted timestamp and filter out already-sent entries when the metrics service replays the inclusive cursor window.
+
+- **File:** `src/admin/services/sse.ts`
+- **Function:** `poll` / `collectSafely` (lines 103, 267)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Secondary collector failures were allowed to reject `session.poll()`, which made the long-lived SSE stream brittle against transient inspector or metrics lookup failures.
+- **Failure scenario:** A temporary inspector outage caused `deps.events.getRecentEvents()` to reject, which in turn rejected the session poll and could tear down the `/sse` stream instead of letting health and rules updates continue.
+- **Recommended fix:** Wrap non-critical collectors in a fail-open boundary so the session skips the broken payload for that poll while keeping the stream alive.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/admin/services/sse.ts:186`, `collectRecentEventUpdates`
+- **Failure scenario:** Inspector sequence gaps were emitted as deltas, so long-lived SSE clients silently lost events whenever the cursor skipped ahead between polls.
+- **Root cause:** The service trusted `recent.stats.newestSeq` as a safe next cursor without checking whether the returned batch still formed a contiguous sequence from the previously emitted event.
+- **Code change:** Added sequence-gap detection based on the oldest returned event and now emit `snapshot: true` while resetting the cursor to the newest available sequence whenever continuity is lost.
+- **Why correct:** The UI already treats snapshots as authoritative replacements, so converting a lossy delta into an explicit snapshot prevents the client from appending a misleading partial update.
+- **Compatibility:** Existing contiguous delta flows are unchanged; only discontinuous inspector batches now resync explicitly instead of masquerading as incremental updates.
+
+- **Location:** `src/admin/services/sse.ts:216`, `collectTransitionEvents`
+- **Failure scenario:** The same delivery-health transition was resent on every subsequent poll for a session after the first emission.
+- **Root cause:** `metrics.getTransitions(since)` replays an inclusive timestamp window, but the SSE service only remembered the last timestamp and not which transitions at that timestamp had already been delivered.
+- **Code change:** Added a stable transition cursor key plus per-timestamp tracking so the service filters already-emitted transitions while still allowing new sibling transitions with the same timestamp through.
+- **Why correct:** The stream now advances monotonically even with inclusive timestamp queries and millisecond-level timestamp collisions, which removes duplicate emissions without dropping genuinely new transitions.
+- **Compatibility:** The event schema is unchanged; clients just stop receiving repeated `health-transitions` payloads for the same state change.
+
+- **Location:** `src/admin/services/sse.ts:103`, `collectSafely`, and `src/admin/services/sse.ts:267`, `poll`
+- **Failure scenario:** One failing secondary lookup, especially the recent-events inspector query, could reject the whole session poll and destabilize the SSE route.
+- **Root cause:** `poll()` awaited each collector directly, so any thrown error bubbled out instead of being isolated to that collector.
+- **Code change:** Added `collectSafely()` and routed plugin, metrics, rules, events, and transition collection through it so transient failures produce an empty batch for that poll rather than a rejected session.
+- **Why correct:** Health/state collectors that succeed still reach the client, and the stream can recover naturally on the next poll once the failing dependency is healthy again.
+- **Compatibility:** Successful payloads are unchanged; the only behavior change is that transient collector errors no longer abort the session.
 
 #### Safe Cleanup Applied
-_None yet_
+- Added focused SSE service coverage in `tests/unit/admin/services/sse.service.test.ts` for transition deduplication, snapshot fallback on cursor gaps, and fail-open polling.
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `src/admin/services/sse.ts`
+- **Function:** `collectMetricsEvents` (line 153)
+- **Category:** perf
+- **Confidence:** likely
+- **Description:** Metrics snapshot deduplication fingerprints the full JSON payload even though `getMetricsJson()` includes volatile fields like `timestamp` and `uptime`, so idle sessions still appear to change every snapshot interval.
+- **Failure scenario:** SSE clients can continue receiving `metrics-snapshot` payloads roughly every 2 seconds on an otherwise idle system, even when delivery health and alert posture have not changed.
+- **Recommended fix:** Revisit the snapshot fingerprint in a follow-up slice so deduplication ignores intentionally volatile fields without regressing the UI’s live-uptime experience.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 61 files, 736 tests
 
 #### Follow-up Items
-_None yet_
+- Consider stabilizing the `metrics-snapshot` dedupe fingerprint so unchanged uptime/timestamp fields do not force a steady 2-second SSE refresh cadence.
 
 ---
 

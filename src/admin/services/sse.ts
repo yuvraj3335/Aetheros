@@ -40,6 +40,20 @@ function stableSerialize(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
+function getTransitionCursorKey(
+  transition: OperatorUiSseEventMap['health-transitions']['transitions'][number],
+): string {
+  return [
+    transition.timestamp,
+    transition.channel,
+    transition.transport,
+    transition.destinationId,
+    transition.sinkId ?? '',
+    transition.from,
+    transition.to,
+  ].join('|');
+}
+
 function toEnvelope<TEvent extends OperatorUiSseEventName>(
   event: TEvent,
   data: OperatorUiSseEventMap[TEvent],
@@ -80,10 +94,21 @@ export function createSseService(deps: SseServiceDependencies): SseService {
       let lastMetricsSerialized: string | null = null;
       let lastRulesSerialized: string | null = null;
       let lastTransitionTimestamp: string | undefined;
+      let lastTransitionKeysAtTimestamp = new Set<string>();
       let lastEventSeq: number | null = null;
       let lastHealthEmittedAt = 0;
       let lastSnapshotEmittedAt = 0;
       let initialSnapshotPending = true;
+
+      async function collectSafely(
+        collector: () => Promise<Array<OperatorUiSseEventEnvelope>>,
+      ): Promise<Array<OperatorUiSseEventEnvelope>> {
+        try {
+          return await collector();
+        } catch {
+          return [];
+        }
+      }
 
       async function collectHealthEvents(now: number): Promise<Array<OperatorUiSseEventEnvelope>> {
         if (!initialSnapshotPending && now - lastHealthEmittedAt < HEALTH_EMIT_MS) {
@@ -172,17 +197,56 @@ export function createSseService(deps: SseServiceDependencies): SseService {
           return [];
         }
 
+        const oldestReturnedSeq = recent.events[recent.events.length - 1]?.seq ?? null;
+        const cursorContinuityLost = (
+          !initialSnapshotPending
+          && lastEventSeq != null
+          && oldestReturnedSeq != null
+          && oldestReturnedSeq > lastEventSeq + 1
+        );
+        if (cursorContinuityLost) {
+          lastEventSeq = recent.stats.newestSeq;
+          return [toEnvelope('events', { snapshot: true, recent })];
+        }
+
         lastEventSeq = recent.stats.newestSeq;
         return [toEnvelope('events', { snapshot: initialSnapshotPending, recent })];
       }
 
       async function collectTransitionEvents(): Promise<Array<OperatorUiSseEventEnvelope>> {
-        const transitions = deps.metrics.getTransitions(lastTransitionTimestamp).transitions;
+        const transitions = deps.metrics
+          .getTransitions(lastTransitionTimestamp)
+          .transitions
+          .filter((transition) => {
+            if (!lastTransitionTimestamp || transition.timestamp > lastTransitionTimestamp) {
+              return true;
+            }
+
+            return !lastTransitionKeysAtTimestamp.has(getTransitionCursorKey(transition));
+          });
+
         if (transitions.length === 0) {
           return [];
         }
 
-        lastTransitionTimestamp = transitions[transitions.length - 1]?.timestamp ?? lastTransitionTimestamp;
+        const newestTimestamp = transitions[transitions.length - 1]?.timestamp;
+        if (newestTimestamp) {
+          const newestKeys = transitions
+            .filter((transition) => transition.timestamp === newestTimestamp)
+            .map(getTransitionCursorKey);
+
+          if (newestTimestamp === lastTransitionTimestamp) {
+            lastTransitionKeysAtTimestamp = new Set([
+              ...lastTransitionKeysAtTimestamp,
+              ...newestKeys,
+            ]);
+          } else {
+            lastTransitionKeysAtTimestamp = new Set(newestKeys);
+          }
+
+          lastTransitionTimestamp = newestTimestamp;
+        }
+
         return [toEnvelope('health-transitions', { transitions })];
       }
 
@@ -203,11 +267,11 @@ export function createSseService(deps: SseServiceDependencies): SseService {
           const now = Date.now();
           const events: Array<OperatorUiSseEventEnvelope> = [];
           events.push(...await collectHealthEvents(now));
-          events.push(...await collectPluginEvents(now));
-          events.push(...await collectMetricsEvents(now));
-          events.push(...await collectRuleEvents(now));
-          events.push(...await collectRecentEventUpdates());
-          events.push(...await collectTransitionEvents());
+          events.push(...await collectSafely(() => collectPluginEvents(now)));
+          events.push(...await collectSafely(() => collectMetricsEvents(now)));
+          events.push(...await collectSafely(() => collectRuleEvents(now)));
+          events.push(...await collectSafely(collectRecentEventUpdates));
+          events.push(...await collectSafely(collectTransitionEvents));
 
           if (initialSnapshotPending) {
             initialSnapshotPending = false;
