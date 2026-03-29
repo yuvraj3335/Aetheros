@@ -32,8 +32,6 @@ DELAY_BETWEEN_RUNS="${2:-5}"
 AUTO_PUSH="${AUTO_PUSH:-0}"
 
 LOG_FILE="$REPO_DIR/agent-loop.log"
-RAW_LOG="$REPO_DIR/agent-loop-raw.log"
-RAW_LOG_MAX_BYTES=$((100 * 1024 * 1024))   # rotate at 100MB
 
 ITERATION=0
 TASKS_COMPLETED_TOTAL=0
@@ -63,17 +61,6 @@ _elapsed() {
   printf '%dh %02dm %02ds' $((secs/3600)) $(( (secs%3600)/60 )) $((secs%60))
 }
 
-# Rotate the raw log if it has grown past the size limit
-_rotate_raw_log() {
-  if [[ ! -f "$RAW_LOG" ]]; then return; fi
-  local size
-  size=$(stat -f%z "$RAW_LOG" 2>/dev/null || stat -c%s "$RAW_LOG" 2>/dev/null || echo 0)
-  if [[ $size -gt $RAW_LOG_MAX_BYTES ]]; then
-    local backup="${RAW_LOG}.$(date '+%Y%m%d-%H%M%S').bak"
-    mv "$RAW_LOG" "$backup"
-    _log "Raw log rotated → $(basename "$backup")"
-  fi
-}
 
 # Auto-commit all pending changes with a meaningful message
 _auto_commit() {
@@ -184,6 +171,9 @@ _on_exit() {
   echo "────────────────────────────────────────────────"
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] Interrupted. Iterations=$ITERATION Tasks=$TASKS_COMPLETED_TOTAL Elapsed=$(_elapsed $elapsed)" >> "$LOG_FILE"
   _notify "PlugCore Agent Loop" "Stopped after $ITERATION iterations, $TASKS_COMPLETED_TOTAL tasks done."
+  # Kill all child processes in this process group (codex, any subshells)
+  trap '' INT TERM
+  kill 0 2>/dev/null
   exit 0
 }
 trap _on_exit INT TERM
@@ -308,7 +298,6 @@ printf  "║  Repo      : %-36s║\n" "$REPO_DIR"
 printf  "║  Max runs  : %-36s║\n" "${MAX_ITERATIONS} (0 = no cap)"
 printf  "║  Delay     : %-36s║\n" "${DELAY_BETWEEN_RUNS}s"
 printf  "║  Auto-push : %-36s║\n" "$( [[ "$AUTO_PUSH" == "1" ]] && echo "YES" || echo "no")"
-printf  "║  Raw log   : %-36s║\n" "agent-loop-raw.log"
 echo "╚══════════════════════════════════════════════════╝"
 echo ""
 
@@ -338,65 +327,25 @@ while true; do
   echo "────────────────────────────────────────────────"
   echo "[$START_TS] Iteration $ITERATION started (pending=$PENDING_BEFORE)" >> "$LOG_FILE"
 
-  # --- Rotate raw log if too large ---
-  _rotate_raw_log
+  # --- Write prompt to a temp file ---
+  PROMPT_FILE="$(mktemp /tmp/plugcore-agent-prompt-XXXXXX.txt)"
+  agent_prompt > "$PROMPT_FILE"
 
-  # --- Clear the raw log for this iteration ---
-  > "$RAW_LOG"
-
-  # --- Run Codex ---
+  # --- Run Codex in the FOREGROUND ---
+  # This is critical: codex must NOT be backgrounded. Backgrounding causes
+  # silent hangs, output buffering, and stdin read failures.
+  #
   # -a never              → never pause for human approval
   # --sandbox workspace-write → full repo write access, no external network
-  # Note: -a must come BEFORE the 'exec' subcommand (global flag, not exec flag)
-  agent_prompt | codex -a never exec \
+  # Note: -a must come BEFORE the 'exec' subcommand (global flag)
+  codex -a never exec \
     --sandbox workspace-write \
     -C "$REPO_DIR" \
-    - >> "$RAW_LOG" 2>&1 &
+    - < "$PROMPT_FILE"
 
-  CODEX_PID=$!
-
-  # Live status display while Codex works.
-  # Every 0.1s: spin + elapsed time.
-  # Every 1s: grab the last meaningful line from the raw log so you can
-  # see what Codex is actually doing (thinking, writing a file, running tests…)
-  spin='-\|/'
-  i=0
-  TICK=0
-  LAST_STATUS="starting..."
-  TERM_COLS=$(tput cols 2>/dev/null || echo 100)
-
-  while kill -0 $CODEX_PID 2>/dev/null; do
-    i=$(( (i+1) % 4 ))
-    TICK=$(( TICK + 1 ))
-    ITER_NOW=$(( $(date +%s) - ITER_START_EPOCH ))
-
-    # Refresh the "what is Codex doing" line once per second
-    if (( TICK % 10 == 0 )) && [[ -f "$RAW_LOG" ]]; then
-      LAST_STATUS=$(
-        tail -20 "$RAW_LOG" 2>/dev/null \
-          | sed 's/\x1b\[[0-9;]*[mGKHFJA-Z]//g' \
-          | tr -d '\r' \
-          | grep -v '^[[:space:]]*$' \
-          | tail -1 \
-          | xargs \
-          | cut -c1-$(( TERM_COLS - 40 ))
-      )
-      LAST_STATUS="${LAST_STATUS:-working...}"
-    fi
-
-    # Build the status line:
-    #  [/] Iter 3 | 0h 02m 14s | Writing src/plugins/logging/masking.ts
-    printf "\r  \033[1m[%c]\033[0m  Iter %-3d │ ⏱  %s │ %s" \
-      "${spin:$i:1}" \
-      "$ITERATION" \
-      "$(_elapsed $ITER_NOW)" \
-      "$LAST_STATUS"
-
-    sleep 0.1
-  done
-  wait $CODEX_PID
   CODEX_EXIT=$?
-  printf "\r\033[K"   # wipe the spinner line clean
+
+  rm -f "$PROMPT_FILE"
 
   ITER_ELAPSED=$(( $(date +%s) - ITER_START_EPOCH ))
   END_TS=$(date '+%Y-%m-%d %H:%M:%S')
