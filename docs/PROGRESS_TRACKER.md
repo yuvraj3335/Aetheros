@@ -2,9 +2,9 @@
 
 <!-- Changed 2026-03-29: Enterprise architecture and React pivot — new Enterprise Architecture & UI Modernization phases (P64–P69) inserted before DX-first extension (P44–P50). Current priority shifted from P44-T1 to P64-T1. -->
 > **Last Updated:** 2026-03-29
-> **Current Phase:** P67 — Enterprise Architecture & UI Modernization
-> **Current Task:** P67-T1 Vite + React project scaffold and Fastify integration
-> **Overall Status:** All code-health phases through P57, shipped-code improvements P51-P53, enterprise reliability P40-P43, architecture planning P58, and V1 architecture migration P59-P63 are complete. Phases P64, P65, and P66 are now complete as well: PlugCore has a canonical OpenAPI 3.1 admin API spec with generated TypeScript contracts, authenticated admin mutations with API keys and optional admin mTLS, and now a strict admin-facing plugin boundary with `src/admin/interfaces/`, a registry adapter outside `src/admin/`, mock-based service tests, and no `PluginRegistry` imports remaining in the admin layer. The next priority is the remaining **Enterprise Architecture & UI Modernization** work (P67–P69): React/Vite SPA setup, UI migration, and enterprise operability documentation. The DX-first extension (P44–P50) remains sequenced after P69.
+> **Current Phase:** P68 — UI Framework Migration
+> **Current Task:** P68-T1 React page migration and legacy UI removal
+> **Overall Status:** All code-health phases through P57, shipped-code improvements P51-P53, enterprise reliability P40-P43, architecture planning P58, and V1 architecture migration P59-P63 are complete. Phases P64, P65, P66, and now P67 are complete as well: PlugCore has a canonical OpenAPI 3.1 admin API spec with generated TypeScript contracts, authenticated admin mutations with API keys and optional admin mTLS, a strict admin-facing plugin boundary with `src/admin/interfaces/`, and now a Vite-built React shell served from Fastify at `/ui` while the existing operator UI remains available at `/ui-legacy` during migration. The next priority is the remaining **Enterprise Architecture & UI Modernization** work (P68–P69): page-by-page React migration and enterprise operability documentation. The DX-first extension (P44–P50) remains sequenced after P69.
 
 ---
 
@@ -64,7 +64,7 @@
 | P64 | OpenAPI contract formalization | done | 1 | 1 |
 | P65 | Admin API security (auth/authz) | done | 1 | 1 |
 | P66 | Backend decoupling (interface boundaries) | done | 1 | 1 |
-| P67 | Vite + React toolchain setup | pending | 1 | 0 |
+| P67 | Vite + React toolchain setup | done | 1 | 1 |
 | P68 | UI framework migration (React components) | pending | 1 | 0 |
 | P69 | Enterprise operability documentation | pending | 1 | 0 |
 | | **--- DX-First Extension (after P69) ---** | | | |
@@ -75,7 +75,7 @@
 | P48 | One-command deployment packaging | pending | 1 | 0 |
 | P49 | Smart config validation and fix suggestions | pending | 1 | 0 |
 | P50 | Developer playground and documentation hub | pending | 1 | 0 |
-| **Total** | | | **122** | **110** |
+| **Total** | | | **122** | **111** |
 
 ---
 
@@ -442,7 +442,7 @@
 
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
-| P67-T1 | Vite + React project scaffold and Fastify integration | pending | P64-T1 |  |  |  |  | Pending | Scaffold Vite + React 18+ + TypeScript + React Router + TanStack Query, configure `dist/` output, Fastify `@fastify/static` integration, dev server API proxy, React Testing Library + Vitest, minimal shell app with placeholder Dashboard page. Legacy UI at `/ui-legacy` during migration. |
+| P67-T1 | Vite + React project scaffold and Fastify integration | done | P64-T1 | Codex GPT-5 | 2026-03-29 | 2026-03-29 | `package{,-lock}.json`, `vite.config.ts`, `tsconfig.build.json`, `openapi/admin-api.yaml`, `src/generated/admin-api.ts`, `src/admin/{routes/ui,server,services/ui,ui-static}.ts`, `src/ui/{capabilities,react-app/**/*}`, `tests/{integration/admin-api,setup/react.ts,unit/{admin/{admin-api,openapi},ui/{operator-ui},ui-react/**/*}}` | `npm run lint`, `npm run build`, `npm test` | Added the Vite/React toolchain under `src/ui/react-app`, built a minimal React shell with React Router and TanStack Query, served compiled assets from Fastify at `/ui` with `/ui/*` index fallback, preserved the current hand-rolled operator UI at `/ui-legacy`, configured Vite dev-server API proxies, updated the OpenAPI contract for the legacy route, and added React shell plus asset-serving regression coverage. |
 
 ### Phase 68: UI Framework Migration
 
@@ -462,6 +462,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-03-29 | P67-T1 | Completed the React/Vite toolchain setup: added a Vite-built React shell under `src/ui/react-app` with React Router and TanStack Query, wired Fastify to serve the compiled SPA at `/ui` with `/ui/*` falling back to `index.html`, preserved the existing hand-rolled operator UI at `/ui-legacy`, added Vite dev-server proxy coverage plus React Testing Library/Vitest harnesses, and validated with full lint/build/test (673 passing tests). | Codex GPT-5 |
 | 2026-03-29 | P66-T1 | Completed backend decoupling: added admin-facing plugin interfaces under `src/admin/interfaces/`, introduced a registry adapter outside `src/admin/`, refactored the admin server/service layer to depend on interface boundaries instead of `PluginRegistry`, updated quick-start/admin bootstrap to pass the same boundary, converted service-unit coverage to mocked interface fixtures, preserved dynamic logging-plugin unregister behavior, and validated with focused admin/service/CLI regressions plus full lint/build/test and a clean `PluginRegistry`-import scan. | Codex GPT-5 |
 | 2026-03-29 | P65-T1 | Completed admin API security: added opt-in Fastify auth middleware for bearer/X-API-key and optional admin-port mTLS, extended config/schema/default docs with `admin.auth`, redacted admin auth material from config views, propagated authenticated actor identity into plugin config-history apply/rollback records and mutating audit logs, updated the CLI client/OpenAPI contract/regressions, and added a loopback probe so Vitest only excludes socket-bound suites when the host forbids local listeners. | Codex GPT-5 |
 | 2026-03-29 | P64-T1 | Completed OpenAPI contract formalization: added `openapi/admin-api.yaml` as the canonical admin API spec, generated `src/generated/admin-api.ts`, rewired `src/shared/api-types.ts` to generated contracts with compile-time assertions, attached spec-backed Fastify validation plus `/api-docs` Swagger UI docs across health/config/plugins/rules/events/metrics/SSE/UI routes, added spec validation/breaking-change/compile-drift scripts, aligned rule/event validation behavior with the live runtime contract, and validated with full lint/build/test plus OpenAPI-specific checks (651 passing tests). | Codex GPT-5 |
@@ -565,7 +566,7 @@
 
 ## Next Recommended Task
 
-P67-T1 — Vite + React project scaffold and Fastify integration.
+P68-T1 — React page migration and legacy UI removal.
 
 ---
 
@@ -577,11 +578,11 @@ P67-T1 — Vite + React project scaffold and Fastify integration.
 > 2. Read `docs/MASTER_PLAN.md` — vision, goals, phases, and backend+UI architecture migration plan
 > 3. Read `docs/UI_BACKEND_ARCHITECTURE.md` — if your task touches admin API or operator UI
 > 4. Read this tracker
-> 5. Continue `P67-T1` unless the user redirects. **All code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, and enterprise architecture work through `P66-T1` are complete.**
+> 5. Continue `P68-T1` unless the user redirects. **All code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, and enterprise architecture work through `P67-T1` are complete.**
 >
 > **Product identity:** PlugCore is a **drop-in observability sidecar** that competes on Developer Experience and time-to-first-log, not raw proxy throughput. The UI is the primary configuration surface; YAML is the advanced escape hatch.
 >
-> **Current state (110 tasks done, 12 pending):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a fully reactive 13-page operator UI with a documented inline component library under `src/ui/operator-ui/components/`, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, and now a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`. The next roadmap slice is `P67-T1`, which scaffolds the Vite + React frontend toolchain and Fastify asset serving path.
+> **Current state (111 tasks done, 11 pending):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a documented legacy operator UI under `src/ui/operator-ui/`, a Vite-built React shell served at `/ui`, a preserved legacy operator route at `/ui-legacy`, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, and a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`. The next roadmap slice is `P68-T1`, which migrates the existing operator pages into React components and removes the legacy rendering path.
 >
 > **PRIORITY ORDER (strictly enforced):**
 >

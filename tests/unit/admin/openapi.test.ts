@@ -152,6 +152,7 @@ describe('admin OpenAPI integration', () => {
       paths: expect.objectContaining({
         '/health': expect.any(Object),
         '/plugins/{name}': expect.any(Object),
+        '/ui-legacy': expect.any(Object),
         '/sse': expect.any(Object),
       }),
     });

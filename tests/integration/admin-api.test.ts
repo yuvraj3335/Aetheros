@@ -1071,8 +1071,19 @@ describe('admin API integration', () => {
     expect(server.getConfig()).toBeUndefined();
   });
 
-  it('serves the operator UI at /ui with correct content type', async () => {
+  it('serves the React operator UI at /ui with correct content type', async () => {
     const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain('<!doctype html>');
+    expect(res.body).toContain('id="root"');
+    expect(res.body).toContain('PlugCore Operator UI');
+    expect(res.body).toContain('/ui/assets/');
+  });
+
+  it('serves the legacy operator UI at /ui-legacy with correct content type', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');
@@ -1108,8 +1119,30 @@ describe('admin API integration', () => {
     expect(first.body).toBe(second.body);
   });
 
+  it('serves built Vite assets for the React operator UI over HTTP', async () => {
+    const htmlRes = await httpRawRequest(adminBaseUrl, '/ui');
+    const assetPath = htmlRes.body.match(/"(\/ui\/assets\/[^"]+\.js)"/)?.[1];
+
+    expect(assetPath).toBeTruthy();
+
+    const assetRes = await httpRawRequest(adminBaseUrl, assetPath!);
+
+    expect(assetRes.statusCode).toBe(200);
+    expect(assetRes.headers['content-type']).toMatch(/javascript|ecmascript/);
+    expect(assetRes.body.length).toBeGreaterThan(0);
+  });
+
+  it('falls back to index.html for React operator UI client routes over HTTP', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui/dashboard');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain('id="root"');
+    expect(res.body).toContain('PlugCore Operator UI');
+  });
+
   it('UI contains guided setup wizard and configuration forms', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Setup');
@@ -1123,7 +1156,7 @@ describe('admin API integration', () => {
   });
 
   it('UI exposes partner onboarding setup and add-destination controls through integration', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('wz-dest-type');
@@ -1158,7 +1191,7 @@ describe('admin API integration', () => {
   });
 
   it('UI exposes reusable config management workflow through integration', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Reusable Config');
@@ -1172,7 +1205,7 @@ describe('admin API integration', () => {
   });
 
   it('UI exposes processing page with enrichment profile and processor template CRUD', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Enrichment Profiles');
@@ -1647,7 +1680,7 @@ describe('admin API integration', () => {
   });
 
   it('UI includes YAML export and preview functionality', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Download YAML');
@@ -1657,7 +1690,7 @@ describe('admin API integration', () => {
   });
 
   it('UI includes delivery preflight controls and admin hook-up', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Delivery Readiness');
@@ -1669,7 +1702,7 @@ describe('admin API integration', () => {
   });
 
   it('UI includes the spillover operations workflow and guarded purge handling', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Spillover Ops');
@@ -1680,7 +1713,7 @@ describe('admin API integration', () => {
   });
 
   it('UI includes form validation and secret-safe guidance', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('vRequired');
@@ -1757,7 +1790,7 @@ describe('admin API integration', () => {
   });
 
   it('UI includes the metrics page with scrape endpoints and alerts', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('metrics');
@@ -2009,7 +2042,7 @@ describe('admin API integration', () => {
   });
 
   it('UI includes the Event Inspector and Payload Simulator pages', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Event Inspector');
@@ -2024,7 +2057,7 @@ describe('admin API integration', () => {
   });
 
   it('UI includes privacy profile and preview workflows on the Processing page', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Redaction Profiles');
@@ -2035,7 +2068,7 @@ describe('admin API integration', () => {
   });
 
   it('UI includes guided rule delivery authoring and preview affordances', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui');
+    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Guided Delivery Intent');

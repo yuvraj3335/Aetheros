@@ -4,10 +4,11 @@
 <!-- Changed 2026-03-29: P64 shipped with the canonical OpenAPI contract, generated types, Fastify validation, and /api-docs Swagger UI -->
 <!-- Changed 2026-03-29: P65 shipped with admin API authentication, optional mTLS, and authenticated audit-trail identity -->
 <!-- Changed 2026-03-29: P66 shipped with admin-facing plugin interfaces, a registry adapter boundary, and mock-based service tests -->
+<!-- Changed 2026-03-29: P67 shipped with the Vite/React toolchain, Fastify static asset serving, and the /ui versus /ui-legacy split -->
 
 > **Version:** 2.0.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration in progress — P64–P66 complete, P67–P69 queued
+> **Status:** V2 migration in progress — P64–P67 complete, P68–P69 queued
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -241,12 +242,14 @@ The migration is sequenced to minimize risk and deliver value incrementally. Eac
 
 ### Phase P67: Vite + React Toolchain Setup
 
+- **Status:** done (2026-03-29)
 - Scaffold the Vite project under `src/ui/` (or `ui/`) with React, TypeScript, React Router, and TanStack Query.
 - Configure Vite's `build.outDir` to produce assets that Fastify can serve.
 - Update Fastify admin server to serve the Vite `dist/` folder via `@fastify/static`.
 - Set up Vite dev server proxy to forward API calls to the Fastify backend.
 - Add React Testing Library + Vitest configuration for component tests.
 - Create a minimal "shell" app (navigation, layout, one placeholder page) to validate the full pipeline.
+- **Delivered:** a Vite project now lives under `src/ui/react-app` with React, React Router, TanStack Query, and a typed placeholder Dashboard shell; Vite builds to `dist/operator-ui`; Fastify serves the built SPA at `/ui` with `/ui/*` falling back to `index.html`; the legacy hand-rolled UI remains available at `/ui-legacy`; Vite dev-server proxies are defined for admin APIs; and React Testing Library + Vitest now cover the shell plus Vite config.
 - **Dependencies:** P64 (generated types from OpenAPI spec are imported by React components).
 - **Risk:** Medium. Build pipeline changes require careful integration testing. The existing hand-rolled UI continues to work until pages are migrated.
 
@@ -370,8 +373,8 @@ Key rules:
 Migration phase status (check PROGRESS_TRACKER.md for current state):
 - P64: OpenAPI Contract Formalization (done)
 - P65: Admin API Security (done)
-- P66: Backend Decoupling (interface boundaries)
-- P67: Vite + React Toolchain Setup
+- P66: Backend Decoupling (done)
+- P67: Vite + React Toolchain Setup (done)
 - P68: UI Framework Migration (React components)
 - P69: Enterprise Operability Documentation
 

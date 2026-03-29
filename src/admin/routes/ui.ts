@@ -3,6 +3,7 @@ import type { CapabilitiesResponse, OperatorUiHtmlResponse } from '../../shared/
 import { matchesIfNoneMatch } from '../http-cache.js';
 import { getAdminRouteSchema } from '../openapi.js';
 import type { UiService } from '../services/ui.js';
+import { getOperatorUiUnavailableHtml, hasBuiltOperatorUi } from '../ui-static.js';
 
 export function registerUiRoutes(app: FastifyInstance, uiService: UiService): void {
   app.get<{ Reply: CapabilitiesResponse | '' }>('/capabilities', {
@@ -19,7 +20,38 @@ export function registerUiRoutes(app: FastifyInstance, uiService: UiService): vo
 
   app.get<{ Reply: OperatorUiHtmlResponse }>('/ui', {
     schema: getAdminRouteSchema('getOperatorUiHtml'),
+  }, async (_request, reply) => {
+    if (!hasBuiltOperatorUi()) {
+      return reply
+        .code(503)
+        .type('text/html; charset=utf-8')
+        .send(getOperatorUiUnavailableHtml());
+    }
+
+    return reply.type('text/html; charset=utf-8').sendFile('index.html');
+  });
+
+  app.get<{ Reply: OperatorUiHtmlResponse }>('/ui-legacy', {
+    schema: getAdminRouteSchema('getLegacyOperatorUiHtml'),
   }, async (_request, reply) => (
-    reply.type('text/html; charset=utf-8').send(uiService.getOperatorUiHtml())
+    reply.type('text/html; charset=utf-8').send(uiService.getLegacyOperatorUiHtml())
   ));
+
+  app.get('/ui/*', async (request, reply) => {
+    if (!hasBuiltOperatorUi()) {
+      return reply
+        .code(503)
+        .type('text/html; charset=utf-8')
+        .send(getOperatorUiUnavailableHtml());
+    }
+
+    const pathOnly = request.url.split('?')[0] ?? '/ui';
+    const requestedPath = decodeURIComponent(pathOnly.slice('/ui/'.length));
+
+    if (requestedPath.startsWith('assets/')) {
+      return reply.sendFile(requestedPath);
+    }
+
+    return reply.type('text/html; charset=utf-8').sendFile('index.html');
+  });
 }

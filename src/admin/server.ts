@@ -16,6 +16,7 @@ import { registerRulesRoutes } from './routes/rules.js';
 import { registerSseRoutes } from './routes/sse.js';
 import { registerUiRoutes } from './routes/ui.js';
 import { createAdminServices } from './services/index.js';
+import { registerOperatorUiStatic } from './ui-static.js';
 
 export interface AdminServerOptions {
   port?: number;
@@ -58,6 +59,7 @@ export class AdminServer {
       logger: this.options.logger,
     });
     registerAdminOpenApi(this.app);
+    registerOperatorUiStatic(this.app);
     this.registerRoutes();
   }
 

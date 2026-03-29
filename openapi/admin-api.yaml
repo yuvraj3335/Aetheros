@@ -806,7 +806,18 @@ paths:
       tags: [UI]
       responses:
         '200':
-          description: Self-contained operator UI HTML document.
+          description: React/Vite operator UI HTML entrypoint.
+          content:
+            text/html:
+              schema:
+                $ref: '#/components/schemas/OperatorUiHtmlResponse'
+  /ui-legacy:
+    get:
+      operationId: getLegacyOperatorUiHtml
+      tags: [UI]
+      responses:
+        '200':
+          description: Legacy hand-rolled operator UI HTML document preserved during the React migration.
           content:
             text/html:
               schema:

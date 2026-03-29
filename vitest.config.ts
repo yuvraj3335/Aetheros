@@ -30,13 +30,18 @@ export default defineConfig(async () => {
     test: {
       globals: true,
       root: '.',
-      include: ['tests/**/*.test.ts'],
+      include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
+      environment: 'node',
+      environmentMatchGlobs: [
+        ['tests/unit/ui-react/**/*.test.tsx', 'jsdom'],
+      ],
+      setupFiles: ['tests/setup/react.ts'],
       exclude: loopbackAvailable
         ? [...configDefaults.exclude]
         : [...configDefaults.exclude, ...LOOPBACK_BOUND_TESTS],
       coverage: {
         provider: 'v8',
-        include: ['src/**/*.ts'],
+        include: ['src/**/*.ts', 'src/**/*.tsx'],
       },
     },
   };

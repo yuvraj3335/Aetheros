@@ -11,11 +11,11 @@ export interface CachedAdminDocument<TBody> {
 export interface UiService {
   getCapabilities(): CapabilityCatalog;
   getCapabilitiesDocument(): CachedAdminDocument<CapabilityCatalog>;
-  getOperatorUiHtml(): string;
+  getLegacyOperatorUiHtml(): string;
 }
 
 export function createUiService(): UiService {
-  let cachedHtml: string | undefined;
+  let cachedLegacyHtml: string | undefined;
   let cachedCapabilities: CachedAdminDocument<CapabilityCatalog> | undefined;
 
   function getCapabilitiesDocument(): CachedAdminDocument<CapabilityCatalog> {
@@ -39,12 +39,12 @@ export function createUiService(): UiService {
       return getCapabilitiesDocument();
     },
 
-    getOperatorUiHtml(): string {
-      if (!cachedHtml) {
-        cachedHtml = buildOperatorUI();
+    getLegacyOperatorUiHtml(): string {
+      if (!cachedLegacyHtml) {
+        cachedLegacyHtml = buildOperatorUI();
       }
 
-      return cachedHtml;
+      return cachedLegacyHtml;
     },
   };
 }

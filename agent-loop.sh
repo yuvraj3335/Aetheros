@@ -345,7 +345,7 @@ while true; do
   _TIMER_PID=$!
 
   codex -a never exec \
-    --sandbox read-write \
+    --sandbox danger-full-access \
     -C "$REPO_DIR" \
     - < "$PROMPT_FILE" >> "$REPO_DIR/agent-loop-raw.log" 2>&1
 

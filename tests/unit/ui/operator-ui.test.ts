@@ -2,7 +2,7 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { buildOperatorUI } from '../../../src/ui/index.js';
 
-describe('operator UI composition', () => {
+describe('legacy operator UI composition', () => {
   it('builds a self-contained operator UI document from modular sections', () => {
     const html = buildOperatorUI();
 

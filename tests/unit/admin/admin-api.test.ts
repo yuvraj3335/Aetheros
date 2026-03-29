@@ -762,8 +762,19 @@ describe('Admin API', () => {
     expect(res.json().error).toContain('not enabled');
   });
 
-  it('serves the operator UI as HTML at /ui', async () => {
+  it('serves the React operator UI shell as HTML at /ui', async () => {
     const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain('<!doctype html>');
+    expect(res.body).toContain('id="root"');
+    expect(res.body).toContain('PlugCore Operator UI');
+    expect(res.body).toContain('/ui/assets/');
+  });
+
+  it('serves the legacy operator UI as HTML at /ui-legacy', async () => {
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');
@@ -773,6 +784,28 @@ describe('Admin API', () => {
     expect(res.body).toContain('id="content"');
     expect(res.body).toContain('Capabilities');
     expect(res.body).toContain('Dashboard');
+  });
+
+  it('serves built Vite asset files for the React operator UI', async () => {
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const assetPath = res.body.match(/"(\/ui\/assets\/[^"]+\.js)"/)?.[1];
+
+    expect(assetPath).toBeTruthy();
+
+    const assetRes = await admin.fastify.inject({ method: 'GET', url: assetPath! });
+
+    expect(assetRes.statusCode).toBe(200);
+    expect(assetRes.headers['content-type']).toMatch(/javascript|ecmascript/);
+    expect(assetRes.body.length).toBeGreaterThan(0);
+  });
+
+  it('falls back to index.html for React operator UI client routes', async () => {
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui/dashboard' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain('id="root"');
+    expect(res.body).toContain('PlugCore Operator UI');
   });
 
   it('returns a structured capability catalog at /capabilities', async () => {
@@ -877,7 +910,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes the setup wizard page', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('setup');
@@ -887,7 +920,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes configuration form elements', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('btn-edit-cfg');
@@ -897,7 +930,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes YAML export functionality', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('toYaml');
@@ -907,7 +940,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes form validation helpers', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('vRequired');
@@ -917,7 +950,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes secret-safe input guidance', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('secret-hint');
@@ -927,7 +960,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes preview/apply workflow', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('showPreviewPanel');
@@ -937,7 +970,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes config history workflow and audited apply controls', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Config History');
@@ -1000,7 +1033,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes delivery preflight workflow across live, edit, preview, and wizard flows', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Delivery Readiness');
@@ -1013,7 +1046,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes the spillover operations workflow and guarded purge handling', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('spillover');
@@ -1025,7 +1058,7 @@ describe('Admin API', () => {
   });
 
   it('UI wizard includes all configuration steps', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Basics');
@@ -1038,7 +1071,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes partner onboarding controls and corrected guided-config builders', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('wz-dest-type');
@@ -1080,7 +1113,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes reusable config management controls', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Reusable Config');
@@ -1099,7 +1132,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes destination credential posture helpers', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Credential Posture');
@@ -1185,7 +1218,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes processing page with enrichment profile CRUD controls', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Enrichment Profiles');
@@ -1201,7 +1234,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes quick-add processor form with type-specific fields', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Quick-Add Processor');
@@ -1218,7 +1251,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes enrichment profile form with assignment controls', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('renderEpForm');
@@ -1234,7 +1267,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes privacy profile management and preview workflows', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Redaction Profiles');
@@ -1635,7 +1668,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes the metrics page and sampling controls', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('metrics');
@@ -1679,7 +1712,7 @@ describe('Admin API', () => {
   });
 
   it('UI includes guided rule delivery targeting controls and preview workflow', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('Guided Delivery Intent');

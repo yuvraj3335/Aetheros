@@ -482,6 +482,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ui-legacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getLegacyOperatorUiHtml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sse": {
         parameters: {
             query?: never;
@@ -2464,7 +2480,27 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Self-contained operator UI HTML document. */
+            /** @description React/Vite operator UI HTML entrypoint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": components["schemas"]["OperatorUiHtmlResponse"];
+                };
+            };
+        };
+    };
+    getLegacyOperatorUiHtml: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Legacy hand-rolled operator UI HTML document preserved during the React migration. */
             200: {
                 headers: {
                     [name: string]: unknown;

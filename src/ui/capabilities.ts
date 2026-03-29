@@ -310,7 +310,7 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Never returns original sensitive values in admin/UI preview responses',
               'Highlights which fields were redacted or masked',
             ],
-            configHint: 'GET /ui#processing',
+            configHint: 'GET /ui-legacy#processing',
           },
           {
             id: 'transport-tls',
