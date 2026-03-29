@@ -7,7 +7,7 @@ import {
   resolveConfigImportRequest,
   resolveRuntimeConfigUpdate,
 } from '../../../../src/admin/services/config.js';
-import { createBaseConfig, createPluginCatalogWithLogging } from './helpers.js';
+import { createBaseConfig, createMockPluginCatalog, createPluginCatalogWithLogging } from './helpers.js';
 
 describe('config service', () => {
   it('returns a merged config snapshot with public plugin config views', () => {
@@ -28,6 +28,54 @@ describe('config service', () => {
         logging: {
           config: {
             token: '[REDACTED]',
+          },
+        },
+      },
+    });
+  });
+
+  it('redacts stored logging config even when the runtime plugin is unavailable', () => {
+    const config = createBaseConfig();
+    config.plugins.logging = {
+      enabled: true,
+      priority: 90,
+      config: {
+        preset: 'service',
+        outputs: {
+          http: [
+            {
+              id: 'secure-http',
+              url: 'https://logs.example.com/intake',
+              auth: {
+                type: 'bearer',
+                token: 'super-secret-token',
+              },
+            },
+          ],
+        },
+      },
+    };
+
+    const service = createConfigService({
+      plugins: createMockPluginCatalog([]),
+      config,
+      getRules: () => [],
+      proxyConfigUpdater: vi.fn(),
+    });
+
+    expect(service.getConfig()).toMatchObject({
+      plugins: {
+        logging: {
+          config: {
+            outputs: {
+              http: [
+                {
+                  auth: {
+                    token: '[REDACTED]',
+                  },
+                },
+              ],
+            },
           },
         },
       },

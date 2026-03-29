@@ -68,4 +68,42 @@ describe('plugin service', () => {
       message: 'Failed to execute runtime action: runtime offline',
     });
   });
+
+  it('serializes concurrent plugin config mutations so later updates are not overwritten by slower earlier ones', async () => {
+    const { plugins, plugin } = createPluginCatalogWithLogging();
+    const config = createBaseConfig();
+    const configHistory = createConfigHistoryService({ plugins });
+    const service = createPluginService({ plugins, config }, configHistory);
+    const updateConfig = plugin.updateConfig;
+    let firstRelease!: () => void;
+    let firstStarted!: () => void;
+    const firstStartedPromise = new Promise<void>((resolve) => {
+      firstStarted = resolve;
+    });
+    const firstBlocked = new Promise<void>((resolve) => {
+      firstRelease = resolve;
+    });
+    let callCount = 0;
+
+    plugin.updateConfig = vi.fn(async (nextConfig, metadata) => {
+      callCount += 1;
+      if (callCount === 1) {
+        firstStarted();
+        await firstBlocked;
+      }
+      return updateConfig(nextConfig, metadata);
+    });
+
+    const first = service.updatePluginConfig('logging', { preset: 'dev' });
+    await firstStartedPromise;
+    const second = service.updatePluginConfig('logging', { preset: 'edge' });
+    firstRelease();
+
+    await expect(Promise.all([first, second])).resolves.toHaveLength(2);
+    expect(config.plugins.logging?.config).toEqual({ preset: 'edge' });
+    expect(configHistory.getSummary('logging')).toMatchObject({
+      currentRevisionId: 'logging-cfg-3',
+      totalRevisions: 3,
+    });
+  });
 });

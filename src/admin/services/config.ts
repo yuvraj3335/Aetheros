@@ -14,6 +14,7 @@ import type {
 import type { ConfigExportFormat, ConfigImportFormat } from '../../config/interop.js';
 import { exportLoggingConfig, importLoggingConfig } from '../../config/interop.js';
 import { getConfigDiagnostics, type ConfigValidationScope } from '../../config/diagnostics.js';
+import { sanitizeLoggingConfigView } from '../../plugins/logging/config-resolution.js';
 import type { LoggingConfig } from '../../plugins/logging/types.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import { sanitizeAdminConfigView } from '../auth.js';
@@ -161,6 +162,18 @@ export function resolveConfigValidationRequest(body: unknown): ConfigValidateReq
 }
 
 export function createConfigService(ctx: ConfigServiceContext): ConfigService {
+  function sanitizeStoredPluginConfig(name: string, config: Record<string, unknown> | undefined): Record<string, unknown> {
+    if (!config) {
+      return {};
+    }
+
+    if (name === 'logging') {
+      return sanitizeLoggingConfigView(config as LoggingConfig) as Record<string, unknown>;
+    }
+
+    return config;
+  }
+
   function getLoggingConfigView(): LoggingConfig {
     const plugin = ctx.plugins.get('logging');
     if (!plugin) {
@@ -192,7 +205,7 @@ export function createConfigService(ctx: ConfigServiceContext): ConfigService {
             priority: plugin?.metadata.priority ?? configured?.priority ?? 0,
             config: plugin
               ? sanitizePluginConfigView(plugin, plugin.getConfig())
-              : configured?.config ?? {},
+              : sanitizeStoredPluginConfig(name, configured?.config),
           },
         ];
       }),

@@ -43,6 +43,8 @@ export function createPluginService(
   ctx: PluginServiceContext,
   configHistory: ConfigHistoryService,
 ): PluginService {
+  let mutationChain = Promise.resolve();
+
   function ensurePlugin(name: string) {
     const plugin = ctx.plugins.get(name);
     if (!plugin) {
@@ -82,6 +84,21 @@ export function createPluginService(
     const revision = await plugin.updateConfig(config, metadata);
     syncBootstrapPluginState(name, { config: plugin.getConfig() as Record<string, unknown> });
     return revision;
+  }
+
+  async function withMutationLock<T>(operation: () => Promise<T>): Promise<T> {
+    const previous = mutationChain;
+    let release!: () => void;
+    mutationChain = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
+
+    try {
+      return await operation();
+    } finally {
+      release();
+    }
   }
 
   return {
@@ -148,20 +165,22 @@ export function createPluginService(
       config: Record<string, unknown>,
       metadata: ConfigRevisionMetadata = { source: 'admin-api' },
     ): Promise<PluginConfigMutationResponse> {
-      ensurePlugin(name);
+      return withMutationLock(async () => {
+        ensurePlugin(name);
 
-      try {
-        const revision = await applyConfigUpdate(name, config, metadata);
-        return {
-          ok: true,
-          name,
-          config: getPluginConfigView(name),
-          revision: configHistory.summarizeRevision(name, revision),
-          configHistory: configHistory.getSummary(name),
-        };
-      } catch (error) {
-        throw new AdminServiceError(400, `Failed to update config: ${getErrorMessage(error)}`);
-      }
+        try {
+          const revision = await applyConfigUpdate(name, config, metadata);
+          return {
+            ok: true,
+            name,
+            config: getPluginConfigView(name),
+            revision: configHistory.summarizeRevision(name, revision),
+            configHistory: configHistory.getSummary(name),
+          };
+        } catch (error) {
+          throw new AdminServiceError(400, `Failed to update config: ${getErrorMessage(error)}`);
+        }
+      });
     },
 
     async applyConfigHistory(
@@ -169,29 +188,31 @@ export function createPluginService(
       request: PluginConfigHistoryApplyRequest,
       authenticatedActor?: string,
     ): Promise<PluginConfigMutationResponse> {
-      ensurePlugin(name);
+      return withMutationLock(async () => {
+        ensurePlugin(name);
 
-      if (!request.config || typeof request.config !== 'object' || Array.isArray(request.config)) {
-        throw new AdminServiceError(400, 'Body must include a "config" object');
-      }
+        if (!request.config || typeof request.config !== 'object' || Array.isArray(request.config)) {
+          throw new AdminServiceError(400, 'Body must include a "config" object');
+        }
 
-      try {
-        const revision = await applyConfigUpdate(name, request.config, {
-          source: typeof request.actor === 'string' && request.actor.trim() === 'operator-ui' ? 'operator-ui' : 'admin-api',
-          actor: authenticatedActor ?? (typeof request.actor === 'string' ? request.actor : undefined),
-          changeSummary: typeof request.changeSummary === 'string' ? request.changeSummary : undefined,
-        });
+        try {
+          const revision = await applyConfigUpdate(name, request.config, {
+            source: typeof request.actor === 'string' && request.actor.trim() === 'operator-ui' ? 'operator-ui' : 'admin-api',
+            actor: authenticatedActor ?? (typeof request.actor === 'string' ? request.actor : undefined),
+            changeSummary: typeof request.changeSummary === 'string' ? request.changeSummary : undefined,
+          });
 
-        return {
-          ok: true,
-          name,
-          config: getPluginConfigView(name),
-          revision: configHistory.summarizeRevision(name, revision),
-          configHistory: configHistory.getSummary(name),
-        };
-      } catch (error) {
-        throw new AdminServiceError(400, `Failed to apply config revision: ${getErrorMessage(error)}`);
-      }
+          return {
+            ok: true,
+            name,
+            config: getPluginConfigView(name),
+            revision: configHistory.summarizeRevision(name, revision),
+            configHistory: configHistory.getSummary(name),
+          };
+        } catch (error) {
+          throw new AdminServiceError(400, `Failed to apply config revision: ${getErrorMessage(error)}`);
+        }
+      });
     },
 
     async rollbackConfig(
@@ -200,51 +221,55 @@ export function createPluginService(
       request?: PluginConfigRollbackRequest,
       authenticatedActor?: string,
     ): Promise<PluginConfigRollbackResponse> {
-      ensurePlugin(name);
-      const targetRevision = configHistory.getRevisionRecord(name, revisionId);
-      if (configHistory.getCurrentRevision(name)?.id === revisionId) {
-        throw new AdminServiceError(400, `Config revision "${revisionId}" is already current`);
-      }
+      return withMutationLock(async () => {
+        ensurePlugin(name);
+        const targetRevision = configHistory.getRevisionRecord(name, revisionId);
+        if (configHistory.getCurrentRevision(name)?.id === revisionId) {
+          throw new AdminServiceError(400, `Config revision "${revisionId}" is already current`);
+        }
 
-      try {
-        const revision = await applyConfigUpdate(name, targetRevision.config as Record<string, unknown>, {
-          source: 'rollback',
-          actor: authenticatedActor ?? (typeof request?.actor === 'string' ? request.actor : undefined),
-          changeSummary: typeof request?.changeSummary === 'string' ? request.changeSummary : undefined,
-          rollbackTargetId: revisionId,
-        });
+        try {
+          const revision = await applyConfigUpdate(name, targetRevision.config as Record<string, unknown>, {
+            source: 'rollback',
+            actor: authenticatedActor ?? (typeof request?.actor === 'string' ? request.actor : undefined),
+            changeSummary: typeof request?.changeSummary === 'string' ? request.changeSummary : undefined,
+            rollbackTargetId: revisionId,
+          });
 
-        return {
-          ok: true,
-          name,
-          rolledBackToRevisionId: revisionId,
-          config: getPluginConfigView(name),
-          revision: configHistory.summarizeRevision(name, revision),
-          configHistory: configHistory.getSummary(name),
-        };
-      } catch (error) {
-        throw new AdminServiceError(400, `Failed to roll back config: ${getErrorMessage(error)}`);
-      }
+          return {
+            ok: true,
+            name,
+            rolledBackToRevisionId: revisionId,
+            config: getPluginConfigView(name),
+            revision: configHistory.summarizeRevision(name, revision),
+            configHistory: configHistory.getSummary(name),
+          };
+        } catch (error) {
+          throw new AdminServiceError(400, `Failed to roll back config: ${getErrorMessage(error)}`);
+        }
+      });
     },
 
     async setEnabledState(name: string, enabled: boolean): Promise<PluginToggleResponse> {
-      ensurePlugin(name);
+      return withMutationLock(async () => {
+        ensurePlugin(name);
 
-      try {
-        await ensurePlugin(name).setEnabledState(enabled);
-      } catch (error) {
-        throw new AdminServiceError(
-          500,
-          `Failed to ${enabled ? 'enable' : 'disable'} plugin: ${getErrorMessage(error)}`,
-        );
-      }
+        try {
+          await ensurePlugin(name).setEnabledState(enabled);
+        } catch (error) {
+          throw new AdminServiceError(
+            500,
+            `Failed to ${enabled ? 'enable' : 'disable'} plugin: ${getErrorMessage(error)}`,
+          );
+        }
 
-      syncBootstrapPluginState(name, { enabled });
-      return {
-        ok: true,
-        name,
-        enabled,
-      };
+        syncBootstrapPluginState(name, { enabled });
+        return {
+          ok: true,
+          name,
+          enabled,
+        };
+      });
     },
   };
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { RuleConfig } from '../../config/schema.js';
+import type { RuleConfig, RuleMatch } from '../../config/schema.js';
 import { validateRules } from '../../config/validator.js';
 import { matchesOutputRouting } from '../../plugins/logging/routing.js';
 import { describeRuleDeliveryIntent } from '../../plugins/logging/rule-delivery-intent.js';
@@ -28,6 +28,8 @@ export interface RulesService {
 }
 
 export function createRulesService(ctx: RulesServiceContext): RulesService {
+  let mutationChain = Promise.resolve();
+
   function ensureRuleUpdatesEnabled(): NonNullable<RulesServiceContext['ruleEngineUpdater']> {
     if (!ctx.ruleEngineUpdater) {
       throw new AdminServiceError(501, 'Runtime rule updates are not enabled for this admin server');
@@ -47,6 +49,50 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
 
     const loggingConfig = ctx.config?.plugins.logging?.config;
     return loggingConfig && typeof loggingConfig === 'object' ? { ...loggingConfig } : {};
+  }
+
+  function resolveRuleMatch(match: unknown, errorMessage: string): RuleMatch {
+    if (!match || typeof match !== 'object' || Array.isArray(match)) {
+      throw new AdminServiceError(400, errorMessage);
+    }
+
+    return match as RuleMatch;
+  }
+
+  function getRuleTestHeaders(eventRecord: Record<string, unknown>): Record<string, string | string[] | undefined> {
+    const rawHeaders = eventRecord.requestHeaders ?? eventRecord['http.request.header'];
+    if (!rawHeaders || typeof rawHeaders !== 'object' || Array.isArray(rawHeaders)) {
+      return {};
+    }
+
+    const headers: Record<string, string | string[] | undefined> = {};
+    for (const [key, value] of Object.entries(rawHeaders)) {
+      if (typeof value === 'string') {
+        headers[key] = value;
+        continue;
+      }
+
+      if (Array.isArray(value) && value.every((entry) => typeof entry === 'string')) {
+        headers[key] = value;
+      }
+    }
+
+    return headers;
+  }
+
+  async function withMutationLock<T>(operation: () => Promise<T>): Promise<T> {
+    const previous = mutationChain;
+    let release!: () => void;
+    mutationChain = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
+
+    try {
+      return await operation();
+    } finally {
+      release();
+    }
   }
 
   function toRuleTestRoutingEvent(evt: InspectorEvent): {
@@ -98,11 +144,10 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
     listRules(): RulesListResponse {
       const rules = ctx.getRules();
       const stats = ctx.getRuleStats?.() ?? [];
-      const statsById = new Map(stats.map((stat) => [stat.id, stat]));
       const loggingBaseConfig = getRuleValidationBaseConfig();
 
-      return rules.map((rule) => {
-        const stat = statsById.get(rule.id ?? '');
+      return rules.map((rule, index) => {
+        const stat = stats[index];
         return {
           ...rule,
           stats: {
@@ -112,17 +157,14 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
           deliverySummary: describeRuleDeliveryIntent(rule, loggingBaseConfig),
         };
       });
-    },
+      },
 
     async testRule(request: RuleTestRequest): Promise<RuleTestResponse> {
-      const matchDef = request.match as Record<string, unknown> | undefined;
-      if (!matchDef || typeof matchDef !== 'object') {
-        throw new AdminServiceError(400, 'Body must include a "match" object');
-      }
+      const matchDef = resolveRuleMatch(request.match, 'Body must include a "match" object');
 
       let compiled: ReturnType<typeof compileMatcher>;
       try {
-        compiled = compileMatcher(matchDef as import('../../config/schema.js').RuleMatch);
+        compiled = compileMatcher(matchDef);
       } catch {
         throw new AdminServiceError(400, 'Invalid match pattern');
       }
@@ -152,7 +194,7 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
         const matchContext = {
           path: evt.path,
           method: evt.method,
-          headers: {} as Record<string, string>,
+          headers: getRuleTestHeaders(eventRecord),
           clientIp: typeof eventRecord.clientIp === 'string'
             ? eventRecord.clientIp
             : typeof eventRecord['client.ip'] === 'string'
@@ -229,102 +271,110 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
     },
 
     async createRule(request: RuleCreateRequest): Promise<RuleConfig> {
-      const updateRuleEngine = ensureRuleUpdatesEnabled();
+      return withMutationLock(async () => {
+        const updateRuleEngine = ensureRuleUpdatesEnabled();
+        const match = resolveRuleMatch(request.match, 'Rule must have a "match" object');
 
-      if (!request.match || typeof request.match !== 'object') {
-        throw new AdminServiceError(400, 'Rule must have a "match" object');
-      }
-      if (request.plugin !== 'logging') {
-        throw new AdminServiceError(400, 'Rules may only target the "logging" plugin');
-      }
+        if (request.plugin !== 'logging') {
+          throw new AdminServiceError(400, 'Rules may only target the "logging" plugin');
+        }
 
-      const rule: RuleConfig = {
-        id: request.id || randomUUID(),
-        plugin: 'logging',
-        match: request.match,
-        config: request.config ?? undefined,
-        delivery: request.delivery ?? undefined,
-        enabled: typeof request.enabled === 'boolean' ? request.enabled : undefined,
-      };
+        const rule: RuleConfig = {
+          id: request.id || randomUUID(),
+          plugin: 'logging',
+          match,
+          config: request.config ?? undefined,
+          delivery: request.delivery ?? undefined,
+          enabled: typeof request.enabled === 'boolean' ? request.enabled : undefined,
+        };
 
-      const nextRules = [...ctx.getRules(), rule];
-      const validation = validateRules(nextRules, getRuleValidationBaseConfig());
-      if (!validation.valid) {
-        throw new AdminServiceError(400, formatValidationMessage(validation.errors));
-      }
+        const nextRules = [...ctx.getRules(), rule];
+        const validation = validateRules(nextRules, getRuleValidationBaseConfig());
+        if (!validation.valid) {
+          throw new AdminServiceError(400, formatValidationMessage(validation.errors));
+        }
 
-      try {
-        await updateRuleEngine(nextRules);
-      } catch (error) {
-        throw new AdminServiceError(500, `Failed to create runtime rule: ${getErrorMessage(error)}`);
-      }
+        try {
+          await updateRuleEngine(nextRules);
+        } catch (error) {
+          throw new AdminServiceError(500, `Failed to create runtime rule: ${getErrorMessage(error)}`);
+        }
 
-      ctx.setRules(nextRules);
-      return rule;
+        ctx.setRules(nextRules);
+        return rule;
+      });
     },
 
     async updateRule(id: string, request: RuleUpdateRequest): Promise<RuleConfig> {
-      const updateRuleEngine = ensureRuleUpdatesEnabled();
-      const currentRules = ctx.getRules();
-      const index = currentRules.findIndex((rule) => rule.id === id);
+      return withMutationLock(async () => {
+        const updateRuleEngine = ensureRuleUpdatesEnabled();
+        const currentRules = ctx.getRules();
+        const index = currentRules.findIndex((rule) => rule.id === id);
 
-      if (index === -1) {
-        throw new AdminServiceError(404, `Rule "${id}" not found`);
-      }
+        if (index === -1) {
+          throw new AdminServiceError(404, `Rule "${id}" not found`);
+        }
 
-      const existing = currentRules[index];
-      const plugin = request.plugin ?? existing.plugin;
-      if (plugin !== 'logging') {
-        throw new AdminServiceError(400, 'Rules may only target the "logging" plugin');
-      }
+        const existing = currentRules[index];
+        const plugin = request.plugin ?? existing.plugin;
+        if (plugin !== 'logging') {
+          throw new AdminServiceError(400, 'Rules may only target the "logging" plugin');
+        }
 
-      const updatedRule: RuleConfig = {
-        id,
-        plugin: 'logging',
-        match: request.match ?? existing.match,
-        config: request.config ?? existing.config,
-        delivery: request.delivery ?? existing.delivery,
-        enabled: typeof request.enabled === 'boolean' ? request.enabled : existing.enabled,
-      };
+        const nextMatch = request.match === undefined
+          ? existing.match
+          : resolveRuleMatch(request.match, 'Rule must have a "match" object');
 
-      const nextRules = [...currentRules];
-      nextRules[index] = updatedRule;
-      const validation = validateRules(nextRules, getRuleValidationBaseConfig());
-      if (!validation.valid) {
-        throw new AdminServiceError(400, formatValidationMessage(validation.errors));
-      }
+        const updatedRule: RuleConfig = {
+          id,
+          plugin: 'logging',
+          match: nextMatch,
+          config: request.config ?? existing.config,
+          delivery: request.delivery ?? existing.delivery,
+          enabled: typeof request.enabled === 'boolean' ? request.enabled : existing.enabled,
+        };
 
-      try {
-        await updateRuleEngine(nextRules);
-      } catch (error) {
-        throw new AdminServiceError(500, `Failed to update rule "${id}": ${getErrorMessage(error)}`);
-      }
+        const nextRules = [...currentRules];
+        nextRules[index] = updatedRule;
+        const validation = validateRules(nextRules, getRuleValidationBaseConfig());
+        if (!validation.valid) {
+          throw new AdminServiceError(400, formatValidationMessage(validation.errors));
+        }
 
-      ctx.setRules(nextRules);
-      return updatedRule;
+        try {
+          await updateRuleEngine(nextRules);
+        } catch (error) {
+          throw new AdminServiceError(500, `Failed to update rule "${id}": ${getErrorMessage(error)}`);
+        }
+
+        ctx.setRules(nextRules);
+        return updatedRule;
+      });
     },
 
     async deleteRule(id: string): Promise<RuleDeleteResponse> {
-      const updateRuleEngine = ensureRuleUpdatesEnabled();
-      const currentRules = ctx.getRules();
-      const index = currentRules.findIndex((rule) => rule.id === id);
+      return withMutationLock(async () => {
+        const updateRuleEngine = ensureRuleUpdatesEnabled();
+        const currentRules = ctx.getRules();
+        const index = currentRules.findIndex((rule) => rule.id === id);
 
-      if (index === -1) {
-        throw new AdminServiceError(404, `Rule "${id}" not found`);
-      }
+        if (index === -1) {
+          throw new AdminServiceError(404, `Rule "${id}" not found`);
+        }
 
-      const nextRules = currentRules.filter((_, ruleIndex) => ruleIndex !== index);
-      try {
-        await updateRuleEngine(nextRules);
-      } catch (error) {
-        throw new AdminServiceError(500, `Failed to delete rule "${id}": ${getErrorMessage(error)}`);
-      }
+        const nextRules = currentRules.filter((_, ruleIndex) => ruleIndex !== index);
+        try {
+          await updateRuleEngine(nextRules);
+        } catch (error) {
+          throw new AdminServiceError(500, `Failed to delete rule "${id}": ${getErrorMessage(error)}`);
+        }
 
-      ctx.setRules(nextRules);
-      return {
-        ok: true,
-        id,
-      };
+        ctx.setRules(nextRules);
+        return {
+          ok: true,
+          id,
+        };
+      });
     },
   };
 }

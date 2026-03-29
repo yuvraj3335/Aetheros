@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R17
+> **Next recommended slice:** R18
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 16 |
+| Done | 17 |
 | In progress | 0 |
-| Pending | 15 |
+| Pending | 14 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -35,7 +35,7 @@
 | R14 | modularize core/policy+body | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R15 | admin/server+auth | P4 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R16 | admin/routes | P4 | done | 2026-03-30 | 2026-03-30 | 2 | 1 | pass |
-| R17 | admin/services core | P4 | pending | - | - | - | - | - |
+| R17 | admin/services core | P4 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R18 | admin/services secondary | P4 | pending | - | - | - | - | - |
 | R19 | admin/openapi+interfaces | P4 | pending | - | - | - | - | - |
 | R20 | cli/commands | P5 | pending | - | - | - | - | - |
@@ -1065,29 +1065,121 @@ _None_
 
 ### R17 -- Admin Services Core
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/admin/services/config.ts`
+- **Function:** `buildPluginConfigView` (line 186)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Stored logging config snapshots were returned without redaction whenever the logging runtime was unavailable, even though the admin API still exposed the bootstrap config.
+- **Failure scenario:** A programmatic admin server started with logging outputs that contained inline bearer tokens or TLS material but without a registered logging runtime would leak those raw secrets through `GET /config`.
+- **Recommended fix:** Sanitize stored logging config snapshots with the logging-specific public view when no runtime plugin instance is available.
+
+- **File:** `src/admin/services/plugins.ts`
+- **Function:** `updatePluginConfig` / `applyConfigHistory` / `rollbackConfig` / `setEnabledState` (lines 163, 186, 218, 253)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Plugin mutation endpoints operated on shared runtime/bootstrap state without serialization, so overlapping admin requests could complete out of order and overwrite each other.
+- **Failure scenario:** A slower `PUT /plugins/logging/config` request could finish after a later update or rollback and reset the bootstrap snapshot back to stale config even though the operator already submitted a newer change.
+- **Recommended fix:** Serialize plugin mutations through a shared per-service promise chain so admin operations apply in request order.
+
+- **File:** `src/admin/services/rules.ts`
+- **Function:** `listRules` (line 144)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Rule stats were keyed only by `rule.id`, which collapses distinct entries when duplicate IDs are present.
+- **Failure scenario:** Two rules sharing the same ID would both render the same `totalMatches` and `lastMatchAt` values in `/rules` and SSE rule-stat payloads, even when only one of them matched traffic.
+- **Recommended fix:** Align stats with rules by array position instead of reducing them into a map keyed by ID.
+
+- **File:** `src/admin/services/rules.ts`
+- **Function:** `testRule` (line 162)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Rule testing ignored captured request headers even though header conditions are part of `RuleMatch`.
+- **Failure scenario:** `POST /rules/test` would falsely report zero matches for a header-only rule even when recent inspector events clearly contained the matching `requestHeaders` data.
+- **Recommended fix:** Populate the matcher context from captured inspector request headers before running `compileMatcher`.
+
+- **File:** `src/admin/services/rules.ts`
+- **Function:** `testRule` / `createRule` / `updateRule` (lines 162, 273, 308)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Array-valued `match` payloads passed the service's object checks and could flow into matcher compilation and rule validation as malformed match definitions.
+- **Failure scenario:** A malformed request body like `{ "match": [] }` could behave like a match-all draft during `/rules/test` or attempt to persist an invalid runtime rule instead of failing fast with a 400.
+- **Recommended fix:** Reject array-valued `match` payloads before compiling or validating rules.
+
+- **File:** `src/admin/services/rules.ts`
+- **Function:** `createRule` / `updateRule` / `deleteRule` (lines 273, 308, 355)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Rule mutations built their next state from unsynchronized `ctx.getRules()` snapshots, which made overlapping requests lose earlier edits.
+- **Failure scenario:** Two near-simultaneous `POST /rules` requests could both read the same empty rules array, and whichever request finished last would leave only one rule persisted.
+- **Recommended fix:** Serialize rule mutations through a shared per-service promise chain so each operation sees the latest committed rules state.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/admin/services/config.ts:165`, `sanitizeStoredPluginConfig`; `src/admin/services/config.ts:186`, `buildPluginConfigView`
+- **Failure scenario:** Admin config snapshots leaked inline logging secrets whenever the bootstrap config existed but the logging runtime plugin was unavailable.
+- **Root cause:** `buildPluginConfigView` fell back to `configured?.config ?? {}` for missing runtime plugins, bypassing the logging plugin's secret-safe public view entirely.
+- **Code change:** Added `sanitizeStoredPluginConfig()` and routed stored logging config snapshots through `sanitizeLoggingConfigView()` when no runtime plugin instance is present.
+- **Why correct:** The logging config sanitizer already redacts bearer auth, API keys, TLS material, and sensitive headers, so the bootstrap-only fallback now matches the secret-safe view the runtime plugin exposes.
+- **Compatibility:** Runtime-backed config views are unchanged; only the previously unsanitized bootstrap-only logging fallback is different.
+
+- **Location:** `src/admin/services/plugins.ts:89`, `withMutationLock`; callers at `src/admin/services/plugins.ts:163`, `src/admin/services/plugins.ts:186`, `src/admin/services/plugins.ts:218`, `src/admin/services/plugins.ts:253`
+- **Failure scenario:** Overlapping plugin config updates, history applies, rollbacks, or enable/disable calls could finish out of order and overwrite newer bootstrap/runtime state with stale data.
+- **Root cause:** Every mutating plugin service method acted on shared plugin runtime state independently, and the underlying registry/runtime path does not serialize those async operations.
+- **Code change:** Added a per-service mutation chain and wrapped all mutating plugin operations with `withMutationLock()`.
+- **Why correct:** The plugin admin surface now applies mutations in arrival order, so each request observes the latest committed plugin state before mutating it.
+- **Compatibility:** Public responses and error shapes are unchanged; the fix only removes previously racy interleavings between concurrent plugin mutation requests.
+
+- **Location:** `src/admin/services/rules.ts:144`, `listRules`
+- **Failure scenario:** Duplicate rule IDs displayed copied stats from the last matching ID instead of their own counters.
+- **Root cause:** `listRules()` reduced `getRuleStats()` into a `Map` keyed by `id`, which discarded earlier entries that shared the same ID.
+- **Code change:** Switched stats lookup from ID-based mapping to positional alignment with the current rules array.
+- **Why correct:** The rule engine already returns stats in rule order, so matching by index preserves distinct counters even when IDs repeat.
+- **Compatibility:** Unique-ID rules keep the same stats; only duplicate-ID displays change, and they now reflect the correct per-rule counters.
+
+- **Location:** `src/admin/services/rules.ts:62`, `getRuleTestHeaders`; `src/admin/services/rules.ts:162`, `testRule`
+- **Failure scenario:** Header-based rule previews always missed matching inspector events because the matcher context never included captured headers.
+- **Root cause:** `testRule()` hard-coded `headers: {}` when replaying captured events through `compileMatcher`.
+- **Code change:** Added `getRuleTestHeaders()` to read `requestHeaders`/`http.request.header` from captured events and pass them into the matcher context.
+- **Why correct:** Rule previews now evaluate the same header conditions operators configured, using the already-redacted request header snapshot captured by the inspector.
+- **Compatibility:** Path, method, status, and client-IP preview behavior is unchanged; header-based rules now start matching correctly.
+
+- **Location:** `src/admin/services/rules.ts:54`, `resolveRuleMatch`; callers at `src/admin/services/rules.ts:162`, `src/admin/services/rules.ts:273`, `src/admin/services/rules.ts:308`
+- **Failure scenario:** Malformed `match: []` payloads could behave like match-all rule previews or proceed toward persistence instead of failing validation.
+- **Root cause:** The service only checked `typeof match === 'object'`, and arrays satisfy that guard even though they are not valid `RuleMatch` objects.
+- **Code change:** Added `resolveRuleMatch()` and now reject missing, non-object, and array-valued match payloads across rule test/create/update operations.
+- **Why correct:** Arrays are not valid `RuleMatch` values, so failing fast restores the intended admin API validation contract and prevents silent match-all behavior.
+- **Compatibility:** Valid rule match objects are unchanged; only malformed array payloads now return the expected 400 error.
+
+- **Location:** `src/admin/services/rules.ts:83`, `withMutationLock`; callers at `src/admin/services/rules.ts:273`, `src/admin/services/rules.ts:308`, `src/admin/services/rules.ts:355`
+- **Failure scenario:** Concurrent rule create/update/delete requests could drop earlier edits because each operation read stale rules before awaiting the async updater.
+- **Root cause:** Rule mutations performed read-validate-update-write cycles without any serialization around shared in-memory rules state.
+- **Code change:** Added a per-service mutation chain and wrapped rule create/update/delete operations with `withMutationLock()`.
+- **Why correct:** Each rule mutation now runs after the prior one commits, so `ctx.getRules()` reflects the latest successful state before the next mutation computes its patch.
+- **Compatibility:** Public route shapes and single-request behavior are unchanged; only previously racy concurrent mutations now behave deterministically.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `src/admin/services/config.ts`
+- **Function:** `updateRuntimeConfig` (line 236)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** Runtime proxy timeout updates still use simple last-write-wins mutation semantics and do not expose stale-write detection or optimistic concurrency.
+- **Failure scenario:** Two operators changing `proxy.timeout` at nearly the same time will get whichever value finishes last, without any indication that one write replaced the other.
+- **Recommended fix:** If runtime config editing expands beyond a single timeout field, add versioning or compare-and-swap semantics so admin clients can detect stale writes explicitly.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 60 files, 733 tests
 
 #### Follow-up Items
-_None yet_
+- Decide whether the runtime config service should grow optimistic-concurrency/versioning semantics before additional mutable global admin config fields are exposed.
 
 ---
 
