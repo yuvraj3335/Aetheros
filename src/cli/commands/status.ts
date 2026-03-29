@@ -1,5 +1,6 @@
 import type { Command } from 'commander';
 import { apiRequest, ensureApiSuccess, getAdminUrl } from '../api-client.js';
+import { getErrorMessage } from '../../utils/errors.js';
 
 export function registerStatusCommand(program: Command): void {
   program
@@ -18,7 +19,7 @@ export function registerStatusCommand(program: Command): void {
         console.log(`Plugins: ${health.plugins}`);
         console.log(`Admin:   ${getAdminUrl()}`);
       } catch (err) {
-        console.error(`Cannot reach admin API: ${(err as Error).message}`);
+        console.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });

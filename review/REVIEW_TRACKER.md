@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R20
+> **Next recommended slice:** R21
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 19 |
+| Done | 20 |
 | In progress | 0 |
-| Pending | 12 |
+| Pending | 11 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -38,7 +38,7 @@
 | R17 | admin/services core | P4 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R18 | admin/services secondary | P4 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R19 | admin/openapi+interfaces | P4 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R20 | cli/commands | P5 | pending | - | - | - | - | - |
+| R20 | cli/commands | P5 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R21 | cli/utils+entry | P5 | pending | - | - | - | - | - |
 | R22 | ui/shell+navigation | P6 | pending | - | - | - | - | - |
 | R23 | ui/dashboard+setup | P6 | pending | - | - | - | - | - |
@@ -1318,29 +1318,70 @@ _None_
 
 ### R20 -- CLI Commands
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/cli/commands/start.ts`
+- **Function:** `runStartCommand` (line 169)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Partial startup failures after the proxy server is already running exited the CLI immediately without stopping the started proxy server or the quick-start first-log watcher.
+- **Failure scenario:** In quick-start mode, if the proxy server starts successfully but `AdminServer.start()` fails (for example because the admin port is already in use), the command exits with status 1 while the proxy keeps listening and the interval-based watcher keeps running in the background.
+- **Recommended fix:** Track the started proxy server, admin server, and watcher handle during startup and clean them up in the top-level `catch` before exiting.
+
+- **File:** `src/cli/commands/config.ts`
+- **Function:** `config set` action (line 31)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Runtime config updates manually assumed every failed admin API response had an `{ error }` payload.
+- **Failure scenario:** If `/config` returns a plain-text or otherwise unstructured failure body, the CLI prints `Error: undefined` instead of the actual problem or a fallback message.
+- **Recommended fix:** Reuse `ensureApiSuccess()` for the `config set` request so string, structured, and fallback error messages are handled consistently.
+
+- **File:** `src/cli/commands/status.ts`
+- **Function:** `registerStatusCommand` (line 5)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The status command labeled every failure as "Cannot reach admin API" and read `.message` via an unsafe cast.
+- **Failure scenario:** A reachable admin API that responds with `401 Unauthorized` or another application error is misreported as a connectivity outage, and non-`Error` thrown values can render as `undefined`.
+- **Recommended fix:** Use the shared CLI error formatter and print a neutral `Error: ...` message instead of a connectivity-specific message.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/cli/commands/start.ts:169`, `runStartCommand`
+- **Failure scenario:** Quick-start could leave the proxy server and watcher alive after admin startup failed, causing a background listener leak on an ostensibly failed CLI launch.
+- **Root cause:** The outer startup `catch` called `process.exit(1)` immediately and never unwound already-started resources.
+- **Code change:** Tracked the started proxy server, optional admin server, and first-log watcher, then called their cleanup paths via `Promise.allSettled()` before exiting. The failure message now also uses `getErrorMessage()` for safe rendering.
+- **Why correct:** The cleanup runs only on startup failure, which closes already-open listeners and clears the watcher interval without affecting the successful startup or shutdown paths.
+- **Compatibility:** Success-path behavior is unchanged; only partial-startup failures now clean up instead of leaking resources.
+
+- **Location:** `src/cli/commands/config.ts:31`, `config set` action
+- **Failure scenario:** Plain-text or malformed admin API failures printed `Error: undefined` during `plugcore config set`.
+- **Root cause:** The command bypassed the existing API error helper and cast every failed response body to `Record<string, string>`.
+- **Code change:** Replaced the manual `statusCode` branch with `ensureApiSuccess(response, \`Failed to update ${path}\`)`.
+- **Why correct:** `ensureApiSuccess()` already handles string bodies, `{ error }` payloads, and fallback messages consistently across the CLI.
+- **Compatibility:** Successful updates are unchanged; failed updates now produce the real error text or a stable fallback message.
+
+- **Location:** `src/cli/commands/status.ts:5`, `registerStatusCommand`
+- **Failure scenario:** Reachable admin API failures, such as `401 Unauthorized`, were reported as connectivity failures and non-`Error` throws could surface as `undefined`.
+- **Root cause:** The catch block hard-coded a connectivity-specific message and accessed `.message` through an unsafe cast.
+- **Code change:** Switched the catch path to `console.error(\`Error: ${getErrorMessage(err)}\`)`.
+- **Why correct:** The shared formatter preserves connection errors, HTTP/application errors, and non-`Error` throws without misclassifying them.
+- **Compatibility:** Normal status output is unchanged; only failure wording is corrected and standardized.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 

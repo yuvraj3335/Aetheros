@@ -3,12 +3,19 @@ import type { Command } from 'commander';
 import { openUrlInBrowser } from '../browser.js';
 import { startQuickStartFirstLogWatcher } from '../quick-start.js';
 import type { PlugCoreConfig } from '../../config/schema.js';
+import { getErrorMessage } from '../../utils/errors.js';
 
 const DEFAULT_CONFIG_PATH = 'config/default.yaml';
 const QUICK_START_DEFAULT_PRESET = 'service';
 const DEFAULT_PROXY_PORT = 3000;
 const DEFAULT_ADMIN_PORT = 9090;
 const DEFAULT_HOST = '0.0.0.0';
+
+interface StopHandle {
+  stop(): void;
+}
+
+const NOOP_FIRST_LOG_WATCHER: StopHandle = { stop: () => undefined };
 
 interface StartCommandOptions {
   config?: string;
@@ -160,6 +167,11 @@ function printStartupBanner(options: {
 }
 
 async function runStartCommand(opts: StartCommandOptions): Promise<void> {
+  let startedServer: { stop(): Promise<void> } | undefined;
+  let serverStarted = false;
+  let cleanupAdminServer: { stop(): Promise<void> } | undefined;
+  let stopFirstLogWatcher: StopHandle = NOOP_FIRST_LOG_WATCHER;
+
   try {
     const quickStartTarget = resolveQuickStartTarget(opts);
     const configPath = quickStartTarget ? undefined : resolveStartupConfigPath(opts.config);
@@ -192,7 +204,9 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
       });
     }
 
+    startedServer = server;
     await server.start();
+    serverStarted = true;
 
     const config = server.getConfig();
     const adminPort = config?.admin?.port ?? DEFAULT_ADMIN_PORT;
@@ -202,7 +216,7 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
     const proxyUrl = `http://${displayHost}:${proxyPort}`;
     const quickStart = !configPath;
     const uiAutoOpen = quickStart && opts.open !== false;
-    const stopFirstLogWatcher = quickStart
+    stopFirstLogWatcher = quickStart
       ? startQuickStartFirstLogWatcher(server.getRegistry(), {
         onFirstLog: (message) => {
           console.log(`  ${message}`);
@@ -212,7 +226,7 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
           console.warn(`  ${message}`);
         },
       })
-      : { stop: () => undefined };
+      : NOOP_FIRST_LOG_WATCHER;
 
     if (adminEnabled) {
       const adminServer = new AdminServer({
@@ -226,6 +240,7 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
         ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],
         proxyConfigUpdater: (proxyConfig) => server.updateProxyOptions(proxyConfig),
       });
+      cleanupAdminServer = adminServer;
 
       await adminServer.start();
 
@@ -282,7 +297,14 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
     process.on('SIGINT', shutdown);
     process.on('SIGTERM', shutdown);
   } catch (err) {
-    console.error('Failed to start:', (err as Error).message);
+    stopFirstLogWatcher.stop();
+
+    await Promise.allSettled([
+      cleanupAdminServer?.stop(),
+      serverStarted ? startedServer?.stop() : undefined,
+    ]);
+
+    console.error(`Failed to start: ${getErrorMessage(err)}`);
     process.exit(1);
   }
 }

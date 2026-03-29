@@ -31,12 +31,8 @@ export function registerConfigCommand(program: Command): void {
     .action(async (path: string, value: string) => {
       try {
         const body = buildRuntimeConfigUpdateRequest(path, value);
-        const { statusCode, data } = await apiRequest('/config', 'PUT', body as Record<string, unknown>);
-        if (statusCode >= 400) {
-          const err = data as Record<string, string>;
-          console.error(`Error: ${err.error}`);
-          process.exit(1);
-        }
+        const response = await apiRequest('/config', 'PUT', body as Record<string, unknown>);
+        ensureApiSuccess(response, `Failed to update ${path}`);
 
         console.log(`Updated ${path} = ${value}`);
       } catch (err) {

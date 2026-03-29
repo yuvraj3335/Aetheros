@@ -11,6 +11,7 @@ const {
   adminStopMock,
   openUrlInBrowserMock,
   startQuickStartFirstLogWatcherMock,
+  firstLogWatcherStopMock,
 } = vi.hoisted(() => ({
   existsSyncMock: vi.fn(),
   fromConfigMock: vi.fn(),
@@ -20,7 +21,8 @@ const {
   adminStartMock: vi.fn(),
   adminStopMock: vi.fn(),
   openUrlInBrowserMock: vi.fn().mockResolvedValue(undefined),
-  startQuickStartFirstLogWatcherMock: vi.fn(() => ({ stop: vi.fn() })),
+  firstLogWatcherStopMock: vi.fn(),
+  startQuickStartFirstLogWatcherMock: vi.fn(() => ({ stop: firstLogWatcherStopMock })),
 }));
 
 vi.mock('node:fs', () => ({
@@ -97,6 +99,7 @@ describe('start CLI command', () => {
     adminStopMock.mockReset();
     openUrlInBrowserMock.mockClear();
     startQuickStartFirstLogWatcherMock.mockClear();
+    firstLogWatcherStopMock.mockClear();
     logSpy.mockClear();
     errorSpy.mockClear();
     warnSpy.mockClear();
@@ -315,5 +318,31 @@ describe('start CLI command', () => {
 
     expect(openUrlInBrowserMock).not.toHaveBeenCalled();
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it('cleans up the proxy server and watcher when admin startup fails after quick-start boot', async () => {
+    existsSyncMock.mockReturnValue(false);
+    adminStartMock.mockRejectedValueOnce(new Error('admin port in use'));
+    const server = createServerInstance({ admin: { enabled: true, port: 9090 } });
+    fromConfigObjectMock.mockReturnValue(server);
+
+    const exitSpy = vi
+      .spyOn(process, 'exit')
+      .mockImplementation(((code?: number) => {
+        throw new Error(`process.exit:${code ?? 0}`);
+      }) as never);
+
+    const program = new Command();
+    registerRootStartAction(program);
+
+    await expect(
+      program.parseAsync(['node', 'plugcore', '--target', 'http://backend:8080']),
+    ).rejects.toThrow('process.exit:1');
+
+    expect(server.stop).toHaveBeenCalledTimes(1);
+    expect(adminStopMock).toHaveBeenCalledTimes(1);
+    expect(firstLogWatcherStopMock).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith('Failed to start: admin port in use');
+    expect(exitSpy).toHaveBeenCalledWith(1);
   });
 });
