@@ -1,7 +1,26 @@
 import fs from 'node:fs';
 import type { Command } from 'commander';
+import { openUrlInBrowser } from '../browser.js';
+import { startQuickStartFirstLogWatcher } from '../quick-start.js';
 
 const DEFAULT_CONFIG_PATH = 'config/default.yaml';
+const QUICK_START_DEFAULT_PRESET = 'service';
+const DEFAULT_PROXY_PORT = 3000;
+const DEFAULT_ADMIN_PORT = 9090;
+const DEFAULT_HOST = '0.0.0.0';
+
+interface StartCommandOptions {
+  config?: string;
+  target?: string;
+  port?: number;
+  host?: string;
+  preset?: string;
+  open?: boolean;
+}
+
+function parseIntegerOption(value: string): number {
+  return Number.parseInt(value, 10);
+}
 
 function resolveStartupConfigPath(configPath?: string): string | undefined {
   if (configPath) {
@@ -11,128 +30,258 @@ function resolveStartupConfigPath(configPath?: string): string | undefined {
   return fs.existsSync(DEFAULT_CONFIG_PATH) ? DEFAULT_CONFIG_PATH : undefined;
 }
 
-export function registerStartCommand(program: Command): void {
-  program
-    .command('start')
-    .description('Start the PlugCore logging proxy')
+function trimOption(value: string | undefined): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function resolveQuickStartTarget(opts: StartCommandOptions): string | undefined {
+  const cliTarget = trimOption(opts.target);
+  if (cliTarget) {
+    return cliTarget;
+  }
+
+  if (opts.config) {
+    return undefined;
+  }
+
+  return trimOption(process.env.PLUGCORE_TARGET)
+    ?? trimOption(process.env.PLUGCORE_PROXY_TARGET);
+}
+
+function resolveQuickStartPreset(opts: StartCommandOptions): string | undefined {
+  return trimOption(opts.preset) ?? trimOption(process.env.PLUGCORE_PRESET);
+}
+
+function resolveDisplayHost(host: string | undefined): string {
+  if (!host || host === '0.0.0.0' || host === '::') {
+    return 'localhost';
+  }
+
+  return host;
+}
+
+function registerStartOptions(command: Command): Command {
+  return command
     .option('--config <path>', 'Path to config file')
     .option('--target <url>', 'Upstream service URL (quick-start mode, no config file needed)')
-    .option('--port <port>', 'Override server port', parseInt)
+    .option('--port <port>', 'Override server port', parseIntegerOption)
     .option('--host <host>', 'Override server host')
     .option('--preset <preset>', 'Logging preset for quick-start mode (dev, service, high-volume, compliance)')
-    .action(async (opts) => {
-      try {
-        const configPath = opts.target ? undefined : resolveStartupConfigPath(opts.config);
-        const { AdminServer } = await import('../../admin/server.js');
-        const { PlugCoreServer } = await import('../../core/server.js');
-        const { createAdminPluginCatalog } = await import('../../plugins/admin-plugin-catalog.js');
+    .option('--no-open', 'Do not open the Operator UI automatically in quick-start mode');
+}
 
-        let server: InstanceType<typeof PlugCoreServer>;
+function printMissingTargetHelp(): never {
+  console.error('');
+  console.error('  No upstream target specified.');
+  console.error('');
+  console.error('  Quick start (no config file):');
+  console.error('    plugcore --target http://localhost:8080');
+  console.error('    npx plugcore --target http://localhost:8080');
+  console.error('');
+  console.error('  With a config file:');
+  console.error('    plugcore --config ./config.yaml');
+  console.error('    plugcore start --config ./config.yaml');
+  console.error('');
+  console.error('  With environment variables:');
+  console.error('    PLUGCORE_TARGET=http://localhost:8080 plugcore');
+  console.error('    PLUGCORE_TARGET=http://localhost:8080 PLUGCORE_PRESET=dev plugcore');
+  console.error('');
+  process.exit(1);
+}
 
-        if (configPath) {
-          server = PlugCoreServer.fromConfig(configPath, {
-            port: opts.port,
-            host: opts.host,
-          });
-        } else {
-          const { createLoggingPlugin } = await import('../../plugins/logging.plugin.js');
-          const { PluginRegistry } = await import('../../plugins/registry.js');
+function printStartupBanner(options: {
+  quickStart: boolean;
+  target?: string;
+  preset?: string;
+  proxyUrl: string;
+  adminUrl?: string;
+  uiUrl?: string;
+  uiAutoOpen: boolean;
+}): void {
+  console.log('');
+  console.log(options.quickStart ? '  PlugCore quick start is running' : '  PlugCore is running');
+  console.log('');
 
-          const target = opts.target ?? process.env.PLUGCORE_TARGET ?? process.env.PLUGCORE_PROXY_TARGET;
-          if (!target) {
-            console.error('');
-            console.error('  No upstream target specified.');
-            console.error('');
-            console.error('  Quick start (no config file):');
-            console.error('    plugcore start --target http://localhost:8080');
-            console.error('');
-            console.error('  With a config file:');
-            console.error('    plugcore start --config ./config.yaml');
-            console.error('');
-            console.error('  With an environment variable:');
-            console.error('    PLUGCORE_TARGET=http://localhost:8080 plugcore start');
-            console.error('');
-            process.exit(1);
-          }
+  if (options.quickStart) {
+    console.log(`  Target:   ${options.target}`);
+    console.log(`  Preset:   ${options.preset ?? QUICK_START_DEFAULT_PRESET}`);
+  }
 
-          const registry = new PluginRegistry();
-          registry.register(createLoggingPlugin());
-          if (opts.preset) {
-            registry.primeConfig('logging', { preset: opts.preset });
-          }
+  console.log(`  Proxy:    ${options.proxyUrl}`);
 
-          server = new PlugCoreServer({
-            port: opts.port ?? 3000,
-            host: opts.host ?? '0.0.0.0',
-            proxy: { target },
-            registry,
-          });
-        }
+  if (options.adminUrl && options.uiUrl) {
+    console.log(`  Admin:    ${options.adminUrl}`);
+    console.log(`  UI:       ${options.uiUrl}`);
+  }
 
-        await server.start();
+  console.log('');
 
-        const config = server.getConfig();
-        const adminPort = config?.admin?.port ?? 9090;
-        const adminEnabled = config?.admin?.enabled ?? true;
+  if (options.quickStart) {
+    if (options.uiAutoOpen && options.uiUrl) {
+      console.log('  Opening the Operator UI in your default browser...');
+    }
+    console.log('  Your first log will appear here as soon as traffic reaches PlugCore.');
+    console.log('');
+    return;
+  }
 
-        if (adminEnabled) {
-          const adminServer = new AdminServer({
-            plugins: createAdminPluginCatalog(server.getRegistry()),
-            config,
-            port: adminPort,
-            host: opts.host ?? '0.0.0.0',
-            ruleEngineUpdater: (rules) => server.updateRules(rules),
-            rulesGetter: () => server.getRules(),
-            ruleStatsGetter: () => server.getRuleEngine()?.getStats() ?? [],
-            ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],
-            proxyConfigUpdater: (proxyConfig) => server.updateProxyOptions(proxyConfig),
-          });
+  console.log('  Open the UI to configure logging, inspect events, and manage delivery.');
+  console.log('');
+}
 
-          await adminServer.start();
+async function runStartCommand(opts: StartCommandOptions): Promise<void> {
+  try {
+    const quickStartTarget = resolveQuickStartTarget(opts);
+    const configPath = quickStartTarget ? undefined : resolveStartupConfigPath(opts.config);
+    const quickStartPreset = quickStartTarget ? resolveQuickStartPreset(opts) : undefined;
+    const { AdminServer } = await import('../../admin/server.js');
+    const { PlugCoreServer } = await import('../../core/server.js');
+    const { createAdminPluginCatalog } = await import('../../plugins/admin-plugin-catalog.js');
 
-          const proxyPort = server.address?.port ?? opts.port ?? 3000;
-          const adminHost = opts.host ?? 'localhost';
-          const adminProtocol = adminServer.protocol ?? 'http';
+    let server: InstanceType<typeof PlugCoreServer>;
 
-          console.log('');
-          console.log('  PlugCore is running');
-          console.log('');
-          console.log(`  Proxy:    http://${adminHost}:${proxyPort}`);
-          console.log(`  Admin:    ${adminProtocol}://${adminHost}:${adminPort}`);
-          console.log(`  UI:       ${adminProtocol}://${adminHost}:${adminPort}/ui`);
-          console.log('');
-          console.log('  Open the UI to configure logging, inspect events, and manage delivery.');
-          console.log('');
+    if (configPath) {
+      server = PlugCoreServer.fromConfig(configPath, {
+        port: opts.port,
+        host: opts.host,
+      });
+    } else {
+      const { createLoggingPlugin } = await import('../../plugins/logging.plugin.js');
+      const { PluginRegistry } = await import('../../plugins/registry.js');
 
-          const shutdown = async () => {
-            console.log('\nShutting down...');
-            await adminServer.stop();
-            await server.stop();
-            process.exit(0);
-          };
-
-          process.on('SIGINT', shutdown);
-          process.on('SIGTERM', shutdown);
-          return;
-        }
-
-        const proxyPort = server.address?.port ?? opts.port ?? 3000;
-        console.log('');
-        console.log('  PlugCore is running');
-        console.log(`  Proxy: http://localhost:${proxyPort}`);
-        console.log('');
-
-        const shutdown = async () => {
-          console.log('\nShutting down...');
-          await server.stop();
-          process.exit(0);
-        };
-
-        process.on('SIGINT', shutdown);
-        process.on('SIGTERM', shutdown);
-      } catch (err) {
-        console.error('Failed to start:', (err as Error).message);
-        process.exit(1);
+      const target = quickStartTarget;
+      if (!target) {
+        printMissingTargetHelp();
       }
+
+      const registry = new PluginRegistry();
+      registry.register(createLoggingPlugin());
+      if (quickStartPreset) {
+        registry.primeConfig('logging', { preset: quickStartPreset });
+      }
+
+      server = new PlugCoreServer({
+        port: opts.port ?? DEFAULT_PROXY_PORT,
+        host: opts.host ?? DEFAULT_HOST,
+        proxy: { target },
+        registry,
+      });
+    }
+
+    await server.start();
+
+    const config = server.getConfig();
+    const adminPort = config?.admin?.port ?? DEFAULT_ADMIN_PORT;
+    const adminEnabled = config?.admin?.enabled ?? true;
+    const proxyPort = server.address?.port ?? opts.port ?? DEFAULT_PROXY_PORT;
+    const displayHost = resolveDisplayHost(opts.host ?? server.address?.host);
+    const proxyUrl = `http://${displayHost}:${proxyPort}`;
+    const quickStart = !configPath;
+    const uiAutoOpen = quickStart && opts.open !== false;
+    const stopFirstLogWatcher = quickStart
+      ? startQuickStartFirstLogWatcher(server.getRegistry(), {
+        onFirstLog: (message) => {
+          console.log(`  ${message}`);
+          console.log('');
+        },
+        onWarning: (message) => {
+          console.warn(`  ${message}`);
+        },
+      })
+      : { stop: () => undefined };
+
+    if (adminEnabled) {
+      const adminServer = new AdminServer({
+        plugins: createAdminPluginCatalog(server.getRegistry()),
+        config,
+        port: adminPort,
+        host: opts.host ?? DEFAULT_HOST,
+        ruleEngineUpdater: (rules) => server.updateRules(rules),
+        rulesGetter: () => server.getRules(),
+        ruleStatsGetter: () => server.getRuleEngine()?.getStats() ?? [],
+        ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],
+        proxyConfigUpdater: (proxyConfig) => server.updateProxyOptions(proxyConfig),
+      });
+
+      await adminServer.start();
+
+      const adminProtocol = adminServer.protocol ?? 'http';
+      const adminUrl = `${adminProtocol}://${displayHost}:${adminPort}`;
+      const uiUrl = `${adminUrl}/ui`;
+
+      printStartupBanner({
+        quickStart,
+        target: quickStartTarget,
+        preset: quickStartPreset,
+        proxyUrl,
+        adminUrl,
+        uiUrl,
+        uiAutoOpen,
+      });
+
+      if (uiAutoOpen) {
+        void openUrlInBrowser(uiUrl).catch((error) => {
+          const message = error instanceof Error ? error.message : String(error);
+          console.warn(`  Unable to open the Operator UI automatically: ${message}`);
+          console.warn(`  Open it manually at ${uiUrl}`);
+        });
+      }
+
+      const shutdown = async () => {
+        stopFirstLogWatcher.stop();
+        console.log('\nShutting down...');
+        await adminServer.stop();
+        await server.stop();
+        process.exit(0);
+      };
+
+      process.on('SIGINT', shutdown);
+      process.on('SIGTERM', shutdown);
+      return;
+    }
+
+    printStartupBanner({
+      quickStart,
+      target: quickStartTarget,
+      preset: quickStartPreset,
+      proxyUrl,
+      uiAutoOpen: false,
+    });
+
+    const shutdown = async () => {
+      stopFirstLogWatcher.stop();
+      console.log('\nShutting down...');
+      await server.stop();
+      process.exit(0);
+    };
+
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+  } catch (err) {
+    console.error('Failed to start:', (err as Error).message);
+    process.exit(1);
+  }
+}
+
+export function registerRootStartAction(program: Command): void {
+  registerStartOptions(program)
+    .action(async (opts) => {
+      await runStartCommand(opts as StartCommandOptions);
+    });
+}
+
+export function registerStartCommand(program: Command): void {
+  registerStartOptions(
+    program
+      .command('start')
+      .description('Start the PlugCore logging proxy'),
+  )
+    .action(async (opts) => {
+      await runStartCommand(opts as StartCommandOptions);
     });
 }

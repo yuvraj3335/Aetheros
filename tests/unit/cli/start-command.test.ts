@@ -12,6 +12,8 @@ const {
   adminStopMock,
   createLoggingPluginMock,
   primeConfigMock,
+  openUrlInBrowserMock,
+  startQuickStartFirstLogWatcherMock,
 } = vi.hoisted(() => ({
   existsSyncMock: vi.fn(),
   fromConfigMock: vi.fn(),
@@ -23,6 +25,8 @@ const {
   adminStopMock: vi.fn(),
   createLoggingPluginMock: vi.fn(() => ({ metadata: { name: 'logging' } })),
   primeConfigMock: vi.fn(),
+  openUrlInBrowserMock: vi.fn().mockResolvedValue(undefined),
+  startQuickStartFirstLogWatcherMock: vi.fn(() => ({ stop: vi.fn() })),
 }));
 
 vi.mock('node:fs', () => ({
@@ -75,7 +79,15 @@ vi.mock('../../../src/plugins/logging.plugin.js', () => ({
   createLoggingPlugin: createLoggingPluginMock,
 }));
 
-import { registerStartCommand } from '../../../src/cli/commands/start.js';
+vi.mock('../../../src/cli/browser.js', () => ({
+  openUrlInBrowser: openUrlInBrowserMock,
+}));
+
+vi.mock('../../../src/cli/quick-start.js', () => ({
+  startQuickStartFirstLogWatcher: startQuickStartFirstLogWatcherMock,
+}));
+
+import { registerRootStartAction, registerStartCommand } from '../../../src/cli/commands/start.js';
 
 function createServerInstance(config?: { admin?: { enabled?: boolean; port?: number } }) {
   return {
@@ -93,6 +105,7 @@ function createServerInstance(config?: { admin?: { enabled?: boolean; port?: num
 describe('start CLI command', () => {
   const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   const processOnSpy = vi.spyOn(process, 'on').mockReturnValue(process);
 
   beforeEach(() => {
@@ -107,11 +120,15 @@ describe('start CLI command', () => {
     adminStopMock.mockReset();
     createLoggingPluginMock.mockClear();
     primeConfigMock.mockReset();
+    openUrlInBrowserMock.mockClear();
+    startQuickStartFirstLogWatcherMock.mockClear();
     logSpy.mockClear();
     errorSpy.mockClear();
+    warnSpy.mockClear();
     processOnSpy.mockClear();
     delete process.env.PLUGCORE_PROXY_TARGET;
     delete process.env.PLUGCORE_TARGET;
+    delete process.env.PLUGCORE_PRESET;
   });
 
   afterEach(() => {
@@ -133,6 +150,7 @@ describe('start CLI command', () => {
     });
     expect(serverConstructorMock).not.toHaveBeenCalled();
     expect(registryRegisterMock).not.toHaveBeenCalled();
+    expect(openUrlInBrowserMock).not.toHaveBeenCalled();
     expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('PlugCore is running'));
   });
 
@@ -159,6 +177,7 @@ describe('start CLI command', () => {
     expect(primeConfigMock).not.toHaveBeenCalled();
     expect(createLoggingPluginMock).toHaveBeenCalledTimes(1);
     expect(createAdminPluginCatalogMock).toHaveBeenCalledTimes(1);
+    expect(startQuickStartFirstLogWatcherMock).toHaveBeenCalledTimes(1);
     expect(adminConstructorMock).toHaveBeenCalledWith(expect.objectContaining({
       plugins: expect.objectContaining({
         viaInterface: true,
@@ -166,7 +185,8 @@ describe('start CLI command', () => {
       rulesGetter: expect.any(Function),
     }));
     expect(adminStartMock).toHaveBeenCalledTimes(1);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('PlugCore is running'));
+    expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9090/ui');
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('PlugCore quick start is running'));
     expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('/ui'));
   });
 
@@ -183,5 +203,63 @@ describe('start CLI command', () => {
     expect(serverConstructorMock).toHaveBeenCalledWith(expect.objectContaining({
       proxy: { target: 'http://backend:8080' },
     }));
+  });
+
+  it('supports root one-liner quick-start mode without the start subcommand', async () => {
+    existsSyncMock.mockReturnValue(false);
+    serverConstructorMock.mockReturnValue(createServerInstance());
+
+    const program = new Command();
+    registerRootStartAction(program);
+
+    await program.parseAsync(['node', 'plugcore', '--target', 'http://backend:8080']);
+
+    expect(serverConstructorMock).toHaveBeenCalledWith(expect.objectContaining({
+      proxy: { target: 'http://backend:8080' },
+    }));
+    expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9090/ui');
+  });
+
+  it('prefers PLUGCORE_TARGET quick-start mode over config/default.yaml when no explicit config path is provided', async () => {
+    existsSyncMock.mockReturnValue(true);
+    process.env.PLUGCORE_TARGET = 'http://backend:8080';
+    serverConstructorMock.mockReturnValue(createServerInstance());
+
+    const program = new Command();
+    registerRootStartAction(program);
+
+    await program.parseAsync(['node', 'plugcore']);
+
+    expect(fromConfigMock).not.toHaveBeenCalled();
+    expect(serverConstructorMock).toHaveBeenCalledWith(expect.objectContaining({
+      proxy: { target: 'http://backend:8080' },
+    }));
+  });
+
+  it('applies PLUGCORE_PRESET to the quick-start logging plugin config', async () => {
+    existsSyncMock.mockReturnValue(false);
+    process.env.PLUGCORE_TARGET = 'http://backend:8080';
+    process.env.PLUGCORE_PRESET = 'compliance';
+    serverConstructorMock.mockReturnValue(createServerInstance());
+
+    const program = new Command();
+    registerRootStartAction(program);
+
+    await program.parseAsync(['node', 'plugcore']);
+
+    expect(primeConfigMock).toHaveBeenCalledWith('logging', { preset: 'compliance' });
+  });
+
+  it('does not auto-open the browser when --no-open is set', async () => {
+    existsSyncMock.mockReturnValue(false);
+    serverConstructorMock.mockReturnValue(createServerInstance());
+
+    const program = new Command();
+    registerRootStartAction(program);
+
+    await program.parseAsync(['node', 'plugcore', '--target', 'http://backend:8080', '--no-open']);
+
+    expect(openUrlInBrowserMock).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 });

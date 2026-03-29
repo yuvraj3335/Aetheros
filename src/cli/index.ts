@@ -3,16 +3,17 @@
 import { Command } from 'commander';
 import { registerConfigCommand } from './commands/config.js';
 import { registerPluginsCommand } from './commands/plugins.js';
-import { registerStartCommand } from './commands/start.js';
+import { registerRootStartAction, registerStartCommand } from './commands/start.js';
 import { registerStatusCommand } from './commands/status.js';
 
 const program = new Command();
 
 program
   .name('plugcore')
-  .description('PlugCore - HTTP logging proxy')
+  .description('PlugCore - drop-in observability sidecar')
   .version('1.0.0');
 
+registerRootStartAction(program);
 registerStartCommand(program);
 registerStatusCommand(program);
 registerPluginsCommand(program);
