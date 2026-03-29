@@ -682,6 +682,65 @@ export function installOperatorUiMocks(fixtures: FixtureResponses = createOperat
     if (requestUrl.pathname === '/config' && method === 'GET') {
       return jsonResponse(fixtures.config);
     }
+    if (requestUrl.pathname === '/config/import' && method === 'POST') {
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as { format?: string; content?: string }
+        : {};
+
+      return jsonResponse({
+        format: body.format ?? 'otel',
+        summary: `Translated ${body.format ?? 'config'} import into a PlugCore logging draft.`,
+        warnings: body.format === 'fluentbit'
+          ? ['Fluent Bit import kept only the supported output fields in the preview.']
+          : [],
+        config: {
+          ...clone(fixtures.plugin.config),
+          service: {
+            name: `imported-${body.format ?? 'config'}`,
+          },
+        },
+      });
+    }
+    if (requestUrl.pathname.startsWith('/config/export/') && method === 'GET') {
+      const format = requestUrl.pathname.split('/').at(-1) ?? 'otel';
+
+      if (format === 'json') {
+        return jsonResponse({
+          format,
+          warnings: [],
+          fileName: 'plugcore-logging-config.json',
+          mediaType: 'application/json;charset=utf-8',
+          content: JSON.stringify(fixtures.plugin.config, null, 2),
+        });
+      }
+
+      if (format === 'yaml') {
+        return jsonResponse({
+          format,
+          warnings: [],
+          fileName: 'plugcore-logging-config.yaml',
+          mediaType: 'text/yaml;charset=utf-8',
+          content: `preset: ${fixtures.plugin.config.preset}\nlevel: ${fixtures.plugin.config.level}\n`,
+        });
+      }
+
+      return jsonResponse({
+        format: 'otel',
+        warnings: ['Generic HTTP outputs were skipped in this export preview.'],
+        fileName: 'plugcore-otel-exporters.yaml',
+        mediaType: 'text/yaml;charset=utf-8',
+        content: [
+          'exporters:',
+          '  datadog/primary-http:',
+          '    api:',
+          '      key: ${env:DD_API_KEY}',
+          'service:',
+          '  pipelines:',
+          '    logs:',
+          '      exporters: [datadog/primary-http]',
+        ].join('\n'),
+      });
+    }
     if (requestUrl.pathname === '/recipes' && method === 'GET') {
       return jsonResponse(fixtures.recipes);
     }

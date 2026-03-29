@@ -9,6 +9,15 @@ export type HealthResponse =
 export type ConfigResponse =
   operations['getConfig']['responses']['200']['content']['application/json'];
 
+export type ConfigImportRequest =
+  operations['importConfig']['requestBody']['content']['application/json'];
+
+export type ConfigImportResponse =
+  operations['importConfig']['responses']['200']['content']['application/json'];
+
+export type ConfigExportResponse =
+  operations['exportConfig']['responses']['200']['content']['application/json'];
+
 export type RecipesResponse =
   operations['listRecipes']['responses']['200']['content']['application/json'];
 

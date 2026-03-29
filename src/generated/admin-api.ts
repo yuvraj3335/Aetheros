@@ -36,6 +36,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/config/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/export/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recipes": {
         parameters: {
             query?: never;
@@ -676,6 +708,27 @@ export interface components {
                     timeout: number;
                 };
             };
+        };
+        /** @enum {string} */
+        ConfigImportFormat: "otel" | "fluentbit" | "yaml" | "json";
+        /** @enum {string} */
+        ConfigExportFormat: "otel" | "yaml" | "json";
+        ConfigImportRequest: {
+            format: components["schemas"]["ConfigImportFormat"];
+            content: string;
+        };
+        ConfigImportResponse: {
+            format: components["schemas"]["ConfigImportFormat"];
+            summary: string;
+            warnings: string[];
+            config: components["schemas"]["FreeformObject"];
+        };
+        ConfigExportResponse: {
+            format: components["schemas"]["ConfigExportFormat"];
+            warnings: string[];
+            fileName: string;
+            mediaType: string;
+            content: string;
         };
         /** @enum {string} */
         RecipeId: "local-dev" | "datadog" | "elastic" | "loki" | "otlp-collector" | "compliance-audit" | "high-volume-production";
@@ -1473,6 +1526,97 @@ export interface operations {
                 };
             };
             /** @description Runtime update failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    importConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Imported config translated into a PlugCore logging-config draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigImportResponse"];
+                };
+            };
+            /** @description Invalid import payload or unsupported config content. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Import failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    exportConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                format: components["schemas"]["ConfigExportFormat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current PlugCore logging config rendered in the requested export format. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigExportResponse"];
+                };
+            };
+            /** @description Unsupported export format or export failure. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Export failure. */
             default: {
                 headers: {
                     [name: string]: unknown;

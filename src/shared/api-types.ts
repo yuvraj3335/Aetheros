@@ -8,6 +8,7 @@ import type {
   RuleMatch,
 } from '../config/schema.js';
 import type { ConfigDiffEntry, ConfigDiffSummary } from '../admin/config-history.js';
+import type { ConfigExportFormat, ConfigImportFormat } from '../config/interop.js';
 import type { PluginConfigRevision } from '../plugins/registry.js';
 import type {
   DeliveryControlAction,
@@ -76,6 +77,9 @@ export type GeneratedContractAssertions = [
   AssertTrue<IsAssignable<Generated['EventBufferStats'], EventBufferStats>>,
   AssertTrue<IsAssignable<Generated['EventAggregationSummary'], EventAggregationSummary>>,
   AssertTrue<IsAssignable<Generated['CapabilitiesResponse'], CapabilityCatalog>>,
+  AssertTrue<IsAssignable<ConfigImportRequest, Generated['ConfigImportRequest']>>,
+  AssertTrue<IsAssignable<ConfigImportResponse, Generated['ConfigImportResponse']>>,
+  AssertTrue<IsAssignable<ConfigExportResponse, Generated['ConfigExportResponse']>>,
 ];
 
 export interface ApiErrorResponse {
@@ -115,6 +119,26 @@ export interface ConfigUpdateResponse {
       timeout: number;
     };
   };
+}
+
+export interface ConfigImportRequest {
+  format: ConfigImportFormat;
+  content: string;
+}
+
+export interface ConfigImportResponse {
+  format: ConfigImportFormat;
+  summary: string;
+  warnings: string[];
+  config: LoggingConfig;
+}
+
+export interface ConfigExportResponse {
+  format: ConfigExportFormat;
+  warnings: string[];
+  fileName: string;
+  mediaType: string;
+  content: string;
 }
 
 export type RecipeId = Generated['RecipeId'];

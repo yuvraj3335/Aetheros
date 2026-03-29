@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useDeleteRuleMutation, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
 import { useApplyLoggingConfigMutation, useCreateRuleMutation, useRollbackLoggingConfigMutation, useTestRuleMutation, useUpdateRuleMutation } from '../hooks/use-operator-data.js';
 import { api } from '../lib/api.js';
-import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
+import { cloneLoggingConfig, downloadLoggingConfig, downloadTextFile, parseJsonText } from '../lib/logging-config.js';
 import { formatRelativeTime, formatTime } from '../lib/format.js';
 import { useConfigHistoryQuery } from '../hooks/use-operator-data.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import { Badge, Button, Card, CodeBlock, DataTable, Field, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import type { ConfigExportResponse, ConfigImportResponse } from '../types/api.js';
+import { Badge, Button, Card, CodeBlock, DataTable, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 interface RuleDraft {
   mode: 'create' | 'update';
@@ -31,6 +32,43 @@ const DEFAULT_RULE_DRAFT: RuleDraft = {
   configJson: '',
   deliveryJson: '',
 };
+
+const IMPORT_FORMAT_OPTIONS: Array<{ value: ConfigImportResponse['format']; label: string; hint: string }> = [
+  { value: 'otel', label: 'OTel Collector', hint: 'Collector YAML with exporters and logs pipelines.' },
+  { value: 'fluentbit', label: 'Fluent Bit', hint: 'Classic [OUTPUT] blocks or YAML output definitions.' },
+  { value: 'yaml', label: 'PlugCore YAML', hint: 'Native PlugCore logging snippets or bootstrap YAML.' },
+  { value: 'json', label: 'PlugCore JSON', hint: 'Native PlugCore logging snippets or bootstrap JSON.' },
+];
+
+const EXPORT_FORMAT_OPTIONS: Array<{ value: ConfigExportResponse['format']; label: string; hint: string }> = [
+  { value: 'otel', label: 'OTel Collector YAML', hint: 'Collector-compatible exporter fragment for the current destinations.' },
+  { value: 'yaml', label: 'PlugCore YAML', hint: 'Current logging config as YAML.' },
+  { value: 'json', label: 'PlugCore JSON', hint: 'Current logging config as JSON.' },
+];
+
+function inferImportFormat(
+  fileName: string,
+  currentFormat: ConfigImportResponse['format'],
+): ConfigImportResponse['format'] {
+  const normalized = fileName.trim().toLowerCase();
+  if (normalized.endsWith('.json')) {
+    return 'json';
+  }
+  if (normalized.endsWith('.conf') || normalized.endsWith('.ini')) {
+    return 'fluentbit';
+  }
+  if (normalized.includes('fluent')) {
+    return 'fluentbit';
+  }
+  if (normalized.includes('otel') || normalized.includes('opentelemetry') || normalized.includes('collector')) {
+    return 'otel';
+  }
+  return currentFormat;
+}
+
+function getRequestErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
 
 function buildRulePayload(draft: RuleDraft) {
   const headers = parseJsonText<Record<string, string>>(draft.headersJson, 'Rule headers JSON');
@@ -74,9 +112,19 @@ export function ConfigurationPage(): JSX.Element {
   const deleteRuleMutation = useDeleteRuleMutation();
   const testRuleMutation = useTestRuleMutation();
   const { pushToast } = useOperatorUiState();
+  const importSourceInputId = useId();
 
   const [configText, setConfigText] = useState('');
   const [changeSummary, setChangeSummary] = useState('');
+  const [importFormat, setImportFormat] = useState<ConfigImportResponse['format']>('otel');
+  const [importSourceName, setImportSourceName] = useState('');
+  const [importSourceText, setImportSourceText] = useState('');
+  const [importPreview, setImportPreview] = useState<ConfigImportResponse | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importDragActive, setImportDragActive] = useState(false);
+  const [exportFormat, setExportFormat] = useState<ConfigExportResponse['format']>('otel');
+  const [exportPreview, setExportPreview] = useState<ConfigExportResponse | null>(null);
+  const [exportBusy, setExportBusy] = useState(false);
   const [selectedRevisionId, setSelectedRevisionId] = useState('');
   const [historyPayload, setHistoryPayload] = useState<Record<string, unknown> | null>(null);
   const [ruleDraft, setRuleDraft] = useState<RuleDraft>(DEFAULT_RULE_DRAFT);
@@ -87,6 +135,43 @@ export function ConfigurationPage(): JSX.Element {
       setConfigText(JSON.stringify(configLoaded, null, 2));
     }
   }, [configLoaded, configText]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadExportPreview() {
+      setExportBusy(true);
+
+      try {
+        const response = await api.exportConfig(exportFormat);
+        if (!cancelled) {
+          setExportPreview(response);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setExportPreview(null);
+          pushToast(getRequestErrorMessage(error, 'Failed to load export preview'), 'error');
+        }
+      } finally {
+        if (!cancelled) {
+          setExportBusy(false);
+        }
+      }
+    }
+
+    void loadExportPreview();
+    return () => {
+      cancelled = true;
+    };
+  }, [configLoaded, exportFormat, pushToast]);
+
+  const loadImportFile = async (file: File) => {
+    const nextText = await file.text();
+    setImportSourceName(file.name);
+    setImportSourceText(nextText);
+    setImportFormat((current) => inferImportFormat(file.name, current));
+    setImportPreview(null);
+  };
 
   const applyConfig = async () => {
     const parsed = parseJsonText<Record<string, unknown>>(configText, 'Logging config JSON');
@@ -106,6 +191,39 @@ export function ConfigurationPage(): JSX.Element {
     } else {
       pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to apply config', 'error');
     }
+  };
+
+  const translateImportConfig = async () => {
+    if (!importSourceText.trim()) {
+      pushToast('Paste a config or drop a file before translating.', 'error');
+      return;
+    }
+
+    setImportBusy(true);
+    try {
+      const response = await api.importConfig({
+        format: importFormat,
+        content: importSourceText,
+      });
+      setImportPreview(response);
+      pushToast('Import preview ready.', 'success');
+    } catch (error) {
+      setImportPreview(null);
+      pushToast(getRequestErrorMessage(error, 'Failed to translate import'), 'error');
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
+  const loadImportedConfigIntoEditor = () => {
+    if (!importPreview) {
+      pushToast('Translate a config first.', 'error');
+      return;
+    }
+
+    setConfigText(JSON.stringify(importPreview.config, null, 2));
+    setChangeSummary((current) => current.trim() || `Imported ${importFormat.toUpperCase()} config from the Configuration page`);
+    pushToast('Imported config loaded into the editor. Review it, then apply when ready.', 'success');
   };
 
   const previewSelectedRevision = async () => {
@@ -181,6 +299,174 @@ export function ConfigurationPage(): JSX.Element {
           <Button onClick={() => configLoaded ? downloadLoggingConfig(cloneLoggingConfig(configLoaded), 'plugcore-config.yaml') : undefined}>
             Export YAML
           </Button>
+        </div>
+      </Card>
+
+      <Card
+        title="Import / Export"
+        subtitle="Translate OTel Collector or Fluent Bit outputs into a PlugCore draft, then export the current config in a reusable format."
+      >
+        <div className="split-columns">
+          <section className="nested-card">
+            <div className="nested-card-header">
+              <div>
+                <h3 className="subsection-heading">Import preview</h3>
+                <p className="table-subtle">Drop a file, paste config text, translate it, and load the draft into the editor when it looks right.</p>
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <Field label="Source format" hint={IMPORT_FORMAT_OPTIONS.find((option) => option.value === importFormat)?.hint}>
+                <SelectInput value={importFormat} onChange={(event) => setImportFormat(event.currentTarget.value as ConfigImportResponse['format'])}>
+                  {IMPORT_FORMAT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+            </div>
+
+            <input
+              id={importSourceInputId}
+              className="sr-only"
+              type="file"
+              accept=".yaml,.yml,.json,.conf,.ini,.txt"
+              aria-label="Import config file"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = '';
+                if (file) {
+                  void loadImportFile(file).catch((error) => {
+                    pushToast(getRequestErrorMessage(error, 'Failed to read file'), 'error');
+                  });
+                }
+              }}
+            />
+
+            <label
+              htmlFor={importSourceInputId}
+              className={importDragActive ? 'import-dropzone import-dropzone-active' : 'import-dropzone'}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setImportDragActive(true);
+              }}
+              onDragEnter={(event) => {
+                event.preventDefault();
+                setImportDragActive(true);
+              }}
+              onDragLeave={(event) => {
+                event.preventDefault();
+                setImportDragActive(false);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                setImportDragActive(false);
+                const file = event.dataTransfer.files?.[0];
+                if (file) {
+                  void loadImportFile(file).catch((error) => {
+                    pushToast(getRequestErrorMessage(error, 'Failed to read file'), 'error');
+                  });
+                }
+              }}
+            >
+              <strong>{importSourceName || 'Drop a config file here or click to choose one'}</strong>
+              <span>Accepted: OTel Collector YAML, Fluent Bit output blocks, and native PlugCore YAML/JSON.</span>
+            </label>
+
+            <div className="split-columns import-preview-grid">
+              <Field label="Source config" hint={importSourceName ? `Loaded from ${importSourceName}` : 'Paste config here if you prefer not to upload a file.'}>
+                <TextArea
+                  rows={16}
+                  value={importSourceText}
+                  onChange={(event) => {
+                    setImportSourceText(event.currentTarget.value);
+                    setImportPreview(null);
+                  }}
+                  placeholder="Paste OTel Collector YAML, Fluent Bit [OUTPUT] blocks, or PlugCore config here."
+                />
+              </Field>
+              <Field
+                label="Translated PlugCore config"
+                hint={importPreview ? importPreview.summary : 'Translate to see the PlugCore draft that will load into the JSON editor.'}
+              >
+                {importPreview ? (
+                  <CodeBlock language="json" value={JSON.stringify(importPreview.config, null, 2)} />
+                ) : (
+                  <Notice tone="info">Translate a source config to preview the PlugCore logging draft here.</Notice>
+                )}
+              </Field>
+            </div>
+
+            {importPreview?.warnings.length ? (
+              <Notice tone="warning">
+                <strong>Translation warnings</strong>
+                <ul className="compact-list">
+                  {importPreview.warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              </Notice>
+            ) : null}
+
+            <div className="button-row">
+              <Button tone="primary" disabled={importBusy} onClick={translateImportConfig}>
+                {importBusy ? 'Translating...' : 'Translate config'}
+              </Button>
+              <Button disabled={!importPreview} onClick={loadImportedConfigIntoEditor}>
+                Load into editor
+              </Button>
+            </div>
+          </section>
+
+          <section className="nested-card">
+            <div className="nested-card-header">
+              <div>
+                <h3 className="subsection-heading">Export preview</h3>
+                <p className="table-subtle">Render the current PlugCore logging config as OTel Collector YAML or as native PlugCore YAML/JSON.</p>
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <Field label="Export format" hint={EXPORT_FORMAT_OPTIONS.find((option) => option.value === exportFormat)?.hint}>
+                <SelectInput value={exportFormat} onChange={(event) => setExportFormat(event.currentTarget.value as ConfigExportResponse['format'])}>
+                  {EXPORT_FORMAT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+            </div>
+
+            <div className="button-row">
+              <Button
+                onClick={() => exportPreview ? downloadTextFile(exportPreview.content, exportPreview.fileName, exportPreview.mediaType) : undefined}
+                disabled={!exportPreview}
+              >
+                Download export
+              </Button>
+            </div>
+
+            {exportBusy ? (
+              <Notice tone="info">Refreshing export preview...</Notice>
+            ) : exportPreview ? (
+              <CodeBlock language={exportFormat === 'json' ? 'json' : 'yaml'} value={exportPreview.content} />
+            ) : (
+              <Notice tone="warning">Export preview is unavailable right now.</Notice>
+            )}
+
+            {exportPreview?.warnings.length ? (
+              <Notice tone="warning">
+                <strong>Export warnings</strong>
+                <ul className="compact-list">
+                  {exportPreview.warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              </Notice>
+            ) : null}
+          </section>
         </div>
       </Card>
 

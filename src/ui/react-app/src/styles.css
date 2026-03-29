@@ -660,9 +660,52 @@ textarea {
   font-weight: 700;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .field-hint {
   color: var(--text-muted);
   font-size: 0.9rem;
+}
+
+.import-dropzone {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 1px dashed rgba(16, 35, 58, 0.22);
+  background: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease, background-color 0.18s ease;
+}
+
+.import-dropzone:hover,
+.import-dropzone-active {
+  border-color: rgba(216, 137, 47, 0.55);
+  background: rgba(255, 244, 217, 0.82);
+  transform: translateY(-1px);
+}
+
+.import-dropzone strong,
+.import-dropzone span {
+  line-height: 1.5;
+}
+
+.import-dropzone span {
+  color: var(--text-muted);
+}
+
+.import-preview-grid {
+  align-items: start;
 }
 
 .text-input,

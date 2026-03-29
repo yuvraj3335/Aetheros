@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { load } from 'js-yaml';
 import { AdminServer } from '../../../src/admin/server.js';
 import type { PlugCoreConfig } from '../../../src/config/schema.js';
 import type { CapturedEvent } from '../../../src/plugins/logging/event-inspector.js';
@@ -433,6 +434,81 @@ describe('Admin API', () => {
     expect(res.statusCode).toBe(200);
     expect(proxyUpdateSpy).toHaveBeenCalledWith({ timeout: 5000 });
     expect(config.proxy.timeout).toBe(5000);
+  });
+
+  it('imports external config drafts through /config/import', async () => {
+    const res = await admin.fastify.inject({
+      method: 'POST',
+      url: '/config/import',
+      payload: {
+        format: 'otel',
+        content: `
+exporters:
+  otlphttp/main:
+    endpoint: https://otel.example.com
+service:
+  pipelines:
+    logs:
+      exporters: [otlphttp/main]
+`,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      format: 'otel',
+      config: {
+        preset: 'service',
+        schemaProfile: 'otel-flat',
+        outputs: {
+          otlp: [
+            expect.objectContaining({
+              id: 'otlphttp-main',
+              url: 'https://otel.example.com/v1/logs',
+            }),
+          ],
+        },
+      },
+    });
+  });
+
+  it('exports the current logging config through /config/export/:format', async () => {
+    await registry.updateConfig('logging', {
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            id: 'datadog-main',
+            profile: 'datadog',
+            url: 'https://http-intake.logs.datadoghq.com/api/v2/logs',
+            datadog: {
+              apiKeyEnv: 'DD_API_KEY',
+            },
+          },
+        ],
+      },
+    });
+
+    const res = await admin.fastify.inject({
+      method: 'GET',
+      url: '/config/export/otel',
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      format: string;
+      content: string;
+    };
+    const parsed = load(body.content) as {
+      exporters: Record<string, { api?: { key?: string } }>;
+    };
+
+    expect(body.format).toBe('otel');
+    expect(parsed.exporters['datadog/datadog-main']).toMatchObject({
+      api: {
+        key: '${env:DD_API_KEY}',
+      },
+    });
   });
 
   it('requires authentication for mutating routes when admin API keys are configured', async () => {

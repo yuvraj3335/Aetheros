@@ -1,19 +1,53 @@
 import type { FastifyInstance } from 'fastify';
 import type {
   ApiErrorResponse,
+  ConfigExportResponse,
   ConfigGetResponse,
+  ConfigImportRequest,
+  ConfigImportResponse,
   ConfigUpdateRequest,
   ConfigUpdateResponse,
 } from '../../shared/api-types.js';
 import { getAdminRouteSchema } from '../openapi.js';
 import type { ConfigService } from '../services/config.js';
-import { resolveRuntimeConfigUpdate } from '../services/config.js';
+import {
+  resolveConfigExportFormat,
+  resolveConfigImportRequest,
+  resolveRuntimeConfigUpdate,
+} from '../services/config.js';
 import { sendServiceError } from './service-errors.js';
 
 export function registerConfigRoutes(app: FastifyInstance, configService: ConfigService): void {
   app.get<{ Reply: ConfigGetResponse }>('/config', {
     schema: getAdminRouteSchema('getConfig'),
   }, async () => configService.getConfig());
+
+  app.post<{
+    Body: ConfigImportRequest;
+    Reply: ConfigImportResponse | ApiErrorResponse;
+  }>('/config/import', {
+    schema: getAdminRouteSchema('importConfig'),
+  }, async (request, reply) => {
+    try {
+      const importRequest = resolveConfigImportRequest(request.body);
+      return reply.send(configService.importConfig(importRequest));
+    } catch (error) {
+      return sendServiceError(reply, error);
+    }
+  });
+
+  app.get<{
+    Params: { format: string };
+    Reply: ConfigExportResponse | ApiErrorResponse;
+  }>('/config/export/:format', {
+    schema: getAdminRouteSchema('exportConfig'),
+  }, async (request, reply) => {
+    try {
+      return reply.send(configService.exportConfig(resolveConfigExportFormat(request.params.format)));
+    } catch (error) {
+      return sendServiceError(reply, error);
+    }
+  });
 
   app.put<{
     Body: ConfigUpdateRequest;

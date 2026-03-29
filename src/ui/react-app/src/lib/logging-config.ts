@@ -73,7 +73,15 @@ export function parseKeyValueRecord(value: string, delimiter = '='): Record<stri
 
 export function downloadLoggingConfig(config: LoggingConfig, filename = 'plugcore-logging-config.yaml'): void {
   const yaml = dump({ plugins: { logging: config } }, { noRefs: true });
-  const blob = new Blob([yaml], { type: 'text/yaml;charset=utf-8' });
+  downloadTextFile(yaml, filename, 'text/yaml;charset=utf-8');
+}
+
+export function downloadTextFile(
+  content: string,
+  filename: string,
+  mediaType = 'text/plain;charset=utf-8',
+): void {
+  const blob = new Blob([content], { type: mediaType });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;

@@ -1,0 +1,235 @@
+import { load } from 'js-yaml';
+import { describe, expect, it } from 'vitest';
+import { exportLoggingConfig, importLoggingConfig } from '../../../src/config/interop.js';
+import type { LoggingConfig } from '../../../src/plugins/logging/types.js';
+
+describe('config interop', () => {
+  it('imports OpenTelemetry Collector exporters into PlugCore outputs and skips invalid exporters with warnings', () => {
+    const imported = importLoggingConfig('otel', `
+exporters:
+  otlphttp/main:
+    endpoint: https://otel.example.com
+    headers:
+      Authorization: Bearer \${env:OTEL_TOKEN}
+    compression: gzip
+  datadog/primary:
+    api:
+      key: \${env:DD_API_KEY}
+      site: datadoghq.eu
+  splunk_hec/broken:
+    endpoint: https://splunk.example.com/services/collector/event
+service:
+  pipelines:
+    logs:
+      exporters: [otlphttp/main, datadog/primary, splunk_hec/broken, debug]
+`);
+
+    expect(imported.summary).toContain('Imported 2 PlugCore destinations');
+    expect(imported.config).toMatchObject({
+      preset: 'service',
+      outputs: {
+        otlp: [
+          {
+            id: 'otlphttp-main',
+            url: 'https://otel.example.com/v1/logs',
+            protocol: 'http/json',
+            compression: 'gzip',
+            auth: {
+              type: 'bearer',
+              tokenEnv: 'OTEL_TOKEN',
+            },
+          },
+        ],
+        http: [
+          {
+            id: 'datadog-primary',
+            profile: 'datadog',
+            url: 'https://http-intake.logs.datadoghq.eu/api/v2/logs',
+            compression: 'gzip',
+            datadog: {
+              apiKeyEnv: 'DD_API_KEY',
+            },
+          },
+        ],
+      },
+    });
+    expect(imported.config.schemaProfile).toBeUndefined();
+    expect(imported.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('Skipped exporter "splunk_hec/broken"'),
+      expect.stringContaining('Skipped exporter "debug"'),
+      expect.stringContaining('did not auto-select a schemaProfile'),
+    ]));
+  });
+
+  it('imports Fluent Bit output blocks with deterministic ids and partial-field warnings', () => {
+    const imported = importLoggingConfig('fluentbit', `
+[OUTPUT]
+  Name datadog
+  Host http-intake.logs.datadoghq.com
+  TLS On
+  Apikey \${env:DD_API_KEY}
+  dd_service checkout
+
+[OUTPUT]
+  Name loki
+  Host loki.example.com
+  Port 3100
+  labels app=checkout,$sub['team']
+`);
+
+    expect(imported.config).toMatchObject({
+      preset: 'service',
+      schemaProfile: 'ecs',
+      outputs: {
+        http: [
+          {
+            id: 'datadog-1',
+            profile: 'datadog',
+            url: 'https://http-intake.logs.datadoghq.com:443/api/v2/logs',
+            datadog: {
+              apiKeyEnv: 'DD_API_KEY',
+              service: 'checkout',
+            },
+          },
+          {
+            id: 'loki-2',
+            profile: 'loki',
+            url: 'http://loki.example.com:3100/loki/api/v1/push',
+            profileConfig: {
+              labels: {
+                app: 'checkout',
+              },
+            },
+          },
+        ],
+      },
+    });
+    expect(imported.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('dynamic label entry'),
+    ]));
+  });
+
+  it('exports PlugCore logging config as an OTel Collector fragment with env references and warnings', () => {
+    const config: LoggingConfig = {
+      preset: 'service',
+      outputs: {
+        otlp: [
+          {
+            id: 'otel-main',
+            url: 'https://otel.example.com/v1/logs',
+            protocol: 'http/json',
+            auth: {
+              type: 'bearer',
+              tokenEnv: 'OTEL_TOKEN',
+            },
+          },
+        ],
+        http: [
+          {
+            id: 'datadog-main',
+            profile: 'datadog',
+            url: 'https://http-intake.logs.datadoghq.eu/api/v2/logs',
+            compression: 'gzip',
+            datadog: {
+              apiKeyEnv: 'DD_API_KEY',
+            },
+          },
+          {
+            id: 'elastic-main',
+            profile: 'elastic',
+            url: 'https://elastic.example.com/_bulk',
+            auth: {
+              type: 'basic',
+              usernameEnv: 'ELASTIC_USER',
+              passwordEnv: 'ELASTIC_PASS',
+            },
+            profileConfig: {
+              index: 'plugcore-logs',
+            },
+          },
+          {
+            id: 'generic-main',
+            profile: 'generic',
+            url: 'https://logs.example.com/ingest',
+          },
+        ],
+        sinks: [
+          {
+            id: 'custom-sink',
+            type: 'custom',
+          },
+        ],
+      },
+    };
+
+    const exported = exportLoggingConfig('otel', config);
+    const parsed = load(exported.content) as {
+      exporters: Record<string, Record<string, unknown>>;
+      service: { pipelines: { logs: { exporters: string[] } } };
+    };
+
+    expect(parsed.exporters).toMatchObject({
+      'otlp_http/otel-main': {
+        logs_endpoint: 'https://otel.example.com/v1/logs',
+        headers: {
+          Authorization: 'Bearer ${env:OTEL_TOKEN}',
+        },
+      },
+      'datadog/datadog-main': {
+        api: {
+          key: '${env:DD_API_KEY}',
+          site: 'datadoghq.eu',
+        },
+      },
+      'elasticsearch/elastic-main': {
+        endpoint: 'https://elastic.example.com',
+        user: '${env:ELASTIC_USER}',
+        password: '${env:ELASTIC_PASS}',
+        logs_index: 'plugcore-logs',
+      },
+    });
+    expect(parsed.service.pipelines.logs.exporters).toEqual([
+      'otlp_http/otel-main',
+      'datadog/datadog-main',
+      'elasticsearch/elastic-main',
+    ]);
+    expect(exported.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('Skipped HTTP output "generic-main"'),
+      expect.stringContaining('sink outputs were omitted'),
+    ]));
+  });
+
+  it('imports PlugCore bootstrap config snippets from YAML and warns about ignored root keys', () => {
+    const imported = importLoggingConfig('yaml', `
+server:
+  port: 3000
+plugins:
+  logging:
+    enabled: true
+    priority: 90
+    config:
+      preset: service
+      outputs:
+        http:
+          - id: elastic-main
+            profile: elastic
+            url: https://elastic.example.com/_bulk
+`);
+
+    expect(imported.config).toMatchObject({
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            id: 'elastic-main',
+            profile: 'elastic',
+          },
+        ],
+      },
+    });
+    expect(imported.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('Imported only plugins.logging.config'),
+      expect.stringContaining('Ignored root keys: server'),
+    ]));
+  });
+});

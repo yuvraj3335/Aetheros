@@ -1,11 +1,17 @@
 import type { ConfigServiceContext } from '../context.js';
 import type {
+  ConfigExportResponse,
   ConfigGetResponse,
+  ConfigImportRequest,
+  ConfigImportResponse,
   ConfigSnapshotResponse,
   ConfigUpdateRequest,
   ConfigUpdateResponse,
   ConfigUnavailableResponse,
 } from '../../shared/api-types.js';
+import type { ConfigExportFormat, ConfigImportFormat } from '../../config/interop.js';
+import { exportLoggingConfig, importLoggingConfig } from '../../config/interop.js';
+import type { LoggingConfig } from '../../plugins/logging/types.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import { sanitizeAdminConfigView } from '../auth.js';
 import { AdminServiceError } from './errors.js';
@@ -15,9 +21,14 @@ export interface RuntimeConfigUpdate {
   timeout: number;
 }
 
+const CONFIG_IMPORT_FORMATS: readonly ConfigImportFormat[] = ['otel', 'fluentbit', 'yaml', 'json'];
+const CONFIG_EXPORT_FORMATS: readonly ConfigExportFormat[] = ['otel', 'yaml', 'json'];
+
 export interface ConfigService {
   getConfig(): ConfigGetResponse;
   updateRuntimeConfig(update: RuntimeConfigUpdate): Promise<ConfigUpdateResponse>;
+  importConfig(request: ConfigImportRequest): ConfigImportResponse;
+  exportConfig(format: ConfigExportFormat): ConfigExportResponse;
 }
 
 export function buildRuntimeConfigUpdateRequest(path: string, value: string): ConfigUpdateRequest {
@@ -82,7 +93,50 @@ export function resolveRuntimeConfigUpdate(body: unknown): RuntimeConfigUpdate {
   };
 }
 
+export function resolveConfigImportRequest(body: unknown): ConfigImportRequest {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new AdminServiceError(400, 'Request body must be a JSON object');
+  }
+
+  const format = typeof (body as { format?: unknown }).format === 'string'
+    ? (body as { format: string }).format.trim().toLowerCase()
+    : '';
+  if (!CONFIG_IMPORT_FORMATS.includes(format as ConfigImportFormat)) {
+    throw new AdminServiceError(400, `format must be one of: ${CONFIG_IMPORT_FORMATS.join(', ')}`);
+  }
+
+  const content = typeof (body as { content?: unknown }).content === 'string'
+    ? (body as { content: string }).content
+    : '';
+  if (!content.trim()) {
+    throw new AdminServiceError(400, 'content must be a non-empty string');
+  }
+
+  return {
+    format: format as ConfigImportFormat,
+    content,
+  };
+}
+
+export function resolveConfigExportFormat(value: string): ConfigExportFormat {
+  const format = value.trim().toLowerCase();
+  if (!CONFIG_EXPORT_FORMATS.includes(format as ConfigExportFormat)) {
+    throw new AdminServiceError(400, `format must be one of: ${CONFIG_EXPORT_FORMATS.join(', ')}`);
+  }
+
+  return format as ConfigExportFormat;
+}
+
 export function createConfigService(ctx: ConfigServiceContext): ConfigService {
+  function getLoggingConfigView(): LoggingConfig {
+    const plugin = ctx.plugins.get('logging');
+    if (!plugin) {
+      throw new AdminServiceError(404, 'Logging plugin not found');
+    }
+
+    return sanitizePluginConfigView(plugin, plugin.getConfig()) as LoggingConfig;
+  }
+
   function buildPluginConfigView(): ConfigSnapshotResponse['plugins'] {
     if (!ctx.config) {
       return {};
@@ -158,6 +212,22 @@ export function createConfigService(ctx: ConfigServiceContext): ConfigService {
           },
         },
       };
+    },
+
+    importConfig(request: ConfigImportRequest): ConfigImportResponse {
+      try {
+        return importLoggingConfig(request.format, request.content);
+      } catch (error) {
+        throw new AdminServiceError(400, `Failed to import config: ${getErrorMessage(error)}`);
+      }
+    },
+
+    exportConfig(format: ConfigExportFormat): ConfigExportResponse {
+      try {
+        return exportLoggingConfig(format, getLoggingConfigView());
+      } catch (error) {
+        throw new AdminServiceError(400, `Failed to export config: ${getErrorMessage(error)}`);
+      }
     },
   };
 }

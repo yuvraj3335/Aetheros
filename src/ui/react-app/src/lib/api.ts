@@ -12,6 +12,9 @@ import type {
   ConfigHistoryDiffResponse,
   ConfigHistoryListResponse,
   ConfigHistoryRevisionResponse,
+  ConfigExportResponse,
+  ConfigImportRequest,
+  ConfigImportResponse,
   ConfigResponse,
   HealthResponse,
   LoggingPluginDetail,
@@ -158,6 +161,19 @@ export const api = {
 
   getConfig(): Promise<ConfigResponse> {
     return requestJson<ConfigResponse>('/config');
+  },
+
+  importConfig(payload: ConfigImportRequest): Promise<ConfigImportResponse> {
+    return requestJson<ConfigImportResponse>('/config/import', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  exportConfig(format: ConfigExportResponse['format']): Promise<ConfigExportResponse> {
+    return requestJson<ConfigExportResponse>(
+      `/config/export/${encodeURIComponent(format)}`,
+    );
   },
 
   getRecipes(): Promise<RecipesResponse> {

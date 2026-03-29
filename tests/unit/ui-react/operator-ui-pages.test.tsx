@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createFirstRunOperatorUiFixtures,
@@ -195,5 +195,36 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Logging config editor')).toBeInTheDocument();
     expect((await screen.findAllByText('rule-checkout')).length).toBeGreaterThan(0);
     expect(await screen.findByText('logging-cfg-3')).toBeInTheDocument();
+  });
+
+  it('previews config imports and exports on the configuration route', async () => {
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+    const importFile = new File(['[OUTPUT]\n  Name datadog\n'], 'fluentbit.conf', { type: 'text/plain' });
+    fireEvent.change(screen.getByLabelText('Import config file'), {
+      target: {
+        files: [importFile],
+      },
+    });
+
+    expect(await screen.findByDisplayValue(/\[OUTPUT\]/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Translate config' }));
+
+    expect(await screen.findByText(/imported-fluentbit/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Load into editor' }));
+    expect((await screen.findAllByDisplayValue(/imported-fluentbit/i)).length).toBeGreaterThan(0);
+
+    expect(await screen.findByText(/datadog\/primary-http/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Generic HTTP outputs were skipped/i)).toBeInTheDocument();
+
+    const exportSection = screen.getByRole('heading', { name: 'Export preview' }).closest('section');
+    expect(exportSection).not.toBeNull();
+    fireEvent.change(within(exportSection as HTMLElement).getByRole('combobox'), {
+      target: {
+        value: 'json',
+      },
+    });
+    expect(await within(exportSection as HTMLElement).findByText(/"preset": "service"/)).toBeInTheDocument();
   });
 });

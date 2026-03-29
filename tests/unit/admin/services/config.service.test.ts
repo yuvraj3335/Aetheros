@@ -1,7 +1,10 @@
+import { load } from 'js-yaml';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildRuntimeConfigUpdateRequest,
   createConfigService,
+  resolveConfigExportFormat,
+  resolveConfigImportRequest,
   resolveRuntimeConfigUpdate,
 } from '../../../../src/admin/services/config.js';
 import { createBaseConfig, createPluginCatalogWithLogging } from './helpers.js';
@@ -60,5 +63,102 @@ describe('config service', () => {
     expect(() => buildRuntimeConfigUpdateRequest('plugins.logging.level', 'debug')).toThrow(
       'Only proxy.timeout can be updated at runtime',
     );
+  });
+
+  it('validates import/export request payloads with friendly errors', () => {
+    expect(resolveConfigImportRequest({
+      format: 'otel',
+      content: 'exporters: {}',
+    })).toEqual({
+      format: 'otel',
+      content: 'exporters: {}',
+    });
+    expect(resolveConfigExportFormat('yaml')).toBe('yaml');
+    expect(() => resolveConfigImportRequest({ format: 'toml', content: 'x' })).toThrow(
+      'format must be one of: otel, fluentbit, yaml, json',
+    );
+    expect(() => resolveConfigImportRequest({ format: 'json', content: '   ' })).toThrow(
+      'content must be a non-empty string',
+    );
+    expect(() => resolveConfigExportFormat('toml')).toThrow(
+      'format must be one of: otel, yaml, json',
+    );
+  });
+
+  it('imports external configs into PlugCore logging drafts through the config service', () => {
+    const { plugins } = createPluginCatalogWithLogging();
+    const service = createConfigService({
+      plugins,
+      config: createBaseConfig(),
+      getRules: () => [],
+      proxyConfigUpdater: vi.fn(),
+    });
+
+    const imported = service.importConfig({
+      format: 'otel',
+      content: `
+exporters:
+  otlphttp/main:
+    endpoint: https://otel.example.com
+service:
+  pipelines:
+    logs:
+      exporters: [otlphttp/main]
+`,
+    });
+
+    expect(imported).toMatchObject({
+      format: 'otel',
+      config: {
+        preset: 'service',
+        schemaProfile: 'otel-flat',
+        outputs: {
+          otlp: [
+            {
+              id: 'otlphttp-main',
+              url: 'https://otel.example.com/v1/logs',
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it('exports the current logging config through the config service', async () => {
+    const { plugins, plugin } = createPluginCatalogWithLogging();
+    await plugin.updateConfig({
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            id: 'datadog-main',
+            profile: 'datadog',
+            url: 'https://http-intake.logs.datadoghq.com/api/v2/logs',
+            datadog: {
+              apiKeyEnv: 'DD_API_KEY',
+            },
+          },
+        ],
+      },
+    });
+
+    const service = createConfigService({
+      plugins,
+      config: createBaseConfig(),
+      getRules: () => [],
+      proxyConfigUpdater: vi.fn(),
+    });
+
+    const exported = service.exportConfig('otel');
+    const parsed = load(exported.content) as {
+      exporters: Record<string, { api?: { key?: string } }>;
+    };
+
+    expect(exported.format).toBe('otel');
+    expect(parsed.exporters['datadog/datadog-main']).toMatchObject({
+      api: {
+        key: '${env:DD_API_KEY}',
+      },
+    });
   });
 });

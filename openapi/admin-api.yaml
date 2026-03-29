@@ -77,6 +77,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+  /config/import:
+    post:
+      operationId: importConfig
+      tags: [Config]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigImportRequest'
+      responses:
+        '200':
+          description: Imported config translated into a PlugCore logging-config draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigImportResponse'
+        '400':
+          description: Invalid import payload or unsupported config content.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Import failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /config/export/{format}:
+    get:
+      operationId: exportConfig
+      tags: [Config]
+      parameters:
+        - name: format
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ConfigExportFormat'
+      responses:
+        '200':
+          description: Current PlugCore logging config rendered in the requested export format.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigExportResponse'
+        '400':
+          description: Unsupported export format or export failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Export failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /recipes:
     get:
       operationId: listRecipes
@@ -1302,6 +1370,53 @@ components:
           required: [proxy]
           additionalProperties: false
       required: [ok, config]
+      additionalProperties: false
+    ConfigImportFormat:
+      type: string
+      enum: [otel, fluentbit, yaml, json]
+    ConfigExportFormat:
+      type: string
+      enum: [otel, yaml, json]
+    ConfigImportRequest:
+      type: object
+      properties:
+        format:
+          $ref: '#/components/schemas/ConfigImportFormat'
+        content:
+          type: string
+      required: [format, content]
+      additionalProperties: false
+    ConfigImportResponse:
+      type: object
+      properties:
+        format:
+          $ref: '#/components/schemas/ConfigImportFormat'
+        summary:
+          type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+      required: [format, summary, warnings, config]
+      additionalProperties: false
+    ConfigExportResponse:
+      type: object
+      properties:
+        format:
+          $ref: '#/components/schemas/ConfigExportFormat'
+        warnings:
+          type: array
+          items:
+            type: string
+        fileName:
+          type: string
+        mediaType:
+          type: string
+        content:
+          type: string
+      required: [format, warnings, fileName, mediaType, content]
       additionalProperties: false
     RecipeId:
       type: string

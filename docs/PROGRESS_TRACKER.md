@@ -4,9 +4,9 @@
 <!-- Changed 2026-03-29: P68 completed with the React operator UI fully replacing the legacy renderer; /ui-legacy now aliases the same SPA. -->
 <!-- Changed 2026-03-29: P69 completed with the shipped enterprise-operability docs covering runbooks, failure modes, privacy/retention, and security hardening. -->
 > **Last Updated:** 2026-03-29
-> **Current Phase:** P46 — OTel-Compatible Config Import And Export
-> **Current Task:** P46-T1 OTel Collector config import and PlugCore config export
-> **Overall Status:** All code-health phases through P57, shipped-code improvements P51-P53, enterprise reliability P40-P43, architecture planning P58, V1 architecture migration P59-P63, and the full V2 enterprise architecture migration P64-P69 are complete. PlugCore now has a canonical OpenAPI 3.1 admin API spec with generated TypeScript contracts, authenticated admin mutations with API keys and optional admin mTLS, a strict admin-facing plugin boundary with `src/admin/interfaces/`, a Vite-built React operator UI served from Fastify at `/ui` with `/ui-legacy` preserved as a compatibility alias to the same SPA, the shipped enterprise-operability documentation set in `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`, a zero-config quick-start path where `plugcore --target <url>` or `npx plugcore --target <url>` boots the service preset, opens the Operator UI, and announces the first captured log in the terminal, a first-run dashboard welcome flow with live-log preview and one-click partner setup paths, and a built-in recipe library with admin apply endpoints plus a React recipes gallery for preview/customize/apply flows. P45 is now complete, and the next priority is `P46-T1`.
+> **Current Phase:** P47 — Interactive Onboarding And Contextual Help
+> **Current Task:** P47-T1 Contextual help system and setup progress tracking
+> **Overall Status:** All code-health phases through P57, shipped-code improvements P51-P53, enterprise reliability P40-P43, architecture planning P58, V1 architecture migration P59-P63, and the full V2 enterprise architecture migration P64-P69 are complete. PlugCore now has a canonical OpenAPI 3.1 admin API spec with generated TypeScript contracts, authenticated admin mutations with API keys and optional admin mTLS, a strict admin-facing plugin boundary with `src/admin/interfaces/`, a Vite-built React operator UI served from Fastify at `/ui` with `/ui-legacy` preserved as a compatibility alias to the same SPA, the shipped enterprise-operability documentation set in `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`, a zero-config quick-start path where `plugcore --target <url>` or `npx plugcore --target <url>` boots the service preset, opens the Operator UI, and announces the first captured log in the terminal, a first-run dashboard welcome flow with live-log preview and one-click partner setup paths, a built-in recipe library with admin apply endpoints plus a React recipes gallery for preview/customize/apply flows, and a config-interop layer that imports OTel Collector and Fluent Bit outputs into PlugCore drafts and exports the current logging config as OTel/PlugCore YAML or JSON through the admin API and Configuration page. P46 is now complete, and the next priority is `P47-T1`.
 
 ---
 
@@ -72,12 +72,12 @@
 | | **--- DX-First Extension (after P69) ---** | | | |
 | P44 | Zero-to-first-log onboarding | done | 2 | 2 |
 | P45 | Config recipes and scenario library | done | 1 | 1 |
-| P46 | OTel-compatible config import/export | pending | 1 | 0 |
+| P46 | OTel-compatible config import/export | done | 1 | 1 |
 | P47 | Interactive onboarding and contextual help | pending | 1 | 0 |
 | P48 | One-command deployment packaging | pending | 1 | 0 |
 | P49 | Smart config validation and fix suggestions | pending | 1 | 0 |
 | P50 | Developer playground and documentation hub | pending | 1 | 0 |
-| **Total** | | | **122** | **116** |
+| **Total** | | | **122** | **117** |
 
 ---
 
@@ -344,7 +344,7 @@
 
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
-| P46-T1 | OTel Collector config import and PlugCore config export | pending | P45-T1 |  |  |  |  | Pending | Import OTel Collector exporters and FluentBit outputs into PlugCore config, export as OTel-compatible YAML, `POST /config/import`, `GET /config/export/:format`, UI drag-and-drop with side-by-side preview. Addresses the proprietary YAML DSL adoption concern. |
+| P46-T1 | OTel Collector config import and PlugCore config export | done | P45-T1 | Codex GPT-5 | 2026-03-29 | 2026-03-29 | `openapi/admin-api.yaml`, `src/{config/interop,admin/{routes/config,services/config},shared/api-types,generated/admin-api}.ts`, `src/ui/react-app/src/{routes/configuration-page,lib/{api,logging-config},types/api,styles}.ts{x}`, `tests/unit/{config/interop,admin/{admin-api,openapi,services/config.service},ui-react/{operator-ui-pages,test-helpers}}.test.ts{x}`, `docs/PROGRESS_TRACKER.md` | `npx vitest run tests/unit/config/interop.test.ts tests/unit/admin/services/config.service.test.ts tests/unit/admin/admin-api.test.ts tests/unit/admin/openapi.test.ts tests/unit/ui-react/operator-ui-pages.test.tsx`, `npm run lint`, `npm run build`, `npm test` | Added a shared config-interop translator for OTel Collector, Fluent Bit, and native PlugCore YAML/JSON imports plus OTel/native exports; exposed authenticated `POST /config/import` and `GET /config/export/:format`; shipped a new Configuration-page Import / Export workflow with drag-and-drop upload, warnings, side-by-side preview, and load-into-editor handoff; regenerated OpenAPI-backed types; and validated with focused regressions plus full lint/build/test (675 passing tests). |
 
 ### Phase 47: Interactive Onboarding And Contextual Help
 
@@ -464,6 +464,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-03-29 | P46-T1 | Completed config import/export compatibility: added a shared translator that imports OTel Collector exporters, Fluent Bit outputs, and native PlugCore YAML/JSON into validated PlugCore logging drafts, exports the current logging config as OTel Collector YAML or native PlugCore YAML/JSON, exposed authenticated `POST /config/import` and `GET /config/export/:format`, added a drag-and-drop Import / Export workflow to the React Configuration page, regenerated OpenAPI-backed client types, and validated with focused regressions plus full lint/build/test (675 passing tests). | Codex GPT-5 |
 | 2026-03-29 | P45-T1 | Completed the config recipe library: PlugCore now ships 7 validated built-in scenarios (Local Dev, Datadog, Elastic, Loki, OTLP Collector, Compliance Audit, High-Volume Production), exposes `GET /recipes` plus authenticated `POST /recipes/apply`, renders a dedicated React Recipes gallery with preview/customize/apply flows, regenerated the OpenAPI-backed client types, and validated with focused admin/service/OpenAPI/UI regressions plus full lint/build/test (665 passing tests). | Codex GPT-5 |
 | 2026-03-29 | P44-T2 | Completed the first-run welcome experience: the React dashboard now detects local-default quick-start mode, guides the operator through upstream confirmation and a live "your first log" preview, links into prefilled Datadog/Elastic/Loki/OTLP/local setup flows, persists dismissal state in `localStorage`, and validated with focused UI/admin regressions plus full lint/build/test (655 passing tests). | Codex GPT-5 |
 | 2026-03-29 | P44-T1 | Completed the zero-config quick-start path: refactored the CLI so the root command and `start` subcommand share one startup flow, added `plugcore --target <url>` and `npx plugcore --target <url>` support, honored `PLUGCORE_TARGET` and `PLUGCORE_PRESET` before falling back to `config/default.yaml`, auto-opened `/ui` by default with `--no-open` opt-out, added a first-log watcher that announces the first captured inspector event in the terminal, and validated with focused CLI/server/logging regressions plus full lint/build/test (651 passing tests). | Codex GPT-5 |
@@ -573,7 +574,7 @@
 
 ## Next Recommended Task
 
-P46-T1 — OTel Collector config import and PlugCore config export.
+P47-T1 — Contextual help system and setup progress tracking.
 
 ---
 
@@ -585,11 +586,11 @@ P46-T1 — OTel Collector config import and PlugCore config export.
 > 2. Read `docs/MASTER_PLAN.md` — vision, goals, phases, and backend+UI architecture migration plan
 > 3. Read `docs/UI_BACKEND_ARCHITECTURE.md` — if your task touches admin API or operator UI
 > 4. Read this tracker
-> 5. Continue `P46-T1` unless the user redirects. **All code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, enterprise architecture work through `P69-T1`, zero-to-first-log onboarding `P44`, and the full recipe-library phase `P45` are complete.**
+> 5. Continue `P47-T1` unless the user redirects. **All code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, enterprise architecture work through `P69-T1`, zero-to-first-log onboarding `P44`, the recipe-library phase `P45`, and config import/export compatibility `P46` are complete.**
 >
 > **Product identity:** PlugCore is a **drop-in observability sidecar** that competes on Developer Experience and time-to-first-log, not raw proxy throughput. The UI is the primary configuration surface; YAML is the advanced escape hatch.
 >
-> **Current state (116 tasks done, 6 pending):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a Vite-built React operator UI served at `/ui`, a `/ui-legacy` compatibility alias to the same SPA, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`, an enterprise-operability doc set covering runbooks, failure modes, privacy/retention, and security hardening, a zero-config quick-start path with a first-run dashboard welcome and prefilled partner setup links, and a built-in recipes gallery that can preview, customize, and apply 7 validated scenario configs. The next roadmap slice is `P46-T1`, which adds OTel/FluentBit config import and PlugCore config export.
+> **Current state (117 tasks done, 5 pending):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a Vite-built React operator UI served at `/ui`, a `/ui-legacy` compatibility alias to the same SPA, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`, an enterprise-operability doc set covering runbooks, failure modes, privacy/retention, and security hardening, a zero-config quick-start path with a first-run dashboard welcome and prefilled partner setup links, a built-in recipes gallery that can preview, customize, and apply 7 validated scenario configs, and a config interoperability workflow that imports OTel Collector/Fluent Bit/native configs and exports the active logging config as OTel or PlugCore YAML/JSON. The next roadmap slice is `P47-T1`, which adds contextual help, setup progress tracking, and "what's next" guidance.
 >
 > **PRIORITY ORDER (strictly enforced):**
 >
