@@ -48,22 +48,41 @@ describe('Graceful shutdown', () => {
   });
 
   it('should complete in-flight requests during shutdown', async () => {
+    let resolveRequestStarted: (() => void) | null = null;
+    const requestStarted = new Promise<void>((resolve) => {
+      resolveRequestStarted = resolve;
+    });
+    const slowBackend = http.createServer((_req, res) => {
+      resolveRequestStarted?.();
+      setTimeout(() => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+      }, 200);
+    });
+
+    await new Promise<void>((resolve) => {
+      slowBackend.listen(0, '127.0.0.1', () => resolve());
+    });
+
+    const slowBackendAddress = slowBackend.address();
+    if (!slowBackendAddress || typeof slowBackendAddress === 'string') {
+      throw new Error('Failed to start slow backend');
+    }
+
     const registry = new PluginRegistry();
     const server = new PlugCoreServer({
       port: 0,
       host: '127.0.0.1',
-      proxy: { target: backend.url },
+      proxy: { target: `http://127.0.0.1:${slowBackendAddress.port}` },
       logger,
       registry,
     });
     await server.start();
     const url = `http://127.0.0.1:${server.address!.port}`;
 
-    // Start a slow request (200ms delay)
-    const slowRequest = httpRequest(`${url}/echo?delay=200`);
+    const slowRequest = httpRequest(`${url}/slow`);
 
-    // Give the request time to reach the server
-    await new Promise((r) => setTimeout(r, 50));
+    await requestStarted;
 
     // Start shutdown while request is in-flight
     const stopPromise = server.stop();
@@ -73,6 +92,9 @@ describe('Graceful shutdown', () => {
     expect(res.statusCode).toBe(200);
 
     await stopPromise;
+    await new Promise<void>((resolve, reject) => {
+      slowBackend.close((error) => (error ? reject(error) : resolve()));
+    });
   });
 
   it('should reject new requests during shutdown', async () => {
@@ -127,11 +149,32 @@ describe('Graceful shutdown', () => {
   });
 
   it('should force-destroy connections after timeout', async () => {
+    let resolveRequestStarted: (() => void) | null = null;
+    const requestStarted = new Promise<void>((resolve) => {
+      resolveRequestStarted = resolve;
+    });
+    const slowBackend = http.createServer((_req, res) => {
+      resolveRequestStarted?.();
+      setTimeout(() => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+      }, 5000);
+    });
+
+    await new Promise<void>((resolve) => {
+      slowBackend.listen(0, '127.0.0.1', () => resolve());
+    });
+
+    const slowBackendAddress = slowBackend.address();
+    if (!slowBackendAddress || typeof slowBackendAddress === 'string') {
+      throw new Error('Failed to start slow backend');
+    }
+
     const registry = new PluginRegistry();
     const server = new PlugCoreServer({
       port: 0,
       host: '127.0.0.1',
-      proxy: { target: backend.url },
+      proxy: { target: `http://127.0.0.1:${slowBackendAddress.port}` },
       logger,
       registry,
     });
@@ -144,7 +187,7 @@ describe('Graceful shutdown', () => {
       body: 'connection destroyed',
     }));
 
-    await new Promise((r) => setTimeout(r, 50));
+    await requestStarted;
 
     // Shutdown with a very short timeout (100ms)
     await server.stop(100);
@@ -153,5 +196,9 @@ describe('Graceful shutdown', () => {
     const res = await slowRequest;
     // Either completed with an error or got destroyed
     expect([0, 200]).toContain(res.statusCode);
+
+    await new Promise<void>((resolve, reject) => {
+      slowBackend.close((error) => (error ? reject(error) : resolve()));
+    });
   });
 });

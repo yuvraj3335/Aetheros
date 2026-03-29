@@ -32,6 +32,9 @@ export interface Plugin {
   /** Optional runtime state exposed via the admin API */
   getRuntimeState?(): Record<string, unknown>;
 
+  /** Optional public/sanitized config view exposed via the admin API */
+  getPublicConfig?(config: PluginConfig): Record<string, unknown>;
+
   /** Optional runtime control hook exposed via the admin API */
   controlRuntime?(action: string, payload?: Record<string, unknown>): Promise<Record<string, unknown>>;
 }

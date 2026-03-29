@@ -70,4 +70,134 @@ describe('PluginRegistry', () => {
     expect(errors).toEqual([]);
     expect(plugin.onDestroy).toHaveBeenCalledTimes(1);
   });
+
+  it('destroys initialized plugins before unregistering them', async () => {
+    const plugin = createMockPlugin('logging', 90);
+    const registry = new PluginRegistry();
+    registry.register(plugin);
+
+    await registry.initializeAll();
+    await registry.unregister('logging');
+
+    expect(plugin.onDestroy).toHaveBeenCalledTimes(1);
+    expect(registry.get('logging')).toBeUndefined();
+  });
+
+  it('destroys enabled plugins before reinitializing them on config updates', async () => {
+    const calls: string[] = [];
+    const plugin: Plugin = {
+      metadata: { name: 'custom-plugin', version: '1.0.0', priority: 50 },
+      onInit: vi.fn().mockImplementation(async () => {
+        calls.push('init');
+      }),
+      onDestroy: vi.fn().mockImplementation(async () => {
+        calls.push('destroy');
+      }),
+    };
+    const registry = new PluginRegistry();
+    registry.register(plugin);
+
+    await registry.updateConfig('custom-plugin', { mode: 'first' });
+    await registry.updateConfig('custom-plugin', { mode: 'second' });
+
+    expect(calls).toEqual(['init', 'destroy', 'init']);
+  });
+
+  it('restores the previous runtime when a config update fails to reinitialize', async () => {
+    let currentMode = 'initial';
+    const initModes: string[] = [];
+    const plugin: Plugin = {
+      metadata: { name: 'custom-plugin', version: '1.0.0', priority: 50 },
+      onInit: vi.fn().mockImplementation(async (config) => {
+        const mode = typeof config.mode === 'string' ? config.mode : 'unknown';
+        initModes.push(mode);
+        if (mode === 'broken') {
+          throw new Error('broken init');
+        }
+        currentMode = mode;
+      }),
+      onDestroy: vi.fn().mockResolvedValue(undefined),
+    };
+    const registry = new PluginRegistry();
+    registry.register(plugin);
+
+    await registry.updateConfig('custom-plugin', { mode: 'stable' });
+    await expect(registry.updateConfig('custom-plugin', { mode: 'broken' })).rejects.toThrow('broken init');
+
+    expect(currentMode).toBe('stable');
+    expect(registry.getConfig('custom-plugin')).toEqual({ mode: 'stable' });
+    expect(initModes).toEqual(['stable', 'broken', 'stable']);
+  });
+
+  it('records config revision history with metadata and current revision lookup', async () => {
+    const registry = new PluginRegistry();
+    registry.register(createMockPlugin('custom-plugin', 50));
+
+    const initial = registry.primeConfig('custom-plugin', { mode: 'bootstrap' }, {
+      source: 'bootstrap',
+      changeSummary: 'Initial bootstrap config',
+    });
+    const updated = await registry.updateConfig('custom-plugin', { mode: 'steady' }, {
+      source: 'operator-ui',
+      actor: 'operator-ui',
+      changeSummary: 'Enabled steady mode',
+    });
+
+    const history = registry.getConfigHistory('custom-plugin');
+    expect(history).toHaveLength(2);
+    expect(history[0]).toMatchObject({
+      id: initial.id,
+      source: 'bootstrap',
+      changeSummary: 'Initial bootstrap config',
+      baseRevisionId: null,
+      rollbackTargetId: null,
+      config: { mode: 'bootstrap' },
+    });
+    expect(history[1]).toMatchObject({
+      id: updated.id,
+      source: 'operator-ui',
+      actor: 'operator-ui',
+      changeSummary: 'Enabled steady mode',
+      baseRevisionId: initial.id,
+      rollbackTargetId: null,
+      config: { mode: 'steady' },
+    });
+    expect(registry.getConfigRevision('custom-plugin', updated.id)).toMatchObject({
+      id: updated.id,
+      config: { mode: 'steady' },
+    });
+    expect(registry.getCurrentConfigRevision('custom-plugin')).toMatchObject({
+      id: updated.id,
+      sequence: 2,
+    });
+  });
+
+  it('does not record a new config revision when reinitialization fails', async () => {
+    const plugin: Plugin = {
+      metadata: { name: 'custom-plugin', version: '1.0.0', priority: 50 },
+      onInit: vi.fn().mockImplementation(async (config) => {
+        if (config.mode === 'broken') {
+          throw new Error('broken init');
+        }
+      }),
+      onDestroy: vi.fn().mockResolvedValue(undefined),
+    };
+    const registry = new PluginRegistry();
+    registry.register(plugin);
+
+    await registry.updateConfig('custom-plugin', { mode: 'stable' }, { source: 'admin-api' });
+    await expect(
+      registry.updateConfig('custom-plugin', { mode: 'broken' }, { source: 'admin-api' }),
+    ).rejects.toThrow('broken init');
+
+    const history = registry.getConfigHistory('custom-plugin');
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({
+      source: 'admin-api',
+      config: { mode: 'stable' },
+    });
+    expect(registry.getCurrentConfigRevision('custom-plugin')).toMatchObject({
+      config: { mode: 'stable' },
+    });
+  });
 });

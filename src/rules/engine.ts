@@ -8,9 +8,24 @@ import { compileMatcher, type CompiledMatcher, type MatchContext } from './match
 interface CompiledRule {
   id: string;
   plugin: string;
+  raw: RuleConfig;
   matcher: CompiledMatcher;
   config?: Record<string, unknown>;
   enabled: boolean;
+  totalMatches: number;
+  lastMatchAt: number | null;
+}
+
+export interface RuleMatchStats {
+  id: string;
+  plugin: string;
+  enabled: boolean;
+  totalMatches: number;
+  lastMatchAt: number | null;
+}
+
+function buildRuleStatsKey(id: string, occurrence: number): string {
+  return occurrence === 0 ? id : `${id}\u0000${occurrence}`;
 }
 
 /**
@@ -19,6 +34,7 @@ interface CompiledRule {
 export interface PluginEvalResult {
   plugin: Plugin;
   config: PluginConfig | null;
+  rule?: RuleConfig;
 }
 
 /**
@@ -39,16 +55,26 @@ export class RuleEngine {
   private compiledRules: CompiledRule[];
   private rulesByPlugin: Map<string, CompiledRule[]>;
 
-  constructor(rules: RuleConfig[]) {
-    this.compiledRules = rules.map((rule, index) => ({
-      id: rule.id ?? `rule-${index}`,
-      plugin: rule.plugin,
-      matcher: compileMatcher(rule.match),
-      config: rule.config,
-      enabled: rule.enabled !== false,
-    }));
+  constructor(rules: RuleConfig[], previousStats?: Map<string, { totalMatches: number; lastMatchAt: number | null }>) {
+    const seenIds = new Map<string, number>();
+    this.compiledRules = rules.map((rule, index) => {
+      const id = rule.id ?? `rule-${index}`;
+      const occurrence = seenIds.get(id) ?? 0;
+      seenIds.set(id, occurrence + 1);
+      const prev = previousStats?.get(buildRuleStatsKey(id, occurrence))
+        ?? (occurrence === 0 ? previousStats?.get(id) : undefined);
+      return {
+        id,
+        plugin: rule.plugin,
+        raw: rule,
+        matcher: compileMatcher(rule.match),
+        config: rule.config,
+        enabled: rule.enabled !== false,
+        totalMatches: prev?.totalMatches ?? 0,
+        lastMatchAt: prev?.lastMatchAt ?? null,
+      };
+    });
 
-    // Group rules by plugin name for fast lookup
     this.rulesByPlugin = new Map();
     for (const rule of this.compiledRules) {
       const existing = this.rulesByPlugin.get(rule.plugin) ?? [];
@@ -59,31 +85,30 @@ export class RuleEngine {
 
   /**
    * Evaluate rules for a given request context and plugin list.
-   * Returns the effective plugin list with config overrides applied.
-   *
-   * Plugins with no rules apply globally.
-   * Plugins with rules are included only if a rule matches.
-   * The first matching rule's config is used.
-   */
+ * Returns the effective plugin list with config overrides applied.
+ *
+ * Plugins with no rules apply globally.
+ * Plugins with rules use the first matching rule's config.
+ * If no rule matches, the plugin still runs with its default config.
+ */
   evaluate(ctx: MatchContext, plugins: Plugin[]): PluginEvalResult[] {
     const results: PluginEvalResult[] = [];
 
     for (const plugin of plugins) {
       const pluginRules = this.rulesByPlugin.get(plugin.metadata.name);
 
-      // No rules for this plugin → applies globally with no config override
       if (!pluginRules || pluginRules.length === 0) {
         results.push({ plugin, config: null });
         continue;
       }
 
-      // Evaluate rules in order — first match wins
       let matched = false;
       for (const rule of pluginRules) {
         if (rule.matcher.match(ctx)) {
           matched = true;
+          rule.totalMatches++;
+          rule.lastMatchAt = Date.now();
 
-          // If the matching rule disables the plugin, skip it
           if (!rule.enabled) {
             break;
           }
@@ -91,12 +116,12 @@ export class RuleEngine {
           results.push({
             plugin,
             config: rule.config ?? null,
+            rule: rule.raw,
           });
           break;
         }
       }
 
-      // If rules exist but none matched → use default config (plugin still applies)
       if (!matched) {
         results.push({ plugin, config: null });
       }
@@ -106,8 +131,49 @@ export class RuleEngine {
   }
 
   /**
-   * Get all compiled rules (for debugging/admin).
+   * Test a match context against all rules without incrementing counters.
+   * Returns IDs of all rules that would match.
    */
+  testMatch(ctx: MatchContext): string[] {
+    const matchedIds: string[] = [];
+    for (const rule of this.compiledRules) {
+      if (rule.matcher.match(ctx)) {
+        matchedIds.push(rule.id);
+      }
+    }
+    return matchedIds;
+  }
+
+  /**
+   * Get per-rule match statistics.
+   */
+  getStats(): RuleMatchStats[] {
+    return this.compiledRules.map((r) => ({
+      id: r.id,
+      plugin: r.plugin,
+      enabled: r.enabled,
+      totalMatches: r.totalMatches,
+      lastMatchAt: r.lastMatchAt,
+    }));
+  }
+
+  /**
+   * Export current stats as a map so they can survive rule engine reconstruction.
+   */
+  exportStats(): Map<string, { totalMatches: number; lastMatchAt: number | null }> {
+    const stats = new Map<string, { totalMatches: number; lastMatchAt: number | null }>();
+    const seenIds = new Map<string, number>();
+    for (const rule of this.compiledRules) {
+      const occurrence = seenIds.get(rule.id) ?? 0;
+      stats.set(buildRuleStatsKey(rule.id, occurrence), {
+        totalMatches: rule.totalMatches,
+        lastMatchAt: rule.lastMatchAt,
+      });
+      seenIds.set(rule.id, occurrence + 1);
+    }
+    return stats;
+  }
+
   getRules(): ReadonlyArray<{ id: string; plugin: string; enabled: boolean }> {
     return this.compiledRules.map((r) => ({
       id: r.id,
@@ -116,9 +182,6 @@ export class RuleEngine {
     }));
   }
 
-  /**
-   * Get the number of rules loaded.
-   */
   get ruleCount(): number {
     return this.compiledRules.length;
   }

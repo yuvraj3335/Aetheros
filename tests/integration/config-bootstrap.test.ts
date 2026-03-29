@@ -119,6 +119,7 @@ proxy:
         host: '0.0.0.0',
         trustProxy: false,
         bufferRequestBody: false,
+        maxRequestBodyBytes: 1048576,
       },
       admin: {
         port: 9090,

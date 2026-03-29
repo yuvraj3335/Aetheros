@@ -15,7 +15,7 @@ import {
 } from './schema.js';
 
 const ALLOWED_ENV_OVERRIDES = {
-  server: new Set(['port', 'host', 'trustProxy', 'bufferRequestBody']),
+  server: new Set(['port', 'host', 'trustProxy', 'bufferRequestBody', 'maxRequestBodyBytes']),
   proxy: new Set(['target', 'timeout', 'changeOrigin', 'xfwd']),
   admin: new Set(['port', 'enabled']),
 } as const;
@@ -129,6 +129,18 @@ export function loadConfig(filePath?: string): PlugCoreConfig {
 function normalizePlugins(rawPlugins: unknown): PluginsConfig {
   if (!isPlainObject(rawPlugins)) {
     return {};
+  }
+
+  const unsupportedPluginKeys = Object.keys(rawPlugins)
+    .filter((pluginName) => pluginName !== 'logging')
+    .sort();
+  if (unsupportedPluginKeys.length > 0) {
+    process.emitWarning(
+      `Ignoring unsupported plugin configuration entries: ${unsupportedPluginKeys.join(', ')}. PlugCore currently supports only the logging plugin.`,
+      {
+        code: 'PLUGCORE_UNSUPPORTED_PLUGIN_CONFIG',
+      },
+    );
   }
 
   const loggingEntry = rawPlugins.logging;

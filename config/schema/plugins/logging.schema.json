@@ -34,25 +34,113 @@
       "required": ["path"],
       "additionalProperties": false
     },
-    "httpOutput": {
+    "outputRouting": {
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "enabled": { "type": "boolean", "default": true },
-        "profile": {
-          "type": "string",
-          "enum": ["generic", "datadog"],
-          "default": "generic"
+        "channels": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["http", "audit"] },
+          "uniqueItems": true
         },
+        "events": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["http.request", "http.response", "http.error"] },
+          "uniqueItems": true
+        },
+        "levels": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["debug", "info", "warn", "error"] },
+          "uniqueItems": true
+        },
+        "outcomes": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["received", "success", "failure"] },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "transportAuth": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "const": "bearer" },
+            "header": { "type": "string" },
+            "scheme": { "type": "string" },
+            "token": { "type": "string" },
+            "tokenEnv": { "type": "string" }
+          },
+          "required": ["type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "const": "basic" },
+            "header": { "type": "string" },
+            "username": { "type": "string" },
+            "usernameEnv": { "type": "string" },
+            "password": { "type": "string" },
+            "passwordEnv": { "type": "string" }
+          },
+          "required": ["type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "const": "header" },
+            "header": { "type": "string" },
+            "scheme": { "type": "string" },
+            "value": { "type": "string" },
+            "valueEnv": { "type": "string" }
+          },
+          "required": ["type", "header"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "transportTls": {
+      "type": "object",
+      "properties": {
+        "verify": { "type": "boolean", "default": true },
+        "serverName": { "type": "string" },
+        "ca": { "type": "string" },
+        "caEnv": { "type": "string" },
+        "caFile": { "type": "string" },
+        "cert": { "type": "string" },
+        "certEnv": { "type": "string" },
+        "certFile": { "type": "string" },
+        "key": { "type": "string" },
+        "keyEnv": { "type": "string" },
+        "keyFile": { "type": "string" },
+        "passphrase": { "type": "string" },
+        "passphraseEnv": { "type": "string" },
+        "passphraseFile": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "httpOutputReusable": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "profile": { "type": "string", "default": "generic" },
+        "routing": { "$ref": "#/definitions/outputRouting" },
         "url": { "type": "string" },
         "format": {
           "type": "string",
-          "enum": ["json-array", "ndjson"],
+          "enum": ["json", "json-array", "ndjson"],
           "default": "json-array"
         },
         "headers": {
           "type": "object",
           "additionalProperties": { "type": "string" }
+        },
+        "auth": { "$ref": "#/definitions/transportAuth" },
+        "tls": { "$ref": "#/definitions/transportTls" },
+        "profileConfig": {
+          "type": "object"
         },
         "timeoutMs": { "type": "integer", "minimum": 0, "default": 5000 },
         "compression": {
@@ -79,11 +167,59 @@
       },
       "additionalProperties": false
     },
-    "otlpOutput": {
+    "httpOutput": {
       "type": "object",
       "properties": {
         "id": { "type": "string" },
+        "template": { "type": "string" },
         "enabled": { "type": "boolean", "default": true },
+        "profile": { "type": "string", "default": "generic" },
+        "routing": { "$ref": "#/definitions/outputRouting" },
+        "url": { "type": "string" },
+        "format": {
+          "type": "string",
+          "enum": ["json", "json-array", "ndjson"],
+          "default": "json-array"
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "auth": { "$ref": "#/definitions/transportAuth" },
+        "tls": { "$ref": "#/definitions/transportTls" },
+        "profileConfig": {
+          "type": "object"
+        },
+        "timeoutMs": { "type": "integer", "minimum": 0, "default": 5000 },
+        "compression": {
+          "type": "string",
+          "enum": ["none", "gzip"],
+          "default": "none"
+        },
+        "datadog": {
+          "type": "object",
+          "properties": {
+            "site": { "type": "string" },
+            "apiKey": { "type": "string" },
+            "apiKeyEnv": { "type": "string" },
+            "source": { "type": "string" },
+            "service": { "type": "string" },
+            "host": { "type": "string" },
+            "tags": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "otlpOutputReusable": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "routing": { "$ref": "#/definitions/outputRouting" },
         "protocol": {
           "type": "string",
           "enum": ["http/json"],
@@ -94,6 +230,8 @@
           "type": "object",
           "additionalProperties": { "type": "string" }
         },
+        "auth": { "$ref": "#/definitions/transportAuth" },
+        "tls": { "$ref": "#/definitions/transportTls" },
         "timeoutMs": { "type": "integer", "minimum": 0, "default": 5000 },
         "compression": {
           "type": "string",
@@ -107,21 +245,68 @@
         "scopeName": { "type": "string" },
         "scopeVersion": { "type": "string" }
       },
-      "required": ["url"],
+      "additionalProperties": false
+    },
+    "otlpOutput": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "template": { "type": "string" },
+        "enabled": { "type": "boolean", "default": true },
+        "routing": { "$ref": "#/definitions/outputRouting" },
+        "protocol": {
+          "type": "string",
+          "enum": ["http/json"],
+          "default": "http/json"
+        },
+        "url": { "type": "string" },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "auth": { "$ref": "#/definitions/transportAuth" },
+        "tls": { "$ref": "#/definitions/transportTls" },
+        "timeoutMs": { "type": "integer", "minimum": 0, "default": 5000 },
+        "compression": {
+          "type": "string",
+          "enum": ["none", "gzip"],
+          "default": "none"
+        },
+        "resourceAttributes": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/scalarFieldValue" }
+        },
+        "scopeName": { "type": "string" },
+        "scopeVersion": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "sinkOutputReusable": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "type": { "type": "string" },
+        "profile": { "type": "string" },
+        "routing": { "$ref": "#/definitions/outputRouting" },
+        "config": {
+          "type": "object"
+        }
+      },
       "additionalProperties": false
     },
     "sinkOutput": {
       "type": "object",
       "properties": {
         "id": { "type": "string" },
+        "template": { "type": "string" },
         "enabled": { "type": "boolean", "default": true },
         "type": { "type": "string" },
         "profile": { "type": "string" },
+        "routing": { "$ref": "#/definitions/outputRouting" },
         "config": {
           "type": "object"
         }
       },
-      "required": ["type"],
       "additionalProperties": false
     },
     "outputs": {
@@ -145,14 +330,73 @@
       },
       "additionalProperties": false
     },
-    "delivery": {
+    "remoteDefaults": {
+      "type": "object",
+      "properties": {
+        "http": { "$ref": "#/definitions/httpOutputReusable" },
+        "otlp": { "$ref": "#/definitions/otlpOutputReusable" },
+        "sinks": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/sinkOutputReusable" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "templates": {
+      "type": "object",
+      "properties": {
+        "delivery": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/deliveryTemplate" }
+        },
+        "redactionProfiles": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/redactionProfileTemplate" }
+        },
+        "maskingProfiles": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/maskingProfile" }
+        },
+        "enrichmentProfiles": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/enrichmentProfile" }
+        },
+        "processors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "$ref": "#/definitions/processorEntry" }
+          }
+        },
+        "outputs": {
+          "type": "object",
+          "properties": {
+            "http": {
+              "type": "object",
+              "additionalProperties": { "$ref": "#/definitions/httpOutputReusable" }
+            },
+            "otlp": {
+              "type": "object",
+              "additionalProperties": { "$ref": "#/definitions/otlpOutputReusable" }
+            },
+            "sinks": {
+              "type": "object",
+              "additionalProperties": { "$ref": "#/definitions/sinkOutputReusable" }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "deliveryTemplate": {
       "type": "object",
       "properties": {
         "queue": {
           "type": "object",
           "properties": {
-            "maxItems": { "type": "integer", "minimum": 0 },
-            "maxBytes": { "type": "integer", "minimum": 0 },
+            "maxItems": { "type": "integer", "minimum": 1 },
+            "maxBytes": { "type": "integer", "minimum": 1 },
             "overflow": {
               "type": "string",
               "enum": ["drop-oldest", "drop-newest", "block"]
@@ -164,8 +408,8 @@
         "batch": {
           "type": "object",
           "properties": {
-            "maxItems": { "type": "integer", "minimum": 0 },
-            "maxBytes": { "type": "integer", "minimum": 0 },
+            "maxItems": { "type": "integer", "minimum": 1 },
+            "maxBytes": { "type": "integer", "minimum": 1 },
             "flushIntervalMs": { "type": "integer", "minimum": 0 }
           },
           "additionalProperties": false
@@ -173,7 +417,7 @@
         "retry": {
           "type": "object",
           "properties": {
-            "maxAttempts": { "type": "integer", "minimum": 0 },
+            "maxAttempts": { "type": "integer", "minimum": 1 },
             "initialDelayMs": { "type": "integer", "minimum": 0 },
             "maxDelayMs": { "type": "integer", "minimum": 0 },
             "statusCodes": {
@@ -182,7 +426,102 @@
             }
           },
           "additionalProperties": false
-        }
+        },
+        "spillover": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "path": { "type": "string", "minLength": 1 },
+            "maxItems": { "type": "integer", "minimum": 1 },
+            "maxBytes": { "type": "integer", "minimum": 1 },
+            "purgeOnStartup": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "thresholds": { "$ref": "#/definitions/deliveryThresholds" }
+      },
+      "additionalProperties": false
+    },
+    "severityThreshold": {
+      "type": "object",
+      "properties": {
+        "warning": { "type": "number", "minimum": 0 },
+        "critical": { "type": "number", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "dropRateThreshold": {
+      "type": "object",
+      "properties": {
+        "warning": { "type": "number", "minimum": 0, "maximum": 100 },
+        "critical": { "type": "number", "minimum": 0, "maximum": 100 },
+        "minEvents": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "deliveryThresholds": {
+      "type": "object",
+      "properties": {
+        "queueDepthPct": { "$ref": "#/definitions/severityThreshold" },
+        "spilloverDepthPct": { "$ref": "#/definitions/severityThreshold" },
+        "consecutiveFailures": { "$ref": "#/definitions/severityThreshold" },
+        "dropRatePct": { "$ref": "#/definitions/dropRateThreshold" },
+        "replayLagMs": { "$ref": "#/definitions/severityThreshold" },
+        "degradedDestinations": { "$ref": "#/definitions/severityThreshold" }
+      },
+      "additionalProperties": false
+    },
+    "delivery": {
+      "type": "object",
+      "properties": {
+        "template": { "type": "string" },
+        "queue": {
+          "type": "object",
+          "properties": {
+            "maxItems": { "type": "integer", "minimum": 1 },
+            "maxBytes": { "type": "integer", "minimum": 1 },
+            "overflow": {
+              "type": "string",
+              "enum": ["drop-oldest", "drop-newest", "block"]
+            },
+            "blockTimeoutMs": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "batch": {
+          "type": "object",
+          "properties": {
+            "maxItems": { "type": "integer", "minimum": 1 },
+            "maxBytes": { "type": "integer", "minimum": 1 },
+            "flushIntervalMs": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "maxAttempts": { "type": "integer", "minimum": 1 },
+            "initialDelayMs": { "type": "integer", "minimum": 0 },
+            "maxDelayMs": { "type": "integer", "minimum": 0 },
+            "statusCodes": {
+              "type": "array",
+              "items": { "type": "integer", "minimum": 100, "maximum": 599 }
+            }
+          },
+          "additionalProperties": false
+        },
+        "spillover": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "path": { "type": "string", "minLength": 1 },
+            "maxItems": { "type": "integer", "minimum": 1 },
+            "maxBytes": { "type": "integer", "minimum": 1 },
+            "purgeOnStartup": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "thresholds": { "$ref": "#/definitions/deliveryThresholds" }
       },
       "additionalProperties": false
     },
@@ -246,56 +585,112 @@
       },
       "additionalProperties": false
     },
+    "redactionProfileTemplate": {
+      "type": "object",
+      "properties": {
+        "baseProfile": { "type": "string", "enum": ["default", "strict"] },
+        "headers": { "type": "array", "items": { "type": "string" } },
+        "queryParams": { "type": "array", "items": { "type": "string" } },
+        "bodyFields": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "maskingProfile": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "builtinPatterns": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "string", "enum": ["email", "phone", "creditCard", "ssn"] },
+              {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "enum": ["email", "phone", "creditCard", "ssn"] },
+                  "mode": { "type": "string", "enum": ["full", "partial"] }
+                },
+                "required": ["name", "mode"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "customPatterns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "pattern": { "type": "string" },
+              "flags": { "type": "string" },
+              "replacement": { "type": "string" }
+            },
+            "required": ["name", "pattern"],
+            "additionalProperties": false
+          }
+        },
+        "maskFields": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "replacement": { "type": "string", "default": "[MASKED]" }
+      },
+      "additionalProperties": false
+    },
+    "maskingAssignment": {
+      "type": "object",
+      "properties": {
+        "template": { "type": "string" },
+        "enabled": { "type": "boolean", "default": false },
+        "builtinPatterns": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "type": "string", "enum": ["email", "phone", "creditCard", "ssn"] },
+              {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "enum": ["email", "phone", "creditCard", "ssn"] },
+                  "mode": { "type": "string", "enum": ["full", "partial"] }
+                },
+                "required": ["name", "mode"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "customPatterns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "pattern": { "type": "string" },
+              "flags": { "type": "string" },
+              "replacement": { "type": "string" }
+            },
+            "required": ["name", "pattern"],
+            "additionalProperties": false
+          }
+        },
+        "maskFields": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "replacement": { "type": "string", "default": "[MASKED]" }
+      },
+      "additionalProperties": false
+    },
     "redaction": {
       "type": "object",
       "properties": {
         "profile": { "type": "string", "enum": ["default", "strict"], "default": "strict" },
+        "template": { "type": "string" },
         "headers": { "type": "array", "items": { "type": "string" } },
         "queryParams": { "type": "array", "items": { "type": "string" } },
         "bodyFields": { "type": "array", "items": { "type": "string" } },
-        "masking": {
-          "type": "object",
-          "properties": {
-            "enabled": { "type": "boolean", "default": false },
-            "builtinPatterns": {
-              "type": "array",
-              "items": {
-                "oneOf": [
-                  { "type": "string", "enum": ["email", "phone", "creditCard", "ssn"] },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "name": { "type": "string", "enum": ["email", "phone", "creditCard", "ssn"] },
-                      "mode": { "type": "string", "enum": ["full", "partial"] }
-                    },
-                    "required": ["name", "mode"],
-                    "additionalProperties": false
-                  }
-                ]
-              }
-            },
-            "customPatterns": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "name": { "type": "string" },
-                  "pattern": { "type": "string" },
-                  "flags": { "type": "string" },
-                  "replacement": { "type": "string" }
-                },
-                "required": ["name", "pattern"],
-                "additionalProperties": false
-              }
-            },
-            "maskFields": {
-              "type": "array",
-              "items": { "type": "string" }
-            },
-            "replacement": { "type": "string", "default": "[MASKED]" }
-          },
-          "additionalProperties": false
-        }
+        "masking": { "$ref": "#/definitions/maskingAssignment" }
       },
       "additionalProperties": false
     },
@@ -322,6 +717,10 @@
     "enrichment": {
       "type": "object",
       "properties": {
+        "profiles": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
         "staticFields": {
           "type": "object",
           "additionalProperties": { "$ref": "#/definitions/scalarFieldValue" }
@@ -329,29 +728,61 @@
       },
       "additionalProperties": false
     },
+    "processorTemplateReference": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "template": { "type": "string" }
+      },
+      "required": ["template"],
+      "additionalProperties": false
+    },
+    "processorConfig": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "enabled": { "type": "boolean", "default": true },
+        "type": { "type": "string" },
+        "channels": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["http", "audit"] }
+        },
+        "events": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["http.request", "http.response", "http.error"] }
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "processorEntry": {
+      "oneOf": [
+        { "$ref": "#/definitions/processorConfig" },
+        { "$ref": "#/definitions/processorTemplateReference" }
+      ]
+    },
+    "enrichmentProfile": {
+      "type": "object",
+      "properties": {
+        "staticFields": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/scalarFieldValue" }
+        },
+        "processors": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/processorEntry" }
+        }
+      },
+      "additionalProperties": false
+    },
     "processors": {
       "type": "array",
       "items": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string" },
-          "enabled": { "type": "boolean", "default": true },
-          "type": { "type": "string" },
-          "channels": {
-            "type": "array",
-            "items": { "type": "string", "enum": ["http", "audit"] }
-          },
-          "events": {
-            "type": "array",
-            "items": { "type": "string", "enum": ["http.request", "http.response", "http.error"] }
-          },
-          "config": {
-            "type": "object",
-            "additionalProperties": true
-          }
-        },
-        "required": ["type"],
-        "additionalProperties": false
+        "$ref": "#/definitions/processorEntry"
       }
     },
     "audit": {
@@ -381,6 +812,8 @@
         },
         "outputs": { "$ref": "#/definitions/outputs" },
         "delivery": { "$ref": "#/definitions/delivery" },
+        "remoteDefaults": { "$ref": "#/definitions/remoteDefaults" },
+        "templates": { "$ref": "#/definitions/templates" },
         "capture": { "$ref": "#/definitions/capture" },
         "sampling": { "$ref": "#/definitions/sampling" },
         "redaction": { "$ref": "#/definitions/redaction" },
@@ -388,6 +821,15 @@
         "service": { "$ref": "#/definitions/service" },
         "enrichment": { "$ref": "#/definitions/enrichment" },
         "processors": { "$ref": "#/definitions/processors" }
+      },
+      "additionalProperties": false
+    },
+    "inspector": {
+      "type": "object",
+      "description": "Live event inspector settings — controls the in-memory ring buffer that captures recent canonical events for the operator UI and admin API.",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true, "description": "Enable or disable the event inspector ring buffer." },
+        "bufferSize": { "type": "integer", "minimum": 10, "maximum": 2000, "default": 200, "description": "Maximum number of recent events to retain." }
       },
       "additionalProperties": false
     },
@@ -411,6 +853,8 @@
         },
         "outputs": { "$ref": "#/definitions/outputs" },
         "delivery": { "$ref": "#/definitions/delivery" },
+        "remoteDefaults": { "$ref": "#/definitions/remoteDefaults" },
+        "templates": { "$ref": "#/definitions/templates" },
         "capture": { "$ref": "#/definitions/capture" },
         "sampling": { "$ref": "#/definitions/sampling" },
         "redaction": { "$ref": "#/definitions/redaction" },
@@ -418,7 +862,8 @@
         "service": { "$ref": "#/definitions/service" },
         "enrichment": { "$ref": "#/definitions/enrichment" },
         "processors": { "$ref": "#/definitions/processors" },
-        "audit": { "$ref": "#/definitions/audit" }
+        "audit": { "$ref": "#/definitions/audit" },
+        "inspector": { "$ref": "#/definitions/inspector" }
       },
       "additionalProperties": false
     }

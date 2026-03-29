@@ -9,6 +9,12 @@ export interface ProxyOptions {
   xfwd?: boolean;
 }
 
+export interface ProxyForwardOptions {
+  streamResponse?: boolean;
+  captureResponseBody?: boolean;
+  maxCaptureBytes?: number;
+}
+
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
   'keep-alive',
@@ -92,6 +98,20 @@ function buildProxyPath(target: URL, requestUrl: string | undefined): string {
   return query.length > 0 ? `${combinedPath}?${query}` : combinedPath;
 }
 
+function parseContentLength(value: string | string[] | undefined): number | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (!raw) {
+    return undefined;
+  }
+
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return undefined;
+  }
+
+  return parsed;
+}
+
 export class ProxyManager {
   private defaultTarget: URL;
   private timeout: number;
@@ -109,10 +129,13 @@ export class ProxyManager {
     this.httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 256 });
   }
 
-  forward(ctx: PlugContext): Promise<void> {
+  forward(ctx: PlugContext, options: ProxyForwardOptions = {}): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      const { req } = ctx.raw;
+      const { req, res } = ctx.raw;
       const parsed = ctx.targetUrl ? parseTargetUrl(ctx.targetUrl) : this.defaultTarget;
+      const streamResponse = options.streamResponse ?? false;
+      const captureResponseBody = options.captureResponseBody ?? !streamResponse;
+      const maxCaptureBytes = options.maxCaptureBytes;
 
       const headers = stripHopByHopHeaders(req.headers);
       headers['x-request-id'] = ctx.request.id;
@@ -152,17 +175,96 @@ export class ProxyManager {
           }
           ctx.response.headers = respHeaders;
 
-          // Collect body
+          if (streamResponse && !res.headersSent) {
+            const outgoingHeaders = stripHopByHopHeaders({ ...respHeaders });
+            outgoingHeaders['x-request-id'] = ctx.request.id;
+            res.writeHead(ctx.response.statusCode, outgoingHeaders);
+            ctx.response.sent = true;
+          }
+
           const chunks: Buffer[] = [];
-          proxyRes.on('data', (chunk: Buffer) => chunks.push(chunk));
+          let capturedBytes = 0;
+          const shouldCapStreamedCapture = streamResponse
+            && captureResponseBody
+            && typeof maxCaptureBytes === 'number'
+            && Number.isFinite(maxCaptureBytes)
+            && maxCaptureBytes >= 0;
+          const declaredResponseLength = shouldCapStreamedCapture
+            ? parseContentLength(proxyRes.headers['content-length'])
+            : undefined;
+          let omittedResponseBody = shouldCapStreamedCapture
+            && declaredResponseLength !== undefined
+            && declaredResponseLength > maxCaptureBytes;
+
+          if (omittedResponseBody) {
+            ctx.state.set('_logging.responseBodyOmitted', {
+              kind: 'too-large',
+              bytes: declaredResponseLength,
+              maxBytes: maxCaptureBytes,
+              source: 'capture-limit',
+            });
+          }
+
+          if (captureResponseBody) {
+            proxyRes.on('data', (chunk: Buffer | string) => {
+              const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+              capturedBytes += buffer.length;
+
+              if (!shouldCapStreamedCapture) {
+                chunks.push(buffer);
+                return;
+              }
+
+              if (omittedResponseBody) {
+                return;
+              }
+
+              if (capturedBytes > maxCaptureBytes) {
+                omittedResponseBody = true;
+                chunks.length = 0;
+                ctx.state.set('_logging.responseBodyOmitted', {
+                  kind: 'too-large',
+                  bytes: capturedBytes,
+                  maxBytes: maxCaptureBytes,
+                  source: 'capture-limit',
+                });
+                return;
+              }
+
+              chunks.push(buffer);
+            });
+          }
+
           proxyRes.on('end', () => {
-            ctx.response.body = Buffer.concat(chunks);
+            if (captureResponseBody) {
+              if (omittedResponseBody) {
+                ctx.response.body = null;
+
+                if (shouldCapStreamedCapture && declaredResponseLength === undefined) {
+                  ctx.state.set('_logging.responseBodyOmitted', {
+                    kind: 'too-large',
+                    bytes: capturedBytes,
+                    maxBytes: maxCaptureBytes,
+                    source: 'capture-limit',
+                  });
+                }
+              } else {
+                ctx.response.body = Buffer.concat(chunks);
+              }
+            }
             resolve();
           });
           proxyRes.on('error', (err) => {
             ctx.timing.proxyDuration = Number(process.hrtime.bigint() - startTime) / 1e6;
+            if (streamResponse && !res.writableEnded && !res.destroyed) {
+              res.destroy(err);
+            }
             reject(err);
           });
+
+          if (streamResponse) {
+            proxyRes.pipe(res);
+          }
         },
       );
 

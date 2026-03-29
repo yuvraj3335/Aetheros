@@ -1,41 +1,29 @@
-import os from 'node:os';
 import pino, { Logger } from 'pino';
+import type { RuleConfig } from '../config/schema.js';
 import type { PlugContext } from '../core/context.js';
 import type { Plugin, PluginConfig } from './plugin.interface.js';
-import { createMasker, type Masker, type MaskingConfig } from './logging/masking.js';
-import { HttpDeliveryManager, normalizeDeliveryConfig, type ResolvedDeliveryConfig } from './logging/http-delivery.js';
+import { createMasker, type Masker } from './logging/masking.js';
+import { HttpDeliveryManager } from './logging/http-delivery.js';
 import { OtlpDeliveryManager } from './logging/otlp-delivery.js';
-import {
-  buildTransportConfig,
-  hasEnabledLocalOutputs,
-  hasEnabledRemoteOutputs,
-  type DeliveryConfig,
-  type OutputConfig,
-} from './logging/transports.js';
+import { buildTransportConfig, type OutputConfig } from './logging/transports.js';
 import {
   compileLoggingProcessors,
-  describeLoggingProcessors,
   listLoggingProcessorTypes,
   registerLoggingProcessor,
   resetLoggingProcessorRegistry,
   unregisterLoggingProcessor,
   type CompiledLoggingProcessor,
-  type LoggingProcessorConfig,
-  type LoggingProcessorRuntimeState,
 } from './logging/processors.js';
 import { SUPPORTED_DELIVERY_ACTIONS, type DeliveryControlAction } from './logging/delivery-controls.js';
 import {
   compileLoggingSinks,
   createBufferedHttpLoggingSink,
-  describeLoggingSinks,
   listLoggingSinkTypes,
   registerLoggingSink,
   resetLoggingSinkRegistry,
   unregisterLoggingSink,
-  validateLoggingSinkConfigs,
   type CompiledLoggingSink,
   type LoggingSinkEvent,
-  type LoggingSinkRuntimeState,
 } from './logging/sinks.js';
 import {
   listLoggingVendorProfileTypes,
@@ -43,1241 +31,119 @@ import {
   resetLoggingVendorProfileRegistry,
   unregisterLoggingVendorProfile,
 } from './logging/vendor-profiles.js';
-
-export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
-export type LoggingPreset = 'dev' | 'service' | 'high-volume' | 'compliance';
-export type SchemaProfile = 'plugcore' | 'ecs' | 'otel-flat';
-export type RedactionProfile = 'default' | 'strict';
-
-export interface ServiceConfig {
-  name?: string;
-  version?: string;
-  environment?: string;
-  hostname?: string;
-}
-
-export interface CaptureEventConfig {
-  enabled?: boolean;
-  headers?: boolean;
-  body?: boolean;
-}
-
-export interface CaptureErrorConfig {
-  enabled?: boolean;
-  includeStack?: boolean;
-}
-
-export interface BodyCaptureConfig {
-  maxSize?: number;
-  excludeContentTypes?: string[];
-}
-
-export interface CaptureConfig {
-  request?: CaptureEventConfig;
-  response?: CaptureEventConfig;
-  error?: CaptureErrorConfig;
-  body?: BodyCaptureConfig;
-}
-
-export interface SlowRequestSamplingConfig {
-  thresholdMs?: number;
-  rate?: number;
-  level?: 'warn' | 'error';
-}
-
-export interface SamplingConfig {
-  successRate?: number;
-  errorRate?: number;
-  slowRequests?: SlowRequestSamplingConfig;
-}
-
-export interface RedactionConfig {
-  profile?: RedactionProfile;
-  headers?: string[];
-  queryParams?: string[];
-  bodyFields?: string[];
-  masking?: MaskingConfig;
-}
-
-export interface TraceConfig {
-  headerPriority?: string[];
-}
-
-export interface EnrichmentConfig {
-  staticFields?: Record<string, string | number | boolean>;
-}
-
-export interface AuditIncludeConfig {
-  request?: boolean;
-  response?: boolean;
-  error?: boolean;
-}
-
-export interface AuditConfig extends PluginConfig {
-  enabled?: boolean;
-  include?: AuditIncludeConfig;
-  preset?: LoggingPreset;
-  level?: LogLevel;
-  schemaProfile?: SchemaProfile;
-  outputs?: OutputConfig;
-  delivery?: DeliveryConfig;
-  capture?: CaptureConfig;
-  sampling?: SamplingConfig;
-  redaction?: RedactionConfig;
-  trace?: TraceConfig;
-  service?: ServiceConfig;
-  enrichment?: EnrichmentConfig;
-  processors?: LoggingProcessorConfig[];
-}
-
-export interface LoggingConfig extends PluginConfig {
-  preset?: LoggingPreset;
-  level?: LogLevel;
-  schemaProfile?: SchemaProfile;
-  outputs?: OutputConfig;
-  delivery?: DeliveryConfig;
-  capture?: CaptureConfig;
-  sampling?: SamplingConfig;
-  redaction?: RedactionConfig;
-  trace?: TraceConfig;
-  service?: ServiceConfig;
-  enrichment?: EnrichmentConfig;
-  processors?: LoggingProcessorConfig[];
-  audit?: AuditConfig;
-}
-
-interface SharedLoggingConfigShape {
-  preset?: LoggingPreset;
-  level?: LogLevel;
-  schemaProfile?: SchemaProfile;
-  outputs?: OutputConfig;
-  delivery?: DeliveryConfig;
-  capture?: CaptureConfig;
-  sampling?: SamplingConfig;
-  redaction?: RedactionConfig;
-  trace?: TraceConfig;
-  service?: ServiceConfig;
-  enrichment?: EnrichmentConfig;
-  processors?: LoggingProcessorConfig[];
-}
-
-interface ResolvedCaptureEventPolicy {
-  enabled: boolean;
-  headers: boolean;
-  body: boolean;
-}
-
-interface ResolvedCaptureErrorPolicy {
-  enabled: boolean;
-  includeStack: boolean;
-}
-
-interface ResolvedBodyCapturePolicy {
-  maxSize: number;
-  excludeContentTypes: string[];
-}
-
-interface ResolvedCapturePolicy {
-  request: ResolvedCaptureEventPolicy;
-  response: ResolvedCaptureEventPolicy;
-  error: ResolvedCaptureErrorPolicy;
-  body: ResolvedBodyCapturePolicy;
-}
-
-interface ResolvedSlowRequestSamplingPolicy {
-  thresholdMs: number;
-  rate: number;
-  level: 'warn' | 'error';
-}
-
-interface ResolvedSamplingPolicy {
-  successRate: number;
-  errorRate: number;
-  slowRequests: ResolvedSlowRequestSamplingPolicy;
-}
-
-interface ResolvedRedactionPolicy {
-  profile: RedactionProfile;
-  headers: string[];
-  queryParams: string[];
-  bodyFields: string[];
-  masking?: MaskingConfig;
-}
-
-interface RuntimeChannelPolicy {
-  preset: LoggingPreset;
-  level: LogLevel;
-  schemaProfile: SchemaProfile;
-  outputs: OutputConfig;
-  delivery: ResolvedDeliveryConfig;
-  outputsMuted: boolean;
-  localOutputsEnabled: boolean;
-  remoteHttpEnabled: boolean;
-  remoteOtlpEnabled: boolean;
-  remoteOutputsEnabled: boolean;
-  capture: ResolvedCapturePolicy;
-  sampling: ResolvedSamplingPolicy;
-  redaction: ResolvedRedactionPolicy;
-  traceHeaderPriority: string[];
-  service: ServiceConfig | undefined;
-  staticFields: Record<string, string | number | boolean>;
-  processors: LoggingProcessorConfig[];
-}
-
-interface RuntimeAuditPolicy extends RuntimeChannelPolicy {
-  enabled: boolean;
-  include: {
-    request: boolean;
-    response: boolean;
-    error: boolean;
-  };
-}
-
-interface RuntimePolicy extends RuntimeChannelPolicy {
-  audit: RuntimeAuditPolicy;
-}
-
-type EventType = 'http.request' | 'http.response' | 'http.error';
-type EventOutcome = 'received' | 'success' | 'failure';
-type LogEvent = Record<string, unknown>;
-
-interface ChannelRuntime {
-  logger: Logger | null;
-  httpDeliveryManager: HttpDeliveryManager | null;
-  otlpDeliveryManager: OtlpDeliveryManager | null;
-  sinks: CompiledLoggingSink[];
-}
-
-type LoggingRuntimeChannelName = 'default' | 'audit';
-type LoggingRuntimeTransportName = 'http' | 'otlp';
-
-export interface CanonicalLogEvent {
-  eventType: EventType;
-  channel: 'http' | 'audit';
-  outcome: EventOutcome;
-  message: string;
-  level: LogLevel;
-  timestamp: string;
-  requestId: string;
-  correlationId: string;
-  traceId?: string;
-  spanId?: string;
-  method: string;
-  path: string;
-  url: string;
-  clientIp: string;
-  userAgent?: string;
-  statusCode?: number;
-  durationMs?: number;
-  query?: Record<string, string | string[]>;
-  requestHeaders?: Record<string, string | string[]>;
-  responseHeaders?: Record<string, string | string[]>;
-  requestBody?: string;
-  responseBody?: string;
-  service: Record<string, string>;
-  error?: {
-    name: string;
-    message: string;
-    stack?: string;
-  };
-  timing?: {
-    proxyDurationMs: number;
-    totalDurationMs: number;
-    pluginDurations: Record<string, number>;
-  };
-  slow?: boolean;
-  enrichments?: Record<string, unknown>;
-  staticFields?: Record<string, string | number | boolean>;
-}
-
-const DEFAULT_TRACE_HEADER_PRIORITY = [
-  'traceparent',
-  'b3',
-  'x-b3-traceid',
-  'x-b3-spanid',
-  'x-request-id',
-  'x-correlation-id',
-];
-
-const DEFAULT_REDACT_HEADERS = ['authorization', 'cookie', 'set-cookie'];
-const STRICT_REDACT_HEADERS = [
-  'authorization',
-  'cookie',
-  'set-cookie',
-  'proxy-authorization',
-  'x-api-key',
-  'api-key',
-];
-const STRICT_REDACT_QUERY_PARAMS = [
-  'token',
-  'secret',
-  'password',
-  'api_key',
-  'api-key',
-  'apikey',
-  'access_token',
-  'refresh_token',
-  'code',
-];
-const STRICT_REDACT_BODY_FIELDS = [
-  'password',
-  'secret',
-  'token',
-  'api_key',
-  'apiKey',
-  'api-key',
-  'accessToken',
-  'refreshToken',
-];
-const COMPLIANCE_REDACT_HEADERS = [
-  ...STRICT_REDACT_HEADERS,
-  'x-auth-token',
-  'x-session-id',
-];
-const COMPLIANCE_REDACT_QUERY_PARAMS = [
-  ...STRICT_REDACT_QUERY_PARAMS,
-  'ssn',
-  'credit_card',
-  'creditCard',
-];
-const COMPLIANCE_REDACT_BODY_FIELDS = [
-  ...STRICT_REDACT_BODY_FIELDS,
-  'ssn',
-  'credit_card',
-  'creditCard',
-  'card_number',
-  'cardNumber',
-];
-
-const DEFAULT_BODY_EXCLUDE_CONTENT_TYPES = ['image/', 'application/octet-stream'];
-const LEGACY_FIELDS = new Set([
-  'includeHeaders',
-  'includeBody',
-  'maxBodyLogSize',
-  'format',
-  'transports',
-  'emit',
-  'conditionalLogging',
-  'pathLevels',
-  'correlationHeaders',
-  'redactHeaders',
-  'staticFields',
-]);
-
-const PRESET_DEFAULTS: Record<LoggingPreset, LoggingConfig> = {
-  dev: {
-    preset: 'dev',
-    level: 'debug',
-    schemaProfile: 'plugcore',
-    outputs: {
-      stdout: {
-        enabled: true,
-        format: 'pretty',
-      },
-    },
-    capture: {
-      request: { enabled: true, headers: true, body: false },
-      response: { enabled: true, headers: true, body: false },
-      error: { enabled: true, includeStack: true },
-      body: { maxSize: 32768, excludeContentTypes: DEFAULT_BODY_EXCLUDE_CONTENT_TYPES },
-    },
-    sampling: {
-      successRate: 1,
-      errorRate: 1,
-      slowRequests: { thresholdMs: 3000, rate: 1, level: 'warn' },
-    },
-    redaction: {
-      profile: 'default',
-    },
-    trace: {
-      headerPriority: DEFAULT_TRACE_HEADER_PRIORITY,
-    },
-    enrichment: {
-      staticFields: {},
-    },
-  },
-  service: {
-    preset: 'service',
-    level: 'info',
-    schemaProfile: 'plugcore',
-    outputs: {
-      stdout: {
-        enabled: true,
-        format: 'json',
-      },
-    },
-    capture: {
-      request: { enabled: false, headers: false, body: false },
-      response: { enabled: true, headers: false, body: false },
-      error: { enabled: true, includeStack: true },
-      body: { maxSize: 32768, excludeContentTypes: DEFAULT_BODY_EXCLUDE_CONTENT_TYPES },
-    },
-    sampling: {
-      successRate: 1,
-      errorRate: 1,
-      slowRequests: { thresholdMs: 3000, rate: 1, level: 'warn' },
-    },
-    redaction: {
-      profile: 'strict',
-    },
-    trace: {
-      headerPriority: DEFAULT_TRACE_HEADER_PRIORITY,
-    },
-    enrichment: {
-      staticFields: {},
-    },
-  },
-  'high-volume': {
-    preset: 'high-volume',
-    level: 'info',
-    schemaProfile: 'plugcore',
-    outputs: {
-      stdout: {
-        enabled: true,
-        format: 'json',
-      },
-    },
-    capture: {
-      request: { enabled: false, headers: false, body: false },
-      response: { enabled: true, headers: false, body: false },
-      error: { enabled: true, includeStack: true },
-      body: { maxSize: 32768, excludeContentTypes: DEFAULT_BODY_EXCLUDE_CONTENT_TYPES },
-    },
-    sampling: {
-      successRate: 0.1,
-      errorRate: 1,
-      slowRequests: { thresholdMs: 3000, rate: 1, level: 'warn' },
-    },
-    redaction: {
-      profile: 'strict',
-    },
-    trace: {
-      headerPriority: DEFAULT_TRACE_HEADER_PRIORITY,
-    },
-    enrichment: {
-      staticFields: {},
-    },
-  },
-  compliance: {
-    preset: 'compliance',
-    level: 'info',
-    schemaProfile: 'plugcore',
-    outputs: {
-      stdout: {
-        enabled: true,
-        format: 'json',
-      },
-    },
-    capture: {
-      request: { enabled: false, headers: false, body: false },
-      response: { enabled: true, headers: false, body: false },
-      error: { enabled: true, includeStack: true },
-      body: { maxSize: 32768, excludeContentTypes: DEFAULT_BODY_EXCLUDE_CONTENT_TYPES },
-    },
-    sampling: {
-      successRate: 1,
-      errorRate: 1,
-      slowRequests: { thresholdMs: 3000, rate: 1, level: 'warn' },
-    },
-    redaction: {
-      profile: 'strict',
-      headers: COMPLIANCE_REDACT_HEADERS,
-      queryParams: COMPLIANCE_REDACT_QUERY_PARAMS,
-      bodyFields: COMPLIANCE_REDACT_BODY_FIELDS,
-    },
-    trace: {
-      headerPriority: DEFAULT_TRACE_HEADER_PRIORITY,
-    },
-    enrichment: {
-      staticFields: {},
-    },
-  },
-};
-
-const TEXT_CONTENT_TYPES = [
-  'application/json',
-  'text/',
-  'application/xml',
-  'application/x-www-form-urlencoded',
-];
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function cloneValue<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => cloneValue(item)) as T;
-  }
-
-  if (isPlainObject(value)) {
-    const result: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) {
-      result[key] = cloneValue(entry);
-    }
-    return result as T;
-  }
-
-  return value;
-}
-
-function deepMergeValues(base: unknown, override: unknown): unknown {
-  if (override === undefined) {
-    return cloneValue(base);
-  }
-
-  if (Array.isArray(override)) {
-    return cloneValue(override);
-  }
-
-  if (isPlainObject(base) && isPlainObject(override)) {
-    const result: Record<string, unknown> = {};
-    const keys = new Set([...Object.keys(base), ...Object.keys(override)]);
-
-    for (const key of keys) {
-      result[key] = deepMergeValues(base[key], override[key]);
-    }
-
-    return result;
-  }
-
-  return cloneValue(override);
-}
-
-function assertNoLegacyFields(config: LoggingConfig): void {
-  for (const field of Object.keys(config)) {
-    if (LEGACY_FIELDS.has(field)) {
-      throw new Error(`Legacy logging field "${field}" is not supported in logging v4`);
-    }
-  }
-}
-
-function assertValidLevel(level: string | undefined, label: string): void {
-  if (!level) {
-    return;
-  }
-
-  if (!['debug', 'info', 'warn', 'error'].includes(level)) {
-    throw new Error(`Invalid ${label}: ${level}`);
-  }
-}
-
-function assertValidRate(value: number | undefined, label: string): void {
-  if (value === undefined) {
-    return;
-  }
-
-  if (value < 0 || value > 1) {
-    throw new Error(`${label} must be between 0 and 1`);
-  }
-}
-
-function assertPositiveNumber(value: number | undefined, label: string): void {
-  if (value === undefined) {
-    return;
-  }
-
-  if (!Number.isFinite(value) || value < 0) {
-    throw new Error(`${label} must be >= 0`);
-  }
-}
-
-function validateSharedConfig(config: SharedLoggingConfigShape, prefix = ''): void {
-  if (config.preset && !(config.preset in PRESET_DEFAULTS)) {
-    throw new Error(`Invalid ${prefix}logging preset: ${config.preset}`);
-  }
-
-  if (config.schemaProfile && !['plugcore', 'ecs', 'otel-flat'].includes(config.schemaProfile)) {
-    throw new Error(`Invalid ${prefix}schema profile: ${config.schemaProfile}`);
-  }
-
-  assertValidLevel(config.level, `${prefix}log level`);
-  assertValidLevel(config.outputs?.stdout?.level, `${prefix}stdout level`);
-  assertValidLevel(config.outputs?.file?.level, `${prefix}file level`);
-  assertValidLevel(config.outputs?.errorFile?.level, `${prefix}error file level`);
-
-  if (config.outputs?.stdout?.format && !['json', 'pretty'].includes(config.outputs.stdout.format)) {
-    throw new Error(`Invalid ${prefix}stdout format: ${config.outputs.stdout.format}`);
-  }
-
-  for (const [index, output] of (config.outputs?.http ?? []).entries()) {
-    if (output.profile && !['generic', 'datadog'].includes(output.profile)) {
-      throw new Error(`Invalid HTTP output profile at ${prefix}outputs.http[${index}]: ${output.profile}`);
-    }
-
-    if (output.format && !['json-array', 'ndjson'].includes(output.format)) {
-      throw new Error(`Invalid HTTP output format at ${prefix}outputs.http[${index}]: ${output.format}`);
-    }
-
-    if (output.compression && !['none', 'gzip'].includes(output.compression)) {
-      throw new Error(`Invalid HTTP output compression at ${prefix}outputs.http[${index}]: ${output.compression}`);
-    }
-
-    assertPositiveNumber(output.timeoutMs, `${prefix}outputs.http[${index}].timeoutMs`);
-  }
-
-  for (const [index, output] of (config.outputs?.otlp ?? []).entries()) {
-    if (output.protocol && output.protocol !== 'http/json') {
-      throw new Error(`Invalid OTLP output protocol at ${prefix}outputs.otlp[${index}]: ${output.protocol}`);
-    }
-
-    if (output.compression && !['none', 'gzip'].includes(output.compression)) {
-      throw new Error(`Invalid OTLP output compression at ${prefix}outputs.otlp[${index}]: ${output.compression}`);
-    }
-
-    assertPositiveNumber(output.timeoutMs, `${prefix}outputs.otlp[${index}].timeoutMs`);
-  }
-
-  assertValidRate(config.sampling?.successRate, `${prefix}sampling.successRate`);
-  assertValidRate(config.sampling?.errorRate, `${prefix}sampling.errorRate`);
-  assertValidRate(config.sampling?.slowRequests?.rate, `${prefix}sampling.slowRequests.rate`);
-
-  if (config.capture?.body?.maxSize !== undefined && config.capture.body.maxSize < 0) {
-    throw new Error(`${prefix}capture.body.maxSize must be >= 0`);
-  }
-
-  assertPositiveNumber(config.delivery?.queue?.maxItems, `${prefix}delivery.queue.maxItems`);
-  assertPositiveNumber(config.delivery?.queue?.maxBytes, `${prefix}delivery.queue.maxBytes`);
-  assertPositiveNumber(config.delivery?.queue?.blockTimeoutMs, `${prefix}delivery.queue.blockTimeoutMs`);
-  assertPositiveNumber(config.delivery?.batch?.maxItems, `${prefix}delivery.batch.maxItems`);
-  assertPositiveNumber(config.delivery?.batch?.maxBytes, `${prefix}delivery.batch.maxBytes`);
-  assertPositiveNumber(config.delivery?.batch?.flushIntervalMs, `${prefix}delivery.batch.flushIntervalMs`);
-  assertPositiveNumber(config.delivery?.retry?.maxAttempts, `${prefix}delivery.retry.maxAttempts`);
-  assertPositiveNumber(config.delivery?.retry?.initialDelayMs, `${prefix}delivery.retry.initialDelayMs`);
-  assertPositiveNumber(config.delivery?.retry?.maxDelayMs, `${prefix}delivery.retry.maxDelayMs`);
-
-  compileLoggingProcessors(config.processors, `${prefix}processors`);
-  validateLoggingSinkConfigs(config.outputs?.sinks, `${prefix}outputs.sinks`);
-}
-
-function validateAuditConfig(config: AuditConfig | undefined): void {
-  if (!config) {
-    return;
-  }
-
-  assertNoLegacyFields(config as LoggingConfig);
-  validateSharedConfig(config, 'audit.');
-}
-
-function validateConfig(config: LoggingConfig): void {
-  assertNoLegacyFields(config);
-  validateSharedConfig(config);
-  validateAuditConfig(config.audit);
-}
-
-function getRedactionDefaults(profile: RedactionProfile): Pick<ResolvedRedactionPolicy, 'headers' | 'queryParams' | 'bodyFields'> {
-  if (profile === 'strict') {
-    return {
-      headers: STRICT_REDACT_HEADERS,
-      queryParams: STRICT_REDACT_QUERY_PARAMS,
-      bodyFields: STRICT_REDACT_BODY_FIELDS,
-    };
-  }
-
+import { matchesOutputRouting } from './logging/routing.js';
+import {
+  EventRingBuffer,
+  resolveInspectorConfig,
+  type EventFilterOptions,
+} from './logging/event-inspector.js';
+import {
+  buildRuleTemplateRuntimeOutputs,
+  hasRuleDeliveryTargetsForChannel,
+  resolveRuleDeliveryTargeting,
+  type RuleDeliveryChannelTargeting,
+} from './logging/rule-delivery-intent.js';
+import {
+  assertSafeLogFieldName,
+  mergeLoggingConfig,
+  normalizeConfig,
+  requiresDedicatedLogger,
+  sanitizeLoggingConfigView,
+  shouldBufferRequestBody,
+  validateLoggingConfig,
+} from './logging/config-resolution.js';
+import {
+  applySchemaProfile,
+  buildErrorEventFromContext,
+  buildRequestEventFromContext,
+  buildResponseEventFromContext,
+  collectLogEnrichments,
+} from './logging/event-builder.js';
+import { shouldLogResponse } from './logging/sampling.js';
+import {
+  buildLoggingRuntimeState,
+  type SamplingCounters,
+} from './logging/runtime-state.js';
+import {
+  buildLoggingSimulatorState,
+  buildSimulationSnapshot,
+  runLoggingPrivacyPreview,
+  runLoggingSimulationPreview,
+} from './logging/simulation.js';
+import {
+  type LoggingPreflightRequest,
+  runLoggingPreflight,
+} from './logging/preflight.js';
+import { cloneValue } from './logging/shared.js';
+import type { LoggingPluginRuntimeState } from '../shared/api-types.js';
+import type {
+  CanonicalLogEvent,
+  ChannelRuntime,
+  LoggingConfig,
+  LoggingSimulationPayload,
+  LoggingRuntimeChannelName,
+  LoggingRuntimeTransportName,
+  RuntimeChannelPolicy,
+  RuntimePolicy,
+} from './logging/types.js';
+
+function createEmptyChannelRuntime(): ChannelRuntime {
   return {
-    headers: DEFAULT_REDACT_HEADERS,
-    queryParams: [],
-    bodyFields: [],
+    logger: null,
+    httpDeliveryManager: null,
+    otlpDeliveryManager: null,
+    sinks: [],
   };
 }
 
-function normalizeOutputs(outputs: OutputConfig | undefined): OutputConfig {
-  return {
-    stdout: {
-      enabled: outputs?.stdout?.enabled ?? true,
-      format: outputs?.stdout?.format ?? 'json',
-      level: outputs?.stdout?.level,
-    },
-    file: outputs?.file ? { ...outputs.file } : undefined,
-    errorFile: outputs?.errorFile ? { ...outputs.errorFile } : undefined,
-    http: outputs?.http ? outputs.http.map((output) => ({
-      ...output,
-      headers: output.headers ? { ...output.headers } : undefined,
-      datadog: output.datadog ? {
-        ...output.datadog,
-        tags: output.datadog.tags ? [...output.datadog.tags] : undefined,
-      } : undefined,
-    })) : undefined,
-    otlp: outputs?.otlp ? outputs.otlp.map((output) => ({
-      ...output,
-      headers: output.headers ? { ...output.headers } : undefined,
-      resourceAttributes: output.resourceAttributes ? { ...output.resourceAttributes } : undefined,
-    })) : undefined,
-    sinks: outputs?.sinks ? outputs.sinks.map((sink) => ({
-      ...sink,
-      config: sink.config ? cloneValue(sink.config) : undefined,
-    })) : undefined,
-  };
+function normalizeLoggingRuntimeError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
 }
 
-function normalizeProcessorConfigs(processors: LoggingProcessorConfig[] | undefined): LoggingProcessorConfig[] {
-  if (!Array.isArray(processors)) {
-    return [];
-  }
-
-  return processors.map((processor) => ({
-    ...processor,
-    channels: processor.channels ? [...processor.channels] : undefined,
-    events: processor.events ? [...processor.events] : undefined,
-    config: processor.config ? cloneValue(processor.config) : undefined,
-  }));
-}
-
-function hasEnabledOutputs(outputs: OutputConfig): boolean {
-  return hasEnabledLocalOutputs(outputs) || hasEnabledRemoteOutputs(outputs);
-}
-
-function requiresDedicatedLogger(outputs: OutputConfig): boolean {
-  return outputs.stdout?.enabled === false
-    || outputs.stdout?.format === 'pretty'
-    || outputs.stdout?.level !== undefined
-    || outputs.file?.enabled === true
-    || outputs.errorFile?.enabled === true;
-}
-
-export function mergeLoggingConfig(base: LoggingConfig, override: LoggingConfig = {}): LoggingConfig {
-  return deepMergeValues(base, override) as LoggingConfig;
-}
-
-function stripAuditConfig(config: LoggingConfig): Omit<LoggingConfig, 'audit'> {
-  const rest = { ...config };
-  delete rest.audit;
-  return rest;
-}
-
-function toAuditLoggingConfig(config: AuditConfig | undefined): LoggingConfig {
-  if (!config) {
-    return {};
-  }
-
-  const rest = { ...config };
-  delete rest.enabled;
-  delete rest.include;
-  return rest;
-}
-
-function buildRuntimeChannelPolicy(config: LoggingConfig): RuntimeChannelPolicy {
-  const outputs = normalizeOutputs(config.outputs);
-  const localOutputsEnabled = hasEnabledLocalOutputs(outputs);
-  const remoteHttpEnabled = Array.isArray(outputs.http) && outputs.http.some((output) => output.enabled !== false);
-  const remoteOtlpEnabled = Array.isArray(outputs.otlp) && outputs.otlp.some((output) => output.enabled !== false);
-  const remoteOutputsEnabled = hasEnabledRemoteOutputs(outputs);
-  const profile = config.redaction?.profile ?? 'default';
-  const redactionDefaults = getRedactionDefaults(profile);
-
-  return {
-    preset: config.preset ?? 'service',
-    level: config.level ?? 'info',
-    schemaProfile: config.schemaProfile ?? 'plugcore',
-    outputs,
-    delivery: normalizeDeliveryConfig(config.delivery),
-    outputsMuted: !hasEnabledOutputs(outputs),
-    localOutputsEnabled,
-    remoteHttpEnabled,
-    remoteOtlpEnabled,
-    remoteOutputsEnabled,
-    capture: {
-      request: {
-        enabled: config.capture?.request?.enabled ?? false,
-        headers: config.capture?.request?.headers ?? false,
-        body: config.capture?.request?.body ?? false,
-      },
-      response: {
-        enabled: config.capture?.response?.enabled ?? true,
-        headers: config.capture?.response?.headers ?? false,
-        body: config.capture?.response?.body ?? false,
-      },
-      error: {
-        enabled: config.capture?.error?.enabled ?? true,
-        includeStack: config.capture?.error?.includeStack ?? true,
-      },
-      body: {
-        maxSize: config.capture?.body?.maxSize ?? 32768,
-        excludeContentTypes: config.capture?.body?.excludeContentTypes ?? DEFAULT_BODY_EXCLUDE_CONTENT_TYPES,
-      },
-    },
-    sampling: {
-      successRate: config.sampling?.successRate ?? 1,
-      errorRate: config.sampling?.errorRate ?? 1,
-      slowRequests: {
-        thresholdMs: config.sampling?.slowRequests?.thresholdMs ?? 3000,
-        rate: config.sampling?.slowRequests?.rate ?? 1,
-        level: config.sampling?.slowRequests?.level ?? 'warn',
-      },
-    },
-    redaction: {
-      profile,
-      headers: config.redaction?.headers ?? redactionDefaults.headers,
-      queryParams: config.redaction?.queryParams ?? redactionDefaults.queryParams,
-      bodyFields: config.redaction?.bodyFields ?? redactionDefaults.bodyFields,
-      masking: config.redaction?.masking,
-    },
-    traceHeaderPriority: config.trace?.headerPriority ?? DEFAULT_TRACE_HEADER_PRIORITY,
-    service: config.service,
-    staticFields: config.enrichment?.staticFields ?? {},
-    processors: normalizeProcessorConfigs(config.processors),
-  };
-}
-
-export function normalizeConfig(config: LoggingConfig): RuntimePolicy {
-  assertNoLegacyFields(config);
-
-  const preset = config.preset ?? 'service';
-  const merged = mergeLoggingConfig(PRESET_DEFAULTS[preset], config);
-  const mainConfig = stripAuditConfig(merged) as LoggingConfig;
-  const basePolicy = buildRuntimeChannelPolicy(mainConfig);
-  const auditConfig = mergeLoggingConfig(mainConfig, toAuditLoggingConfig(merged.audit));
-  const auditPolicy = buildRuntimeChannelPolicy(auditConfig);
-
-  return {
-    ...basePolicy,
-    audit: {
-      ...auditPolicy,
-      enabled: merged.audit?.enabled ?? false,
-      include: {
-        request: merged.audit?.include?.request ?? false,
-        response: merged.audit?.include?.response ?? true,
-        error: merged.audit?.include?.error ?? true,
-      },
-    },
-  };
-}
-
-export function shouldBufferRequestBody(config: LoggingConfig): boolean {
-  const policy = normalizeConfig(config);
-  return (policy.capture.request.enabled && policy.capture.request.body)
-    || (
-      policy.audit.enabled
-      && policy.audit.include.request
-      && policy.audit.capture.request.enabled
-      && policy.audit.capture.request.body
-    );
-}
-
-function isTextContentType(contentType: string | undefined): boolean {
-  if (!contentType) {
-    return true;
-  }
-
-  const lower = contentType.toLowerCase();
-  return TEXT_CONTENT_TYPES.some((type) => lower.includes(type));
-}
-
-function truncateStringToBytes(value: string, maxBytes: number): string {
-  const buf = Buffer.from(value, 'utf-8');
-  if (buf.length <= maxBytes) {
-    return value;
-  }
-
-  return buf.subarray(0, maxBytes).toString('utf-8') + `... [truncated, ${buf.length} bytes total]`;
-}
-
-function sanitizeHeaders(
-  headers: Record<string, string | string[] | undefined>,
-  redactHeaders: string[],
-): Record<string, string | string[]> {
-  const normalized = new Set(redactHeaders.map((header) => header.toLowerCase()));
-  const sanitized: Record<string, string | string[]> = {};
-
-  for (const [key, value] of Object.entries(headers)) {
-    if (value === undefined) {
-      continue;
-    }
-
-    sanitized[key] = normalized.has(key.toLowerCase()) ? '[REDACTED]' : value;
-  }
-
-  return sanitized;
-}
-
-function redactQueryParams(
-  query: Record<string, string | string[]>,
-  redactKeys: string[],
-): Record<string, string | string[]> | undefined {
-  if (Object.keys(query).length === 0) {
-    return undefined;
-  }
-
-  const normalized = new Set(redactKeys.map((key) => key.toLowerCase()));
-  const result: Record<string, string | string[]> = {};
-
-  for (const [key, value] of Object.entries(query)) {
-    result[key] = normalized.has(key.toLowerCase()) ? '[REDACTED]' : value;
-  }
-
-  return result;
-}
-
-function redactParsedBody(value: unknown, fieldSet: Set<string>): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item) => redactParsedBody(item, fieldSet));
-  }
-
-  if (isPlainObject(value)) {
-    const result: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) {
-      if (fieldSet.has(key.toLowerCase())) {
-        result[key] = '[REDACTED]';
-      } else {
-        result[key] = redactParsedBody(entry, fieldSet);
-      }
-    }
-    return result;
-  }
-
-  return value;
-}
-
-function redactBodyFields(bodyValue: string, redactKeys: string[]): string {
-  if (redactKeys.length === 0) {
-    return bodyValue;
-  }
-
-  try {
-    const parsed = JSON.parse(bodyValue);
-    const redacted = redactParsedBody(parsed, new Set(redactKeys.map((key) => key.toLowerCase())));
-    return JSON.stringify(redacted);
-  } catch {
-    return bodyValue;
-  }
-}
-
-function processBody(
-  body: Buffer | null,
-  contentType: string | undefined,
-  bodyConfig: ResolvedBodyCapturePolicy,
-  masker: Masker | null,
-  redactBodyFieldsList: string[],
-): { value?: string; error?: string } {
-  if (!body) {
-    return {};
-  }
-
-  if (contentType) {
-    const lower = contentType.toLowerCase();
-    if (bodyConfig.excludeContentTypes.some((excluded) => lower.includes(excluded.toLowerCase()))) {
-      return {};
-    }
-  }
-
-  if (!isTextContentType(contentType)) {
-    return { value: `<binary, ${body.length} bytes>` };
-  }
-
-  try {
-    let result = body.toString('utf-8');
-    result = redactBodyFields(result, redactBodyFieldsList);
-    if (masker) {
-      result = masker.mask(result);
-    }
-    result = truncateStringToBytes(result, bodyConfig.maxSize);
-    return { value: result };
-  } catch (error) {
-    return {
-      value: '<unable to parse>',
-      error: error instanceof Error ? error.message : String(error),
-    };
-  }
-}
-
-function deterministicSample(requestId: string, rate: number): boolean {
-  if (rate >= 1) {
-    return true;
-  }
-
-  if (rate <= 0) {
-    return false;
-  }
-
-  let hash = 0;
-  for (let index = 0; index < requestId.length; index += 1) {
-    hash = ((hash << 5) - hash) + requestId.charCodeAt(index);
-    hash |= 0;
-  }
-
-  const normalized = (Math.abs(hash) % 10000) / 10000;
-  return normalized < rate;
-}
-
-function shouldLogResponse(
-  policy: RuntimeChannelPolicy,
-  statusCode: number,
-  durationMs: number,
-  requestId: string,
-): { shouldLog: boolean; level: LogLevel; slow: boolean } {
-  const isSlow = durationMs >= policy.sampling.slowRequests.thresholdMs;
-  if (isSlow && deterministicSample(requestId, policy.sampling.slowRequests.rate)) {
-    return {
-      shouldLog: true,
-      level: policy.sampling.slowRequests.level,
-      slow: true,
-    };
-  }
-
-  const isErrorStatus = statusCode >= 400;
-  if (isErrorStatus) {
-    return {
-      shouldLog: deterministicSample(requestId, policy.sampling.errorRate),
-      level: statusCode >= 500 ? 'error' : 'warn',
-      slow: false,
-    };
-  }
-
-  if (!policy.capture.response.enabled) {
-    return { shouldLog: false, level: policy.level, slow: false };
-  }
-
-  return {
-    shouldLog: deterministicSample(requestId, policy.sampling.successRate),
-    level: policy.level,
-    slow: false,
-  };
-}
-
-function collectLogEnrichments(
-  state: Map<string, unknown>,
-  masker: Masker | null,
-  prefixes: string[] = ['_log.'],
-): Record<string, unknown> | undefined {
-  const enrichments: Record<string, unknown> = {};
-
-  for (const [key, value] of state.entries()) {
-    for (const prefix of prefixes) {
-      if (key.startsWith(prefix)) {
-        enrichments[key.slice(prefix.length)] = value;
-      }
-    }
-  }
-
-  if (Object.keys(enrichments).length === 0) {
-    return undefined;
-  }
-
-  return masker ? masker.maskObject(enrichments) as Record<string, unknown> : enrichments;
-}
-
-function resolveServiceMetadata(config: ServiceConfig | undefined): Record<string, string> {
-  return {
-    serviceName: config?.name ?? process.env.OTEL_SERVICE_NAME ?? process.env.SERVICE_NAME ?? 'plugcore',
-    serviceVersion: config?.version ?? '1.0.0',
-    environment: config?.environment ?? process.env.NODE_ENV ?? 'development',
-    hostname: config?.hostname ?? os.hostname(),
-  };
-}
-
-function toPlugcoreSchema(event: CanonicalLogEvent): LogEvent {
-  const flattened: LogEvent = {
-    msg: event.message,
-    eventType: event.eventType,
-    channel: event.channel,
-    outcome: event.outcome,
-    timestamp: event.timestamp,
-    requestId: event.requestId,
-    correlationId: event.correlationId,
-    method: event.method,
-    path: event.path,
-    url: event.url,
-    clientIp: event.clientIp,
-    userAgent: event.userAgent,
-    statusCode: event.statusCode,
-    durationMs: event.durationMs,
-    requestHeaders: event.requestHeaders,
-    responseHeaders: event.responseHeaders,
-    requestBody: event.requestBody,
-    responseBody: event.responseBody,
-    query: event.query,
-    error: event.error,
-    timing: event.timing,
-    slow: event.slow,
-    ...event.service,
-    ...(event.staticFields ?? {}),
-    ...(event.enrichments ?? {}),
-  };
-
-  if (event.traceId) {
-    flattened.traceId = event.traceId;
-  }
-  if (event.spanId) {
-    flattened.spanId = event.spanId;
-  }
-
-  return flattened;
-}
-
-function toEcsSchema(event: CanonicalLogEvent): LogEvent {
-  const flat = toPlugcoreSchema(event);
-  const ecs: LogEvent = {
-    '@timestamp': event.timestamp,
-    message: event.message,
-    'log.level': event.level,
-    'event.kind': 'event',
-    'event.category': ['web'],
-    'event.type': [event.eventType],
-    'event.outcome': event.outcome,
-    'labels.channel': event.channel,
-  };
-
-  if (event.traceId) ecs['trace.id'] = event.traceId;
-  if (event.spanId) ecs['span.id'] = event.spanId;
-  ecs['labels.requestId'] = event.requestId;
-  ecs['labels.correlationId'] = event.correlationId;
-  ecs['http.request.method'] = event.method;
-  ecs['url.path'] = event.path;
-  ecs['url.original'] = event.url;
-  ecs['client.ip'] = event.clientIp;
-  if (event.userAgent) ecs['user_agent.original'] = event.userAgent;
-  if (event.statusCode !== undefined) ecs['http.response.status_code'] = event.statusCode;
-  if (event.durationMs !== undefined) ecs['event.duration'] = Math.round(event.durationMs * 1_000_000);
-  ecs['service.name'] = event.service.serviceName;
-  ecs['service.version'] = event.service.serviceVersion;
-  ecs['service.environment'] = event.service.environment;
-  ecs['host.hostname'] = event.service.hostname;
-
-  if (event.error) {
-    ecs['error.type'] = event.error.name;
-    ecs['error.message'] = event.error.message;
-    ecs['error.stack_trace'] = event.error.stack;
-  }
-
-  const mappedKeys = new Set([
-    'msg',
-    'eventType',
-    'channel',
-    'outcome',
-    'timestamp',
-    'requestId',
-    'correlationId',
-    'traceId',
-    'spanId',
-    'method',
-    'path',
-    'url',
-    'clientIp',
-    'userAgent',
-    'statusCode',
-    'durationMs',
-    'serviceName',
-    'serviceVersion',
-    'environment',
-    'hostname',
-    'error',
-  ]);
-
-  for (const [key, value] of Object.entries(flat)) {
-    if (!mappedKeys.has(key) && value !== undefined) {
-      ecs[key] = value;
-    }
-  }
-
-  return ecs;
-}
-
-function toOtelFlatSchema(event: CanonicalLogEvent): LogEvent {
-  const flat = toPlugcoreSchema(event);
-  const otel: LogEvent = {
-    timestamp: event.timestamp,
-    body: event.message,
-    severity_text: event.level,
-    'attributes.event.type': event.eventType,
-    'attributes.channel': event.channel,
-    'attributes.outcome': event.outcome,
-    'attributes.request.id': event.requestId,
-    'attributes.correlation.id': event.correlationId,
-    'attributes.http.request.method': event.method,
-    'attributes.url.path': event.path,
-    'attributes.url.full': event.url,
-    'attributes.client.address': event.clientIp,
-    'resource.service.name': event.service.serviceName,
-    'resource.service.version': event.service.serviceVersion,
-    'resource.deployment.environment': event.service.environment,
-    'resource.host.name': event.service.hostname,
-  };
-
-  if (event.userAgent) otel['attributes.user_agent.original'] = event.userAgent;
-  if (event.traceId) otel.trace_id = event.traceId;
-  if (event.spanId) otel.span_id = event.spanId;
-  if (event.statusCode !== undefined) otel['attributes.http.response.status_code'] = event.statusCode;
-  if (event.durationMs !== undefined) otel['attributes.http.request.duration_ms'] = event.durationMs;
-
-  if (event.error) {
-    otel['attributes.exception.type'] = event.error.name;
-    otel['attributes.exception.message'] = event.error.message;
-    otel['attributes.exception.stacktrace'] = event.error.stack;
-  }
-
-  const mappedKeys = new Set([
-    'msg',
-    'eventType',
-    'channel',
-    'outcome',
-    'timestamp',
-    'requestId',
-    'correlationId',
-    'traceId',
-    'spanId',
-    'method',
-    'path',
-    'url',
-    'clientIp',
-    'userAgent',
-    'statusCode',
-    'durationMs',
-    'serviceName',
-    'serviceVersion',
-    'environment',
-    'hostname',
-    'error',
-  ]);
-
-  for (const [key, value] of Object.entries(flat)) {
-    if (!mappedKeys.has(key) && value !== undefined) {
-      otel[`attributes.${key}`] = value;
-    }
-  }
-
-  return otel;
-}
-
-function applySchemaProfile(profile: SchemaProfile, event: CanonicalLogEvent): LogEvent {
-  switch (profile) {
-    case 'ecs':
-      return toEcsSchema(event);
-    case 'otel-flat':
-      return toOtelFlatSchema(event);
-    case 'plugcore':
-    default:
-      return toPlugcoreSchema(event);
-  }
-}
-
-function buildBaseEvent(
+function reportLoggingRuntimeFailure(
   ctx: PlugContext,
-  policy: RuntimeChannelPolicy,
-  channel: CanonicalLogEvent['channel'],
-  eventType: EventType,
   message: string,
-  outcome: EventOutcome,
-  level: LogLevel,
-): CanonicalLogEvent {
-  return {
-    eventType,
-    channel,
-    outcome,
-    message,
-    level,
-    timestamp: new Date().toISOString(),
-    requestId: ctx.request.id,
-    correlationId: ctx.request.correlationId,
-    traceId: ctx.request.traceId,
-    spanId: ctx.request.spanId,
-    method: ctx.request.method,
-    path: ctx.request.path,
-    url: ctx.request.url,
-    clientIp: ctx.request.clientIp,
-    userAgent: ctx.request.headers['user-agent'] as string | undefined,
-    service: resolveServiceMetadata(policy.service),
-    staticFields: policy.staticFields,
-  };
+  error: unknown,
+  details: Record<string, unknown>,
+): void {
+  try {
+    ctx.logger.error(
+      {
+        ...details,
+        err: normalizeLoggingRuntimeError(error),
+      },
+      message,
+    );
+  } catch {
+    // Keep delivery failures fail-open even if the request logger is degraded.
+  }
+}
+
+async function runProcessorChain(
+  processors: CompiledLoggingProcessor[],
+  ctx: PlugContext,
+  channelPolicy: RuntimeChannelPolicy,
+  masker: Masker | null,
+  event: CanonicalLogEvent,
+): Promise<{ event: CanonicalLogEvent | null; droppedBy?: string }> {
+  let current: CanonicalLogEvent | null = event;
+
+  for (const processor of processors) {
+    current = await processor.process({
+      event: current,
+      ctx,
+      channel: event.channel,
+      masker,
+      redactionHeaders: channelPolicy.redaction.headers,
+      redactionQueryParams: channelPolicy.redaction.queryParams,
+    });
+
+    if (!current) {
+      return { event: null, droppedBy: processor.id };
+    }
+  }
+
+  return { event: current };
 }
 
 async function emitEvent(
@@ -1287,44 +153,79 @@ async function emitEvent(
   ctx: PlugContext,
   masker: Masker | null,
   event: CanonicalLogEvent,
+  inspector?: { enabled: boolean; buffer: EventRingBuffer },
+  deliveryTargeting?: RuleDeliveryChannelTargeting | null,
 ): Promise<void> {
-  let processedEvent: CanonicalLogEvent | null = event;
-  for (const processor of processors) {
-    processedEvent = await processor.process({
-      event: processedEvent,
-      ctx,
-      channel: event.channel,
-      masker,
-      redactionHeaders: policy.redaction.headers,
-    });
+  const processorResult = await runProcessorChain(processors, ctx, policy, masker, event);
+  if (!processorResult.event) {
+    return;
+  }
+  const finalEvent = processorResult.event;
 
-    if (!processedEvent) {
-      return;
+  const shaped = applySchemaProfile(policy.schemaProfile, finalEvent);
+
+  if (inspector?.enabled) {
+    try {
+      inspector.buffer.push({
+        channel: finalEvent.channel,
+        eventType: finalEvent.eventType,
+        level: finalEvent.level,
+        method: finalEvent.method,
+        path: finalEvent.path,
+        statusCode: finalEvent.statusCode,
+        durationMs: finalEvent.durationMs,
+        event: shaped,
+        simulation: buildSimulationSnapshot(ctx, finalEvent, policy, masker),
+      });
+    } catch {
+      // Inspector capture is best-effort — never block event delivery.
     }
   }
 
-  if (!processedEvent) {
-    return;
-  }
-
-  const shaped = applySchemaProfile(policy.schemaProfile, processedEvent);
+  const sinkEvent: LoggingSinkEvent = {
+    shaped,
+    canonical: finalEvent,
+  };
   if (runtime.logger) {
-    runtime.logger[processedEvent.level](shaped);
+    try {
+      runtime.logger[finalEvent.level](shaped);
+    } catch (error) {
+      reportLoggingRuntimeFailure(ctx, 'Local logging emission failed', error, {
+        channel: finalEvent.channel,
+        eventType: finalEvent.eventType,
+      });
+    }
   }
 
   const deliveries: Promise<void>[] = [];
-  if (runtime.httpDeliveryManager && policy.remoteHttpEnabled) {
-    deliveries.push(runtime.httpDeliveryManager.enqueue(shaped));
+  if (runtime.httpDeliveryManager && (policy.remoteHttpEnabled || !!deliveryTargeting?.http)) {
+    deliveries.push(
+      runtime.httpDeliveryManager.enqueue(sinkEvent, deliveryTargeting?.http).catch((error) => {
+        reportLoggingRuntimeFailure(ctx, 'HTTP log delivery enqueue failed', error, {
+          channel: finalEvent.channel,
+          eventType: finalEvent.eventType,
+        });
+      }),
+    );
   }
-  if (runtime.otlpDeliveryManager && policy.remoteOtlpEnabled) {
-    deliveries.push(runtime.otlpDeliveryManager.enqueue(processedEvent));
+  if (runtime.otlpDeliveryManager && (policy.remoteOtlpEnabled || !!deliveryTargeting?.otlp)) {
+    deliveries.push(
+      runtime.otlpDeliveryManager.enqueue(finalEvent, deliveryTargeting?.otlp).catch((error) => {
+        reportLoggingRuntimeFailure(ctx, 'OTLP log delivery enqueue failed', error, {
+          channel: finalEvent.channel,
+          eventType: finalEvent.eventType,
+        });
+      }),
+    );
   }
-  if (runtime.sinks.length > 0) {
-    const sinkEvent: LoggingSinkEvent = {
-      shaped,
-      canonical: processedEvent,
-    };
-    deliveries.push(...runtime.sinks.map((sink) => sink.instance.enqueue(sinkEvent)));
+  if (runtime.sinks.length > 0 && (policy.remoteOutputsEnabled || !!deliveryTargeting?.sinks)) {
+    deliveries.push(...runtime.sinks.map((sink) => sink.instance.enqueue(sinkEvent, deliveryTargeting?.sinks).catch((error) => {
+      reportLoggingRuntimeFailure(ctx, 'Logging sink enqueue failed', error, {
+        channel: finalEvent.channel,
+        eventType: finalEvent.eventType,
+        sinkId: sink.id,
+      });
+    })));
   }
   if (deliveries.length > 0) {
     await Promise.all(deliveries);
@@ -1333,12 +234,14 @@ async function emitEvent(
 
 export function setLogFields(ctx: PlugContext, fields: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(fields)) {
+    assertSafeLogFieldName(key, 'Logging enrichment field');
     ctx.state.set(`_log.${key}`, value);
   }
 }
 
 export function setAuditFields(ctx: PlugContext, fields: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(fields)) {
+    assertSafeLogFieldName(key, 'Audit enrichment field');
     ctx.state.set(`_audit.${key}`, value);
   }
 }
@@ -1361,38 +264,54 @@ export {
   registerLoggingVendorProfile,
   unregisterLoggingVendorProfile,
   resetLoggingVendorProfileRegistry,
+  mergeLoggingConfig,
+  normalizeConfig,
+  shouldBufferRequestBody,
+  validateLoggingConfig,
 };
 export type {
-  LoggingProcessorConfig,
+  AuditConfig,
+  AuditIncludeConfig,
+  BodyCaptureConfig,
+  CaptureConfig,
+  CaptureErrorConfig,
+  CaptureEventConfig,
+  CanonicalLogEvent,
+  EnrichmentConfig,
+  LogLevel,
+  LoggingConfig,
+  LoggingPreset,
+  RedactionConfig,
+  RedactionProfile,
+  SamplingConfig,
+  SchemaProfile,
+  ServiceConfig,
+  SlowRequestSamplingConfig,
+  TraceConfig,
+} from './logging/types.js';
+export type {
   LoggingProcessorDefinition,
   LoggingProcessorExecutionContext,
   LoggingProcessorRuntimeState,
+  LoggingProcessorTemplateReferenceConfig,
 } from './logging/processors.js';
+export type { EnrichmentProfileConfig } from './logging/enrichment-resolution.js';
 export type {
   LoggingSinkDefinition,
   LoggingSinkRuntimeState,
 } from './logging/sinks.js';
 export type { LoggingVendorProfileDefinition } from './logging/vendor-profiles.js';
-
-function summarizeChannelProcessors(processors: CompiledLoggingProcessor[]): LoggingProcessorRuntimeState[] {
-  return describeLoggingProcessors(processors);
-}
-
-function summarizeChannelSinks(sinks: CompiledLoggingSink[]): LoggingSinkRuntimeState[] {
-  return describeLoggingSinks(sinks);
-}
-
-function emptyDeliveryRuntimeState() {
-  return {
-    supportedActions: [...SUPPORTED_DELIVERY_ACTIONS],
-    destinations: [],
-  };
-}
+export type {
+  CapturedEvent,
+  EventBufferStats,
+  EventFilterOptions,
+  InspectorConfig,
+} from './logging/event-inspector.js';
 
 function resolveDeliveryManager(
   runtime: ChannelRuntime,
   transport: LoggingRuntimeTransportName,
-): HttpDeliveryManager | OtlpDeliveryManager | null {
+): HttpDeliveryManager<LoggingSinkEvent> | OtlpDeliveryManager | null {
   return transport === 'http' ? runtime.httpDeliveryManager : runtime.otlpDeliveryManager;
 }
 
@@ -1409,6 +328,8 @@ function normalizeRuntimeControlRequest(
   transport?: LoggingRuntimeTransportName;
   sinkId?: string;
   destinationId?: string;
+  confirmPurge: boolean;
+  confirmAll: boolean;
 } {
   if (!SUPPORTED_DELIVERY_ACTIONS.includes(action as DeliveryControlAction)) {
     throw new Error(`Unsupported logging runtime action "${action}"`);
@@ -1441,19 +362,24 @@ function normalizeRuntimeControlRequest(
     throw new Error('Logging runtime control destinationId must be a non-empty string when provided');
   }
 
+  const confirmPurge = payload?.confirmPurge === true;
+  const confirmAll = payload?.confirmAll === true;
+
   return {
     action: action as DeliveryControlAction,
     channel,
     transport,
     sinkId,
     destinationId,
+    confirmPurge,
+    confirmAll,
   };
 }
 
-function createDedicatedLogger(outputs: OutputConfig, channelLabel: string): Logger | null {
+function createDedicatedLogger(outputs: OutputConfig, channelLabel: string): Logger {
   const transportConfig = buildTransportConfig(outputs);
   if (!transportConfig) {
-    return null;
+    throw new Error(`No dedicated transports are configured for the ${channelLabel} logging channel`);
   }
 
   try {
@@ -1465,27 +391,85 @@ function createDedicatedLogger(outputs: OutputConfig, channelLabel: string): Log
       pino.transport({ targets: transportConfig.targets }),
     );
   } catch (error) {
-    process.stderr.write(
-      `[plugcore/logging] ${channelLabel} transport creation failed, falling back to request logger: ${
+    throw new Error(
+      `${channelLabel} logging transport creation failed: ${
         error instanceof Error ? error.message : String(error)
-      }\n`,
+      }`,
+      { cause: error },
     );
-    return null;
   }
 }
 
-function createChannelRuntime(policy: RuntimeChannelPolicy, channelLabel: string): ChannelRuntime {
+function createHttpDeliveryDiagnosticEvent(
+  destinationId: string,
+  profile: string,
+): LoggingSinkEvent {
+  return {
+    shaped: {
+      msg: 'PlugCore delivery diagnostic',
+      eventType: 'plugcore.delivery.test',
+      outcome: 'success',
+      timestamp: new Date().toISOString(),
+      requestId: `delivery-test-${destinationId}`,
+      correlationId: `delivery-test-${destinationId}`,
+      serviceName: 'plugcore',
+      serviceVersion: '4.0.0',
+      environment: process.env.NODE_ENV ?? 'development',
+      hostname: 'plugcore',
+      diagnostic: {
+        destinationId,
+        profile,
+        kind: 'http-delivery',
+      },
+    },
+  };
+}
+
+function mergeRuntimeOutputs(
+  baseOutputs: OutputConfig,
+  ruleTemplateOutputs: OutputConfig,
+): OutputConfig {
+  return {
+    ...baseOutputs,
+    http: [...(baseOutputs.http ?? []), ...(ruleTemplateOutputs.http ?? [])],
+    otlp: [...(baseOutputs.otlp ?? []), ...(ruleTemplateOutputs.otlp ?? [])],
+    sinks: [...(baseOutputs.sinks ?? []), ...(ruleTemplateOutputs.sinks ?? [])],
+  };
+}
+
+function createChannelRuntime(
+  policy: RuntimeChannelPolicy,
+  channelLabel: string,
+  ruleTemplateOutputs: OutputConfig,
+): ChannelRuntime {
+  const runtimeOutputs = mergeRuntimeOutputs(policy.outputs, ruleTemplateOutputs);
+  const hasRuntimeHttpOutputs = Array.isArray(runtimeOutputs.http) && runtimeOutputs.http.some((output) => output.enabled !== false);
+  const hasRuntimeOtlpOutputs = Array.isArray(runtimeOutputs.otlp) && runtimeOutputs.otlp.some((output) => output.enabled !== false);
   return {
     logger: policy.localOutputsEnabled && requiresDedicatedLogger(policy.outputs)
       ? createDedicatedLogger(policy.outputs, channelLabel)
       : null,
-    httpDeliveryManager: policy.remoteHttpEnabled
-      ? new HttpDeliveryManager(policy.outputs.http, policy.delivery)
+    httpDeliveryManager: hasRuntimeHttpOutputs
+      ? new HttpDeliveryManager<LoggingSinkEvent>(
+        runtimeOutputs.http,
+        policy.delivery,
+        {
+          shouldEnqueue: ({ event, routing }) => !event.canonical || matchesOutputRouting(routing, event.canonical),
+          createDiagnosticEvent: (output) => createHttpDeliveryDiagnosticEvent(output.id, output.profile),
+          scope: {
+            channel: channelLabel as LoggingRuntimeChannelName,
+            transport: 'http',
+          },
+        },
+      )
       : null,
-    otlpDeliveryManager: policy.remoteOtlpEnabled
-      ? new OtlpDeliveryManager(policy.outputs.otlp, policy.delivery)
+    otlpDeliveryManager: hasRuntimeOtlpOutputs
+      ? new OtlpDeliveryManager(runtimeOutputs.otlp, policy.delivery, {
+        channel: channelLabel as LoggingRuntimeChannelName,
+        transport: 'otlp',
+      })
       : null,
-    sinks: compileLoggingSinks(policy.outputs.sinks, channelLabel as LoggingRuntimeChannelName, policy.delivery),
+    sinks: compileLoggingSinks(runtimeOutputs.sinks, channelLabel as LoggingRuntimeChannelName, policy.delivery),
   };
 }
 
@@ -1526,14 +510,6 @@ function resolveChannelLogger(
   return runtime.logger ?? ctx.logger.child({}, { level: effectivePolicy.level });
 }
 
-function resolveChannelMode(policy: RuntimeChannelPolicy): 'dedicated' | 'shared-request-logger' | 'disabled' {
-  if (!policy.localOutputsEnabled) {
-    return 'disabled';
-  }
-
-  return requiresDedicatedLogger(policy.outputs) ? 'dedicated' : 'shared-request-logger';
-}
-
 function resolveChannelProcessors(
   effectivePolicy: RuntimeChannelPolicy,
   basePolicy: RuntimeChannelPolicy,
@@ -1547,38 +523,62 @@ function resolveChannelProcessors(
   return compileLoggingProcessors(effectivePolicy.processors, label);
 }
 
+function emptySamplingCounters(): SamplingCounters {
+  return {
+    totalRequests: 0,
+    sampledResponses: 0,
+    droppedBySuccessRate: 0,
+    droppedByErrorRate: 0,
+    droppedBySlowRate: 0,
+  };
+}
+
 export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
   let storedConfig: LoggingConfig = defaultConfig ? cloneValue(defaultConfig) : {};
   let policy = normalizeConfig(storedConfig);
-  let defaultRuntime: ChannelRuntime = {
-    logger: null,
-    httpDeliveryManager: null,
-    otlpDeliveryManager: null,
-    sinks: [],
-  };
-  let auditRuntime: ChannelRuntime = {
-    logger: null,
-    httpDeliveryManager: null,
-    otlpDeliveryManager: null,
-    sinks: [],
-  };
+  let defaultRuntime: ChannelRuntime = createEmptyChannelRuntime();
+  let auditRuntime: ChannelRuntime = createEmptyChannelRuntime();
   let defaultMasker: Masker | null = null;
   let auditMasker: Masker | null = null;
   let defaultProcessors: CompiledLoggingProcessor[] = [];
   let auditProcessors: CompiledLoggingProcessor[] = [];
+  let defaultSamplingCounters: SamplingCounters = emptySamplingCounters();
+  let auditSamplingCounters: SamplingCounters = emptySamplingCounters();
+  let inspectorEnabled = true;
+  let eventBuffer: EventRingBuffer = new EventRingBuffer();
+
+  function getSelectedLoggingRule(ctx: PlugContext): RuleConfig | undefined {
+    return ctx.state.get('_pluginRule.logging') as RuleConfig | undefined;
+  }
+
+  function resolveRuleDeliveryForChannel(
+    ctx: PlugContext,
+    channel: LoggingRuntimeChannelName,
+  ): RuleDeliveryChannelTargeting | null {
+    const rule = getSelectedLoggingRule(ctx);
+    if (!rule) {
+      return null;
+    }
+
+    return resolveRuleDeliveryTargeting(rule, storedConfig, channel);
+  }
 
   function resolveEffectivePolicy(ctx: PlugContext): RuntimePolicy {
     const perRequest = ctx.state.get('_pluginConfig.logging') as LoggingConfig | undefined;
+    const selectedRule = getSelectedLoggingRule(ctx);
     const resolved = perRequest
       ? (() => {
         const nextConfig = mergeLoggingConfig(storedConfig, perRequest);
-        validateConfig(nextConfig);
+        validateLoggingConfig(nextConfig);
         return normalizeConfig(nextConfig);
       })()
       : policy;
     const auditEnabledOverride = ctx.state.get('_logging.audit.enabled');
+    const forceAuditFromRule = selectedRule
+      ? hasRuleDeliveryTargetsForChannel(selectedRule, 'audit')
+      : false;
 
-    if (typeof auditEnabledOverride !== 'boolean') {
+    if (typeof auditEnabledOverride !== 'boolean' && !forceAuditFromRule) {
       return resolved;
     }
 
@@ -1586,7 +586,7 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       ...resolved,
       audit: {
         ...resolved.audit,
-        enabled: auditEnabledOverride,
+        enabled: typeof auditEnabledOverride === 'boolean' ? auditEnabledOverride : true,
       },
     };
   }
@@ -1597,59 +597,56 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       closeChannelRuntime(auditRuntime),
     ]);
 
-    defaultRuntime = {
-      logger: null,
-      httpDeliveryManager: null,
-      otlpDeliveryManager: null,
-      sinks: [],
-    };
-    auditRuntime = {
-      logger: null,
-      httpDeliveryManager: null,
-      otlpDeliveryManager: null,
-      sinks: [],
-    };
+    defaultRuntime = createEmptyChannelRuntime();
+    auditRuntime = createEmptyChannelRuntime();
     defaultMasker = null;
     auditMasker = null;
     defaultProcessors = [];
     auditProcessors = [];
+    defaultSamplingCounters = emptySamplingCounters();
+    auditSamplingCounters = emptySamplingCounters();
   }
 
-  function buildRuntimeState() {
-    return {
-      processorRegistry: listLoggingProcessorTypes(),
-      sinkRegistry: listLoggingSinkTypes(),
-      vendorProfileRegistry: listLoggingVendorProfileTypes(),
-      channels: {
-        default: {
-          enabled: true,
-          processors: summarizeChannelProcessors(defaultProcessors),
-          local: {
-            enabled: policy.localOutputsEnabled,
-            mode: resolveChannelMode(policy),
-          },
-          remote: {
-            http: defaultRuntime.httpDeliveryManager?.getRuntimeState() ?? emptyDeliveryRuntimeState(),
-            otlp: defaultRuntime.otlpDeliveryManager?.getRuntimeState() ?? emptyDeliveryRuntimeState(),
-            sinks: summarizeChannelSinks(defaultRuntime.sinks),
-          },
-        },
-        audit: {
-          enabled: policy.audit.enabled,
-          include: policy.audit.include,
-          processors: summarizeChannelProcessors(auditProcessors),
-          local: {
-            enabled: policy.audit.localOutputsEnabled,
-            mode: resolveChannelMode(policy.audit),
-          },
-          remote: {
-            http: auditRuntime.httpDeliveryManager?.getRuntimeState() ?? emptyDeliveryRuntimeState(),
-            otlp: auditRuntime.otlpDeliveryManager?.getRuntimeState() ?? emptyDeliveryRuntimeState(),
-            sinks: summarizeChannelSinks(auditRuntime.sinks),
-          },
-        },
-      },
-    };
+  function resolveInspectorFilters(payload?: Record<string, unknown>): EventFilterOptions {
+    const filters: EventFilterOptions = {};
+
+    if (payload?.channel && typeof payload.channel === 'string') filters.channel = payload.channel;
+    if (payload?.eventType && typeof payload.eventType === 'string') filters.eventType = payload.eventType;
+    if (payload?.level && typeof payload.level === 'string') filters.level = payload.level;
+    if (payload?.method && typeof payload.method === 'string') filters.method = payload.method;
+    if (payload?.path && typeof payload.path === 'string') filters.path = payload.path;
+    if (payload?.search && typeof payload.search === 'string') filters.search = payload.search;
+    if (payload?.statusMin != null && typeof payload.statusMin === 'number' && Number.isFinite(payload.statusMin)) {
+      filters.statusMin = payload.statusMin;
+    }
+    if (payload?.statusMax != null && typeof payload.statusMax === 'number' && Number.isFinite(payload.statusMax)) {
+      filters.statusMax = payload.statusMax;
+    }
+    if (payload?.since != null && typeof payload.since === 'number' && Number.isFinite(payload.since)) {
+      filters.since = payload.since;
+    }
+    if (payload?.limit != null && typeof payload.limit === 'number' && Number.isFinite(payload.limit)) {
+      filters.limit = payload.limit;
+    }
+
+    return filters;
+  }
+
+  function buildRuntimeState(): LoggingPluginRuntimeState {
+    return buildLoggingRuntimeState({
+      policy,
+      storedConfig,
+      defaultRuntime,
+      auditRuntime,
+      defaultProcessors,
+      auditProcessors,
+      defaultSamplingCounters,
+      auditSamplingCounters,
+      simulatorState: buildLoggingSimulatorState(),
+      inspectorState: inspectorEnabled
+        ? eventBuffer.getStats()
+        : { enabled: false, bufferSize: 0, currentCount: 0, totalCaptured: 0, oldestSeq: null, newestSeq: null },
+    });
   }
 
   async function emitRequestForChannel(
@@ -1665,35 +662,14 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       return;
     }
 
-    const event = buildBaseEvent(ctx, channelPolicy, channel, 'http.request', 'incoming request', 'received', channelPolicy.level);
-
-    const query = redactQueryParams(ctx.request.query, channelPolicy.redaction.queryParams);
-    if (query) {
-      event.query = channelMasker ? channelMasker.maskObject(query) : query;
-    }
-
-    if (channelPolicy.capture.request.headers) {
-      const headers = sanitizeHeaders(ctx.request.headers, channelPolicy.redaction.headers);
-      event.requestHeaders = channelMasker ? channelMasker.maskObject(headers) : headers;
-    }
-
-    if (channelPolicy.capture.request.body) {
-      const contentType = ctx.request.headers['content-type'] as string | undefined;
-      const result = processBody(
-        ctx.request.body,
-        contentType,
-        channelPolicy.capture.body,
-        channelMasker,
-        channelPolicy.redaction.bodyFields,
-      );
-      if (result.value !== undefined) {
-        event.requestBody = result.value;
-      }
-    }
-
-    if (enrichments) {
-      event.enrichments = enrichments;
-    }
+    const deliveryTargeting = resolveRuleDeliveryForChannel(ctx, channel === 'audit' ? 'audit' : 'default');
+    const event = buildRequestEventFromContext(
+      ctx,
+      channel,
+      channelPolicy,
+      channelMasker,
+      enrichments,
+    );
 
     await emitEvent(
       {
@@ -1705,6 +681,8 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       ctx,
       channelMasker,
       event,
+      { enabled: inspectorEnabled, buffer: eventBuffer },
+      deliveryTargeting,
     );
   }
 
@@ -1722,49 +700,38 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       return;
     }
 
-    const { shouldLog, level, slow } = shouldLogResponse(
+    const counters = channel === 'audit' ? auditSamplingCounters : defaultSamplingCounters;
+    const { shouldLog, level, slow, tier } = shouldLogResponse(
       channelPolicy,
       ctx.response.statusCode,
       durationMs,
       ctx.request.id,
     );
+
+    counters.totalRequests += 1;
+    if (shouldLog) {
+      counters.sampledResponses += 1;
+    } else {
+      if (tier === 'success') counters.droppedBySuccessRate += 1;
+      else if (tier === 'error') counters.droppedByErrorRate += 1;
+      else counters.droppedBySlowRate += 1;
+    }
+
     if (!shouldLog) {
       return;
     }
 
-    const outcome: EventOutcome = ctx.response.statusCode >= 400 ? 'failure' : 'success';
-    const event = buildBaseEvent(ctx, channelPolicy, channel, 'http.response', 'response sent', outcome, level);
-    event.statusCode = ctx.response.statusCode;
-    event.durationMs = Number(durationMs.toFixed(2));
-    event.slow = slow || undefined;
-
-    const query = redactQueryParams(ctx.request.query, channelPolicy.redaction.queryParams);
-    if (query) {
-      event.query = channelMasker ? channelMasker.maskObject(query) : query;
-    }
-
-    if (channelPolicy.capture.response.headers) {
-      const headers = sanitizeHeaders(ctx.response.headers, channelPolicy.redaction.headers);
-      event.responseHeaders = channelMasker ? channelMasker.maskObject(headers) : headers;
-    }
-
-    if (channelPolicy.capture.response.body) {
-      const contentType = ctx.response.headers['content-type'] as string | undefined;
-      const result = processBody(
-        ctx.response.body,
-        contentType,
-        channelPolicy.capture.body,
-        channelMasker,
-        channelPolicy.redaction.bodyFields,
-      );
-      if (result.value !== undefined) {
-        event.responseBody = result.value;
-      }
-    }
-
-    if (enrichments) {
-      event.enrichments = enrichments;
-    }
+    const deliveryTargeting = resolveRuleDeliveryForChannel(ctx, channel === 'audit' ? 'audit' : 'default');
+    const event = buildResponseEventFromContext(
+      ctx,
+      channel,
+      channelPolicy,
+      channelMasker,
+      enrichments,
+      durationMs,
+      level,
+      slow,
+    );
 
     await emitEvent(
       {
@@ -1776,6 +743,8 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       ctx,
       channelMasker,
       event,
+      { enabled: inspectorEnabled, buffer: eventBuffer },
+      deliveryTargeting,
     );
   }
 
@@ -1794,29 +763,15 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       return;
     }
 
-    const event = buildBaseEvent(ctx, channelPolicy, channel, 'http.error', 'request error', 'failure', 'error');
-    event.durationMs = Number(durationMs.toFixed(2));
-    if (ctx.response.statusCode) {
-      event.statusCode = ctx.response.statusCode;
-    }
-
-    event.error = {
-      name: error.name,
-      message: error.message,
-    };
-    if (channelPolicy.capture.error.includeStack) {
-      event.error.stack = error.stack;
-    }
-
-    event.timing = {
-      proxyDurationMs: ctx.timing.proxyDuration,
-      totalDurationMs: ctx.timing.totalDuration,
-      pluginDurations: Object.fromEntries(ctx.timing.pluginDurations),
-    };
-
-    if (enrichments) {
-      event.enrichments = enrichments;
-    }
+    const deliveryTargeting = resolveRuleDeliveryForChannel(ctx, channel === 'audit' ? 'audit' : 'default');
+    const event = buildErrorEventFromContext(
+      ctx,
+      channel,
+      channelPolicy,
+      enrichments,
+      error,
+      durationMs,
+    );
 
     await emitEvent(
       {
@@ -1828,6 +783,8 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       ctx,
       channelMasker,
       event,
+      { enabled: inspectorEnabled, buffer: eventBuffer },
+      deliveryTargeting,
     );
   }
 
@@ -1841,18 +798,29 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
 
     onInit: async (config: PluginConfig) => {
       const nextConfig = mergeLoggingConfig(defaultConfig ?? {}, config as LoggingConfig);
-      validateConfig(nextConfig);
+      validateLoggingConfig(nextConfig);
 
       await resetRuntimeState();
 
       storedConfig = nextConfig;
+      const inspectorCfg = resolveInspectorConfig(storedConfig.inspector);
+      inspectorEnabled = inspectorCfg.enabled;
+      eventBuffer = new EventRingBuffer(inspectorCfg.bufferSize);
       policy = normalizeConfig(storedConfig);
       defaultMasker = policy.redaction.masking?.enabled ? createMasker(policy.redaction.masking) : null;
       auditMasker = policy.audit.redaction.masking?.enabled ? createMasker(policy.audit.redaction.masking) : null;
       defaultProcessors = compileLoggingProcessors(policy.processors, 'logging.processors');
       auditProcessors = compileLoggingProcessors(policy.audit.processors, 'logging.audit.processors');
-      defaultRuntime = createChannelRuntime(policy, 'default');
-      auditRuntime = createChannelRuntime(policy.audit, 'audit');
+      defaultRuntime = createChannelRuntime(
+        policy,
+        'default',
+        buildRuleTemplateRuntimeOutputs(storedConfig, 'default'),
+      );
+      auditRuntime = createChannelRuntime(
+        policy.audit,
+        'audit',
+        buildRuleTemplateRuntimeOutputs(storedConfig, 'audit'),
+      );
     },
 
     onRequest: async (ctx: PlugContext) => {
@@ -2001,12 +969,98 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       await resetRuntimeState();
     },
 
+    getPublicConfig: (config: PluginConfig) => {
+      const sourceConfig = Object.keys(config).length > 0 ? config as LoggingConfig : storedConfig;
+      return sanitizeLoggingConfigView(sourceConfig);
+    },
+
     controlRuntime: async (action, payload) => {
       if (payload !== undefined && (typeof payload !== 'object' || payload === null || Array.isArray(payload))) {
         throw new Error('Logging runtime control payload must be a JSON object');
       }
 
+      if (action === 'preflight') {
+        return await runLoggingPreflight({
+          storedConfig,
+          request: payload as LoggingPreflightRequest | undefined,
+        }) as unknown as Record<string, unknown>;
+      }
+
+      if (action === 'inspector-query') {
+        if (!inspectorEnabled) {
+          return { ok: true, events: [], stats: { enabled: false, bufferSize: 0, currentCount: 0, totalCaptured: 0, oldestSeq: null, newestSeq: null } };
+        }
+        const filters = resolveInspectorFilters(payload);
+        return { ok: true, events: eventBuffer.getRecent(filters), stats: eventBuffer.getStats() };
+      }
+
+      if (action === 'inspector-aggregate') {
+        if (!inspectorEnabled) {
+          return {
+            ok: true,
+            summary: {
+              totalMatches: 0,
+              channels: [],
+              eventTypes: [],
+              levels: [],
+              methods: [],
+              statusClasses: [],
+              outcomes: [],
+              topPaths: [],
+              duration: { avgMs: null, p95Ms: null, maxMs: null },
+            },
+            stats: { enabled: false, bufferSize: 0, currentCount: 0, totalCaptured: 0, oldestSeq: null, newestSeq: null },
+          };
+        }
+        const filters = resolveInspectorFilters(payload);
+        const topPaths = (
+          payload?.topPaths != null
+          && typeof payload.topPaths === 'number'
+          && Number.isFinite(payload.topPaths)
+        )
+          ? payload.topPaths
+          : undefined;
+        return {
+          ok: true,
+          summary: eventBuffer.getAggregation({ ...filters, topPaths }),
+          stats: eventBuffer.getStats(),
+        };
+      }
+
+      if (action === 'inspector-clear') {
+        eventBuffer.clear();
+        return { ok: true, stats: eventBuffer.getStats() };
+      }
+
+      if (action === 'inspector-simulate') {
+        return runLoggingSimulationPreview({
+          payload: payload as unknown as LoggingSimulationPayload,
+          storedConfig,
+          inspectorEnabled,
+          eventBuffer,
+          runProcessorChain,
+        });
+      }
+
+      if (action === 'privacy-preview') {
+        return runLoggingPrivacyPreview({
+          payload: payload as unknown as LoggingSimulationPayload,
+          storedConfig,
+          inspectorEnabled,
+          eventBuffer,
+        });
+      }
+
       const request = normalizeRuntimeControlRequest(action, payload);
+      if (request.action === 'purge') {
+        if (!request.destinationId && !request.confirmAll) {
+          throw new Error('Spillover purge across multiple destinations requires confirmAll=true or a specific destinationId.');
+        }
+        if (!request.confirmPurge) {
+          throw new Error('Spillover purge is destructive. Re-run the action with confirmPurge=true after reviewing the targeted backlog.');
+        }
+      }
+
       const runtime = request.channel === 'audit' ? auditRuntime : defaultRuntime;
       if (request.sinkId) {
         const sink = resolveConfiguredSink(runtime, request.sinkId);
@@ -2016,6 +1070,8 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
 
         const result = await sink.instance.control(request.action, {
           destinationId: request.destinationId,
+          confirmPurge: request.confirmPurge,
+          confirmAll: request.confirmAll,
         });
 
         return {
@@ -2036,6 +1092,8 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
 
       const result = await manager.control(request.action, {
         destinationId: request.destinationId,
+        confirmPurge: request.confirmPurge,
+        confirmAll: request.confirmAll,
       });
 
       return {

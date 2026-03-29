@@ -18,7 +18,9 @@ function httpRequest(
     const parsed = new URL(url);
     const reqHeaders: Record<string, string> = { ...headers };
     if (body) {
-      reqHeaders['content-type'] = 'application/json';
+      if (!Object.keys(reqHeaders).some((header) => header.toLowerCase() === 'content-type')) {
+        reqHeaders['content-type'] = 'application/json';
+      }
       reqHeaders['content-length'] = Buffer.byteLength(body).toString();
     }
     const req = http.request({
@@ -212,6 +214,95 @@ describe('Plugin pipeline integration', () => {
       msg: 'incoming request',
       requestBody: payload,
     }));
+  });
+
+  it('should skip logging-only request buffering when content-length exceeds the capture limit', async () => {
+    const registry = new PluginRegistry();
+    const observer: Plugin = {
+      metadata: { name: 'body-observer', version: '1.0.0', priority: 10 },
+      async onRequest(ctx) {
+        ctx.state.set('observedBodyLength', ctx.request.body?.length ?? null);
+      },
+      async onResponse(ctx) {
+        const observed = ctx.state.get('observedBodyLength');
+        ctx.response.headers['x-observed-body-length'] = observed === null ? 'null' : String(observed);
+      },
+    };
+    registry.register(observer);
+    registry.register(createLoggingPlugin());
+    await registry.updateConfig('logging', {
+      preset: 'service',
+      outputs: {
+        stdout: { format: 'json' },
+      },
+      capture: {
+        request: { enabled: true, body: true },
+        body: { maxSize: 8 },
+      },
+    });
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+    });
+    await server.start();
+    const url = `http://127.0.0.1:${server.address!.port}`;
+
+    const payload = JSON.stringify({ value: 'x'.repeat(64) });
+    const res = await httpRequest(`${url}/echo`, 'POST', payload);
+    await server.stop();
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['x-observed-body-length']).toBe('null');
+    expect(JSON.parse(res.body).body).toBe(payload);
+  });
+
+  it('should skip logging-only request buffering for excluded content types', async () => {
+    const registry = new PluginRegistry();
+    const observer: Plugin = {
+      metadata: { name: 'body-observer', version: '1.0.0', priority: 10 },
+      async onRequest(ctx) {
+        ctx.state.set('observedBodyLength', ctx.request.body?.length ?? null);
+      },
+      async onResponse(ctx) {
+        const observed = ctx.state.get('observedBodyLength');
+        ctx.response.headers['x-observed-body-length'] = observed === null ? 'null' : String(observed);
+      },
+    };
+    registry.register(observer);
+    registry.register(createLoggingPlugin());
+    await registry.updateConfig('logging', {
+      preset: 'service',
+      outputs: {
+        stdout: { format: 'json' },
+      },
+      capture: {
+        request: { enabled: true, body: true },
+      },
+    });
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+    });
+    await server.start();
+    const url = `http://127.0.0.1:${server.address!.port}`;
+
+    const payload = 'raw-binary-payload';
+    const res = await httpRequest(`${url}/echo`, 'POST', payload, {
+      'content-type': 'application/octet-stream',
+    });
+    await server.stop();
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['x-observed-body-length']).toBe('null');
+    expect(JSON.parse(res.body).body).toBe(payload);
   });
 
   it('should ignore spoofed X-Forwarded-For headers when trustProxy is disabled', async () => {

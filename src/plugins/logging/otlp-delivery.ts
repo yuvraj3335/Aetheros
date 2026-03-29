@@ -1,6 +1,15 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { gzipSync } from 'node:zlib';
+import type { Agent } from 'undici';
 import type { CanonicalLogEvent } from '../logging.plugin.js';
+import { isDestinationTargeted, type DeliveryEnqueueOptions } from './delivery-targeting.js';
+import {
+  DeliverySpilloverStore,
+  type DeliverySpilloverBatch,
+  type DeliverySpilloverPayload,
+  type DeliverySpilloverRuntimeState,
+  type DeliverySpilloverScope,
+} from './delivery-spillover.js';
 import {
   SUPPORTED_DELIVERY_ACTIONS,
   type DeliveryControlAction,
@@ -10,6 +19,28 @@ import {
   type DeliveryManagerRuntimeState,
 } from './delivery-controls.js';
 import { normalizeDeliveryConfig, type ResolvedDeliveryConfig } from './http-delivery.js';
+import {
+  cloneOutputRouting,
+  intersectOutputRouting,
+  matchesOutputRouting,
+  normalizeOutputRouting,
+  type ResolvedOutputRouting,
+} from './routing.js';
+import {
+  prepareTransportAuthHeaders,
+  sanitizeHeaderRecord,
+  type TransportAuthRuntimeState,
+} from './transport-auth.js';
+import {
+  closeTransportDispatchers,
+  prepareTransportTls,
+  type TransportTlsRuntimeState,
+} from './transport-security.js';
+import {
+  combineSecretComponentPostures,
+  cloneSecretPosture,
+  type SecretPostureRuntimeState,
+} from './secret-posture.js';
 import type {
   CompressionFormat,
   DeliveryConfig,
@@ -21,20 +52,42 @@ import type {
 export interface ResolvedOtlpOutputConfig {
   id: string;
   enabled: boolean;
+  ruleOnly?: boolean;
+  routing: ResolvedOutputRouting;
+  template?: string;
+  defaultsApplied: boolean;
   protocol: OtlpProtocol;
   url: string;
   headers: Record<string, string>;
+  auth?: TransportAuthRuntimeState;
+  tls?: TransportTlsRuntimeState;
+  secretPosture?: SecretPostureRuntimeState;
   timeoutMs: number;
   compression: CompressionFormat;
   resourceAttributes: Record<string, TelemetryValue>;
   scopeName: string;
   scopeVersion: string;
+  dispatcher?: Agent;
 }
 
 export interface OtlpOutputRuntimeState {
   id: string;
   protocol: OtlpProtocol;
   url: string;
+  routing: ResolvedOutputRouting;
+  auth?: TransportAuthRuntimeState;
+  tls?: TransportTlsRuntimeState;
+  secretPosture?: SecretPostureRuntimeState;
+  template?: string;
+  defaultsApplied: boolean;
+  resolvedConfig: {
+    compression: CompressionFormat;
+    timeoutMs: number;
+    headers: Record<string, string>;
+    resourceAttributes: Record<string, TelemetryValue>;
+    scopeName: string;
+    scopeVersion: string;
+  };
   health: 'healthy' | 'retrying' | 'degraded' | 'paused';
   paused: boolean;
   inFlight: boolean;
@@ -42,11 +95,13 @@ export interface OtlpOutputRuntimeState {
   queuedBytes: number;
   oldestQueuedAt?: string;
   oldestQueuedAgeMs?: number;
+  spillover: DeliverySpilloverRuntimeState;
   acceptedEvents: number;
   sentEvents: number;
   droppedEvents: number;
   retriedBatches: number;
   failedBatches: number;
+  filteredEvents: number;
   consecutiveFailures: number;
   lastAttemptAt?: string;
   lastSuccessAt?: string;
@@ -58,6 +113,12 @@ export interface OtlpOutputRuntimeState {
 }
 
 interface QueueEntry {
+  event: CanonicalLogEvent;
+  bytes: number;
+  enqueuedAt: number;
+}
+
+interface PersistedOtlpQueueEntry {
   event: CanonicalLogEvent;
   bytes: number;
   enqueuedAt: number;
@@ -123,6 +184,7 @@ class OtlpDeliverySink {
   private droppedEvents = 0;
   private retriedBatches = 0;
   private failedBatches = 0;
+  private filteredEvents = 0;
   private consecutiveFailures = 0;
   private lastAttemptAt?: string;
   private lastSuccessAt?: string;
@@ -133,15 +195,49 @@ class OtlpDeliverySink {
   private lastTestError?: string;
   private lastFailureTs?: number;
   private lastSuccessTs?: number;
-  private capacityWaiters = new Set<() => void>();
+  private readonly spillover: DeliverySpilloverStore<PersistedOtlpQueueEntry>;
 
   constructor(
     private readonly output: ResolvedOtlpOutputConfig,
     private readonly delivery: ResolvedDeliveryConfig,
-  ) {}
+    scope: Omit<DeliverySpilloverScope, 'destinationId'>,
+  ) {
+    this.spillover = new DeliverySpilloverStore<PersistedOtlpQueueEntry>(
+      delivery.spillover,
+      {
+        channel: scope.channel,
+        transport: scope.transport,
+        sinkId: scope.sinkId,
+        destinationId: output.id,
+      },
+    );
 
-  async enqueue(event: CanonicalLogEvent): Promise<void> {
+    if (this.spillover.hasItems && !this.paused && this.isReadyForDelivery()) {
+      this.scheduleFlush();
+    }
+
+    if (!this.isReadyForDelivery() && this.output.secretPosture) {
+      this.lastError = this.output.secretPosture.summary;
+      this.lastErrorAt = new Date().toISOString();
+      this.lastFailureTs = Date.now();
+    }
+  }
+
+  async enqueue(event: CanonicalLogEvent, targeting?: DeliveryEnqueueOptions): Promise<void> {
     if (this.closed || !this.output.enabled) {
+      return;
+    }
+
+    if (!isDestinationTargeted(targeting, this.output.id, this.output.ruleOnly === true)) {
+      return;
+    }
+
+    const routing = targeting?.routingByDestinationId?.[this.output.id]
+      ? intersectOutputRouting(this.output.routing, targeting.routingByDestinationId[this.output.id]!)
+      : this.output.routing;
+
+    if (!matchesOutputRouting(routing, event)) {
+      this.filteredEvents += 1;
       return;
     }
 
@@ -151,9 +247,17 @@ class OtlpDeliverySink {
       return;
     }
 
-    const accepted = await this.reserveCapacity(entry.bytes);
-    if (!accepted) {
+    const outcome = await this.reserveCapacity(entry);
+    if (outcome === 'rejected') {
       this.dropEntries([entry], 'delivery queue remained full');
+      return;
+    }
+
+    if (outcome === 'spilled') {
+      this.acceptedEvents += 1;
+      if (!this.paused && this.isReadyForDelivery()) {
+        this.scheduleFlush();
+      }
       return;
     }
 
@@ -161,7 +265,7 @@ class OtlpDeliverySink {
     this.queuedBytes += entry.bytes;
     this.acceptedEvents += 1;
 
-    if (this.paused) {
+    if (this.paused || !this.isReadyForDelivery()) {
       return;
     }
 
@@ -180,6 +284,26 @@ class OtlpDeliverySink {
       id: this.output.id,
       protocol: this.output.protocol,
       url: this.output.url,
+      routing: cloneOutputRouting(this.output.routing),
+      auth: this.output.auth ? {
+        ...this.output.auth,
+        sources: { ...this.output.auth.sources },
+      } : undefined,
+      tls: this.output.tls ? {
+        ...this.output.tls,
+        sources: { ...this.output.tls.sources },
+      } : undefined,
+      secretPosture: cloneSecretPosture(this.output.secretPosture),
+      template: this.output.template,
+      defaultsApplied: this.output.defaultsApplied,
+      resolvedConfig: {
+        compression: this.output.compression,
+        timeoutMs: this.output.timeoutMs,
+        headers: sanitizeHeaderRecord(this.output.headers) ?? {},
+        resourceAttributes: cloneValue(this.output.resourceAttributes),
+        scopeName: this.output.scopeName,
+        scopeVersion: this.output.scopeVersion,
+      },
       health: this.resolveHealth(),
       paused: this.paused,
       inFlight: this.flushPromise !== null,
@@ -187,11 +311,13 @@ class OtlpDeliverySink {
       queuedBytes: this.queuedBytes,
       oldestQueuedAt: oldestQueued ? new Date(oldestQueued.enqueuedAt).toISOString() : undefined,
       oldestQueuedAgeMs: oldestQueued ? Date.now() - oldestQueued.enqueuedAt : undefined,
+      spillover: this.spillover.getRuntimeState(),
       acceptedEvents: this.acceptedEvents,
       sentEvents: this.sentEvents,
       droppedEvents: this.droppedEvents,
       retriedBatches: this.retriedBatches,
       failedBatches: this.failedBatches,
+      filteredEvents: this.filteredEvents,
       consecutiveFailures: this.consecutiveFailures,
       lastAttemptAt: this.lastAttemptAt,
       lastSuccessAt: this.lastSuccessAt,
@@ -201,6 +327,10 @@ class OtlpDeliverySink {
       lastTestStatus: this.lastTestStatus,
       lastTestError: this.lastTestError,
     };
+  }
+
+  isRuleOnly(): boolean {
+    return this.output.ruleOnly === true;
   }
 
   matchesDestinationId(destinationId: string): boolean {
@@ -227,7 +357,7 @@ class OtlpDeliverySink {
     const changed = this.paused;
     this.paused = false;
 
-    if (this.queue.length > 0) {
+    if (this.isReadyForDelivery() && (this.queue.length > 0 || this.spillover.hasItems)) {
       this.requestFlush();
     }
 
@@ -251,12 +381,21 @@ class OtlpDeliverySink {
       );
     }
 
-    if (this.queue.length === 0 && !this.flushPromise) {
+    if (!this.isReadyForDelivery()) {
+      return this.buildControlResult(
+        'flush',
+        false,
+        false,
+        this.output.secretPosture?.summary ?? 'Secret references must be fixed before this destination can flush',
+      );
+    }
+
+    if (this.queue.length === 0 && !this.flushPromise && !this.spillover.hasItems) {
       return this.buildControlResult(
         'flush',
         true,
         false,
-        'Destination queue is already empty',
+        'Destination queue and spillover are already empty',
       );
     }
 
@@ -271,8 +410,94 @@ class OtlpDeliverySink {
     );
   }
 
+  async replay(): Promise<DeliveryControlResult<OtlpOutputRuntimeState>> {
+    if (this.paused) {
+      return this.buildControlResult(
+        'replay',
+        false,
+        false,
+        'Destination is paused; resume it before replaying spillover',
+      );
+    }
+
+    if (!this.isReadyForDelivery()) {
+      return this.buildControlResult(
+        'replay',
+        false,
+        false,
+        this.output.secretPosture?.summary ?? 'Secret references must be fixed before this destination can replay spillover',
+      );
+    }
+
+    if (!this.delivery.spillover.enabled) {
+      return this.buildControlResult(
+        'replay',
+        false,
+        false,
+        'Disk spillover is disabled for this destination',
+      );
+    }
+
+    if (!this.spillover.hasItems && !this.flushPromise) {
+      return this.buildControlResult(
+        'replay',
+        true,
+        false,
+        'No spooled events are waiting for replay',
+      );
+    }
+
+    this.requestFlush();
+    await this.flushPromise;
+
+    return this.buildControlResult(
+      'replay',
+      true,
+      true,
+      'Replay completed for the selected destination',
+    );
+  }
+
+  async purge(): Promise<DeliveryControlResult<OtlpOutputRuntimeState>> {
+    if (!this.delivery.spillover.enabled) {
+      return this.buildControlResult(
+        'purge',
+        false,
+        false,
+        'Disk spillover is disabled for this destination',
+      );
+    }
+
+    if (this.flushPromise !== null) {
+      return this.buildControlResult(
+        'purge',
+        false,
+        false,
+        'Destination is actively flushing; wait for delivery to settle before purging spillover',
+      );
+    }
+
+    const purged = await this.spillover.purge();
+    return this.buildControlResult(
+      'purge',
+      true,
+      purged.purgedItems > 0,
+      purged.purgedItems > 0
+        ? `Purged ${purged.purgedItems} spooled events from disk spillover`
+        : 'Disk spillover was already empty',
+    );
+  }
+
   async test(): Promise<DeliveryControlResult<OtlpOutputRuntimeState>> {
     this.lastTestAt = new Date().toISOString();
+
+    if (!this.isReadyForDelivery()) {
+      const message = this.output.secretPosture?.summary
+        ?? 'Destination is not ready because secret references need attention';
+      this.lastTestStatus = 'failure';
+      this.lastTestError = message;
+      return this.buildControlResult('test', false, false, message);
+    }
 
     try {
       const diagnostic = this.buildBatchPayload([
@@ -302,11 +527,8 @@ class OtlpDeliverySink {
     this.closed = true;
     this.clearFlushTimer();
 
-    if (this.paused && !this.flushPromise && this.queue.length > 0) {
-      const remaining = this.queue.splice(0);
-      this.queuedBytes = 0;
-      this.dropEntries(remaining, 'delivery shutdown while paused');
-      this.notifyCapacityAvailable();
+    if ((this.paused || !this.isReadyForDelivery()) && !this.flushPromise && this.queue.length > 0) {
+      await this.persistOrDrop(this.drainQueue(), 'delivery shutdown while paused');
       return;
     }
 
@@ -327,16 +549,17 @@ class OtlpDeliverySink {
     ]);
 
     if (timedOut && this.queue.length > 0) {
-      const remaining = this.queue.splice(0);
-      this.queuedBytes = 0;
-      this.dropEntries(remaining, 'delivery shutdown flush timed out');
-      this.notifyCapacityAvailable();
+      await this.persistOrDrop(this.drainQueue(), 'delivery shutdown flush timed out');
     }
   }
 
   private resolveHealth(): 'healthy' | 'retrying' | 'degraded' | 'paused' {
     if (this.paused) {
       return 'paused';
+    }
+
+    if (!this.isReadyForDelivery()) {
+      return 'degraded';
     }
 
     if (this.retrying) {
@@ -375,29 +598,55 @@ class OtlpDeliverySink {
     };
   }
 
-  private async reserveCapacity(bytes: number): Promise<boolean> {
-    while (this.isQueueFull(bytes)) {
+  private async reserveCapacity(entry: QueueEntry): Promise<'queued' | 'spilled' | 'rejected'> {
+    while (this.isQueueFull(entry.bytes)) {
       switch (this.delivery.queue.overflow) {
         case 'drop-oldest':
-          this.dropOldestUntilFits(bytes);
-          if (!this.isQueueFull(bytes)) {
-            return true;
+          await this.evictOldestUntilFits(entry.bytes);
+          if (!this.isQueueFull(entry.bytes)) {
+            return 'queued';
           }
-          return false;
+          return 'rejected';
         case 'drop-newest':
-          return false;
+          return await this.persistEntryDirectly(entry, 'delivery queue overflow: dropped newest');
         case 'block':
-          this.requestFlush();
-          if (!await this.waitForCapacity()) {
-            return false;
+          await this.waitForQueueCapacity(entry.bytes);
+          if (!this.isQueueFull(entry.bytes)) {
+            return 'queued';
           }
-          break;
+          return await this.persistEntryDirectly(
+            entry,
+            `delivery queue remained full after waiting ${this.delivery.queue.blockTimeoutMs}ms under block overflow policy`,
+          );
         default:
-          return false;
+          return 'rejected';
       }
     }
 
-    return true;
+    return 'queued';
+  }
+
+  private async waitForQueueCapacity(nextBytes: number): Promise<void> {
+    this.requestFlush();
+
+    if (!this.isQueueFull(nextBytes)) {
+      return;
+    }
+
+    const timeoutMs = this.delivery.queue.blockTimeoutMs;
+    if (timeoutMs <= 0) {
+      return;
+    }
+
+    if (!this.flushPromise) {
+      await delay(timeoutMs);
+      return;
+    }
+
+    await Promise.race([
+      this.flushPromise.catch(() => undefined),
+      delay(timeoutMs),
+    ]);
   }
 
   private isQueueFull(nextBytes: number): boolean {
@@ -405,7 +654,7 @@ class OtlpDeliverySink {
       || (this.queuedBytes + nextBytes) > this.delivery.queue.maxBytes;
   }
 
-  private dropOldestUntilFits(nextBytes: number): void {
+  private async evictOldestUntilFits(nextBytes: number): Promise<void> {
     while (this.queue.length > 0 && this.isQueueFull(nextBytes)) {
       const oldest = this.queue.shift();
       if (!oldest) {
@@ -413,39 +662,7 @@ class OtlpDeliverySink {
       }
 
       this.queuedBytes -= oldest.bytes;
-      this.dropEntries([oldest], 'delivery queue overflow: dropped oldest');
-    }
-
-    this.notifyCapacityAvailable();
-  }
-
-  private waitForCapacity(): Promise<boolean> {
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        this.capacityWaiters.delete(release);
-        resolve(false);
-      }, this.delivery.queue.blockTimeoutMs);
-      timer.unref();
-
-      const release = () => {
-        clearTimeout(timer);
-        this.capacityWaiters.delete(release);
-        resolve(true);
-      };
-
-      this.capacityWaiters.add(release);
-    });
-  }
-
-  private notifyCapacityAvailable(): void {
-    if (this.capacityWaiters.size === 0) {
-      return;
-    }
-
-    const waiters = [...this.capacityWaiters];
-    this.capacityWaiters.clear();
-    for (const release of waiters) {
-      release();
+      await this.persistOrDrop([oldest], 'delivery queue overflow: spilled oldest');
     }
   }
 
@@ -455,7 +672,13 @@ class OtlpDeliverySink {
   }
 
   private scheduleFlush(): void {
-    if (this.flushTimer || this.closed || this.paused || this.queue.length === 0) {
+    if (
+      this.flushTimer
+      || this.closed
+      || this.paused
+      || !this.isReadyForDelivery()
+      || (this.queue.length === 0 && !this.spillover.hasItems)
+    ) {
       return;
     }
 
@@ -476,36 +699,57 @@ class OtlpDeliverySink {
   }
 
   private requestFlush(): void {
-    if (this.flushPromise || this.paused || this.queue.length === 0) {
+    if (
+      this.flushPromise
+      || this.paused
+      || !this.isReadyForDelivery()
+      || (this.queue.length === 0 && !this.spillover.hasItems)
+    ) {
       return;
     }
 
     this.clearFlushTimer();
     this.flushPromise = this.flushLoop().finally(() => {
       this.flushPromise = null;
-      if (!this.closed && !this.paused && this.queue.length > 0) {
+      if (!this.closed && !this.paused && (this.queue.length > 0 || this.spillover.hasItems)) {
         this.scheduleFlush();
       }
     });
   }
 
   private async flushLoop(): Promise<void> {
-    while (this.queue.length > 0) {
+    while (this.queue.length > 0 || this.spillover.hasItems) {
       if (this.paused) {
         break;
       }
 
-      const batch = this.takeBatch();
-      const delivered = await this.sendBatchWithRetry(batch);
-      this.notifyCapacityAvailable();
+      const replayBatch = this.spillover.hasItems
+        ? await this.takeReplayBatch()
+        : null;
+      const batch = replayBatch
+        ? this.buildBatchPayload(replayBatch.entries)
+        : this.takeQueueBatch();
+      if (replayBatch) {
+        this.spillover.beginReplay();
+      }
 
-      if (!delivered && this.closed) {
+      const delivered = await this.sendBatchWithRetry(batch);
+      if (replayBatch) {
+        if (delivered) {
+          await this.spillover.ackBatch(replayBatch.spilloverBatch);
+          this.spillover.endReplay(replayBatch.entries.length);
+        } else {
+          this.spillover.endReplay(0);
+        }
+      }
+
+      if (!delivered) {
         break;
       }
     }
   }
 
-  private takeBatch(): BatchPayload {
+  private takeQueueBatch(): BatchPayload {
     const entries: QueueEntry[] = [];
     let batchBytes = 0;
 
@@ -522,6 +766,28 @@ class OtlpDeliverySink {
     }
 
     return this.buildBatchPayload(entries);
+  }
+
+  private async takeReplayBatch(): Promise<{
+    entries: QueueEntry[];
+    spilloverBatch: DeliverySpilloverBatch<PersistedOtlpQueueEntry>;
+  } | null> {
+    const spilloverBatch = await this.spillover.loadBatch(
+      this.delivery.batch.maxItems,
+      this.delivery.batch.maxBytes,
+    );
+    if (spilloverBatch.items.length === 0) {
+      return null;
+    }
+
+    return {
+      entries: spilloverBatch.items.map((item) => ({
+        event: cloneValue(item.data.event),
+        bytes: item.data.bytes,
+        enqueuedAt: item.data.enqueuedAt,
+      })),
+      spilloverBatch,
+    };
   }
 
   private buildBatchPayload(entries: QueueEntry[]): BatchPayload {
@@ -545,6 +811,10 @@ class OtlpDeliverySink {
     return { entries, body, headers };
   }
 
+  private isReadyForDelivery(): boolean {
+    return this.output.secretPosture?.ready !== false;
+  }
+
   private async sendBatchWithRetry(batch: BatchPayload): Promise<boolean> {
     for (let attempt = 1; attempt <= this.delivery.retry.maxAttempts; attempt += 1) {
       this.lastAttemptAt = new Date().toISOString();
@@ -566,7 +836,7 @@ class OtlpDeliverySink {
         if (!this.delivery.retry.statusCodes.includes(response.status) || attempt === this.delivery.retry.maxAttempts) {
           this.markFailure(message);
           this.failedBatches += 1;
-          this.dropEntries(batch.entries, message);
+          await this.persistOrDrop(batch.entries, message);
           return false;
         }
 
@@ -577,7 +847,7 @@ class OtlpDeliverySink {
         if (attempt === this.delivery.retry.maxAttempts) {
           this.markFailure(message);
           this.failedBatches += 1;
-          this.dropEntries(batch.entries, message);
+          await this.persistOrDrop(batch.entries, message);
           return false;
         }
 
@@ -593,14 +863,16 @@ class OtlpDeliverySink {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.output.timeoutMs);
     timeout.unref();
+    const requestInit: RequestInit & { dispatcher?: Agent } = {
+      method: 'POST',
+      headers: batch.headers,
+      body: typeof batch.body === 'string' ? batch.body : new Uint8Array(batch.body),
+      dispatcher: this.output.dispatcher,
+      signal: controller.signal,
+    };
 
     try {
-      return await fetch(this.output.url, {
-        method: 'POST',
-        headers: batch.headers,
-        body: typeof batch.body === 'string' ? batch.body : new Uint8Array(batch.body),
-        signal: controller.signal,
-      });
+      return await fetch(this.output.url, requestInit);
     } finally {
       clearTimeout(timeout);
     }
@@ -612,6 +884,46 @@ class OtlpDeliverySink {
       this.delivery.retry.initialDelayMs * (2 ** Math.max(0, attempt - 1)),
     );
     await delay(delayMs);
+  }
+
+  private async persistEntryDirectly(
+    entry: QueueEntry,
+    reason: string,
+  ): Promise<'spilled' | 'rejected'> {
+    const persisted = await this.spillover.storeMany([this.toSpilloverPayload(entry)], reason);
+    return persisted.stored > 0 ? 'spilled' : 'rejected';
+  }
+
+  private async persistOrDrop(entries: QueueEntry[], reason: string): Promise<void> {
+    if (entries.length === 0) {
+      return;
+    }
+
+    const persisted = await this.spillover.storeMany(
+      entries.map((entry) => this.toSpilloverPayload(entry)),
+      reason,
+    );
+    if (persisted.rejected > 0) {
+      const rejectedEntries = entries.slice(entries.length - persisted.rejected);
+      this.dropEntries(rejectedEntries, reason);
+    }
+  }
+
+  private toSpilloverPayload(entry: QueueEntry): DeliverySpilloverPayload<PersistedOtlpQueueEntry> {
+    return {
+      bytes: entry.bytes,
+      data: {
+        event: cloneValue(entry.event),
+        bytes: entry.bytes,
+        enqueuedAt: entry.enqueuedAt,
+      },
+    };
+  }
+
+  private drainQueue(): QueueEntry[] {
+    const entries = this.queue.splice(0);
+    this.queuedBytes = 0;
+    return entries;
   }
 
   private dropEntries(entries: QueueEntry[], reason: string): void {
@@ -640,26 +952,32 @@ class OtlpDeliverySink {
 
 export class OtlpDeliveryManager {
   private readonly sinks: OtlpDeliverySink[];
+  private readonly dispatchers: Array<ResolvedOtlpOutputConfig['dispatcher']>;
 
   constructor(
     outputConfigs: OtlpOutputConfig[] | undefined,
     deliveryConfig: DeliveryConfig | undefined,
+    scope: Omit<DeliverySpilloverScope, 'destinationId'> = {
+      channel: 'default',
+      transport: 'otlp',
+    },
   ) {
     const resolvedOutputs = resolveOtlpOutputs(outputConfigs).filter((output) => output.enabled);
     const resolvedDelivery = normalizeDeliveryConfig(deliveryConfig);
-    this.sinks = resolvedOutputs.map((output) => new OtlpDeliverySink(output, resolvedDelivery));
+    this.dispatchers = resolvedOutputs.map((output) => output.dispatcher);
+    this.sinks = resolvedOutputs.map((output) => new OtlpDeliverySink(output, resolvedDelivery, scope));
   }
 
   get isConfigured(): boolean {
     return this.sinks.length > 0;
   }
 
-  async enqueue(event: CanonicalLogEvent): Promise<void> {
+  async enqueue(event: CanonicalLogEvent, targeting?: DeliveryEnqueueOptions): Promise<void> {
     if (this.sinks.length === 0) {
       return;
     }
 
-    await Promise.all(this.sinks.map((sink) => sink.enqueue(event)));
+    await Promise.all(this.sinks.map((sink) => sink.enqueue(event, targeting)));
   }
 
   async control(
@@ -687,6 +1005,12 @@ export class OtlpDeliveryManager {
         case 'flush':
           destinations.push(await sink.flush());
           break;
+        case 'replay':
+          destinations.push(await sink.replay());
+          break;
+        case 'purge':
+          destinations.push(await sink.purge());
+          break;
         case 'test':
           destinations.push(await sink.test());
           break;
@@ -699,12 +1023,15 @@ export class OtlpDeliveryManager {
   getRuntimeState(): DeliveryManagerRuntimeState<OtlpOutputRuntimeState> {
     return {
       supportedActions: [...SUPPORTED_DELIVERY_ACTIONS],
-      destinations: this.sinks.map((sink) => sink.getRuntimeState()),
+      destinations: this.sinks
+        .filter((sink) => !sink.isRuleOnly())
+        .map((sink) => sink.getRuntimeState()),
     };
   }
 
   async close(): Promise<void> {
     await Promise.all(this.sinks.map((sink) => sink.close()));
+    await closeTransportDispatchers(this.dispatchers);
   }
 
   private selectSinks(destinationId?: string): OtlpDeliverySink[] {
@@ -721,18 +1048,82 @@ function resolveOtlpOutput(config: OtlpOutputConfig, index: number): ResolvedOtl
     throw new Error(`logging.outputs.otlp[${index}] requires "url"`);
   }
 
+  assertValidHttpUrl(config.url, `logging.outputs.otlp[${index}].url`);
+  assertValidOtlpProtocol(config.protocol, `logging.outputs.otlp[${index}].protocol`);
+  assertValidCompression(config.compression, `logging.outputs.otlp[${index}].compression`);
+  assertValidTimeout(config.timeoutMs, `logging.outputs.otlp[${index}].timeoutMs`);
+  const resolvedTransport = prepareTransportAuthHeaders(
+    config.headers,
+    config.auth,
+    `logging.outputs.otlp[${index}]`,
+  );
+  const resolvedTls = prepareTransportTls(config.url, config.tls, `logging.outputs.otlp[${index}]`);
+  const secretPosture = combineSecretComponentPostures(
+    resolvedTransport.posture,
+    resolvedTls?.posture,
+  );
+
   return {
     id: config.id ?? `otlp-${index + 1}`,
     enabled: config.enabled !== false,
+    ruleOnly: config.__ruleOnly === true,
+    routing: normalizeOutputRouting(config.routing),
+    template: config.__resolvedFrom?.template ?? config.template,
+    defaultsApplied: config.__resolvedFrom?.defaultsApplied === true,
     protocol: config.protocol ?? 'http/json',
     url: config.url,
-    headers: { ...(config.headers ?? {}) },
+    headers: resolvedTransport.headers,
+    auth: resolvedTransport.auth,
+    tls: resolvedTls?.summary,
+    secretPosture,
     timeoutMs: config.timeoutMs ?? 5000,
     compression: config.compression ?? 'none',
     resourceAttributes: { ...(config.resourceAttributes ?? {}) },
     scopeName: config.scopeName ?? DEFAULT_SCOPE_NAME,
     scopeVersion: config.scopeVersion ?? DEFAULT_SCOPE_VERSION,
+    dispatcher: resolvedTls?.dispatcher,
   };
+}
+
+function assertValidOtlpProtocol(value: string | undefined, label: string): void {
+  if (value === undefined) {
+    return;
+  }
+
+  if (value !== 'http/json') {
+    throw new Error(`${label} must be "http/json"`);
+  }
+}
+
+function assertValidCompression(value: CompressionFormat | undefined, label: string): void {
+  if (value === undefined) {
+    return;
+  }
+
+  if (value !== 'none' && value !== 'gzip') {
+    throw new Error(`${label} must be "none" or "gzip"`);
+  }
+}
+
+function assertValidTimeout(value: number | undefined, label: string): void {
+  if (value === undefined) {
+    return;
+  }
+
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`${label} must be >= 0`);
+  }
+}
+
+export function buildOtlpExportRequestPreview(
+  output: ResolvedOtlpOutputConfig,
+  events: CanonicalLogEvent[],
+): Record<string, unknown> {
+  return toOtlpExportRequest(output, events.map((event) => ({
+    event,
+    bytes: Buffer.byteLength(JSON.stringify(event)),
+    enqueuedAt: Date.now(),
+  })));
 }
 
 function toOtlpExportRequest(output: ResolvedOtlpOutputConfig, entries: QueueEntry[]): Record<string, unknown> {
@@ -945,6 +1336,26 @@ async function readResponseBody(response: Response): Promise<string> {
   }
 }
 
+function cloneValue<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((entry) => cloneValue(entry)) as T;
+  }
+
+  if (isPlainObject(value)) {
+    const result: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      result[key] = cloneValue(entry);
+    }
+    return result as T;
+  }
+
+  return value;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function truncate(value: string, maxLength: number): string {
   if (value.length <= maxLength) {
     return value;
@@ -981,4 +1392,17 @@ function createOtlpDiagnosticEvent(output: ResolvedOtlpOutputConfig): CanonicalL
       'plugcore.delivery.transport': 'otlp',
     },
   };
+}
+
+function assertValidHttpUrl(value: string, label: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`${label} must be a valid absolute http(s) URL`);
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`${label} must use http:// or https://`);
+  }
 }

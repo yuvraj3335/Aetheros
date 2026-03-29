@@ -1,0 +1,183 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AdminServer } from '../../../src/admin/server.js';
+import type { PlugCoreConfig } from '../../../src/config/schema.js';
+import type { Plugin } from '../../../src/plugins/plugin.interface.js';
+import { PluginRegistry } from '../../../src/plugins/registry.js';
+
+function createBaseConfig(): PlugCoreConfig {
+  return {
+    server: { port: 3000, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
+    proxy: { target: 'http://localhost:8080', timeout: 30000, changeOrigin: true, xfwd: true },
+    admin: { port: 9090, enabled: true },
+    plugins: {
+      logging: { enabled: true, priority: 90, config: { preset: 'service' } },
+    },
+    rules: [],
+  };
+}
+
+function createMockPlugin(name: string): Plugin {
+  return {
+    metadata: {
+      name,
+      version: '1.0.0',
+      description: `${name} plugin`,
+      priority: 90,
+    },
+    onInit: vi.fn().mockResolvedValue(undefined),
+    onDestroy: vi.fn().mockResolvedValue(undefined),
+    getRuntimeState: vi.fn(() => ({
+      deliveryHealth: {
+        overallHealth: 'unconfigured',
+        pressure: 'idle',
+        channels: {
+          default: {
+            enabled: false,
+            overallHealth: 'disabled',
+            pressure: 'idle',
+            pressurePolicy: { overflow: 'drop-newest', requestPathBehavior: 'never-block', queueFullBehavior: 'drop-newest' },
+            totalDestinations: 0,
+            activeDestinations: 0,
+            pausedDestinations: 0,
+            retryingDestinations: 0,
+            degradedDestinations: 0,
+            saturatedDestinations: 0,
+            queuedDestinations: 0,
+            totalQueueSize: 0,
+            totalQueuedBytes: 0,
+            totalSpooledItems: 0,
+            totalSpooledBytes: 0,
+            acceptedEvents: 0,
+            sentEvents: 0,
+            droppedEvents: 0,
+            filteredEvents: 0,
+            maxQueueUtilizationPct: 0,
+            transports: {
+              http: { configured: false, overallHealth: 'unconfigured', pressure: 'idle', pressurePolicy: { overflow: 'drop-newest', requestPathBehavior: 'never-block', queueFullBehavior: 'drop-newest' }, destinationCount: 0, activeDestinations: 0, pausedDestinations: 0, retryingDestinations: 0, degradedDestinations: 0, saturatedDestinations: 0, queuedDestinations: 0, totalQueueSize: 0, totalQueuedBytes: 0, totalSpooledItems: 0, totalSpooledBytes: 0, acceptedEvents: 0, sentEvents: 0, droppedEvents: 0, filteredEvents: 0, maxQueueUtilizationPct: 0, destinations: [] },
+              otlp: { configured: false, overallHealth: 'unconfigured', pressure: 'idle', pressurePolicy: { overflow: 'drop-newest', requestPathBehavior: 'never-block', queueFullBehavior: 'drop-newest' }, destinationCount: 0, activeDestinations: 0, pausedDestinations: 0, retryingDestinations: 0, degradedDestinations: 0, saturatedDestinations: 0, queuedDestinations: 0, totalQueueSize: 0, totalQueuedBytes: 0, totalSpooledItems: 0, totalSpooledBytes: 0, acceptedEvents: 0, sentEvents: 0, droppedEvents: 0, filteredEvents: 0, maxQueueUtilizationPct: 0, destinations: [] },
+              sinks: { configured: false, overallHealth: 'unconfigured', pressure: 'idle', pressurePolicy: { overflow: 'drop-newest', requestPathBehavior: 'never-block', queueFullBehavior: 'drop-newest' }, destinationCount: 0, activeDestinations: 0, pausedDestinations: 0, retryingDestinations: 0, degradedDestinations: 0, saturatedDestinations: 0, queuedDestinations: 0, totalQueueSize: 0, totalQueuedBytes: 0, totalSpooledItems: 0, totalSpooledBytes: 0, acceptedEvents: 0, sentEvents: 0, droppedEvents: 0, filteredEvents: 0, maxQueueUtilizationPct: 0, destinations: [] },
+            },
+          },
+          audit: {
+            enabled: false,
+            overallHealth: 'disabled',
+            pressure: 'idle',
+            pressurePolicy: { overflow: 'drop-newest', requestPathBehavior: 'never-block', queueFullBehavior: 'drop-newest' },
+            totalDestinations: 0,
+            activeDestinations: 0,
+            pausedDestinations: 0,
+            retryingDestinations: 0,
+            degradedDestinations: 0,
+            saturatedDestinations: 0,
+            queuedDestinations: 0,
+            totalQueueSize: 0,
+            totalQueuedBytes: 0,
+            totalSpooledItems: 0,
+            totalSpooledBytes: 0,
+            acceptedEvents: 0,
+            sentEvents: 0,
+            droppedEvents: 0,
+            filteredEvents: 0,
+            maxQueueUtilizationPct: 0,
+            transports: {
+              http: { configured: false, overallHealth: 'unconfigured', pressure: 'idle', pressurePolicy: { overflow: 'drop-newest', requestPathBehavior: 'never-block', queueFullBehavior: 'drop-newest' }, destinationCount: 0, activeDestinations: 0, pausedDestinations: 0, retryingDestinations: 0, degradedDestinations: 0, saturatedDestinations: 0, queuedDestinations: 0, totalQueueSize: 0, totalQueuedBytes: 0, totalSpooledItems: 0, totalSpooledBytes: 0, acceptedEvents: 0, sentEvents: 0, droppedEvents: 0, filteredEvents: 0, maxQueueUtilizationPct: 0, destinations: [] },
+              otlp: { configured: false, overallHealth: 'unconfigured', pressure: 'idle', pressurePolicy: { overflow: 'drop-newest', requestPathBehavior: 'never-block', queueFullBehavior: 'drop-newest' }, destinationCount: 0, activeDestinations: 0, pausedDestinations: 0, retryingDestinations: 0, degradedDestinations: 0, saturatedDestinations: 0, queuedDestinations: 0, totalQueueSize: 0, totalQueuedBytes: 0, totalSpooledItems: 0, totalSpooledBytes: 0, acceptedEvents: 0, sentEvents: 0, droppedEvents: 0, filteredEvents: 0, maxQueueUtilizationPct: 0, destinations: [] },
+              sinks: { configured: false, overallHealth: 'unconfigured', pressure: 'idle', pressurePolicy: { overflow: 'drop-newest', requestPathBehavior: 'never-block', queueFullBehavior: 'drop-newest' }, destinationCount: 0, activeDestinations: 0, pausedDestinations: 0, retryingDestinations: 0, degradedDestinations: 0, saturatedDestinations: 0, queuedDestinations: 0, totalQueueSize: 0, totalQueuedBytes: 0, totalSpooledItems: 0, totalSpooledBytes: 0, acceptedEvents: 0, sentEvents: 0, droppedEvents: 0, filteredEvents: 0, maxQueueUtilizationPct: 0, destinations: [] },
+            },
+          },
+        },
+      },
+      channels: {
+        default: {
+          enabled: true,
+          privacy: { redaction: { profile: 'strict', headers: [], queryParams: [], bodyFields: [] }, masking: { enabled: false, builtinPatterns: [], customPatterns: [], maskFields: [], replacement: '[MASKED]' } },
+          enrichment: { profiles: [], processorTemplates: [], staticFields: {} },
+          processors: [],
+          sampling: { policy: { successRate: 1, errorRate: 1, slowRequests: { thresholdMs: 1000, rate: 1, level: 'warn' } }, counters: { totalRequests: 0, sampledResponses: 0, droppedBySuccessRate: 0, droppedByErrorRate: 0, droppedBySlowRate: 0 } },
+          local: { enabled: true, mode: 'shared-request-logger' },
+          delivery: { queue: { maxItems: 1000, maxBytes: 1048576, overflow: 'drop-newest' }, batch: { maxItems: 100, maxBytes: 262144, flushIntervalMs: 1000 }, retry: { maxAttempts: 3, backoffMs: 1000, maxBackoffMs: 10000, jitterMs: 250, statusCodes: [429, 500, 502, 503, 504] }, spillover: { enabled: false, maxItems: 0, maxBytes: 0, directory: '.plugcore-spillover' } },
+          remote: { summary: { enabled: false }, http: { supportedActions: [], destinations: [] }, otlp: { supportedActions: [], destinations: [] }, sinks: [] },
+        },
+        audit: {
+          enabled: false,
+          include: [],
+          privacy: { redaction: { profile: 'strict', headers: [], queryParams: [], bodyFields: [] }, masking: { enabled: false, builtinPatterns: [], customPatterns: [], maskFields: [], replacement: '[MASKED]' } },
+          enrichment: { profiles: [], processorTemplates: [], staticFields: {} },
+          processors: [],
+          sampling: { policy: { successRate: 1, errorRate: 1, slowRequests: { thresholdMs: 1000, rate: 1, level: 'warn' } }, counters: { totalRequests: 0, sampledResponses: 0, droppedBySuccessRate: 0, droppedByErrorRate: 0, droppedBySlowRate: 0 } },
+          local: { enabled: false, mode: 'disabled' },
+          delivery: { queue: { maxItems: 1000, maxBytes: 1048576, overflow: 'drop-newest' }, batch: { maxItems: 100, maxBytes: 262144, flushIntervalMs: 1000 }, retry: { maxAttempts: 3, backoffMs: 1000, maxBackoffMs: 10000, jitterMs: 250, statusCodes: [429, 500, 502, 503, 504] }, spillover: { enabled: false, maxItems: 0, maxBytes: 0, directory: '.plugcore-spillover' } },
+          remote: { summary: { enabled: false }, http: { supportedActions: [], destinations: [] }, otlp: { supportedActions: [], destinations: [] }, sinks: [] },
+        },
+      },
+      processorRegistry: { builtIn: [], custom: [] },
+      sinkRegistry: { builtIn: [], custom: [] },
+      vendorProfileRegistry: { builtIn: [], custom: [] },
+      secretReferenceHealth: {},
+      deliveryThresholds: { policy: { channels: { default: { queueDepthPct: { warning: 75, critical: 90 }, spilloverDepthPct: { warning: 60, critical: 85 }, consecutiveFailures: { warning: 3, critical: 6 }, dropRatePct: { warning: 1, critical: 5, minEvents: 50 }, replayLagMs: { warning: 300000, critical: 900000 }, degradedDestinations: { warning: 1, critical: 2 } }, audit: { queueDepthPct: { warning: 75, critical: 90 }, spilloverDepthPct: { warning: 60, critical: 85 }, consecutiveFailures: { warning: 3, critical: 6 }, dropRatePct: { warning: 1, critical: 5, minEvents: 50 }, replayLagMs: { warning: 300000, critical: 900000 }, degradedDestinations: { warning: 1, critical: 2 } } }, auditOverridesConfigured: false }, summary: { observed: false, status: 'healthy', activeAlerts: 0, warningAlerts: 0, criticalAlerts: 0, noisy: false, noisyTransitions: 0, guidance: [] }, channels: { default: { observed: false, status: 'healthy', activeAlerts: 0, warningAlerts: 0, criticalAlerts: 0, guidance: [], alerts: [] }, audit: { observed: false, status: 'healthy', activeAlerts: 0, warningAlerts: 0, criticalAlerts: 0, guidance: [], alerts: [] } }, alerts: [] },
+      spilloverOperations: { summary: { totalSpooledItems: 0, totalSpooledBytes: 0, replayableDestinations: 0, blockedDestinations: 0 }, destinations: [] },
+      simulator: { enabled: true },
+      inspector: { enabled: true, bufferSize: 200, currentCount: 0, totalCaptured: 0, oldestSeq: null, newestSeq: null },
+    })),
+    controlRuntime: vi.fn(async () => ({ ok: true, events: [], stats: { enabled: true, bufferSize: 200, currentCount: 0, totalCaptured: 0, oldestSeq: null, newestSeq: null } })),
+  };
+}
+
+describe('admin OpenAPI integration', () => {
+  let registry: PluginRegistry;
+  let admin: AdminServer;
+
+  beforeEach(async () => {
+    registry = new PluginRegistry();
+    registry.register(createMockPlugin('logging'));
+    await registry.updateConfig('logging', { preset: 'service' });
+
+    admin = new AdminServer({
+      registry,
+      config: createBaseConfig(),
+      rulesGetter: () => [],
+    });
+  });
+
+  afterEach(async () => {
+    await admin.stop().catch(() => undefined);
+  });
+
+  it('serves the generated OpenAPI document through Swagger UI routes', async () => {
+    const res = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      openapi: '3.1.0',
+      paths: expect.objectContaining({
+        '/health': expect.any(Object),
+        '/plugins/{name}': expect.any(Object),
+        '/sse': expect.any(Object),
+      }),
+    });
+  });
+
+  it('returns PlugCore-style validation errors when schema validation fails', async () => {
+    const res = await admin.fastify.inject({
+      method: 'GET',
+      url: '/events/recent?statusMin=abc',
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      error: 'Query parameter "statusMin" must be an integer',
+    });
+  });
+
+  it('rejects undeclared query params from the OpenAPI contract before service execution', async () => {
+    const res = await admin.fastify.inject({
+      method: 'GET',
+      url: '/events/recent?unexpected=1',
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      error: 'Query parameter "unexpected" is not supported',
+    });
+  });
+});

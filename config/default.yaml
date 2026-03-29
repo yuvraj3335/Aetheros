@@ -3,6 +3,7 @@ server:
   host: '0.0.0.0'
   trustProxy: false
   bufferRequestBody: false
+  maxRequestBodyBytes: 1048576
 
 proxy:
   target: 'http://localhost:8787'
@@ -22,6 +23,106 @@ plugins:
       preset: 'service'
       # level: 'info'                    # 'debug' | 'info' | 'warn' | 'error'
       # schemaProfile: 'plugcore'        # 'plugcore' | 'ecs' | 'otel-flat'
+      # remoteDefaults:
+      #   http:
+      #     timeoutMs: 4000
+      #     compression: 'gzip'
+      #     tls:
+      #       caFile: './certs/org-root-ca.pem'
+      #   otlp:
+      #     timeoutMs: 5000
+      #     tls:
+      #       caEnv: 'OTLP_CA_PEM'
+      #   sinks:
+      #     buffered-http:
+      #       profile: 'splunk-hec'
+      # templates:
+      #   delivery:
+      #     buffered:
+      #       batch:
+      #         maxItems: 100
+      #         flushIntervalMs: 1000
+      #       spillover:
+      #         enabled: true
+      #         path: './data/logging-spillover'
+      #         maxItems: 100000
+      #         maxBytes: 500000000
+      #   enrichmentProfiles:
+      #     service-shared:
+      #       staticFields:
+      #         team: 'platform'
+      #         deployment.tier: 'edge'
+      #       processors:
+      #         - template: 'shared-context'
+      #   processors:
+      #     shared-context:
+      #       - type: 'query-enricher'
+      #         config:
+      #           mappings:
+      #             - from: 'tenant'
+      #               to: 'tenant.id'
+      #               transforms: ['trim', 'lowercase']
+      #       - type: 'request-enricher'
+      #         config:
+      #           mappings:
+      #             - from: 'path'
+      #               to: 'route.path'
+      #   outputs:
+      #     http:
+      #       datadog-shared:
+      #         profile: 'datadog'       # 'generic' | 'datadog' | 'splunk-hec' | 'elastic' | 'loki' | registered custom profile
+      #         url: 'https://http-intake.logs.datadoghq.com/api/v2/logs'
+      #         datadog:
+      #           apiKeyEnv: 'DD_API_KEY'
+      #         profileConfig:
+      #           source: 'plugcore'
+      #           tags: ['team:platform', 'env:production']
+      #       elastic-shared:
+      #         profile: 'elastic'
+      #         url: 'https://elastic.example.com/_bulk'
+      #         profileConfig:
+      #           dataStream:
+      #             dataset: 'plugcore.http'
+      #             namespace: 'production'
+      #           pipeline: 'plugcore-http'
+      #       audit-http:
+      #         url: 'https://logs.example.com/audit'
+      #         tls:
+      #           serverName: 'audit-logs.internal'
+      #     otlp:
+      #       audit-collector:
+      #         url: 'https://otel-collector.internal:4318/v1/logs'
+      #         protocol: 'http/json'
+      #         auth:
+      #           type: 'bearer'
+      #           tokenEnv: 'OTLP_TOKEN'
+      #         tls:
+      #           serverName: 'otel-collector.internal'
+      #     sinks:
+      #       splunk-buffered:
+      #         type: 'buffered-http'
+      #         config:
+      #           url: 'https://logs.example.com/services/collector/event'
+      #           auth:
+      #             type: 'header'
+      #             header: 'authorization'
+      #             scheme: 'Splunk'
+      #             valueEnv: 'SPLUNK_HEC_TOKEN'
+      #           tls:
+      #             certFile: './certs/logging-client.pem'
+      #             keyFile: './certs/logging-client-key.pem'
+      #             serverName: 'splunk.internal'
+      #       loki-buffered:
+      #         type: 'buffered-http'
+      #         profile: 'loki'
+      #         config:
+      #           url: 'https://logs.example.com/loki/api/v1/push'
+      #           profileConfig:
+      #             tenantId: 'platform-team'
+      #             labels:
+      #               team: 'platform'
+      #             labelFields:
+      #               tenant.id: 'tenant'
       # outputs:
       #   stdout:
       #     enabled: true
@@ -38,28 +139,67 @@ plugins:
       #     maxFiles: 30
       #   http:
       #     - id: 'datadog-main'
-      #       profile: 'datadog'          # 'generic' | 'datadog'
-      #       datadog:
-      #         site: 'datadoghq.com'
-      #         apiKeyEnv: 'DD_API_KEY'
-      #         source: 'plugcore'
-      #         tags: ['team:platform', 'env:production']
+      #       template: 'datadog-shared'
+      #       routing:
+      #         channels: ['http']        # optional: 'http' | 'audit'
+      #         events: ['http.response'] # optional: request/response/error selectors
+      #         outcomes: ['success']     # optional: received/success/failure
+      #     - id: 'audit-http'
+      #       template: 'audit-http'
+      #       routing:
+      #         channels: ['audit']
+      #         events: ['http.response', 'http.error']
+      #     - id: 'elastic-main'
+      #       template: 'elastic-shared'
+      #       routing:
+      #         channels: ['http']
+      #         events: ['http.response', 'http.error']
       #   otlp:
-      #     - id: 'otel-main'
-      #       url: 'http://otel-collector:4318/v1/logs'
-      #       protocol: 'http/json'
+      #     - id: 'audit-collector'
+      #       template: 'audit-collector'
+      #       routing:
+      #         channels: ['audit']
       #   sinks:
       #     - id: 'splunk-main'
-      #       type: 'buffered-http'
-      #       profile: 'splunk-hec'
-      #       config:
-      #         url: 'https://logs.example.com/services/collector/event'
+      #       template: 'splunk-buffered'
+      #       routing:
+      #         events: ['http.error']
+      #     - id: 'loki-main'
+      #       template: 'loki-buffered'
       # delivery:
+      #   template: 'buffered'
       #   queue:
       #     maxItems: 5000
       #     maxBytes: 20000000
-      #     overflow: 'drop-oldest'
+      #     overflow: 'drop-oldest'      # queue-full handling stays fail-open on the request path;
+      #                                  # 'block' waits up to blockTimeoutMs for a flush before spilling/dropping if pressure remains
       #     blockTimeoutMs: 250
+      #   spillover:
+      #     enabled: true                # opt-in disk spillover for prolonged downstream outages
+      #     path: './data/logging-spillover'
+      #     maxItems: 100000
+      #     maxBytes: 500000000
+      #     purgeOnStartup: false
+      #   thresholds:
+      #     queueDepthPct:
+      #       warning: 50
+      #       critical: 90
+      #     spilloverDepthPct:
+      #       warning: 1
+      #       critical: 10
+      #     consecutiveFailures:
+      #       warning: 3
+      #       critical: 5
+      #     dropRatePct:
+      #       warning: 1
+      #       critical: 5
+      #       minEvents: 100
+      #     replayLagMs:
+      #       warning: 300000
+      #       critical: 1800000
+      #     degradedDestinations:
+      #       warning: 1
+      #       critical: 2
       # capture:
       #   response:
       #     enabled: true
@@ -69,20 +209,43 @@ plugins:
       #     enabled: true
       #     includeStack: true
       # redaction:
+      #   template: 'service-safe'
       #   profile: 'strict'
+      #   masking:
+      #     template: 'pii-default'
       # trace:
       #   headerPriority: ['traceparent', 'b3', 'x-b3-traceid', 'x-request-id', 'x-correlation-id']
       # service:
       #   name: 'orders-api'
       #   version: '1.0.0'
       #   environment: 'production'
+      # enrichment:
+      #   profiles: ['service-shared']
+      #   staticFields:
+      #     region: 'us-east-1'
+      # templates:
+      #   redactionProfiles:
+      #     service-safe:
+      #       baseProfile: 'strict'
+      #       headers: ['authorization', 'cookie', 'x-api-key', 'x-session-id']
+      #       queryParams: ['token', 'email']
+      #       bodyFields: ['password', 'ssn', 'cardNumber']
+      #   maskingProfiles:
+      #     pii-default:
+      #       enabled: true
+      #       builtinPatterns:
+      #         - 'email'
+      #         - name: 'creditCard'
+      #           mode: 'partial'
+      #       maskFields: ['customerEmail', 'billing.phone']
       # processors:
-      #   - type: 'header-enricher'
+      #   - type: 'field-map'
       #     events: ['http.response', 'http.error']
       #     config:
       #       mappings:
-      #         - from: 'x-tenant-id'
-      #           to: 'tenant.id'
+      #         - from: 'statusCode'
+      #           to: 'http.status.code'
+      #           default: 200
       # audit:
       #   enabled: false
       #   include:
@@ -93,5 +256,8 @@ plugins:
       #     file:
       #       enabled: true
       #       path: './logs/audit.log'
+      # inspector:
+      #   enabled: true                    # live event inspector ring buffer (default: enabled)
+      #   bufferSize: 200                  # max recent events to retain (10–2000, default: 200)
 
 rules: []

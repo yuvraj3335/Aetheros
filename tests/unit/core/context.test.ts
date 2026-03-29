@@ -34,7 +34,7 @@ describe('createContext', () => {
     expect(ctx.request).toBeDefined();
     expect(ctx.response).toBeDefined();
     expect(ctx.state).toBeInstanceOf(Map);
-    expect(ctx.targetUrl).toBeUndefined();
+    expect(ctx.targetUrl).toBe('http://localhost:8080');
     expect(ctx.skipProxy).toBe(false);
     expect(ctx.error).toBeNull();
     expect(ctx.logger).toBeDefined();
@@ -80,6 +80,14 @@ describe('createContext', () => {
     const ctx = createContext(req, res, { targetUrl: 'http://localhost:8080', trustProxy: true });
 
     expect(ctx.request.clientIp).toBe('10.0.0.1');
+  });
+
+  it('should fall back to remoteAddress when trustProxy is enabled but the first X-Forwarded-For hop is empty', () => {
+    const req = createMockReq({ headers: { 'x-forwarded-for': ' , 10.0.0.1' } });
+    const res = createMockRes(req);
+    const ctx = createContext(req, res, { targetUrl: 'http://localhost:8080', trustProxy: true });
+
+    expect(ctx.request.clientIp).toBe('192.168.1.100');
   });
 
   it('should initialize response with defaults', () => {

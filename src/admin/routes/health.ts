@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import type { AdminContext } from '../context.js';
+import type { HealthResponse } from '../../shared/api-types.js';
+import { getAdminRouteSchema } from '../openapi.js';
+import type { HealthService } from '../services/health.js';
 
-export function registerHealthRoutes(app: FastifyInstance, ctx: AdminContext): void {
-  app.get('/health', async () => ({
-    status: 'ok',
-    uptime: ctx.getUptime(),
-    plugins: ctx.registry.getAll().length,
-  }));
+export function registerHealthRoutes(app: FastifyInstance, healthService: HealthService): void {
+  app.get<{ Reply: HealthResponse }>('/health', {
+    schema: getAdminRouteSchema('getHealth'),
+  }, async () => healthService.getHealth());
 }

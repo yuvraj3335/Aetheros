@@ -1,8 +1,11 @@
+import type { OutputRoutingConfig } from '../plugins/logging/transports.js';
+
 export interface ServerConfig {
   port: number;
   host: string;
   trustProxy: boolean;
   bufferRequestBody: boolean;
+  maxRequestBodyBytes: number;
 }
 
 export interface ProxyConfig {
@@ -34,11 +37,27 @@ export interface RuleMatch {
   clientIp?: string | string[];
 }
 
+export type RuleDeliveryChannel = 'default' | 'audit';
+export type RuleDeliveryTransport = 'http' | 'otlp' | 'sinks';
+
+export interface RuleDeliveryTarget {
+  channel?: RuleDeliveryChannel;
+  transport: RuleDeliveryTransport;
+  destinationId?: string;
+  template?: string;
+  routing?: OutputRoutingConfig;
+}
+
+export interface RuleDeliveryConfig {
+  outputs?: RuleDeliveryTarget[];
+}
+
 export interface RuleConfig {
   id?: string;
   plugin: 'logging';
   match: RuleMatch;
   config?: Record<string, unknown>;
+  delivery?: RuleDeliveryConfig;
   enabled?: boolean;
 }
 
@@ -55,6 +74,7 @@ export const DEFAULT_SERVER: ServerConfig = {
   host: '0.0.0.0',
   trustProxy: false,
   bufferRequestBody: false,
+  maxRequestBodyBytes: 1024 * 1024,
 };
 
 export const DEFAULT_PROXY: Omit<ProxyConfig, 'target'> = {

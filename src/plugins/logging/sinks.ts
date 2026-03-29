@@ -1,5 +1,13 @@
 import type { CanonicalLogEvent } from '../logging.plugin.js';
-import { HttpDeliveryManager, type HttpOutputRuntimeState } from './http-delivery.js';
+import { isDestinationTargeted, type DeliveryEnqueueOptions } from './delivery-targeting.js';
+import { HttpDeliveryManager, resolveHttpOutputs, type HttpOutputRuntimeState } from './http-delivery.js';
+import {
+  cloneOutputRouting,
+  intersectOutputRouting,
+  matchesOutputRouting,
+  normalizeOutputRouting,
+  type ResolvedOutputRouting,
+} from './routing.js';
 import {
   type DeliveryControlAction,
   type DeliveryControlOptions,
@@ -10,9 +18,12 @@ import type {
   CompressionFormat,
   DeliveryConfig,
   HttpOutputFormat,
+  OutputRoutingConfig,
   SinkOutputConfig,
+  TransportAuthConfig,
+  TransportTlsConfig,
 } from './transports.js';
-import { buildLoggingVendorPayload, listLoggingVendorProfileTypes } from './vendor-profiles.js';
+import { listLoggingVendorProfileTypes } from './vendor-profiles.js';
 
 export interface LoggingSinkEvent {
   shaped: Record<string, unknown>;
@@ -20,7 +31,7 @@ export interface LoggingSinkEvent {
 }
 
 export interface LoggingSinkInstance<TRuntime = unknown> {
-  enqueue(event: LoggingSinkEvent): Promise<void>;
+  enqueue(event: LoggingSinkEvent, targeting?: DeliveryEnqueueOptions): Promise<void>;
   control(
     action: DeliveryControlAction,
     options?: DeliveryControlOptions,
@@ -32,8 +43,12 @@ export interface LoggingSinkInstance<TRuntime = unknown> {
 export interface ResolvedLoggingSinkConfig {
   id: string;
   enabled: boolean;
+  ruleOnly?: boolean;
   type: string;
   profile?: string;
+  template?: string;
+  defaultsApplied: boolean;
+  routing: ResolvedOutputRouting;
   config: Record<string, unknown>;
 }
 
@@ -53,6 +68,10 @@ export interface CompiledLoggingSink {
   id: string;
   type: string;
   profile?: string;
+  template?: string;
+  defaultsApplied: boolean;
+  ruleOnly?: boolean;
+  routing: ResolvedOutputRouting;
   instance: LoggingSinkInstance;
 }
 
@@ -60,16 +79,24 @@ export interface LoggingSinkRuntimeState {
   id: string;
   type: string;
   profile?: string;
+  template?: string;
+  defaultsApplied: boolean;
+  routing: ResolvedOutputRouting;
   supportedActions: string[];
   destinations: unknown[];
 }
 
 export interface BufferedHttpLoggingSinkOptions {
   id: string;
+  channel?: 'default' | 'audit';
+  ruleOnly?: boolean;
   profile?: string;
+  routing?: OutputRoutingConfig;
   url: string;
   format?: HttpOutputFormat;
   headers?: Record<string, string>;
+  auth?: TransportAuthConfig;
+  tls?: TransportTlsConfig;
   timeoutMs?: number;
   compression?: CompressionFormat;
   delivery?: DeliveryConfig;
@@ -80,21 +107,41 @@ const BUILTIN_SINK_DEFINITIONS = new Map<string, LoggingSinkDefinition>([
   ['buffered-http', {
     type: 'buffered-http',
     validate(sink, label) {
-      parseBufferedHttpSinkConfig(sink, label);
+      const config = parseBufferedHttpSinkConfig(sink, label);
       const profile = sink.profile ?? 'generic';
       const vendorProfiles = listLoggingVendorProfileTypes();
       if (!vendorProfiles.builtIn.includes(profile) && !vendorProfiles.custom.includes(profile)) {
         throw new Error(`${label}.profile references unknown logging vendor profile "${profile}"`);
       }
-    },
-    create({ sink, delivery }) {
-      const config = parseBufferedHttpSinkConfig(sink, `logging.outputs.sinks("${sink.id}")`);
-      return createBufferedHttpLoggingSink({
+
+      resolveHttpOutputs([{
         id: sink.id,
-        profile: sink.profile ?? 'generic',
+        enabled: sink.enabled,
+        profile,
+        routing: cloneOutputRouting(sink.routing),
         url: config.url,
         format: config.format,
         headers: config.headers,
+        auth: config.auth,
+        tls: config.tls,
+        timeoutMs: config.timeoutMs,
+        compression: config.compression,
+        profileConfig: config.profileConfig,
+      }]);
+    },
+    create({ sink, delivery, channel }) {
+      const config = parseBufferedHttpSinkConfig(sink, `logging.outputs.sinks("${sink.id}")`);
+      return createBufferedHttpLoggingSink({
+        id: sink.id,
+        channel,
+        ruleOnly: sink.ruleOnly,
+        profile: sink.profile ?? 'generic',
+        routing: sink.routing,
+        url: config.url,
+        format: config.format,
+        headers: config.headers,
+        auth: config.auth,
+        tls: config.tls,
         timeoutMs: config.timeoutMs,
         compression: config.compression,
         delivery,
@@ -122,10 +169,14 @@ export function resolveLoggingSinkConfigs(
     return {
       id: config.id ?? `${config.type}-${index + 1}`,
       enabled: config.enabled !== false,
+      ruleOnly: config.__ruleOnly === true,
       type: config.type,
       profile: typeof config.profile === 'string' && config.profile.trim().length > 0
         ? config.profile
         : undefined,
+      template: config.__resolvedFrom?.template ?? config.template,
+      defaultsApplied: config.__resolvedFrom?.defaultsApplied === true,
+      routing: normalizeOutputRouting(config.routing),
       config: isPlainObject(config.config) ? { ...config.config } : {},
     };
   });
@@ -168,30 +219,43 @@ export function compileLoggingSinks(
 
     definition.validate?.(sink, `${label}[${index}]`);
 
+    const instance = definition.create({
+      sink,
+      channel,
+      delivery,
+    });
+
     return [{
       id: sink.id,
       type: sink.type,
       profile: sink.profile,
-      instance: definition.create({
-        sink,
-        channel,
-        delivery,
-      }),
+      template: sink.template,
+      defaultsApplied: sink.defaultsApplied,
+      ruleOnly: sink.ruleOnly,
+      routing: cloneOutputRouting(sink.routing),
+      instance: sink.type === 'buffered-http'
+        ? instance
+        : createRoutedSinkInstance(instance, sink.id, sink.routing, sink.ruleOnly === true),
     }];
   });
 }
 
 export function describeLoggingSinks(sinks: CompiledLoggingSink[]): LoggingSinkRuntimeState[] {
-  return sinks.map((sink) => {
+  return sinks
+    .filter((sink) => sink.ruleOnly !== true)
+    .map((sink) => {
     const runtime = sink.instance.getRuntimeState();
     return {
       id: sink.id,
       type: sink.type,
       profile: sink.profile,
+      template: sink.template,
+      defaultsApplied: sink.defaultsApplied,
+      routing: cloneOutputRouting(sink.routing),
       supportedActions: [...runtime.supportedActions],
       destinations: runtime.destinations.map((destination) => cloneRuntimeValue(destination)),
     };
-  });
+    });
 }
 
 export function listLoggingSinkTypes(): {
@@ -228,28 +292,35 @@ export function createBufferedHttpLoggingSink(
   options: BufferedHttpLoggingSinkOptions,
 ): LoggingSinkInstance<HttpOutputRuntimeState> {
   const profile = options.profile ?? 'generic';
+  const routing = normalizeOutputRouting(options.routing);
 
   return new HttpDeliveryManager<LoggingSinkEvent>(
     [{
       id: options.id,
       enabled: true,
+      __ruleOnly: options.ruleOnly === true,
       profile,
+      routing,
       url: options.url,
       format: options.format,
       headers: options.headers,
+      auth: options.auth,
+      tls: options.tls,
       timeoutMs: options.timeoutMs,
       compression: options.compression,
+      profileConfig: options.profileConfig,
     }],
     options.delivery,
     {
-      serializeEvent: ({ output, event }) => buildLoggingVendorPayload(profile, {
-        sinkId: output.id,
-        event,
-        config: options.profileConfig ?? {},
-      }),
+      shouldEnqueue: ({ event }) => !event.canonical || matchesOutputRouting(routing, event.canonical),
       createDiagnosticEvent: (output) => ({
         shaped: createBufferedHttpDiagnosticEvent(output.id, profile),
       }),
+      scope: {
+        channel: options.channel ?? 'default',
+        transport: 'sinks',
+        sinkId: options.id,
+      },
     },
   );
 }
@@ -258,10 +329,46 @@ function resolveLoggingSinkDefinition(type: string): LoggingSinkDefinition | und
   return CUSTOM_SINK_DEFINITIONS.get(type) ?? BUILTIN_SINK_DEFINITIONS.get(type);
 }
 
+function createRoutedSinkInstance(
+  instance: LoggingSinkInstance,
+  sinkId: string,
+  routing: ResolvedOutputRouting,
+  ruleOnly = false,
+): LoggingSinkInstance {
+  return {
+    async enqueue(event, targeting) {
+      if (!isDestinationTargeted(targeting, sinkId, ruleOnly)) {
+        return;
+      }
+
+      const effectiveRouting = targeting?.routingByDestinationId?.[sinkId]
+        ? intersectOutputRouting(routing, targeting.routingByDestinationId[sinkId]!)
+        : routing;
+
+      if (event.canonical && !matchesOutputRouting(effectiveRouting, event.canonical)) {
+        return;
+      }
+
+      await instance.enqueue(event, targeting);
+    },
+    control(action, options) {
+      return instance.control(action, options);
+    },
+    getRuntimeState() {
+      return instance.getRuntimeState();
+    },
+    close() {
+      return instance.close();
+    },
+  };
+}
+
 interface ParsedBufferedHttpSinkConfig {
   url: string;
   format?: HttpOutputFormat;
   headers?: Record<string, string>;
+  auth?: TransportAuthConfig;
+  tls?: TransportTlsConfig;
   timeoutMs?: number;
   compression?: CompressionFormat;
   profileConfig?: Record<string, unknown>;
@@ -277,9 +384,11 @@ function parseBufferedHttpSinkConfig(
     throw new Error(`${label}.config.url must be a non-empty string`);
   }
 
+  assertValidHttpUrl(url, `${label}.config.url`);
+
   const format = config.format;
-  if (format !== undefined && format !== 'json-array' && format !== 'ndjson') {
-    throw new Error(`${label}.config.format must be "json-array" or "ndjson"`);
+  if (format !== undefined && format !== 'json' && format !== 'json-array' && format !== 'ndjson') {
+    throw new Error(`${label}.config.format must be "json", "json-array", or "ndjson"`);
   }
 
   const timeoutMs = config.timeoutMs;
@@ -296,6 +405,14 @@ function parseBufferedHttpSinkConfig(
     throw new Error(`${label}.config.headers must be an object of string headers`);
   }
 
+  if (config.auth !== undefined && !isPlainObject(config.auth)) {
+    throw new Error(`${label}.config.auth must be an object when provided`);
+  }
+
+  if (config.tls !== undefined && !isPlainObject(config.tls)) {
+    throw new Error(`${label}.config.tls must be an object when provided`);
+  }
+
   if (config.profileConfig !== undefined && !isPlainObject(config.profileConfig)) {
     throw new Error(`${label}.config.profileConfig must be an object when provided`);
   }
@@ -304,6 +421,8 @@ function parseBufferedHttpSinkConfig(
     url,
     format: format as HttpOutputFormat | undefined,
     headers: isStringRecord(config.headers) ? { ...config.headers } : undefined,
+    auth: isPlainObject(config.auth) ? { ...config.auth } as unknown as TransportAuthConfig : undefined,
+    tls: isPlainObject(config.tls) ? { ...config.tls } as unknown as TransportTlsConfig : undefined,
     timeoutMs: timeoutMs as number | undefined,
     compression: compression as CompressionFormat | undefined,
     profileConfig: isPlainObject(config.profileConfig) ? { ...config.profileConfig } : undefined,
@@ -352,4 +471,17 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function isStringRecord(value: unknown): value is Record<string, string> {
   return isPlainObject(value) && Object.values(value).every((entry) => typeof entry === 'string');
+}
+
+function assertValidHttpUrl(value: string, label: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`${label} must be a valid absolute http(s) URL`);
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`${label} must use http:// or https://`);
+  }
 }

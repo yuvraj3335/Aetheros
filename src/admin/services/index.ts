@@ -1,0 +1,74 @@
+import type {
+  ConfigHistoryServiceContext,
+  ConfigServiceContext,
+  EventsServiceContext,
+  HealthServiceContext,
+  MetricsServiceContext,
+  PluginServiceContext,
+  RulesServiceContext,
+  UiServiceContext,
+} from '../context.js';
+import {
+  createConfigHistoryService,
+  type ConfigHistoryService,
+} from './config-history.js';
+import { createConfigService, type ConfigService } from './config.js';
+import { createEventsService, type EventsService } from './events.js';
+import { createHealthService, type HealthService } from './health.js';
+import { createMetricsService, type MetricsService } from './metrics.js';
+import { createPluginService, type PluginService } from './plugins.js';
+import { createRulesService, type RulesService } from './rules.js';
+import { createSseService, type SseService } from './sse.js';
+import { createUiService, type UiService } from './ui.js';
+
+export interface AdminServices {
+  health: HealthService;
+  config: ConfigService;
+  configHistory: ConfigHistoryService;
+  events: EventsService;
+  metrics: MetricsService;
+  plugins: PluginService;
+  rules: RulesService;
+  sse: SseService;
+  ui: UiService;
+}
+
+export interface AdminServiceContexts {
+  health: HealthServiceContext;
+  config: ConfigServiceContext;
+  configHistory: ConfigHistoryServiceContext;
+  events: EventsServiceContext;
+  metrics: MetricsServiceContext;
+  plugins: PluginServiceContext;
+  rules: RulesServiceContext;
+  ui?: UiServiceContext;
+}
+
+export function createAdminServices(contexts: AdminServiceContexts): AdminServices {
+  const configHistory = createConfigHistoryService(contexts.configHistory);
+  const health = createHealthService(contexts.health);
+  const config = createConfigService(contexts.config);
+  const events = createEventsService(contexts.events);
+  const metrics = createMetricsService(contexts.metrics);
+  const plugins = createPluginService(contexts.plugins, configHistory);
+  const rules = createRulesService(contexts.rules);
+  const ui = createUiService();
+
+  return {
+    health,
+    config,
+    configHistory,
+    events,
+    metrics,
+    plugins,
+    rules,
+    sse: createSseService({
+      health,
+      events,
+      metrics,
+      plugins,
+      rules,
+    }),
+    ui,
+  };
+}

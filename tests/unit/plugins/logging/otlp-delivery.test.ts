@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OtlpDeliveryManager, resolveOtlpOutputs } from '../../../../src/plugins/logging/otlp-delivery.js';
 import type { CanonicalLogEvent } from '../../../../src/plugins/logging.plugin.js';
@@ -33,6 +36,13 @@ function createEvent(overrides: Partial<CanonicalLogEvent> = {}): CanonicalLogEv
 
 describe('logging OTLP delivery manager', () => {
   const fetchMock = vi.fn();
+  const tempDirs: string[] = [];
+
+  function createTempDir(): string {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-otlp-spillover-'));
+    tempDirs.push(directory);
+    return directory;
+  }
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
@@ -41,6 +51,10 @@ describe('logging OTLP delivery manager', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    delete process.env.OTLP_BEARER_TOKEN;
+    for (const directory of tempDirs.splice(0)) {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('resolves OTLP outputs with defaults', () => {
@@ -59,6 +73,203 @@ describe('logging OTLP delivery manager', () => {
     }));
   });
 
+  it('resolves OTLP auth headers from env-backed bearer tokens', () => {
+    process.env.OTLP_BEARER_TOKEN = 'otel-secret';
+
+    const outputs = resolveOtlpOutputs([
+      {
+        url: 'https://collector.example.com/v1/logs',
+        auth: {
+          type: 'bearer',
+          tokenEnv: 'OTLP_BEARER_TOKEN',
+        },
+      },
+    ]);
+
+    expect(outputs[0]).toEqual(expect.objectContaining({
+      headers: expect.objectContaining({
+        authorization: 'Bearer otel-secret',
+      }),
+      auth: expect.objectContaining({
+        type: 'bearer',
+        header: 'authorization',
+        sources: {
+          token: 'env:OTLP_BEARER_TOKEN',
+        },
+      }),
+    }));
+  });
+
+  it('surfaces degraded secret posture for missing OTLP auth env refs without throwing', () => {
+    delete process.env.MISSING_OTLP_TOKEN;
+
+    const outputs = resolveOtlpOutputs([
+      {
+        url: 'https://collector.example.com/v1/logs',
+        auth: {
+          type: 'bearer',
+          tokenEnv: 'MISSING_OTLP_TOKEN',
+        },
+      },
+    ]);
+
+    expect(outputs[0]).toEqual(expect.objectContaining({
+      auth: undefined,
+      secretPosture: expect.objectContaining({
+        status: 'degraded',
+        ready: false,
+        issueCount: 1,
+        components: expect.arrayContaining([
+          expect.objectContaining({
+            component: 'auth',
+            references: expect.arrayContaining([
+              expect.objectContaining({
+                source: 'env:MISSING_OTLP_TOKEN',
+                status: 'missing',
+              }),
+            ]),
+          }),
+        ]),
+      }),
+    }));
+  });
+
+  it('exposes resolved template/default metadata in OTLP runtime state', () => {
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          template: 'collectorShared',
+          __resolvedFrom: {
+            template: 'collectorShared',
+            defaultsApplied: true,
+          },
+          url: 'http://collector:4318/v1/logs',
+          timeoutMs: 4321,
+          headers: {
+            authorization: 'Bearer raw-secret',
+            'x-tenant': 'platform',
+          },
+          resourceAttributes: {
+            'service.namespace': 'platform',
+          },
+        },
+      ],
+      undefined,
+    );
+
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      id: 'otel-main',
+      template: 'collectorShared',
+      defaultsApplied: true,
+      resolvedConfig: {
+        compression: 'none',
+        timeoutMs: 4321,
+        headers: {
+          authorization: '[REDACTED]',
+          'x-tenant': 'platform',
+        },
+        resourceAttributes: {
+          'service.namespace': 'platform',
+        },
+        scopeName: 'plugcore.logging',
+        scopeVersion: '4.0.0',
+      },
+    }));
+  });
+
+  it('propagates TLS dispatcher options and exposes OTLP TLS runtime metadata', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'https://collector.example.com/v1/logs',
+          tls: {
+            verify: false,
+            serverName: 'collector.internal',
+            ca: 'CA DATA',
+          },
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    await manager.enqueue(createEvent());
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit & { dispatcher?: unknown }];
+    expect(options.dispatcher).toBeDefined();
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      id: 'otel-main',
+      tls: {
+        verify: false,
+        serverName: 'collector.internal',
+        customCa: true,
+        mtls: false,
+        sources: {
+          ca: 'inline',
+        },
+      },
+    }));
+
+    await manager.close();
+  });
+
+  it('keeps degraded OTLP destinations queued and fails runtime actions until secret refs are fixed', async () => {
+    delete process.env.MISSING_OTLP_TOKEN;
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'https://collector.example.com/v1/logs',
+          auth: {
+            type: 'bearer',
+            tokenEnv: 'MISSING_OTLP_TOKEN',
+          },
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 1,
+        },
+      },
+    );
+
+    await manager.enqueue(createEvent());
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      health: 'degraded',
+      queueSize: 1,
+      secretPosture: expect.objectContaining({
+        ready: false,
+      }),
+    }));
+
+    const testResult = await manager.control('test', { destinationId: 'otel-main' });
+    expect(testResult.destinations[0]).toMatchObject({
+      ok: false,
+      changed: false,
+      runtime: expect.objectContaining({
+        health: 'degraded',
+      }),
+    });
+
+    await manager.close();
+  });
+
   it('serializes canonical events into OTLP HTTP JSON payloads', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
 
@@ -75,7 +286,7 @@ describe('logging OTLP delivery manager', () => {
       {
         batch: {
           maxItems: 1,
-          flushIntervalMs: 1,
+          flushIntervalMs: 60_000,
         },
       },
     );
@@ -149,6 +360,107 @@ describe('logging OTLP delivery manager', () => {
       sentEvents: 1,
       retriedBatches: 1,
       health: 'healthy',
+    }));
+
+    await manager.close();
+  });
+
+  it('waits up to blockTimeoutMs before failing open when OTLP overflow policy is block', async () => {
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'http://collector:4318/v1/logs',
+        },
+      ],
+      {
+        queue: {
+          maxItems: 1,
+          overflow: 'block',
+          blockTimeoutMs: 20,
+        },
+        batch: {
+          maxItems: 10,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    await manager.control('pause', { destinationId: 'otel-main' });
+    await manager.enqueue(createEvent());
+
+    let settled = false;
+    const secondEnqueue = manager.enqueue(createEvent({
+      requestId: 'req-456',
+      correlationId: 'corr-456',
+    })).then(() => {
+      settled = true;
+    });
+
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    await secondEnqueue;
+    expect(settled).toBe(true);
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      queueSize: 1,
+      droppedEvents: 1,
+    }));
+
+    await manager.close();
+  });
+
+  it('filters non-matching events with routing selectors before enqueueing OTLP batches', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'audit-errors',
+          url: 'http://collector:4318/v1/logs',
+          routing: {
+            channels: ['audit'],
+            events: ['http.error'],
+            outcomes: ['failure'],
+          },
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 1,
+        },
+      },
+    );
+
+    await manager.enqueue(createEvent());
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      id: 'audit-errors',
+      filteredEvents: 1,
+      sentEvents: 0,
+      routing: expect.objectContaining({
+        channels: ['audit'],
+        events: ['http.error'],
+        outcomes: ['failure'],
+      }),
+    }));
+
+    await manager.enqueue(createEvent({
+      eventType: 'http.error',
+      channel: 'audit',
+      outcome: 'failure',
+      level: 'error',
+      message: 'request error',
+      statusCode: 500,
+    }));
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      filteredEvents: 1,
+      sentEvents: 1,
     }));
 
     await manager.close();
@@ -275,6 +587,70 @@ describe('logging OTLP delivery manager', () => {
       consecutiveFailures: 0,
       sentEvents: 1,
     }));
+
+    await manager.close();
+  });
+
+  it('spools failed OTLP batches to disk and replays them on demand', async () => {
+    const spilloverPath = createTempDir();
+    fetchMock
+      .mockResolvedValueOnce(new Response('collector down', { status: 503 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'http://collector:4318/v1/logs',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+        retry: {
+          maxAttempts: 1,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    await manager.enqueue(createEvent({ requestId: 'req-spill', correlationId: 'corr-spill' }));
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      failedBatches: 1,
+      droppedEvents: 0,
+      spillover: expect.objectContaining({
+        enabled: true,
+        storedItems: 1,
+        spooledEvents: 1,
+      }),
+    }));
+
+    const replay = await manager.control('replay', { destinationId: 'otel-main' });
+    expect(replay.destinations[0]).toEqual(expect.objectContaining({
+      ok: true,
+      action: 'replay',
+      runtime: expect.objectContaining({
+        sentEvents: 1,
+        spillover: expect.objectContaining({
+          storedItems: 0,
+          replayedEvents: 1,
+        }),
+      }),
+    }));
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
 
     await manager.close();
   });

@@ -58,12 +58,16 @@ function parseQuery(searchParams: URLSearchParams): Record<string, string | stri
 }
 
 function getClientIp(req: IncomingMessage, trustProxy = false): string {
+  const remoteAddress = req.socket.remoteAddress ?? '127.0.0.1';
   const xff = req.headers['x-forwarded-for'];
   if (trustProxy && xff) {
     const first = Array.isArray(xff) ? xff[0] : xff.split(',')[0];
-    return first.trim();
+    const candidate = first.trim();
+    if (candidate.length > 0) {
+      return candidate;
+    }
   }
-  return req.socket.remoteAddress ?? '127.0.0.1';
+  return remoteAddress;
 }
 
 export interface CreateContextOptions {
@@ -91,6 +95,10 @@ export function extractTraceInfo(headers: IncomingHttpHeaders, headerPriority: s
 
   // First pass: extract traceId and spanId from distributed tracing headers
   for (const header of headerPriority) {
+    if (typeof header !== 'string') {
+      continue;
+    }
+
     const lh = header.toLowerCase();
     const value = headers[lh];
     if (!value) continue;
@@ -170,7 +178,7 @@ export function createContext(
     request: plugRequest,
     response: plugResponse,
     state: new Map(),
-    targetUrl: undefined,
+    targetUrl: options.targetUrl,
     skipProxy: false,
     error: null,
     logger: requestLogger,

@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import http from 'node:http';
 import pino from 'pino';
 import { PlugCoreServer } from '../../src/core/server.js';
+import { createLoggingPlugin } from '../../src/plugins/logging.plugin.js';
+import { PluginRegistry } from '../../src/plugins/registry.js';
 import { createTestBackend, TestBackend } from '../fixtures/test-backend.js';
 
 function httpRequest(
@@ -139,6 +141,93 @@ describe('Proxy integration tests', () => {
     it('should add X-Request-Id to response headers', async () => {
       const res = await httpRequest(`${serverUrl}/health`);
       expect(res.headers['x-request-id']).toBeDefined();
+    });
+
+    it('should stream upstream response chunks when only logging response hooks are active', async () => {
+      const streamingBackend = http.createServer((_req, res) => {
+        res.writeHead(200, { 'content-type': 'text/plain' });
+        res.write('first-');
+        setTimeout(() => {
+          res.end('second');
+        }, 100);
+      });
+
+      await new Promise<void>((resolve) => {
+        streamingBackend.listen(0, '127.0.0.1', () => resolve());
+      });
+
+      const address = streamingBackend.address();
+      if (!address || typeof address === 'string') {
+        throw new Error('Failed to start streaming backend');
+      }
+
+      const registry = new PluginRegistry();
+      registry.register(createLoggingPlugin());
+      await registry.updateConfig('logging', {
+        preset: 'service',
+        outputs: {
+          stdout: { enabled: false },
+        },
+        capture: {
+          response: {
+            enabled: true,
+            body: false,
+          },
+        },
+      });
+
+      const streamingServer = new PlugCoreServer({
+        port: 0,
+        host: '127.0.0.1',
+        proxy: { target: `http://127.0.0.1:${address.port}` },
+        logger,
+        registry,
+      });
+      await streamingServer.start();
+
+      const firstByteTiming = await new Promise<{
+        statusCode: number;
+        body: string;
+        firstChunkDelayMs: number;
+        completionDelayMs: number;
+      }>((resolve, reject) => {
+        const startedAt = Date.now();
+        const req = http.request({
+          hostname: '127.0.0.1',
+          port: streamingServer.address!.port,
+          path: '/stream',
+          method: 'GET',
+        }, (res) => {
+          const chunks: Buffer[] = [];
+          let firstChunkAt = 0;
+
+          res.on('data', (chunk) => {
+            chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+            if (firstChunkAt === 0) {
+              firstChunkAt = Date.now();
+            }
+          });
+          res.on('end', () => {
+            const endedAt = Date.now();
+            resolve({
+              statusCode: res.statusCode ?? 0,
+              body: Buffer.concat(chunks).toString(),
+              firstChunkDelayMs: firstChunkAt - startedAt,
+              completionDelayMs: endedAt - firstChunkAt,
+            });
+          });
+        });
+
+        req.on('error', reject);
+        req.end();
+      });
+
+      await streamingServer.stop();
+      await streamingBackend.close();
+
+      expect(firstByteTiming.statusCode).toBe(200);
+      expect(firstByteTiming.body).toBe('first-second');
+      expect(firstByteTiming.completionDelayMs).toBeGreaterThanOrEqual(80);
     });
   });
 

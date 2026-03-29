@@ -1,0 +1,537 @@
+import type { components, operations } from '../generated/admin-api.js';
+import type {
+  PlugCoreConfig,
+  PluginEntry,
+  RuleConfig,
+  RuleDeliveryChannel,
+  RuleDeliveryTransport,
+  RuleMatch,
+} from '../config/schema.js';
+import type { ConfigDiffEntry, ConfigDiffSummary } from '../admin/config-history.js';
+import type { PluginConfigRevision } from '../plugins/registry.js';
+import type {
+  DeliveryControlAction,
+  DeliveryManagerControlResponse,
+  DeliveryManagerRuntimeState,
+} from '../plugins/logging/delivery-controls.js';
+import type {
+  AlertRecommendation,
+  ChannelSamplingSnapshot,
+  DeliveryMetricsSnapshot,
+  HealthTransition,
+} from '../plugins/logging/delivery-metrics.js';
+import type { DeliveryThresholdEvaluation } from '../plugins/logging/delivery-thresholds.js';
+import type {
+  CapturedEvent,
+  EventAggregationSummary,
+  EventBufferStats,
+} from '../plugins/logging/event-inspector.js';
+import type {
+  ResolvedDeliveryConfig,
+  HttpOutputRuntimeState,
+} from '../plugins/logging/http-delivery.js';
+import type { OtlpOutputRuntimeState } from '../plugins/logging/otlp-delivery.js';
+import type { LoggingPreflightRequest, LoggingPreflightResult } from '../plugins/logging/preflight.js';
+import type {
+  LoggingProcessorRuntimeState,
+} from '../plugins/logging/processors.js';
+import type {
+  DeliveryChannelSummary,
+  LoggingDeliveryHealthSummary,
+} from '../plugins/logging/runtime-health.js';
+import type {
+  RuleDeliverySummary,
+} from '../plugins/logging/rule-delivery-intent.js';
+import type {
+  SecretPostureCollectionSummaryRuntimeState,
+  SecretPostureRuntimeState,
+} from '../plugins/logging/secret-posture.js';
+import type { LoggingSinkRuntimeState } from '../plugins/logging/sinks.js';
+import { buildLoggingSimulatorState, runLoggingPrivacyPreview, runLoggingSimulationPreview } from '../plugins/logging/simulation.js';
+import { buildLoggingSpilloverOperationsState } from '../plugins/logging/spillover-operations.js';
+import type {
+  LoggingConfig,
+  LoggingSimulationPayload,
+  RuntimeAuditPolicy,
+  RuntimeChannelPolicy,
+} from '../plugins/logging/types.js';
+import type { CapabilityCatalog } from '../ui/capabilities.js';
+
+type Generated = components['schemas'];
+
+type AssertTrue<T extends true> = T;
+type IsAssignable<Left, Right> = [Left] extends [Right] ? true : false;
+
+export type GeneratedContractAssertions = [
+  AssertTrue<IsAssignable<Generated['HealthTransition'], HealthTransition>>,
+  AssertTrue<IsAssignable<Generated['MetricsJsonResponse'], DeliveryMetricsSnapshot>>,
+  AssertTrue<IsAssignable<Generated['LoggingChannelSamplingResponse'], ChannelSamplingSnapshot>>,
+  AssertTrue<IsAssignable<
+    Generated['MetricsAlertsResponse'],
+    DeliveryThresholdEvaluation & { recommendations: AlertRecommendation[] }
+  >>,
+  AssertTrue<IsAssignable<Generated['EventBufferStats'], EventBufferStats>>,
+  AssertTrue<IsAssignable<Generated['EventAggregationSummary'], EventAggregationSummary>>,
+  AssertTrue<IsAssignable<Generated['CapabilitiesResponse'], CapabilityCatalog>>,
+];
+
+export interface ApiErrorResponse {
+  error: string;
+}
+
+export interface HealthResponse {
+  status: 'ok';
+  uptime: number;
+  plugins: number;
+}
+
+export interface ConfigUnavailableResponse {
+  message: string;
+}
+
+export interface ConfigSnapshotResponse {
+  server: PlugCoreConfig['server'];
+  proxy: Pick<PlugCoreConfig['proxy'], 'target' | 'timeout' | 'changeOrigin' | 'xfwd'>;
+  admin: PlugCoreConfig['admin'];
+  plugins: Record<string, PluginEntry>;
+  rules: RuleConfig[];
+}
+
+export type ConfigGetResponse = ConfigSnapshotResponse | ConfigUnavailableResponse;
+
+export interface ConfigUpdateRequest {
+  proxy?: {
+    timeout?: number;
+  };
+}
+
+export interface ConfigUpdateResponse {
+  ok: true;
+  config: {
+    proxy: {
+      timeout: number;
+    };
+  };
+}
+
+export interface PluginListItemResponse {
+  name: string;
+  version: string;
+  description: string;
+  priority: number;
+  enabled: boolean;
+}
+
+export type PluginsListResponse = PluginListItemResponse[];
+
+export interface PluginConfigHistorySummaryResponse {
+  currentRevisionId: string | null;
+  totalRevisions: number;
+  lastUpdatedAt: string | null;
+  maxRevisions: number;
+}
+
+export interface PluginConfigRevisionSummaryResponse {
+  id: PluginConfigRevision['id'];
+  sequence: PluginConfigRevision['sequence'];
+  createdAt: PluginConfigRevision['createdAt'];
+  source: PluginConfigRevision['source'];
+  actor: PluginConfigRevision['actor'];
+  changeSummary: PluginConfigRevision['changeSummary'];
+  baseRevisionId: PluginConfigRevision['baseRevisionId'];
+  rollbackTargetId: PluginConfigRevision['rollbackTargetId'];
+  isCurrent: boolean;
+  diffSummary: ConfigDiffSummary;
+  samplePaths: string[];
+}
+
+export interface PluginDetailResponse<
+  TRuntime = Record<string, unknown> | undefined,
+  TConfig = Record<string, unknown>,
+> {
+  name: string;
+  version: string;
+  description: string;
+  priority: number;
+  enabled: boolean;
+  config: TConfig;
+  runtime: TRuntime | undefined;
+  configHistory: PluginConfigHistorySummaryResponse;
+}
+
+export interface LoggingSecretReferenceHealthResponse {
+  summary: SecretPostureCollectionSummaryRuntimeState;
+  destinations: {
+    summary: SecretPostureCollectionSummaryRuntimeState;
+  };
+  reusable: {
+    summary: SecretPostureCollectionSummaryRuntimeState;
+    remoteDefaults: {
+      http?: SecretPostureRuntimeState;
+      otlp?: SecretPostureRuntimeState;
+      sinks: Record<string, SecretPostureRuntimeState | undefined>;
+    };
+    templates: {
+      outputs: {
+        http: Record<string, SecretPostureRuntimeState | undefined>;
+        otlp: Record<string, SecretPostureRuntimeState | undefined>;
+        sinks: Record<string, SecretPostureRuntimeState | undefined>;
+      };
+    };
+  };
+}
+
+export interface LoggingChannelPrivacyResponse {
+  redaction: {
+    profile: RuntimeChannelPolicy['redaction']['profile'];
+    template?: string;
+    headers: string[];
+    queryParams: string[];
+    bodyFields: string[];
+  };
+  masking: {
+    enabled: boolean;
+    template?: string;
+    builtinPatterns: unknown[];
+    customPatterns: string[];
+    maskFields: string[];
+    replacement: string;
+  };
+}
+
+export interface LoggingChannelEnrichmentResponse {
+  profiles: string[];
+  processorTemplates: string[];
+  staticFields: Record<string, unknown>;
+}
+
+export interface LoggingChannelSamplingResponse {
+  policy: RuntimeChannelPolicy['sampling'];
+  counters: {
+    totalRequests: number;
+    sampledResponses: number;
+    droppedBySuccessRate: number;
+    droppedByErrorRate: number;
+    droppedBySlowRate: number;
+  };
+}
+
+export interface LoggingChannelDeliveryConfigResponse {
+  template?: string;
+  queue: ResolvedDeliveryConfig['queue'];
+  batch: ResolvedDeliveryConfig['batch'];
+  retry: ResolvedDeliveryConfig['retry'];
+  spillover: ResolvedDeliveryConfig['spillover'];
+}
+
+export interface LoggingChannelRemoteResponse {
+  summary: DeliveryChannelSummary;
+  http: DeliveryManagerRuntimeState<HttpOutputRuntimeState>;
+  otlp: DeliveryManagerRuntimeState<OtlpOutputRuntimeState>;
+  sinks: LoggingSinkRuntimeState[];
+}
+
+export interface LoggingChannelRuntimeResponse {
+  enabled: boolean;
+  privacy: LoggingChannelPrivacyResponse;
+  enrichment: LoggingChannelEnrichmentResponse;
+  processors: LoggingProcessorRuntimeState[];
+  sampling: LoggingChannelSamplingResponse;
+  local: {
+    enabled: boolean;
+    mode: 'dedicated' | 'shared-request-logger' | 'disabled';
+  };
+  delivery: LoggingChannelDeliveryConfigResponse;
+  remote: LoggingChannelRemoteResponse;
+}
+
+export interface LoggingAuditChannelRuntimeResponse extends LoggingChannelRuntimeResponse {
+  include: RuntimeAuditPolicy['include'];
+}
+
+export interface LoggingPluginRuntimeState {
+  [key: string]: unknown;
+  processorRegistry: {
+    builtIn: string[];
+    custom: string[];
+  };
+  sinkRegistry: {
+    builtIn: string[];
+    custom: string[];
+  };
+  vendorProfileRegistry: {
+    builtIn: string[];
+    custom: string[];
+  };
+  secretReferenceHealth: Record<string, unknown>;
+  deliveryHealth: LoggingDeliveryHealthSummary;
+  deliveryThresholds: DeliveryThresholdEvaluation;
+  spilloverOperations: ReturnType<typeof buildLoggingSpilloverOperationsState>;
+  channels: {
+    default: LoggingChannelRuntimeResponse;
+    audit: LoggingAuditChannelRuntimeResponse;
+  };
+  simulator: ReturnType<typeof buildLoggingSimulatorState>;
+  inspector: EventBufferStats;
+}
+
+export interface LoggingPluginDetailResponse extends PluginDetailResponse<LoggingPluginRuntimeState, LoggingConfig> {
+  runtime: LoggingPluginRuntimeState;
+}
+
+export type AnyPluginDetailResponse = PluginDetailResponse<Record<string, unknown> | undefined, Record<string, unknown>>;
+
+export interface PluginConfigHistoryListResponse {
+  currentRevisionId: string | null;
+  totalRevisions: number;
+  maxRevisions: number;
+  revisions: PluginConfigRevisionSummaryResponse[];
+}
+
+export type PluginConfigHistoryDiffQuery = NonNullable<operations['diffPluginConfigHistory']['parameters']['query']>;
+
+export interface PluginConfigHistoryDiffResponse {
+  from: PluginConfigRevisionSummaryResponse;
+  to: PluginConfigRevisionSummaryResponse;
+  summary: ConfigDiffSummary;
+  entries: ConfigDiffEntry[];
+  truncated: boolean;
+  beforeConfig: Record<string, unknown>;
+  afterConfig: Record<string, unknown>;
+}
+
+export interface PluginConfigHistoryRevisionResponse {
+  revision: PluginConfigRevisionSummaryResponse & {
+    config: Record<string, unknown>;
+  };
+}
+
+export type PluginRuntimeActionParams = operations['runPluginRuntimeAction']['parameters']['path'];
+export type PluginNameParams = operations['getPluginDetail']['parameters']['path'];
+export type PluginConfigHistoryRevisionParams = operations['getPluginConfigHistoryRevision']['parameters']['path'];
+
+export interface PluginRuntimeActionRequest {
+  channel?: 'default' | 'audit';
+  transport?: 'http' | 'otlp';
+  sinkId?: string;
+  destinationId?: string;
+  confirmPurge?: boolean;
+  confirmAll?: boolean;
+}
+
+export interface LoggingRuntimeActionResponse {
+  ok: boolean;
+  action: DeliveryControlAction;
+  channel: 'default' | 'audit';
+  transport?: 'http' | 'otlp';
+  sinkId?: string;
+  destinationId?: string;
+  result: DeliveryManagerControlResponse<Record<string, unknown>>;
+  runtime: LoggingPluginRuntimeState;
+}
+
+export type PluginPreflightRequest = LoggingPreflightRequest;
+export type PluginPreflightResponse = LoggingPreflightResult;
+export type PluginConfigUpdateRequest = Record<string, unknown>;
+
+export interface PluginConfigMutationResponse {
+  ok: true;
+  name: string;
+  config: Record<string, unknown>;
+  revision: PluginConfigRevisionSummaryResponse;
+  configHistory: PluginConfigHistorySummaryResponse;
+}
+
+export interface PluginConfigHistoryApplyRequest {
+  config?: Record<string, unknown>;
+  actor?: string;
+  changeSummary?: string;
+}
+
+export interface PluginConfigRollbackRequest {
+  actor?: string;
+  changeSummary?: string;
+}
+
+export interface PluginConfigRollbackResponse extends PluginConfigMutationResponse {
+  rolledBackToRevisionId: string;
+}
+
+export interface PluginToggleResponse {
+  ok: true;
+  name: string;
+  enabled: boolean;
+}
+
+export interface RuleStatsResponse {
+  totalMatches: number;
+  lastMatchAt: number | null;
+}
+
+export interface RuleViewResponse extends RuleConfig {
+  stats: RuleStatsResponse;
+  deliverySummary: RuleDeliverySummary;
+}
+
+export type RulesListResponse = RuleViewResponse[];
+
+export interface RuleTestRequest {
+  id?: string;
+  match?: RuleMatch;
+  config?: RuleConfig['config'];
+  delivery?: RuleConfig['delivery'];
+  enabled?: boolean;
+}
+
+export interface RuleCreateRequest {
+  id?: string;
+  plugin?: string;
+  match?: RuleMatch;
+  config?: RuleConfig['config'];
+  delivery?: RuleConfig['delivery'];
+  enabled?: boolean;
+}
+
+export interface RuleUpdateRequest {
+  plugin?: string;
+  match?: RuleMatch;
+  config?: RuleConfig['config'];
+  delivery?: RuleConfig['delivery'];
+  enabled?: boolean;
+}
+
+export type RuleIdParams = operations['updateRule']['parameters']['path'];
+
+export interface RuleTestMatchedOutputResponse {
+  key: string;
+  transport: RuleDeliveryTransport;
+  channel: RuleDeliveryChannel;
+  displayName: string;
+  destinationId: string | null;
+  template: string | null;
+}
+
+export interface RuleTestOutputMatchResponse {
+  key: string;
+  channel: RuleDeliveryChannel;
+  transport: RuleDeliveryTransport;
+  destinationId: string | null;
+  template: string | null;
+  displayName: string;
+  matchCount: number;
+}
+
+export interface RuleTestResponse {
+  matchedEvents: Array<CapturedEvent & { matchedOutputs: RuleTestMatchedOutputResponse[] }>;
+  totalTested: number;
+  deliverySummary?: RuleDeliverySummary;
+  outputMatches?: RuleTestOutputMatchResponse[];
+}
+
+export interface RuleDeleteResponse {
+  ok: true;
+  id: string;
+}
+
+export type EventsRecentQuery = NonNullable<operations['getRecentEvents']['parameters']['query']>;
+export type EventsAggregateQuery = NonNullable<operations['getAggregateEvents']['parameters']['query']>;
+
+export interface EventsRecentResponse {
+  ok: true;
+  events: CapturedEvent[];
+  stats: EventBufferStats;
+}
+
+export interface EventsAggregateResponse {
+  ok: true;
+  summary: EventAggregationSummary;
+  stats: EventBufferStats;
+}
+
+export interface EventsClearResponse {
+  ok: true;
+  stats: EventBufferStats;
+}
+
+export type EventsSimulateRequest = LoggingSimulationPayload;
+export type EventsSimulateResponse = Awaited<ReturnType<typeof runLoggingSimulationPreview>>;
+export type EventsPrivacyPreviewRequest = LoggingSimulationPayload;
+export type EventsPrivacyPreviewResponse = ReturnType<typeof runLoggingPrivacyPreview>;
+
+export type MetricsPrometheusResponse = string;
+export type MetricsJsonResponse = DeliveryMetricsSnapshot;
+export type MetricsTransitionsQuery = NonNullable<operations['getMetricTransitions']['parameters']['query']>;
+
+export interface MetricsTransitionsResponse {
+  transitions: HealthTransition[];
+}
+
+export type MetricsAlertsResponse = {
+  recommendations: AlertRecommendation[];
+} & DeliveryThresholdEvaluation;
+
+export type CapabilitiesResponse = CapabilityCatalog;
+export type OperatorUiHtmlResponse = string;
+
+export interface OperatorUiSseReadyEvent {
+  connectedAt: string;
+  retryMs: number;
+  fallbackPollMs: number;
+}
+
+export interface OperatorUiSseHealthEvent {
+  health: HealthResponse;
+}
+
+export interface OperatorUiSseDeliveryHealthEvent {
+  plugin: {
+    enabled: boolean;
+    runtime: Pick<LoggingPluginRuntimeState, 'deliveryHealth' | 'channels' | 'spilloverOperations' | 'inspector'>;
+  };
+}
+
+export interface OperatorUiSseMetricsSnapshotEvent {
+  metrics: MetricsJsonResponse;
+  alerts: MetricsAlertsResponse;
+}
+
+export interface OperatorUiSseEventsEvent {
+  snapshot: boolean;
+  recent: EventsRecentResponse;
+}
+
+export interface OperatorUiSseRuleStatsEvent {
+  rules: RulesListResponse;
+}
+
+export interface OperatorUiSseHealthTransitionsEvent {
+  transitions: HealthTransition[];
+}
+
+export interface OperatorUiSseEventMap {
+  ready: OperatorUiSseReadyEvent;
+  health: OperatorUiSseHealthEvent;
+  'delivery-health': OperatorUiSseDeliveryHealthEvent;
+  'metrics-snapshot': OperatorUiSseMetricsSnapshotEvent;
+  events: OperatorUiSseEventsEvent;
+  'rules-stats': OperatorUiSseRuleStatsEvent;
+  'health-transitions': OperatorUiSseHealthTransitionsEvent;
+}
+
+export type OperatorUiSseEventName = keyof OperatorUiSseEventMap;
+
+export interface OperatorUiSseEventEnvelope<TEvent extends OperatorUiSseEventName = OperatorUiSseEventName> {
+  event: TEvent;
+  data: OperatorUiSseEventMap[TEvent];
+}
+
+export interface OperatorUiBootstrapResponseMap {
+  health: HealthResponse;
+  plugin: LoggingPluginDetailResponse;
+  config: ConfigGetResponse;
+  rules: RulesListResponse;
+  caps: CapabilitiesResponse;
+  metricsJson: MetricsJsonResponse;
+  alerts: MetricsAlertsResponse;
+  configHistory: PluginConfigHistoryListResponse;
+}

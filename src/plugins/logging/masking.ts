@@ -143,7 +143,7 @@ export function createMasker(config: MaskingConfig): Masker {
       for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
         if (fieldSet.has(key.toLowerCase())) {
           // Mask the entire field value
-          result[key] = typeof value === 'string' ? replacement : value;
+          result[key] = replacement;
         } else if (typeof value === 'string') {
           result[key] = mask(value);
         } else if (typeof value === 'object' && value !== null) {

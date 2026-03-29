@@ -1,12 +1,19 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import type { PlugCoreConfig, RuleConfig } from '../config/schema.js';
+import { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
 import type { PluginRegistry } from '../plugins/registry.js';
-import type { AdminContext } from './context.js';
+import type { RuleMatchStats } from '../rules/engine.js';
+import { registerAdminOpenApi } from './openapi.js';
 import { registerConfigRoutes } from './routes/config.js';
+import { registerEventRoutes } from './routes/events.js';
 import { registerHealthRoutes } from './routes/health.js';
+import { registerMetricsRoutes } from './routes/metrics.js';
 import { registerPluginRoutes } from './routes/plugins.js';
 import { registerRulesRoutes } from './routes/rules.js';
+import { registerSseRoutes } from './routes/sse.js';
+import { registerUiRoutes } from './routes/ui.js';
+import { createAdminServices } from './services/index.js';
 
 export interface AdminServerOptions {
   port?: number;
@@ -14,8 +21,10 @@ export interface AdminServerOptions {
   logger?: Logger;
   registry: PluginRegistry;
   config?: PlugCoreConfig;
-  ruleEngineUpdater?: (rules: RuleConfig[]) => void;
+  ruleEngineUpdater?: (rules: RuleConfig[]) => Promise<void> | void;
   rulesGetter?: () => RuleConfig[];
+  ruleStatsGetter?: () => RuleMatchStats[];
+  ruleMatchTester?: (ctx: { path: string; method: string; headers: Record<string, string>; clientIp: string }) => string[];
   proxyConfigUpdater?: (proxyConfig: Partial<PlugCoreConfig['proxy']>) => Promise<void> | void;
 }
 
@@ -26,35 +35,161 @@ export class AdminServer {
 
   constructor(options: AdminServerOptions) {
     this.options = options;
-    this.app = Fastify({ logger: false });
+    this.app = Fastify({
+      logger: false,
+      ajv: {
+        customOptions: {
+          removeAdditional: false,
+        },
+      },
+    });
+    this.configureValidationErrors();
+    registerAdminOpenApi(this.app);
     this.registerRoutes();
+  }
+
+  private configureValidationErrors(): void {
+    this.app.setErrorHandler((error, _request, reply) => {
+      const fastifyError = error as FastifyError & {
+        validation?: Array<{
+          instancePath?: string;
+          message?: string;
+          keyword?: string;
+          params?: { missingProperty?: string };
+        }>;
+        validationContext?: 'body' | 'headers' | 'params' | 'querystring';
+      };
+
+      if (Array.isArray(fastifyError.validation)) {
+        const message = fastifyError.validation
+          .map((issue) => {
+            const params = issue.params as {
+              additionalProperty?: string;
+              missingProperty?: string;
+              pattern?: string;
+              type?: string;
+            } | undefined;
+            const rawField = params?.additionalProperty
+              ?? params?.missingProperty
+              ?? (issue.instancePath && issue.instancePath !== '/'
+                ? issue.instancePath.slice(1).replaceAll('/', '.')
+                : 'request');
+            const contextLabel = fastifyError.validationContext === 'querystring'
+              ? 'Query parameter'
+              : fastifyError.validationContext === 'params'
+                ? 'Route parameter'
+                : fastifyError.validationContext === 'headers'
+                  ? 'Request header'
+                  : rawField === 'request'
+                    ? 'Request body'
+                    : 'Request body field';
+
+            if (fastifyError.validationContext === 'querystring') {
+              if (issue.keyword === 'additionalProperties' && params?.additionalProperty) {
+                return `Query parameter "${params.additionalProperty}" is not supported`;
+              }
+
+              if (issue.keyword === 'pattern' && params?.pattern === '^[0-9]+$' && rawField !== 'request') {
+                return `Query parameter "${rawField}" must be an integer`;
+              }
+
+              if (issue.keyword === 'required' && params?.missingProperty) {
+                return `Query parameter "${params.missingProperty}" is required`;
+              }
+            }
+
+            if (issue.keyword === 'const' && rawField !== 'request' && 'allowedValue' in (params ?? {})) {
+              return `${contextLabel} "${rawField}" must be ${JSON.stringify((params as { allowedValue: unknown }).allowedValue)}`;
+            }
+
+            if (issue.keyword === 'required' && params?.missingProperty) {
+              return `${contextLabel} "${params.missingProperty}" is required`;
+            }
+
+            if (issue.keyword === 'type' && rawField !== 'request' && params?.type) {
+              return `${contextLabel} "${rawField}" must be a ${params.type}`;
+            }
+
+            if (rawField === 'request') {
+              return `${contextLabel} ${issue.message ?? 'is invalid'}`;
+            }
+
+            return `${contextLabel} "${rawField}" ${issue.message ?? 'is invalid'}`;
+          })
+          .join('; ');
+
+        reply.status(400).send({
+          error: message,
+        });
+        return;
+      }
+
+      reply.send(error);
+    });
   }
 
   private registerRoutes(): void {
     let localRules = this.options.rulesGetter
       ? [...this.options.rulesGetter()]
       : [...(this.options.config?.rules ?? [])];
-
-    const ctx: AdminContext = {
-      registry: this.options.registry,
-      config: this.options.config,
-      logger: this.options.logger,
-      ruleEngineUpdater: this.options.ruleEngineUpdater,
-      getRules: () => (this.options.rulesGetter ? this.options.rulesGetter() : localRules),
-      setRules: (rules) => {
-        localRules = [...rules];
-        if (this.options.config) {
-          this.options.config.rules = [...rules];
-        }
-      },
-      proxyConfigUpdater: this.options.proxyConfigUpdater,
-      getUptime: () => Date.now() - this.startTime,
+    const metricsTracker = new HealthTransitionTracker();
+    const getRules = () => (this.options.rulesGetter ? this.options.rulesGetter() : localRules);
+    const setRules = (rules: RuleConfig[]) => {
+      localRules = [...rules];
+      if (this.options.config) {
+        this.options.config.rules = [...rules];
+      }
     };
+    const getUptime = () => Date.now() - this.startTime;
 
-    registerHealthRoutes(this.app, ctx);
-    registerPluginRoutes(this.app, ctx);
-    registerConfigRoutes(this.app, ctx);
-    registerRulesRoutes(this.app, ctx);
+    const services = createAdminServices({
+      health: {
+        registry: this.options.registry,
+        getUptime,
+      },
+      config: {
+        registry: this.options.registry,
+        config: this.options.config,
+        getRules,
+        proxyConfigUpdater: this.options.proxyConfigUpdater,
+      },
+      configHistory: {
+        registry: this.options.registry,
+      },
+      events: {
+        registry: this.options.registry,
+      },
+      metrics: {
+        registry: this.options.registry,
+        metricsTracker,
+        getUptime,
+      },
+      plugins: {
+        registry: this.options.registry,
+        config: this.options.config,
+      },
+      rules: {
+        registry: this.options.registry,
+        config: this.options.config,
+        getRules,
+        setRules,
+        ruleEngineUpdater: this.options.ruleEngineUpdater,
+        getRuleStats: this.options.ruleStatsGetter,
+      },
+      ui: {},
+    });
+
+    registerHealthRoutes(this.app, services.health);
+    registerMetricsRoutes(this.app, services.metrics);
+    registerEventRoutes(this.app, services.events);
+    registerPluginRoutes(this.app, {
+      plugins: services.plugins,
+      configHistory: services.configHistory,
+    });
+    registerConfigRoutes(this.app, services.config);
+    registerRulesRoutes(this.app, services.rules);
+    registerUiRoutes(this.app, services.ui);
+    registerSseRoutes(this.app, services.sse);
   }
 
   async start(): Promise<void> {

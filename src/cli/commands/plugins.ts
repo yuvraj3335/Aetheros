@@ -1,5 +1,6 @@
 import type { Command } from 'commander';
 import { apiRequest, ensureApiSuccess } from '../api-client.js';
+import { getErrorMessage } from '../../utils/errors.js';
 
 interface PluginInfo {
   name: string;
@@ -8,6 +9,222 @@ interface PluginInfo {
   priority: number;
   enabled: boolean;
   config?: Record<string, unknown>;
+  runtime?: Record<string, unknown>;
+}
+
+interface PluginActionOptions {
+  channel?: string;
+  transport?: string;
+  destination?: string;
+  sink?: string;
+  confirmPurge?: boolean;
+  confirmAll?: boolean;
+  json?: boolean;
+}
+
+interface LoggingDeliveryChannelSummary {
+  enabled: boolean;
+  overallHealth: string;
+  pressure: string;
+  pressurePolicy: {
+    overflow: string;
+    requestPathBehavior: string;
+    queueFullBehavior: string;
+  };
+  totalDestinations: number;
+  totalQueueSize: number;
+  totalSpooledItems?: number;
+  sentEvents: number;
+  droppedEvents: number;
+  filteredEvents: number;
+  transports: Record<string, {
+    overallHealth: string;
+    pressure: string;
+    destinationCount: number;
+    totalQueueSize: number;
+    totalSpooledItems?: number;
+    sentEvents: number;
+    droppedEvents: number;
+    filteredEvents: number;
+  }>;
+}
+
+interface LoggingSamplingCounters {
+  totalRequests: number;
+  sampledResponses: number;
+  droppedBySuccessRate: number;
+  droppedByErrorRate: number;
+  droppedBySlowRate: number;
+}
+
+interface LoggingSamplingPolicy {
+  successRate: number;
+  errorRate: number;
+  slowRequests: { thresholdMs: number; rate: number; level: string };
+}
+
+interface LoggingChannelSampling {
+  policy: LoggingSamplingPolicy;
+  counters: LoggingSamplingCounters;
+}
+
+interface LoggingRuntimeChannel {
+  enabled?: boolean;
+  sampling?: LoggingChannelSampling;
+}
+
+interface LoggingRuntimeSummary {
+  deliveryHealth?: {
+    overallHealth: string;
+    pressure: string;
+    channels: Record<string, LoggingDeliveryChannelSummary>;
+  };
+  channels?: Record<string, LoggingRuntimeChannel>;
+}
+
+function printJson(value: unknown): void {
+  console.log(JSON.stringify(value, null, 2));
+}
+
+function isLoggingRuntimeSummary(value: unknown): value is LoggingRuntimeSummary {
+  return typeof value === 'object'
+    && value !== null
+    && 'deliveryHealth' in value
+    && typeof (value as { deliveryHealth?: unknown }).deliveryHealth === 'object'
+    && (value as { deliveryHealth?: unknown }).deliveryHealth !== null;
+}
+
+function printSamplingStats(sampling: LoggingChannelSampling): void {
+  const p = sampling.policy;
+  const c = sampling.counters;
+  const pct = c.totalRequests > 0 ? ((c.sampledResponses / c.totalRequests) * 100).toFixed(1) : '—';
+  console.log(
+    `  sampling: success=${p.successRate} error=${p.errorRate} slow=${p.slowRequests.rate}`
+    + ` (threshold=${p.slowRequests.thresholdMs}ms)`,
+  );
+  console.log(
+    `  counters: total=${c.totalRequests} sampled=${c.sampledResponses} (${pct}%)`
+    + ` | dropped: success=${c.droppedBySuccessRate} error=${c.droppedByErrorRate} slow=${c.droppedBySlowRate}`,
+  );
+}
+
+function printLoggingRuntimeSummary(runtime: LoggingRuntimeSummary): void {
+  const summary = runtime.deliveryHealth;
+  if (!summary) {
+    printJson(runtime);
+    return;
+  }
+
+  console.log(`Delivery health: ${summary.overallHealth}`);
+  console.log(`Pressure: ${summary.pressure}`);
+
+  for (const channelName of ['default', 'audit']) {
+    const channel = summary.channels[channelName];
+    if (!channel) {
+      continue;
+    }
+
+    console.log(
+      `Channel ${channelName}: ${channel.enabled ? channel.overallHealth : 'disabled'} | `
+      + `pressure:${channel.pressure} | destinations:${channel.totalDestinations} | `
+      + `queued:${channel.totalQueueSize} | spooled:${channel.totalSpooledItems ?? 0} | sent:${channel.sentEvents} | `
+      + `dropped:${channel.droppedEvents} | filtered:${channel.filteredEvents}`,
+    );
+    console.log(
+      `  policy: request-path=${channel.pressurePolicy.requestPathBehavior}, `
+      + `queue-full=${channel.pressurePolicy.queueFullBehavior}, `
+      + `configured-overflow=${channel.pressurePolicy.overflow}`,
+    );
+
+    const channelSampling = runtime.channels?.[channelName]?.sampling;
+    if (channelSampling) {
+      printSamplingStats(channelSampling);
+    }
+
+    for (const transportName of ['http', 'otlp', 'sinks']) {
+      const transport = channel.transports[transportName];
+      if (!transport) {
+        continue;
+      }
+
+      console.log(
+        `  ${transportName}: ${transport.overallHealth} | pressure:${transport.pressure} | `
+        + `destinations:${transport.destinationCount} | queued:${transport.totalQueueSize} | `
+        + `spooled:${transport.totalSpooledItems ?? 0} | `
+        + `sent:${transport.sentEvents} | dropped:${transport.droppedEvents} | `
+        + `filtered:${transport.filteredEvents}`,
+      );
+    }
+  }
+}
+
+function printPluginRuntime(plugin: PluginInfo, jsonOnly: boolean | undefined): void {
+  const runtime = plugin.runtime ?? {};
+  if (jsonOnly) {
+    printJson(runtime);
+    return;
+  }
+
+  console.log(`Plugin: ${plugin.name} (v${plugin.version})`);
+  console.log(`Status: ${plugin.enabled ? 'enabled' : 'disabled'}`);
+  if (plugin.name === 'logging' && isLoggingRuntimeSummary(runtime)) {
+    printLoggingRuntimeSummary(runtime);
+    return;
+  }
+
+  console.log('Runtime:');
+  printJson(runtime);
+}
+
+function printPluginActionResult(
+  name: string,
+  action: string,
+  responseData: unknown,
+  jsonOnly: boolean | undefined,
+): void {
+  if (jsonOnly) {
+    printJson(responseData);
+    return;
+  }
+
+  console.log(`Plugin "${name}" action "${action}" executed`);
+  if (
+    name === 'logging'
+    && typeof responseData === 'object'
+    && responseData !== null
+    && 'runtime' in responseData
+    && isLoggingRuntimeSummary((responseData as { runtime?: unknown }).runtime)
+  ) {
+    printLoggingRuntimeSummary((responseData as { runtime: LoggingRuntimeSummary }).runtime);
+    return;
+  }
+
+  printJson(responseData);
+}
+
+function buildRuntimeActionPayload(action: string, options: PluginActionOptions): Record<string, unknown> | undefined {
+  const payload: Record<string, unknown> = {};
+
+  if (options.channel) {
+    payload.channel = options.channel;
+  }
+  if (options.transport) {
+    payload.transport = options.transport;
+  }
+  if (options.destination) {
+    payload.destinationId = options.destination;
+  }
+  if (options.sink) {
+    payload.sinkId = options.sink;
+  }
+  if (action === 'purge' && options.confirmPurge) {
+    payload.confirmPurge = true;
+  }
+  if (action === 'purge' && options.confirmAll) {
+    payload.confirmAll = true;
+  }
+
+  return Object.keys(payload).length > 0 ? payload : undefined;
 }
 
 export function registerPluginsCommand(program: Command): void {
@@ -36,7 +253,7 @@ export function registerPluginsCommand(program: Command): void {
           console.log(`  ${p.name.padEnd(20)} ${status}  v${p.version}  priority:${p.priority}`);
         }
       } catch (err) {
-        console.error(`Error: ${(err as Error).message}`);
+        console.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });
@@ -50,7 +267,7 @@ export function registerPluginsCommand(program: Command): void {
         ensureApiSuccess(response, `Failed to enable plugin "${name}"`);
         console.log(`Plugin "${name}" enabled`);
       } catch (err) {
-        console.error(`Error: ${(err as Error).message}`);
+        console.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });
@@ -64,7 +281,7 @@ export function registerPluginsCommand(program: Command): void {
         ensureApiSuccess(response, `Failed to disable plugin "${name}"`);
         console.log(`Plugin "${name}" disabled`);
       } catch (err) {
-        console.error(`Error: ${(err as Error).message}`);
+        console.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });
@@ -82,7 +299,156 @@ export function registerPluginsCommand(program: Command): void {
         console.log('Config:');
         console.log(JSON.stringify(plugin.config, null, 2));
       } catch (err) {
-        console.error(`Error: ${(err as Error).message}`);
+        console.error(`Error: ${getErrorMessage(err)}`);
+        process.exit(1);
+      }
+    });
+
+  plugins
+    .command('runtime <name>')
+    .description('Show plugin runtime state')
+    .option('--json', 'Print runtime state as JSON only')
+    .action(async (name: string, options: { json?: boolean }) => {
+      try {
+        const response = await apiRequest(`/plugins/${name}`);
+        ensureApiSuccess(response, `Failed to fetch plugin "${name}"`);
+        const plugin = response.data as PluginInfo;
+        printPluginRuntime(plugin, options.json);
+      } catch (err) {
+        console.error(`Error: ${getErrorMessage(err)}`);
+        process.exit(1);
+      }
+    });
+
+  plugins
+    .command('metrics')
+    .description('Show delivery metrics and alert recommendations')
+    .option('--json', 'Print raw JSON metrics')
+    .option('--prometheus', 'Print Prometheus text format')
+    .option('--alerts', 'Show alert rule recommendations')
+    .action(async (options: { json?: boolean; prometheus?: boolean; alerts?: boolean }) => {
+      try {
+        if (options.alerts) {
+          const response = await apiRequest('/metrics/alerts');
+          ensureApiSuccess(response, 'Failed to fetch alert recommendations');
+          const data = response.data as { recommendations: Array<{ name: string; severity: string; metric: string; condition: string; description: string; promqlExample: string }> };
+          if (options.json) {
+            printJson(data);
+            return;
+          }
+          console.log('Alert Recommendations');
+          console.log('─────────────────────');
+          for (const r of data.recommendations) {
+            const sev = r.severity === 'critical' ? '\x1b[31mcritical\x1b[0m' : '\x1b[33mwarning\x1b[0m ';
+            console.log(`  ${sev}  ${r.name}`);
+            console.log(`           metric: ${r.metric}`);
+            console.log(`           condition: ${r.condition}`);
+            console.log(`           promql: ${r.promqlExample}`);
+            console.log(`           ${r.description}`);
+            console.log();
+          }
+          return;
+        }
+
+        if (options.prometheus) {
+          const response = await apiRequest('/metrics');
+          ensureApiSuccess(response, 'Failed to fetch metrics');
+          console.log(typeof response.data === 'string' ? response.data : JSON.stringify(response.data));
+          return;
+        }
+
+        const response = await apiRequest('/metrics/json');
+        ensureApiSuccess(response, 'Failed to fetch metrics');
+        const data = response.data as { overallHealth: string; overallPressure: string; metrics: Array<{ name: string; labels: Record<string, string>; value: number }>; recentTransitions: Array<{ timestamp: string; channel: string; transport: string; destinationId: string; from: string; to: string }> };
+
+        if (options.json) {
+          printJson(data);
+          return;
+        }
+
+        console.log(`Delivery: ${data.overallHealth} | pressure: ${data.overallPressure}`);
+        console.log();
+
+        const destMetrics = data.metrics.filter((m) => m.labels.destination);
+        const byDest = new Map<string, typeof destMetrics>();
+        for (const m of destMetrics) {
+          const key = `${m.labels.channel}/${m.labels.transport}/${m.labels.destination}`;
+          const arr = byDest.get(key) ?? [];
+          arr.push(m);
+          byDest.set(key, arr);
+        }
+
+        for (const [key, metrics] of byDest) {
+          const val = (name: string) => metrics.find((m) => m.name === name)?.value ?? 0;
+          const health = (['healthy', 'retrying', 'degraded', 'paused'] as const).find(
+            (s) => metrics.find((m) => m.name === 'plugcore_delivery_health' && m.labels.state === s)?.value === 1,
+          ) ?? 'unknown';
+          console.log(`  ${key}: ${health} | queue:${val('plugcore_delivery_queue_depth')} | sent:${val('plugcore_delivery_sent_events_total')} | dropped:${val('plugcore_delivery_dropped_events_total')} | spilled:${val('plugcore_delivery_spillover_depth')}`);
+        }
+
+        // Sampling metrics
+        const samplingMetrics = data.metrics.filter((m) => m.name.startsWith('plugcore_sampling_'));
+        if (samplingMetrics.length > 0) {
+          console.log();
+          console.log('Sampling:');
+          for (const ch of ['default', 'audit']) {
+            const chMetrics = samplingMetrics.filter((m) => m.labels.channel === ch);
+            if (chMetrics.length === 0) continue;
+            const val = (name: string) => chMetrics.find((m) => m.name === name)?.value ?? 0;
+            const total = val('plugcore_sampling_total_requests');
+            const sampled = val('plugcore_sampling_sampled_responses');
+            const pct = total > 0 ? ((sampled / total) * 100).toFixed(1) : '—';
+            console.log(
+              `  ${ch}: rates success=${val('plugcore_sampling_success_rate')} error=${val('plugcore_sampling_error_rate')} slow=${val('plugcore_sampling_slow_rate')}`
+              + ` | total=${total} sampled=${sampled} (${pct}%)`
+              + ` | dropped: success=${val('plugcore_sampling_dropped_by_success_rate')} error=${val('plugcore_sampling_dropped_by_error_rate')} slow=${val('plugcore_sampling_dropped_by_slow_rate')}`,
+            );
+          }
+        }
+
+        if (data.recentTransitions.length > 0) {
+          console.log();
+          console.log(`Recent transitions (${data.recentTransitions.length}):`);
+          for (const t of data.recentTransitions.slice(-10)) {
+            console.log(`  ${t.timestamp}  ${t.channel}/${t.transport}/${t.destinationId}  ${t.from} -> ${t.to}`);
+          }
+        }
+      } catch (err) {
+        console.error(`Error: ${getErrorMessage(err)}`);
+        process.exit(1);
+      }
+    });
+
+  plugins
+    .command('action <name> <action>')
+    .description('Execute a plugin runtime action')
+    .option('--channel <channel>', 'Runtime channel selector')
+    .option('--transport <transport>', 'Runtime transport selector')
+    .option('--destination <id>', 'Destination id for transport-backed delivery')
+    .option('--sink <id>', 'Sink id for sink-backed delivery')
+    .option('--confirm-purge', 'Acknowledge destructive spillover purge actions')
+    .option('--confirm-all', 'Allow a destructive action to apply across all matched destinations')
+    .option('--json', 'Print the raw action response as JSON only')
+    .action(async (name: string, action: string, options: PluginActionOptions) => {
+      try {
+        if (action === 'purge') {
+          if (!options.destination && !options.confirmAll) {
+            throw new Error('Purge across multiple destinations requires --confirm-all or a specific --destination target');
+          }
+          if (!options.confirmPurge) {
+            throw new Error('Purge is destructive. Re-run with --confirm-purge after reviewing the targeted spillover backlog');
+          }
+        }
+
+        const response = await apiRequest(
+          `/plugins/${name}/runtime/actions/${action}`,
+          'POST',
+          buildRuntimeActionPayload(action, options),
+        );
+        ensureApiSuccess(response, `Failed to execute runtime action "${action}" for plugin "${name}"`);
+        printPluginActionResult(name, action, response.data, options.json);
+      } catch (err) {
+        console.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });

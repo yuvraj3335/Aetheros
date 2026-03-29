@@ -1,0 +1,2690 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: PlugCore Admin API
+  version: 1.0.0
+  description: Admin API contract for the PlugCore operator control plane.
+servers:
+  - url: /
+tags:
+  - name: Health
+  - name: Config
+  - name: Plugins
+  - name: Rules
+  - name: Events
+  - name: Metrics
+  - name: UI
+  - name: SSE
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags: [Health]
+      responses:
+        '200':
+          description: Current admin API health summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /config:
+    get:
+      operationId: getConfig
+      tags: [Config]
+      responses:
+        '200':
+          description: Current bootstrap config snapshot or an unavailable message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigGetResponse'
+    put:
+      operationId: updateConfig
+      tags: [Config]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigUpdateRequest'
+      responses:
+        '200':
+          description: Updated runtime config snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigUpdateResponse'
+        '400':
+          description: Invalid config update request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Runtime update failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /plugins:
+    get:
+      operationId: listPlugins
+      tags: [Plugins]
+      responses:
+        '200':
+          description: Registered plugins.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginsListResponse'
+  /plugins/{name}:
+    parameters:
+      - $ref: '#/components/parameters/PluginNameParam'
+    get:
+      operationId: getPluginDetail
+      tags: [Plugins]
+      responses:
+        '200':
+          description: Plugin detail response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnyPluginDetailResponse'
+        default:
+          description: Plugin lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /plugins/{name}/config/history:
+    parameters:
+      - $ref: '#/components/parameters/PluginNameParam'
+    get:
+      operationId: listPluginConfigHistory
+      tags: [Plugins]
+      responses:
+        '200':
+          description: Redacted plugin config revision history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginConfigHistoryListResponse'
+        '304':
+          description: Config history did not change.
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: Config history lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /plugins/{name}/config/history/diff:
+    parameters:
+      - $ref: '#/components/parameters/PluginNameParam'
+      - $ref: '#/components/parameters/ConfigHistoryFromParam'
+      - $ref: '#/components/parameters/ConfigHistoryToParam'
+    get:
+      operationId: diffPluginConfigHistory
+      tags: [Plugins]
+      responses:
+        '200':
+          description: Diff between two redacted plugin revisions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginConfigHistoryDiffResponse'
+        '400':
+          description: Missing or invalid diff query params.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Config diff failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /plugins/{name}/config/history/{revisionId}:
+    parameters:
+      - $ref: '#/components/parameters/PluginNameParam'
+      - $ref: '#/components/parameters/RevisionIdParam'
+    get:
+      operationId: getPluginConfigHistoryRevision
+      tags: [Plugins]
+      responses:
+        '200':
+          description: Single redacted plugin revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginConfigHistoryRevisionResponse'
+        default:
+          description: Revision lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /plugins/{name}/runtime/actions/{action}:
+    parameters:
+      - $ref: '#/components/parameters/PluginNameParam'
+      - $ref: '#/components/parameters/RuntimeActionParam'
+    post:
+      operationId: runPluginRuntimeAction
+      tags: [Plugins]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginRuntimeActionRequest'
+      responses:
+        '200':
+          description: Runtime action result payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginRuntimeActionResponse'
+        '400':
+          description: Invalid runtime action payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Runtime action failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /plugins/{name}/preflight:
+    parameters:
+      - $ref: '#/components/parameters/PluginNameParam'
+    post:
+      operationId: runPluginPreflight
+      tags: [Plugins]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginPreflightRequest'
+      responses:
+        '200':
+          description: Preflight result payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginPreflightResponse'
+        '400':
+          description: Invalid preflight payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Preflight failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /plugins/{name}/config:
+    parameters:
+      - $ref: '#/components/parameters/PluginNameParam'
+    put:
+      operationId: updatePluginConfig
+      tags: [Plugins]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginConfigUpdateRequest'
+      responses:
+        '200':
+          description: Updated plugin config and revision metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginConfigMutationResponse'
+        '400':
+          description: Invalid config update payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Plugin config update failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /plugins/{name}/config/history/apply:
+    parameters:
+      - $ref: '#/components/parameters/PluginNameParam'
+    post:
+      operationId: applyPluginConfigHistory
+      tags: [Plugins]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginConfigHistoryApplyRequest'
+      responses:
+        '200':
+          description: Applied plugin config revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginConfigMutationResponse'
+        '400':
+          description: Invalid config apply payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Config apply failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /plugins/{name}/config/history/{revisionId}/rollback:
+    parameters:
+      - $ref: '#/components/parameters/PluginNameParam'
+      - $ref: '#/components/parameters/RevisionIdParam'
+    post:
+      operationId: rollbackPluginConfigHistory
+      tags: [Plugins]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginConfigRollbackRequest'
+      responses:
+        '200':
+          description: Rolled back plugin config.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginConfigRollbackResponse'
+        '400':
+          description: Invalid rollback payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Rollback failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /plugins/{name}/enable:
+    parameters:
+      - $ref: '#/components/parameters/PluginNameParam'
+    post:
+      operationId: enablePlugin
+      tags: [Plugins]
+      responses:
+        '200':
+          description: Plugin enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginToggleResponse'
+        default:
+          description: Plugin enable failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /plugins/{name}/disable:
+    parameters:
+      - $ref: '#/components/parameters/PluginNameParam'
+    post:
+      operationId: disablePlugin
+      tags: [Plugins]
+      responses:
+        '200':
+          description: Plugin disabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginToggleResponse'
+        default:
+          description: Plugin disable failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /rules:
+    get:
+      operationId: listRules
+      tags: [Rules]
+      responses:
+        '200':
+          description: Current rule list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulesListResponse'
+    post:
+      operationId: createRule
+      tags: [Rules]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleCreateRequest'
+      responses:
+        '201':
+          description: Created rule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleConfig'
+        '400':
+          description: Invalid rule payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Rule creation failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /rules/test:
+    post:
+      operationId: testRule
+      tags: [Rules]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleTestRequest'
+      responses:
+        '200':
+          description: Rule dry-run result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleTestResponse'
+        '400':
+          description: Invalid rule test request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Rule test failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /rules/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RuleIdParam'
+    put:
+      operationId: updateRule
+      tags: [Rules]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleUpdateRequest'
+      responses:
+        '200':
+          description: Updated rule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleConfig'
+        '400':
+          description: Invalid rule update request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Rule update failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+    delete:
+      operationId: deleteRule
+      tags: [Rules]
+      responses:
+        '200':
+          description: Deleted rule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleDeleteResponse'
+        default:
+          description: Rule delete failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /events/recent:
+    get:
+      operationId: getRecentEvents
+      tags: [Events]
+      parameters:
+        - $ref: '#/components/parameters/EventsChannelQuery'
+        - $ref: '#/components/parameters/EventsEventTypeQuery'
+        - $ref: '#/components/parameters/EventsLevelQuery'
+        - $ref: '#/components/parameters/EventsMethodQuery'
+        - $ref: '#/components/parameters/EventsPathQuery'
+        - $ref: '#/components/parameters/EventsSearchQuery'
+        - $ref: '#/components/parameters/EventsStatusMinQuery'
+        - $ref: '#/components/parameters/EventsStatusMaxQuery'
+        - $ref: '#/components/parameters/EventsSinceQuery'
+        - $ref: '#/components/parameters/EventsLimitQuery'
+      responses:
+        '200':
+          description: Recent inspector events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventsRecentResponse'
+        '400':
+          description: Invalid event query.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Recent event lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /events/aggregate:
+    get:
+      operationId: getAggregateEvents
+      tags: [Events]
+      parameters:
+        - $ref: '#/components/parameters/EventsChannelQuery'
+        - $ref: '#/components/parameters/EventsEventTypeQuery'
+        - $ref: '#/components/parameters/EventsLevelQuery'
+        - $ref: '#/components/parameters/EventsMethodQuery'
+        - $ref: '#/components/parameters/EventsPathQuery'
+        - $ref: '#/components/parameters/EventsSearchQuery'
+        - $ref: '#/components/parameters/EventsStatusMinQuery'
+        - $ref: '#/components/parameters/EventsStatusMaxQuery'
+        - $ref: '#/components/parameters/EventsSinceQuery'
+        - $ref: '#/components/parameters/EventsTopPathsQuery'
+      responses:
+        '200':
+          description: Aggregated inspector event summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventsAggregateResponse'
+        '400':
+          description: Invalid aggregation query.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Event aggregation failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /events:
+    delete:
+      operationId: clearRecentEvents
+      tags: [Events]
+      responses:
+        '200':
+          description: Inspector buffer cleared.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventsClearResponse'
+        default:
+          description: Event clear failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /events/simulate:
+    post:
+      operationId: simulateEvent
+      tags: [Events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventsSimulateRequest'
+      responses:
+        '200':
+          description: Event simulation preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventsSimulateResponse'
+        '400':
+          description: Invalid simulation request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Event simulation failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /events/privacy-preview:
+    post:
+      operationId: previewPrivacy
+      tags: [Events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventsPrivacyPreviewRequest'
+      responses:
+        '200':
+          description: Privacy preview result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventsPrivacyPreviewResponse'
+        '400':
+          description: Invalid privacy preview request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Privacy preview failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /metrics:
+    get:
+      operationId: getPrometheusMetrics
+      tags: [Metrics]
+      responses:
+        '200':
+          description: Prometheus metrics export.
+          content:
+            text/plain:
+              schema:
+                $ref: '#/components/schemas/MetricsPrometheusResponse'
+  /metrics/json:
+    get:
+      operationId: getMetricsJson
+      tags: [Metrics]
+      responses:
+        '200':
+          description: Structured metrics export.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricsJsonResponse'
+  /metrics/transitions:
+    get:
+      operationId: getMetricTransitions
+      tags: [Metrics]
+      parameters:
+        - $ref: '#/components/parameters/MetricsSinceQuery'
+      responses:
+        '200':
+          description: Recent destination health transitions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricsTransitionsResponse'
+  /metrics/alerts:
+    get:
+      operationId: getMetricAlerts
+      tags: [Metrics]
+      responses:
+        '200':
+          description: Active threshold posture and alert recommendations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricsAlertsResponse'
+  /capabilities:
+    get:
+      operationId: getCapabilities
+      tags: [UI]
+      responses:
+        '200':
+          description: Capability catalog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapabilitiesResponse'
+        '304':
+          description: Capabilities catalog did not change.
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: Capability lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /ui:
+    get:
+      operationId: getOperatorUiHtml
+      tags: [UI]
+      responses:
+        '200':
+          description: Self-contained operator UI HTML document.
+          content:
+            text/html:
+              schema:
+                $ref: '#/components/schemas/OperatorUiHtmlResponse'
+  /sse:
+    get:
+      operationId: getOperatorUiSse
+      tags: [SSE]
+      responses:
+        '200':
+          description: Server-sent event stream for realtime operator UI updates.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+components:
+  parameters:
+    PluginNameParam:
+      name: name
+      in: path
+      required: true
+      schema:
+        type: string
+    RevisionIdParam:
+      name: revisionId
+      in: path
+      required: true
+      schema:
+        type: string
+    RuntimeActionParam:
+      name: action
+      in: path
+      required: true
+      schema:
+        type: string
+    RuleIdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    ConfigHistoryFromParam:
+      name: from
+      in: query
+      required: false
+      schema:
+        type: string
+    ConfigHistoryToParam:
+      name: to
+      in: query
+      required: false
+      schema:
+        type: string
+    EventsChannelQuery:
+      name: channel
+      in: query
+      required: false
+      schema:
+        type: string
+    EventsEventTypeQuery:
+      name: eventType
+      in: query
+      required: false
+      schema:
+        type: string
+    EventsLevelQuery:
+      name: level
+      in: query
+      required: false
+      schema:
+        type: string
+    EventsMethodQuery:
+      name: method
+      in: query
+      required: false
+      schema:
+        type: string
+    EventsPathQuery:
+      name: path
+      in: query
+      required: false
+      schema:
+        type: string
+    EventsSearchQuery:
+      name: search
+      in: query
+      required: false
+      schema:
+        type: string
+    EventsStatusMinQuery:
+      name: statusMin
+      in: query
+      required: false
+      schema:
+        type: string
+        pattern: '^[0-9]+$'
+    EventsStatusMaxQuery:
+      name: statusMax
+      in: query
+      required: false
+      schema:
+        type: string
+        pattern: '^[0-9]+$'
+    EventsSinceQuery:
+      name: since
+      in: query
+      required: false
+      schema:
+        type: string
+        pattern: '^[0-9]+$'
+    EventsLimitQuery:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: string
+        pattern: '^[0-9]+$'
+    EventsTopPathsQuery:
+      name: topPaths
+      in: query
+      required: false
+      schema:
+        type: string
+        pattern: '^[0-9]+$'
+    MetricsSinceQuery:
+      name: since
+      in: query
+      required: false
+      schema:
+        type: string
+  schemas:
+    FreeformObject:
+      type: object
+      additionalProperties: true
+    StringMap:
+      type: object
+      additionalProperties:
+        type: string
+    StringArrayOrSingle:
+      anyOf:
+        - type: string
+        - type: array
+          items:
+            type: string
+    NullableInteger:
+      oneOf:
+        - type: integer
+        - type: 'null'
+    NullableNumber:
+      oneOf:
+        - type: number
+        - type: 'null'
+    NullableString:
+      oneOf:
+        - type: string
+        - type: 'null'
+    ApiErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+      additionalProperties: false
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          const: ok
+        uptime:
+          type: number
+        plugins:
+          type: integer
+      required: [status, uptime, plugins]
+      additionalProperties: false
+    ServerConfig:
+      type: object
+      properties:
+        port:
+          type: integer
+        host:
+          type: string
+        trustProxy:
+          type: boolean
+        bufferRequestBody:
+          type: boolean
+        maxRequestBodyBytes:
+          type: integer
+      required: [port, host, trustProxy, bufferRequestBody, maxRequestBodyBytes]
+      additionalProperties: false
+    ProxyConfig:
+      type: object
+      properties:
+        target:
+          type: string
+        timeout:
+          type: integer
+        changeOrigin:
+          type: boolean
+        xfwd:
+          type: boolean
+      required: [target, timeout, changeOrigin, xfwd]
+      additionalProperties: false
+    AdminConfig:
+      type: object
+      properties:
+        port:
+          type: integer
+        enabled:
+          type: boolean
+      required: [port, enabled]
+      additionalProperties: false
+    PluginEntry:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        priority:
+          type: integer
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+      required: [enabled, priority, config]
+      additionalProperties: false
+    OutputRoutingConfig:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            type: string
+            enum: [http, audit]
+        events:
+          type: array
+          items:
+            type: string
+            enum: [http.request, http.response, http.error]
+        levels:
+          type: array
+          items:
+            type: string
+            enum: [debug, info, warn, error]
+        outcomes:
+          type: array
+          items:
+            type: string
+            enum: [received, success, failure]
+      additionalProperties: false
+    RuleMatch:
+      type: object
+      properties:
+        path:
+          $ref: '#/components/schemas/StringArrayOrSingle'
+        methods:
+          type: array
+          items:
+            type: string
+        headers:
+          $ref: '#/components/schemas/StringMap'
+        clientIp:
+          $ref: '#/components/schemas/StringArrayOrSingle'
+      additionalProperties: false
+    RuleDeliveryTarget:
+      type: object
+      properties:
+        channel:
+          type: string
+          enum: [default, audit]
+        transport:
+          type: string
+          enum: [http, otlp, sinks]
+        destinationId:
+          type: string
+        template:
+          type: string
+        routing:
+          $ref: '#/components/schemas/OutputRoutingConfig'
+      required: [transport]
+      additionalProperties: false
+    RuleDeliveryConfig:
+      type: object
+      properties:
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleDeliveryTarget'
+      additionalProperties: false
+    RuleConfig:
+      type: object
+      properties:
+        id:
+          type: string
+        plugin:
+          type: string
+          const: logging
+        match:
+          $ref: '#/components/schemas/RuleMatch'
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+        delivery:
+          $ref: '#/components/schemas/RuleDeliveryConfig'
+        enabled:
+          type: boolean
+      required: [plugin, match]
+      additionalProperties: false
+    ConfigUnavailableResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required: [message]
+      additionalProperties: false
+    ConfigSnapshotResponse:
+      type: object
+      properties:
+        server:
+          $ref: '#/components/schemas/ServerConfig'
+        proxy:
+          $ref: '#/components/schemas/ProxyConfig'
+        admin:
+          $ref: '#/components/schemas/AdminConfig'
+        plugins:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PluginEntry'
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleConfig'
+      required: [server, proxy, admin, plugins, rules]
+      additionalProperties: false
+    ConfigGetResponse:
+      oneOf:
+        - $ref: '#/components/schemas/ConfigSnapshotResponse'
+        - $ref: '#/components/schemas/ConfigUnavailableResponse'
+    ConfigUpdateRequest:
+      type: object
+      properties:
+        proxy:
+          type: object
+          properties:
+            timeout:
+              type: integer
+          additionalProperties: false
+      additionalProperties: false
+    ConfigUpdateResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        config:
+          type: object
+          properties:
+            proxy:
+              type: object
+              properties:
+                timeout:
+                  type: integer
+              required: [timeout]
+              additionalProperties: false
+          required: [proxy]
+          additionalProperties: false
+      required: [ok, config]
+      additionalProperties: false
+    PluginListItemResponse:
+      type: object
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+        description:
+          type: string
+        priority:
+          type: integer
+        enabled:
+          type: boolean
+      required: [name, version, description, priority, enabled]
+      additionalProperties: false
+    PluginsListResponse:
+      type: array
+      items:
+        $ref: '#/components/schemas/PluginListItemResponse'
+    ConfigDiffSummary:
+      type: object
+      properties:
+        added:
+          type: integer
+        removed:
+          type: integer
+        changed:
+          type: integer
+        total:
+          type: integer
+      required: [added, removed, changed, total]
+      additionalProperties: false
+    ConfigDiffEntry:
+      type: object
+      properties:
+        path:
+          type: string
+        kind:
+          type: string
+          enum: [added, removed, changed]
+        before: {}
+        after: {}
+      required: [path, kind]
+      additionalProperties: false
+    PluginConfigHistorySummaryResponse:
+      type: object
+      properties:
+        currentRevisionId:
+          oneOf:
+            - type: string
+            - type: 'null'
+        totalRevisions:
+          type: integer
+        lastUpdatedAt:
+          oneOf:
+            - type: string
+            - type: 'null'
+        maxRevisions:
+          type: integer
+      required: [currentRevisionId, totalRevisions, lastUpdatedAt, maxRevisions]
+      additionalProperties: false
+    PluginConfigRevisionSummaryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        sequence:
+          type: integer
+        createdAt:
+          type: string
+        source:
+          type: string
+        actor:
+          oneOf:
+            - type: string
+            - type: 'null'
+        changeSummary:
+          oneOf:
+            - type: string
+            - type: 'null'
+        baseRevisionId:
+          oneOf:
+            - type: string
+            - type: 'null'
+        rollbackTargetId:
+          oneOf:
+            - type: string
+            - type: 'null'
+        isCurrent:
+          type: boolean
+        diffSummary:
+          $ref: '#/components/schemas/ConfigDiffSummary'
+        samplePaths:
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - sequence
+        - createdAt
+        - source
+        - actor
+        - changeSummary
+        - baseRevisionId
+        - rollbackTargetId
+        - isCurrent
+        - diffSummary
+        - samplePaths
+      additionalProperties: false
+    SamplingPolicySnapshot:
+      type: object
+      properties:
+        successRate:
+          type: number
+        errorRate:
+          type: number
+        slowRequests:
+          type: object
+          properties:
+            thresholdMs:
+              type: integer
+            rate:
+              type: number
+            level:
+              type: string
+          required: [thresholdMs, rate, level]
+          additionalProperties: false
+      required: [successRate, errorRate, slowRequests]
+      additionalProperties: false
+    SamplingCountersSnapshot:
+      type: object
+      properties:
+        totalRequests:
+          type: integer
+        sampledResponses:
+          type: integer
+        droppedBySuccessRate:
+          type: integer
+        droppedByErrorRate:
+          type: integer
+        droppedBySlowRate:
+          type: integer
+      required:
+        - totalRequests
+        - sampledResponses
+        - droppedBySuccessRate
+        - droppedByErrorRate
+        - droppedBySlowRate
+      additionalProperties: false
+    LoggingChannelSamplingResponse:
+      type: object
+      properties:
+        policy:
+          $ref: '#/components/schemas/SamplingPolicySnapshot'
+        counters:
+          $ref: '#/components/schemas/SamplingCountersSnapshot'
+      required: [policy, counters]
+      additionalProperties: false
+    DeliverySummaryHealth:
+      type: string
+      enum: [healthy, retrying, degraded, paused, unconfigured, disabled]
+    DeliveryPressureLevel:
+      type: string
+      enum: [idle, nominal, elevated, saturated]
+    DeliveryPressurePolicyRuntimeState:
+      type: object
+      properties:
+        overflow:
+          type: string
+          enum: [drop-oldest, drop-newest, block]
+        requestPathBehavior:
+          type: string
+          const: never-block
+        queueFullBehavior:
+          type: string
+          enum: [drop-oldest, drop-newest, flush-then-drop, spill-then-drop]
+        queueDepthPct:
+          type: object
+          properties:
+            warning:
+              type: number
+            critical:
+              type: number
+          required: [warning, critical]
+          additionalProperties: false
+        spilloverDepthPct:
+          type: object
+          properties:
+            warning:
+              type: number
+            critical:
+              type: number
+          required: [warning, critical]
+          additionalProperties: false
+      required: [overflow, requestPathBehavior, queueFullBehavior]
+      additionalProperties: false
+    DeliveryDestinationSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        transport:
+          type: string
+          enum: [http, otlp, sinks]
+        sinkId:
+          type: string
+        sinkType:
+          type: string
+        sinkProfile:
+          type: string
+        health:
+          $ref: '#/components/schemas/DeliverySummaryHealth'
+        pressure:
+          $ref: '#/components/schemas/DeliveryPressureLevel'
+        queueSize:
+          type: integer
+        queuedBytes:
+          type: integer
+        queueUtilizationPct:
+          type: number
+        oldestQueuedAgeMs:
+          type: number
+        oldestSpooledAt:
+          type: string
+        oldestSpooledAgeMs:
+          type: number
+        spilloverEnabled:
+          type: boolean
+        spooledItems:
+          type: integer
+        spooledBytes:
+          type: integer
+        spilloverUtilizationPct:
+          type: number
+        acceptedEvents:
+          type: integer
+        sentEvents:
+          type: integer
+        droppedEvents:
+          type: integer
+        filteredEvents:
+          type: integer
+        consecutiveFailures:
+          type: integer
+        lastSuccessAt:
+          type: string
+        lastErrorAt:
+          type: string
+        lastError:
+          type: string
+        routing:
+          $ref: '#/components/schemas/OutputRoutingConfig'
+      required:
+        - id
+        - transport
+        - health
+        - pressure
+        - queueSize
+        - queuedBytes
+        - queueUtilizationPct
+        - spilloverEnabled
+        - spooledItems
+        - spooledBytes
+        - spilloverUtilizationPct
+        - acceptedEvents
+        - sentEvents
+        - droppedEvents
+        - filteredEvents
+        - consecutiveFailures
+      additionalProperties: false
+    DeliveryTransportSummary:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        overallHealth:
+          $ref: '#/components/schemas/DeliverySummaryHealth'
+        pressure:
+          $ref: '#/components/schemas/DeliveryPressureLevel'
+        pressurePolicy:
+          $ref: '#/components/schemas/DeliveryPressurePolicyRuntimeState'
+        destinationCount:
+          type: integer
+        activeDestinations:
+          type: integer
+        pausedDestinations:
+          type: integer
+        retryingDestinations:
+          type: integer
+        degradedDestinations:
+          type: integer
+        saturatedDestinations:
+          type: integer
+        queuedDestinations:
+          type: integer
+        totalQueueSize:
+          type: integer
+        totalQueuedBytes:
+          type: integer
+        totalSpooledItems:
+          type: integer
+        totalSpooledBytes:
+          type: integer
+        acceptedEvents:
+          type: integer
+        sentEvents:
+          type: integer
+        droppedEvents:
+          type: integer
+        filteredEvents:
+          type: integer
+        maxQueueUtilizationPct:
+          type: number
+        oldestQueuedAgeMs:
+          type: number
+        oldestSpooledAgeMs:
+          type: number
+        destinations:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryDestinationSummary'
+      required:
+        - configured
+        - overallHealth
+        - pressure
+        - pressurePolicy
+        - destinationCount
+        - activeDestinations
+        - pausedDestinations
+        - retryingDestinations
+        - degradedDestinations
+        - saturatedDestinations
+        - queuedDestinations
+        - totalQueueSize
+        - totalQueuedBytes
+        - totalSpooledItems
+        - totalSpooledBytes
+        - acceptedEvents
+        - sentEvents
+        - droppedEvents
+        - filteredEvents
+        - maxQueueUtilizationPct
+        - destinations
+      additionalProperties: false
+    DeliveryChannelSummary:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        overallHealth:
+          $ref: '#/components/schemas/DeliverySummaryHealth'
+        pressure:
+          $ref: '#/components/schemas/DeliveryPressureLevel'
+        pressurePolicy:
+          $ref: '#/components/schemas/DeliveryPressurePolicyRuntimeState'
+        totalDestinations:
+          type: integer
+        activeDestinations:
+          type: integer
+        pausedDestinations:
+          type: integer
+        retryingDestinations:
+          type: integer
+        degradedDestinations:
+          type: integer
+        saturatedDestinations:
+          type: integer
+        queuedDestinations:
+          type: integer
+        totalQueueSize:
+          type: integer
+        totalQueuedBytes:
+          type: integer
+        totalSpooledItems:
+          type: integer
+        totalSpooledBytes:
+          type: integer
+        acceptedEvents:
+          type: integer
+        sentEvents:
+          type: integer
+        droppedEvents:
+          type: integer
+        filteredEvents:
+          type: integer
+        maxQueueUtilizationPct:
+          type: number
+        oldestQueuedAgeMs:
+          type: number
+        oldestSpooledAgeMs:
+          type: number
+        transports:
+          type: object
+          properties:
+            http:
+              $ref: '#/components/schemas/DeliveryTransportSummary'
+            otlp:
+              $ref: '#/components/schemas/DeliveryTransportSummary'
+            sinks:
+              $ref: '#/components/schemas/DeliveryTransportSummary'
+          required: [http, otlp, sinks]
+          additionalProperties: false
+      required:
+        - enabled
+        - overallHealth
+        - pressure
+        - pressurePolicy
+        - totalDestinations
+        - activeDestinations
+        - pausedDestinations
+        - retryingDestinations
+        - degradedDestinations
+        - saturatedDestinations
+        - queuedDestinations
+        - totalQueueSize
+        - totalQueuedBytes
+        - totalSpooledItems
+        - totalSpooledBytes
+        - acceptedEvents
+        - sentEvents
+        - droppedEvents
+        - filteredEvents
+        - maxQueueUtilizationPct
+        - transports
+      additionalProperties: false
+    LoggingDeliveryHealthSummary:
+      type: object
+      properties:
+        overallHealth:
+          $ref: '#/components/schemas/DeliverySummaryHealth'
+        pressure:
+          $ref: '#/components/schemas/DeliveryPressureLevel'
+        channels:
+          type: object
+          properties:
+            default:
+              $ref: '#/components/schemas/DeliveryChannelSummary'
+            audit:
+              $ref: '#/components/schemas/DeliveryChannelSummary'
+          required: [default, audit]
+          additionalProperties: false
+      required: [overallHealth, pressure, channels]
+      additionalProperties: false
+    LoggingChannelRuntimeResponse:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        privacy:
+          $ref: '#/components/schemas/FreeformObject'
+        enrichment:
+          $ref: '#/components/schemas/FreeformObject'
+        processors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FreeformObject'
+        sampling:
+          $ref: '#/components/schemas/LoggingChannelSamplingResponse'
+        local:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            mode:
+              type: string
+              enum: [dedicated, shared-request-logger, disabled]
+          required: [enabled, mode]
+          additionalProperties: false
+        delivery:
+          $ref: '#/components/schemas/FreeformObject'
+        remote:
+          $ref: '#/components/schemas/FreeformObject'
+      required: [enabled, privacy, enrichment, processors, sampling, local, delivery, remote]
+      additionalProperties: false
+    LoggingAuditChannelRuntimeResponse:
+      allOf:
+        - $ref: '#/components/schemas/LoggingChannelRuntimeResponse'
+        - type: object
+          properties:
+            include:
+              type: array
+              items:
+                type: string
+          required: [include]
+          additionalProperties: false
+    LoggingPluginRuntimeState:
+      type: object
+      properties:
+        processorRegistry:
+          type: object
+          properties:
+            builtIn:
+              type: array
+              items:
+                type: string
+            custom:
+              type: array
+              items:
+                type: string
+          required: [builtIn, custom]
+          additionalProperties: false
+        sinkRegistry:
+          type: object
+          properties:
+            builtIn:
+              type: array
+              items:
+                type: string
+            custom:
+              type: array
+              items:
+                type: string
+          required: [builtIn, custom]
+          additionalProperties: false
+        vendorProfileRegistry:
+          type: object
+          properties:
+            builtIn:
+              type: array
+              items:
+                type: string
+            custom:
+              type: array
+              items:
+                type: string
+          required: [builtIn, custom]
+          additionalProperties: false
+        secretReferenceHealth:
+          $ref: '#/components/schemas/FreeformObject'
+        deliveryHealth:
+          $ref: '#/components/schemas/LoggingDeliveryHealthSummary'
+        deliveryThresholds:
+          $ref: '#/components/schemas/FreeformObject'
+        spilloverOperations:
+          $ref: '#/components/schemas/FreeformObject'
+        channels:
+          type: object
+          properties:
+            default:
+              $ref: '#/components/schemas/LoggingChannelRuntimeResponse'
+            audit:
+              $ref: '#/components/schemas/LoggingAuditChannelRuntimeResponse'
+          required: [default, audit]
+          additionalProperties: false
+        simulator:
+          $ref: '#/components/schemas/FreeformObject'
+        inspector:
+          $ref: '#/components/schemas/EventBufferStats'
+      required:
+        - processorRegistry
+        - sinkRegistry
+        - vendorProfileRegistry
+        - secretReferenceHealth
+        - deliveryHealth
+        - deliveryThresholds
+        - spilloverOperations
+        - channels
+        - simulator
+        - inspector
+      additionalProperties: true
+    AnyPluginDetailResponse:
+      type: object
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+        description:
+          type: string
+        priority:
+          type: integer
+        enabled:
+          type: boolean
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+        runtime:
+          oneOf:
+            - $ref: '#/components/schemas/FreeformObject'
+            - type: 'null'
+        configHistory:
+          $ref: '#/components/schemas/PluginConfigHistorySummaryResponse'
+      required: [name, version, description, priority, enabled, config, configHistory]
+      additionalProperties: false
+    LoggingPluginDetailResponse:
+      type: object
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+        description:
+          type: string
+        priority:
+          type: integer
+        enabled:
+          type: boolean
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+        runtime:
+          $ref: '#/components/schemas/LoggingPluginRuntimeState'
+        configHistory:
+          $ref: '#/components/schemas/PluginConfigHistorySummaryResponse'
+      required: [name, version, description, priority, enabled, config, runtime, configHistory]
+      additionalProperties: false
+    PluginConfigHistoryListResponse:
+      type: object
+      properties:
+        currentRevisionId:
+          oneOf:
+            - type: string
+            - type: 'null'
+        totalRevisions:
+          type: integer
+        maxRevisions:
+          type: integer
+        revisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PluginConfigRevisionSummaryResponse'
+      required: [currentRevisionId, totalRevisions, maxRevisions, revisions]
+      additionalProperties: false
+    PluginConfigHistoryDiffResponse:
+      type: object
+      properties:
+        from:
+          $ref: '#/components/schemas/PluginConfigRevisionSummaryResponse'
+        to:
+          $ref: '#/components/schemas/PluginConfigRevisionSummaryResponse'
+        summary:
+          $ref: '#/components/schemas/ConfigDiffSummary'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfigDiffEntry'
+        truncated:
+          type: boolean
+        beforeConfig:
+          $ref: '#/components/schemas/FreeformObject'
+        afterConfig:
+          $ref: '#/components/schemas/FreeformObject'
+      required: [from, to, summary, entries, truncated, beforeConfig, afterConfig]
+      additionalProperties: false
+    PluginConfigHistoryRevisionResponse:
+      type: object
+      properties:
+        revision:
+          allOf:
+            - $ref: '#/components/schemas/PluginConfigRevisionSummaryResponse'
+            - type: object
+              properties:
+                config:
+                  $ref: '#/components/schemas/FreeformObject'
+              required: [config]
+              additionalProperties: false
+      required: [revision]
+      additionalProperties: false
+    PluginRuntimeActionRequest:
+      type: object
+      properties:
+        channel:
+          type: string
+          enum: [default, audit]
+        transport:
+          type: string
+          enum: [http, otlp]
+        sinkId:
+          type: string
+        destinationId:
+          type: string
+        confirmPurge:
+          type: boolean
+        confirmAll:
+          type: boolean
+      additionalProperties: false
+    PluginRuntimeActionResponse:
+      $ref: '#/components/schemas/FreeformObject'
+    PluginPreflightRequest:
+      $ref: '#/components/schemas/FreeformObject'
+    PluginPreflightResponse:
+      $ref: '#/components/schemas/FreeformObject'
+    PluginConfigUpdateRequest:
+      $ref: '#/components/schemas/FreeformObject'
+    PluginConfigHistoryApplyRequest:
+      type: object
+      properties:
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+        actor:
+          type: string
+        changeSummary:
+          type: string
+      additionalProperties: false
+    PluginConfigRollbackRequest:
+      type: object
+      properties:
+        actor:
+          type: string
+        changeSummary:
+          type: string
+      additionalProperties: false
+    PluginConfigMutationResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        name:
+          type: string
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+        revision:
+          $ref: '#/components/schemas/PluginConfigRevisionSummaryResponse'
+        configHistory:
+          $ref: '#/components/schemas/PluginConfigHistorySummaryResponse'
+      required: [ok, name, config, revision, configHistory]
+      additionalProperties: false
+    PluginConfigRollbackResponse:
+      allOf:
+        - $ref: '#/components/schemas/PluginConfigMutationResponse'
+        - type: object
+          properties:
+            rolledBackToRevisionId:
+              type: string
+          required: [rolledBackToRevisionId]
+          additionalProperties: false
+    PluginToggleResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        name:
+          type: string
+        enabled:
+          type: boolean
+      required: [ok, name, enabled]
+      additionalProperties: false
+    RuleStatsResponse:
+      type: object
+      properties:
+        totalMatches:
+          type: integer
+        lastMatchAt:
+          oneOf:
+            - type: integer
+            - type: 'null'
+      required: [totalMatches, lastMatchAt]
+      additionalProperties: false
+    RuleDeliveryResolvedOutput:
+      type: object
+      properties:
+        key:
+          type: string
+        channel:
+          type: string
+          enum: [default, audit]
+        transport:
+          type: string
+          enum: [http, otlp, sinks]
+        runtimeDestinationId:
+          type: string
+        source:
+          type: string
+          enum: [destination, template]
+        destinationId:
+          oneOf:
+            - type: string
+            - type: 'null'
+        template:
+          oneOf:
+            - type: string
+            - type: 'null'
+        displayName:
+          type: string
+        routing:
+          $ref: '#/components/schemas/OutputRoutingConfig'
+        profile:
+          type: string
+        type:
+          type: string
+        url:
+          type: string
+        defaultsApplied:
+          type: boolean
+      required: [key, channel, transport, runtimeDestinationId, source, displayName, routing]
+      additionalProperties: false
+    RuleDeliverySummary:
+      type: object
+      properties:
+        hasOverrides:
+          type: boolean
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleDeliveryResolvedOutput'
+      required: [hasOverrides, outputs]
+      additionalProperties: false
+    RuleViewResponse:
+      allOf:
+        - $ref: '#/components/schemas/RuleConfig'
+        - type: object
+          properties:
+            stats:
+              $ref: '#/components/schemas/RuleStatsResponse'
+            deliverySummary:
+              $ref: '#/components/schemas/RuleDeliverySummary'
+          required: [stats, deliverySummary]
+          additionalProperties: false
+    RulesListResponse:
+      type: array
+      items:
+        $ref: '#/components/schemas/RuleViewResponse'
+    RuleTestRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        match:
+          $ref: '#/components/schemas/RuleMatch'
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+        delivery:
+          $ref: '#/components/schemas/RuleDeliveryConfig'
+        enabled:
+          type: boolean
+      additionalProperties: false
+    RuleCreateRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        plugin:
+          type: string
+          const: logging
+        match:
+          $ref: '#/components/schemas/RuleMatch'
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+        delivery:
+          $ref: '#/components/schemas/RuleDeliveryConfig'
+        enabled:
+          type: boolean
+      additionalProperties: false
+    RuleUpdateRequest:
+      type: object
+      properties:
+        plugin:
+          type: string
+          const: logging
+        match:
+          $ref: '#/components/schemas/RuleMatch'
+        config:
+          $ref: '#/components/schemas/FreeformObject'
+        delivery:
+          $ref: '#/components/schemas/RuleDeliveryConfig'
+        enabled:
+          type: boolean
+      additionalProperties: false
+    RuleTestMatchedOutputResponse:
+      type: object
+      properties:
+        key:
+          type: string
+        transport:
+          type: string
+          enum: [http, otlp, sinks]
+        channel:
+          type: string
+          enum: [default, audit]
+        displayName:
+          type: string
+        destinationId:
+          oneOf:
+            - type: string
+            - type: 'null'
+        template:
+          oneOf:
+            - type: string
+            - type: 'null'
+      required: [key, transport, channel, displayName, destinationId, template]
+      additionalProperties: false
+    RuleTestOutputMatchResponse:
+      type: object
+      properties:
+        key:
+          type: string
+        channel:
+          type: string
+          enum: [default, audit]
+        transport:
+          type: string
+          enum: [http, otlp, sinks]
+        destinationId:
+          oneOf:
+            - type: string
+            - type: 'null'
+        template:
+          oneOf:
+            - type: string
+            - type: 'null'
+        displayName:
+          type: string
+        matchCount:
+          type: integer
+      required: [key, channel, transport, destinationId, template, displayName, matchCount]
+      additionalProperties: false
+    CapturedEvent:
+      type: object
+      properties:
+        seq:
+          type: integer
+        capturedAt:
+          type: string
+        channel:
+          type: string
+        eventType:
+          type: string
+        level:
+          type: string
+        method:
+          type: string
+        path:
+          type: string
+        statusCode:
+          oneOf:
+            - type: integer
+            - type: 'null'
+        durationMs:
+          oneOf:
+            - type: number
+            - type: 'null'
+        event:
+          $ref: '#/components/schemas/FreeformObject'
+        simulation:
+          $ref: '#/components/schemas/FreeformObject'
+      required: [seq, capturedAt, channel, eventType, level, method, path, event]
+      additionalProperties: false
+    RuleTestEventResponse:
+      allOf:
+        - $ref: '#/components/schemas/CapturedEvent'
+        - type: object
+          properties:
+            matchedOutputs:
+              type: array
+              items:
+                $ref: '#/components/schemas/RuleTestMatchedOutputResponse'
+          required: [matchedOutputs]
+          additionalProperties: false
+    RuleTestResponse:
+      type: object
+      properties:
+        matchedEvents:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleTestEventResponse'
+        totalTested:
+          type: integer
+        deliverySummary:
+          $ref: '#/components/schemas/RuleDeliverySummary'
+        outputMatches:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleTestOutputMatchResponse'
+      required: [matchedEvents, totalTested]
+      additionalProperties: false
+    RuleDeleteResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        id:
+          type: string
+      required: [ok, id]
+      additionalProperties: false
+    EventBufferStats:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        bufferSize:
+          type: integer
+        currentCount:
+          type: integer
+        totalCaptured:
+          type: integer
+        oldestSeq:
+          oneOf:
+            - type: integer
+            - type: 'null'
+        newestSeq:
+          oneOf:
+            - type: integer
+            - type: 'null'
+      required: [enabled, bufferSize, currentCount, totalCaptured, oldestSeq, newestSeq]
+      additionalProperties: false
+    EventAggregationBucket:
+      type: object
+      properties:
+        key:
+          type: string
+        count:
+          type: integer
+      required: [key, count]
+      additionalProperties: false
+    EventAggregationPathSummary:
+      type: object
+      properties:
+        path:
+          type: string
+        count:
+          type: integer
+        errorCount:
+          type: integer
+        avgMs:
+          oneOf:
+            - type: number
+            - type: 'null'
+        p95Ms:
+          oneOf:
+            - type: number
+            - type: 'null'
+        maxMs:
+          oneOf:
+            - type: number
+            - type: 'null'
+      required: [path, count, errorCount, avgMs, p95Ms, maxMs]
+      additionalProperties: false
+    EventAggregationDurationSummary:
+      type: object
+      properties:
+        avgMs:
+          oneOf:
+            - type: number
+            - type: 'null'
+        p95Ms:
+          oneOf:
+            - type: number
+            - type: 'null'
+        maxMs:
+          oneOf:
+            - type: number
+            - type: 'null'
+      required: [avgMs, p95Ms, maxMs]
+      additionalProperties: false
+    EventAggregationSummary:
+      type: object
+      properties:
+        totalMatches:
+          type: integer
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventAggregationBucket'
+        eventTypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventAggregationBucket'
+        levels:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventAggregationBucket'
+        methods:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventAggregationBucket'
+        statusClasses:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventAggregationBucket'
+        outcomes:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventAggregationBucket'
+        topPaths:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventAggregationPathSummary'
+        duration:
+          $ref: '#/components/schemas/EventAggregationDurationSummary'
+      required: [totalMatches, channels, eventTypes, levels, methods, statusClasses, outcomes, topPaths, duration]
+      additionalProperties: false
+    EventsRecentResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapturedEvent'
+        stats:
+          $ref: '#/components/schemas/EventBufferStats'
+      required: [ok, events, stats]
+      additionalProperties: false
+    EventsAggregateResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        summary:
+          $ref: '#/components/schemas/EventAggregationSummary'
+        stats:
+          $ref: '#/components/schemas/EventBufferStats'
+      required: [ok, summary, stats]
+      additionalProperties: false
+    EventsClearResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        stats:
+          $ref: '#/components/schemas/EventBufferStats'
+      required: [ok, stats]
+      additionalProperties: false
+    EventsSimulateRequest:
+      $ref: '#/components/schemas/FreeformObject'
+    EventsSimulateResponse:
+      $ref: '#/components/schemas/FreeformObject'
+    EventsPrivacyPreviewRequest:
+      $ref: '#/components/schemas/FreeformObject'
+    EventsPrivacyPreviewResponse:
+      $ref: '#/components/schemas/FreeformObject'
+    MetricEntry:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [counter, gauge]
+        help:
+          type: string
+        labels:
+          $ref: '#/components/schemas/StringMap'
+        value:
+          type: number
+      required: [name, type, help, labels, value]
+      additionalProperties: false
+    HealthTransition:
+      type: object
+      properties:
+        timestamp:
+          type: string
+        channel:
+          type: string
+        transport:
+          type: string
+        destinationId:
+          type: string
+        sinkId:
+          type: string
+        from:
+          $ref: '#/components/schemas/DeliverySummaryHealth'
+        to:
+          $ref: '#/components/schemas/DeliverySummaryHealth'
+      required: [timestamp, channel, transport, destinationId, from, to]
+      additionalProperties: false
+    DeliveryMetricsSnapshot:
+      type: object
+      properties:
+        timestamp:
+          type: string
+        uptime:
+          type: number
+        overallHealth:
+          $ref: '#/components/schemas/DeliverySummaryHealth'
+        overallPressure:
+          $ref: '#/components/schemas/DeliveryPressureLevel'
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetricEntry'
+        recentTransitions:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthTransition'
+      required: [timestamp, uptime, overallHealth, overallPressure, metrics, recentTransitions]
+      additionalProperties: false
+    MetricsPrometheusResponse:
+      type: string
+    MetricsTransitionsResponse:
+      type: object
+      properties:
+        transitions:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthTransition'
+      required: [transitions]
+      additionalProperties: false
+    AlertRecommendation:
+      type: object
+      properties:
+        name:
+          type: string
+        severity:
+          type: string
+          enum: [warning, critical]
+        metric:
+          type: string
+        condition:
+          type: string
+        description:
+          type: string
+        promqlExample:
+          type: string
+      required: [name, severity, metric, condition, description, promqlExample]
+      additionalProperties: false
+    ThresholdSeverity:
+      type: string
+      enum: [warning, critical]
+    ThresholdStatus:
+      type: string
+      enum: [healthy, warning, critical]
+    DeliveryThresholdMetric:
+      type: string
+      enum: [queueDepthPct, spilloverDepthPct, consecutiveFailures, dropRatePct, replayLagMs, degradedDestinations]
+    DeliveryThresholdRange:
+      type: object
+      properties:
+        warning:
+          type: number
+        critical:
+          type: number
+      required: [warning, critical]
+      additionalProperties: false
+    DeliveryThresholdDropRatePolicy:
+      type: object
+      properties:
+        warning:
+          type: number
+        critical:
+          type: number
+        minEvents:
+          type: integer
+      required: [warning, critical, minEvents]
+      additionalProperties: false
+    DeliveryThresholdPolicyConfig:
+      type: object
+      properties:
+        queueDepthPct:
+          $ref: '#/components/schemas/DeliveryThresholdRange'
+        spilloverDepthPct:
+          $ref: '#/components/schemas/DeliveryThresholdRange'
+        consecutiveFailures:
+          $ref: '#/components/schemas/DeliveryThresholdRange'
+        dropRatePct:
+          $ref: '#/components/schemas/DeliveryThresholdDropRatePolicy'
+        replayLagMs:
+          $ref: '#/components/schemas/DeliveryThresholdRange'
+        degradedDestinations:
+          $ref: '#/components/schemas/DeliveryThresholdRange'
+      required:
+        - queueDepthPct
+        - spilloverDepthPct
+        - consecutiveFailures
+        - dropRatePct
+        - replayLagMs
+        - degradedDestinations
+      additionalProperties: false
+    DeliveryThresholdPolicyView:
+      type: object
+      properties:
+        channels:
+          type: object
+          properties:
+            default:
+              $ref: '#/components/schemas/DeliveryThresholdPolicyConfig'
+            audit:
+              $ref: '#/components/schemas/DeliveryThresholdPolicyConfig'
+          required: [default, audit]
+          additionalProperties: false
+        auditOverridesConfigured:
+          type: boolean
+      required: [channels, auditOverridesConfigured]
+      additionalProperties: false
+    DeliveryThresholdAlert:
+      type: object
+      properties:
+        id:
+          type: string
+        metric:
+          $ref: '#/components/schemas/DeliveryThresholdMetric'
+        severity:
+          $ref: '#/components/schemas/ThresholdSeverity'
+        scope:
+          type: string
+          enum: [destination, channel]
+        channel:
+          type: string
+          enum: [default, audit]
+        transport:
+          type: string
+          enum: [http, otlp, sinks]
+        destinationId:
+          type: string
+        sinkId:
+          type: string
+        label:
+          type: string
+        unit:
+          type: string
+          enum: [pct, count, ms]
+        current:
+          type: number
+        threshold:
+          type: number
+        message:
+          type: string
+        guidance:
+          type: string
+      required:
+        - id
+        - metric
+        - severity
+        - scope
+        - channel
+        - label
+        - unit
+        - current
+        - threshold
+        - message
+        - guidance
+      additionalProperties: false
+    DeliveryThresholdChannelState:
+      type: object
+      properties:
+        observed:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/ThresholdStatus'
+        activeAlerts:
+          type: integer
+        warningAlerts:
+          type: integer
+        criticalAlerts:
+          type: integer
+        guidance:
+          type: array
+          items:
+            type: string
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryThresholdAlert'
+      required: [observed, status, activeAlerts, warningAlerts, criticalAlerts, guidance, alerts]
+      additionalProperties: false
+    DeliveryThresholdSummary:
+      type: object
+      properties:
+        observed:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/ThresholdStatus'
+        activeAlerts:
+          type: integer
+        warningAlerts:
+          type: integer
+        criticalAlerts:
+          type: integer
+        noisy:
+          type: boolean
+        noisyTransitions:
+          type: integer
+        guidance:
+          type: array
+          items:
+            type: string
+      required:
+        - observed
+        - status
+        - activeAlerts
+        - warningAlerts
+        - criticalAlerts
+        - noisy
+        - noisyTransitions
+        - guidance
+      additionalProperties: false
+    DeliveryThresholdEvaluation:
+      type: object
+      properties:
+        policy:
+          $ref: '#/components/schemas/DeliveryThresholdPolicyView'
+        summary:
+          $ref: '#/components/schemas/DeliveryThresholdSummary'
+        channels:
+          type: object
+          properties:
+            default:
+              $ref: '#/components/schemas/DeliveryThresholdChannelState'
+            audit:
+              $ref: '#/components/schemas/DeliveryThresholdChannelState'
+          required: [default, audit]
+          additionalProperties: false
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryThresholdAlert'
+      required: [policy, summary, channels, alerts]
+      additionalProperties: false
+    MetricsAlertsResponse:
+      allOf:
+        - $ref: '#/components/schemas/DeliveryThresholdEvaluation'
+        - type: object
+          properties:
+            recommendations:
+              type: array
+              items:
+                $ref: '#/components/schemas/AlertRecommendation'
+          required: [recommendations]
+          additionalProperties: false
+    CapabilityItem:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        summary:
+          type: string
+        details:
+          type: array
+          items:
+            type: string
+        configHint:
+          type: string
+      required: [id, name, summary, details]
+      additionalProperties: false
+    CapabilityCategory:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        capabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapabilityItem'
+      required: [id, name, description, capabilities]
+      additionalProperties: false
+    CapabilityCatalog:
+      type: object
+      properties:
+        product:
+          type: object
+          properties:
+            name:
+              type: string
+            tagline:
+              type: string
+            description:
+              type: string
+          required: [name, tagline, description]
+          additionalProperties: false
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapabilityCategory'
+      required: [product, categories]
+      additionalProperties: false
+    CapabilitiesResponse:
+      $ref: '#/components/schemas/CapabilityCatalog'
+    OperatorUiHtmlResponse:
+      type: string
+    OperatorUiSseReadyEvent:
+      type: object
+      properties:
+        connectedAt:
+          type: string
+        retryMs:
+          type: integer
+        fallbackPollMs:
+          type: integer
+      required: [connectedAt, retryMs, fallbackPollMs]
+      additionalProperties: false
+    OperatorUiSseHealthEvent:
+      type: object
+      properties:
+        health:
+          $ref: '#/components/schemas/HealthResponse'
+      required: [health]
+      additionalProperties: false
+    OperatorUiSseDeliveryHealthEvent:
+      type: object
+      properties:
+        plugin:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            runtime:
+              type: object
+              properties:
+                deliveryHealth:
+                  $ref: '#/components/schemas/LoggingDeliveryHealthSummary'
+                channels:
+                  type: object
+                  properties:
+                    default:
+                      $ref: '#/components/schemas/LoggingChannelRuntimeResponse'
+                    audit:
+                      $ref: '#/components/schemas/LoggingAuditChannelRuntimeResponse'
+                  required: [default, audit]
+                  additionalProperties: false
+                spilloverOperations:
+                  $ref: '#/components/schemas/FreeformObject'
+                inspector:
+                  $ref: '#/components/schemas/EventBufferStats'
+              required: [deliveryHealth, channels, spilloverOperations, inspector]
+              additionalProperties: false
+          required: [enabled, runtime]
+          additionalProperties: false
+      required: [plugin]
+      additionalProperties: false
+    OperatorUiSseMetricsSnapshotEvent:
+      type: object
+      properties:
+        metrics:
+          $ref: '#/components/schemas/MetricsJsonResponse'
+        alerts:
+          $ref: '#/components/schemas/MetricsAlertsResponse'
+      required: [metrics, alerts]
+      additionalProperties: false
+    OperatorUiSseEventsEvent:
+      type: object
+      properties:
+        snapshot:
+          type: boolean
+        recent:
+          $ref: '#/components/schemas/EventsRecentResponse'
+      required: [snapshot, recent]
+      additionalProperties: false
+    OperatorUiSseRuleStatsEvent:
+      type: object
+      properties:
+        rules:
+          $ref: '#/components/schemas/RulesListResponse'
+      required: [rules]
+      additionalProperties: false
+    OperatorUiSseHealthTransitionsEvent:
+      type: object
+      properties:
+        transitions:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthTransition'
+      required: [transitions]
+      additionalProperties: false
+    OperatorUiSseEventMap:
+      type: object
+      properties:
+        ready:
+          $ref: '#/components/schemas/OperatorUiSseReadyEvent'
+        health:
+          $ref: '#/components/schemas/OperatorUiSseHealthEvent'
+        delivery-health:
+          $ref: '#/components/schemas/OperatorUiSseDeliveryHealthEvent'
+        metrics-snapshot:
+          $ref: '#/components/schemas/OperatorUiSseMetricsSnapshotEvent'
+        events:
+          $ref: '#/components/schemas/OperatorUiSseEventsEvent'
+        rules-stats:
+          $ref: '#/components/schemas/OperatorUiSseRuleStatsEvent'
+        health-transitions:
+          $ref: '#/components/schemas/OperatorUiSseHealthTransitionsEvent'
+      required:
+        - ready
+        - health
+        - delivery-health
+        - metrics-snapshot
+        - events
+        - rules-stats
+        - health-transitions
+      additionalProperties: false
+    OperatorUiSseEventEnvelope:
+      type: object
+      properties:
+        event:
+          type: string
+          enum:
+            - ready
+            - health
+            - delivery-health
+            - metrics-snapshot
+            - events
+            - rules-stats
+            - health-transitions
+        data:
+          oneOf:
+            - $ref: '#/components/schemas/OperatorUiSseReadyEvent'
+            - $ref: '#/components/schemas/OperatorUiSseHealthEvent'
+            - $ref: '#/components/schemas/OperatorUiSseDeliveryHealthEvent'
+            - $ref: '#/components/schemas/OperatorUiSseMetricsSnapshotEvent'
+            - $ref: '#/components/schemas/OperatorUiSseEventsEvent'
+            - $ref: '#/components/schemas/OperatorUiSseRuleStatsEvent'
+            - $ref: '#/components/schemas/OperatorUiSseHealthTransitionsEvent'
+      required: [event, data]
+      additionalProperties: false
+    OperatorUiBootstrapResponseMap:
+      type: object
+      properties:
+        health:
+          $ref: '#/components/schemas/HealthResponse'
+        plugin:
+          $ref: '#/components/schemas/LoggingPluginDetailResponse'
+        config:
+          $ref: '#/components/schemas/ConfigGetResponse'
+        rules:
+          $ref: '#/components/schemas/RulesListResponse'
+        caps:
+          $ref: '#/components/schemas/CapabilitiesResponse'
+        metricsJson:
+          $ref: '#/components/schemas/MetricsJsonResponse'
+        alerts:
+          $ref: '#/components/schemas/MetricsAlertsResponse'
+        configHistory:
+          $ref: '#/components/schemas/PluginConfigHistoryListResponse'
+      required: [health, plugin, config, rules, caps, metricsJson, alerts, configHistory]
+      additionalProperties: false
+    MetricsJsonResponse:
+      $ref: '#/components/schemas/DeliveryMetricsSnapshot'

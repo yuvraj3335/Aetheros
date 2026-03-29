@@ -10,7 +10,8 @@
         "port": { "type": "integer", "minimum": 0, "maximum": 65535, "default": 3000 },
         "host": { "type": "string", "default": "0.0.0.0" },
         "trustProxy": { "type": "boolean", "default": false },
-        "bufferRequestBody": { "type": "boolean", "default": false }
+        "bufferRequestBody": { "type": "boolean", "default": false },
+        "maxRequestBodyBytes": { "type": "integer", "minimum": 1, "default": 1048576 }
       },
       "additionalProperties": false
     },
@@ -69,6 +70,59 @@
             "additionalProperties": false
           },
           "config": { "type": "object" },
+          "delivery": {
+            "type": "object",
+            "properties": {
+              "outputs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["transport"],
+                  "properties": {
+                    "channel": { "type": "string", "enum": ["default", "audit"] },
+                    "transport": { "type": "string", "enum": ["http", "otlp", "sinks"] },
+                    "destinationId": { "type": "string" },
+                    "template": { "type": "string" },
+                    "routing": {
+                      "type": "object",
+                      "properties": {
+                        "channels": {
+                          "type": "array",
+                          "items": { "type": "string", "enum": ["http", "audit"] }
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": { "type": "string", "enum": ["http.request", "http.response", "http.error"] }
+                        },
+                        "levels": {
+                          "type": "array",
+                          "items": { "type": "string", "enum": ["debug", "info", "warn", "error"] }
+                        },
+                        "outcomes": {
+                          "type": "array",
+                          "items": { "type": "string", "enum": ["received", "success", "failure"] }
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "allOf": [
+                    {
+                      "oneOf": [
+                        { "required": ["destinationId"] },
+                        { "required": ["template"] }
+                      ]
+                    },
+                    {
+                      "not": { "required": ["destinationId", "template"] }
+                    }
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          },
           "enabled": { "type": "boolean", "default": true }
         },
         "additionalProperties": false

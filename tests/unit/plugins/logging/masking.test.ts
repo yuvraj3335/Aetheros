@@ -117,6 +117,14 @@ describe('PII Masking Engine', () => {
       expect(result.user.name).toBe('John');
     });
 
+    it('should mask non-string values for matching field names', () => {
+      const masker = createMasker({ maskFields: ['secret'] });
+      const obj = { secret: { token: 'abc' }, count: 1 };
+      const result = masker.maskObject(obj);
+      expect(result.secret).toBe('[MASKED]');
+      expect(result.count).toBe(1);
+    });
+
     it('should apply regex masking to string values not in maskFields', () => {
       const masker = createMasker({ builtinPatterns: ['email'], maskFields: ['ssn'] });
       const obj = { message: 'contact user@example.com', ssn: '123-45-6789' };

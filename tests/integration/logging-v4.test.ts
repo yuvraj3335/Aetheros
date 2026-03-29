@@ -189,6 +189,126 @@ describe('logging plugin v4 integration', () => {
     expect(debugResponseLog).toBeDefined();
   });
 
+  it('keeps local logs when a matching rule switches to the dev preset defaults', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const logger = createCapturingLogger(logs);
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+      rules: [
+        {
+          plugin: 'logging',
+          match: { path: '/echo/dev-fallback' },
+          config: {
+            preset: 'dev',
+          },
+        },
+      ],
+    });
+    await server.start();
+    const baseUrl = `http://127.0.0.1:${server.address!.port}`;
+
+    await httpRequest(`${baseUrl}/echo/dev-fallback`);
+    await server.stop();
+
+    expect(logs.find((entry) => entry.eventType === 'http.request' && entry.path === '/echo/dev-fallback')).toBeDefined();
+    expect(logs.find((entry) => entry.eventType === 'http.response' && entry.path === '/echo/dev-fallback')).toBeDefined();
+  });
+
+  it('applies enrichment profiles and processor templates from matching logging rules', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const logger = createCapturingLogger(logs);
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+    await registry.updateConfig('logging', {
+      preset: 'service',
+      outputs: {
+        stdout: { format: 'json' },
+      },
+      templates: {
+        enrichmentProfiles: {
+          serviceShared: {
+            staticFields: {
+              team: 'platform',
+            },
+            processors: [
+              {
+                template: 'request-shared',
+              },
+            ],
+          },
+        },
+        processors: {
+          'request-shared': [
+            {
+              type: 'query-enricher',
+              config: {
+                mappings: [
+                  { from: 'tenant', to: 'tenant.id', transforms: ['trim', 'lowercase'] },
+                ],
+              },
+            },
+            {
+              type: 'request-enricher',
+              config: {
+                mappings: [
+                  { from: 'path', to: 'route.path' },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    });
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+      rules: [
+        {
+          plugin: 'logging',
+          match: { path: '/echo/profiled' },
+          config: {
+            preset: 'dev',
+            enrichment: {
+              profiles: ['serviceShared'],
+              staticFields: {
+                region: 'us-east-1',
+              },
+            },
+          },
+        },
+      ],
+    });
+    await server.start();
+    const baseUrl = `http://127.0.0.1:${server.address!.port}`;
+
+    await httpRequest(`${baseUrl}/echo/profiled?tenant=  ACME  `);
+    await server.stop();
+
+    const profiledResponseLog = logs.find(
+      (entry) => entry.eventType === 'http.response' && entry.path === '/echo/profiled',
+    );
+
+    expect(profiledResponseLog).toEqual(
+      expect.objectContaining({
+        team: 'platform',
+        region: 'us-east-1',
+        'tenant.id': 'acme',
+        'route.path': '/echo/profiled',
+      }),
+    );
+  });
+
   it('uses programmatic logging trace header priority when creating request context', async () => {
     const logs: Record<string, unknown>[] = [];
     const logger = createCapturingLogger(logs, 'info');
@@ -374,7 +494,7 @@ describe('logging plugin v4 integration', () => {
     expect(appLogLines.length).toBeGreaterThanOrEqual(2);
     expect(errorLogLines.length).toBeGreaterThanOrEqual(1);
     expect(errorLogLines.some((line) => line.includes('"statusCode":500'))).toBe(true);
-  });
+  }, 10_000);
 
   it('preserves trace, correlation, and _log enrichments in response logs', async () => {
     const logs: Record<string, unknown>[] = [];

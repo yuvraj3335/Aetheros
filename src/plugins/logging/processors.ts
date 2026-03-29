@@ -1,9 +1,15 @@
 import type { PlugContext } from '../../core/context.js';
 import type { Masker } from './masking.js';
+import { toDatadogSpanId, toDatadogTraceId } from './datadog-ids.js';
 import type { CanonicalLogEvent } from '../logging.plugin.js';
 
 export type LoggingChannel = CanonicalLogEvent['channel'];
 export type LoggingEventType = CanonicalLogEvent['eventType'];
+
+export interface LoggingProcessorResolutionSource {
+  enrichmentProfile?: string;
+  templateChain?: string[];
+}
 
 export interface LoggingProcessorConfig {
   id?: string;
@@ -12,7 +18,15 @@ export interface LoggingProcessorConfig {
   channels?: LoggingChannel[];
   events?: LoggingEventType[];
   config?: Record<string, unknown>;
+  __resolvedFrom?: LoggingProcessorResolutionSource;
 }
+
+export interface LoggingProcessorTemplateReferenceConfig {
+  enabled?: boolean;
+  template: string;
+}
+
+export type LoggingProcessorEntryConfig = LoggingProcessorConfig | LoggingProcessorTemplateReferenceConfig;
 
 export interface LoggingProcessorExecutionContext {
   event: CanonicalLogEvent;
@@ -20,6 +34,7 @@ export interface LoggingProcessorExecutionContext {
   channel: LoggingChannel;
   masker: Masker | null;
   redactionHeaders: string[];
+  redactionQueryParams: string[];
 }
 
 export interface LoggingProcessorHandler {
@@ -38,6 +53,7 @@ export interface CompiledLoggingProcessor {
   type: string;
   channels: LoggingChannel[];
   events: LoggingEventType[];
+  resolvedFrom?: LoggingProcessorResolutionSource;
   process(
     execution: LoggingProcessorExecutionContext,
   ): CanonicalLogEvent | null | Promise<CanonicalLogEvent | null>;
@@ -48,16 +64,36 @@ export interface LoggingProcessorRuntimeState {
   type: string;
   channels: LoggingChannel[];
   events: LoggingEventType[];
+  resolvedFrom?: LoggingProcessorResolutionSource;
+}
+
+interface MappingTransformConfig {
+  type: 'trim' | 'lowercase' | 'uppercase' | 'first' | 'join' | 'number' | 'boolean';
+  separator?: string;
+  trueValues?: string[];
+  falseValues?: string[];
 }
 
 interface MappingEntry {
   from: string;
   to: string;
   defaultValue?: string | number | boolean;
+  transforms: MappingTransformConfig[];
 }
 
 const PROCESSOR_CHANNELS: LoggingChannel[] = ['http', 'audit'];
 const PROCESSOR_EVENTS: LoggingEventType[] = ['http.request', 'http.response', 'http.error'];
+const REQUEST_ENRICHER_FIELDS = new Set([
+  'requestId',
+  'correlationId',
+  'traceId',
+  'spanId',
+  'method',
+  'path',
+  'url',
+  'clientIp',
+  'userAgent',
+]);
 const RESERVED_EXTRA_FIELDS = new Set([
   'msg',
   'eventType',
@@ -88,15 +124,16 @@ const RESERVED_EXTRA_FIELDS = new Set([
   'environment',
   'hostname',
 ]);
+const DEFAULT_BOOLEAN_TRUE_VALUES = ['1', 'true', 'yes', 'y', 'on'];
+const DEFAULT_BOOLEAN_FALSE_VALUES = ['0', 'false', 'no', 'n', 'off'];
 
 const BUILTIN_PROCESSORS = new Map<string, LoggingProcessorDefinition>([
   ['header-enricher', {
     type: 'header-enricher',
     create(config: Record<string, unknown>) {
-      const mappings = parseMappings(config, 'header-enricher', 'config.mappings', 'from', 'to');
+      const mappings = parseMappings(config, 'header-enricher', 'config.mappings');
       const redactedHeaders = new Set(
-        (Array.isArray(config.redactHeaders) ? config.redactHeaders : [])
-          .filter((header): header is string => typeof header === 'string')
+        normalizeStringArray(config.redactHeaders, 'header-enricher config.redactHeaders')
           .map((header) => header.toLowerCase()),
       );
 
@@ -108,14 +145,99 @@ const BUILTIN_PROCESSORS = new Map<string, LoggingProcessorDefinition>([
           ]);
 
           for (const mapping of mappings) {
-            const rawValue = ctx.request.headers[mapping.from.toLowerCase()];
-            if (rawValue === undefined) {
+            const headerName = mapping.from.toLowerCase();
+            const rawValue = ctx.request.headers[headerName];
+            if (rawValue === undefined && mapping.defaultValue === undefined) {
               continue;
             }
 
-            const safeValue = effectiveRedactions.has(mapping.from.toLowerCase())
-              ? '[REDACTED]'
-              : maskProcessorValue(rawValue, masker);
+            if (effectiveRedactions.has(headerName)) {
+              setExtraField(event, mapping.to, '[REDACTED]');
+              continue;
+            }
+
+            const safeValue = resolveMappingValue(rawValue, mapping, masker);
+            if (safeValue === undefined) {
+              continue;
+            }
+
+            setExtraField(event, mapping.to, safeValue);
+          }
+
+          return event;
+        },
+      };
+    },
+  }],
+  ['query-enricher', {
+    type: 'query-enricher',
+    create(config: Record<string, unknown>) {
+      const mappings = parseMappings(config, 'query-enricher', 'config.mappings');
+      const redactedQueryParams = new Set(
+        normalizeStringArray(config.redactQueryParams, 'query-enricher config.redactQueryParams')
+          .map((queryParam) => queryParam.toLowerCase()),
+      );
+
+      return {
+        process: ({ event, ctx, masker, redactionQueryParams }) => {
+          const effectiveRedactions = new Set([
+            ...redactionQueryParams.map((queryParam) => queryParam.toLowerCase()),
+            ...redactedQueryParams,
+          ]);
+          const queryParams = Object.fromEntries(
+            Object.entries(ctx.request.query).map(([key, value]) => [key.toLowerCase(), value]),
+          );
+
+          for (const mapping of mappings) {
+            const queryParamName = mapping.from.toLowerCase();
+            const rawValue = queryParams[queryParamName];
+            if (rawValue === undefined && mapping.defaultValue === undefined) {
+              continue;
+            }
+
+            if (effectiveRedactions.has(queryParamName)) {
+              setExtraField(event, mapping.to, '[REDACTED]');
+              continue;
+            }
+
+            const safeValue = resolveMappingValue(rawValue, mapping, masker);
+            if (safeValue === undefined) {
+              continue;
+            }
+
+            setExtraField(event, mapping.to, safeValue);
+          }
+
+          return event;
+        },
+      };
+    },
+  }],
+  ['request-enricher', {
+    type: 'request-enricher',
+    create(config: Record<string, unknown>) {
+      const mappings = parseMappings(config, 'request-enricher', 'config.mappings');
+      for (const [index, mapping] of mappings.entries()) {
+        if (!REQUEST_ENRICHER_FIELDS.has(mapping.from)) {
+          throw new Error(
+            `request-enricher config.mappings[${index}].from must be one of ${[...REQUEST_ENRICHER_FIELDS].join(', ')}`,
+          );
+        }
+      }
+
+      return {
+        process: ({ event, masker }) => {
+          for (const mapping of mappings) {
+            const rawValue = resolveRequestField(event, mapping.from);
+            if (rawValue === undefined && mapping.defaultValue === undefined) {
+              continue;
+            }
+
+            const safeValue = resolveMappingValue(rawValue, mapping, masker);
+            if (safeValue === undefined) {
+              continue;
+            }
+
             setExtraField(event, mapping.to, safeValue);
           }
 
@@ -127,17 +249,22 @@ const BUILTIN_PROCESSORS = new Map<string, LoggingProcessorDefinition>([
   ['state-enricher', {
     type: 'state-enricher',
     create(config: Record<string, unknown>) {
-      const mappings = parseMappings(config, 'state-enricher', 'config.mappings', 'from', 'to');
+      const mappings = parseMappings(config, 'state-enricher', 'config.mappings');
 
       return {
         process: ({ event, ctx, masker }) => {
           for (const mapping of mappings) {
-            const value = ctx.state.get(mapping.from);
-            if (value === undefined) {
+            const value = getValueFromState(ctx.state, mapping.from);
+            if (value === undefined && mapping.defaultValue === undefined) {
               continue;
             }
 
-            setExtraField(event, mapping.to, maskProcessorValue(value, masker));
+            const safeValue = resolveMappingValue(value, mapping, masker);
+            if (safeValue === undefined) {
+              continue;
+            }
+
+            setExtraField(event, mapping.to, safeValue);
           }
 
           return event;
@@ -148,17 +275,22 @@ const BUILTIN_PROCESSORS = new Map<string, LoggingProcessorDefinition>([
   ['field-map', {
     type: 'field-map',
     create(config: Record<string, unknown>) {
-      const mappings = parseMappings(config, 'field-map', 'config.mappings', 'from', 'to', true);
+      const mappings = parseMappings(config, 'field-map', 'config.mappings');
 
       return {
         process: ({ event, masker }) => {
           for (const mapping of mappings) {
-            const value = getValueByPath(event, mapping.from) ?? mapping.defaultValue;
-            if (value === undefined) {
+            const value = getValueByPath(event, mapping.from);
+            if (value === undefined && mapping.defaultValue === undefined) {
               continue;
             }
 
-            setExtraField(event, mapping.to, maskProcessorValue(value, masker));
+            const safeValue = resolveMappingValue(value, mapping, masker);
+            if (safeValue === undefined) {
+              continue;
+            }
+
+            setExtraField(event, mapping.to, safeValue);
           }
 
           return event;
@@ -260,6 +392,7 @@ export function compileLoggingProcessors(
       type: config.type,
       channels,
       events,
+      resolvedFrom: cloneResolutionSource(config.__resolvedFrom),
       process: (execution: LoggingProcessorExecutionContext) => {
         if (!channels.includes(execution.channel) || !events.includes(execution.event.eventType)) {
           return execution.event;
@@ -274,12 +407,16 @@ export function compileLoggingProcessors(
 export function describeLoggingProcessors(
   processors: CompiledLoggingProcessor[],
 ): LoggingProcessorRuntimeState[] {
-  return processors.map((processor) => ({
-    id: processor.id,
-    type: processor.type,
-    channels: [...processor.channels],
-    events: [...processor.events],
-  }));
+  return processors.map((processor) => {
+    const resolvedFrom = cloneResolutionSource(processor.resolvedFrom);
+    return {
+      id: processor.id,
+      type: processor.type,
+      channels: [...processor.channels],
+      events: [...processor.events],
+      ...(resolvedFrom ? { resolvedFrom } : {}),
+    };
+  });
 }
 
 export function listLoggingProcessorTypes(): {
@@ -312,13 +449,19 @@ export function resetLoggingProcessorRegistry(): void {
   CUSTOM_PROCESSORS.clear();
 }
 
+export function isLoggingProcessorTemplateReference(
+  config: LoggingProcessorEntryConfig,
+): config is LoggingProcessorTemplateReferenceConfig {
+  return typeof (config as LoggingProcessorTemplateReferenceConfig).template === 'string'
+    && !('type' in config);
+}
+
 function parseMappings(
   config: Record<string, unknown>,
   processorType: string,
   label: string,
-  fromKey: 'from',
-  toKey: 'to',
-  allowDefault = false,
+  fromKey: 'from' = 'from',
+  toKey: 'to' = 'to',
 ): MappingEntry[] {
   const mappings = config.mappings;
   if (!Array.isArray(mappings) || mappings.length === 0) {
@@ -345,9 +488,10 @@ function parseMappings(
     const mapping: MappingEntry = {
       from,
       to,
+      transforms: parseTransforms(entry.transforms, `${processorType} ${label}[${index}].transforms`),
     };
 
-    if (allowDefault && entry.default !== undefined) {
+    if (entry.default !== undefined) {
       const defaultValue = entry.default;
       if (!['string', 'number', 'boolean'].includes(typeof defaultValue)) {
         throw new Error(`${processorType} ${label}[${index}].default must be a string, number, or boolean`);
@@ -358,6 +502,69 @@ function parseMappings(
 
     return mapping;
   });
+}
+
+function parseTransforms(value: unknown, label: string): MappingTransformConfig[] {
+  if (value === undefined) {
+    return [];
+  }
+
+  if (!Array.isArray(value)) {
+    throw new Error(`${label} must be an array when provided`);
+  }
+
+  return value.map((entry, index) => {
+    if (typeof entry === 'string') {
+      return parseTransformDefinition({ type: entry }, `${label}[${index}]`);
+    }
+
+    if (!isPlainObject(entry)) {
+      throw new Error(`${label}[${index}] must be a string or object`);
+    }
+
+    return parseTransformDefinition(entry, `${label}[${index}]`);
+  });
+}
+
+function parseTransformDefinition(
+  entry: Record<string, unknown>,
+  label: string,
+): MappingTransformConfig {
+  const type = entry.type;
+  if (typeof type !== 'string' || type.trim().length === 0) {
+    throw new Error(`${label}.type must be a non-empty string`);
+  }
+
+  switch (type) {
+    case 'trim':
+    case 'lowercase':
+    case 'uppercase':
+    case 'first':
+    case 'number':
+      return { type };
+    case 'join': {
+      const separator = entry.separator;
+      if (separator !== undefined && typeof separator !== 'string') {
+        throw new Error(`${label}.separator must be a string when provided`);
+      }
+
+      return {
+        type,
+        separator: separator as string | undefined,
+      };
+    }
+    case 'boolean': {
+      const trueValues = normalizeOptionalStringArray(entry.trueValues, `${label}.trueValues`);
+      const falseValues = normalizeOptionalStringArray(entry.falseValues, `${label}.falseValues`);
+      return {
+        type,
+        trueValues,
+        falseValues,
+      };
+    }
+    default:
+      throw new Error(`${label}.type references unsupported transform "${type}"`);
+  }
 }
 
 function normalizeEnumArray<T extends string>(
@@ -379,6 +586,152 @@ function normalizeEnumArray<T extends string>(
   }
 
   return [...new Set(values as T[])];
+}
+
+function resolveMappingValue(
+  value: unknown,
+  mapping: MappingEntry,
+  masker: Masker | null,
+): unknown {
+  const resolvedValue = value === undefined ? mapping.defaultValue : value;
+  if (resolvedValue === undefined) {
+    return undefined;
+  }
+
+  const transformedValue = applyTransforms(resolvedValue, mapping.transforms);
+  if (transformedValue === undefined) {
+    return undefined;
+  }
+
+  return maskProcessorValue(transformedValue, masker);
+}
+
+function applyTransforms(
+  value: unknown,
+  transforms: MappingTransformConfig[],
+): unknown {
+  let transformedValue = cloneUnknown(value);
+
+  for (const transform of transforms) {
+    switch (transform.type) {
+      case 'trim':
+        transformedValue = transformStringValues(transformedValue, (entry) => entry.trim());
+        break;
+      case 'lowercase':
+        transformedValue = transformStringValues(transformedValue, (entry) => entry.toLowerCase());
+        break;
+      case 'uppercase':
+        transformedValue = transformStringValues(transformedValue, (entry) => entry.toUpperCase());
+        break;
+      case 'first':
+        transformedValue = Array.isArray(transformedValue) ? transformedValue[0] : transformedValue;
+        break;
+      case 'join':
+        transformedValue = Array.isArray(transformedValue)
+          ? transformedValue.map((entry) => stringifyTransformValue(entry)).join(transform.separator ?? ',')
+          : transformedValue;
+        break;
+      case 'number':
+        transformedValue = coerceNumber(transformedValue);
+        break;
+      case 'boolean':
+        transformedValue = coerceBoolean(
+          transformedValue,
+          transform.trueValues ?? DEFAULT_BOOLEAN_TRUE_VALUES,
+          transform.falseValues ?? DEFAULT_BOOLEAN_FALSE_VALUES,
+        );
+        break;
+    }
+
+    if (transformedValue === undefined) {
+      return undefined;
+    }
+  }
+
+  return transformedValue;
+}
+
+function transformStringValues(
+  value: unknown,
+  transform: (entry: string) => string,
+): unknown {
+  if (typeof value === 'string') {
+    return transform(value);
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((entry) => (typeof entry === 'string' ? transform(entry) : entry));
+  }
+
+  return value;
+}
+
+function stringifyTransformValue(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+
+  if (isPlainObject(value) || Array.isArray(value)) {
+    return JSON.stringify(value);
+  }
+
+  return String(value);
+}
+
+function coerceNumber(value: unknown): number | undefined {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  if (typeof candidate === 'number') {
+    return Number.isFinite(candidate) ? candidate : undefined;
+  }
+
+  if (typeof candidate === 'string') {
+    const normalized = candidate.trim();
+    if (normalized.length === 0) {
+      return undefined;
+    }
+
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+
+  return undefined;
+}
+
+function coerceBoolean(
+  value: unknown,
+  trueValues: string[],
+  falseValues: string[],
+): boolean | undefined {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  if (typeof candidate === 'boolean') {
+    return candidate;
+  }
+
+  if (typeof candidate === 'number') {
+    if (candidate === 1) {
+      return true;
+    }
+    if (candidate === 0) {
+      return false;
+    }
+    return undefined;
+  }
+
+  if (typeof candidate === 'string') {
+    const normalized = candidate.trim().toLowerCase();
+    if (trueValues.map((entry) => entry.toLowerCase()).includes(normalized)) {
+      return true;
+    }
+    if (falseValues.map((entry) => entry.toLowerCase()).includes(normalized)) {
+      return false;
+    }
+  }
+
+  return undefined;
 }
 
 function setExtraField(event: CanonicalLogEvent, field: string, value: unknown): void {
@@ -411,6 +764,46 @@ function getValueByPath(value: unknown, path: string): unknown {
   return current;
 }
 
+function getValueFromState(state: PlugContext['state'], path: string): unknown {
+  const direct = state.get(path);
+  if (direct !== undefined || !path.includes('.')) {
+    return direct;
+  }
+
+  const [root, ...rest] = path.split('.');
+  const rootValue = state.get(root);
+  if (rootValue === undefined) {
+    return undefined;
+  }
+
+  return rest.length === 0 ? rootValue : getValueByPath(rootValue, rest.join('.'));
+}
+
+function resolveRequestField(event: CanonicalLogEvent, field: string): unknown {
+  switch (field) {
+    case 'requestId':
+      return event.requestId;
+    case 'correlationId':
+      return event.correlationId;
+    case 'traceId':
+      return event.traceId;
+    case 'spanId':
+      return event.spanId;
+    case 'method':
+      return event.method;
+    case 'path':
+      return event.path;
+    case 'url':
+      return event.url;
+    case 'clientIp':
+      return event.clientIp;
+    case 'userAgent':
+      return event.userAgent;
+    default:
+      return undefined;
+  }
+}
+
 function maskProcessorValue(value: unknown, masker: Masker | null): unknown {
   if (!masker) {
     return cloneUnknown(value);
@@ -431,35 +824,43 @@ function maskProcessorValue(value: unknown, masker: Masker | null): unknown {
   return cloneUnknown(value);
 }
 
-function toDatadogTraceId(traceId: string | undefined): string | undefined {
-  if (!traceId) {
-    return undefined;
+function normalizeStringArray(value: unknown, label: string): string[] {
+  if (value === undefined) {
+    return [];
   }
 
-  const normalized = traceId.toLowerCase();
-  if (!/^[0-9a-f]{16}$/.test(normalized) && !/^[0-9a-f]{32}$/.test(normalized)) {
-    return undefined;
+  if (!Array.isArray(value)) {
+    throw new Error(`${label} must be an array when provided`);
   }
 
-  const lower64 = normalized.length === 32 ? normalized.slice(-16) : normalized;
-  return hexToUnsignedDecimal(lower64);
+  return value.map((entry, index) => {
+    if (typeof entry !== 'string' || entry.trim().length === 0) {
+      throw new Error(`${label}[${index}] must be a non-empty string`);
+    }
+
+    return entry.trim();
+  });
 }
 
-function toDatadogSpanId(spanId: string | undefined): string | undefined {
-  if (!spanId) {
+function normalizeOptionalStringArray(value: unknown, label: string): string[] | undefined {
+  if (value === undefined) {
     return undefined;
   }
 
-  const normalized = spanId.toLowerCase();
-  if (!/^[0-9a-f]{16}$/.test(normalized)) {
-    return undefined;
-  }
-
-  return hexToUnsignedDecimal(normalized);
+  return normalizeStringArray(value, label);
 }
 
-function hexToUnsignedDecimal(value: string): string {
-  return BigInt(`0x${value}`).toString(10);
+function cloneResolutionSource(
+  value: LoggingProcessorResolutionSource | undefined,
+): LoggingProcessorResolutionSource | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  return {
+    enrichmentProfile: value.enrichmentProfile,
+    templateChain: value.templateChain ? [...value.templateChain] : undefined,
+  };
 }
 
 function cloneUnknown<T>(value: T): T {

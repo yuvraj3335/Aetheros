@@ -1,0 +1,376 @@
+# Backend + UI Architecture Direction
+
+<!-- Changed 2026-03-29: Enterprise architecture and React pivot -->
+<!-- Changed 2026-03-29: P64 shipped with the canonical OpenAPI contract, generated types, Fastify validation, and /api-docs Swagger UI -->
+
+> **Version:** 2.0.0
+> **Created:** 2026-03-29
+> **Status:** V2 migration in progress — P64 complete, P65–P69 queued
+> **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
+> **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
+
+---
+
+## Table of Contents
+
+1. [Purpose](#1-purpose)
+2. [Historical Context: V1 Architecture (P59–P63)](#2-historical-context-v1-architecture-p59p63)
+3. [Problems Identified in V1](#3-problems-identified-in-v1)
+4. [Why the Zero-Dependency Constraint Was Lifted](#4-why-the-zero-dependency-constraint-was-lifted)
+5. [Recommended Architecture Direction (V2)](#5-recommended-architecture-direction-v2)
+6. [Migration Phases (P64–P69)](#6-migration-phases-p64p69)
+7. [Risks and Mitigations](#7-risks-and-mitigations)
+8. [What Not To Do](#8-what-not-to-do)
+9. [Decision Rationale Summary](#9-decision-rationale-summary)
+10. [Reusable Agent Prompt](#10-reusable-agent-prompt)
+
+---
+
+## 1. Purpose
+
+This document captures the architecture direction for PlugCore's admin API backend, operator UI, API contract strategy, and enterprise security posture. It supersedes the V1 architecture plan (phases P59–P63, now complete) and defines the V2 migration (phases P64–P69) required to make PlugCore ready for huge teams and enterprise deployments.
+
+The V1 migration delivered meaningful improvements — a service layer, SSE-based data flow, shared TypeScript types, and a hand-rolled reactive rendering layer. However, the V1 approach was designed for a small-team sidecar product and does not scale to the enterprise positioning PlugCore now targets. This document explains why, and what replaces it.
+
+---
+
+## 2. Historical Context: V1 Architecture (P59–P63)
+
+The V1 architecture migration (completed 2026-03-29) addressed the most urgent structural issues in the original codebase:
+
+| Phase | What It Delivered | Status |
+|-------|-------------------|--------|
+| P59 | Shared TypeScript API types (`src/shared/api-types.ts`) for compile-time safety between admin routes and UI | Done |
+| P60 | Service layer extraction (`src/admin/services/`) — route handlers became thin adapters | Done |
+| P61 | SSE endpoint (`GET /sse`) for push-based UI updates, `ETag` support for slow-changing endpoints | Done |
+| P62 | Hand-rolled reactive rendering layer (`h()`, `render()`, `component()`) with pub/sub state store | Done |
+| P63 | Component library extraction, remaining page migrations, legacy string-rendering path removed | Done |
+
+**These improvements are preserved.** The service layer (P60), SSE infrastructure (P61), and the architectural separation they introduced remain valid foundations for the V2 migration. The reactive rendering layer (P62–P63) and shared TypeScript types (P59) will be replaced by more scalable alternatives.
+
+---
+
+## 3. Problems Identified in V1
+
+Despite the V1 improvements, several structural problems remain that block PlugCore's enterprise ambitions.
+
+### 3.1 UI Rendering — Hand-Rolled Reactive Layer Does Not Scale for Enterprise
+
+The V1 reactive layer (`h()`, `render()`, `component()`, tagged template literals) eliminated the worst string-concatenation issues, but it introduced its own scaling problems:
+
+- **No ecosystem.** Every UI pattern (routing, data fetching, form management, error boundaries, accessibility) must be hand-built. The DX-first extension (P44–P50) requires welcome screens, recipe galleries, config importers, interactive API explorers, contextual help, and progress trackers — each one demands UI primitives that mature frameworks provide out of the box.
+- **Two rendering models coexist.** Some pages use typed reactive renderers directly; others mount through the reactive registry with legacy form helpers. This hybrid creates cognitive overhead for developers and agents working across the UI.
+- **No component-level testing with standard tooling.** The hand-rolled virtual DOM cannot be tested with React Testing Library, Storybook, or any standard frontend testing tool. Component tests assert on custom virtual DOM node shapes instead of rendered behavior.
+- **Talent and tooling friction.** Frontend engineers joining an enterprise team expect React/Vue/Svelte — not a bespoke 500-line rendering engine. IDE support (autocomplete, linting, refactoring) is weaker for custom tagged-template HTML than for JSX/TSX.
+
+### 3.2 API Contract — Shared TypeScript Types Are Not Enough
+
+`src/shared/api-types.ts` provides compile-time safety within the TypeScript monorepo, but it falls short of enterprise requirements:
+
+- **No machine-readable contract.** CI/CD pipelines, external consumers, partner integrations, and SDK generators cannot consume TypeScript interfaces. Large teams need an OpenAPI/JSON Schema spec that tools can validate, diff, and generate clients from.
+- **No versioning.** There is no mechanism to track breaking changes, deprecate fields, or maintain backward compatibility across API versions.
+- **No documentation generation.** The shared types file is the API reference, but it produces no browsable documentation, no Swagger UI, and no Postman collection.
+- **Coupled to monorepo build.** If the UI is ever built separately (e.g., in a Vite dev server), the shared import path breaks.
+
+### 3.3 Backend Coupling — PluginRegistry Leaks Into the API Layer
+
+The P60 service layer improved route handlers, but the underlying dependency graph still couples the admin API to plugin internals:
+
+- **`PluginRegistry` is passed through services.** Services like `PluginService` receive the full registry and call `registry.getPlugin('logging')` to access plugin internals. A field rename or method change inside the logging plugin can break admin API behavior without any route-level type error.
+- **No interface boundary.** There is no abstract interface between the admin/service layer and the plugin runtime. The admin API knows about `LoggingPlugin` internals (runtime state shape, control actions, config history) rather than consuming a stable plugin-facing API.
+- **Testing requires full plugin instantiation.** Service-level unit tests must construct real plugin instances because there is no mockable interface boundary.
+
+### 3.4 No Admin API Security
+
+The admin API listens on port 9090 with zero authentication or authorization. Any process or network peer that can reach the port can read configuration, mutate logging policy, purge spillover, and access recent canonical events. This is acceptable for a local dev sidecar but unacceptable for enterprise deployments where:
+
+- Multiple teams share infrastructure and the admin port may be network-accessible.
+- Compliance requires audit trails for configuration changes with authenticated actor identity.
+- Secret material (API keys, TLS certificates) is managed through the admin API.
+
+### 3.5 No Enterprise Operability Documentation
+
+PlugCore has no SRE runbooks, failure mode documentation, data retention policies, or privacy impact assessments. Enterprise adoption requires these artifacts before a security or compliance review can approve deployment.
+
+---
+
+## 4. Why the Zero-Dependency Constraint Was Lifted
+
+<!-- Changed 2026-03-29: Enterprise architecture and React pivot -->
+
+The V1 architecture was built around a hard constraint: **"Zero-dependency self-contained HTML — no external frameworks, no CDN loads, no separate static file serving."** This constraint was motivated by the sidecar deployment model (a single `docker run` or `npx` should serve the UI) and DX simplicity (read the source, understand the system).
+
+We are lifting this constraint for the following reasons:
+
+1. **Unmanageable string-concatenation debt.** Even with the reactive layer, the UI codebase mixes two rendering approaches, uses custom tagged-template HTML instead of standard JSX, and requires hand-built versions of routing, data fetching, form state, and accessibility patterns that React provides out of the box. Every DX feature in P44–P50 would add more custom infrastructure.
+
+2. **Enterprise scalability requires standard tooling.** Large teams cannot onboard onto a bespoke rendering engine. Enterprise frontend work requires standard component testing (React Testing Library), standard state management (TanStack Query, Zustand), standard routing (React Router), and standard IDE support (JSX/TSX autocomplete, ESLint plugins, Storybook).
+
+3. **Modern bundlers preserve the single-process model.** Vite produces a static `dist/` folder of HTML, CSS, and JS files. Fastify can serve these files with a single `@fastify/static` registration or even inline them into a single HTML response. The deployment model does not change — PlugCore remains a single-process sidecar. The build pipeline runs at development time, not at deployment time.
+
+4. **The "read the source" DX goal is better served by standard code.** A React component written in TSX with React Router and TanStack Query is more readable to more developers than a tagged-template-literal component using a custom `h()`/`render()`/`component()` API. Standard patterns are documentation.
+
+**What is preserved:** The single-process sidecar deployment model. Fastify serves the compiled frontend assets. No separate frontend server in production. No CDN dependency at runtime.
+
+---
+
+## 5. Recommended Architecture Direction (V2)
+
+### 5.1 Guiding Constraints
+
+1. **Single-process sidecar.** The admin API and UI are served from the same Fastify instance. No separate frontend server in production.
+2. **OpenAPI as the contract source of truth.** The API contract is defined in an OpenAPI 3.1 specification, not in TypeScript interfaces. TypeScript types are generated from the spec, not the other way around.
+3. **Standard frontend stack.** React (or Preact) with Vite, using established ecosystem libraries for routing, data fetching, and testing.
+4. **Strict backend boundaries.** The admin API interacts with a clean service layer through defined interfaces. No plugin internals leak into the API surface.
+5. **Security by default.** The admin API requires authentication for all mutating endpoints and optionally for read endpoints.
+
+### 5.2 Frontend: React + Vite SPA
+
+**Stack:**
+
+| Concern | Choice | Why |
+|---------|--------|-----|
+| Framework | React 18+ (or Preact for size) | Industry standard, massive ecosystem, strong TypeScript support |
+| Build tool | Vite | Fast HMR in development, optimized production builds, zero-config TypeScript/JSX |
+| Routing | React Router v6+ | Standard SPA routing with nested layouts, lazy loading |
+| Data fetching / cache | TanStack Query (React Query) | Automatic caching, background refetching, SSE integration, optimistic updates |
+| SSE integration | TanStack Query + native `EventSource` | TanStack Query manages cache invalidation; `EventSource` provides the push channel |
+| Component testing | React Testing Library + Vitest | Behavior-driven component tests, no custom virtual DOM assertions |
+| Styling | CSS Modules or Tailwind CSS (evaluated during P67) | Scoped styles without runtime overhead |
+
+**Build output:** Vite produces a `dist/` folder containing `index.html`, hashed JS/CSS bundles, and static assets. This folder is committed or built at CI time and served by Fastify via `@fastify/static` or inlined at build time.
+
+**Development workflow:** `vite dev` runs a local dev server with HMR that proxies API calls to the Fastify backend. This gives frontend developers instant feedback without rebuilding the backend.
+
+**Production serving:** Fastify registers a static file handler for the `dist/` folder. All non-API routes fall through to `index.html` for client-side routing. The deployment model is unchanged — `docker run` or `npx plugcore` serves both the API and the UI.
+
+### 5.3 API Contract: OpenAPI 3.1
+
+Replace `src/shared/api-types.ts` with a formal OpenAPI 3.1 specification as the single source of truth for the admin API contract.
+
+**Approach:**
+
+1. **Spec file:** `openapi/admin-api.yaml` — the canonical, version-controlled API specification.
+2. **TypeScript generation:** Use `openapi-typescript` to generate TypeScript types from the spec. Both the Fastify backend and the React frontend import these generated types.
+3. **Runtime validation:** Use `@fastify/swagger` and `@fastify/type-provider-typebox` (or direct AJV integration) to validate request/response shapes against the OpenAPI spec at runtime.
+4. **Documentation:** `@fastify/swagger-ui` serves interactive API documentation at `/api-docs` in development. Optionally available in production behind authentication.
+5. **Versioning:** The OpenAPI spec includes a version field. Breaking changes increment the major version. CI checks detect breaking changes via `openapi-diff` or similar tooling.
+6. **SDK generation:** Enterprise consumers can generate clients in any language from the OpenAPI spec using `openapi-generator`.
+
+**Migration from shared types:** The existing `src/shared/api-types.ts` is replaced by generated types from the OpenAPI spec. The transition is mechanical — for each interface in `api-types.ts`, the equivalent schema is defined in the OpenAPI spec, and the generated output replaces the manual interface.
+
+### 5.4 Backend: Strict Service Layer with Interface Boundaries
+
+Build on the P60 service layer to introduce strict interface boundaries between the admin API and plugin internals.
+
+**Key changes:**
+
+1. **Plugin-facing interfaces.** Define abstract interfaces (e.g., `ILoggingPluginRuntime`) that expose only the operations the admin API needs: `getRuntimeState()`, `updateConfig()`, `controlRuntime()`, `getConfigHistory()`. The admin services depend on these interfaces, not on concrete plugin classes.
+2. **Dependency injection.** Services receive interface-typed dependencies at construction time. In tests, these can be replaced with mocks or stubs without instantiating real plugins.
+3. **No `PluginRegistry` in the API layer.** The admin server receives pre-constructed services during initialization. Services do not hold references to the registry or look up plugins by name at request time.
+4. **Response shaping at the service boundary.** Services return typed response objects that match the OpenAPI spec. Route handlers do not transform plugin internals into API shapes — that mapping lives inside the service, behind the interface boundary.
+
+### 5.5 Admin API Security
+
+Add authentication and authorization to the Fastify admin server.
+
+**Approach:**
+
+1. **API key authentication.** Support static API keys configured via environment variable (`PLUGCORE_ADMIN_API_KEY`) or config file. Requests must include the key in an `Authorization: Bearer <key>` header or `X-API-Key` header.
+2. **Optional mTLS.** For enterprise deployments, support mutual TLS on the admin port using the existing transport-security infrastructure.
+3. **Role-based access (future).** The initial implementation supports a single admin role. The authentication middleware is designed to be extended with role-based access control in a future phase.
+4. **Audit trail.** All mutating API calls log the authenticated actor identity (API key name or certificate CN) alongside the existing config-history change records.
+5. **Opt-in for local development.** Authentication is disabled by default when PlugCore runs in `--target` quick-start mode or when no API key is configured. This preserves the zero-friction local dev experience.
+
+### 5.6 State Management: TanStack Query + SSE
+
+The existing SSE infrastructure (P61) is preserved and enhanced:
+
+- **TanStack Query** manages all server state (caching, background refetch, optimistic updates, error/loading states).
+- **SSE events** invalidate or update TanStack Query cache entries, replacing the custom pub/sub store from P62.
+- **Polling fallback** remains for corporate proxy environments where SSE is blocked.
+- **ETag support** (P61) continues for slow-changing endpoints like capabilities and config history.
+
+### 5.7 UI Testing: React Testing Library + Vitest
+
+- **Component tests** use React Testing Library to render components and assert on DOM behavior (user interactions, visible text, accessibility roles) rather than virtual DOM node shapes.
+- **Integration tests** render full pages with mocked API responses via MSW (Mock Service Worker) or TanStack Query's test utilities.
+- **E2E tests** (optional, future) use Playwright against the running Fastify + Vite build.
+- **Visual regression** (optional, future) uses Storybook + Chromatic or similar.
+
+---
+
+## 6. Migration Phases (P64–P69)
+
+The migration is sequenced to minimize risk and deliver value incrementally. Each phase is independently shippable and testable.
+
+### Phase P64: API Contract Formalization (OpenAPI)
+
+- **Status:** done (2026-03-29)
+- Create `openapi/admin-api.yaml` with OpenAPI 3.1 schemas for all admin API request/response shapes.
+- Set up `openapi-typescript` code generation pipeline.
+- Add `@fastify/swagger` for runtime validation and `@fastify/swagger-ui` for dev-time documentation.
+- Replace `src/shared/api-types.ts` imports with generated types across admin routes and UI bootstrap.
+- Add CI checks for OpenAPI spec validity and breaking-change detection.
+- **Delivered:** canonical `openapi/admin-api.yaml`, generated `src/generated/admin-api.ts`, a spec-backed `src/shared/api-types.ts` adapter with compile-time assertions, Fastify route schemas derived from the spec, `/api-docs` Swagger UI output, and validation scripts for spec health, breaking-change checks, and intentional compile-drift verification.
+- **Dependencies:** P63 (V1 architecture migration complete).
+- **Risk:** Low. Mechanical type replacement with no runtime behavior changes.
+
+### Phase P65: Admin API Security
+
+- Add authentication middleware to Fastify admin server (API key via `Authorization` header or `X-API-Key`).
+- Support optional mTLS on the admin port.
+- Add authenticated actor identity to config-history change records and audit logs.
+- Add schema/config support for `admin.auth` settings.
+- Keep authentication opt-in for local dev (disabled when no key configured).
+- **Dependencies:** P64 (OpenAPI contract must be in place for security middleware to validate against).
+- **Risk:** Medium. Authentication changes affect every admin API consumer. Opt-in default mitigates breaking existing workflows.
+
+### Phase P66: Backend Decoupling
+
+- Define plugin-facing interfaces (`ILoggingPluginRuntime`, etc.) in `src/admin/interfaces/`.
+- Refactor admin services to depend on interfaces instead of concrete plugin classes.
+- Remove `PluginRegistry` references from the admin API layer.
+- Ensure service-level unit tests use mocked interface implementations.
+- **Dependencies:** P64 (services must return OpenAPI-typed responses).
+- **Risk:** Medium. Interface extraction requires careful behavior preservation. Existing integration tests provide safety net.
+
+### Phase P67: Vite + React Toolchain Setup
+
+- Scaffold the Vite project under `src/ui/` (or `ui/`) with React, TypeScript, React Router, and TanStack Query.
+- Configure Vite's `build.outDir` to produce assets that Fastify can serve.
+- Update Fastify admin server to serve the Vite `dist/` folder via `@fastify/static`.
+- Set up Vite dev server proxy to forward API calls to the Fastify backend.
+- Add React Testing Library + Vitest configuration for component tests.
+- Create a minimal "shell" app (navigation, layout, one placeholder page) to validate the full pipeline.
+- **Dependencies:** P64 (generated types from OpenAPI spec are imported by React components).
+- **Risk:** Medium. Build pipeline changes require careful integration testing. The existing hand-rolled UI continues to work until pages are migrated.
+
+### Phase P68: UI Framework Migration
+
+- Rewrite existing operator UI pages as React components, starting with the most interactive pages (Event Inspector, Delivery Controls, Dashboard) and proceeding through the remaining pages.
+- Replace the hand-rolled pub/sub store with TanStack Query for server state and React context/Zustand for UI state.
+- Integrate SSE with TanStack Query cache invalidation.
+- Add React Testing Library component tests for each migrated page.
+- Remove the legacy hand-rolled reactive rendering layer and inline script code once all pages are migrated.
+- Remove `buildOperatorUI()` and the server-side HTML string generation path.
+- **Dependencies:** P67 (React toolchain must be operational).
+- **Risk:** Highest phase. Incremental page migration with feature-flag or route-level switchover. Both old and new UIs can coexist during transition via path-based routing.
+
+### Phase P69: Enterprise Operability Documentation
+
+- Create SRE runbooks for common operational scenarios (delivery degradation, spillover exhaustion, admin API unavailability, config rollback procedures).
+- Document failure modes and recovery procedures for each delivery transport.
+- Create data privacy and retention documentation (what PlugCore stores, where, for how long, how to purge).
+- Create security hardening guide (admin API authentication, mTLS setup, network segmentation recommendations).
+- **Dependencies:** P65 (security documentation requires the auth implementation to be complete).
+- **Risk:** Low. Documentation-only phase with no code changes.
+
+### Sequencing Relative to Existing Roadmap
+
+```
+P15-P43 (Foundation + Enterprise Reliability)    ← done
+P54-P57 (Code Health)                            ← done
+P51-P53 (Shipped-Code Improvements)              ← done
+P58-P63 (V1 Architecture Migration)              ← done
+    │
+P64 (OpenAPI Contract Formalization)             ← done
+P65 (Admin API Security)                         ← before exposing to teams
+P66 (Backend Decoupling)                         ← clean service boundaries
+P67 (Vite + React Toolchain Setup)               ← before UI migration
+P68 (UI Framework Migration)                     ← React replaces hand-rolled UI
+P69 (Enterprise Operability Docs)                ← before enterprise adoption
+    │
+P44-P50 (DX-First Extension)                    ← built on the enterprise foundation
+```
+
+The enterprise architecture phases (P64–P69) **must complete before** the DX-first extension (P44–P50). Building welcome screens, recipe galleries, config importers, and interactive API explorers on the hand-rolled reactive layer would create more technical debt than it removes. These features should be built with React from the start.
+
+---
+
+## 7. Risks and Mitigations
+
+| Risk | Severity | Mitigation |
+|------|----------|------------|
+| React/Vite adds build complexity and dependencies | Medium | Vite is zero-config for TypeScript/React. The build output is static files served by Fastify — no runtime framework dependency. |
+| Two UIs coexist during P68 migration | High | Route-level switchover: migrated pages serve from React, unmigrated pages serve from the legacy path. Each page is fully legacy or fully React. |
+| OpenAPI spec maintenance overhead | Medium | CI checks enforce spec validity. Generated types ensure compile-time drift detection. The spec replaces manual type maintenance, not adds to it. |
+| Authentication breaks existing scripts/integrations | Medium | Auth is opt-in by default. Disabled when no API key is configured. Breaking change is documented with migration guide. |
+| Bundle size increase from React | Low | Preact (3KB gzipped) is an option if React's size (~40KB gzipped) is unacceptable. TanStack Query adds ~12KB. Both are small relative to the UI's own code. |
+| Agent/developer onboarding to new stack | Low | React/Vite/TanStack Query are the most widely documented frontend tools. Standard patterns reduce onboarding time compared to the custom reactive layer. |
+
+---
+
+## 8. What Not To Do
+
+These are explicit architectural non-goals for the V2 migration. If a future task or agent proposes any of these, they should be rejected unless the user explicitly overrides.
+
+| Approach | Why Not |
+|----------|---------|
+| **GraphQL** | The API surface is well-defined and resource-oriented. GraphQL adds schema maintenance overhead, query complexity, and a new dependency without meaningful benefit for ~30 endpoints serving a small number of clients. |
+| **WebSocket for real-time data** | SSE (already shipped in P61) is simpler, HTTP-native, works with standard HTTP/2 multiplexing, and sufficient for unidirectional server-to-client push. WebSocket adds connection management complexity for no gain. |
+| **Micro-frontend architecture** | PlugCore is a single product. React component boundaries are sufficient. |
+| **Server-side rendering (Next.js, Remix)** | The UI is a local admin dashboard, not a public-facing website. SSR adds complexity without SEO or first-paint benefits for this use case. |
+| **Separate frontend deployment** | The UI must be served from the same Fastify process. No CDN, no separate origin, no CORS complexity. |
+| **Vue, Svelte, or Angular** | React has the largest ecosystem, the most hiring pool, and the best TypeScript tooling. For a product targeting enterprise teams, React is the safest choice. |
+| **Hand-rolling another custom rendering layer** | The V1 experiment proved that custom rendering layers create scaling problems. Use the ecosystem. |
+| **Keeping `src/shared/api-types.ts` alongside OpenAPI** | Two sources of truth for the API contract will drift. The OpenAPI spec is the single source; TypeScript types are generated from it. |
+
+---
+
+## 9. Decision Rationale Summary
+
+| Decision | Rationale |
+|----------|-----------|
+| Lift zero-dependency constraint | String-concatenation debt, hand-rolled reactive layer scaling limits, enterprise team onboarding friction, and modern bundlers that preserve the single-process model. |
+| React over Preact/htm | Larger ecosystem, better TypeScript tooling, more hiring pool. Preact remains a fallback if bundle size becomes a concern. |
+| Vite over webpack/rollup | Fastest build tool, zero-config TypeScript/JSX, excellent dev server with HMR. |
+| OpenAPI over shared TypeScript types | Machine-readable, versionable, language-agnostic, CI-checkable, documentation-generating. Scales to enterprise consumers and partner integrations. |
+| TanStack Query over custom pub/sub store | Handles caching, background refetch, SSE integration, loading/error states, and optimistic updates out of the box. Eliminates custom state management code. |
+| API key auth over OAuth/OIDC | Simplest secure option for a sidecar admin API. OAuth/OIDC can be added later if needed for SSO integration. |
+| Interface boundaries over direct plugin access | Enables testing without full plugin instantiation, prevents plugin internal changes from breaking the API surface, and documents the contract between layers. |
+| Enterprise docs phase (P69) | Compliance and security reviews require these artifacts. Shipping them alongside the technical changes prevents a documentation bottleneck at adoption time. |
+| V1 migration preserved, not reverted | The service layer (P60) and SSE infrastructure (P61) remain valid. Only the UI rendering layer (P62–P63) and shared types (P59) are replaced. |
+
+---
+
+## 10. Reusable Agent Prompt
+
+The following prompt block can be given to any coding agent working on PlugCore's backend or UI. Copy it as-is or adapt for the specific task.
+
+```
+## Architecture Context for Backend + UI Work
+
+Before starting any task that touches the admin API backend (src/admin/), operator UI
+(src/ui/), or the contract between them, read docs/UI_BACKEND_ARCHITECTURE.md first.
+It defines the V2 target architecture, migration phases (P64–P69), and explicit non-goals.
+
+Key rules:
+1. The operator UI is being migrated to a React + Vite SPA. New UI work should use
+   React components with TypeScript (TSX). Do not add to the legacy hand-rolled reactive
+   rendering layer — it will be removed in P68.
+2. The API contract source of truth is the OpenAPI spec at openapi/admin-api.yaml.
+   TypeScript types are generated from the spec. Do not add manual
+   type definitions to src/shared/api-types.ts.
+3. New admin API endpoints should be defined in the OpenAPI spec first, then implemented
+   in route handlers with runtime validation via @fastify/swagger.
+4. Backend services must depend on plugin-facing interfaces (once P66 has shipped them),
+   not on concrete plugin classes or PluginRegistry.
+5. Do not add GraphQL, WebSocket, Vue, Svelte, Angular, SSR frameworks, or micro-frontend
+   patterns. See Section 8 of the architecture doc for the full non-goals list.
+6. Real-time data uses the existing SSE endpoint (P61). In React, integrate SSE with
+   TanStack Query cache invalidation.
+7. Authentication is required for mutating admin API endpoints (once P65 ships it).
+   Include authentication in new endpoint implementations.
+
+Migration phase status (check PROGRESS_TRACKER.md for current state):
+- P64: OpenAPI Contract Formalization (done)
+- P65: Admin API Security
+- P66: Backend Decoupling (interface boundaries)
+- P67: Vite + React Toolchain Setup
+- P68: UI Framework Migration (React components)
+- P69: Enterprise Operability Documentation
+
+The enterprise architecture phases (P64–P69) must complete before P44–P50 (DX-First
+Extension) begins. P44–P50 features will be built with React from the start.
+```

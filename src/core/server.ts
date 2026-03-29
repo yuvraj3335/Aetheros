@@ -5,8 +5,14 @@ import { PluginPipeline } from './pipeline.js';
 import { ProxyManager, type ProxyOptions, stripHopByHopHeaders } from './proxy.js';
 import { loadConfig } from '../config/loader.js';
 import type { PlugCoreConfig, RuleConfig } from '../config/schema.js';
-import { validateConfig } from '../config/validator.js';
-import { createLoggingPlugin, mergeLoggingConfig, shouldBufferRequestBody as shouldLoggingBufferRequestBody } from '../plugins/logging.plugin.js';
+import { validateConfig, validateRules } from '../config/validator.js';
+import {
+  createLoggingPlugin,
+  mergeLoggingConfig,
+  normalizeConfig,
+  type LoggingConfig,
+} from '../plugins/logging.plugin.js';
+import { getLoggingBaseConfig as getSharedLoggingBaseConfig } from '../plugins/logging/base-config.js';
 import type { Plugin, PluginConfig } from '../plugins/plugin.interface.js';
 import { PluginRegistry } from '../plugins/registry.js';
 import { RuleEngine } from '../rules/engine.js';
@@ -16,6 +22,7 @@ export interface ServerOptions {
   host?: string;
   trustProxy?: boolean;
   bufferRequestBody?: boolean;
+  maxRequestBodyBytes?: number;
   proxy: ProxyOptions;
   logger?: Logger;
   registry?: PluginRegistry;
@@ -25,6 +32,74 @@ export interface ServerOptions {
 const BUILTIN_PLUGIN_FACTORIES = {
   logging: () => createLoggingPlugin(),
 } as const;
+
+interface LoggingBodyCapturePolicy {
+  maxSize: number;
+  excludeContentTypes: string[];
+}
+
+interface LoggingRuntimePolicyShape {
+  capture: {
+    request: {
+      enabled: boolean;
+      body: boolean;
+    };
+    response: {
+      enabled: boolean;
+      body: boolean;
+    };
+    body: LoggingBodyCapturePolicy;
+  };
+  audit: {
+    enabled: boolean;
+    include: {
+      request: boolean;
+      response: boolean;
+    };
+    capture: {
+      request: {
+        enabled: boolean;
+        body: boolean;
+      };
+      response: {
+        enabled: boolean;
+        body: boolean;
+      };
+      body: LoggingBodyCapturePolicy;
+    };
+  };
+}
+
+interface RequestBodyBufferPlan {
+  shouldBuffer: boolean;
+  omittedReason?: {
+    kind: 'too-large';
+    bytes: number;
+    maxBytes: number;
+    source?: 'buffer-limit' | 'capture-limit';
+  };
+}
+
+interface ProxyResponsePlan {
+  streamResponse: boolean;
+  captureResponseBody: boolean;
+  maxCaptureBytes?: number;
+}
+
+const DEFAULT_MAX_REQUEST_BODY_BYTES = 1024 * 1024;
+
+class RequestBodyTooLargeError extends Error {
+  readonly statusCode = 413;
+  readonly bytes: number;
+  readonly maxBytes: number;
+
+  constructor(bytes: number, maxBytes: number) {
+    super(`Buffered request body exceeded the configured limit of ${maxBytes} bytes`);
+    this.name = 'RequestBodyTooLargeError';
+    this.bytes = bytes;
+    this.maxBytes = maxBytes;
+  }
+}
 
 function configureRegistryFromConfig(config: PlugCoreConfig, registry: PluginRegistry): void {
   for (const [pluginName, pluginEntry] of Object.entries(config.plugins)) {
@@ -42,6 +117,7 @@ function configureRegistryFromConfig(config: PlugCoreConfig, registry: PluginReg
     }
 
     registry.setPriority(pluginName, pluginEntry.priority);
+    registry.primeConfig(pluginName, { ...pluginEntry.config });
     if (pluginEntry.enabled) {
       registry.enable(pluginName);
     } else {
@@ -60,6 +136,24 @@ function mergeRequestPluginConfig(pluginName: string, baseConfig: PluginConfig, 
   }
 
   return { ...baseConfig, ...override };
+}
+
+function getSingleHeaderValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function parseContentLength(value: string | string[] | undefined): number | undefined {
+  const parsed = Number.parseInt(getSingleHeaderValue(value) ?? '', 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
+function contentTypeExcluded(contentType: string | undefined, policy: LoggingBodyCapturePolicy): boolean {
+  if (!contentType) {
+    return false;
+  }
+
+  const lower = contentType.toLowerCase();
+  return policy.excludeContentTypes.some((excluded) => lower.includes(excluded.toLowerCase()));
 }
 
 export class PlugCoreServer {
@@ -82,6 +176,7 @@ export class PlugCoreServer {
     this.pipeline = new PluginPipeline();
     this.registry = options.registry ?? new PluginRegistry();
     this.currentRules = [...(options.rules ?? [])];
+    this.assertValidRules(this.currentRules);
     this.ruleEngine = this.currentRules.length > 0 ? new RuleEngine(this.currentRules) : null;
 
     this.server = http.createServer((req, res) => {
@@ -91,7 +186,9 @@ export class PlugCoreServer {
         return;
       }
 
-      void this.handleRequest(req, res);
+      this.handleRequest(req, res).catch((error) => {
+        this.handleUnhandledRequestError(req, res, error);
+      });
     });
 
     this.server.on('connection', (socket) => {
@@ -112,9 +209,15 @@ export class PlugCoreServer {
     return [...this.currentRules];
   }
 
+  getRuleEngine(): RuleEngine | null {
+    return this.ruleEngine;
+  }
+
   updateRules(rules: RuleConfig[]): void {
+    this.assertValidRules(rules);
+    const previousStats = this.ruleEngine?.exportStats();
     this.currentRules = [...rules];
-    this.ruleEngine = rules.length > 0 ? new RuleEngine(rules) : null;
+    this.ruleEngine = rules.length > 0 ? new RuleEngine(rules, previousStats) : null;
 
     if (this.config) {
       this.config.rules = [...rules];
@@ -135,12 +238,103 @@ export class PlugCoreServer {
   }
 
   private getLoggingBaseConfig(): PluginConfig {
-    if (this.registry.get('logging')) {
-      return this.registry.getConfig('logging');
+    return getSharedLoggingBaseConfig(this.registry, this.config);
+  }
+
+  private applyAuditEnabledOverride(
+    policy: LoggingRuntimePolicyShape,
+    auditEnabledOverride: unknown,
+  ): LoggingRuntimePolicyShape {
+    if (typeof auditEnabledOverride !== 'boolean') {
+      return policy;
     }
 
-    const config = this.config?.plugins.logging?.config;
-    return config && typeof config === 'object' ? { ...config } : {};
+    return {
+      ...policy,
+      audit: {
+        ...policy.audit,
+        enabled: auditEnabledOverride,
+      },
+    };
+  }
+
+  private collectRequestBodyCapturePolicies(policy: LoggingRuntimePolicyShape): LoggingBodyCapturePolicy[] {
+    const capturePolicies: LoggingBodyCapturePolicy[] = [];
+
+    if (policy.capture.request.enabled && policy.capture.request.body) {
+      capturePolicies.push(policy.capture.body);
+    }
+
+    if (policy.audit.enabled && policy.audit.include.request && policy.audit.capture.request.enabled && policy.audit.capture.request.body) {
+      capturePolicies.push(policy.audit.capture.body);
+    }
+
+    return capturePolicies;
+  }
+
+  private collectResponseBodyCapturePolicies(policy: LoggingRuntimePolicyShape): LoggingBodyCapturePolicy[] {
+    const capturePolicies: LoggingBodyCapturePolicy[] = [];
+
+    if (policy.capture.response.enabled && policy.capture.response.body) {
+      capturePolicies.push(policy.capture.body);
+    }
+
+    if (policy.audit.enabled && policy.audit.include.response && policy.audit.capture.response.enabled && policy.audit.capture.response.body) {
+      capturePolicies.push(policy.audit.capture.body);
+    }
+
+    return capturePolicies;
+  }
+
+  private resolveMaxRequestBodyBytes(): number {
+    const configuredLimit = this.options.maxRequestBodyBytes;
+    return typeof configuredLimit === 'number' && Number.isInteger(configuredLimit) && configuredLimit > 0
+      ? configuredLimit
+      : DEFAULT_MAX_REQUEST_BODY_BYTES;
+  }
+
+  private shouldCaptureLoggingResponseBody(policy: LoggingRuntimePolicyShape): boolean {
+    return (policy.capture.response.enabled && policy.capture.response.body)
+      || (
+        policy.audit.enabled
+        && policy.audit.include.response
+        && policy.audit.capture.response.enabled
+        && policy.audit.capture.response.body
+      );
+  }
+
+  private resolveResponseBodyCaptureLimit(policy: LoggingRuntimePolicyShape): number | undefined {
+    const capturePolicies = this.collectResponseBodyCapturePolicies(policy);
+    if (capturePolicies.length === 0) {
+      return undefined;
+    }
+
+    return Math.max(...capturePolicies.map((capturePolicy) => capturePolicy.maxSize));
+  }
+
+  private resolveCachedLoggingPolicy(
+    ctx: import('./context.js').PlugContext,
+    plugins: Plugin[],
+    overrides: Map<string, PluginConfig | null>,
+  ): LoggingRuntimePolicyShape | null {
+    if (!plugins.some((plugin) => plugin.metadata.name === 'logging')) {
+      return null;
+    }
+
+    const cachedPolicy = ctx.state.get('_pluginPolicy.logging') as LoggingRuntimePolicyShape | undefined;
+    if (cachedPolicy) {
+      return cachedPolicy;
+    }
+
+    const effectiveConfig = (ctx.state.get('_pluginConfig.logging') as PluginConfig | undefined)
+      ?? mergeRequestPluginConfig(
+        'logging',
+        this.getLoggingBaseConfig(),
+        overrides.get('logging'),
+      );
+    const policy = normalizeConfig(effectiveConfig as LoggingConfig) as LoggingRuntimePolicyShape;
+    ctx.state.set('_pluginPolicy.logging', policy);
+    return policy;
   }
 
   private resolveEffectiveTraceHeaderPriority(
@@ -153,7 +347,9 @@ export class PlugCoreServer {
     ) as Record<string, unknown>;
 
     const trace = effectiveConfig.trace as { headerPriority?: string[] } | undefined;
-    return Array.isArray(trace?.headerPriority) ? [...trace.headerPriority] : undefined;
+    return Array.isArray(trace?.headerPriority) && trace.headerPriority.every((header) => typeof header === 'string')
+      ? [...trace.headerPriority]
+      : undefined;
   }
 
   private refreshRequestTraceContext(
@@ -208,6 +404,7 @@ export class PlugCoreServer {
       host: overrides.host ?? config.server.host,
       trustProxy: config.server.trustProxy,
       bufferRequestBody: config.server.bufferRequestBody,
+      maxRequestBodyBytes: config.server.maxRequestBodyBytes,
       proxy: {
         target: config.proxy.target,
         timeout: config.proxy.timeout,
@@ -245,6 +442,7 @@ export class PlugCoreServer {
     const allPlugins = this.registry.getEnabled();
     let plugins = allPlugins;
     const pluginConfigOverrides = new Map<string, PluginConfig | null>();
+    const pluginRuleSelections = new Map<string, RuleConfig | undefined>();
 
     try {
       if (this.ruleEngine) {
@@ -261,6 +459,7 @@ export class PlugCoreServer {
         plugins = evalResults.map((result) => result.plugin);
         for (const result of evalResults) {
           pluginConfigOverrides.set(result.plugin.metadata.name, result.config);
+          pluginRuleSelections.set(result.plugin.metadata.name, result.rule);
         }
       }
     } catch (err) {
@@ -273,16 +472,30 @@ export class PlugCoreServer {
       this.resolveEffectiveTraceHeaderPriority(pluginConfigOverrides.get('logging')),
     );
     this.seedRequestPluginConfig(ctx, plugins, pluginConfigOverrides);
+    for (const [pluginName, rule] of pluginRuleSelections.entries()) {
+      if (rule) {
+        ctx.state.set(`_pluginRule.${pluginName}`, rule);
+      }
+    }
 
     try {
-      if (this.shouldBufferRequestBody(plugins, pluginConfigOverrides)) {
-        ctx.request.body = await this.readRequestBody(req);
+      const requestBodyBufferPlan = this.resolveRequestBodyBufferPlan(ctx, plugins, pluginConfigOverrides);
+      if (requestBodyBufferPlan.omittedReason) {
+        ctx.state.set('_logging.requestBodyOmitted', requestBodyBufferPlan.omittedReason);
+      }
+
+      if (requestBodyBufferPlan.shouldBuffer) {
+        ctx.request.body = await this.readRequestBody(req, this.resolveMaxRequestBodyBytes());
       }
     } catch (err) {
       this.logger.error({ err, requestId: ctx.request.id }, 'Failed to buffer request body');
       if (!res.headersSent && !res.writableEnded && !res.destroyed) {
-        res.writeHead(400, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Bad Request', message: 'Unable to read request body' }));
+        const statusCode = err instanceof RequestBodyTooLargeError ? err.statusCode : 400;
+        res.writeHead(statusCode, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({
+          error: statusCode === 413 ? 'Payload Too Large' : 'Bad Request',
+          message: err instanceof RequestBodyTooLargeError ? err.message : 'Unable to read request body',
+        }));
       }
       return;
     }
@@ -291,7 +504,7 @@ export class PlugCoreServer {
       await this.pipeline.runOnRequest(ctx, plugins);
 
       if (!ctx.skipProxy && !ctx.response.sent) {
-        await this.proxyManager.forward(ctx);
+        await this.proxyManager.forward(ctx, this.resolveProxyResponsePlan(ctx, plugins));
       }
 
       await this.pipeline.runOnResponse(ctx, plugins);
@@ -302,6 +515,13 @@ export class PlugCoreServer {
       }
     } catch (err) {
       ctx.error = err as Error;
+
+      // If the proxy never responded, the context still carries the default 200.
+      // Correct it to 502 so error hooks (and log events) see the real status.
+      if (Object.keys(ctx.response.headers).length === 0 && !ctx.response.sent) {
+        ctx.response.statusCode = 502;
+      }
+
       ctx.timing.totalDuration = Number(process.hrtime.bigint() - ctx.request.startTime) / 1e6;
 
       try {
@@ -317,6 +537,10 @@ export class PlugCoreServer {
 
       if (!res.headersSent) {
         const errorHeaders = stripHopByHopHeaders({ ...ctx.response.headers });
+        // Remove body-framing headers that belonged to the proxied response —
+        // the error body has its own size and is not compressed.
+        delete errorHeaders['content-length'];
+        delete errorHeaders['content-encoding'];
         errorHeaders['content-type'] = 'application/json';
         errorHeaders['x-request-id'] = ctx.request.id;
 
@@ -334,7 +558,11 @@ export class PlugCoreServer {
 
     const headers = stripHopByHopHeaders({ ...ctx.response.headers });
     headers['x-request-id'] = ctx.request.id;
-    delete headers['content-length'];
+    if (ctx.response.body) {
+      headers['content-length'] = String(ctx.response.body.length);
+    } else {
+      delete headers['content-length'];
+    }
 
     res.writeHead(ctx.response.statusCode, headers);
     if (ctx.response.body) {
@@ -346,48 +574,203 @@ export class PlugCoreServer {
     ctx.response.sent = true;
   }
 
-  private shouldBufferRequestBody(
+  private resolveRequestBodyBufferPlan(
+    ctx: import('./context.js').PlugContext,
     plugins: Plugin[],
     overrides: Map<string, PluginConfig | null>,
-  ): boolean {
+  ): RequestBodyBufferPlan {
+    const maxRequestBodyBytes = this.resolveMaxRequestBodyBytes();
+    const contentLength = parseContentLength(ctx.request.headers['content-length']);
+    if (contentLength !== undefined && contentLength > maxRequestBodyBytes) {
+      return {
+        shouldBuffer: false,
+        omittedReason: {
+          kind: 'too-large',
+          bytes: contentLength,
+          maxBytes: maxRequestBodyBytes,
+          source: 'buffer-limit',
+        },
+      };
+    }
+
     if (this.options.bufferRequestBody) {
-      return true;
+      return { shouldBuffer: true };
     }
 
-    for (const plugin of plugins) {
-      if (plugin.metadata.name !== 'logging') {
-        continue;
-      }
+    const policy = this.resolveCachedLoggingPolicy(ctx, plugins, overrides);
+    if (!policy) {
+      return { shouldBuffer: false };
+    }
+    const capturePolicies = this.collectRequestBodyCapturePolicies(policy);
 
-      const baseConfig = this.registry.getConfig(plugin.metadata.name);
-      const override = overrides.get(plugin.metadata.name);
-      const effectiveConfig = mergeRequestPluginConfig(plugin.metadata.name, baseConfig, override);
+    if (capturePolicies.length === 0) {
+      return { shouldBuffer: false };
+    }
 
-      if (shouldLoggingBufferRequestBody(effectiveConfig)) {
-        return true;
+    const contentType = getSingleHeaderValue(ctx.request.headers['content-type']);
+    if (capturePolicies.every((capturePolicy) => contentTypeExcluded(contentType, capturePolicy))) {
+      return { shouldBuffer: false };
+    }
+
+    if (contentLength !== undefined) {
+      const maxCaptureBytes = Math.max(...capturePolicies.map((capturePolicy) => capturePolicy.maxSize));
+      if (contentLength > maxCaptureBytes) {
+        return {
+          shouldBuffer: false,
+          omittedReason: {
+            kind: 'too-large',
+            bytes: contentLength,
+            maxBytes: maxCaptureBytes,
+            source: 'capture-limit',
+          },
+        };
       }
     }
 
-    return false;
+    return { shouldBuffer: true };
   }
 
-  private readRequestBody(req: http.IncomingMessage): Promise<Buffer | null> {
+  private resolveProxyResponsePlan(
+    ctx: import('./context.js').PlugContext,
+    plugins: Plugin[],
+  ): ProxyResponsePlan {
+    const requiresBufferedOnResponse = plugins.some(
+      (plugin) => plugin.metadata.name !== 'logging' && typeof plugin.onResponse === 'function',
+    );
+    if (requiresBufferedOnResponse) {
+      return {
+        streamResponse: false,
+        captureResponseBody: true,
+      };
+    }
+
+    if (!plugins.some((plugin) => plugin.metadata.name === 'logging')) {
+      return {
+        streamResponse: true,
+        captureResponseBody: false,
+      };
+    }
+
+    const basePolicy = this.resolveCachedLoggingPolicy(ctx, plugins, new Map());
+    if (!basePolicy) {
+      return {
+        streamResponse: true,
+        captureResponseBody: false,
+      };
+    }
+    const policy = this.applyAuditEnabledOverride(basePolicy, ctx.state.get('_logging.audit.enabled'));
+    const captureResponseBody = this.shouldCaptureLoggingResponseBody(policy);
+
+    return {
+      streamResponse: true,
+      captureResponseBody,
+      maxCaptureBytes: captureResponseBody ? this.resolveResponseBodyCaptureLimit(policy) : undefined,
+    };
+  }
+
+  private handleUnhandledRequestError(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    error: unknown,
+  ): void {
+    this.logger.error({ err: error, method: req.method, url: req.url }, 'Unhandled request processing error');
+
+    if (!res.headersSent && !res.writableEnded && !res.destroyed) {
+      const headers: Record<string, string> = {
+        'content-type': 'application/json',
+      };
+      const incomingRequestId = req.headers['x-request-id'];
+      const requestId = Array.isArray(incomingRequestId) ? incomingRequestId[0] : incomingRequestId;
+      if (typeof requestId === 'string' && requestId.trim().length > 0) {
+        headers['x-request-id'] = requestId;
+      }
+
+      res.writeHead(500, headers);
+      res.end(JSON.stringify({ error: 'Internal Server Error', message: 'Request processing failed' }));
+      return;
+    }
+
+    if (!res.writableEnded && !res.destroyed) {
+      res.destroy(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
+
+  private readRequestBody(req: http.IncomingMessage, maxBytes: number): Promise<Buffer | null> {
     return new Promise((resolve, reject) => {
       const chunks: Buffer[] = [];
+      let totalBytes = 0;
+      let settled = false;
 
-      req.on('data', (chunk: Buffer | string) => {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-      });
-      req.on('end', () => {
-        resolve(chunks.length > 0 ? Buffer.concat(chunks) : null);
-      });
-      req.on('error', reject);
-      req.on('close', () => {
-        if (!req.complete) {
-          reject(new Error('Request aborted while buffering body'));
+      const cleanup = () => {
+        req.off('data', onData);
+        req.off('end', onEnd);
+        req.off('error', onError);
+        req.off('close', onClose);
+      };
+
+      const fail = (error: Error, drain = false) => {
+        if (settled) {
+          return;
         }
-      });
+
+        settled = true;
+        cleanup();
+        if (drain && !req.destroyed) {
+          req.resume();
+        }
+        reject(error);
+      };
+
+      const succeed = (body: Buffer | null) => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        cleanup();
+        resolve(body);
+      };
+
+      const onData = (chunk: Buffer | string) => {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        totalBytes += buffer.length;
+        if (totalBytes > maxBytes) {
+          fail(new RequestBodyTooLargeError(totalBytes, maxBytes), true);
+          return;
+        }
+
+        chunks.push(buffer);
+      };
+
+      const onEnd = () => {
+        succeed(chunks.length > 0 ? Buffer.concat(chunks) : null);
+      };
+
+      const onError = (error: Error) => {
+        fail(error);
+      };
+
+      const onClose = () => {
+        if (!req.complete) {
+          fail(new Error('Request aborted while buffering body'));
+        }
+      };
+
+      req.on('data', onData);
+      req.on('end', onEnd);
+      req.on('error', onError);
+      req.on('close', onClose);
     });
+  }
+
+  private assertValidRules(rules: RuleConfig[]): void {
+    const validation = validateRules(rules, this.getLoggingBaseConfig());
+    if (validation.valid) {
+      return;
+    }
+
+    const messages = validation.errors.map((error) => `  ${error.path}: ${error.message}`).join('\n');
+    throw new Error(`Invalid rules:\n${messages}`);
   }
 
   async start(): Promise<void> {
@@ -433,6 +816,9 @@ export class PlugCoreServer {
     this.logger.info('Graceful shutdown initiated');
 
     await new Promise<void>((resolve) => {
+      const closeIdleConnections = () => {
+        this.server.closeIdleConnections?.();
+      };
       const timer = setTimeout(() => {
         this.logger.warn(
           { remaining: this.activeConnections.size },
@@ -443,8 +829,12 @@ export class PlugCoreServer {
         }
       }, timeoutMs);
       timer.unref();
+      const idleConnectionSweep = setInterval(closeIdleConnections, 100);
+      idleConnectionSweep.unref();
+      closeIdleConnections();
 
       this.server.close(() => {
+        clearInterval(idleConnectionSweep);
         clearTimeout(timer);
         resolve();
       });

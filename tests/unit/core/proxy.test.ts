@@ -180,6 +180,36 @@ describe('ProxyManager', () => {
     expect(path).toBe('/base/nested/path?fixed=1&x=2&x=3');
   });
 
+  it('caps streamed response body capture to avoid buffering large responses twice', async () => {
+    const largeBody = 'x'.repeat(80);
+
+    const { server: backend, port: backendPort } = await startTestBackend((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.write(largeBody.slice(0, 40));
+      res.end(largeBody.slice(40));
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({ target: `http://127.0.0.1:${backendPort}` });
+    proxies.push(proxy);
+
+    const { ctx, clientBody, cleanup } = await createStreamingProxyRequest(proxy, backendPort, '/streamed', {
+      streamResponse: true,
+      captureResponseBody: true,
+      maxCaptureBytes: 32,
+    });
+    cleanup();
+
+    expect(clientBody).toBe(largeBody);
+    expect(ctx.response.body).toBeNull();
+    expect(ctx.state.get('_logging.responseBodyOmitted')).toEqual({
+      kind: 'too-large',
+      bytes: 80,
+      maxBytes: 32,
+      source: 'capture-limit',
+    });
+  });
+
   // Helper: creates a real HTTP server, sends a request, creates a context, and proxies
   async function createProxyRequest(
     proxy: ProxyManager,
@@ -248,6 +278,56 @@ describe('ProxyManager', () => {
           },
         });
         clientReq.write(body);
+        clientReq.end();
+      });
+    });
+  }
+
+  async function createStreamingProxyRequest(
+    proxy: ProxyManager,
+    backendPort: number,
+    path: string,
+    options: { streamResponse: true; captureResponseBody: boolean; maxCaptureBytes?: number },
+    targetUrl = `http://127.0.0.1:${backendPort}`,
+  ): Promise<{ ctx: ReturnType<typeof createContext>; clientBody: string; cleanup: () => void }> {
+    return new Promise((resolve) => {
+      let currentContext: ReturnType<typeof createContext> | null = null;
+
+      const frontServer = http.createServer(async (req, res) => {
+        const ctx = createContext(req, res, { targetUrl });
+        currentContext = ctx;
+
+        try {
+          await proxy.forward(ctx, options);
+        } catch {
+          resolve({
+            ctx,
+            clientBody: '',
+            cleanup: () => frontServer.close(),
+          });
+        }
+      });
+      servers.push(frontServer);
+
+      frontServer.listen(0, '127.0.0.1', () => {
+        const addr = frontServer.address() as { port: number };
+        const clientReq = http.request({
+          hostname: '127.0.0.1',
+          port: addr.port,
+          path,
+          method: 'GET',
+          headers: { host: `localhost:${addr.port}` },
+        }, (clientRes) => {
+          const chunks: Buffer[] = [];
+          clientRes.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+          clientRes.on('end', () => {
+            resolve({
+              ctx: currentContext!,
+              clientBody: Buffer.concat(chunks).toString(),
+              cleanup: () => frontServer.close(),
+            });
+          });
+        });
         clientReq.end();
       });
     });

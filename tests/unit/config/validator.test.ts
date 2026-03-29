@@ -5,9 +5,14 @@ import {
   validatePluginConfig,
   validateRules,
 } from '../../../src/config/validator.js';
+import {
+  registerLoggingVendorProfile,
+  resetLoggingVendorProfileRegistry,
+} from '../../../src/plugins/logging.plugin.js';
 
 beforeEach(() => {
   resetValidator();
+  resetLoggingVendorProfileRegistry();
 });
 
 describe('validateConfig', () => {
@@ -22,7 +27,7 @@ describe('validateConfig', () => {
 
   it('accepts a full logging-only config', () => {
     const result = validateConfig({
-      server: { port: 3000, host: '0.0.0.0', trustProxy: false, bufferRequestBody: false },
+      server: { port: 3000, host: '0.0.0.0', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
       proxy: { target: 'http://localhost:8080', timeout: 30000, changeOrigin: true, xfwd: true },
       admin: { port: 9090, enabled: true },
       plugins: {
@@ -81,6 +86,26 @@ describe('validateConfig', () => {
     );
   });
 
+  it('rejects non-positive maxRequestBodyBytes values', () => {
+    const result = validateConfig({
+      server: {
+        port: 3000,
+        host: '0.0.0.0',
+        trustProxy: false,
+        bufferRequestBody: false,
+        maxRequestBodyBytes: 0,
+      },
+      proxy: { target: 'http://localhost:8080' },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: '/server/maxRequestBodyBytes' }),
+      ]),
+    );
+  });
+
   it('rejects removed plugin names in rules', () => {
     const result = validateConfig({
       proxy: { target: 'http://localhost:8080' },
@@ -121,6 +146,409 @@ describe('validatePluginConfig', () => {
     expect(result.valid).toBe(true);
   });
 
+  it('validates reusable auth config and partner profiles', () => {
+    process.env.SPLUNK_HEC_TOKEN = 'splunk-token';
+
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            profile: 'splunk-hec',
+            url: 'https://logs.example.com/services/collector/event',
+            auth: {
+              type: 'header',
+              header: 'authorization',
+              scheme: 'Splunk',
+              valueEnv: 'SPLUNK_HEC_TOKEN',
+            },
+          },
+        ],
+        otlp: [
+          {
+            url: 'https://collector.example.com/v1/logs',
+            auth: {
+              type: 'bearer',
+              token: 'otel-secret',
+            },
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    delete process.env.SPLUNK_HEC_TOKEN;
+  });
+
+  it('validates Elastic and Loki partner-profile config', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            profile: 'elastic',
+            url: 'https://logs.example.com/_bulk',
+            profileConfig: {
+              dataStream: {
+                dataset: 'plugcore.http',
+                namespace: 'production',
+              },
+              pipeline: 'plugcore-http',
+            },
+          },
+          {
+            profile: 'loki',
+            url: 'https://logs.example.com/loki/api/v1/push',
+            profileConfig: {
+              tenantId: 'team-platform',
+              labels: {
+                team: 'platform',
+              },
+              labelFields: {
+                'tenant.id': 'tenant',
+              },
+            },
+          },
+        ],
+        sinks: [
+          {
+            type: 'buffered-http',
+            profile: 'loki',
+            config: {
+              url: 'https://logs.example.com/loki/api/v1/push',
+              profileConfig: {
+                lineFormat: 'message',
+              },
+            },
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
+  it('validates spillover delivery config', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            url: 'https://logs.example.com/intake',
+          },
+        ],
+      },
+      delivery: {
+        spillover: {
+          enabled: true,
+          path: './tmp/logging-spillover',
+          maxItems: 100,
+          maxBytes: 1024,
+          purgeOnStartup: false,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
+  it('validates delivery threshold policies', () => {
+    const result = validatePluginConfig('logging', {
+      delivery: {
+        thresholds: {
+          queueDepthPct: { warning: 55, critical: 92 },
+          spilloverDepthPct: { warning: 2, critical: 15 },
+          consecutiveFailures: { warning: 4, critical: 8 },
+          dropRatePct: { warning: 1.5, critical: 6, minEvents: 250 },
+          replayLagMs: { warning: 300000, critical: 1800000 },
+          degradedDestinations: { warning: 1, critical: 3 },
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('rejects delivery threshold policies when critical is lower than warning', () => {
+    const result = validatePluginConfig('logging', {
+      delivery: {
+        thresholds: {
+          queueDepthPct: { warning: 80, critical: 70 },
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((error) => error.message.includes('queueDepthPct.critical'))).toBe(true);
+  });
+
+  it('rejects spillover delivery config with an empty path', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            url: 'https://logs.example.com/intake',
+          },
+        ],
+      },
+      delivery: {
+        spillover: {
+          enabled: true,
+          path: '',
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        path: '/config/delivery/spillover/path',
+      }),
+    ]));
+  });
+
+  it('rejects generic HTTP outputs that try to use object-batch json format', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            url: 'https://logs.example.com/intake',
+            format: 'json',
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        path: '/config',
+        message: expect.stringContaining('Invalid HTTP output format'),
+      }),
+    ]));
+  });
+
+  it('validates destination templates and shared remote defaults', () => {
+    const result = validatePluginConfig('logging', {
+      remoteDefaults: {
+        http: {
+          timeoutMs: 4000,
+          headers: {
+            'x-default-header': 'default',
+          },
+          tls: {
+            verify: false,
+            serverName: 'collector.internal',
+            ca: 'CA DATA',
+          },
+        },
+        sinks: {
+          'buffered-http': {
+            profile: 'splunk-hec',
+            config: {
+              headers: {
+                'x-sink-default': 'true',
+              },
+              tls: {
+                ca: 'SINK CA DATA',
+              },
+            },
+          },
+        },
+      },
+      templates: {
+        delivery: {
+          buffered: {
+            batch: {
+              maxItems: 50,
+            },
+          },
+        },
+        outputs: {
+          http: {
+            datadogShared: {
+              profile: 'datadog',
+              datadog: {
+                apiKey: 'dd-template-key',
+              },
+            },
+          },
+          otlp: {
+            collectorShared: {
+              url: 'https://collector.example.com/v1/logs',
+              tls: {
+                ca: 'OTLP CA DATA',
+                serverName: 'collector.internal',
+              },
+            },
+          },
+          sinks: {
+            splunkBuffered: {
+              type: 'buffered-http',
+              config: {
+                url: 'https://logs.example.com/services/collector/event',
+                auth: {
+                  type: 'header',
+                  header: 'authorization',
+                  scheme: 'Splunk',
+                  value: 'splunk-template-secret',
+                },
+                tls: {
+                  cert: 'CLIENT CERT DATA',
+                  key: 'CLIENT KEY DATA',
+                },
+              },
+            },
+          },
+        },
+      },
+      outputs: {
+        http: [
+          {
+            template: 'datadogShared',
+          },
+        ],
+        otlp: [
+          {
+            template: 'collectorShared',
+          },
+        ],
+        sinks: [
+          {
+            template: 'splunkBuffered',
+          },
+        ],
+      },
+      delivery: {
+        template: 'buffered',
+      },
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
+  it('validates enrichment profiles and processor templates', () => {
+    const result = validatePluginConfig('logging', {
+      templates: {
+        enrichmentProfiles: {
+          serviceShared: {
+            staticFields: {
+              team: 'platform',
+              'deployment.tier': 'production',
+            },
+            processors: [
+              {
+                template: 'tenant-context',
+              },
+            ],
+          },
+        },
+        processors: {
+          'tenant-context': [
+            {
+              type: 'query-enricher',
+              config: {
+                mappings: [
+                  { from: 'tenant', to: 'tenant.id', transforms: ['trim', 'lowercase'] },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      enrichment: {
+        profiles: ['serviceShared'],
+        staticFields: {
+          region: 'us-east-1',
+        },
+      },
+      processors: [
+        {
+          type: 'field-map',
+          config: {
+            mappings: [
+              { from: 'statusCode', to: 'http.status.code', default: 200 },
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
+  it('rejects processor template cycles', () => {
+    const result = validatePluginConfig('logging', {
+      templates: {
+        processors: {
+          outer: [{ template: 'inner' }],
+          inner: [{ template: 'outer' }],
+        },
+      },
+      processors: [
+        {
+          template: 'outer',
+        },
+      ],
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors[0]?.message).toContain('processor template cycle');
+  });
+
+  it('rejects unknown enrichment profiles', () => {
+    const result = validatePluginConfig('logging', {
+      enrichment: {
+        profiles: ['missing-profile'],
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors[0]?.message).toContain('unknown enrichment profile');
+  });
+
+  it('accepts reusable redaction and masking profile assignments', () => {
+    const result = validatePluginConfig('logging', {
+      templates: {
+        redactionProfiles: {
+          serviceSafe: {
+            baseProfile: 'strict',
+            headers: ['authorization', 'x-api-key'],
+            bodyFields: ['password'],
+          },
+        },
+        maskingProfiles: {
+          piiDefault: {
+            enabled: true,
+            builtinPatterns: ['email', { name: 'creditCard', mode: 'partial' }],
+            maskFields: ['customerEmail'],
+          },
+        },
+      },
+      redaction: {
+        template: 'serviceSafe',
+        masking: {
+          template: 'piiDefault',
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('rejects unknown reusable privacy profile references', () => {
+    const result = validatePluginConfig('logging', {
+      redaction: {
+        template: 'missing-redaction-profile',
+        masking: {
+          template: 'missing-masking-profile',
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors[0]?.message).toContain('unknown profile');
+  });
+
   it('rejects invalid logging config', () => {
     const result = validatePluginConfig('logging', {
       level: 'verbose',
@@ -128,6 +556,163 @@ describe('validatePluginConfig', () => {
 
     expect(result.valid).toBe(false);
     expect(result.errors.some((error) => error.path.includes('/config/level'))).toBe(true);
+  });
+
+  it('rejects invalid logging output URLs', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            url: 'not-a-url',
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        path: '/config',
+      }),
+    ]));
+  });
+
+  it('rejects invalid logging routing selectors', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            url: 'https://logs.example.com/intake',
+            routing: {
+              events: ['http.timeout'],
+            },
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((error) => error.path.includes('/config/outputs/http/0/routing/events/0'))).toBe(true);
+  });
+
+  it('allows auth configs that reference missing env vars so runtime posture can surface them', () => {
+    delete process.env.MISSING_LOG_TOKEN;
+
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            url: 'https://logs.example.com/intake',
+            auth: {
+              type: 'bearer',
+              tokenEnv: 'MISSING_LOG_TOKEN',
+            },
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('rejects unknown destination template references', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            template: 'missing-template',
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors[0]?.message).toContain('references unknown template');
+  });
+
+  it('allows partial mTLS configuration so runtime posture can mark it degraded', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            url: 'https://logs.example.com/intake',
+            tls: {
+              cert: 'CERT DATA',
+            },
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('rejects TLS config on non-https logging destinations', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        otlp: [
+          {
+            url: 'http://collector:4318/v1/logs',
+            tls: {
+              verify: false,
+            },
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors[0]?.message).toContain('requires an https:// destination');
+  });
+
+  it('accepts registered custom HTTP vendor profiles', () => {
+    registerLoggingVendorProfile({
+      type: 'partner-http',
+      buildPayload({ event }) {
+        return event.shaped;
+      },
+    });
+
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            profile: 'partner-http',
+            url: 'https://logs.example.com/intake',
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
+  it('rejects static fields that collide with canonical log fields', () => {
+    const result = validatePluginConfig('logging', {
+      enrichment: {
+        staticFields: {
+          requestId: 'shadowed',
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors[0]?.message).toContain('reserved canonical log field');
+  });
+
+  it('rejects zero-valued delivery capacities that break runtime queues', () => {
+    const result = validatePluginConfig('logging', {
+      delivery: {
+        queue: { maxItems: 0 },
+        batch: { maxItems: 0, maxBytes: 0 },
+        retry: { maxAttempts: 0 },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((error) => error.message.includes('minimum') || error.message.includes('>= 1'))).toBe(true);
   });
 
   it('treats unknown plugin names as pass-through', () => {
@@ -152,6 +737,64 @@ describe('validateRules', () => {
     expect(result.valid).toBe(true);
   });
 
+  it('accepts logging rules that reference shared enrichment profiles from the base config', () => {
+    const result = validateRules([
+      {
+        plugin: 'logging',
+        match: { path: '/orders', methods: ['POST'] },
+        config: {
+          enrichment: {
+            profiles: ['serviceShared'],
+          },
+        },
+      },
+    ], {
+      templates: {
+        enrichmentProfiles: {
+          serviceShared: {
+            staticFields: {
+              team: 'platform',
+            },
+          },
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
+  it('accepts logging rules with guided delivery targets that reference configured destinations and templates', () => {
+    const result = validateRules([
+      {
+        plugin: 'logging',
+        match: { path: '/orders', methods: ['POST'] },
+        delivery: {
+          outputs: [
+            { transport: 'http', destinationId: 'default-http' },
+            { transport: 'http', template: 'route-template' },
+          ],
+        },
+      },
+    ], {
+      outputs: {
+        http: [
+          { id: 'default-http', url: 'https://logs.example.com/default' },
+        ],
+      },
+      templates: {
+        outputs: {
+          http: {
+            'route-template': {
+              url: 'https://logs.example.com/template',
+            },
+          },
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
   it('rejects rules for removed plugins', () => {
     const result = validateRules([
       {
@@ -161,5 +804,93 @@ describe('validateRules', () => {
     ]);
 
     expect(result.valid).toBe(false);
+  });
+
+  it('rejects logging rules with invalid plugin config overrides', () => {
+    const result = validateRules([
+      {
+        plugin: 'logging',
+        match: { path: '/bad' },
+        config: {
+          trace: {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            headerPriority: [123 as any],
+          },
+        },
+      },
+    ]);
+
+    expect(result.valid).toBe(false);
+    expect(result.errors[0]?.path).toContain('/rules/0');
+  });
+
+  it('surfaces invalid logging defaults as a rules-scoped validation error', () => {
+    const result = validateRules([
+      {
+        plugin: 'logging',
+        match: { path: '/orders', methods: ['POST'] },
+      },
+    ], {
+      capture: {
+        body: {
+          maxSize: -1,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual([
+      expect.objectContaining({
+        path: '/rules',
+        message: expect.stringContaining('current logging defaults are invalid'),
+      }),
+    ]);
+  });
+
+  it('rejects logging rules with unknown guided delivery targets', () => {
+    const result = validateRules([
+      {
+        plugin: 'logging',
+        match: { path: '/bad' },
+        delivery: {
+          outputs: [
+            { transport: 'http', destinationId: 'missing-http' },
+          ],
+        },
+      },
+    ], {
+      outputs: {
+        http: [
+          { id: 'default-http', url: 'https://logs.example.com/default' },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors[0]?.path).toContain('/rules/0/delivery/outputs/0');
+  });
+
+  it('rejects logging rules with malformed path patterns', () => {
+    const result = validateRules([
+      {
+        plugin: 'logging',
+        match: { path: '/foo[' },
+      },
+    ]);
+
+    expect(result.valid).toBe(false);
+    expect(result.errors[0]?.path).toContain('/rules/0/match/path');
+  });
+
+  it('rejects logging rules with invalid client IP matchers', () => {
+    const result = validateRules([
+      {
+        plugin: 'logging',
+        match: { clientIp: 'not-a-cidr' },
+      },
+    ]);
+
+    expect(result.valid).toBe(false);
+    expect(result.errors[0]?.path).toContain('/rules/0/match/clientIp');
   });
 });

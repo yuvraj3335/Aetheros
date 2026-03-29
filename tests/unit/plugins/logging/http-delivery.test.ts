@@ -1,8 +1,19 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpDeliveryManager, normalizeDeliveryConfig, resolveHttpOutputs } from '../../../../src/plugins/logging/http-delivery.js';
+import type { LoggingVendorProfileEvent } from '../../../../src/plugins/logging/vendor-profiles.js';
 
 describe('logging HTTP delivery manager', () => {
   const fetchMock = vi.fn();
+  const tempDirs: string[] = [];
+
+  function createTempDir(): string {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-http-spillover-'));
+    tempDirs.push(directory);
+    return directory;
+  }
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
@@ -12,6 +23,11 @@ describe('logging HTTP delivery manager', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     delete process.env.DD_API_KEY;
+    delete process.env.HEADER_TOKEN;
+    delete process.env.SPLUNK_HEC_TOKEN;
+    for (const directory of tempDirs.splice(0)) {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('normalizes delivery defaults', () => {
@@ -47,6 +63,276 @@ describe('logging HTTP delivery manager', () => {
     }));
   });
 
+  it('resolves reusable auth headers and exposes auth runtime metadata', () => {
+    process.env.HEADER_TOKEN = 'header-secret';
+
+    const outputs = resolveHttpOutputs([
+      {
+        id: 'generic-main',
+        url: 'https://logs.example.com/intake',
+        auth: {
+          type: 'header',
+          header: 'x-api-key',
+          valueEnv: 'HEADER_TOKEN',
+        },
+      },
+    ]);
+
+    expect(outputs[0]).toEqual(expect.objectContaining({
+      id: 'generic-main',
+      headers: expect.objectContaining({
+        'x-api-key': 'header-secret',
+      }),
+      auth: expect.objectContaining({
+        type: 'header',
+        header: 'x-api-key',
+        sources: {
+          value: 'env:HEADER_TOKEN',
+        },
+      }),
+    }));
+  });
+
+  it('resolves Elastic outputs with data-stream defaults', () => {
+    const outputs = resolveHttpOutputs([
+      {
+        profile: 'elastic',
+        url: 'https://logs.example.com/_bulk',
+        profileConfig: {
+          dataStream: {
+            dataset: 'plugcore.http',
+            namespace: 'production',
+          },
+          pipeline: 'plugcore-http',
+        },
+      },
+    ]);
+
+    expect(outputs[0]).toEqual(expect.objectContaining({
+      id: 'elastic-1',
+      profile: 'elastic',
+      format: 'ndjson',
+      profileConfig: {
+        action: 'create',
+        index: 'logs-plugcore.http-production',
+        pipeline: 'plugcore-http',
+        dataStream: {
+          type: 'logs',
+          dataset: 'plugcore.http',
+          namespace: 'production',
+        },
+      },
+    }));
+  });
+
+  it('trims env-backed auth variable names before lookup', () => {
+    process.env.HEADER_TOKEN = 'header-secret';
+
+    const outputs = resolveHttpOutputs([
+      {
+        id: 'generic-main',
+        url: 'https://logs.example.com/intake',
+        auth: {
+          type: 'header',
+          header: 'x-api-key',
+          valueEnv: '  HEADER_TOKEN  ',
+        },
+      },
+    ]);
+
+    expect(outputs[0]).toEqual(expect.objectContaining({
+      headers: expect.objectContaining({
+        'x-api-key': 'header-secret',
+      }),
+      auth: expect.objectContaining({
+        sources: {
+          value: 'env:HEADER_TOKEN',
+        },
+      }),
+    }));
+  });
+
+  it('surfaces degraded secret posture for missing auth env refs without throwing', () => {
+    delete process.env.MISSING_HTTP_TOKEN;
+
+    const outputs = resolveHttpOutputs([
+      {
+        id: 'generic-main',
+        url: 'https://logs.example.com/intake',
+        auth: {
+          type: 'bearer',
+          tokenEnv: 'MISSING_HTTP_TOKEN',
+        },
+      },
+    ]);
+
+    expect(outputs[0]).toEqual(expect.objectContaining({
+      id: 'generic-main',
+      auth: undefined,
+      secretPosture: expect.objectContaining({
+        status: 'degraded',
+        ready: false,
+        issueCount: 1,
+        components: expect.arrayContaining([
+          expect.objectContaining({
+            component: 'auth',
+            references: expect.arrayContaining([
+              expect.objectContaining({
+                source: 'env:MISSING_HTTP_TOKEN',
+                status: 'missing',
+              }),
+            ]),
+          }),
+        ]),
+      }),
+    }));
+  });
+
+  it('exposes resolved template/default metadata in HTTP runtime state', () => {
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          template: 'genericShared',
+          __resolvedFrom: {
+            template: 'genericShared',
+            defaultsApplied: true,
+          },
+          url: 'https://logs.example.com/intake',
+          timeoutMs: 4321,
+          headers: {
+            authorization: 'Bearer raw-secret',
+            'x-safe-header': 'visible',
+          },
+          profileConfig: {
+            dataset: 'edge',
+          },
+        },
+      ],
+      undefined,
+    );
+
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      id: 'remote-main',
+      template: 'genericShared',
+      defaultsApplied: true,
+      resolvedConfig: {
+        format: 'json-array',
+        compression: 'none',
+        timeoutMs: 4321,
+        headers: {
+          authorization: '[REDACTED]',
+          'x-safe-header': 'visible',
+        },
+        profileConfig: {
+          dataset: 'edge',
+        },
+      },
+    }));
+  });
+
+  it('propagates TLS dispatcher options and exposes TLS runtime metadata', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 202 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+          tls: {
+            verify: false,
+            serverName: 'collector.internal',
+            ca: 'CA DATA',
+          },
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    await manager.enqueue({ msg: 'hello over tls' });
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit & { dispatcher?: unknown }];
+    expect(options.dispatcher).toBeDefined();
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      id: 'remote-main',
+      tls: {
+        verify: false,
+        serverName: 'collector.internal',
+        customCa: true,
+        mtls: false,
+        sources: {
+          ca: 'inline',
+        },
+      },
+    }));
+
+    await manager.close();
+  });
+
+  it('keeps degraded destinations queued and fails runtime actions until secret refs are fixed', async () => {
+    delete process.env.MISSING_HTTP_TOKEN;
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+          auth: {
+            type: 'bearer',
+            tokenEnv: 'MISSING_HTTP_TOKEN',
+          },
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 1,
+        },
+      },
+    );
+
+    await manager.enqueue({ msg: 'secret posture holds delivery' });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      health: 'degraded',
+      queueSize: 1,
+      secretPosture: expect.objectContaining({
+        ready: false,
+        summary: expect.stringContaining('issue'),
+      }),
+    }));
+
+    const testResult = await manager.control('test', { destinationId: 'remote-main' });
+    expect(testResult.destinations[0]).toMatchObject({
+      ok: false,
+      changed: false,
+      runtime: expect.objectContaining({
+        health: 'degraded',
+      }),
+    });
+
+    const flushResult = await manager.control('flush', { destinationId: 'remote-main' });
+    expect(flushResult.destinations[0]).toMatchObject({
+      ok: false,
+      changed: false,
+      runtime: expect.objectContaining({
+        queueSize: 1,
+      }),
+    });
+
+    await manager.close();
+  });
+
   it('drops oldest events when the queue is full and overflow policy is drop-oldest', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 202 }));
 
@@ -79,6 +365,47 @@ describe('logging HTTP delivery manager', () => {
     await manager.close();
   });
 
+  it('waits up to blockTimeoutMs before failing open when overflow policy is block', async () => {
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        queue: {
+          maxItems: 1,
+          overflow: 'block',
+          blockTimeoutMs: 20,
+        },
+        batch: {
+          maxItems: 10,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    await manager.control('pause', { destinationId: 'remote-main' });
+    await manager.enqueue({ msg: 'first' });
+
+    let settled = false;
+    const secondEnqueue = manager.enqueue({ msg: 'second' }).then(() => {
+      settled = true;
+    });
+
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    await secondEnqueue;
+    expect(settled).toBe(true);
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      queueSize: 1,
+      droppedEvents: 1,
+    }));
+
+    await manager.close();
+  });
+
   it('retries retryable failures and eventually reports success', async () => {
     fetchMock
       .mockResolvedValueOnce(new Response('busy', { status: 503 }))
@@ -93,7 +420,7 @@ describe('logging HTTP delivery manager', () => {
       {
         batch: {
           maxItems: 1,
-          flushIntervalMs: 1,
+          flushIntervalMs: 60_000,
         },
         retry: {
           maxAttempts: 2,
@@ -135,7 +462,7 @@ describe('logging HTTP delivery manager', () => {
       {
         batch: {
           maxItems: 1,
-          flushIntervalMs: 1,
+          flushIntervalMs: 60_000,
         },
       },
     );
@@ -167,6 +494,397 @@ describe('logging HTTP delivery manager', () => {
       hostname: 'host-1',
       ddsource: 'plugcore',
       ddtags: expect.stringContaining('team:platform'),
+    }));
+
+    await manager.close();
+  });
+
+  it('serializes Splunk HEC payloads with reusable auth headers', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+
+    const manager = new HttpDeliveryManager<LoggingVendorProfileEvent>(
+      [
+        {
+          profile: 'splunk-hec',
+          url: 'https://logs.example.com/services/collector/event',
+          auth: {
+            type: 'header',
+            header: 'authorization',
+            scheme: 'Splunk',
+            value: 'splunk-token',
+          },
+          profileConfig: {
+            sourcetype: 'plugcore:json',
+            index: 'gateway',
+            fields: {
+              team: 'platform',
+            },
+          },
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    await manager.enqueue({
+      shaped: {
+        '@timestamp': '2026-03-24T10:00:00.000Z',
+        message: 'response sent',
+        statusCode: 200,
+      },
+      canonical: {
+        eventType: 'http.response',
+        channel: 'http',
+        outcome: 'success',
+        message: 'response sent',
+        level: 'info',
+        timestamp: '2026-03-24T10:00:00.000Z',
+        requestId: 'req-123',
+        correlationId: 'corr-123',
+        method: 'GET',
+        path: '/orders',
+        url: '/orders',
+        clientIp: '127.0.0.1',
+        statusCode: 200,
+        service: {
+          serviceName: 'orders-api',
+          serviceVersion: '2.3.4',
+          environment: 'production',
+          hostname: 'host-1',
+        },
+      },
+    });
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.headers).toEqual(expect.objectContaining({
+      authorization: 'Splunk splunk-token',
+      'content-type': 'application/x-ndjson',
+    }));
+
+    const [payload] = String(options.body).trim().split('\n').map((line) => JSON.parse(line));
+    expect(payload).toEqual(expect.objectContaining({
+      source: 'plugcore',
+      sourcetype: 'plugcore:json',
+      index: 'gateway',
+      host: 'host-1',
+      fields: expect.objectContaining({
+        service: 'orders-api',
+        environment: 'production',
+        team: 'platform',
+      }),
+      event: expect.objectContaining({
+        message: 'response sent',
+      }),
+    }));
+
+    await manager.close();
+  });
+
+  it('serializes Elastic bulk payloads with partner defaults and nested fields', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+
+    const manager = new HttpDeliveryManager<LoggingVendorProfileEvent>(
+      [
+        {
+          profile: 'elastic',
+          url: 'https://logs.example.com/_bulk',
+          profileConfig: {
+            dataStream: {
+              dataset: 'plugcore.http',
+              namespace: 'production',
+            },
+            pipeline: 'plugcore-http',
+          },
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    await manager.enqueue({
+      shaped: {
+        '@timestamp': '2026-03-24T10:00:00.000Z',
+        message: 'response sent',
+        'labels.channel': 'http',
+        statusCode: 200,
+      },
+      canonical: {
+        eventType: 'http.response',
+        channel: 'http',
+        outcome: 'success',
+        message: 'response sent',
+        level: 'info',
+        timestamp: '2026-03-24T10:00:00.000Z',
+        requestId: 'req-123',
+        correlationId: 'corr-123',
+        traceId: '0000000000000000000000000000000a',
+        spanId: '000000000000000b',
+        method: 'GET',
+        path: '/orders',
+        url: '/orders',
+        clientIp: '127.0.0.1',
+        statusCode: 200,
+        service: {
+          serviceName: 'orders-api',
+          serviceVersion: '2.3.4',
+          environment: 'production',
+          hostname: 'host-1',
+        },
+      },
+    });
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.headers).toEqual(expect.objectContaining({
+      'content-type': 'application/x-ndjson',
+    }));
+
+    const [action, document] = String(options.body).trim().split('\n').map((line) => JSON.parse(line));
+    expect(action).toEqual({
+      create: {
+        _index: 'logs-plugcore.http-production',
+        pipeline: 'plugcore-http',
+      },
+    });
+    expect(document).toEqual(expect.objectContaining({
+      '@timestamp': '2026-03-24T10:00:00.000Z',
+      message: 'response sent',
+      labels: {
+        channel: 'http',
+      },
+      log: {
+        level: 'info',
+      },
+      service: expect.objectContaining({
+        name: 'orders-api',
+        version: '2.3.4',
+        environment: 'production',
+      }),
+      host: {
+        name: 'host-1',
+      },
+      trace: {
+        id: '0000000000000000000000000000000a',
+      },
+      span: {
+        id: '000000000000000b',
+      },
+      data_stream: {
+        type: 'logs',
+        dataset: 'plugcore.http',
+        namespace: 'production',
+      },
+      event: {
+        dataset: 'plugcore.http',
+      },
+    }));
+
+    await manager.close();
+  });
+
+  it('serializes Loki payloads, injects the tenant header, and groups streams', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+    const firstTimestamp = (BigInt(Date.parse('2026-03-24T10:00:00.000Z')) * 1_000_000n).toString(10);
+    const secondTimestamp = (BigInt(Date.parse('2026-03-24T10:00:01.000Z')) * 1_000_000n).toString(10);
+
+    const manager = new HttpDeliveryManager<LoggingVendorProfileEvent>(
+      [
+        {
+          id: 'loki-main',
+          profile: 'loki',
+          url: 'https://logs.example.com/loki/api/v1/push',
+          profileConfig: {
+            tenantId: 'team-platform',
+            labels: {
+              team: 'platform',
+            },
+            labelFields: {
+              'tenant.id': 'tenant',
+            },
+          },
+        },
+      ],
+      {
+        batch: {
+          maxItems: 10,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    const canonical = {
+      eventType: 'http.response' as const,
+      channel: 'http' as const,
+      outcome: 'success' as const,
+      message: 'response sent',
+      level: 'info' as const,
+      timestamp: '2026-03-24T10:00:00.000Z',
+      requestId: 'req-123',
+      correlationId: 'corr-123',
+      method: 'GET',
+      path: '/orders',
+      url: '/orders',
+      clientIp: '127.0.0.1',
+      statusCode: 200,
+      service: {
+        serviceName: 'orders-api',
+        serviceVersion: '2.3.4',
+        environment: 'production',
+        hostname: 'host-1',
+      },
+    };
+
+    await manager.enqueue({
+      shaped: {
+        '@timestamp': '2026-03-24T10:00:00.000Z',
+        message: 'response sent',
+        'tenant.id': 'tenant-42',
+      },
+      canonical,
+    });
+    await manager.enqueue({
+      shaped: {
+        '@timestamp': '2026-03-24T10:00:01.000Z',
+        message: 'response sent again',
+        'tenant.id': 'tenant-42',
+      },
+      canonical: {
+        ...canonical,
+        timestamp: '2026-03-24T10:00:01.000Z',
+        requestId: 'req-124',
+        correlationId: 'corr-124',
+        message: 'response sent again',
+      },
+    });
+
+    const flush = await manager.control('flush', { destinationId: 'loki-main' });
+    expect(flush.destinations[0].ok).toBe(true);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(options.headers).toEqual(expect.objectContaining({
+      'content-type': 'application/json',
+      'x-scope-orgid': 'team-platform',
+    }));
+
+    const payload = JSON.parse(options.body as string);
+    expect(payload.streams).toEqual([
+      expect.objectContaining({
+        stream: {
+          channel: 'http',
+          environment: 'production',
+          event: 'http.response',
+          level: 'info',
+          service: 'orders-api',
+          team: 'platform',
+          tenant: 'tenant-42',
+        },
+        values: [
+          [
+            firstTimestamp,
+            expect.any(String),
+          ],
+          [
+            secondTimestamp,
+            expect.any(String),
+          ],
+        ],
+      }),
+    ]);
+
+    const firstLine = JSON.parse(payload.streams[0].values[0][1]);
+    expect(firstLine).toEqual(expect.objectContaining({
+      '@timestamp': '2026-03-24T10:00:00.000Z',
+      message: 'response sent',
+      'tenant.id': 'tenant-42',
+    }));
+
+    await manager.close();
+  });
+
+  it('derives Datadog correlation and service metadata from canonical events', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 202 }));
+
+    const manager = new HttpDeliveryManager<LoggingVendorProfileEvent>(
+      [
+        {
+          profile: 'datadog',
+          url: 'https://logs.example.com/api/v2/logs',
+          datadog: {
+            apiKey: 'dd-test-key',
+            source: 'plugcore',
+          },
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    await manager.enqueue({
+      shaped: {
+        '@timestamp': '2026-03-24T10:00:00.000Z',
+        message: 'response sent',
+        'event.outcome': 'success',
+      },
+      canonical: {
+        eventType: 'http.response',
+        channel: 'http',
+        outcome: 'success',
+        message: 'response sent',
+        level: 'info',
+        timestamp: '2026-03-24T10:00:00.000Z',
+        requestId: 'req-123',
+        correlationId: 'corr-123',
+        traceId: '0000000000000000000000000000000a',
+        spanId: '000000000000000b',
+        method: 'GET',
+        path: '/orders',
+        url: '/orders',
+        clientIp: '127.0.0.1',
+        statusCode: 200,
+        service: {
+          serviceName: 'orders-api',
+          serviceVersion: '2.3.4',
+          environment: 'production',
+          hostname: 'host-1',
+        },
+      },
+    });
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const payload = JSON.parse(options.body as string);
+    expect(payload[0]).toEqual(expect.objectContaining({
+      message: 'response sent',
+      service: 'orders-api',
+      hostname: 'host-1',
+      env: 'production',
+      version: '2.3.4',
+      'dd.trace_id': '10',
+      'dd.span_id': '11',
+      'event.outcome': 'success',
     }));
 
     await manager.close();
@@ -288,5 +1006,155 @@ describe('logging HTTP delivery manager', () => {
     }));
 
     await manager.close();
+  });
+
+  it('spools failed HTTP batches to disk and replays them on demand', async () => {
+    const spilloverPath = createTempDir();
+    fetchMock
+      .mockResolvedValueOnce(new Response('collector down', { status: 503 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+        retry: {
+          maxAttempts: 1,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    await manager.enqueue({ msg: 'needs-replay' });
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      failedBatches: 1,
+      sentEvents: 0,
+      droppedEvents: 0,
+      spillover: expect.objectContaining({
+        enabled: true,
+        storedItems: 1,
+        spooledEvents: 1,
+      }),
+    }));
+
+    const replay = await manager.control('replay', { destinationId: 'remote-main' });
+    expect(replay.destinations[0]).toEqual(expect.objectContaining({
+      ok: true,
+      action: 'replay',
+      runtime: expect.objectContaining({
+        sentEvents: 1,
+        spillover: expect.objectContaining({
+          storedItems: 0,
+          replayedEvents: 1,
+        }),
+      }),
+    }));
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    await manager.close();
+  });
+
+  it('recovers existing spillover files after restart and supports purging them', async () => {
+    const spilloverPath = createTempDir();
+    fetchMock.mockResolvedValueOnce(new Response('collector down', { status: 503 }));
+
+    const firstManager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+        retry: {
+          maxAttempts: 1,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    await firstManager.enqueue({ msg: 'persist-me' });
+
+    await expect.poll(() => firstManager.getRuntimeState().destinations[0].spillover.storedItems).toBe(1);
+    await firstManager.close();
+
+    fetchMock.mockReset();
+
+    const recoveredManager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+        retry: {
+          maxAttempts: 1,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    expect(recoveredManager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      spillover: expect.objectContaining({
+        storedItems: 1,
+        recoveredItems: 1,
+      }),
+    }));
+
+    const purge = await recoveredManager.control('purge', { destinationId: 'remote-main' });
+    expect(purge.destinations[0]).toEqual(expect.objectContaining({
+      ok: true,
+      action: 'purge',
+      runtime: expect.objectContaining({
+        spillover: expect.objectContaining({
+          storedItems: 0,
+          purgedEvents: 1,
+        }),
+      }),
+    }));
+
+    await recoveredManager.close();
   });
 });

@@ -1,9 +1,11 @@
-export const SUPPORTED_DELIVERY_ACTIONS = ['pause', 'resume', 'flush', 'test'] as const;
+export const SUPPORTED_DELIVERY_ACTIONS = ['pause', 'resume', 'flush', 'replay', 'purge', 'test'] as const;
 
 export type DeliveryControlAction = typeof SUPPORTED_DELIVERY_ACTIONS[number];
 
 export interface DeliveryControlOptions {
   destinationId?: string;
+  confirmPurge?: boolean;
+  confirmAll?: boolean;
 }
 
 export interface DeliveryControlResult<RuntimeState> {

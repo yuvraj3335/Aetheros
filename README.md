@@ -1,43 +1,221 @@
 # PlugCore
 
-HTTP logging proxy for upstream services. PlugCore sits in front of any HTTP backend, proxies traffic through unchanged, and emits structured request, response, and error logs with local and remote delivery options.
+PlugCore is a drop-in observability sidecar for HTTP services: put it in front of any backend, open the UI, and see structured request, response, and error logs in minutes without changing application code.
 
-## What It Does
-
-- Structured `http.request`, `http.response`, and `http.error` events
-- Presets for local development, services, high-volume traffic, and compliance
-- Schema shaping for PlugCore JSON, ECS, and OTel-flat output
-- Local stdout and rolling file outputs
-- Remote HTTP and OTLP delivery
-- Ordered processor pipeline for enrichment and field mapping
-- Custom sink and vendor-profile registration
-- Audit channel separation
-- Per-route logging overrides through rules
-- Runtime inspection and delivery controls through the admin API
-
-## What It Does Not Do
-
-- Authentication
-- Rate limiting
-- Response caching
-- Metrics collection
-- Redis-backed dynamic config
+PlugCore is intentionally **logging-only**. It is not an API gateway, edge proxy, or platform control plane. It exists to help teams get to their first useful log fast, understand what PlugCore is doing, and keep logging delivery safe and visible in production.
 
 ## Quick Start
 
+This quick start assumes you are running PlugCore from this repository and want a fast local demo. It uses any HTTP app on port `8080`; the first command below just gives you one if you do not already have one.
+
 ```bash
-npm install
-npm run build
-npm start
+# Terminal 1: start any upstream HTTP service
+python3 -m http.server 8080
+
+# Terminal 2: install and build PlugCore
+npm install && npm run build
+
+# Terminal 2: start PlugCore in front of that service
+npm start -- --target http://localhost:8080 --preset dev
 ```
 
-The default config lives at [config/default.yaml](/Users/yuvrajmuley/Documents/Plugcore/config/default.yaml).
+Now:
 
-## Minimal Config
+- Open `http://localhost:3000` once to send traffic through PlugCore
+- Open `http://localhost:9090/ui` to use the operator UI
+- Watch the PlugCore terminal for structured request and response logs
+
+If you already have your own app listening somewhere else, replace `http://localhost:8080` with your real upstream target.
+
+## What You Get
+
+- Structured `http.request`, `http.response`, and `http.error` events
+- A built-in operator UI at `/ui` for setup, inspection, preview, and delivery control
+- Local stdout/file output plus remote HTTP, OTLP, and sink delivery
+- Per-route logging overrides with live rule stats and dry-run previews
+- Safe privacy workflows with reusable redaction/masking profiles and before/after preview
+- Event Inspector, Payload Simulator, and Metrics & Alerts with threshold posture, noisy-alert guidance, and config history with rollback
+
+## What PlugCore Looks Like
+
+**Terminal output**
+
+```text
+PlugCore is running
+
+Proxy:    http://localhost:3000
+Admin:    http://localhost:9090
+UI:       http://localhost:9090/ui
+
+Open the UI to configure logging, inspect events, and manage delivery.
+```
+
+**Operator UI**
+
+![PlugCore operator UI placeholder](docs/assets/plugcore-ui-placeholder.svg)
+
+**Example log event**
+
+```json
+{
+  "level": 30,
+  "msg": "response sent",
+  "eventType": "http.response",
+  "channel": "http",
+  "outcome": "success",
+  "method": "GET",
+  "path": "/health",
+  "statusCode": 200,
+  "durationMs": 4.03,
+  "requestId": "8eadf035-abbc-49ec-b074-278737ab1b04",
+  "correlationId": "8eadf035-abbc-49ec-b074-278737ab1b04",
+  "serviceName": "plugcore",
+  "serviceVersion": "1.0.0",
+  "environment": "test"
+}
+```
+
+## Common Scenarios
+
+All of these can be configured from the operator UI. YAML is the advanced escape hatch.
+
+### Local Dev
+
+Pretty logs to stdout, fast feedback, no remote delivery:
+
+```yaml
+plugins:
+  logging:
+    enabled: true
+    priority: 90
+    config:
+      preset: 'dev'
+      outputs:
+        stdout:
+          enabled: true
+          format: 'pretty'
+```
+
+### Datadog
+
+Ship HTTP logs directly to Datadog with the built-in profile:
+
+```yaml
+plugins:
+  logging:
+    enabled: true
+    priority: 90
+    config:
+      preset: 'service'
+      outputs:
+        stdout:
+          enabled: false
+        http:
+          - id: 'datadog-main'
+            profile: 'datadog'
+            url: 'https://http-intake.logs.datadoghq.com/api/v2/logs'
+            datadog:
+              apiKeyEnv: 'DD_API_KEY'
+```
+
+### Elastic
+
+Send shaped events to Elasticsearch with bulk API semantics:
+
+```yaml
+plugins:
+  logging:
+    enabled: true
+    priority: 90
+    config:
+      preset: 'service'
+      outputs:
+        http:
+          - id: 'elastic-main'
+            profile: 'elastic'
+            url: 'https://elastic.example.com/_bulk'
+            profileConfig:
+              dataStream:
+                dataset: 'plugcore.http'
+                namespace: 'production'
+```
+
+### Loki
+
+Use a buffered sink and turn selected enriched fields into stream labels:
+
+```yaml
+plugins:
+  logging:
+    enabled: true
+    priority: 90
+    config:
+      preset: 'service'
+      outputs:
+        sinks:
+          - id: 'loki-main'
+            type: 'buffered-http'
+            profile: 'loki'
+            config:
+              url: 'https://logs.example.com/loki/api/v1/push'
+              profileConfig:
+                tenantId: 'platform-team'
+                labels:
+                  service: 'orders-api'
+                labelFields:
+                  tenant.id: 'tenant'
+```
+
+### OTLP Collector
+
+Forward logs to an OTLP/HTTP collector with env-backed auth:
+
+```yaml
+plugins:
+  logging:
+    enabled: true
+    priority: 90
+    config:
+      preset: 'service'
+      outputs:
+        otlp:
+          - id: 'otel-main'
+            url: 'https://otel-collector.internal:4318/v1/logs'
+            protocol: 'http/json'
+            auth:
+              type: 'bearer'
+              tokenEnv: 'OTLP_TOKEN'
+            resourceAttributes:
+              service.name: 'orders-api'
+              deployment.environment: 'production'
+```
+
+## Why Teams Use PlugCore
+
+- **Five-minute value**: you can stand it up in front of an existing HTTP app and start seeing logs immediately
+- **UI-first operations**: important logging workflows are visible in the product, not hidden behind YAML alone
+- **Preview-before-ship**: inspect recent events, simulate payloads, preview privacy changes, and dry-run rules
+- **Fail-open delivery**: PlugCore keeps requests moving even when remote destinations degrade
+- **Safe production posture**: secret-safe config views, reusable TLS/auth defaults, spillover ops, threshold policies, metrics, and rollback
+
+## Not What PlugCore Is For
+
+- API authentication and authorization
+- Rate limiting or caching
+- Load balancing or gateway traffic management
+- Generic platform orchestration
+- Non-logging telemetry products
+
+## Reference
+
+### Minimal Config
+
+The default config lives at [`config/default.yaml`](config/default.yaml).
 
 ```yaml
 server:
   port: 3000
+  maxRequestBodyBytes: 1048576
 
 proxy:
   target: 'http://localhost:8787'
@@ -52,7 +230,7 @@ plugins:
 rules: []
 ```
 
-## Logging Config
+### Detailed Logging Config Example
 
 ```yaml
 plugins:
@@ -62,36 +240,215 @@ plugins:
     config:
       preset: 'service'
       schemaProfile: 'ecs'
+      sampling:
+        successRate: 0.1
+        errorRate: 1.0
+        slowRequests:
+          thresholdMs: 3000
+          rate: 1.0
+      delivery:
+        thresholds:
+          queueDepthPct:
+            warning: 60
+            critical: 85
+          spilloverDepthPct:
+            warning: 5
+            critical: 20
+          consecutiveFailures:
+            warning: 3
+            critical: 6
+          dropRatePct:
+            warning: 1
+            critical: 5
+            minEvents: 200
+          replayLagMs:
+            warning: 300000
+            critical: 1800000
+          degradedDestinations:
+            warning: 1
+            critical: 2
+      remoteDefaults:
+        http:
+          timeoutMs: 4000
+          compression: 'gzip'
+          tls:
+            caFile: './certs/org-root-ca.pem'
+        otlp:
+          timeoutMs: 5000
+          tls:
+            caEnv: 'OTLP_CA_PEM'
+        sinks:
+          buffered-http:
+            profile: 'splunk-hec'
+      templates:
+        delivery:
+          buffered:
+            batch:
+              maxItems: 100
+              flushIntervalMs: 1000
+            spillover:
+              enabled: true
+              path: './data/logging-spillover'
+              maxItems: 100000
+              maxBytes: 500000000
+        enrichmentProfiles:
+          serviceShared:
+            staticFields:
+              team: 'platform'
+              deployment.tier: 'edge'
+            processors:
+              - template: 'sharedContext'
+        processors:
+          sharedContext:
+            - type: 'query-enricher'
+              config:
+                mappings:
+                  - from: 'tenant'
+                    to: 'tenant.id'
+                    transforms: ['trim', 'lowercase']
+            - type: 'request-enricher'
+              config:
+                mappings:
+                  - from: 'path'
+                    to: 'route.path'
+        outputs:
+          http:
+            datadogShared:
+              profile: 'datadog'
+              url: 'https://http-intake.logs.datadoghq.com/api/v2/logs'
+              datadog:
+                apiKeyEnv: 'DD_API_KEY'
+              profileConfig:
+                source: 'plugcore'
+                tags: ['team:platform', 'env:production']
+            elasticShared:
+              profile: 'elastic'
+              url: 'https://elastic.example.com/_bulk'
+              profileConfig:
+                dataStream:
+                  dataset: 'plugcore.http'
+                  namespace: 'production'
+                pipeline: 'plugcore-http'
+            auditShared:
+              url: 'https://logs.example.com/audit'
+              tls:
+                serverName: 'audit-logs.internal'
+          otlp:
+            auditCollector:
+              url: 'https://otel-collector.internal:4318/v1/logs'
+              auth:
+                type: 'bearer'
+                tokenEnv: 'OTLP_TOKEN'
+              tls:
+                serverName: 'otel-collector.internal'
+          sinks:
+            splunkBuffered:
+              type: 'buffered-http'
+              config:
+                url: 'https://logs.example.com/services/collector/event'
+                auth:
+                  type: 'header'
+                  header: 'authorization'
+                  scheme: 'Splunk'
+                  valueEnv: 'SPLUNK_HEC_TOKEN'
+                profileConfig:
+                  sourcetype: 'plugcore:json'
+                  index: 'gateway'
+                  fields:
+                    team: 'platform'
+                tls:
+                  certFile: './certs/logging-client.pem'
+                  keyFile: './certs/logging-client-key.pem'
+                  serverName: 'splunk.internal'
       outputs:
         stdout:
           enabled: false
         http:
           - id: 'datadog-main'
-            profile: 'datadog'
-            datadog:
-              apiKeyEnv: 'DD_API_KEY'
-              source: 'plugcore'
+            template: 'datadogShared'
+            routing:
+              channels: ['http']
+              events: ['http.response']
+              outcomes: ['success']
+          - id: 'elastic-main'
+            template: 'elasticShared'
+            routing:
+              channels: ['http']
+              events: ['http.response', 'http.error']
+          - id: 'audit-http'
+            template: 'auditShared'
+            routing:
+              channels: ['audit']
+              events: ['http.response', 'http.error']
+        otlp:
+          - id: 'audit-collector'
+            template: 'auditCollector'
+            routing:
+              channels: ['audit']
+        sinks:
+          - id: 'splunk-main'
+            template: 'splunkBuffered'
+            routing:
+              events: ['http.error']
+      delivery:
+        template: 'buffered'
+      enrichment:
+        profiles: ['serviceShared']
+        staticFields:
+          region: 'us-east-1'
       redaction:
         profile: 'strict'
       processors:
-        - type: 'header-enricher'
+        - type: 'field-map'
           events: ['http.response', 'http.error']
           config:
             mappings:
-              - from: 'x-tenant-id'
-                to: 'tenant.id'
+              - from: 'statusCode'
+                to: 'http.status.code'
+                default: 200
       audit:
         enabled: true
         preset: 'compliance'
-        outputs:
-          file:
-            enabled: true
-            path: './logs/audit.log'
 ```
 
-## Rules
+### Reusable Defaults, Templates, Privacy, And Routing
 
-Rules only target the logging plugin.
+PlugCore resolves reusable remote config in this order:
+
+`remoteDefaults -> template -> concrete output`
+
+That applies to:
+
+- `outputs.http[*]`
+- `outputs.otlp[*]`
+- `outputs.sinks[*]`
+- `delivery`
+
+PlugCore also supports reusable privacy building blocks:
+
+```yaml
+templates:
+  redactionProfiles:
+    serviceSafe:
+      baseProfile: 'strict'
+      headers: ['authorization', 'x-api-key']
+      bodyFields: ['password', 'token']
+  maskingProfiles:
+    piiDefault:
+      enabled: true
+      builtinPatterns:
+        - 'email'
+        - name: 'creditCard'
+          mode: 'partial'
+      maskFields: ['customerEmail', 'customerPhone']
+
+redaction:
+  template: 'serviceSafe'
+  masking:
+    template: 'piiDefault'
+```
+
+Rules only target the logging plugin and can override logging behavior or route matching traffic differently:
 
 ```yaml
 rules:
@@ -115,43 +472,106 @@ rules:
           headers: true
 ```
 
-## Admin API
+Use `routing` on HTTP, OTLP, or sink outputs to fan out a single logging policy:
+
+```yaml
+routing:
+  channels: ['http', 'audit']
+  events: ['http.response', 'http.error']
+  levels: ['warn', 'error']
+  outcomes: ['success', 'failure']
+```
+
+### Operator UI
+
+PlugCore ships a built-in operator UI at `http://localhost:9090/ui` with:
+
+- **Dashboard** for health and channel summary
+- **Setup** for guided onboarding, partner-specific destination wizards, and config creation
+- **Event Inspector** for recent canonical events and search
+- **Payload Simulator** for routing and payload preview without real delivery
+- **Outputs** and **Delivery & Controls** for destination health, partner-aware add-destination flows, and runtime actions
+- **Spillover Ops** for backlog age, retention posture, recovery progress, and guarded replay/purge actions
+- **Processing** for enrichment, processor, privacy, and preview workflows
+- **Reusable Config** for shared defaults and templates
+- **Configuration** for live config view/edit, preflight readiness checks, rules, history, diff, and rollback
+- **Metrics & Alerts** for delivery telemetry, threshold posture, noisy-threshold guidance, and alert previews
+
+Runtime data refreshes automatically. Config changes are validated server-side before apply.
+
+### Admin API
 
 The admin API runs on a separate port, `9090` by default.
 
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/health` | Basic process health |
+| GET | `/ui` | Operator UI (HTML) |
+| GET | `/capabilities` | Feature discovery catalog (JSON) |
 | GET | `/plugins` | List registered plugins |
-| GET | `/plugins/logging` | Inspect logging config and runtime state |
+| GET | `/plugins/logging` | Inspect logging config plus runtime state, including spillover operations summaries |
+| POST | `/plugins/logging/preflight` | Run bounded readiness checks for reusable config, credentials, spillover, and remote connectivity |
 | PUT | `/plugins/logging/config` | Update logging config in-memory |
-| POST | `/plugins/logging/runtime/actions/:action` | Pause, resume, flush, or test destinations/sinks |
+| GET | `/plugins/logging/config/history` | List config revisions with redacted summaries and diff metadata |
+| GET | `/plugins/logging/config/history/:revisionId` | Inspect one redacted config revision snapshot |
+| GET | `/plugins/logging/config/history/diff?from=:revisionId&to=:revisionId` | Compare two revisions with a redacted diff |
+| POST | `/plugins/logging/config/history/apply` | Apply a config revision with optional actor/change summary metadata |
+| POST | `/plugins/logging/config/history/:revisionId/rollback` | Reapply an older revision as a new live revision |
+| POST | `/plugins/logging/runtime/actions/:action` | Pause, resume, flush, replay, purge (explicit confirm required), or test destinations/sinks |
+| GET | `/events/recent` | Recent canonical events |
+| GET | `/events/aggregate` | Aggregation summaries for recent canonical events |
+| POST | `/events/simulate` | Preview canonical shaping, routing, and destination payloads |
+| POST | `/events/privacy-preview` | Preview safe before/after privacy protection |
+| DELETE | `/events` | Clear the event inspector buffer |
+| GET | `/metrics` | Delivery telemetry in Prometheus text format |
+| GET | `/metrics/json` | Delivery telemetry in structured JSON |
+| GET | `/metrics/transitions` | Recent health state transitions |
+| GET | `/metrics/alerts` | Active threshold posture, noisy/breached guidance, and alert rule recommendations |
 | GET | `/config` | Show current merged runtime config |
 | PUT | `/config` | Update supported proxy settings |
-| GET | `/rules` | List logging rules |
+| GET | `/rules` | List logging rules with match stats and delivery summaries |
 | POST | `/rules` | Add a logging rule |
 | PUT | `/rules/:id` | Update a logging rule |
 | DELETE | `/rules/:id` | Delete a logging rule |
+| POST | `/rules/test` | Dry-run a rule match against recent inspector events |
 
 Examples:
 
 ```bash
 curl http://localhost:9090/plugins/logging
+curl http://localhost:9090/plugins/logging | jq '.runtime.deliveryHealth'
 
 curl -X PUT http://localhost:9090/plugins/logging/config \
   -H 'Content-Type: application/json' \
   -d '{"preset":"dev"}'
 
+curl http://localhost:9090/plugins/logging/config/history | jq
+
 curl -X POST http://localhost:9090/plugins/logging/runtime/actions/pause \
   -H 'Content-Type: application/json' \
   -d '{"channel":"default","transport":"http","destinationId":"datadog-main"}'
 
-curl -X POST http://localhost:9090/rules \
+curl 'http://localhost:9090/events/recent?channel=http&eventType=http.error&search=timeout&limit=10'
+
+curl -X POST http://localhost:9090/rules/test \
   -H 'Content-Type: application/json' \
-  -d '{"plugin":"logging","match":{"path":"/health"},"config":{"capture":{"response":{"enabled":false}}}}'
+  -d '{"match":{"path":"/api/**"}}'
 ```
 
-## CLI
+### Metrics, CLI, And Validation
+
+Metrics endpoints:
+
+```bash
+curl http://localhost:9090/metrics
+curl http://localhost:9090/metrics/json
+curl http://localhost:9090/metrics/transitions
+curl http://localhost:9090/metrics/alerts
+```
+
+`/metrics/alerts` returns the active delivery-threshold policy, current warning/critical alerts, noisy-threshold guidance, and starter PromQL suggestions aligned with the default-channel policy.
+
+CLI:
 
 ```bash
 plugcore start
@@ -160,18 +580,18 @@ plugcore config show
 plugcore config set proxy.timeout 5000
 plugcore plugins list
 plugcore plugins config logging
+plugcore plugins runtime logging
+plugcore plugins action logging pause --channel default --transport http --destination datadog-main
+plugcore plugins action logging replay --channel default --transport http --destination datadog-main
+plugcore plugins metrics
+plugcore plugins metrics --json
+plugcore plugins metrics --prometheus
+plugcore plugins metrics --alerts
 ```
 
-## Public API
+For a config-free quick start, `plugcore start --target http://localhost:8080 --preset dev` seeds the logging plugin with the chosen preset before startup.
 
-The package exports:
-
-- proxy/runtime types from `src/core`
-- config loader/schema/validator
-- rule engine and matchers
-- logging plugin APIs, including processor/sink/vendor-profile registration helpers
-
-## Validation
+Validation:
 
 ```bash
 npm run lint

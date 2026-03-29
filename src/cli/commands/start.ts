@@ -16,11 +16,13 @@ export function registerStartCommand(program: Command): void {
     .command('start')
     .description('Start the PlugCore logging proxy')
     .option('--config <path>', 'Path to config file')
+    .option('--target <url>', 'Upstream service URL (quick-start mode, no config file needed)')
     .option('--port <port>', 'Override server port', parseInt)
     .option('--host <host>', 'Override server host')
+    .option('--preset <preset>', 'Logging preset for quick-start mode (dev, service, high-volume, compliance)')
     .action(async (opts) => {
       try {
-        const configPath = resolveStartupConfigPath(opts.config);
+        const configPath = opts.target ? undefined : resolveStartupConfigPath(opts.config);
         const { AdminServer } = await import('../../admin/server.js');
         const { PlugCoreServer } = await import('../../core/server.js');
 
@@ -35,16 +37,28 @@ export function registerStartCommand(program: Command): void {
           const { createLoggingPlugin } = await import('../../plugins/logging.plugin.js');
           const { PluginRegistry } = await import('../../plugins/registry.js');
 
-          const target = process.env.PLUGCORE_PROXY_TARGET;
+          const target = opts.target ?? process.env.PLUGCORE_TARGET ?? process.env.PLUGCORE_PROXY_TARGET;
           if (!target) {
-            console.error('Error: No config file and PLUGCORE_PROXY_TARGET not set');
-            console.error('Usage: plugcore start --config ./config.yaml');
-            console.error('   or: PLUGCORE_PROXY_TARGET=http://localhost:8080 plugcore start');
+            console.error('');
+            console.error('  No upstream target specified.');
+            console.error('');
+            console.error('  Quick start (no config file):');
+            console.error('    plugcore start --target http://localhost:8080');
+            console.error('');
+            console.error('  With a config file:');
+            console.error('    plugcore start --config ./config.yaml');
+            console.error('');
+            console.error('  With an environment variable:');
+            console.error('    PLUGCORE_TARGET=http://localhost:8080 plugcore start');
+            console.error('');
             process.exit(1);
           }
 
           const registry = new PluginRegistry();
           registry.register(createLoggingPlugin());
+          if (opts.preset) {
+            registry.primeConfig('logging', { preset: opts.preset });
+          }
 
           server = new PlugCoreServer({
             port: opts.port ?? 3000,
@@ -68,11 +82,25 @@ export function registerStartCommand(program: Command): void {
             host: opts.host ?? '0.0.0.0',
             ruleEngineUpdater: (rules) => server.updateRules(rules),
             rulesGetter: () => server.getRules(),
+            ruleStatsGetter: () => server.getRuleEngine()?.getStats() ?? [],
+            ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],
             proxyConfigUpdater: (proxyConfig) => server.updateProxyOptions(proxyConfig),
           });
 
           await adminServer.start();
-          console.log(`Admin API listening on port ${adminPort}`);
+
+          const proxyPort = server.address?.port ?? opts.port ?? 3000;
+          const adminHost = opts.host ?? 'localhost';
+
+          console.log('');
+          console.log('  PlugCore is running');
+          console.log('');
+          console.log(`  Proxy:    http://${adminHost}:${proxyPort}`);
+          console.log(`  Admin:    http://${adminHost}:${adminPort}`);
+          console.log(`  UI:       http://${adminHost}:${adminPort}/ui`);
+          console.log('');
+          console.log('  Open the UI to configure logging, inspect events, and manage delivery.');
+          console.log('');
 
           const shutdown = async () => {
             console.log('\nShutting down...');
@@ -83,11 +111,14 @@ export function registerStartCommand(program: Command): void {
 
           process.on('SIGINT', shutdown);
           process.on('SIGTERM', shutdown);
-          console.log(`PlugCore logging proxy started on port ${server.address?.port ?? opts.port ?? 3000}`);
           return;
         }
 
-        console.log(`PlugCore logging proxy started on port ${server.address?.port ?? opts.port ?? 3000}`);
+        const proxyPort = server.address?.port ?? opts.port ?? 3000;
+        console.log('');
+        console.log('  PlugCore is running');
+        console.log(`  Proxy: http://localhost:${proxyPort}`);
+        console.log('');
 
         const shutdown = async () => {
           console.log('\nShutting down...');

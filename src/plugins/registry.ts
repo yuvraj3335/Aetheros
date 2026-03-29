@@ -8,8 +8,31 @@ interface PluginEntry {
   initialized: boolean;
 }
 
+export interface ConfigRevisionMetadata {
+  source?: string;
+  actor?: string;
+  changeSummary?: string;
+  rollbackTargetId?: string | null;
+}
+
+export interface PluginConfigRevision {
+  id: string;
+  sequence: number;
+  createdAt: string;
+  source: string;
+  actor: string | null;
+  changeSummary: string;
+  baseRevisionId: string | null;
+  rollbackTargetId: string | null;
+  config: PluginConfig;
+}
+
+const MAX_CONFIG_HISTORY_REVISIONS = 50;
+
 export class PluginRegistry {
   private plugins: Map<string, PluginEntry> = new Map();
+  private configHistory: Map<string, PluginConfigRevision[]> = new Map();
+  private configRevisionSequences: Map<string, number> = new Map();
   private sortedCache: Plugin[] | null = null;
   private sortedEnabledCache: Plugin[] | null = null;
 
@@ -19,14 +42,24 @@ export class PluginRegistry {
       throw new Error(`Plugin "${name}" is already registered`);
     }
     this.plugins.set(name, { plugin, enabled: true, config: {}, initialized: false });
+    this.configHistory.set(name, []);
+    this.configRevisionSequences.set(name, 0);
     this.invalidateCache();
   }
 
-  unregister(name: string): void {
-    if (!this.plugins.has(name)) {
+  async unregister(name: string): Promise<void> {
+    const entry = this.plugins.get(name);
+    if (!entry) {
       throw new Error(`Plugin "${name}" is not registered`);
     }
+
+    if (entry.initialized) {
+      await this.destroyEntry(entry);
+    }
+
     this.plugins.delete(name);
+    this.configHistory.delete(name);
+    this.configRevisionSequences.delete(name);
     this.invalidateCache();
   }
 
@@ -83,12 +116,31 @@ export class PluginRegistry {
     this.invalidateCache();
   }
 
-  async updateConfig(name: string, config: PluginConfig): Promise<void> {
+  primeConfig(name: string, config: PluginConfig, metadata?: ConfigRevisionMetadata): PluginConfigRevision {
     const entry = this.plugins.get(name);
     if (!entry) {
       throw new Error(`Plugin "${name}" is not registered`);
     }
-    const nextConfig = { ...config };
+
+    const nextConfig = cloneConfigValue(config);
+    const validation = validatePluginConfig(name, nextConfig);
+    if (!validation.valid) {
+      const details = validation.errors
+        .map((error) => `${error.path}: ${error.message}`)
+        .join('; ');
+      throw new Error(`Invalid configuration for plugin "${name}": ${details}`);
+    }
+
+    entry.config = nextConfig;
+    return this.recordConfigRevision(name, nextConfig, metadata);
+  }
+
+  async updateConfig(name: string, config: PluginConfig, metadata?: ConfigRevisionMetadata): Promise<PluginConfigRevision> {
+    const entry = this.plugins.get(name);
+    if (!entry) {
+      throw new Error(`Plugin "${name}" is not registered`);
+    }
+    const nextConfig = cloneConfigValue(config);
     const validation = validatePluginConfig(name, nextConfig);
     if (!validation.valid) {
       const details = validation.errors
@@ -100,11 +152,43 @@ export class PluginRegistry {
     if (!entry.enabled) {
       entry.config = nextConfig;
       entry.initialized = false;
-      return;
+      return this.recordConfigRevision(name, nextConfig, metadata);
     }
 
-    await this.initializeEntry(entry, nextConfig);
-    entry.config = nextConfig;
+    const previousConfig = cloneConfigValue(entry.config);
+    const wasInitialized = entry.initialized;
+
+    if (entry.initialized) {
+      await this.destroyEntry(entry);
+    }
+
+    try {
+      await this.initializeEntry(entry, nextConfig);
+      entry.config = nextConfig;
+      return this.recordConfigRevision(name, nextConfig, metadata);
+    } catch (error) {
+      if (wasInitialized) {
+        try {
+          await this.initializeEntry(entry, previousConfig);
+          entry.config = previousConfig;
+        } catch (restoreError) {
+          const updateFailure = error instanceof Error ? error : new Error(String(error));
+          const rollbackFailure = restoreError instanceof Error ? restoreError : new Error(String(restoreError));
+          throw new Error(
+            `Failed to update plugin "${name}": ${
+              updateFailure.message
+            }. Rollback also failed: ${
+              rollbackFailure.message
+            }`,
+            {
+              cause: restoreError,
+            },
+          );
+        }
+      }
+
+      throw error;
+    }
   }
 
   getConfig(name: string): PluginConfig {
@@ -112,7 +196,28 @@ export class PluginRegistry {
     if (!entry) {
       throw new Error(`Plugin "${name}" is not registered`);
     }
-    return { ...entry.config };
+    return cloneConfigValue(entry.config);
+  }
+
+  getConfigHistory(name: string): PluginConfigRevision[] {
+    this.assertRegistered(name);
+    return (this.configHistory.get(name) ?? []).map((revision) => ({
+      ...revision,
+      config: cloneConfigValue(revision.config),
+    }));
+  }
+
+  getConfigRevision(name: string, revisionId: string): PluginConfigRevision | null {
+    return this.getConfigHistory(name).find((revision) => revision.id === revisionId) ?? null;
+  }
+
+  getCurrentConfigRevision(name: string): PluginConfigRevision | null {
+    const history = this.getConfigHistory(name);
+    return history.length > 0 ? history[history.length - 1] : null;
+  }
+
+  getConfigHistoryLimit(): number {
+    return MAX_CONFIG_HISTORY_REVISIONS;
   }
 
   async initializeAll(): Promise<void> {
@@ -172,7 +277,7 @@ export class PluginRegistry {
 
   private async initializeEntry(entry: PluginEntry, config = entry.config): Promise<void> {
     if (entry.plugin.onInit) {
-      await entry.plugin.onInit({ ...config });
+      await entry.plugin.onInit(cloneConfigValue(config));
     }
 
     entry.initialized = true;
@@ -198,4 +303,92 @@ export class PluginRegistry {
     this.sortedCache = null;
     this.sortedEnabledCache = null;
   }
+
+  private assertRegistered(name: string): PluginEntry {
+    const entry = this.plugins.get(name);
+    if (!entry) {
+      throw new Error(`Plugin "${name}" is not registered`);
+    }
+    return entry;
+  }
+
+  private recordConfigRevision(
+    name: string,
+    config: PluginConfig,
+    metadata?: ConfigRevisionMetadata,
+  ): PluginConfigRevision {
+    this.assertRegistered(name);
+    const revisions = this.configHistory.get(name) ?? [];
+    const previousRevision = revisions.length > 0 ? revisions[revisions.length - 1] : null;
+    const nextSequence = (this.configRevisionSequences.get(name) ?? 0) + 1;
+    this.configRevisionSequences.set(name, nextSequence);
+
+    const source = metadata?.source ?? (previousRevision ? 'system' : 'bootstrap');
+    const revision: PluginConfigRevision = {
+      id: `${name}-cfg-${nextSequence}`,
+      sequence: nextSequence,
+      createdAt: new Date().toISOString(),
+      source,
+      actor: metadata?.actor?.trim() ? metadata.actor.trim() : null,
+      changeSummary: resolveRevisionSummary(source, metadata?.changeSummary, previousRevision, metadata?.rollbackTargetId),
+      baseRevisionId: previousRevision?.id ?? null,
+      rollbackTargetId: metadata?.rollbackTargetId ?? null,
+      config: cloneConfigValue(config),
+    };
+
+    revisions.push(revision);
+    if (revisions.length > MAX_CONFIG_HISTORY_REVISIONS) {
+      revisions.splice(0, revisions.length - MAX_CONFIG_HISTORY_REVISIONS);
+    }
+    this.configHistory.set(name, revisions);
+    return {
+      ...revision,
+      config: cloneConfigValue(revision.config),
+    };
+  }
+}
+
+function resolveRevisionSummary(
+  source: string,
+  providedSummary: string | undefined,
+  previousRevision: PluginConfigRevision | null,
+  rollbackTargetId: string | null | undefined,
+): string {
+  if (providedSummary && providedSummary.trim()) {
+    return providedSummary.trim();
+  }
+
+  if (!previousRevision) {
+    return 'Initial configuration';
+  }
+
+  if (source === 'rollback' && rollbackTargetId) {
+    return `Rolled back to revision ${rollbackTargetId}`;
+  }
+
+  if (source === 'operator-ui') {
+    return 'Updated configuration from the operator UI';
+  }
+
+  if (source === 'admin-api') {
+    return 'Updated configuration from the admin API';
+  }
+
+  return 'Updated configuration';
+}
+
+function cloneConfigValue<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((entry) => cloneConfigValue(entry)) as T;
+  }
+
+  if (value && typeof value === 'object') {
+    const result = {} as Record<string, unknown>;
+    for (const [key, entry] of Object.entries(value)) {
+      result[key] = cloneConfigValue(entry);
+    }
+    return result as T;
+  }
+
+  return value;
 }

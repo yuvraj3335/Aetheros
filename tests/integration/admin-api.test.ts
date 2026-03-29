@@ -12,7 +12,8 @@ function httpJsonRequest(
   path: string,
   method = 'GET',
   body?: Record<string, unknown>,
-): Promise<{ statusCode: number; body: unknown }> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): Promise<{ statusCode: number; body: Record<string, any> }> {
   return new Promise((resolve, reject) => {
     const url = new URL(path, baseUrl);
     const payload = body ? JSON.stringify(body) : undefined;
@@ -48,11 +49,74 @@ function httpJsonRequest(
   });
 }
 
+function httpRawRequest(
+  baseUrl: string,
+  path: string,
+): Promise<{ statusCode: number; headers: Record<string, string | string[] | undefined>; body: string }> {
+  return new Promise((resolve, reject) => {
+    const url = new URL(path, baseUrl);
+    const req = http.request({
+      hostname: url.hostname,
+      port: url.port,
+      path: url.pathname + url.search,
+      method: 'GET',
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => {
+        resolve({
+          statusCode: res.statusCode ?? 0,
+          headers: res.headers,
+          body: Buffer.concat(chunks).toString(),
+        });
+      });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function createLogIntake(status = 202) {
+  const requests: Array<{ path: string; body: string }> = [];
+  const server = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+    req.on('end', () => {
+      requests.push({
+        path: req.url ?? '/',
+        body: Buffer.concat(chunks).toString(),
+      });
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end('{}');
+    });
+  });
+
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve());
+  });
+
+  const address = server.address();
+  if (!address || typeof address === 'string') {
+    throw new Error('Failed to start test intake server');
+  }
+
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    requests,
+    async close() {
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    },
+  };
+}
+
 describe('admin API integration', () => {
   const logger = pino({ level: 'silent' });
   let backend: TestBackend;
   let server: PlugCoreServer;
   let admin: AdminServer;
+  let proxyBaseUrl: string;
   let adminBaseUrl: string;
 
   beforeAll(async () => {
@@ -70,6 +134,7 @@ describe('admin API integration', () => {
     });
     await server.getRegistry().updateConfig('logging', { preset: 'service' });
     await server.start();
+    proxyBaseUrl = `http://127.0.0.1:${server.address!.port}`;
 
     admin = new AdminServer({
       port: 0,
@@ -77,7 +142,7 @@ describe('admin API integration', () => {
       logger,
       registry: server.getRegistry(),
       config: {
-        server: { port: 0, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false },
+        server: { port: 0, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
         proxy: { target: backend.url, timeout: 30000, changeOrigin: true, xfwd: true },
         admin: { port: 0, enabled: true },
         plugins: {
@@ -87,6 +152,8 @@ describe('admin API integration', () => {
       },
       ruleEngineUpdater: (rules) => server.updateRules(rules),
       rulesGetter: () => server.getRules(),
+      ruleStatsGetter: () => server.getRuleEngine()?.getStats() ?? [],
+      ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],
       proxyConfigUpdater: (proxyConfig) => server.updateProxyOptions(proxyConfig),
     });
     await admin.start();
@@ -107,7 +174,159 @@ describe('admin API integration', () => {
       name: 'logging',
       enabled: true,
       config: { preset: 'service' },
+      runtime: {
+        channels: {
+          default: {
+            enrichment: {
+              profiles: [],
+              processorTemplates: [],
+              staticFields: {},
+            },
+          },
+        },
+        deliveryHealth: {
+          overallHealth: 'unconfigured',
+          pressure: 'idle',
+        },
+      },
     });
+  });
+
+  it('surfaces secret reference posture in admin runtime state', async () => {
+    delete process.env.MISSING_ADMIN_TOKEN;
+    delete process.env.MISSING_ADMIN_DEFAULT_TOKEN;
+
+    await server.getRegistry().updateConfig('logging', {
+      preset: 'service',
+      outputs: {
+        stdout: { enabled: false },
+        http: [
+          {
+            id: 'remote-main',
+            url: 'https://logs.example.com/intake',
+            auth: {
+              type: 'bearer',
+              tokenEnv: 'MISSING_ADMIN_TOKEN',
+            },
+          },
+        ],
+      },
+      remoteDefaults: {
+        http: {
+          auth: {
+            type: 'bearer',
+            tokenEnv: 'MISSING_ADMIN_DEFAULT_TOKEN',
+          },
+        },
+      },
+    });
+
+    const res = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
+    expect(res.statusCode).toBe(200);
+    expect(res.body.runtime).toMatchObject({
+      secretReferenceHealth: expect.objectContaining({
+        summary: expect.objectContaining({
+          status: 'degraded',
+          degradedEntries: 3,
+        }),
+        reusable: expect.objectContaining({
+          remoteDefaults: expect.objectContaining({
+            http: expect.objectContaining({
+              ready: false,
+            }),
+          }),
+        }),
+      }),
+      channels: expect.objectContaining({
+        default: expect.objectContaining({
+          remote: expect.objectContaining({
+            http: expect.objectContaining({
+              destinations: expect.arrayContaining([
+                expect.objectContaining({
+                  id: 'remote-main',
+                  health: 'degraded',
+                  secretPosture: expect.objectContaining({
+                    ready: false,
+                  }),
+                }),
+              ]),
+            }),
+          }),
+        }),
+      }),
+    });
+
+    await server.getRegistry().updateConfig('logging', { preset: 'service' });
+  });
+
+  it('runs healthy preflight checks through the admin API', async () => {
+    const intake = await createLogIntake(202);
+
+    const res = await httpJsonRequest(adminBaseUrl, '/plugins/logging/preflight', 'POST', {
+      config: {
+        preset: 'service',
+        outputs: {
+          stdout: { enabled: false },
+          http: [
+            {
+              id: 'preflight-http',
+              url: `${intake.url}/http`,
+            },
+          ],
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({
+      ok: true,
+      categories: {
+        validation: expect.objectContaining({ status: 'pass' }),
+        connectivity: expect.objectContaining({ status: 'pass' }),
+      },
+      summary: expect.objectContaining({
+        connectivityChecksRun: 1,
+      }),
+    });
+    expect(intake.requests).toHaveLength(1);
+
+    await intake.close();
+  });
+
+  it('reports failing preflight checks through the admin API', async () => {
+    delete process.env.MISSING_PREFLIGHT_ADMIN_TOKEN;
+
+    const closedIntake = await createLogIntake(202);
+    const closedUrl = `${closedIntake.url}/closed`;
+    await closedIntake.close();
+
+    const res = await httpJsonRequest(adminBaseUrl, '/plugins/logging/preflight', 'POST', {
+      config: {
+        preset: 'service',
+        outputs: {
+          stdout: { enabled: false },
+          http: [
+            {
+              id: 'preflight-broken-http',
+              url: closedUrl,
+            },
+          ],
+        },
+        remoteDefaults: {
+          http: {
+            auth: {
+              type: 'bearer',
+              tokenEnv: 'MISSING_PREFLIGHT_ADMIN_TOKEN',
+            },
+          },
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ok).toBe(false);
+    expect(res.body.categories.reusable.status).toBe('fail');
+    expect(res.body.categories.connectivity.status).toBe('skip');
   });
 
   it('updates logging config at runtime', async () => {
@@ -117,6 +336,428 @@ describe('admin API integration', () => {
 
     expect(res.statusCode).toBe(200);
     expect(server.getRegistry().getConfig('logging')).toEqual({ preset: 'dev' });
+  });
+
+  it('supports config history apply, redacted diff inspection, and rollback', async () => {
+    const applyRes = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config/history/apply', 'POST', {
+      config: {
+        preset: 'service',
+        level: 'debug',
+        outputs: {
+          stdout: { enabled: false },
+          http: [
+            {
+              id: 'history-http',
+              url: 'https://logs.example.com/history',
+              auth: {
+                type: 'header',
+                header: 'x-api-key',
+                value: 'super-secret-token',
+              },
+            },
+          ],
+        },
+      },
+      actor: 'operator-ui',
+      changeSummary: 'Enable debug history test',
+    });
+
+    expect(applyRes.statusCode).toBe(200);
+    expect(applyRes.body).toMatchObject({
+      ok: true,
+      revision: expect.objectContaining({
+        source: 'operator-ui',
+        actor: 'operator-ui',
+        changeSummary: 'Enable debug history test',
+      }),
+    });
+
+    const historyRes = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config/history');
+    expect(historyRes.statusCode).toBe(200);
+    expect(historyRes.body.totalRevisions).toBeGreaterThanOrEqual(2);
+    expect(historyRes.body.revisions[0]).toMatchObject({
+      source: 'operator-ui',
+      changeSummary: 'Enable debug history test',
+      isCurrent: true,
+    });
+    const currentRevisionId = historyRes.body.currentRevisionId as string;
+    const previousRevisionId = historyRes.body.revisions[1].id as string;
+
+    const previousRevisionRes = await httpJsonRequest(
+      adminBaseUrl,
+      `/plugins/logging/config/history/${encodeURIComponent(previousRevisionId)}`,
+    );
+    expect(previousRevisionRes.statusCode).toBe(200);
+
+    const revisionRes = await httpJsonRequest(
+      adminBaseUrl,
+      `/plugins/logging/config/history/${encodeURIComponent(currentRevisionId)}`,
+    );
+    expect(revisionRes.statusCode).toBe(200);
+    expect(JSON.stringify(revisionRes.body)).toContain('[REDACTED]');
+    expect(JSON.stringify(revisionRes.body)).not.toContain('super-secret-token');
+
+    const diffRes = await httpJsonRequest(
+      adminBaseUrl,
+      `/plugins/logging/config/history/diff?from=${encodeURIComponent(previousRevisionId)}&to=${encodeURIComponent(currentRevisionId)}`,
+    );
+    expect(diffRes.statusCode).toBe(200);
+    expect(diffRes.body.entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: 'level', kind: 'added', after: 'debug' }),
+    ]));
+    expect(JSON.stringify(diffRes.body)).toContain('[REDACTED]');
+    expect(JSON.stringify(diffRes.body)).not.toContain('super-secret-token');
+
+    const rollbackRes = await httpJsonRequest(
+      adminBaseUrl,
+      `/plugins/logging/config/history/${encodeURIComponent(previousRevisionId)}/rollback`,
+      'POST',
+      {
+        actor: 'operator-ui',
+        changeSummary: 'Rollback debug history test',
+      },
+    );
+    expect(rollbackRes.statusCode).toBe(200);
+    expect(rollbackRes.body).toMatchObject({
+      ok: true,
+      rolledBackToRevisionId: previousRevisionId,
+      revision: expect.objectContaining({
+        source: 'rollback',
+        rollbackTargetId: previousRevisionId,
+        changeSummary: 'Rollback debug history test',
+      }),
+    });
+
+    const pluginState = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
+    expect(pluginState.statusCode).toBe(200);
+    expect(pluginState.body.config).toEqual(previousRevisionRes.body.revision.config);
+    expect(pluginState.body.configHistory.totalRevisions).toBeGreaterThanOrEqual(3);
+  });
+
+  it('redacts logging transport secrets in admin config views', async () => {
+    await server.getRegistry().updateConfig('logging', {
+      remoteDefaults: {
+        otlp: {
+          auth: {
+            type: 'bearer',
+            token: 'remote-default-token',
+          },
+          tls: {
+            ca: 'remote-default-ca',
+            cert: 'remote-default-cert',
+            key: 'remote-default-key',
+            passphrase: 'remote-default-passphrase',
+          },
+        },
+        sinks: {
+          'buffered-http': {
+            config: {
+              auth: {
+                type: 'header',
+                header: 'x-api-key',
+                value: 'sink-default-token',
+              },
+              tls: {
+                ca: 'sink-default-ca',
+              },
+            },
+          },
+        },
+      },
+      templates: {
+        enrichmentProfiles: {
+          serviceShared: {
+            staticFields: {
+              team: 'platform',
+            },
+            processors: [
+              {
+                template: 'tenant-context',
+              },
+            ],
+          },
+        },
+        processors: {
+          'tenant-context': [
+            {
+              type: 'query-enricher',
+              config: {
+                mappings: [
+                  { from: 'tenant', to: 'tenant.id', transforms: ['lowercase'] },
+                ],
+              },
+            },
+          ],
+        },
+        outputs: {
+          http: {
+            datadogShared: {
+              datadog: {
+                apiKey: 'dd-template-secret',
+              },
+              tls: {
+                cert: 'template-cert',
+                key: 'template-key',
+              },
+            },
+          },
+          sinks: {
+            splunkBuffered: {
+              config: {
+                headers: {
+                  authorization: 'Splunk template-secret',
+                },
+                tls: {
+                  passphrase: 'template-passphrase',
+                },
+              },
+            },
+          },
+        },
+      },
+      outputs: {
+        stdout: { enabled: false },
+        http: [
+          {
+            id: 'generic-auth',
+            url: 'https://logs.example.com/intake',
+            auth: {
+              type: 'header',
+              header: 'x-api-key',
+              value: 'inline-api-key',
+            },
+            headers: {
+              authorization: 'Bearer raw-secret',
+            },
+            tls: {
+              ca: 'inline-ca',
+              cert: 'inline-cert',
+              key: 'inline-key',
+              passphrase: 'inline-passphrase',
+            },
+          },
+          {
+            id: 'datadog-secret',
+            profile: 'datadog',
+            datadog: {
+              apiKey: 'dd-inline-secret',
+            },
+          },
+        ],
+      },
+    });
+
+    const pluginRes = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
+    expect(pluginRes.statusCode).toBe(200);
+    expect(pluginRes.body.config).toMatchObject({
+      remoteDefaults: {
+        otlp: {
+          auth: {
+            token: '[REDACTED]',
+          },
+          tls: {
+            ca: '[REDACTED]',
+            cert: '[REDACTED]',
+            key: '[REDACTED]',
+            passphrase: '[REDACTED]',
+          },
+        },
+        sinks: {
+          'buffered-http': {
+            config: {
+              auth: {
+                value: '[REDACTED]',
+              },
+              tls: {
+                ca: '[REDACTED]',
+              },
+            },
+          },
+        },
+      },
+      templates: {
+        enrichmentProfiles: {
+          serviceShared: {
+            staticFields: {
+              team: 'platform',
+            },
+            processors: [
+              {
+                template: 'tenant-context',
+              },
+            ],
+          },
+        },
+        processors: {
+          'tenant-context': [
+            {
+              type: 'query-enricher',
+              config: {
+                mappings: [
+                  { from: 'tenant', to: 'tenant.id', transforms: ['lowercase'] },
+                ],
+              },
+            },
+          ],
+        },
+        outputs: {
+          http: {
+            datadogShared: {
+              datadog: {
+                apiKey: '[REDACTED]',
+              },
+              tls: {
+                cert: '[REDACTED]',
+                key: '[REDACTED]',
+              },
+            },
+          },
+          sinks: {
+            splunkBuffered: {
+              config: {
+                headers: {
+                  authorization: '[REDACTED]',
+                },
+                tls: {
+                  passphrase: '[REDACTED]',
+                },
+              },
+            },
+          },
+        },
+      },
+      outputs: {
+        http: [
+          {
+            id: 'generic-auth',
+            auth: {
+              value: '[REDACTED]',
+            },
+            headers: {
+              authorization: '[REDACTED]',
+            },
+            tls: {
+              ca: '[REDACTED]',
+              cert: '[REDACTED]',
+              key: '[REDACTED]',
+              passphrase: '[REDACTED]',
+            },
+          },
+          {
+            id: 'datadog-secret',
+            datadog: {
+              apiKey: '[REDACTED]',
+            },
+          },
+        ],
+      },
+    });
+
+    const configRes = await httpJsonRequest(adminBaseUrl, '/config');
+    expect(configRes.statusCode).toBe(200);
+    expect(configRes.body.plugins.logging.config).toMatchObject({
+      remoteDefaults: {
+        otlp: {
+          auth: {
+            token: '[REDACTED]',
+          },
+          tls: {
+            ca: '[REDACTED]',
+            cert: '[REDACTED]',
+            key: '[REDACTED]',
+            passphrase: '[REDACTED]',
+          },
+        },
+        sinks: {
+          'buffered-http': {
+            config: {
+              auth: {
+                value: '[REDACTED]',
+              },
+              tls: {
+                ca: '[REDACTED]',
+              },
+            },
+          },
+        },
+      },
+      templates: {
+        enrichmentProfiles: {
+          serviceShared: {
+            staticFields: {
+              team: 'platform',
+            },
+            processors: [
+              {
+                template: 'tenant-context',
+              },
+            ],
+          },
+        },
+        processors: {
+          'tenant-context': [
+            {
+              type: 'query-enricher',
+              config: {
+                mappings: [
+                  { from: 'tenant', to: 'tenant.id', transforms: ['lowercase'] },
+                ],
+              },
+            },
+          ],
+        },
+        outputs: {
+          http: {
+            datadogShared: {
+              datadog: {
+                apiKey: '[REDACTED]',
+              },
+              tls: {
+                cert: '[REDACTED]',
+                key: '[REDACTED]',
+              },
+            },
+          },
+          sinks: {
+            splunkBuffered: {
+              config: {
+                headers: {
+                  authorization: '[REDACTED]',
+                },
+                tls: {
+                  passphrase: '[REDACTED]',
+                },
+              },
+            },
+          },
+        },
+      },
+      outputs: {
+        http: [
+          {
+            id: 'generic-auth',
+            auth: {
+              value: '[REDACTED]',
+            },
+            headers: {
+              authorization: '[REDACTED]',
+            },
+            tls: {
+              ca: '[REDACTED]',
+              cert: '[REDACTED]',
+              key: '[REDACTED]',
+              passphrase: '[REDACTED]',
+            },
+          },
+          {
+            id: 'datadog-secret',
+            datadog: {
+              apiKey: '[REDACTED]',
+            },
+          },
+        ],
+      },
+    });
   });
 
   it('creates and lists logging rules', async () => {
@@ -140,8 +781,74 @@ describe('admin API integration', () => {
       expect.objectContaining({
         plugin: 'logging',
         match: { path: '/health' },
+        deliverySummary: expect.objectContaining({
+          hasOverrides: false,
+        }),
       }),
     ]);
+  });
+
+  it('creates rules with guided delivery intent and returns resolved delivery summaries', async () => {
+    const configRes = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config', 'PUT', {
+      preset: 'service',
+      outputs: {
+        stdout: { enabled: false },
+        http: [
+          {
+            id: 'default-http',
+            url: 'https://logs.example.com/default',
+          },
+        ],
+      },
+      templates: {
+        outputs: {
+          http: {
+            'route-template': {
+              url: 'https://logs.example.com/template',
+            },
+          },
+        },
+      },
+    });
+    expect(configRes.statusCode).toBe(200);
+
+    const createRes = await httpJsonRequest(adminBaseUrl, '/rules', 'POST', {
+      id: 'guided-route-rule',
+      plugin: 'logging',
+      match: { path: '/api/**' },
+      delivery: {
+        outputs: [
+          { transport: 'http', destinationId: 'default-http' },
+          { transport: 'http', template: 'route-template' },
+        ],
+      },
+    });
+
+    expect(createRes.statusCode).toBe(201);
+
+    const listRes = await httpJsonRequest(adminBaseUrl, '/rules');
+    expect(listRes.statusCode).toBe(200);
+    expect(listRes.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        id: 'guided-route-rule',
+        deliverySummary: expect.objectContaining({
+          hasOverrides: true,
+          outputs: expect.arrayContaining([
+            expect.objectContaining({
+              source: 'destination',
+              destinationId: 'default-http',
+            }),
+            expect.objectContaining({
+              source: 'template',
+              template: 'route-template',
+            }),
+          ]),
+        }),
+      }),
+    ]));
+
+    const deleteRes = await httpJsonRequest(adminBaseUrl, '/rules/guided-route-rule', 'DELETE');
+    expect(deleteRes.statusCode).toBe(200);
   });
 
   it('updates proxy timeout through the admin config route', async () => {
@@ -153,5 +860,1016 @@ describe('admin API integration', () => {
 
     expect(res.statusCode).toBe(200);
     expect(server.getConfig()).toBeUndefined();
+  });
+
+  it('serves the operator UI at /ui with correct content type', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.body).toContain('<!DOCTYPE html>');
+    expect(res.body).toContain('PlugCore');
+    expect(res.body).toContain('sidebar');
+    expect(res.body).toContain('Dashboard');
+    expect(res.body).toContain('Capabilities');
+    expect(res.body).toContain('Channels');
+    expect(res.body).toContain('Delivery');
+  });
+
+  it('returns the capability catalog at /capabilities through integration', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/capabilities');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.product).toMatchObject({ name: 'PlugCore' });
+    expect(res.body.categories).toBeInstanceOf(Array);
+    expect(res.body.categories.length).toBeGreaterThanOrEqual(8);
+
+    const ids = res.body.categories.map((c: { id: string }) => c.id);
+    expect(ids).toContain('partners');
+    expect(ids).toContain('durability');
+    expect(ids).toContain('operations');
+  });
+
+  it('serves consistent UI content on repeated requests', async () => {
+    const first = await httpRawRequest(adminBaseUrl, '/ui');
+    const second = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
+    expect(first.body).toBe(second.body);
+  });
+
+  it('UI contains guided setup wizard and configuration forms', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Setup');
+    expect(res.body).toContain('Setup Wizard');
+    expect(res.body).toContain('wz-steps');
+    expect(res.body).toContain('toYaml');
+    expect(res.body).toContain('buildWzConfig');
+    expect(res.body).toContain('renderAddDestForm');
+    expect(res.body).toContain('renderConfigEditForm');
+    expect(res.body).toContain('renderAddRuleForm');
+  });
+
+  it('UI exposes partner onboarding setup and add-destination controls through integration', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('wz-dest-type');
+    expect(res.body).toContain("renderDestinationWorkflowChooser('wz'");
+    expect(res.body).toContain('Datadog');
+    expect(res.body).toContain('Splunk HEC');
+    expect(res.body).toContain('Elastic');
+    expect(res.body).toContain('Grafana Loki');
+    expect(res.body).toContain('OTLP Collector');
+    expect(res.body).toContain('Buffered HTTP Sink');
+    expect(res.body).toContain('wz-http-template');
+    expect(res.body).toContain('wz-otlp-template');
+    expect(res.body).toContain('wz-delivery-template');
+    expect(res.body).toContain('wz-otlp-url');
+    expect(res.body).toContain('wz-otlp-resource-attrs');
+    expect(res.body).toContain("renderHttpPartnerOnboardingFields('wz')");
+    expect(res.body).toContain('datadog-source');
+    expect(res.body).toContain('splunk-sourcetype');
+    expect(res.body).toContain('elastic-ds-dataset');
+    expect(res.body).toContain('loki-label-fields');
+    expect(res.body).toContain('ad-type');
+    expect(res.body).toContain("renderDestinationWorkflowChooser('ad'");
+    expect(res.body).toContain('ad-http-template');
+    expect(res.body).toContain('ad-otlp-template');
+    expect(res.body).toContain('ad-sink-template');
+    expect(res.body).toContain('ad-otlp-url');
+    expect(res.body).toContain('ad-sink-url');
+    expect(res.body).toContain('ad-otlp-resource-attrs');
+    expect(res.body).toContain('ad-sink-type');
+    expect(res.body).toContain("renderHttpPartnerOnboardingFields('ad')");
+    expect(res.body).toContain('captureWizardInputs');
+  });
+
+  it('UI exposes reusable config management workflow through integration', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Reusable Config');
+    expect(res.body).toContain('pgReuse');
+    expect(res.body).toContain('reuse-open');
+    expect(res.body).toContain('remote-http');
+    expect(res.body).toContain('remote-sink');
+    expect(res.body).toContain('delivery-template');
+    expect(res.body).toContain('ru-preview');
+    expect(res.body).toContain('ru-sink-type');
+  });
+
+  it('UI exposes processing page with enrichment profile and processor template CRUD', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Enrichment Profiles');
+    expect(res.body).toContain('Processor Templates');
+    expect(res.body).toContain('ep-open');
+    expect(res.body).toContain('pt-open');
+    expect(res.body).toContain('Create Enrichment Profile');
+    expect(res.body).toContain('Create Processor Template');
+    expect(res.body).toContain('Quick-Add Processor');
+    expect(res.body).toContain('renderEpForm');
+    expect(res.body).toContain('renderPtForm');
+    expect(res.body).toContain('ep-assign-default');
+    expect(res.body).toContain('ep-assign-audit');
+  });
+
+  it('accepts config update through PUT /plugins/logging/config', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config', 'PUT', {
+      preset: 'dev',
+      level: 'debug',
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ ok: true });
+
+    const pluginState = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
+    expect(pluginState.statusCode).toBe(200);
+    expect(pluginState.body.config).toMatchObject({
+      preset: 'dev',
+      level: 'debug',
+    });
+  });
+
+  it('accepts OTLP config update through PUT /plugins/logging/config', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config', 'PUT', {
+      preset: 'service',
+      outputs: {
+        stdout: { enabled: false },
+        otlp: [
+          {
+            id: 'wizard-otlp',
+            url: 'http://127.0.0.1:4318/v1/logs',
+            protocol: 'http/json',
+            compression: 'gzip',
+            resourceAttributes: {
+              'service.name': 'plugcore',
+              'deployment.environment': 'test',
+              replicas: 2,
+              secure: true,
+            },
+            scopeName: 'plugcore.logging',
+            scopeVersion: '1.2.3',
+            routing: {
+              channels: ['audit'],
+              events: ['http.error'],
+              levels: ['error'],
+              outcomes: ['failure'],
+            },
+          },
+        ],
+      },
+      redaction: {
+        masking: {
+          enabled: true,
+          builtinPatterns: ['email'],
+          maskFields: ['body.password'],
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ ok: true });
+
+    const pluginState = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
+    expect(pluginState.statusCode).toBe(200);
+    expect(pluginState.body.config.outputs.otlp).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'wizard-otlp',
+          url: 'http://127.0.0.1:4318/v1/logs',
+          protocol: 'http/json',
+          compression: 'gzip',
+          scopeName: 'plugcore.logging',
+          scopeVersion: '1.2.3',
+          resourceAttributes: expect.objectContaining({
+            'service.name': 'plugcore',
+            replicas: 2,
+            secure: true,
+          }),
+          routing: expect.objectContaining({
+            channels: ['audit'],
+            events: ['http.error'],
+            levels: ['error'],
+            outcomes: ['failure'],
+          }),
+        }),
+      ]),
+    );
+    expect(pluginState.body.config.redaction.masking).toEqual(
+      expect.objectContaining({
+        enabled: true,
+        builtinPatterns: ['email'],
+        maskFields: ['body.password'],
+      }),
+    );
+  });
+
+  it('accepts partner onboarding config shapes through PUT /plugins/logging/config', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config', 'PUT', {
+      preset: 'service',
+      outputs: {
+        stdout: { enabled: false },
+        http: [
+          {
+            id: 'datadog-prod',
+            profile: 'datadog',
+            url: 'https://http-intake.logs.datadoghq.com/api/v2/logs',
+            auth: {
+              type: 'header',
+              header: 'dd-api-key',
+              valueEnv: 'DD_API_KEY',
+            },
+            datadog: {
+              source: 'plugcore',
+              service: 'orders-api',
+              tags: ['env:prod', 'team:payments'],
+            },
+          },
+          {
+            id: 'splunk-hec',
+            profile: 'splunk-hec',
+            url: 'https://splunk.example.com/services/collector/event',
+            auth: {
+              type: 'header',
+              header: 'authorization',
+              scheme: 'Splunk',
+              valueEnv: 'SPLUNK_HEC_TOKEN',
+            },
+            profileConfig: {
+              source: 'plugcore',
+              sourcetype: '_json',
+              index: 'main',
+            },
+          },
+          {
+            id: 'elastic-bulk',
+            profile: 'elastic',
+            url: 'https://elasticsearch.example.com/_bulk',
+            auth: {
+              type: 'basic',
+              usernameEnv: 'ELASTIC_USERNAME',
+              passwordEnv: 'ELASTIC_PASSWORD',
+            },
+            profileConfig: {
+              pipeline: 'logs-default-pipeline',
+              dataStream: {
+                type: 'logs',
+                dataset: 'plugcore.http',
+                namespace: 'prod',
+              },
+            },
+          },
+          {
+            id: 'loki-main',
+            profile: 'loki',
+            url: 'https://loki.example.com/loki/api/v1/push',
+            profileConfig: {
+              tenantId: 'team-a',
+              lineFormat: 'json',
+              labels: {
+                env: 'prod',
+                team: 'payments',
+              },
+              labelFields: {
+                'request.route': 'route',
+              },
+            },
+          },
+        ],
+        otlp: [
+          {
+            id: 'collector',
+            url: 'https://otel-collector.example.com/v1/logs',
+            protocol: 'http/json',
+            auth: {
+              type: 'bearer',
+              tokenEnv: 'OTLP_TOKEN',
+            },
+            resourceAttributes: {
+              'service.name': 'orders-api',
+              'deployment.environment': 'prod',
+            },
+            scopeName: 'plugcore.logging',
+          },
+        ],
+        sinks: [
+          {
+            id: 'buffered-http-primary',
+            type: 'buffered-http',
+            profile: 'generic',
+            config: {
+              url: 'https://logs.example.com/intake',
+              format: 'json-array',
+              auth: {
+                type: 'bearer',
+                tokenEnv: 'BUFFERED_HTTP_TOKEN',
+              },
+            },
+          },
+        ],
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ ok: true });
+
+    const pluginState = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
+    expect(pluginState.statusCode).toBe(200);
+    expect(pluginState.body.config.outputs.http).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'datadog-prod',
+          profile: 'datadog',
+          datadog: expect.objectContaining({
+            source: 'plugcore',
+            service: 'orders-api',
+          }),
+        }),
+        expect.objectContaining({
+          id: 'splunk-hec',
+          profile: 'splunk-hec',
+          profileConfig: expect.objectContaining({
+            sourcetype: '_json',
+          }),
+        }),
+        expect.objectContaining({
+          id: 'elastic-bulk',
+          profile: 'elastic',
+          profileConfig: expect.objectContaining({
+            dataStream: expect.objectContaining({
+              dataset: 'plugcore.http',
+            }),
+          }),
+        }),
+        expect.objectContaining({
+          id: 'loki-main',
+          profile: 'loki',
+          profileConfig: expect.objectContaining({
+            tenantId: 'team-a',
+          }),
+        }),
+      ]),
+    );
+    expect(pluginState.body.config.outputs.otlp).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'collector',
+          protocol: 'http/json',
+          scopeName: 'plugcore.logging',
+        }),
+      ]),
+    );
+    expect(pluginState.body.config.outputs.sinks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'buffered-http-primary',
+          type: 'buffered-http',
+          profile: 'generic',
+        }),
+      ]),
+    );
+  });
+
+  it('accepts reusable defaults and template config update through PUT /plugins/logging/config', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config', 'PUT', {
+      preset: 'service',
+      remoteDefaults: {
+        http: {
+          timeoutMs: 4500,
+          auth: {
+            type: 'bearer',
+            token: 'inline-remote-token',
+          },
+        },
+        otlp: {
+          timeoutMs: 5000,
+          tls: {
+            verify: false,
+          },
+        },
+      },
+      templates: {
+        delivery: {
+          buffered: {
+            queue: {
+              maxItems: 9000,
+              overflow: 'drop-oldest',
+            },
+            batch: {
+              maxItems: 250,
+              flushIntervalMs: 1500,
+            },
+          },
+        },
+        outputs: {
+          http: {
+            collectorShared: {
+              profile: 'generic',
+              headers: {
+                'x-org-id': 'platform',
+              },
+            },
+          },
+          otlp: {
+            auditCollector: {
+              compression: 'gzip',
+              resourceAttributes: {
+                'service.name': 'plugcore',
+              },
+            },
+          },
+        },
+      },
+      outputs: {
+        http: [
+          {
+            id: 'template-http',
+            template: 'collectorShared',
+            url: 'https://logs.example.com/v1/input',
+          },
+        ],
+        otlp: [
+          {
+            id: 'template-otlp',
+            template: 'auditCollector',
+            url: 'https://otel.example.com/v1/logs',
+          },
+        ],
+      },
+      delivery: {
+        template: 'buffered',
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ ok: true });
+
+    const pluginState = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
+    expect(pluginState.statusCode).toBe(200);
+    expect(pluginState.body.config.remoteDefaults.http).toMatchObject({
+      timeoutMs: 4500,
+      auth: {
+        type: 'bearer',
+        token: '[REDACTED]',
+      },
+    });
+    expect(pluginState.body.config.templates.delivery.buffered).toMatchObject({
+      queue: {
+        maxItems: 9000,
+        overflow: 'drop-oldest',
+      },
+      batch: {
+        maxItems: 250,
+        flushIntervalMs: 1500,
+      },
+    });
+    expect(pluginState.body.config.templates.outputs.http.collectorShared).toMatchObject({
+      profile: 'generic',
+      headers: {
+        'x-org-id': 'platform',
+      },
+    });
+    expect(pluginState.body.config.outputs.http).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'template-http',
+          template: 'collectorShared',
+          url: 'https://logs.example.com/v1/input',
+        }),
+      ]),
+    );
+    expect(pluginState.body.config.delivery).toMatchObject({
+      template: 'buffered',
+    });
+  });
+
+  it('creates a rule through POST /rules and verifies in listing', async () => {
+    const createRes = await httpJsonRequest(adminBaseUrl, '/rules', 'POST', {
+      id: 'test-setup-rule',
+      plugin: 'logging',
+      match: { path: '/api/*' },
+      config: { level: 'debug' },
+    });
+
+    expect(createRes.statusCode).toBe(201);
+    expect(createRes.body).toMatchObject({
+      id: 'test-setup-rule',
+      plugin: 'logging',
+    });
+
+    const listRes = await httpJsonRequest(adminBaseUrl, '/rules');
+    expect(listRes.statusCode).toBe(200);
+    expect(listRes.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'test-setup-rule' }),
+      ]),
+    );
+  });
+
+  it('returns resolved output preview data from POST /rules/test', async () => {
+    const configRes = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config', 'PUT', {
+      preset: 'service',
+      inspector: {
+        enabled: true,
+        bufferSize: 50,
+      },
+      outputs: {
+        stdout: { enabled: false },
+        http: [
+          {
+            id: 'default-http',
+            url: 'https://logs.example.com/default',
+          },
+        ],
+      },
+      templates: {
+        outputs: {
+          http: {
+            'route-template': {
+              url: 'https://logs.example.com/template',
+            },
+          },
+        },
+      },
+    });
+    expect(configRes.statusCode).toBe(200);
+
+    const proxyRes = await httpRawRequest(proxyBaseUrl, '/echo/orders');
+    expect(proxyRes.statusCode).toBe(200);
+
+    const previewRes = await httpJsonRequest(adminBaseUrl, '/rules/test', 'POST', {
+      match: { path: '/echo/**' },
+      delivery: {
+        outputs: [
+          { transport: 'http', destinationId: 'default-http' },
+          { transport: 'http', template: 'route-template' },
+        ],
+      },
+    });
+
+    expect(previewRes.statusCode).toBe(200);
+    expect(previewRes.body.totalTested).toBeGreaterThan(0);
+    expect(previewRes.body.matchedEvents.length).toBeGreaterThan(0);
+    expect(previewRes.body.outputMatches).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        destinationId: 'default-http',
+      }),
+      expect.objectContaining({
+        template: 'route-template',
+      }),
+    ]));
+    expect(previewRes.body.matchedEvents[0].matchedOutputs.length).toBeGreaterThan(0);
+  });
+
+  it('rejects rule creation without a plugin field', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/rules', 'POST', {
+      id: 'bad-rule',
+      match: { path: '/test' },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBeDefined();
+  });
+
+  it('UI includes YAML export and preview functionality', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Download YAML');
+    expect(res.body).toContain('plugcore-config.yaml');
+    expect(res.body).toContain('preview-panel');
+    expect(res.body).toContain('Preview Configuration');
+  });
+
+  it('UI includes delivery preflight controls and admin hook-up', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Delivery Readiness');
+    expect(res.body).toContain('Live Config Preflight');
+    expect(res.body).toContain('cfg-preflight');
+    expect(res.body).toContain('btn-preview-preflight');
+    expect(res.body).toContain('wz-preflight');
+    expect(res.body).toContain('/plugins/logging/preflight');
+  });
+
+  it('UI includes the spillover operations workflow and guarded purge handling', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Spillover Ops');
+    expect(res.body).toContain('Spillover Ops Center');
+    expect(res.body).toContain('Open Spillover Ops');
+    expect(res.body).toContain('confirmPurge');
+    expect(res.body).toContain('Purge disk spillover');
+  });
+
+  it('UI includes form validation and secret-safe guidance', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('vRequired');
+    expect(res.body).toContain('vUrl');
+    expect(res.body).toContain('secret-hint');
+    expect(res.body).toContain('environment variable');
+  });
+
+  /* ── Metrics endpoints ── */
+
+  it('returns Prometheus text format at GET /metrics', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/metrics');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('text/plain');
+    expect(res.body).toContain('plugcore_uptime_seconds');
+  });
+
+  it('returns structured JSON metrics at GET /metrics/json', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/metrics/json');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toHaveProperty('timestamp');
+    expect(res.body).toHaveProperty('uptime');
+    expect(res.body).toHaveProperty('overallHealth');
+    expect(res.body).toHaveProperty('metrics');
+    expect(Array.isArray(res.body.metrics)).toBe(true);
+    expect(res.body).toHaveProperty('recentTransitions');
+  });
+
+  it('returns health transitions at GET /metrics/transitions', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/metrics/transitions');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toHaveProperty('transitions');
+    expect(Array.isArray(res.body.transitions)).toBe(true);
+  });
+
+  it('returns alert recommendations at GET /metrics/alerts', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/metrics/alerts');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toHaveProperty('recommendations');
+    expect(res.body.recommendations.length).toBeGreaterThan(0);
+    for (const rec of res.body.recommendations) {
+      expect(rec).toHaveProperty('name');
+      expect(rec).toHaveProperty('severity');
+      expect(rec).toHaveProperty('metric');
+      expect(rec).toHaveProperty('promqlExample');
+    }
+    expect(res.body).toHaveProperty('policy.channels.default.queueDepthPct.warning');
+    expect(res.body).toHaveProperty('summary.status');
+    expect(Array.isArray(res.body.alerts)).toBe(true);
+  });
+
+  it('Prometheus metrics include uptime and delivery channel data', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/metrics');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('# HELP plugcore_uptime_seconds');
+    expect(res.body).toContain('# TYPE plugcore_uptime_seconds gauge');
+    expect(res.body).toContain('plugcore_delivery_channel_enabled{channel="default"}');
+  });
+
+  it('JSON metrics are consistent with runtime delivery health', async () => {
+    const metricsRes = await httpJsonRequest(adminBaseUrl, '/metrics/json');
+    const pluginRes = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
+
+    expect(metricsRes.statusCode).toBe(200);
+    expect(pluginRes.statusCode).toBe(200);
+
+    const runtimeHealth = pluginRes.body.runtime?.deliveryHealth?.overallHealth ?? 'unconfigured';
+    expect(metricsRes.body.overallHealth).toBe(runtimeHealth);
+  });
+
+  it('UI includes the metrics page with scrape endpoints and alerts', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('metrics');
+    expect(res.body).toContain('Metrics');
+    expect(res.body).toContain('pgMetrics');
+    expect(res.body).toContain('/metrics/json');
+    expect(res.body).toContain('Prometheus');
+    expect(res.body).toContain('Alert Rule Recommendations');
+    expect(res.body).toContain('Threshold Posture');
+    expect(res.body).toContain('Threshold Policies');
+    expect(res.body).toContain('metrics-threshold-preview');
+  });
+
+  /* ── Event Inspector ── */
+
+  it('GET /events/recent returns event buffer data', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/events/recent');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toHaveProperty('ok', true);
+    expect(res.body).toHaveProperty('events');
+    expect(Array.isArray(res.body.events)).toBe(true);
+    expect(res.body).toHaveProperty('stats');
+    expect(res.body.stats).toHaveProperty('enabled');
+    expect(res.body.stats).toHaveProperty('bufferSize');
+    expect(res.body.stats).toHaveProperty('currentCount');
+    expect(res.body.stats).toHaveProperty('totalCaptured');
+  });
+
+  it('GET /events/recent returns inspector buffer state', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/events/recent');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.stats.enabled).toBe(true);
+    expect(res.body.stats.bufferSize).toBeGreaterThanOrEqual(10);
+    expect(Array.isArray(res.body.events)).toBe(true);
+    expect(res.body.events.length).toBeLessThanOrEqual(res.body.stats.currentCount);
+  });
+
+  it('GET /events/recent supports filter query params', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/events/recent?channel=http&eventType=http.response&limit=5');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ok).toBe(true);
+    for (const evt of res.body.events) {
+      expect(evt.channel).toBe('http');
+      expect(evt.eventType).toBe('http.response');
+    }
+  });
+
+  it('searches recent events and returns aggregation summaries for matched traffic', async () => {
+    await httpJsonRequest(proxyBaseUrl, '/echo/orders?status=502&delay=60');
+    await httpJsonRequest(proxyBaseUrl, '/echo/orders?status=502');
+    await httpJsonRequest(proxyBaseUrl, '/health');
+
+    const recentRes = await httpJsonRequest(adminBaseUrl, '/events/recent?search=%2Fecho%2Forders&limit=20');
+    expect(recentRes.statusCode).toBe(200);
+    expect(recentRes.body.ok).toBe(true);
+    expect(recentRes.body.events.length).toBeGreaterThan(0);
+    for (const evt of recentRes.body.events) {
+      expect(evt.path).toContain('/echo/orders');
+    }
+
+    const aggregateRes = await httpJsonRequest(adminBaseUrl, '/events/aggregate?search=%2Fecho%2Forders&topPaths=3');
+    expect(aggregateRes.statusCode).toBe(200);
+    expect(aggregateRes.body.ok).toBe(true);
+    expect(aggregateRes.body.summary.totalMatches).toBeGreaterThan(0);
+    expect(aggregateRes.body.summary.topPaths[0].path).toBe('/echo/orders');
+    expect(aggregateRes.body.summary.statusClasses.some((bucket: { key: string }) => bucket.key === '5xx')).toBe(true);
+    expect(aggregateRes.body.summary.duration.maxMs).toBeGreaterThan(0);
+  });
+
+  it('DELETE /events clears the event buffer', async () => {
+    const delRes = await httpJsonRequest(adminBaseUrl, '/events', 'DELETE');
+
+    expect(delRes.statusCode).toBe(200);
+    expect(delRes.body).toHaveProperty('ok', true);
+    expect(delRes.body.stats.currentCount).toBe(0);
+
+    const getRes = await httpJsonRequest(adminBaseUrl, '/events/recent');
+    expect(getRes.body.events).toHaveLength(0);
+  });
+
+  it('POST /events/simulate previews processor, routing, and destination payload output', async () => {
+    await server.getRegistry().updateConfig('logging', { preset: 'service' });
+
+    const res = await httpJsonRequest(adminBaseUrl, '/events/simulate', 'POST', {
+      configOverride: {
+        templates: {
+          processors: {
+            'tenant-template': [
+              {
+                type: 'header-enricher',
+                config: {
+                  mappings: [
+                    { from: 'x-tenant-id', to: 'tenant.id', transforms: ['lowercase'] },
+                  ],
+                },
+              },
+            ],
+          },
+          enrichmentProfiles: {
+            shared: {
+              staticFields: {
+                team: 'platform',
+              },
+              processors: [
+                {
+                  template: 'tenant-template',
+                },
+              ],
+            },
+          },
+        },
+        enrichment: {
+          profiles: ['shared'],
+        },
+        outputs: {
+          stdout: { enabled: false },
+          http: [
+            {
+              id: 'datadog-preview',
+              profile: 'datadog',
+              url: 'https://logs.example.com/api/v2/logs',
+              datadog: {
+                apiKey: 'test-api-key',
+              },
+              routing: {
+                outcomes: ['success'],
+              },
+            },
+            {
+              id: 'error-only',
+              url: 'https://logs.example.com/errors',
+              routing: {
+                outcomes: ['failure'],
+              },
+            },
+          ],
+        },
+      },
+      source: {
+        type: 'sample',
+        sample: {
+          eventType: 'http.response',
+          channel: 'http',
+          request: {
+            method: 'POST',
+            path: '/orders',
+            headers: {
+              'content-type': 'application/json',
+              'x-tenant-id': 'ACME',
+            },
+          },
+          response: {
+            statusCode: 200,
+          },
+          state: {
+            '_log.region': 'us-east-1',
+          },
+        },
+      },
+      target: {
+        kind: 'output',
+        transport: 'http',
+        id: 'datadog-preview',
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.canonicalEvent.staticFields.team).toBe('platform');
+    expect(res.body.canonicalEvent.enrichments['tenant.id']).toBe('acme');
+    expect(res.body.canonicalEvent.enrichments.region).toBe('us-east-1');
+    expect(res.body.routing.find((item: { id: string }) => item.id === 'datadog-preview').matched).toBe(true);
+    expect(res.body.routing.find((item: { id: string }) => item.id === 'error-only').matched).toBe(false);
+    expect(res.body.targetPreview.request.body).toContain('"message"');
+    expect(res.body.targetPreview.request.headers['content-type']).toBe('application/json');
+  });
+
+  it('POST /events/privacy-preview returns safe before/after output for reusable privacy profiles', async () => {
+    await server.getRegistry().updateConfig('logging', { preset: 'service' });
+
+    const res = await httpJsonRequest(adminBaseUrl, '/events/privacy-preview', 'POST', {
+      configOverride: {
+        capture: {
+          request: { enabled: true, headers: true, body: true },
+        },
+        templates: {
+          redactionProfiles: {
+            serviceSafe: {
+              baseProfile: 'strict',
+              headers: ['authorization'],
+              bodyFields: ['password'],
+            },
+          },
+          maskingProfiles: {
+            piiDefault: {
+              enabled: true,
+              builtinPatterns: ['email'],
+              maskFields: ['customerEmail'],
+            },
+          },
+        },
+        redaction: {
+          template: 'serviceSafe',
+          masking: {
+            template: 'piiDefault',
+          },
+        },
+      },
+      source: {
+        type: 'sample',
+        sample: {
+          eventType: 'http.request',
+          channel: 'http',
+          request: {
+            method: 'POST',
+            path: '/checkout',
+            headers: {
+              authorization: 'Bearer secret-token',
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({
+              email: 'customer@example.com',
+              password: 'super-secret',
+            }),
+          },
+          state: {
+            '_log.customerEmail': 'customer@example.com',
+          },
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.before.requestHeaders.authorization).toContain('hidden');
+    expect(res.body.after.requestHeaders.authorization).toBe('[REDACTED]');
+    expect(res.body.after.requestBody).toContain('"password":"[REDACTED]"');
+    expect(res.body.after.requestBody).not.toContain('customer@example.com');
+    expect(res.body.after.enrichments.customerEmail).toBe('[MASKED]');
+    expect(res.body.changes).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        path: 'requestHeaders.authorization',
+      }),
+    ]));
+  });
+
+  it('UI includes the Event Inspector and Payload Simulator pages', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Event Inspector');
+    expect(res.body).toContain('Payload Simulator');
+    expect(res.body).toContain("registerReactivePage('events'");
+    expect(res.body).toContain('pgSimulator');
+    expect(res.body).toContain('/events/recent');
+    expect(res.body).toContain('/events/simulate');
+    expect(res.body).toContain('/sse');
+    expect(res.body).toContain('buildEventInspectorSummary');
+    expect(res.body).toContain('evt-toolbar');
+  });
+
+  it('UI includes privacy profile and preview workflows on the Processing page', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Redaction Profiles');
+    expect(res.body).toContain('Masking Profiles');
+    expect(res.body).toContain('Privacy Preview');
+    expect(res.body).toContain('/events/privacy-preview');
+    expect(res.body).toContain('privacy-preview-run');
+  });
+
+  it('UI includes guided rule delivery authoring and preview affordances', async () => {
+    const res = await httpRawRequest(adminBaseUrl, '/ui');
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('Guided Delivery Intent');
+    expect(res.body).toContain('rule-target-add');
+    expect(res.body).toContain('Preview Matches & Outputs');
+    expect(res.body).toContain('renderRuleTargetEditor');
+    expect(res.body).toContain('Resolved Delivery');
+  });
+
+  it('capabilities catalog includes event-inspector and payload-simulator capabilities', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/capabilities');
+
+    expect(res.statusCode).toBe(200);
+    const allCaps = res.body.categories.flatMap((c: { capabilities: { id: string; name: string; details?: string[] }[] }) => c.capabilities);
+    const inspectorCap = allCaps.find((c: { id: string }) => c.id === 'event-inspector');
+    const simulatorCap = allCaps.find((c: { id: string }) => c.id === 'payload-simulator');
+    const ruleCap = allCaps.find((c: { id: string }) => c.id === 'rule-overrides');
+    expect(inspectorCap).toBeDefined();
+    expect(inspectorCap.name).toBe('Live Event Inspector');
+    expect(simulatorCap).toBeDefined();
+    expect(simulatorCap.name).toBe('Payload Simulator');
+    expect(ruleCap).toBeDefined();
+    expect(ruleCap.details).toContain('Guide matching traffic to specific HTTP, OTLP, or sink destinations plus reusable output templates');
+  });
+
+  it('capabilities catalog includes privacy-preview capability', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/capabilities');
+
+    expect(res.statusCode).toBe(200);
+    const allCaps = res.body.categories.flatMap((c: { capabilities: { id: string; name: string }[] }) => c.capabilities);
+    const privacyPreviewCap = allCaps.find((c: { id: string }) => c.id === 'privacy-preview');
+    expect(privacyPreviewCap).toBeDefined();
+    expect(privacyPreviewCap.name).toBe('Privacy Preview');
+  });
+
+  it('capabilities catalog includes spillover operations capability', async () => {
+    const res = await httpJsonRequest(adminBaseUrl, '/capabilities');
+
+    expect(res.statusCode).toBe(200);
+    const allCaps = res.body.categories.flatMap((c: { capabilities: { id: string; name: string; details?: string[] }[] }) => c.capabilities);
+    const spilloverOps = allCaps.find((c: { id: string }) => c.id === 'spillover-ops-center');
+    expect(spilloverOps).toBeDefined();
+    expect(spilloverOps.name).toBe('Spillover Ops Center');
+    expect(spilloverOps.details).toContain('Dedicated operator workflow with targeted replay and guarded purge');
   });
 });

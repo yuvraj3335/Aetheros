@@ -38,6 +38,38 @@ function httpRequest(
   });
 }
 
+function streamingHttpRequest(
+  url: string,
+  method: string,
+  chunks: string[],
+  headers?: Record<string, string>,
+): Promise<{ statusCode: number; headers: http.IncomingHttpHeaders; body: string }> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const req = http.request({
+      hostname: parsed.hostname,
+      port: parsed.port,
+      path: parsed.pathname + parsed.search,
+      method,
+      headers,
+    }, (res) => {
+      const responseChunks: Buffer[] = [];
+      res.on('data', (chunk) => responseChunks.push(chunk));
+      res.on('end', () => resolve({
+        statusCode: res.statusCode!,
+        headers: res.headers,
+        body: Buffer.concat(responseChunks).toString(),
+      }));
+    });
+
+    req.on('error', reject);
+    for (const chunk of chunks) {
+      req.write(chunk);
+    }
+    req.end();
+  });
+}
+
 describe('PlugCoreServer integration', () => {
   let backend: TestBackend;
   let server: PlugCoreServer;
@@ -79,6 +111,34 @@ describe('PlugCoreServer integration', () => {
     const body = JSON.parse(res.body);
     expect(body.method).toBe('POST');
     expect(body.body).toBe('{"key":"value"}');
+  });
+
+  it('returns 413 when buffered request bodies exceed the configured limit without a Content-Length header', async () => {
+    const limitedServer = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger: pino({ level: 'silent' }),
+      bufferRequestBody: true,
+      maxRequestBodyBytes: 16,
+    });
+    await limitedServer.start();
+    const limitedUrl = `http://127.0.0.1:${limitedServer.address!.port}`;
+
+    const res = await streamingHttpRequest(
+      `${limitedUrl}/echo`,
+      'POST',
+      ['{"too":"', 'large-payload"}'],
+      { 'content-type': 'application/json' },
+    );
+
+    await limitedServer.stop();
+
+    expect(res.statusCode).toBe(413);
+    expect(JSON.parse(res.body)).toEqual({
+      error: 'Payload Too Large',
+      message: 'Buffered request body exceeded the configured limit of 16 bytes',
+    });
   });
 
   it('should forward request headers to the backend', async () => {
@@ -153,5 +213,27 @@ describe('PlugCoreServer integration', () => {
     await expect(blockedServer.start()).rejects.toMatchObject({ code: 'EADDRINUSE' });
 
     await new Promise<void>((resolve) => blocker.close(() => resolve()));
+  });
+
+  it('accepts logging rules even when the logging plugin is not registered', () => {
+    expect(() => new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger: pino({ level: 'silent' }),
+      rules: [
+        {
+          plugin: 'logging',
+          match: { path: '/health' },
+          config: {
+            enrichment: {
+              staticFields: {
+                'deployment.tier': 'test',
+              },
+            },
+          },
+        },
+      ],
+    })).not.toThrow();
   });
 });

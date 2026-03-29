@@ -185,4 +185,35 @@ describe('Error handling hardening', () => {
 
     await server.stop();
   });
+
+  it('should reject malformed rules during programmatic construction and updates', async () => {
+    expect(() => new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry: new PluginRegistry(),
+      rules: [
+        {
+          plugin: 'logging',
+          match: { path: '/broken[' },
+        },
+      ],
+    })).toThrow('Invalid rules');
+
+    const server = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry: new PluginRegistry(),
+    });
+
+    expect(() => server.updateRules([
+      {
+        plugin: 'logging',
+        match: { clientIp: 'not-a-cidr' },
+      },
+    ])).toThrow('Invalid rules');
+  });
 });

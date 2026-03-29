@@ -1,11 +1,27 @@
 export type OutputFormat = 'json' | 'pretty';
-export type HttpOutputFormat = 'json-array' | 'ndjson';
-export type BuiltinHttpOutputProfile = 'generic' | 'datadog';
+export type HttpOutputFormat = 'json' | 'json-array' | 'ndjson';
+export type BuiltinHttpOutputProfile = 'generic' | 'datadog' | 'splunk-hec' | 'elastic' | 'loki';
 export type HttpOutputProfile = BuiltinHttpOutputProfile | (string & {});
 export type OtlpProtocol = 'http/json';
 export type CompressionFormat = 'none' | 'gzip';
 export type OverflowPolicy = 'drop-oldest' | 'drop-newest' | 'block';
 export type TelemetryValue = string | number | boolean;
+export type OutputRoutingChannel = 'http' | 'audit';
+export type OutputRoutingEvent = 'http.request' | 'http.response' | 'http.error';
+export type OutputRoutingLevel = 'debug' | 'info' | 'warn' | 'error';
+export type OutputRoutingOutcome = 'received' | 'success' | 'failure';
+
+export interface TemplateResolutionSource {
+  template?: string;
+  defaultsApplied?: boolean;
+}
+
+export interface OutputRoutingConfig {
+  channels?: OutputRoutingChannel[];
+  events?: OutputRoutingEvent[];
+  levels?: OutputRoutingLevel[];
+  outcomes?: OutputRoutingOutcome[];
+}
 
 export interface FileOutputConfig {
   enabled?: boolean;
@@ -43,37 +59,101 @@ export interface DatadogOutputConfig {
   tags?: string[];
 }
 
+export interface BearerTransportAuthConfig {
+  type: 'bearer';
+  header?: string;
+  scheme?: string;
+  token?: string;
+  tokenEnv?: string;
+}
+
+export interface BasicTransportAuthConfig {
+  type: 'basic';
+  header?: string;
+  username?: string;
+  usernameEnv?: string;
+  password?: string;
+  passwordEnv?: string;
+}
+
+export interface HeaderTransportAuthConfig {
+  type: 'header';
+  header: string;
+  scheme?: string;
+  value?: string;
+  valueEnv?: string;
+}
+
+export type TransportAuthConfig =
+  | BearerTransportAuthConfig
+  | BasicTransportAuthConfig
+  | HeaderTransportAuthConfig;
+
+export interface TransportTlsConfig {
+  verify?: boolean;
+  serverName?: string;
+  ca?: string;
+  caEnv?: string;
+  caFile?: string;
+  cert?: string;
+  certEnv?: string;
+  certFile?: string;
+  key?: string;
+  keyEnv?: string;
+  keyFile?: string;
+  passphrase?: string;
+  passphraseEnv?: string;
+  passphraseFile?: string;
+}
+
 export interface HttpOutputConfig {
   id?: string;
   enabled?: boolean;
+  template?: string;
+  __ruleOnly?: boolean;
   profile?: HttpOutputProfile;
+  routing?: OutputRoutingConfig;
   url?: string;
   format?: HttpOutputFormat;
   headers?: Record<string, string>;
+  auth?: TransportAuthConfig;
+  tls?: TransportTlsConfig;
+  profileConfig?: Record<string, unknown>;
   timeoutMs?: number;
   compression?: CompressionFormat;
   datadog?: DatadogOutputConfig;
+  __resolvedFrom?: TemplateResolutionSource;
 }
 
 export interface OtlpOutputConfig {
   id?: string;
   enabled?: boolean;
+  template?: string;
+  __ruleOnly?: boolean;
+  routing?: OutputRoutingConfig;
   protocol?: OtlpProtocol;
   url?: string;
   headers?: Record<string, string>;
+  auth?: TransportAuthConfig;
+  tls?: TransportTlsConfig;
   timeoutMs?: number;
   compression?: CompressionFormat;
   resourceAttributes?: Record<string, TelemetryValue>;
   scopeName?: string;
   scopeVersion?: string;
+  __resolvedFrom?: TemplateResolutionSource;
 }
 
 export interface SinkOutputConfig {
   id?: string;
   enabled?: boolean;
-  type: string;
+  template?: string;
+  __ruleOnly?: boolean;
+  type?: string;
   profile?: string;
+  routing?: OutputRoutingConfig;
   config?: Record<string, unknown>;
+  __resolvedFrom?: TemplateResolutionSource;
 }
 
 export interface QueueDeliveryConfig {
@@ -96,10 +176,42 @@ export interface RetryDeliveryConfig {
   statusCodes?: number[];
 }
 
+export interface SpilloverDeliveryConfig {
+  enabled?: boolean;
+  path?: string;
+  maxItems?: number;
+  maxBytes?: number;
+  purgeOnStartup?: boolean;
+}
+
+export interface SeverityThresholdConfig {
+  warning?: number;
+  critical?: number;
+}
+
+export interface DropRateThresholdConfig extends SeverityThresholdConfig {
+  minEvents?: number;
+}
+
+export interface DeliveryThresholdsConfig {
+  queueDepthPct?: SeverityThresholdConfig;
+  spilloverDepthPct?: SeverityThresholdConfig;
+  consecutiveFailures?: SeverityThresholdConfig;
+  dropRatePct?: DropRateThresholdConfig;
+  replayLagMs?: SeverityThresholdConfig;
+  degradedDestinations?: SeverityThresholdConfig;
+}
+
 export interface DeliveryConfig {
+  template?: string;
   queue?: QueueDeliveryConfig;
   batch?: BatchDeliveryConfig;
   retry?: RetryDeliveryConfig;
+  spillover?: SpilloverDeliveryConfig;
+  thresholds?: DeliveryThresholdsConfig;
+  __resolvedFrom?: {
+    template?: string;
+  };
 }
 
 export interface OutputConfig {

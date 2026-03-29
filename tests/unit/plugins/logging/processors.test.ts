@@ -130,6 +130,7 @@ describe('logging processors', () => {
       channel: 'http',
       masker: null,
       redactionHeaders: ['authorization'],
+      redactionQueryParams: [],
     });
 
     expect(result?.enrichments).toEqual({
@@ -164,6 +165,7 @@ describe('logging processors', () => {
       channel: 'http',
       masker,
       redactionHeaders: [],
+      redactionQueryParams: [],
     });
 
     expect(result?.enrichments).toEqual({
@@ -194,6 +196,7 @@ describe('logging processors', () => {
       channel: 'http',
       masker: null,
       redactionHeaders: [],
+      redactionQueryParams: [],
     });
 
     expect(result?.enrichments).toEqual({
@@ -215,6 +218,7 @@ describe('logging processors', () => {
       channel: 'http',
       masker: null,
       redactionHeaders: [],
+      redactionQueryParams: [],
     });
 
     expect(result?.enrichments).toEqual(expect.objectContaining({
@@ -264,6 +268,7 @@ describe('logging processors', () => {
       channel: 'http',
       masker: null,
       redactionHeaders: [],
+      redactionQueryParams: [],
     });
 
     expect(result?.enrichments).toEqual({
@@ -281,5 +286,162 @@ describe('logging processors', () => {
 
     unregisterLoggingProcessor('team-tag');
     expect(listLoggingProcessorTypes().custom).not.toContain('team-tag');
+  });
+
+  it('enriches query params with transforms and respects query redaction', async () => {
+    const [processor] = compileLoggingProcessors([
+      {
+        type: 'query-enricher',
+        config: {
+          mappings: [
+            {
+              from: 'tenant',
+              to: 'tenant.id',
+              transforms: ['trim', 'lowercase'],
+            },
+            {
+              from: 'attempt',
+              to: 'request.attempt',
+              transforms: ['number'],
+            },
+            {
+              from: 'token',
+              to: 'security.token',
+            },
+          ],
+        },
+      },
+    ]);
+
+    const ctx = createMockContext();
+    ctx.request.query = {
+      tenant: '  Acme-Co  ',
+      attempt: '3',
+      token: 'very-secret',
+    };
+
+    const result = await processor.process({
+      event: createBaseEvent(),
+      ctx,
+      channel: 'http',
+      masker: null,
+      redactionHeaders: [],
+      redactionQueryParams: ['token'],
+    });
+
+    expect(result?.enrichments).toEqual({
+      'tenant.id': 'acme-co',
+      'request.attempt': 3,
+      'security.token': '[REDACTED]',
+    });
+  });
+
+  it('looks up query params case-insensitively before applying redaction rules', async () => {
+    const [processor] = compileLoggingProcessors([
+      {
+        type: 'query-enricher',
+        config: {
+          mappings: [
+            { from: 'tenant', to: 'tenant.id', transforms: ['lowercase'] },
+            { from: 'token', to: 'security.token' },
+          ],
+        },
+      },
+    ]);
+
+    const ctx = createMockContext();
+    ctx.request.query = {
+      TENANT: 'ACME',
+      Token: 'case-sensitive-secret',
+    };
+
+    const result = await processor.process({
+      event: createBaseEvent(),
+      ctx,
+      channel: 'http',
+      masker: null,
+      redactionHeaders: [],
+      redactionQueryParams: ['TOKEN'],
+    });
+
+    expect(result?.enrichments).toEqual({
+      'tenant.id': 'acme',
+      'security.token': '[REDACTED]',
+    });
+  });
+
+  it('enriches request metadata and applies boolean defaults and state transforms', async () => {
+    const [requestProcessor, stateProcessor] = compileLoggingProcessors([
+      {
+        type: 'request-enricher',
+        config: {
+          mappings: [
+            { from: 'path', to: 'route.path' },
+            { from: 'userAgent', to: 'client.user_agent' },
+          ],
+        },
+      },
+      {
+        type: 'state-enricher',
+        config: {
+          mappings: [
+            {
+              from: '_tenant.flags.beta',
+              to: 'tenant.beta',
+              transforms: ['boolean'],
+            },
+            {
+              from: '_tenant.meta.priority',
+              to: 'tenant.priority',
+              transforms: ['number'],
+            },
+            {
+              from: '_tenant.region',
+              to: 'tenant.region',
+              default: 'unknown',
+              transforms: ['uppercase'],
+            },
+          ],
+        },
+      },
+    ]);
+
+    const ctx = createMockContext();
+    ctx.state.set('_tenant', {
+      flags: { beta: 'yes' },
+      meta: { priority: '7' },
+    });
+
+    const requestResult = await requestProcessor.process({
+      event: {
+        ...createBaseEvent(),
+        userAgent: 'PlugCore-Test',
+      },
+      ctx,
+      channel: 'http',
+      masker: null,
+      redactionHeaders: [],
+      redactionQueryParams: [],
+    });
+    const stateResult = await stateProcessor.process({
+      event: requestResult!,
+      ctx,
+      channel: 'http',
+      masker: null,
+      redactionHeaders: [],
+      redactionQueryParams: [],
+    });
+
+    expect(stateResult?.enrichments).toEqual({
+      'route.path': '/orders',
+      'client.user_agent': 'PlugCore-Test',
+      'tenant.beta': true,
+      'tenant.priority': 7,
+      'tenant.region': 'UNKNOWN',
+    });
+    expect(listLoggingProcessorTypes().builtIn).toEqual(expect.arrayContaining([
+      'query-enricher',
+      'request-enricher',
+    ]));
   });
 });
