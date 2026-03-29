@@ -327,6 +327,13 @@ while true; do
   echo "────────────────────────────────────────────────"
   echo "[$START_TS] Iteration $ITERATION started (pending=$PENDING_BEFORE)" >> "$LOG_FILE"
 
+  # --- Rotate raw log if it exceeds 5 MB ---
+  if [[ -f "$REPO_DIR/agent-loop-raw.log" ]] && \
+     [[ $(stat -f%z "$REPO_DIR/agent-loop-raw.log" 2>/dev/null || echo 0) -gt 5242880 ]]; then
+    > "$REPO_DIR/agent-loop-raw.log"
+    echo "--- log cleared at iteration $ITERATION ---" >> "$REPO_DIR/agent-loop-raw.log"
+  fi
+
   # --- Write prompt to a temp file ---
   PROMPT_FILE="$(mktemp /tmp/plugcore-agent-prompt-XXXXXX)"
   agent_prompt > "$PROMPT_FILE"

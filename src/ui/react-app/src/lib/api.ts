@@ -1,26 +1,457 @@
-import type { operations } from '../../../../generated/admin-api.js';
+import type { QueryOptions } from '@tanstack/react-query';
+import type {
+  AggregateEventsQuery,
+  AggregateEventsResponse,
+  ApiErrorResponse,
+  ApplyConfigRequest,
+  ApplyConfigResponse,
+  CapabilitiesResponse,
+  ClearEventsResponse,
+  ConfigHistoryDiffResponse,
+  ConfigHistoryListResponse,
+  ConfigHistoryRevisionResponse,
+  ConfigResponse,
+  HealthResponse,
+  LoggingPluginDetail,
+  MetricsAlertsResponse,
+  MetricsJsonResponse,
+  MetricsTransitionsResponse,
+  PreflightRequest,
+  PreflightResponse,
+  PrivacyPreviewRequest,
+  PrivacyPreviewResponse,
+  RecentEventsQuery,
+  RecentEventsResponse,
+  RollbackConfigRequest,
+  RollbackConfigResponse,
+  RuleCreateRequest,
+  RuleCreateResponse,
+  RuleDeleteResponse,
+  RuleTestRequest,
+  RuleTestResponse,
+  RulesResponse,
+  RuleUpdateRequest,
+  RuleUpdateResponse,
+  RuntimeActionRequest,
+  RuntimeActionResponse,
+  SimulateRequest,
+  SimulateResponse,
+} from '../types/api.js';
+import { queryKeys } from './query-keys.js';
 
-type HealthResponse = operations['getHealth']['responses']['200']['content']['application/json'];
-type CapabilitiesResponse = operations['getCapabilities']['responses']['200']['content']['application/json'];
+const LIVE_REFETCH_MS = 15_000;
+const SLOW_REFETCH_MS = 60_000;
 
-async function fetchJson<T>(path: string): Promise<T> {
+export const OPERATOR_QUERY_KEYS = {
+  health: queryKeys.health,
+  config: queryKeys.config,
+  plugin: queryKeys.plugin,
+  rules: queryKeys.rules,
+  capabilities: queryKeys.capabilities,
+  metricsJson: queryKeys.metrics,
+  alerts: queryKeys.alerts,
+  metricsTransitions: queryKeys.metricsTransitions,
+  configHistory: queryKeys.configHistory,
+  recentEvents: queryKeys.recentEvents,
+  aggregateEvents: queryKeys.aggregateEvents,
+  eventsRoot: queryKeys.eventsRoot,
+} as const;
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly body: ApiErrorResponse | null;
+
+  constructor(path: string, status: number, body: ApiErrorResponse | null) {
+    super(body?.error ?? `Request to ${path} failed with status ${status}`);
+    this.name = 'ApiError';
+    this.status = status;
+    this.body = body;
+  }
+}
+
+interface SafeResponse<TBody> {
+  ok: boolean;
+  status: number;
+  body: TBody | ApiErrorResponse | null;
+}
+
+function buildQueryString(params: Record<string, string | number | null | undefined>): string {
+  const searchParams = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === '') {
+      return;
+    }
+    searchParams.set(key, String(value));
+  });
+  const query = searchParams.toString();
+  return query ? `?${query}` : '';
+}
+
+async function requestJson<TResponse>(
+  path: string,
+  init?: RequestInit,
+): Promise<TResponse> {
   const response = await fetch(path, {
     headers: {
       accept: 'application/json',
+      ...(init?.body ? { 'content-type': 'application/json' } : {}),
+      ...init?.headers,
     },
+    ...init,
   });
 
+  const contentType = response.headers.get('content-type') ?? '';
+  const isJson = contentType.includes('application/json');
+  const body = isJson
+    ? await response.json().catch(() => null) as ApiErrorResponse | TResponse | null
+    : null;
+
   if (!response.ok) {
-    throw new Error(`Request to ${path} failed with status ${response.status}`);
+    throw new ApiError(path, response.status, body as ApiErrorResponse | null);
   }
 
-  return await response.json() as T;
+  return body as TResponse;
 }
 
-export async function getHealth(): Promise<HealthResponse> {
-  return await fetchJson<HealthResponse>('/health');
+async function safeRequestJson<TResponse>(path: string, init?: RequestInit): Promise<SafeResponse<TResponse>> {
+  try {
+    const body = await requestJson<TResponse>(path, init);
+    return {
+      ok: true,
+      status: 200,
+      body,
+    };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return {
+        ok: false,
+        status: error.status,
+        body: error.body,
+      };
+    }
+    return {
+      ok: false,
+      status: 0,
+      body: { error: error instanceof Error ? error.message : 'Request failed' },
+    };
+  }
 }
 
-export async function getCapabilities(): Promise<CapabilitiesResponse> {
-  return await fetchJson<CapabilitiesResponse>('/capabilities');
+export function asConfigSnapshot(config: ConfigResponse | null | undefined): ConfigResponse | null {
+  if (!config || typeof config !== 'object') {
+    return null;
+  }
+  if ('plugins' in config) {
+    return config;
+  }
+  return null;
+}
+
+export const api = {
+  getHealth(): Promise<HealthResponse> {
+    return requestJson<HealthResponse>('/health');
+  },
+
+  getConfig(): Promise<ConfigResponse> {
+    return requestJson<ConfigResponse>('/config');
+  },
+
+  getLoggingPlugin(): Promise<LoggingPluginDetail> {
+    return requestJson<LoggingPluginDetail>('/plugins/logging');
+  },
+
+  getRules(): Promise<RulesResponse> {
+    return requestJson<RulesResponse>('/rules');
+  },
+
+  getCapabilities(): Promise<CapabilitiesResponse> {
+    return requestJson<CapabilitiesResponse>('/capabilities');
+  },
+
+  getMetricsJson(): Promise<MetricsJsonResponse> {
+    return requestJson<MetricsJsonResponse>('/metrics/json');
+  },
+
+  getMetricsAlerts(): Promise<MetricsAlertsResponse> {
+    return requestJson<MetricsAlertsResponse>('/metrics/alerts');
+  },
+
+  getMetricsTransitions(): Promise<MetricsTransitionsResponse> {
+    return requestJson<MetricsTransitionsResponse>('/metrics/transitions');
+  },
+
+  getConfigHistory(): Promise<ConfigHistoryListResponse> {
+    return requestJson<ConfigHistoryListResponse>('/plugins/logging/config/history');
+  },
+
+  getConfigRevision(revisionId: string): Promise<ConfigHistoryRevisionResponse> {
+    return requestJson<ConfigHistoryRevisionResponse>(
+      `/plugins/logging/config/history/${encodeURIComponent(revisionId)}`,
+    );
+  },
+
+  getConfigDiff(from: string, to: string): Promise<ConfigHistoryDiffResponse> {
+    return requestJson<ConfigHistoryDiffResponse>(
+      `/plugins/logging/config/history/diff${buildQueryString({ from, to })}`,
+    );
+  },
+
+  applyConfig(payload: ApplyConfigRequest): Promise<ApplyConfigResponse> {
+    return requestJson<ApplyConfigResponse>('/plugins/logging/config/history/apply', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  rollbackConfig(revisionId: string, payload: RollbackConfigRequest): Promise<RollbackConfigResponse> {
+    return requestJson<RollbackConfigResponse>(
+      `/plugins/logging/config/history/${encodeURIComponent(revisionId)}/rollback`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  runRuntimeAction(action: string, payload: RuntimeActionRequest = {}): Promise<RuntimeActionResponse> {
+    return requestJson<RuntimeActionResponse>(
+      `/plugins/logging/runtime/actions/${encodeURIComponent(action)}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  runPreflight(payload: PreflightRequest): Promise<PreflightResponse> {
+    return requestJson<PreflightResponse>('/plugins/logging/preflight', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getRecentEvents(params: RecentEventsQuery): Promise<RecentEventsResponse> {
+    return requestJson<RecentEventsResponse>(`/events/recent${buildQueryString(params)}`);
+  },
+
+  getAggregateEvents(params: AggregateEventsQuery): Promise<AggregateEventsResponse> {
+    return requestJson<AggregateEventsResponse>(`/events/aggregate${buildQueryString(params)}`);
+  },
+
+  clearEvents(): Promise<ClearEventsResponse> {
+    return requestJson<ClearEventsResponse>('/events', {
+      method: 'DELETE',
+    });
+  },
+
+  simulateEvent(payload: SimulateRequest): Promise<SimulateResponse> {
+    return requestJson<SimulateResponse>('/events/simulate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  previewPrivacy(payload: PrivacyPreviewRequest): Promise<PrivacyPreviewResponse> {
+    return requestJson<PrivacyPreviewResponse>('/events/privacy-preview', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  createRule(payload: RuleCreateRequest): Promise<RuleCreateResponse> {
+    return requestJson<RuleCreateResponse>('/rules', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateRule(id: string, payload: RuleUpdateRequest): Promise<RuleUpdateResponse> {
+    return requestJson<RuleUpdateResponse>(`/rules/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteRule(id: string): Promise<RuleDeleteResponse> {
+    return requestJson<RuleDeleteResponse>(`/rules/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  testRule(payload: RuleTestRequest): Promise<RuleTestResponse> {
+    return requestJson<RuleTestResponse>('/rules/test', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+};
+
+export function healthQueryOptions(): QueryOptions<HealthResponse> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.health,
+    queryFn: api.getHealth,
+    refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function configQueryOptions(): QueryOptions<ConfigResponse> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.config,
+    queryFn: api.getConfig,
+    refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function pluginQueryOptions(): QueryOptions<LoggingPluginDetail> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.plugin,
+    queryFn: api.getLoggingPlugin,
+    refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function rulesQueryOptions(): QueryOptions<RulesResponse> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.rules,
+    queryFn: api.getRules,
+    refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function capabilitiesQueryOptions(): QueryOptions<CapabilitiesResponse> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.capabilities,
+    queryFn: api.getCapabilities,
+    refetchInterval: SLOW_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function metricsQueryOptions(): QueryOptions<MetricsJsonResponse> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.metricsJson,
+    queryFn: api.getMetricsJson,
+    refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function alertsQueryOptions(): QueryOptions<MetricsAlertsResponse> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.alerts,
+    queryFn: api.getMetricsAlerts,
+    refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function configHistoryQueryOptions(): QueryOptions<ConfigHistoryListResponse> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.configHistory,
+    queryFn: api.getConfigHistory,
+    refetchInterval: SLOW_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function recentEventsQueryOptions(limit = 120): QueryOptions<RecentEventsResponse> {
+  return {
+    queryKey: [...OPERATOR_QUERY_KEYS.recentEvents, limit],
+    queryFn: () => api.getRecentEvents({ limit: String(limit) }),
+    refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export async function runRuntimeAction(
+  action: string,
+  payload?: Record<string, unknown>,
+): Promise<SafeResponse<RuntimeActionResponse>> {
+  return safeRequestJson<RuntimeActionResponse>(
+    `/plugins/logging/runtime/actions/${encodeURIComponent(action)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload ?? {}),
+      headers: {
+        'content-type': 'application/json',
+      },
+    },
+  );
+}
+
+export async function clearRecentEvents(): Promise<SafeResponse<ClearEventsResponse>> {
+  return safeRequestJson<ClearEventsResponse>('/events', {
+    method: 'DELETE',
+  });
+}
+
+export async function applyLoggingConfigSafe(
+  payload: ApplyConfigRequest,
+): Promise<SafeResponse<ApplyConfigResponse>> {
+  return safeRequestJson<ApplyConfigResponse>('/plugins/logging/config/history/apply', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    headers: {
+      'content-type': 'application/json',
+    },
+  });
+}
+
+export async function applyLoggingConfig(payload: ApplyConfigRequest): Promise<ApplyConfigResponse> {
+  return api.applyConfig(payload);
+}
+
+export async function rollbackLoggingConfig(
+  revisionId: string,
+  payload: RollbackConfigRequest,
+): Promise<RollbackConfigResponse> {
+  return api.rollbackConfig(revisionId, payload);
+}
+
+export async function runPreflight(payload: PreflightRequest): Promise<PreflightResponse> {
+  return api.runPreflight(payload);
+}
+
+export async function simulateEvent(payload: SimulateRequest): Promise<SimulateResponse> {
+  return api.simulateEvent(payload);
+}
+
+export async function previewPrivacy(payload: PrivacyPreviewRequest): Promise<PrivacyPreviewResponse> {
+  return api.previewPrivacy(payload);
+}
+
+export async function createRule(payload: RuleCreateRequest): Promise<RuleCreateResponse> {
+  return api.createRule(payload);
+}
+
+export async function updateRule(
+  id: string,
+  payload: RuleUpdateRequest,
+): Promise<RuleUpdateResponse> {
+  return api.updateRule(id, payload);
+}
+
+export async function deleteRule(id: string): Promise<RuleDeleteResponse> {
+  return api.deleteRule(id);
+}
+
+export async function testRule(payload: RuleTestRequest): Promise<RuleTestResponse> {
+  return api.testRule(payload);
+}
+
+export async function getConfigHistoryRevision(
+  revisionId: string,
+): Promise<ConfigHistoryRevisionResponse> {
+  return api.getConfigRevision(revisionId);
+}
+
+export async function getConfigHistoryDiff(
+  from: string,
+  to: string,
+): Promise<ConfigHistoryDiffResponse> {
+  return api.getConfigDiff(from, to);
 }

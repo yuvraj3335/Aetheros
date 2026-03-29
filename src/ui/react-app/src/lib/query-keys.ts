@@ -1,0 +1,16 @@
+export const queryKeys = {
+  health: ['health'] as const,
+  config: ['config'] as const,
+  plugin: ['plugin', 'logging'] as const,
+  rules: ['rules'] as const,
+  capabilities: ['capabilities'] as const,
+  metrics: ['metrics', 'json'] as const,
+  alerts: ['metrics', 'alerts'] as const,
+  metricsTransitions: ['metrics', 'transitions'] as const,
+  configHistory: ['plugins', 'logging', 'config-history'] as const,
+  configDiff: (from: string, to: string) => ['plugins', 'logging', 'config-history', 'diff', from, to] as const,
+  configRevision: (revisionId: string) => ['plugins', 'logging', 'config-history', revisionId] as const,
+  recentEvents: ['events', 'recent'] as const,
+  aggregateEvents: ['events', 'aggregate'] as const,
+  eventsRoot: ['events'] as const,
+} as const;

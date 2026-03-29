@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { CapabilitiesResponse, OperatorUiHtmlResponse } from '../../shared/api-types.js';
 import { matchesIfNoneMatch } from '../http-cache.js';
 import { getAdminRouteSchema } from '../openapi.js';
@@ -6,6 +6,17 @@ import type { UiService } from '../services/ui.js';
 import { getOperatorUiUnavailableHtml, hasBuiltOperatorUi } from '../ui-static.js';
 
 export function registerUiRoutes(app: FastifyInstance, uiService: UiService): void {
+  function sendOperatorUi(reply: FastifyReply): FastifyReply {
+    if (!hasBuiltOperatorUi()) {
+      return reply
+        .code(503)
+        .type('text/html; charset=utf-8')
+        .send(getOperatorUiUnavailableHtml());
+    }
+
+    return reply.type('text/html; charset=utf-8').sendFile('index.html');
+  }
+
   app.get<{ Reply: CapabilitiesResponse | '' }>('/capabilities', {
     schema: getAdminRouteSchema('getCapabilities'),
   }, async (request, reply) => {
@@ -20,31 +31,13 @@ export function registerUiRoutes(app: FastifyInstance, uiService: UiService): vo
 
   app.get<{ Reply: OperatorUiHtmlResponse }>('/ui', {
     schema: getAdminRouteSchema('getOperatorUiHtml'),
-  }, async (_request, reply) => {
-    if (!hasBuiltOperatorUi()) {
-      return reply
-        .code(503)
-        .type('text/html; charset=utf-8')
-        .send(getOperatorUiUnavailableHtml());
-    }
-
-    return reply.type('text/html; charset=utf-8').sendFile('index.html');
-  });
+  }, async (_request, reply) => sendOperatorUi(reply));
 
   app.get<{ Reply: OperatorUiHtmlResponse }>('/ui-legacy', {
     schema: getAdminRouteSchema('getLegacyOperatorUiHtml'),
-  }, async (_request, reply) => (
-    reply.type('text/html; charset=utf-8').send(uiService.getLegacyOperatorUiHtml())
-  ));
+  }, async (_request, reply) => sendOperatorUi(reply));
 
   app.get('/ui/*', async (request, reply) => {
-    if (!hasBuiltOperatorUi()) {
-      return reply
-        .code(503)
-        .type('text/html; charset=utf-8')
-        .send(getOperatorUiUnavailableHtml());
-    }
-
     const pathOnly = request.url.split('?')[0] ?? '/ui';
     const requestedPath = decodeURIComponent(pathOnly.slice('/ui/'.length));
 
@@ -52,6 +45,8 @@ export function registerUiRoutes(app: FastifyInstance, uiService: UiService): vo
       return reply.sendFile(requestedPath);
     }
 
-    return reply.type('text/html; charset=utf-8').sendFile('index.html');
+    return sendOperatorUi(reply);
   });
+
+  app.get('/ui-legacy/*', async (_request, reply) => sendOperatorUi(reply));
 }

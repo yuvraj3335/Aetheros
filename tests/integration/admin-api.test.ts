@@ -251,8 +251,56 @@ describe('admin API integration', () => {
           overallHealth: 'unconfigured',
           pressure: 'idle',
         },
+        spilloverOperations: {
+          destinations: [],
+          channels: {
+            default: expect.any(Object),
+            audit: expect.any(Object),
+          },
+        },
       },
     });
+  });
+
+  it('preserves spillover destination compatibility fields in the admin runtime payload', async () => {
+    try {
+      await server.getRegistry().updateConfig('logging', {
+        preset: 'service',
+        outputs: {
+          http: [
+            {
+              id: 'spillover-http',
+              url: `${backend.url}/logs`,
+            },
+          ],
+        },
+        delivery: {
+          spillover: {
+            enabled: true,
+            maxItems: 100,
+            maxBytes: 1024 * 1024,
+            path: './data/logging-spillover',
+          },
+        },
+      });
+
+      const res = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.runtime.spilloverOperations.destinations).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          id: 'spillover-http',
+          destinationId: 'spillover-http',
+          channel: 'default',
+          transport: 'http',
+          spilloverEnabled: true,
+          spilloverItems: 0,
+          spilloverBytes: 0,
+        }),
+      ]));
+    } finally {
+      await server.getRegistry().updateConfig('logging', { preset: 'service' });
+    }
   });
 
   it('surfaces secret reference posture in admin runtime state', async () => {
@@ -1082,18 +1130,22 @@ describe('admin API integration', () => {
     expect(res.body).toContain('/ui/assets/');
   });
 
-  it('serves the legacy operator UI at /ui-legacy with correct content type', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
+  it('serves /ui-legacy as a compatibility alias for the React operator UI', async () => {
+    const uiRes = await httpRawRequest(adminBaseUrl, '/ui');
+    const legacyRes = await httpRawRequest(adminBaseUrl, '/ui-legacy');
 
-    expect(res.statusCode).toBe(200);
-    expect(res.headers['content-type']).toContain('text/html');
-    expect(res.body).toContain('<!DOCTYPE html>');
-    expect(res.body).toContain('PlugCore');
-    expect(res.body).toContain('sidebar');
-    expect(res.body).toContain('Dashboard');
-    expect(res.body).toContain('Capabilities');
-    expect(res.body).toContain('Channels');
-    expect(res.body).toContain('Delivery');
+    expect(legacyRes.statusCode).toBe(200);
+    expect(legacyRes.headers['content-type']).toContain('text/html');
+    expect(legacyRes.body).toBe(uiRes.body);
+  });
+
+  it('serves /ui-legacy deep links through the same React operator UI shell', async () => {
+    const uiRes = await httpRawRequest(adminBaseUrl, '/ui');
+    const legacyRes = await httpRawRequest(adminBaseUrl, '/ui-legacy/processing');
+
+    expect(legacyRes.statusCode).toBe(200);
+    expect(legacyRes.headers['content-type']).toContain('text/html');
+    expect(legacyRes.body).toBe(uiRes.body);
   });
 
   it('returns the capability catalog at /capabilities through integration', async () => {
@@ -1139,86 +1191,6 @@ describe('admin API integration', () => {
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.body).toContain('id="root"');
     expect(res.body).toContain('PlugCore Operator UI');
-  });
-
-  it('UI contains guided setup wizard and configuration forms', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Setup');
-    expect(res.body).toContain('Setup Wizard');
-    expect(res.body).toContain('wz-steps');
-    expect(res.body).toContain('toYaml');
-    expect(res.body).toContain('buildWzConfig');
-    expect(res.body).toContain('renderAddDestForm');
-    expect(res.body).toContain('renderConfigEditForm');
-    expect(res.body).toContain('renderAddRuleForm');
-  });
-
-  it('UI exposes partner onboarding setup and add-destination controls through integration', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('wz-dest-type');
-    expect(res.body).toContain("renderDestinationWorkflowChooser('wz'");
-    expect(res.body).toContain('Datadog');
-    expect(res.body).toContain('Splunk HEC');
-    expect(res.body).toContain('Elastic');
-    expect(res.body).toContain('Grafana Loki');
-    expect(res.body).toContain('OTLP Collector');
-    expect(res.body).toContain('Buffered HTTP Sink');
-    expect(res.body).toContain('wz-http-template');
-    expect(res.body).toContain('wz-otlp-template');
-    expect(res.body).toContain('wz-delivery-template');
-    expect(res.body).toContain('wz-otlp-url');
-    expect(res.body).toContain('wz-otlp-resource-attrs');
-    expect(res.body).toContain("renderHttpPartnerOnboardingFields('wz')");
-    expect(res.body).toContain('datadog-source');
-    expect(res.body).toContain('splunk-sourcetype');
-    expect(res.body).toContain('elastic-ds-dataset');
-    expect(res.body).toContain('loki-label-fields');
-    expect(res.body).toContain('ad-type');
-    expect(res.body).toContain("renderDestinationWorkflowChooser('ad'");
-    expect(res.body).toContain('ad-http-template');
-    expect(res.body).toContain('ad-otlp-template');
-    expect(res.body).toContain('ad-sink-template');
-    expect(res.body).toContain('ad-otlp-url');
-    expect(res.body).toContain('ad-sink-url');
-    expect(res.body).toContain('ad-otlp-resource-attrs');
-    expect(res.body).toContain('ad-sink-type');
-    expect(res.body).toContain("renderHttpPartnerOnboardingFields('ad')");
-    expect(res.body).toContain('captureWizardInputs');
-  });
-
-  it('UI exposes reusable config management workflow through integration', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Reusable Config');
-    expect(res.body).toContain('pgReuse');
-    expect(res.body).toContain('reuse-open');
-    expect(res.body).toContain('remote-http');
-    expect(res.body).toContain('remote-sink');
-    expect(res.body).toContain('delivery-template');
-    expect(res.body).toContain('ru-preview');
-    expect(res.body).toContain('ru-sink-type');
-  });
-
-  it('UI exposes processing page with enrichment profile and processor template CRUD', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Enrichment Profiles');
-    expect(res.body).toContain('Processor Templates');
-    expect(res.body).toContain('ep-open');
-    expect(res.body).toContain('pt-open');
-    expect(res.body).toContain('Create Enrichment Profile');
-    expect(res.body).toContain('Create Processor Template');
-    expect(res.body).toContain('Quick-Add Processor');
-    expect(res.body).toContain('renderEpForm');
-    expect(res.body).toContain('renderPtForm');
-    expect(res.body).toContain('ep-assign-default');
-    expect(res.body).toContain('ep-assign-audit');
   });
 
   it('accepts config update through PUT /plugins/logging/config', async () => {
@@ -1679,49 +1651,6 @@ describe('admin API integration', () => {
     expect(res.body.error).toBeDefined();
   });
 
-  it('UI includes YAML export and preview functionality', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Download YAML');
-    expect(res.body).toContain('plugcore-config.yaml');
-    expect(res.body).toContain('preview-panel');
-    expect(res.body).toContain('Preview Configuration');
-  });
-
-  it('UI includes delivery preflight controls and admin hook-up', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Delivery Readiness');
-    expect(res.body).toContain('Live Config Preflight');
-    expect(res.body).toContain('cfg-preflight');
-    expect(res.body).toContain('btn-preview-preflight');
-    expect(res.body).toContain('wz-preflight');
-    expect(res.body).toContain('/plugins/logging/preflight');
-  });
-
-  it('UI includes the spillover operations workflow and guarded purge handling', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Spillover Ops');
-    expect(res.body).toContain('Spillover Ops Center');
-    expect(res.body).toContain('Open Spillover Ops');
-    expect(res.body).toContain('confirmPurge');
-    expect(res.body).toContain('Purge disk spillover');
-  });
-
-  it('UI includes form validation and secret-safe guidance', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('vRequired');
-    expect(res.body).toContain('vUrl');
-    expect(res.body).toContain('secret-hint');
-    expect(res.body).toContain('environment variable');
-  });
-
   /* ── Metrics endpoints ── */
 
   it('returns Prometheus text format at GET /metrics', async () => {
@@ -1787,21 +1716,6 @@ describe('admin API integration', () => {
 
     const runtimeHealth = pluginRes.body.runtime?.deliveryHealth?.overallHealth ?? 'unconfigured';
     expect(metricsRes.body.overallHealth).toBe(runtimeHealth);
-  });
-
-  it('UI includes the metrics page with scrape endpoints and alerts', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('metrics');
-    expect(res.body).toContain('Metrics');
-    expect(res.body).toContain('pgMetrics');
-    expect(res.body).toContain('/metrics/json');
-    expect(res.body).toContain('Prometheus');
-    expect(res.body).toContain('Alert Rule Recommendations');
-    expect(res.body).toContain('Threshold Posture');
-    expect(res.body).toContain('Threshold Policies');
-    expect(res.body).toContain('metrics-threshold-preview');
   });
 
   /* ── Event Inspector ── */
@@ -2039,43 +1953,6 @@ describe('admin API integration', () => {
         path: 'requestHeaders.authorization',
       }),
     ]));
-  });
-
-  it('UI includes the Event Inspector and Payload Simulator pages', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Event Inspector');
-    expect(res.body).toContain('Payload Simulator');
-    expect(res.body).toContain("registerReactivePage('events'");
-    expect(res.body).toContain('pgSimulator');
-    expect(res.body).toContain('/events/recent');
-    expect(res.body).toContain('/events/simulate');
-    expect(res.body).toContain('/sse');
-    expect(res.body).toContain('buildEventInspectorSummary');
-    expect(res.body).toContain('evt-toolbar');
-  });
-
-  it('UI includes privacy profile and preview workflows on the Processing page', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Redaction Profiles');
-    expect(res.body).toContain('Masking Profiles');
-    expect(res.body).toContain('Privacy Preview');
-    expect(res.body).toContain('/events/privacy-preview');
-    expect(res.body).toContain('privacy-preview-run');
-  });
-
-  it('UI includes guided rule delivery authoring and preview affordances', async () => {
-    const res = await httpRawRequest(adminBaseUrl, '/ui-legacy');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Guided Delivery Intent');
-    expect(res.body).toContain('rule-target-add');
-    expect(res.body).toContain('Preview Matches & Outputs');
-    expect(res.body).toContain('renderRuleTargetEditor');
-    expect(res.body).toContain('Resolved Delivery');
   });
 
   it('capabilities catalog includes event-inspector and payload-simulator capabilities', async () => {

@@ -1,0 +1,116 @@
+import type { operations } from '../../../../generated/admin-api.js';
+
+export type ApiErrorResponse =
+  operations['getHealth']['responses']['default']['content']['application/json'];
+
+export type HealthResponse =
+  operations['getHealth']['responses']['200']['content']['application/json'];
+
+export type ConfigResponse =
+  operations['getConfig']['responses']['200']['content']['application/json'];
+
+export type LoggingPluginDetail =
+  operations['getPluginDetail']['responses']['200']['content']['application/json'];
+
+export type RulesResponse =
+  operations['listRules']['responses']['200']['content']['application/json'];
+
+export type CapabilitiesResponse =
+  operations['getCapabilities']['responses']['200']['content']['application/json'];
+
+export type MetricsJsonResponse =
+  operations['getMetricsJson']['responses']['200']['content']['application/json'];
+
+export type MetricsAlertsResponse =
+  operations['getMetricsAlerts']['responses']['200']['content']['application/json'];
+
+export type MetricsTransitionsResponse =
+  operations['getMetricTransitions']['responses']['200']['content']['application/json'];
+
+export type ConfigHistoryListResponse =
+  operations['listPluginConfigHistory']['responses']['200']['content']['application/json'];
+
+export type ConfigHistoryDiffResponse =
+  operations['diffPluginConfigHistory']['responses']['200']['content']['application/json'];
+
+export type ConfigHistoryRevisionResponse =
+  operations['getPluginConfigHistoryRevision']['responses']['200']['content']['application/json'];
+
+export type RuntimeActionRequest =
+  operations['runPluginRuntimeAction']['requestBody']['content']['application/json'];
+
+export type RuntimeActionResponse =
+  operations['runPluginRuntimeAction']['responses']['200']['content']['application/json'];
+
+export type PreflightRequest =
+  operations['runPluginPreflight']['requestBody']['content']['application/json'];
+
+export type PreflightResponse =
+  operations['runPluginPreflight']['responses']['200']['content']['application/json'];
+
+export type ApplyConfigRequest =
+  operations['applyPluginConfigHistory']['requestBody']['content']['application/json'];
+
+export type ApplyConfigResponse =
+  operations['applyPluginConfigHistory']['responses']['200']['content']['application/json'];
+
+export type RollbackConfigRequest =
+  operations['rollbackPluginConfigHistory']['requestBody']['content']['application/json'];
+
+export type RollbackConfigResponse =
+  operations['rollbackPluginConfigHistory']['responses']['200']['content']['application/json'];
+
+export type UpdatePluginConfigRequest =
+  operations['updatePluginConfig']['requestBody']['content']['application/json'];
+
+export type UpdatePluginConfigResponse =
+  operations['updatePluginConfig']['responses']['200']['content']['application/json'];
+
+export type RuleCreateRequest =
+  operations['createRule']['requestBody']['content']['application/json'];
+
+export type RuleCreateResponse =
+  operations['createRule']['responses']['200']['content']['application/json'];
+
+export type RuleUpdateRequest =
+  operations['updateRule']['requestBody']['content']['application/json'];
+
+export type RuleUpdateResponse =
+  operations['updateRule']['responses']['200']['content']['application/json'];
+
+export type RuleDeleteResponse =
+  operations['deleteRule']['responses']['200']['content']['application/json'];
+
+export type RuleTestRequest =
+  operations['testRule']['requestBody']['content']['application/json'];
+
+export type RuleTestResponse =
+  operations['testRule']['responses']['200']['content']['application/json'];
+
+export type RecentEventsQuery =
+  NonNullable<operations['getRecentEvents']['parameters']['query']>;
+
+export type RecentEventsResponse =
+  operations['getRecentEvents']['responses']['200']['content']['application/json'];
+
+export type AggregateEventsQuery =
+  NonNullable<operations['getAggregateEvents']['parameters']['query']>;
+
+export type AggregateEventsResponse =
+  operations['getAggregateEvents']['responses']['200']['content']['application/json'];
+
+export type ClearEventsResponse =
+  operations['clearRecentEvents']['responses']['200']['content']['application/json'];
+
+export type SimulateRequest =
+  operations['simulateEvent']['requestBody']['content']['application/json'];
+
+export type SimulateResponse =
+  operations['simulateEvent']['responses']['200']['content']['application/json'];
+
+export type PrivacyPreviewRequest =
+  operations['previewPrivacy']['requestBody']['content']['application/json'];
+
+export type PrivacyPreviewResponse =
+  operations['previewPrivacy']['responses']['200']['content']['application/json'];
+

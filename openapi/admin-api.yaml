@@ -817,7 +817,7 @@ paths:
       tags: [UI]
       responses:
         '200':
-          description: Legacy hand-rolled operator UI HTML document preserved during the React migration.
+          description: Compatibility alias for the React/Vite operator UI entrypoint.
           content:
             text/html:
               schema:

@@ -1,6 +1,5 @@
 import type { CapabilityCatalog } from '../../ui/capabilities.js';
 import { getCapabilityCatalog } from '../../ui/capabilities.js';
-import { buildOperatorUI } from '../../ui/index.js';
 import { buildJsonWeakEtag } from '../http-cache.js';
 
 export interface CachedAdminDocument<TBody> {
@@ -11,11 +10,9 @@ export interface CachedAdminDocument<TBody> {
 export interface UiService {
   getCapabilities(): CapabilityCatalog;
   getCapabilitiesDocument(): CachedAdminDocument<CapabilityCatalog>;
-  getLegacyOperatorUiHtml(): string;
 }
 
 export function createUiService(): UiService {
-  let cachedLegacyHtml: string | undefined;
   let cachedCapabilities: CachedAdminDocument<CapabilityCatalog> | undefined;
 
   function getCapabilitiesDocument(): CachedAdminDocument<CapabilityCatalog> {
@@ -37,14 +34,6 @@ export function createUiService(): UiService {
 
     getCapabilitiesDocument(): CachedAdminDocument<CapabilityCatalog> {
       return getCapabilitiesDocument();
-    },
-
-    getLegacyOperatorUiHtml(): string {
-      if (!cachedLegacyHtml) {
-        cachedLegacyHtml = buildOperatorUI();
-      }
-
-      return cachedLegacyHtml;
     },
   };
 }

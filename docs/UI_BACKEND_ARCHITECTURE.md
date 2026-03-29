@@ -5,10 +5,11 @@
 <!-- Changed 2026-03-29: P65 shipped with admin API authentication, optional mTLS, and authenticated audit-trail identity -->
 <!-- Changed 2026-03-29: P66 shipped with admin-facing plugin interfaces, a registry adapter boundary, and mock-based service tests -->
 <!-- Changed 2026-03-29: P67 shipped with the Vite/React toolchain, Fastify static asset serving, and the /ui versus /ui-legacy split -->
+<!-- Changed 2026-03-29: P68 shipped with all operator routes on React, /ui-legacy as a compatibility alias, and the legacy renderer removed -->
 
 > **Version:** 2.0.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration in progress — P64–P67 complete, P68–P69 queued
+> **Status:** V2 migration in progress — P64–P68 complete, P69 queued
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -255,12 +256,14 @@ The migration is sequenced to minimize risk and deliver value incrementally. Eac
 
 ### Phase P68: UI Framework Migration
 
+- **Status:** done (2026-03-29)
 - Rewrite existing operator UI pages as React components, starting with the most interactive pages (Event Inspector, Delivery Controls, Dashboard) and proceeding through the remaining pages.
 - Replace the hand-rolled pub/sub store with TanStack Query for server state and React context/Zustand for UI state.
 - Integrate SSE with TanStack Query cache invalidation.
 - Add React Testing Library component tests for each migrated page.
 - Remove the legacy hand-rolled reactive rendering layer and inline script code once all pages are migrated.
 - Remove `buildOperatorUI()` and the server-side HTML string generation path.
+- **Delivered:** all operator routes now render through the Vite/React SPA; `/ui-legacy` serves the same app as a compatibility alias (including deep links and old hash-route normalization); the hand-rolled `src/ui/operator-ui/` tree, `buildOperatorUI()`, and the server-side HTML string generation path were removed; and admin/browser regressions now validate the React routes plus alias behavior.
 - **Dependencies:** P67 (React toolchain must be operational).
 - **Risk:** Highest phase. Incremental page migration with feature-flag or route-level switchover. Both old and new UIs can coexist during transition via path-based routing.
 
@@ -282,10 +285,10 @@ P51-P53 (Shipped-Code Improvements)              ← done
 P58-P63 (V1 Architecture Migration)              ← done
     │
 P64 (OpenAPI Contract Formalization)             ← done
-P65 (Admin API Security)                         ← before exposing to teams
-P66 (Backend Decoupling)                         ← clean service boundaries
-P67 (Vite + React Toolchain Setup)               ← before UI migration
-P68 (UI Framework Migration)                     ← React replaces hand-rolled UI
+P65 (Admin API Security)                         ← done
+P66 (Backend Decoupling)                         ← done
+P67 (Vite + React Toolchain Setup)               ← done
+P68 (UI Framework Migration)                     ← done
 P69 (Enterprise Operability Docs)                ← before enterprise adoption
     │
 P44-P50 (DX-First Extension)                    ← built on the enterprise foundation

@@ -2500,7 +2500,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Legacy hand-rolled operator UI HTML document preserved during the React migration. */
+            /** @description Compatibility alias for the React/Vite operator UI entrypoint. */
             200: {
                 headers: {
                     [name: string]: unknown;

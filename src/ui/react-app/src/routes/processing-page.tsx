@@ -1,0 +1,303 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { api, recentEventsQueryOptions } from '../lib/api.js';
+import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
+import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
+import { useOperatorUiState } from '../lib/ui-state.js';
+import { Button, Card, CodeBlock, EmptyState, Field, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+
+type ProcessingKind = 'enrichment-profile' | 'processor-template' | 'redaction-profile' | 'masking-profile';
+
+interface ProcessingDraft {
+  kind: ProcessingKind;
+  name: string;
+  json: string;
+  changeSummary: string;
+}
+
+interface PrivacySampleDraft {
+  eventType: string;
+  channel: string;
+  method: string;
+  path: string;
+  statusCode: string;
+  requestHeaders: string;
+  requestBody: string;
+  responseHeaders: string;
+  responseBody: string;
+  state: string;
+}
+
+const DEFAULT_PROCESSING_DRAFT: ProcessingDraft = {
+  kind: 'enrichment-profile',
+  name: '',
+  json: '',
+  changeSummary: '',
+};
+
+const DEFAULT_PRIVACY_SAMPLE: PrivacySampleDraft = {
+  eventType: 'http.response',
+  channel: 'http',
+  method: 'POST',
+  path: '/checkout',
+  statusCode: '200',
+  requestHeaders: '{\n  "authorization": "Bearer secret-token"\n}',
+  requestBody: '{\n  "email": "user@example.com",\n  "password": "super-secret"\n}',
+  responseHeaders: '{\n  "content-type": "application/json"\n}',
+  responseBody: '{\n  "ok": true,\n  "customerEmail": "user@example.com"\n}',
+  state: '{\n  "_log.customerEmail": "user@example.com"\n}',
+};
+
+function applyProcessingDraft(config: Record<string, unknown>, draft: ProcessingDraft) {
+  const parsed = parseJsonText<Record<string, unknown>>(draft.json, 'Processing JSON');
+  if (!parsed.ok) {
+    return { config, error: parsed.error };
+  }
+
+  const next = cloneLoggingConfig(config as never) as Record<string, unknown>;
+  next.templates ??= {};
+
+  if (draft.kind === 'enrichment-profile') {
+    ((next.templates as Record<string, unknown>).enrichmentProfiles ??= {} as Record<string, unknown>);
+    (((next.templates as Record<string, unknown>).enrichmentProfiles) as Record<string, unknown>)[draft.name] = parsed.value;
+  } else if (draft.kind === 'processor-template') {
+    ((next.templates as Record<string, unknown>).processors ??= {} as Record<string, unknown>);
+    (((next.templates as Record<string, unknown>).processors) as Record<string, unknown>)[draft.name] = parsed.value;
+  } else if (draft.kind === 'redaction-profile') {
+    ((next.templates as Record<string, unknown>).redactionProfiles ??= {} as Record<string, unknown>);
+    (((next.templates as Record<string, unknown>).redactionProfiles) as Record<string, unknown>)[draft.name] = parsed.value;
+  } else {
+    ((next.templates as Record<string, unknown>).maskingProfiles ??= {} as Record<string, unknown>);
+    (((next.templates as Record<string, unknown>).maskingProfiles) as Record<string, unknown>)[draft.name] = parsed.value;
+  }
+
+  return { config: next };
+}
+
+export function ProcessingPage(): JSX.Element {
+  const pluginQuery = useLoggingPluginQuery();
+  const recentEventsQuery = useQuery(recentEventsQueryOptions(40));
+  const applyMutation = useApplyLoggingConfigMutation();
+  const { pushToast } = useOperatorUiState();
+  const [draft, setDraft] = useState<ProcessingDraft>(DEFAULT_PROCESSING_DRAFT);
+  const [privacySource, setPrivacySource] = useState<'recent' | 'sample'>('sample');
+  const [privacySeq, setPrivacySeq] = useState('');
+  const [privacySample, setPrivacySample] = useState<PrivacySampleDraft>(DEFAULT_PRIVACY_SAMPLE);
+
+  const config = pluginQuery.data?.config as Record<string, unknown> | undefined;
+  const preview = useMemo(() => (config ? applyProcessingDraft(config, draft) : null), [config, draft]);
+
+  const applyDraft = async () => {
+    if (!preview || preview.error) {
+      pushToast(preview?.error ?? 'Provide a valid processing JSON document first.', 'error');
+      return;
+    }
+    const response = await applyMutation.mutateAsync({
+      actor: 'operator-ui',
+      changeSummary: draft.changeSummary.trim() || 'Updated processing templates',
+      config: preview.config,
+    });
+    if (response.ok) {
+      pushToast('Processing config applied.', 'success');
+      setDraft(DEFAULT_PROCESSING_DRAFT);
+    } else {
+      pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to apply processing config', 'error');
+    }
+  };
+
+  const privacyMutation = useMutation({
+    mutationFn: async () => {
+      if (privacySource === 'recent') {
+        if (!privacySeq) {
+          throw new Error('Choose a recent event for privacy preview');
+        }
+        return await api.previewPrivacy({
+          source: { type: 'recent', seq: Number(privacySeq) },
+          configOverride: preview && !preview.error ? preview.config : undefined,
+        });
+      }
+
+      return await api.previewPrivacy({
+        source: {
+          type: 'sample',
+          sample: {
+            eventType: privacySample.eventType as 'http.request' | 'http.response' | 'http.error',
+            channel: privacySample.channel === 'audit' ? 'audit' : 'http',
+            request: {
+              method: privacySample.method,
+              path: privacySample.path,
+              headers: JSON.parse(privacySample.requestHeaders || '{}'),
+              body: privacySample.requestBody,
+            },
+            response: privacySample.eventType === 'http.request' ? undefined : {
+              statusCode: privacySample.statusCode ? Number(privacySample.statusCode) : undefined,
+              headers: JSON.parse(privacySample.responseHeaders || '{}'),
+              body: privacySample.responseBody,
+            },
+            state: JSON.parse(privacySample.state || '{}'),
+          },
+        },
+        configOverride: preview && !preview.error ? preview.config : undefined,
+      });
+    },
+    onError: (error) => {
+      pushToast(error instanceof Error ? error.message : 'Privacy preview failed', 'error');
+    },
+    onSuccess: () => {
+      pushToast('Privacy preview ready.', 'success');
+    },
+  });
+
+  return (
+    <div className="page-layout">
+      <PageHeader
+        title="Processing"
+        subtitle="Manage enrichment profiles, processor templates, privacy profiles, and safe before/after preview workflows."
+      />
+
+      {!config ? (
+        <EmptyState title={pluginQuery.isLoading ? 'Loading processing config.' : 'Logging config unavailable.'} message="PlugCore has not exposed the current logging config yet." />
+      ) : (
+        <>
+          <div className="card-grid">
+            <Card title="Enrichment profiles">
+              <CodeBlock language="json" value={JSON.stringify((config.templates as Record<string, unknown> | undefined)?.enrichmentProfiles ?? {}, null, 2)} />
+            </Card>
+            <Card title="Processor templates">
+              <CodeBlock language="json" value={JSON.stringify((config.templates as Record<string, unknown> | undefined)?.processors ?? {}, null, 2)} />
+            </Card>
+            <Card title="Privacy profiles">
+              <CodeBlock language="json" value={JSON.stringify({
+                redactionProfiles: (config.templates as Record<string, unknown> | undefined)?.redactionProfiles ?? {},
+                maskingProfiles: (config.templates as Record<string, unknown> | undefined)?.maskingProfiles ?? {},
+              }, null, 2)} />
+            </Card>
+          </div>
+
+          <Card title="Create or update processing assets">
+            <div className="form-grid">
+              <Field label="Kind">
+                <SelectInput value={draft.kind} onChange={(event) => setDraft((current) => ({ ...current, kind: event.currentTarget.value as ProcessingKind }))}>
+                  <option value="enrichment-profile">Enrichment profile</option>
+                  <option value="processor-template">Processor template</option>
+                  <option value="redaction-profile">Redaction profile</option>
+                  <option value="masking-profile">Masking profile</option>
+                </SelectInput>
+              </Field>
+              <Field label="Name">
+                <TextInput value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.currentTarget.value }))} />
+              </Field>
+              <Field label="Change summary">
+                <TextInput value={draft.changeSummary} onChange={(event) => setDraft((current) => ({ ...current, changeSummary: event.currentTarget.value }))} />
+              </Field>
+            </div>
+            <Field label="Template / profile JSON">
+              <TextArea rows={14} value={draft.json} onChange={(event) => setDraft((current) => ({ ...current, json: event.currentTarget.value }))} placeholder='{"staticFields":{"team":"payments"}}' />
+            </Field>
+            <div className="button-row">
+              <Button tone="primary" disabled={applyMutation.isPending} onClick={applyDraft}>
+                Apply processing config
+              </Button>
+              <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-processing-draft.yaml') : undefined}>
+                Export YAML
+              </Button>
+            </div>
+            {preview ? (
+              <Card title="Preview">
+                <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
+              </Card>
+            ) : null}
+          </Card>
+
+          <Card title="Privacy preview" subtitle="Run a safe before/after preview against a recent event or guided sample.">
+            <div className="form-grid">
+              <Field label="Source type">
+                <SelectInput value={privacySource} onChange={(event) => setPrivacySource(event.currentTarget.value as 'recent' | 'sample')}>
+                  <option value="sample">Guided sample</option>
+                  <option value="recent">Recent event</option>
+                </SelectInput>
+              </Field>
+              {privacySource === 'recent' ? (
+                <Field label="Recent event">
+                  <SelectInput value={privacySeq} onChange={(event) => setPrivacySeq(event.currentTarget.value)}>
+                    <option value="">Choose an event</option>
+                    {(recentEventsQuery.data?.events ?? []).map((entry) => (
+                      <option key={entry.seq} value={String(entry.seq)}>
+                        #{entry.seq} {entry.method} {entry.path} [{entry.eventType}]
+                      </option>
+                    ))}
+                  </SelectInput>
+                </Field>
+              ) : null}
+            </div>
+
+            {privacySource === 'sample' ? (
+              <>
+                <div className="form-grid">
+                  <Field label="Event type">
+                    <SelectInput value={privacySample.eventType} onChange={(event) => setPrivacySample((current) => ({ ...current, eventType: event.currentTarget.value }))}>
+                      <option value="http.request">http.request</option>
+                      <option value="http.response">http.response</option>
+                      <option value="http.error">http.error</option>
+                    </SelectInput>
+                  </Field>
+                  <Field label="Channel">
+                    <SelectInput value={privacySample.channel} onChange={(event) => setPrivacySample((current) => ({ ...current, channel: event.currentTarget.value }))}>
+                      <option value="http">default</option>
+                      <option value="audit">audit</option>
+                    </SelectInput>
+                  </Field>
+                  <Field label="Method">
+                    <TextInput value={privacySample.method} onChange={(event) => setPrivacySample((current) => ({ ...current, method: event.currentTarget.value }))} />
+                  </Field>
+                  <Field label="Path">
+                    <TextInput value={privacySample.path} onChange={(event) => setPrivacySample((current) => ({ ...current, path: event.currentTarget.value }))} />
+                  </Field>
+                </div>
+                <div className="form-grid">
+                  <Field label="Request headers JSON">
+                    <TextArea rows={4} value={privacySample.requestHeaders} onChange={(event) => setPrivacySample((current) => ({ ...current, requestHeaders: event.currentTarget.value }))} />
+                  </Field>
+                  <Field label="Response headers JSON">
+                    <TextArea rows={4} value={privacySample.responseHeaders} onChange={(event) => setPrivacySample((current) => ({ ...current, responseHeaders: event.currentTarget.value }))} />
+                  </Field>
+                  <Field label="State JSON">
+                    <TextArea rows={4} value={privacySample.state} onChange={(event) => setPrivacySample((current) => ({ ...current, state: event.currentTarget.value }))} />
+                  </Field>
+                </div>
+                <div className="form-grid">
+                  <Field label="Request body">
+                    <TextArea rows={5} value={privacySample.requestBody} onChange={(event) => setPrivacySample((current) => ({ ...current, requestBody: event.currentTarget.value }))} />
+                  </Field>
+                  <Field label="Response body">
+                    <TextArea rows={5} value={privacySample.responseBody} onChange={(event) => setPrivacySample((current) => ({ ...current, responseBody: event.currentTarget.value }))} />
+                  </Field>
+                </div>
+              </>
+            ) : null}
+
+            <div className="button-row">
+              <Button tone="primary" disabled={privacyMutation.isPending} onClick={() => privacyMutation.mutate()}>
+                Run privacy preview
+              </Button>
+            </div>
+
+            {privacyMutation.data ? (
+              <div className="card-grid">
+                <Card title="Before">
+                  <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.before, null, 2)} />
+                </Card>
+                <Card title="After">
+                  <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.after, null, 2)} />
+                </Card>
+                <Card title="Changes">
+                  <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.changes, null, 2)} />
+                </Card>
+              </div>
+            ) : null}
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

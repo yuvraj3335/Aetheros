@@ -972,7 +972,8 @@ This phase creates the operational documentation required for enterprise complia
 ## 16. Backend + UI Architecture Direction
 
 <!-- Changed 2026-03-29: Enterprise architecture and React pivot -->
+<!-- Changed 2026-03-29: P68 shipped the full React page migration, legacy renderer removal, and /ui-legacy compatibility alias -->
 
 See `docs/UI_BACKEND_ARCHITECTURE.md` for the complete V2 architecture analysis, recommended direction, migration approach, risks, rationale, and reusable agent prompt block.
 
-This section exists as a cross-reference. The architecture document is the source of truth for all backend+UI architecture decisions. The V1 migration (P59–P63) is complete and delivered the service layer, SSE, and initial UI improvements. The V2 migration (P64–P69) delivers the enterprise-grade architecture: OpenAPI contracts, admin security, strict backend decoupling, and the React/Vite SPA pivot.
+This section exists as a cross-reference. The architecture document is the source of truth for all backend+UI architecture decisions. The V1 migration (P59–P63) is complete and delivered the service layer, SSE, and initial UI improvements. The V2 migration (P64–P69) delivered P64–P68 on 2026-03-29: OpenAPI contracts, admin security, strict backend decoupling, and the full React/Vite SPA pivot with the legacy UI removed. P69 remains as the final enterprise-operability documentation phase.

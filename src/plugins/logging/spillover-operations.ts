@@ -16,6 +16,7 @@ export type SpilloverOperationsStatus = 'idle' | 'backlogged' | 'recovering' | '
 
 export interface SpilloverOperationsDestinationState {
   id: string;
+  destinationId: string;
   label: string;
   status: SpilloverOperationsStatus;
   channel: 'default' | 'audit';
@@ -32,6 +33,9 @@ export interface SpilloverOperationsDestinationState {
   oldestQueuedAt?: string;
   oldestQueuedAgeMs?: number;
   spillover: DeliverySpilloverRuntimeState;
+  spilloverEnabled: boolean;
+  spilloverItems: number;
+  spilloverBytes: number;
   retention: {
     maxItems: number;
     maxBytes: number;
@@ -101,6 +105,7 @@ export interface LoggingSpilloverOperationsState {
     maxUtilizationPct: number;
     guidance: string[];
   };
+  destinations: SpilloverOperationsDestinationState[];
   channels: {
     default: SpilloverOperationsChannelState;
     audit: SpilloverOperationsChannelState;
@@ -124,6 +129,13 @@ export function buildLoggingSpilloverOperationsState(input: {
   const defaultChannel = buildChannelState(input.defaultChannel);
   const auditChannel = buildChannelState(input.auditChannel);
   const channels = [defaultChannel, auditChannel];
+  const destinations = channels.flatMap((channel) => (
+    [
+      ...channel.transports.http.destinations,
+      ...channel.transports.otlp.destinations,
+      ...channel.transports.sinks.destinations,
+    ]
+  ));
 
   const totalDestinations = sum(channels.map((channel) => channel.totalDestinations));
   const spilloverEnabledDestinations = sum(channels.map((channel) => channel.spilloverEnabledDestinations));
@@ -159,6 +171,7 @@ export function buildLoggingSpilloverOperationsState(input: {
         oldestBacklogAgeMs,
       }),
     },
+    destinations,
     channels: {
       default: defaultChannel,
       audit: auditChannel,
@@ -296,6 +309,7 @@ function buildDestinationState(input: {
 
   return {
     id: destination.id,
+    destinationId: destination.id,
     label: buildDestinationLabel(channel, transport, destination.id),
     status,
     channel,
@@ -312,6 +326,9 @@ function buildDestinationState(input: {
     oldestQueuedAt: destination.oldestQueuedAt,
     oldestQueuedAgeMs: destination.oldestQueuedAgeMs,
     spillover,
+    spilloverEnabled: spillover.enabled,
+    spilloverItems: spillover.storedItems,
+    spilloverBytes: spillover.storedBytes,
     retention: {
       maxItems: spillover.maxItems,
       maxBytes: spillover.maxBytes,

@@ -773,17 +773,22 @@ describe('Admin API', () => {
     expect(res.body).toContain('/ui/assets/');
   });
 
-  it('serves the legacy operator UI as HTML at /ui-legacy', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
+  it('serves /ui-legacy as a compatibility alias for the React operator UI', async () => {
+    const uiRes = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const legacyRes = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
 
-    expect(res.statusCode).toBe(200);
-    expect(res.headers['content-type']).toContain('text/html');
-    expect(res.body).toContain('<!DOCTYPE html>');
-    expect(res.body).toContain('PlugCore');
-    expect(res.body).toContain('id="sidebar"');
-    expect(res.body).toContain('id="content"');
-    expect(res.body).toContain('Capabilities');
-    expect(res.body).toContain('Dashboard');
+    expect(legacyRes.statusCode).toBe(200);
+    expect(legacyRes.headers['content-type']).toContain('text/html');
+    expect(legacyRes.body).toBe(uiRes.body);
+  });
+
+  it('falls back to the React operator UI for /ui-legacy deep links', async () => {
+    const uiRes = await admin.fastify.inject({ method: 'GET', url: '/ui' });
+    const legacyRes = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy/processing' });
+
+    expect(legacyRes.statusCode).toBe(200);
+    expect(legacyRes.headers['content-type']).toContain('text/html');
+    expect(legacyRes.body).toBe(uiRes.body);
   });
 
   it('serves built Vite asset files for the React operator UI', async () => {
@@ -909,82 +914,6 @@ describe('Admin API', () => {
     );
   });
 
-  it('UI includes the setup wizard page', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('setup');
-    expect(res.body).toContain('Setup');
-    expect(res.body).toContain('wz-steps');
-    expect(res.body).toContain('Setup Wizard');
-  });
-
-  it('UI includes configuration form elements', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('btn-edit-cfg');
-    expect(res.body).toContain('btn-add-rule');
-    expect(res.body).toContain('btn-add-dest');
-    expect(res.body).toContain('formActive');
-  });
-
-  it('UI includes YAML export functionality', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('toYaml');
-    expect(res.body).toContain('Download YAML');
-    expect(res.body).toContain('text/yaml');
-    expect(res.body).toContain('plugcore-config.yaml');
-  });
-
-  it('UI includes form validation helpers', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('vRequired');
-    expect(res.body).toContain('vUrl');
-    expect(res.body).toContain('has-error');
-    expect(res.body).toContain('ferr');
-  });
-
-  it('UI includes secret-safe input guidance', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('secret-hint');
-    expect(res.body).toContain('environment variable');
-    expect(res.body).toContain('tokenEnv');
-    expect(res.body).toContain('passwordEnv');
-  });
-
-  it('UI includes preview/apply workflow', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('showPreviewPanel');
-    expect(res.body).toContain('preview-panel');
-    expect(res.body).toContain('preview-tabs');
-    expect(res.body).toContain('Validate & Apply');
-  });
-
-  it('UI includes config history workflow and audited apply controls', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Config History');
-    expect(res.body).toContain('renderConfigHistoryDiffPanel');
-    expect(res.body).toContain('cfg-history-diff');
-    expect(res.body).toContain('cfg-history-view');
-    expect(res.body).toContain('cfg-history-rollback');
-    expect(res.body).toContain('cfg-preview-summary');
-    expect(res.body).toContain('cfg-change-summary');
-    expect(res.body).toContain('wz-change-summary');
-    expect(res.body).toContain('/plugins/logging/config/history/apply');
-    expect(res.body).toContain('/plugins/logging/config/history/');
-  });
-
   it('returns 304 for config history when the revision ETag matches and refreshes after changes', async () => {
     const first = await admin.fastify.inject({
       method: 'GET',
@@ -1030,115 +959,6 @@ describe('Admin API', () => {
     expect(refreshed.headers.etag).toBeTruthy();
     expect(refreshed.headers.etag).not.toBe(first.headers.etag);
     expect(refreshed.json().currentRevisionId).toBe('logging-cfg-2');
-  });
-
-  it('UI includes delivery preflight workflow across live, edit, preview, and wizard flows', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Delivery Readiness');
-    expect(res.body).toContain('Live Config Preflight');
-    expect(res.body).toContain('cfg-preflight');
-    expect(res.body).toContain('btn-preview-preflight');
-    expect(res.body).toContain('wz-preflight');
-    expect(res.body).toContain('/plugins/logging/preflight');
-    expect(res.body).toContain('renderPreflightSection');
-  });
-
-  it('UI includes the spillover operations workflow and guarded purge handling', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('spillover');
-    expect(res.body).toContain('Spillover Ops');
-    expect(res.body).toContain('Spillover Ops Center');
-    expect(res.body).toContain('Open Spillover Ops');
-    expect(res.body).toContain('confirmPurge');
-    expect(res.body).toContain('Purge disk spillover');
-  });
-
-  it('UI wizard includes all configuration steps', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Basics');
-    expect(res.body).toContain('Local Outputs');
-    expect(res.body).toContain('Remote Destination');
-    expect(res.body).toContain('Delivery');
-    expect(res.body).toContain('Privacy');
-    expect(res.body).toContain('Audit');
-    expect(res.body).toContain('Review');
-  });
-
-  it('UI includes partner onboarding controls and corrected guided-config builders', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('wz-dest-type');
-    expect(res.body).toContain("renderDestinationWorkflowChooser('wz'");
-    expect(res.body).toContain('data-workflow-pick');
-    expect(res.body).toContain('No Remote Destination');
-    expect(res.body).toContain('Datadog');
-    expect(res.body).toContain('Splunk HEC');
-    expect(res.body).toContain('Elastic');
-    expect(res.body).toContain('Grafana Loki');
-    expect(res.body).toContain('OTLP Collector');
-    expect(res.body).toContain('Buffered HTTP Sink');
-    expect(res.body).toContain('wz-http-template');
-    expect(res.body).toContain('wz-otlp-template');
-    expect(res.body).toContain('wz-delivery-template');
-    expect(res.body).toContain('wz-otlp-url');
-    expect(res.body).toContain('wz-otlp-resource-attrs');
-    expect(res.body).toContain("renderHttpPartnerOnboardingFields('wz')");
-    expect(res.body).toContain('datadog-source');
-    expect(res.body).toContain('splunk-sourcetype');
-    expect(res.body).toContain('elastic-ds-dataset');
-    expect(res.body).toContain('loki-label-fields');
-    expect(res.body).toContain('wz-auth-header');
-    expect(res.body).toContain('wz-auth-username-env');
-    expect(res.body).toContain('ad-type');
-    expect(res.body).toContain("renderDestinationWorkflowChooser('ad'");
-    expect(res.body).toContain('ad-http-template');
-    expect(res.body).toContain('ad-otlp-template');
-    expect(res.body).toContain('ad-sink-template');
-    expect(res.body).toContain('ad-otlp-url');
-    expect(res.body).toContain('ad-sink-url');
-    expect(res.body).toContain('ad-otlp-resource-attrs');
-    expect(res.body).toContain('ad-sink-type');
-    expect(res.body).toContain("renderHttpPartnerOnboardingFields('ad')");
-    expect(res.body).toContain('ad-auth-header');
-    expect(res.body).toContain('ad-auth-password-env');
-    expect(res.body).toContain('cfg.redaction.masking');
-    expect(res.body).toContain('captureWizardInputs');
-  });
-
-  it('UI includes reusable config management controls', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Reusable Config');
-    expect(res.body).toContain('pgReuse');
-    expect(res.body).toContain('reuse-open');
-    expect(res.body).toContain('remote-http');
-    expect(res.body).toContain('remote-sink');
-    expect(res.body).toContain('delivery-template');
-    expect(res.body).toContain('ru-preview');
-    expect(res.body).toContain('ru-vendor-json');
-    expect(res.body).toContain('ru-sink-type');
-    expect(res.body).toContain('ru-tls-enabled');
-    expect(res.body).toContain('Reusable Credential Posture');
-    expect(res.body).toContain('secretPostureBody');
-    expect(res.body).toContain('reusableSecretPosture');
-  });
-
-  it('UI includes destination credential posture helpers', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Credential Posture');
-    expect(res.body).toContain('secretPostureCell');
-    expect(res.body).toContain('collectDestinationSecretEntries');
-    expect(res.body).toContain('secretReferenceHealth');
   });
 
   it('capabilities catalog describes OTLP workflows accurately', async () => {
@@ -1215,73 +1035,6 @@ describe('Admin API', () => {
       expect.stringContaining('missing or empty environment-variable references'),
       expect.stringContaining('Outputs and Reusable Config pages show operator-facing warnings'),
     ]));
-  });
-
-  it('UI includes processing page with enrichment profile CRUD controls', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Enrichment Profiles');
-    expect(res.body).toContain('Processor Templates');
-    expect(res.body).toContain('ep-open');
-    expect(res.body).toContain('ep-delete');
-    expect(res.body).toContain('pt-open');
-    expect(res.body).toContain('pt-delete');
-    expect(res.body).toContain('Create Enrichment Profile');
-    expect(res.body).toContain('Create Processor Template');
-    expect(res.body).toContain('showEpForm');
-    expect(res.body).toContain('showPtForm');
-  });
-
-  it('UI includes quick-add processor form with type-specific fields', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Quick-Add Processor');
-    expect(res.body).toContain('renderQuickAddProc');
-    expect(res.body).toContain('buildQuickAddEntry');
-    expect(res.body).toContain('syncProcFormFields');
-    expect(res.body).toContain('parseMappingLines');
-    expect(res.body).toContain('header-enricher');
-    expect(res.body).toContain('query-enricher');
-    expect(res.body).toContain('request-enricher');
-    expect(res.body).toContain('state-enricher');
-    expect(res.body).toContain('field-map');
-    expect(res.body).toContain('datadog-log-correlation');
-  });
-
-  it('UI includes enrichment profile form with assignment controls', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('renderEpForm');
-    expect(res.body).toContain('renderPtForm');
-    expect(res.body).toContain('ep-assign-default');
-    expect(res.body).toContain('ep-assign-audit');
-    expect(res.body).toContain('ep-preview');
-    expect(res.body).toContain('ep-cancel');
-    expect(res.body).toContain('pt-preview');
-    expect(res.body).toContain('pt-cancel');
-    expect(res.body).toContain('procProfileUsage');
-    expect(res.body).toContain('procTemplateUsage');
-  });
-
-  it('UI includes privacy profile management and preview workflows', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Redaction Profiles');
-    expect(res.body).toContain('Masking Profiles');
-    expect(res.body).toContain('Create Redaction Profile');
-    expect(res.body).toContain('Create Masking Profile');
-    expect(res.body).toContain('showRpForm');
-    expect(res.body).toContain('showMpForm');
-    expect(res.body).toContain('renderRpForm');
-    expect(res.body).toContain('renderMpForm');
-    expect(res.body).toContain('Privacy Preview');
-    expect(res.body).toContain('privacy-preview-run');
-    expect(res.body).toContain('/events/privacy-preview');
-    expect(res.body).toContain('privacyWorkingCfg');
   });
 
   it('capabilities catalog describes processing workflows accurately', async () => {
@@ -1667,29 +1420,6 @@ describe('Admin API', () => {
     expect(samplingMetrics.find((m: { name: string; labels: Record<string, string> }) => m.name === 'plugcore_sampling_total_requests' && m.labels.channel === 'default').value).toBe(100);
   });
 
-  it('UI includes the metrics page and sampling controls', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('metrics');
-    expect(res.body).toContain('Metrics');
-    expect(res.body).toContain('pgMetrics');
-    expect(res.body).toContain('/metrics/json');
-    expect(res.body).toContain('Prometheus');
-    expect(res.body).toContain('Alert Rule Recommendations');
-    expect(res.body).toContain('Threshold Posture');
-    expect(res.body).toContain('Threshold Policies');
-    expect(res.body).toContain('metrics-threshold-preview');
-    expect(res.body).toContain('metrics-threshold-default');
-    // Sampling in wizard
-    expect(res.body).toContain('wz-samp-success');
-    expect(res.body).toContain('wz-samp-error');
-    expect(res.body).toContain('wz-samp-slow-rate');
-    // Sampling in dashboard/metrics
-    expect(res.body).toContain('plugcore_sampling_');
-    expect(res.body).toContain('Response Sampling');
-  });
-
   it('capabilities catalog includes sampling capability', async () => {
     const res = await admin.fastify.inject({ method: 'GET', url: '/capabilities' });
     expect(res.statusCode).toBe(200);
@@ -1709,18 +1439,6 @@ describe('Admin API', () => {
     const inspectorCap = cats.find((c: { id: string }) => c.id === 'event-inspector');
     expect(inspectorCap).toBeDefined();
     expect(inspectorCap.name).toBe('Live Event Inspector');
-  });
-
-  it('UI includes guided rule delivery targeting controls and preview workflow', async () => {
-    const res = await admin.fastify.inject({ method: 'GET', url: '/ui-legacy' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('Guided Delivery Intent');
-    expect(res.body).toContain('rule-target-add');
-    expect(res.body).toContain('Preview Matches & Outputs');
-    expect(res.body).toContain('renderRuleTargetEditor');
-    expect(res.body).toContain('renderRuleTestPanel');
-    expect(res.body).toContain('Resolved Delivery');
   });
 
   it('capabilities catalog describes guided rule delivery workflows accurately', async () => {

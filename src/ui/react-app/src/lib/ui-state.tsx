@@ -1,0 +1,92 @@
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type PropsWithChildren,
+} from 'react';
+
+export interface EventFilterState {
+  channel: string;
+  eventType: string;
+  level: string;
+  method: string;
+  path: string;
+  search: string;
+  statusMin: string;
+  statusMax: string;
+}
+
+export interface ToastMessage {
+  id: string;
+  tone: 'success' | 'warning' | 'error' | 'info';
+  message: string;
+}
+
+interface OperatorUiUiContextValue {
+  sidebarOpen: boolean;
+  setSidebarOpen(next: boolean): void;
+  eventFilters: EventFilterState;
+  setEventFilters(update: Partial<EventFilterState>): void;
+  resetEventFilters(): void;
+  toasts: ToastMessage[];
+  pushToast(message: string, tone?: ToastMessage['tone']): void;
+  dismissToast(id: string): void;
+}
+
+const DEFAULT_EVENT_FILTERS: EventFilterState = {
+  channel: '',
+  eventType: '',
+  level: '',
+  method: '',
+  path: '',
+  search: '',
+  statusMin: '',
+  statusMax: '',
+};
+
+const OperatorUiUiContext = createContext<OperatorUiUiContextValue | null>(null);
+
+export function OperatorUiStateProvider({ children }: PropsWithChildren): JSX.Element {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [eventFilters, setStoredEventFilters] = useState<EventFilterState>(DEFAULT_EVENT_FILTERS);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const value = useMemo<OperatorUiUiContextValue>(() => ({
+    sidebarOpen,
+    setSidebarOpen,
+    eventFilters,
+    setEventFilters(update) {
+      setStoredEventFilters((current) => ({ ...current, ...update }));
+    },
+    resetEventFilters() {
+      setStoredEventFilters(DEFAULT_EVENT_FILTERS);
+    },
+    toasts,
+    pushToast(message, tone = 'info') {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      setToasts((current) => [...current, { id, tone, message }]);
+      window.setTimeout(() => {
+        setToasts((current) => current.filter((toast) => toast.id !== id));
+      }, 3500);
+    },
+    dismissToast(id) {
+      setToasts((current) => current.filter((toast) => toast.id !== id));
+    },
+  }), [eventFilters, sidebarOpen, toasts]);
+
+  return (
+    <OperatorUiUiContext.Provider value={value}>
+      {children}
+    </OperatorUiUiContext.Provider>
+  );
+}
+
+export function useOperatorUiState(): OperatorUiUiContextValue {
+  const context = useContext(OperatorUiUiContext);
+  if (!context) {
+    throw new Error('useOperatorUiState must be used inside OperatorUiStateProvider');
+  }
+
+  return context;
+}

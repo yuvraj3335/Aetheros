@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createOperatorUiFixtures,
+  installOperatorUiMocks,
+  renderOperatorUiAt,
+  resetOperatorUiTestState,
+} from './test-helpers.js';
+
+describe('React operator UI pages', () => {
+  beforeEach(() => {
+    installOperatorUiMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+    resetOperatorUiTestState();
+  });
+
+  it('renders the dashboard route', async () => {
+    renderOperatorUiAt('/ui/');
+    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByText('Quick paths');
+    expect(screen.getByText('Event Buffer')).toBeInTheDocument();
+  });
+
+  it('renders the capabilities route', async () => {
+    renderOperatorUiAt('/ui/capabilities');
+    await screen.findByRole('heading', { name: 'Capabilities' });
+    await screen.findByRole('heading', { name: 'Logging' });
+    expect(screen.getByText('event-inspector')).toBeInTheDocument();
+  });
+
+  it('renders the setup route', async () => {
+    renderOperatorUiAt('/ui/setup');
+    await screen.findByRole('heading', { name: 'Setup' });
+    expect(screen.getByText('Wizard Progress')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
+    expect(screen.getByLabelText('File path')).toBeInTheDocument();
+  });
+
+  it('renders the channels route', async () => {
+    renderOperatorUiAt('/ui/channels');
+    await screen.findByRole('heading', { name: 'Channels' });
+    await screen.findByText('Default channel');
+    expect((await screen.findAllByText('Sampling')).length).toBeGreaterThan(0);
+  });
+
+  it('renders the outputs route', async () => {
+    renderOperatorUiAt('/ui/outputs');
+    await screen.findByRole('heading', { name: 'Outputs' });
+    expect(screen.getByText('Current destinations')).toBeInTheDocument();
+    expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
+  });
+
+  it('renders the event inspector route', async () => {
+    renderOperatorUiAt('/ui/events');
+    await screen.findByRole('heading', { name: 'Event Inspector' });
+    expect(screen.getByText('Matched Events')).toBeInTheDocument();
+    await screen.findByRole('button', { name: /#103/i });
+    fireEvent.change(screen.getByPlaceholderText('status 500 checkout auth'), { target: { value: 'timeout' } });
+    expect(await screen.findByRole('button', { name: /#102/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /#103/i })).not.toBeInTheDocument();
+  });
+
+  it('renders the payload simulator route', async () => {
+    renderOperatorUiAt('/ui/simulator');
+    await screen.findByRole('heading', { name: 'Payload Simulator' });
+    expect(screen.getByText('Simulator input')).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: /HTTP output: primary-http/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run simulation' })).toBeInTheDocument();
+  });
+
+  it('renders the delivery route', async () => {
+    renderOperatorUiAt('/ui/delivery');
+    await screen.findByRole('heading', { name: 'Delivery & Controls' });
+    expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Pause all' })).toBeInTheDocument();
+  });
+
+  it('renders the spillover route', async () => {
+    renderOperatorUiAt('/ui/spillover');
+    await screen.findByRole('heading', { name: 'Spillover Ops' });
+    await screen.findByText('Destination posture');
+    expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
+  });
+
+  it('renders the spillover route when compatibility destinations are absent', async () => {
+    const fixtures = createOperatorUiFixtures();
+    delete (fixtures.plugin.runtime.spilloverOperations as { destinations?: unknown[] }).destinations;
+
+    installOperatorUiMocks(fixtures);
+    renderOperatorUiAt('/ui/spillover');
+
+    await screen.findByRole('heading', { name: 'Spillover Ops' });
+    expect(await screen.findByText('Spillover summary')).toBeInTheDocument();
+    expect(await screen.findByText('Destination posture')).toBeInTheDocument();
+  });
+
+  it('renders the metrics route', async () => {
+    renderOperatorUiAt('/ui/metrics');
+    await screen.findByRole('heading', { name: 'Metrics & Alerts' });
+    await screen.findByText('Per-Destination Telemetry');
+    expect(screen.getByText('Queue depth warning')).toBeInTheDocument();
+  });
+
+  it('renders the reusable config route', async () => {
+    renderOperatorUiAt('/ui/reuse');
+    await screen.findByRole('heading', { name: 'Reusable Config' });
+    await screen.findByText('Create or update reusable config');
+    expect(screen.getByText('Quick deletes')).toBeInTheDocument();
+  });
+
+  it('renders the processing route', async () => {
+    renderOperatorUiAt('/ui/processing');
+    await screen.findByRole('heading', { name: 'Processing' });
+    await screen.findByText('Create or update processing assets');
+    expect(screen.getByText('Privacy preview')).toBeInTheDocument();
+  });
+
+  it('renders the configuration route', async () => {
+    renderOperatorUiAt('/ui/configuration');
+    await screen.findByRole('heading', { name: 'Configuration' });
+    expect(screen.getByText('Logging config editor')).toBeInTheDocument();
+    expect((await screen.findAllByText('rule-checkout')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('logging-cfg-3')).toBeInTheDocument();
+  });
+});
