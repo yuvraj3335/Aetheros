@@ -170,9 +170,9 @@ export interface paths {
     };
     "/plugins/{name}/config/history/diff": {
         parameters: {
-            query?: {
-                from?: components["parameters"]["ConfigHistoryFromParam"];
-                to?: components["parameters"]["ConfigHistoryToParam"];
+            query: {
+                from: components["parameters"]["ConfigHistoryFromParam"];
+                to: components["parameters"]["ConfigHistoryToParam"];
             };
             header?: never;
             path: {
@@ -1893,9 +1893,9 @@ export interface operations {
     };
     diffPluginConfigHistory: {
         parameters: {
-            query?: {
-                from?: components["parameters"]["ConfigHistoryFromParam"];
-                to?: components["parameters"]["ConfigHistoryToParam"];
+            query: {
+                from: components["parameters"]["ConfigHistoryFromParam"];
+                to: components["parameters"]["ConfigHistoryToParam"];
             };
             header?: never;
             path: {

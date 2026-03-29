@@ -248,4 +248,60 @@ describe('admin OpenAPI integration', () => {
       error: 'Query parameter "unexpected" is not supported',
     });
   });
+
+  it('allows omitted optional request bodies defined in the OpenAPI contract', async () => {
+    const runtimeAction = await admin.fastify.inject({
+      method: 'POST',
+      url: '/plugins/logging/runtime/actions/pause',
+    });
+
+    expect(runtimeAction.statusCode).toBe(200);
+    expect(runtimeAction.json()).toMatchObject({
+      ok: true,
+      events: [],
+    });
+
+    const preflight = await admin.fastify.inject({
+      method: 'POST',
+      url: '/plugins/logging/preflight',
+    });
+
+    expect(preflight.statusCode).toBe(200);
+    expect(preflight.json()).toMatchObject({
+      ok: true,
+      events: [],
+    });
+
+    const updateConfig = await admin.fastify.inject({
+      method: 'PUT',
+      url: '/plugins/logging/config',
+      payload: { preset: 'dev' },
+    });
+
+    expect(updateConfig.statusCode).toBe(200);
+
+    const rollback = await admin.fastify.inject({
+      method: 'POST',
+      url: '/plugins/logging/config/history/logging-cfg-1/rollback',
+    });
+
+    expect(rollback.statusCode).toBe(200);
+    expect(rollback.json()).toMatchObject({
+      ok: true,
+      rolledBackToRevisionId: 'logging-cfg-1',
+    });
+  });
+
+  it('enforces required config-history diff query params from the OpenAPI contract', async () => {
+    const res = await admin.fastify.inject({
+      method: 'GET',
+      url: '/plugins/logging/config/history/diff',
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({
+      error: expect.stringContaining('Query parameter'),
+    });
+    expect(res.json().error).toContain('"from"');
+  });
 });

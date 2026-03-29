@@ -263,7 +263,15 @@ export function getAdminRouteSchema(operationId: string): FastifySchema {
   const params = buildParameterSchema(locatedOperation.parameters, 'path');
   const querystring = buildParameterSchema(locatedOperation.parameters, 'query');
   const headers = buildParameterSchema(locatedOperation.parameters, 'header');
-  const body = pickMediaTypeSchema(locatedOperation.operation.requestBody?.content);
+  let body = pickMediaTypeSchema(locatedOperation.operation.requestBody?.content);
+  if (body && locatedOperation.operation.requestBody?.required === false) {
+    body = {
+      anyOf: [
+        body,
+        { type: 'null' },
+      ],
+    };
+  }
 
   const response = Object.fromEntries(
     Object.entries(locatedOperation.operation.responses ?? {})

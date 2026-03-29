@@ -1021,15 +1021,17 @@ components:
     ConfigHistoryFromParam:
       name: from
       in: query
-      required: false
+      required: true
       schema:
         type: string
+        minLength: 1
     ConfigHistoryToParam:
       name: to
       in: query
-      required: false
+      required: true
       schema:
         type: string
+        minLength: 1
     EventsChannelQuery:
       name: channel
       in: query

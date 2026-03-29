@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R19
+> **Next recommended slice:** R20
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 18 |
+| Done | 19 |
 | In progress | 0 |
-| Pending | 13 |
+| Pending | 12 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -37,7 +37,7 @@
 | R16 | admin/routes | P4 | done | 2026-03-30 | 2026-03-30 | 2 | 1 | pass |
 | R17 | admin/services core | P4 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R18 | admin/services secondary | P4 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
-| R19 | admin/openapi+interfaces | P4 | pending | - | - | - | - | - |
+| R19 | admin/openapi+interfaces | P4 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R20 | cli/commands | P5 | pending | - | - | - | - | - |
 | R21 | cli/utils+entry | P5 | pending | - | - | - | - | - |
 | R22 | ui/shell+navigation | P6 | pending | - | - | - | - | - |
@@ -1260,29 +1260,59 @@ _None_
 
 ### R19 -- Admin OpenAPI & Interfaces
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/admin/openapi.ts`
+- **Function:** `getAdminRouteSchema` (line 256)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Optional OpenAPI request bodies were always converted into a required Fastify `body` schema, so routes that explicitly allow omitted payloads still failed validation before reaching their handlers.
+- **Failure scenario:** `POST /plugins/{name}/runtime/actions/{action}`, `POST /plugins/{name}/preflight`, and `POST /plugins/{name}/config/history/{revisionId}/rollback` returned `400 Request body must be object` whenever the client omitted the body, even though both the OpenAPI contract and the route code allow `undefined`.
+- **Recommended fix:** Wrap non-required request-body schemas in a nullable union before attaching them to Fastify so omitted bodies validate while provided payloads still use the OpenAPI schema.
+
+- **File:** `openapi/admin-api.yaml`
+- **Function:** `diffPluginConfigHistory` parameter contract (`ConfigHistoryFromParam`, `ConfigHistoryToParam`, line 1021)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The OpenAPI spec marked the `from` and `to` diff query params as optional even though the handler rejects missing values before service execution.
+- **Failure scenario:** Generated client types allowed `/plugins/{name}/config/history/diff` calls without `from`/`to`, and Fastify schema validation could not stop those requests early because the OpenAPI-derived query schema did not require them.
+- **Recommended fix:** Mark both query params as required and non-empty in the OpenAPI spec, then regenerate the derived admin API types.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/admin/openapi.ts:256`, `getAdminRouteSchema`
+- **Failure scenario:** Optional-body plugin admin routes rejected body-less requests with `400 Request body must be object` instead of reaching the handler with `request.body === undefined`.
+- **Root cause:** `getAdminRouteSchema` always emitted the resolved request-body schema directly, which makes Fastify validate an omitted body against the object schema as if it were required.
+- **Code change:** Wrapped request bodies whose OpenAPI `required` flag is `false` in `anyOf: [schema, { type: 'null' }]` before returning the Fastify schema.
+- **Why correct:** Fastify accepts omitted request bodies against the nullable union, while non-empty payloads still have to satisfy the original OpenAPI schema. The fix restores the documented behavior for runtime action, preflight, and rollback routes without loosening validation for required bodies.
+- **Compatibility:** Required request bodies are unchanged; only previously broken optional-body routes now accept omitted payloads.
+
+- **Location:** `openapi/admin-api.yaml:1021`, `ConfigHistoryFromParam` / `ConfigHistoryToParam`
+- **Failure scenario:** The diff endpoint contract advertised optional `from`/`to` params even though the route rejects missing values, and the generated admin API types mirrored that bad contract.
+- **Root cause:** Both reusable query parameter definitions were declared with `required: false` and no non-empty guard.
+- **Code change:** Updated `from` and `to` to `required: true` with `minLength: 1`, then regenerated `src/generated/admin-api.ts`.
+- **Why correct:** The OpenAPI contract, runtime validation, and generated client types now agree that both diff tokens must be present and non-empty before the request reaches the handler.
+- **Compatibility:** This is a contract-tightening change for callers that relied on the incorrect optional typing, but it matches the endpoint’s actual runtime behavior and removes a false affordance.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- alignment checks completed:
+  1. Verified optional-body route coverage for `runPluginRuntimeAction`, `runPluginPreflight`, and `rollbackPluginConfigHistory`.
+  2. Verified schema-to-handler alignment for `diffPluginConfigHistory` query requirements and regenerated the derived API types.
+  3. Verified `IPluginCatalog` / `IPluginRuntime` / `ILoggingPluginRuntime` usage against `src/plugins/admin-plugin-catalog.ts`, `src/admin/server.ts`, and `src/admin/context.ts`; no interface drift found.
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 
