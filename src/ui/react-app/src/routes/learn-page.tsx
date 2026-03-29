@@ -1,0 +1,468 @@
+import { useMutation } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Badge, Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, TextArea, TextInput } from '../components/ui.js';
+import { useCapabilitiesQuery, useOpenApiQuery, useRecipesQuery } from '../hooks/use-operator-data.js';
+import { api } from '../lib/api.js';
+import {
+  buildLearnApiOperations,
+  buildLearnHowToEntries,
+  buildLearnTutorials,
+  createLearnApiDraft,
+  executeLearnApiRequest,
+  filterLearnApiOperations,
+  filterLearnHowToEntries,
+  type LearnApiDraft,
+  type LearnApiExecutionResult,
+  type LearnTutorial,
+} from '../lib/learn.js';
+import { safeJsonStringify } from '../lib/format.js';
+import { useOperatorUiState } from '../lib/ui-state.js';
+
+function buildRequestPreview(selectedMethod: string, selectedPath: string, draft: LearnApiDraft): string {
+  const parts = [`${selectedMethod} ${selectedPath}`];
+
+  if (draft.headersText.trim()) {
+    parts.push('\nHeaders:\n' + draft.headersText.trim());
+  }
+  if (draft.pathParamsText.trim()) {
+    parts.push('\nPath params:\n' + draft.pathParamsText.trim());
+  }
+  if (draft.queryText.trim()) {
+    parts.push('\nQuery params:\n' + draft.queryText.trim());
+  }
+  if (draft.bodyText.trim()) {
+    parts.push('\nBody:\n' + draft.bodyText.trim());
+  }
+
+  return parts.join('\n');
+}
+
+export function LearnPage(): JSX.Element {
+  const { pushToast } = useOperatorUiState();
+  const location = useLocation();
+  const capabilitiesQuery = useCapabilitiesQuery();
+  const recipesQuery = useRecipesQuery();
+  const openApiQuery = useOpenApiQuery();
+
+  const tutorials = useMemo(
+    () => buildLearnTutorials(recipesQuery.data, capabilitiesQuery.data),
+    [capabilitiesQuery.data, recipesQuery.data],
+  );
+  const operations = useMemo(
+    () => buildLearnApiOperations(openApiQuery.data),
+    [openApiQuery.data],
+  );
+  const howToEntries = useMemo(
+    () => buildLearnHowToEntries(tutorials, operations),
+    [operations, tutorials],
+  );
+
+  const [howToSearch, setHowToSearch] = useState('');
+  const [apiSearch, setApiSearch] = useState('');
+  const [selectedOperationId, setSelectedOperationId] = useState('');
+  const [draft, setDraft] = useState<LearnApiDraft>({
+    pathParamsText: '',
+    queryText: '',
+    headersText: '',
+    bodyText: '',
+  });
+  const [apiResult, setApiResult] = useState<LearnApiExecutionResult | null>(null);
+  const [tutorialPreviewResults, setTutorialPreviewResults] = useState<Record<string, unknown>>({});
+
+  const filteredHowToEntries = useMemo(
+    () => filterLearnHowToEntries(howToEntries, howToSearch),
+    [howToEntries, howToSearch],
+  );
+  const filteredOperations = useMemo(
+    () => filterLearnApiOperations(operations, apiSearch),
+    [apiSearch, operations],
+  );
+  const selectedOperation = useMemo(
+    () => operations.find((operation) => operation.id === selectedOperationId) ?? filteredOperations[0] ?? null,
+    [filteredOperations, operations, selectedOperationId],
+  );
+
+  useEffect(() => {
+    if (!location.hash) {
+      return;
+    }
+
+    const target = document.getElementById(location.hash.slice(1));
+    target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [location.hash, openApiQuery.data, recipesQuery.data]);
+
+  useEffect(() => {
+    if (filteredOperations.length === 0) {
+      return;
+    }
+
+    const selectedStillVisible = filteredOperations.some((operation) => operation.id === selectedOperationId);
+    if (!selectedOperationId || !selectedStillVisible) {
+      setSelectedOperationId(filteredOperations[0]!.id);
+    }
+  }, [filteredOperations, selectedOperationId]);
+
+  useEffect(() => {
+    if (!selectedOperation) {
+      return;
+    }
+
+    setDraft(createLearnApiDraft(selectedOperation));
+    setApiResult(null);
+  }, [selectedOperation?.id]);
+
+  const tutorialPreviewMutation = useMutation({
+    mutationFn: async (tutorial: LearnTutorial) => ({
+      tutorialId: tutorial.id,
+      result: await api.simulateEvent({
+        source: tutorial.sample,
+        configOverride: tutorial.config,
+        target: tutorial.previewTarget,
+      }),
+    }),
+    onSuccess: ({ tutorialId, result }) => {
+      setTutorialPreviewResults((current) => ({
+        ...current,
+        [tutorialId]: result,
+      }));
+      pushToast('Expected-output preview ready', 'success');
+    },
+    onError: (error) => {
+      pushToast(error instanceof Error ? error.message : 'Preview failed', 'error');
+    },
+  });
+
+  const apiExecutionMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedOperation) {
+        throw new Error('Choose an endpoint first');
+      }
+
+      return executeLearnApiRequest(selectedOperation, draft);
+    },
+    onSuccess: (result) => {
+      setApiResult(result);
+      pushToast(`Executed ${result.method} ${result.url}`, 'success');
+    },
+    onError: (error) => {
+      pushToast(error instanceof Error ? error.message : 'Request failed', 'error');
+    },
+  });
+
+  const runApiRequest = (): void => {
+    if (!selectedOperation) {
+      return;
+    }
+
+    const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(selectedOperation.method);
+    if (isMutating && typeof window !== 'undefined') {
+      const confirmed = window.confirm(
+        `${selectedOperation.method} ${selectedOperation.path} can change the running PlugCore instance. Execute it anyway?`,
+      );
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    apiExecutionMutation.mutate();
+  };
+
+  const loading = capabilitiesQuery.isLoading || recipesQuery.isLoading || openApiQuery.isLoading;
+  const hasError = capabilitiesQuery.isError || recipesQuery.isError || openApiQuery.isError;
+
+  return (
+    <div className="page-layout">
+      <PageHeader
+        eyebrow="Docs Hub"
+        title="Learn"
+        helpId="guided-setup"
+        description={(
+          <p>
+            PlugCore’s tutorials, admin API reference, and workflow routing live here now. Everything on this page is generated from the shipped recipe library,
+            capability catalog, and OpenAPI-backed admin contract.
+          </p>
+        )}
+      />
+
+      {hasError ? (
+        <Notice tone="danger">
+          The Learn page could not load one of its source documents. Tutorials or API metadata may be incomplete until the admin endpoints recover.
+        </Notice>
+      ) : null}
+
+      <Card title='How do I...?' subtitle='Search common operator questions and jump straight to the right workflow or API surface.'>
+        <Field label='Search the index'>
+          <TextInput
+            placeholder='datadog audit recent events simulate'
+            value={howToSearch}
+            onChange={(event) => setHowToSearch(event.currentTarget.value)}
+          />
+        </Field>
+
+        {filteredHowToEntries.length === 0 ? (
+          <EmptyState title='No matching questions' message='Try a destination name, workflow, or API concept.' />
+        ) : (
+          <div className='stack-list docs-search-results'>
+            {filteredHowToEntries.map((entry) => (
+              <div key={entry.id} className='docs-search-row'>
+                <div>
+                  <div className='docs-search-question'>
+                    <strong>{entry.question}</strong>
+                    <Badge tone={entry.kind === 'api' ? 'info' : 'success'}>{entry.kind}</Badge>
+                  </div>
+                  <p className='muted-copy'>{entry.summary}</p>
+                </div>
+                <div className='button-row docs-action-row'>
+                  <Link className='docs-link' to={entry.primaryTo}>
+                    {entry.primaryLabel}
+                  </Link>
+                  {entry.secondaryTo ? (
+                    <Link className='button button-ghost' to={entry.secondaryTo}>
+                      {entry.secondaryLabel}
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <section className='docs-section'>
+        <div className='docs-section-header'>
+          <div>
+            <p className='eyebrow'>Tutorials</p>
+            <h2>Five-minute guided paths</h2>
+          </div>
+          <p className='muted-copy'>
+            Each tutorial starts from a shipped recipe, includes copy-paste env and YAML examples, and reuses PlugCore&apos;s simulator for the expected-output preview.
+          </p>
+        </div>
+
+        {loading ? (
+          <EmptyState title='Loading tutorials' message='Recipe and capability metadata are still loading.' />
+        ) : (
+          <div className='docs-tutorial-grid'>
+            {tutorials.map((tutorial) => {
+              const preview = tutorialPreviewResults[tutorial.id] as
+                | {
+                    targetPreview?: unknown;
+                    shapedEvent?: unknown;
+                    routing?: unknown;
+                  }
+                | undefined;
+
+              return (
+                <Card
+                  key={tutorial.id}
+                  title={tutorial.title}
+                  subtitle={tutorial.summary}
+                  helpId={tutorial.helpCapabilityId}
+                  actions={(
+                    <div className='button-row docs-action-row'>
+                      <Link className='docs-link' to={tutorial.routeTo}>
+                        {tutorial.routeLabel}
+                      </Link>
+                      <Link className='button button-ghost' to={tutorial.capabilityTo}>
+                        Capability reference
+                      </Link>
+                    </div>
+                  )}
+                >
+                  <div className='docs-tutorial-card' id={tutorial.anchorId}>
+                    <div className='docs-chip-row'>
+                      {tutorial.enables.map((item) => (
+                        <Badge key={item} tone='info'>{item}</Badge>
+                      ))}
+                    </div>
+
+                    <ol className='docs-step-list'>
+                      {tutorial.steps.map((step) => (
+                        <li key={`${tutorial.id}:${step.title}`} className='docs-step-item'>
+                          <div>
+                            <strong>{step.title}</strong>
+                            <p className='muted-copy'>{step.description}</p>
+                          </div>
+                          <Link className='learn-more-link' to={step.to}>
+                            {step.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ol>
+
+                    <div className='docs-code-grid'>
+                      <div>
+                        <p className='table-subtle'>Env-var example</p>
+                        <CodeBlock language='bash' value={tutorial.envExample} />
+                      </div>
+                      <div>
+                        <p className='table-subtle'>YAML example</p>
+                        <CodeBlock language='yaml' value={tutorial.yamlExample} />
+                      </div>
+                    </div>
+
+                    <div className='docs-preview-header'>
+                      <div>
+                        <strong>Expected-output preview</strong>
+                        <p className='muted-copy'>{tutorial.previewLabel}</p>
+                      </div>
+                      <Button
+                        tone='primary'
+                        aria-label={`Preview ${tutorial.title} expected output`}
+                        disabled={tutorialPreviewMutation.isPending}
+                        onClick={() => tutorialPreviewMutation.mutate(tutorial)}
+                      >
+                        Preview expected output
+                      </Button>
+                    </div>
+
+                    {preview ? (
+                      <CodeBlock
+                        language='json'
+                        value={safeJsonStringify({
+                          routing: preview.routing,
+                          output: preview.targetPreview ?? preview.shapedEvent,
+                        })}
+                      />
+                    ) : (
+                      <EmptyState
+                        title='Preview not generated yet'
+                        message='Run the preview to inspect the shaped event or destination payload for this recipe.'
+                      />
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className='docs-section' id='api-explorer'>
+        <div className='docs-section-header'>
+          <div>
+            <p className='eyebrow'>Admin API</p>
+            <h2>Interactive API explorer</h2>
+          </div>
+          <p className='muted-copy'>
+            The endpoint list, descriptions, and example payloads come from the live OpenAPI document at <code>/api-docs/json</code>.
+          </p>
+        </div>
+
+        {!selectedOperation ? (
+          <EmptyState title='No API endpoints available' message='OpenAPI metadata has not loaded yet.' />
+        ) : (
+          <div className='docs-api-layout'>
+            <Card title='Endpoints' subtitle='Search all admin routes and pick one to inspect or execute.'>
+              <Field label='Filter endpoints'>
+                <TextInput
+                  placeholder='health metrics events rules'
+                  value={apiSearch}
+                  onChange={(event) => setApiSearch(event.currentTarget.value)}
+                />
+              </Field>
+
+              <div className='docs-api-list'>
+                {filteredOperations.map((operation) => (
+                  <button
+                    key={operation.id}
+                    className={operation.id === selectedOperation.id ? 'docs-api-item docs-api-item-active' : 'docs-api-item'}
+                    id={operation.anchorId}
+                    onClick={() => setSelectedOperationId(operation.id)}
+                    type='button'
+                  >
+                    <div className='docs-api-item-heading'>
+                      <Badge tone={operation.method === 'GET' ? 'success' : operation.requiresAuth ? 'warning' : 'info'}>
+                        {operation.method}
+                      </Badge>
+                      <span>{operation.path}</span>
+                    </div>
+                    <p className='muted-copy'>{operation.description}</p>
+                    <p className='table-subtle'>{operation.tag}</p>
+                  </button>
+                ))}
+              </div>
+            </Card>
+
+            <Card
+              title={selectedOperation.label}
+              subtitle={selectedOperation.description}
+              actions={(
+                <div className='button-row docs-action-row'>
+                  <a className='button button-ghost' href='/api-docs'>
+                    Open Swagger UI
+                  </a>
+                  <Button
+                    tone='primary'
+                    aria-label={`Try ${selectedOperation.label}`}
+                    disabled={apiExecutionMutation.isPending}
+                    onClick={runApiRequest}
+                  >
+                    Try It
+                  </Button>
+                </div>
+              )}
+            >
+              <div className='docs-chip-row'>
+                <Badge tone='info'>{selectedOperation.tag}</Badge>
+                {selectedOperation.requiresAuth ? <Badge tone='warning'>auth required</Badge> : <Badge tone='success'>read-safe</Badge>}
+              </div>
+
+              <div className='docs-code-grid'>
+                <Field label='Path params JSON'>
+                  <TextArea
+                    rows={4}
+                    value={draft.pathParamsText}
+                    onChange={(event) => setDraft((current) => ({ ...current, pathParamsText: event.currentTarget.value }))}
+                  />
+                </Field>
+                <Field label='Query params JSON'>
+                  <TextArea
+                    rows={4}
+                    value={draft.queryText}
+                    onChange={(event) => setDraft((current) => ({ ...current, queryText: event.currentTarget.value }))}
+                  />
+                </Field>
+                <Field label='Headers JSON'>
+                  <TextArea
+                    rows={4}
+                    value={draft.headersText}
+                    onChange={(event) => setDraft((current) => ({ ...current, headersText: event.currentTarget.value }))}
+                  />
+                </Field>
+                <Field label='Request body JSON'>
+                  <TextArea
+                    rows={8}
+                    value={draft.bodyText}
+                    onChange={(event) => setDraft((current) => ({ ...current, bodyText: event.currentTarget.value }))}
+                  />
+                </Field>
+              </div>
+
+              <div className='docs-code-grid'>
+                <div>
+                  <p className='table-subtle'>Example request</p>
+                  <CodeBlock language='http' value={buildRequestPreview(selectedOperation.method, selectedOperation.path, draft)} />
+                </div>
+                <div>
+                  <p className='table-subtle'>Example response</p>
+                  <CodeBlock language='json' value={safeJsonStringify(selectedOperation.responseExample ?? { ok: true })} />
+                </div>
+              </div>
+
+              {apiResult ? (
+                <div className='docs-response-block'>
+                  <p className='table-subtle'>
+                    Last response: <strong>{apiResult.status}</strong> {apiResult.ok ? 'OK' : 'Error'} from <code>{apiResult.url}</code>
+                  </p>
+                  <CodeBlock language={apiResult.contentType.includes('application/json') ? 'json' : 'text'} value={apiResult.bodyText} />
+                </div>
+              ) : null}
+            </Card>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

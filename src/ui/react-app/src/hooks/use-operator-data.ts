@@ -11,6 +11,7 @@ import {
   deleteRule,
   healthQueryOptions,
   metricsQueryOptions,
+  openApiQueryOptions,
   OPERATOR_QUERY_KEYS,
   pluginQueryOptions,
   recipesQueryOptions,
@@ -44,6 +45,10 @@ export function useConfigQuery() {
 
 export function useRecipesQuery() {
   return useQuery(recipesQueryOptions());
+}
+
+export function useOpenApiQuery() {
+  return useQuery(openApiQueryOptions());
 }
 
 export function useLoggingPluginQuery() {

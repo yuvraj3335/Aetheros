@@ -339,6 +339,109 @@ textarea {
   cursor: pointer;
 }
 
+.docs-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.docs-section-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: end;
+}
+
+.docs-tutorial-grid,
+.docs-api-layout {
+  display: grid;
+  gap: 1rem;
+}
+
+.docs-tutorial-grid {
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+
+.docs-tutorial-card,
+.docs-response-block {
+  display: grid;
+  gap: 1rem;
+}
+
+.docs-chip-row,
+.docs-action-row,
+.docs-search-question,
+.docs-preview-header {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.docs-preview-header {
+  justify-content: space-between;
+}
+
+.docs-code-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.docs-step-list {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.docs-step-item {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.docs-search-results,
+.docs-api-list {
+  max-height: 28rem;
+  overflow: auto;
+}
+
+.docs-search-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.docs-search-row:last-child {
+  border-bottom: none;
+}
+
+.docs-api-item {
+  width: 100%;
+  display: grid;
+  gap: 0.45rem;
+  text-align: left;
+  padding: 0.95rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.66);
+  cursor: pointer;
+}
+
+.docs-api-item-active {
+  border-color: var(--accent);
+  box-shadow: 0 14px 28px rgba(16, 35, 58, 0.08);
+  background: #fffdf8;
+}
+
+.docs-api-item-heading {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
 .button {
   background: #10233a;
 }

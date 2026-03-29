@@ -36,6 +36,90 @@ export type RulesResponse =
 export type CapabilitiesResponse =
   operations['getCapabilities']['responses']['200']['content']['application/json'];
 
+export interface OpenApiReference {
+  $ref: string;
+}
+
+export interface OpenApiSchemaObject {
+  type?: string;
+  format?: string;
+  description?: string;
+  default?: unknown;
+  const?: unknown;
+  enum?: unknown[];
+  example?: unknown;
+  examples?: unknown[];
+  properties?: Record<string, OpenApiSchema>;
+  items?: OpenApiSchema;
+  required?: string[];
+  oneOf?: OpenApiSchema[];
+  anyOf?: OpenApiSchema[];
+  allOf?: OpenApiSchema[];
+  additionalProperties?: boolean | OpenApiSchema;
+}
+
+export type OpenApiSchema = OpenApiSchemaObject | OpenApiReference;
+
+export interface OpenApiParameter {
+  name: string;
+  in: 'path' | 'query' | 'header' | 'cookie';
+  required?: boolean;
+  description?: string;
+  schema?: OpenApiSchema;
+}
+
+export interface OpenApiMediaType {
+  schema?: OpenApiSchema;
+}
+
+export interface OpenApiRequestBody {
+  required?: boolean;
+  content?: Record<string, OpenApiMediaType>;
+}
+
+export interface OpenApiResponseObject {
+  description?: string;
+  content?: Record<string, OpenApiMediaType>;
+}
+
+export interface OpenApiOperation {
+  operationId?: string;
+  tags?: string[];
+  summary?: string;
+  description?: string;
+  parameters?: Array<OpenApiParameter | OpenApiReference>;
+  requestBody?: OpenApiRequestBody | OpenApiReference;
+  responses?: Record<string, OpenApiResponseObject | OpenApiReference>;
+  security?: Array<Record<string, string[]>>;
+}
+
+export interface OpenApiPathItem {
+  parameters?: Array<OpenApiParameter | OpenApiReference>;
+  get?: OpenApiOperation;
+  put?: OpenApiOperation;
+  post?: OpenApiOperation;
+  delete?: OpenApiOperation;
+  patch?: OpenApiOperation;
+  head?: OpenApiOperation;
+  options?: OpenApiOperation;
+}
+
+export interface OpenApiDocument {
+  openapi: string;
+  info?: {
+    title?: string;
+    version?: string;
+    description?: string;
+  };
+  paths: Record<string, OpenApiPathItem>;
+  components?: {
+    schemas?: Record<string, OpenApiSchema>;
+    parameters?: Record<string, OpenApiParameter>;
+    requestBodies?: Record<string, OpenApiRequestBody>;
+    responses?: Record<string, OpenApiResponseObject>;
+  };
+}
+
 export type MetricsJsonResponse =
   operations['getMetricsJson']['responses']['200']['content']['application/json'];
 

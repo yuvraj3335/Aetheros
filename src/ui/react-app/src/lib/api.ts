@@ -23,6 +23,7 @@ import type {
   MetricsAlertsResponse,
   MetricsJsonResponse,
   MetricsTransitionsResponse,
+  OpenApiDocument,
   PreflightRequest,
   PreflightResponse,
   PrivacyPreviewRequest,
@@ -54,6 +55,7 @@ export const OPERATOR_QUERY_KEYS = {
   health: queryKeys.health,
   config: queryKeys.config,
   recipes: queryKeys.recipes,
+  openApi: queryKeys.openApi,
   plugin: queryKeys.plugin,
   rules: queryKeys.rules,
   capabilities: queryKeys.capabilities,
@@ -187,6 +189,10 @@ export const api = {
 
   getRecipes(): Promise<RecipesResponse> {
     return requestJson<RecipesResponse>('/recipes');
+  },
+
+  getOpenApiDocument(): Promise<OpenApiDocument> {
+    return requestJson<OpenApiDocument>('/api-docs/json');
   },
 
   getLoggingPlugin(): Promise<LoggingPluginDetail> {
@@ -358,6 +364,15 @@ export function pluginQueryOptions(): QueryOptions<LoggingPluginDetail> {
     queryKey: OPERATOR_QUERY_KEYS.plugin,
     queryFn: api.getLoggingPlugin,
     refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function openApiQueryOptions(): QueryOptions<OpenApiDocument> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.openApi,
+    queryFn: api.getOpenApiDocument,
+    refetchInterval: SLOW_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
 }

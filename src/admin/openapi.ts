@@ -13,6 +13,7 @@ interface OpenApiParameter {
   name: string;
   in: 'path' | 'query' | 'header';
   required?: boolean;
+  description?: string;
   schema?: JsonSchema;
 }
 
@@ -32,6 +33,10 @@ interface OpenApiResponse {
 
 interface OpenApiOperation {
   operationId?: string;
+  tags?: string[];
+  summary?: string;
+  description?: string;
+  security?: Array<Record<string, unknown>>;
   parameters?: OpenApiParameter[];
   requestBody?: OpenApiRequestBody;
   responses?: Record<string, OpenApiResponse>;

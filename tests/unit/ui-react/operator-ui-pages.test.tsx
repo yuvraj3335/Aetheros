@@ -113,6 +113,43 @@ describe('React operator UI pages', () => {
     expect(await screen.findByRole('button', { name: 'Apply Local Dev' })).toBeInTheDocument();
   });
 
+  it('renders the Learn route with generated tutorials and previews expected output', async () => {
+    renderOperatorUiAt('/ui/learn');
+
+    await screen.findByRole('heading', { name: 'Learn' });
+    expect(screen.getByRole('heading', { name: 'Five-minute guided paths' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Send to Datadog' })).toBeInTheDocument();
+    expect(screen.getAllByText('Env-var example').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('YAML example').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Send to Datadog expected output' }));
+
+    expect(await screen.findByText(/checkout completed/i)).toBeInTheDocument();
+  });
+
+  it('filters the Learn how-to index and executes a Try It request from the API explorer', async () => {
+    renderOperatorUiAt('/ui/learn');
+
+    await screen.findByRole('heading', { name: 'Learn' });
+    fireEvent.change(screen.getByPlaceholderText('datadog audit recent events simulate'), {
+      target: { value: 'audit' },
+    });
+
+    expect(await screen.findByText(/enable compliance audit logging/i)).toBeInTheDocument();
+    expect(screen.queryByText(/ship logs to Datadog/i)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText('health metrics events rules'), {
+      target: { value: 'health' },
+    });
+
+    expect(await screen.findByRole('button', { name: /GET \/health/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /GET \/health/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try GET /health' }));
+
+    expect(await screen.findByText(/Last response:/i)).toHaveTextContent('200');
+    expect(screen.getAllByText(/"status": "ok"/).length).toBeGreaterThan(0);
+  });
+
   it('applies a recipe from the recipes route', async () => {
     renderOperatorUiAt('/ui/recipes');
 

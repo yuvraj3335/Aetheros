@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { render } from '@testing-library/react';
 import type { RenderResult } from '@testing-library/react';
+import { load } from 'js-yaml';
 import { vi } from 'vitest';
 import { getBuiltInConfigRecipe, listBuiltInConfigRecipes } from '../../../src/admin/recipes/library.js';
 import { getConfigDiagnostics } from '../../../src/config/diagnostics.js';
@@ -11,6 +14,10 @@ import { OperatorUiApp } from '../../../src/ui/react-app/src/app.js';
 function clone<TValue>(value: TValue): TValue {
   return JSON.parse(JSON.stringify(value)) as TValue;
 }
+
+const OPEN_API_DOCUMENT = load(
+  readFileSync(path.resolve(process.cwd(), 'openapi/admin-api.yaml'), 'utf8'),
+) as Record<string, unknown>;
 
 const LOGGING_CONFIG = {
   preset: 'service',
@@ -403,6 +410,7 @@ const BASE_FIXTURE_RESPONSES = {
   recipes: {
     recipes: listBuiltInConfigRecipes(),
   },
+  openApi: OPEN_API_DOCUMENT,
   metricsJson: {
     overallHealth: 'healthy',
     overallPressure: 'nominal',
@@ -722,6 +730,9 @@ export function installOperatorUiMocks(fixtures: FixtureResponses = createOperat
     if (requestUrl.pathname === '/recipes' && method === 'GET') {
       return jsonResponse(fixtures.recipes);
     }
+    if (requestUrl.pathname === '/api-docs/json' && method === 'GET') {
+      return jsonResponse(fixtures.openApi);
+    }
     if (requestUrl.pathname === '/plugins/logging' && method === 'GET') {
       return jsonResponse(fixtures.plugin);
     }
@@ -742,6 +753,65 @@ export function installOperatorUiMocks(fixtures: FixtureResponses = createOperat
     }
     if (requestUrl.pathname === '/events/recent' && method === 'GET') {
       return jsonResponse(fixtures.recentEvents);
+    }
+    if (requestUrl.pathname === '/events/simulate' && method === 'POST') {
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as { target?: string }
+        : {};
+      const target = typeof body.target === 'string' ? body.target : '';
+
+      return jsonResponse({
+        ok: true,
+        source: {
+          type: 'sample',
+          summary: 'Learn-page tutorial preview',
+        },
+        policy: {
+          schemaProfile: 'plugcore',
+          outputs: ['primary-http'],
+        },
+        baseEvent: {
+          eventType: 'http.response',
+          path: '/checkout',
+          method: 'POST',
+        },
+        canonicalEvent: {
+          message: 'checkout completed',
+          service: { name: 'orders-api' },
+        },
+        shapedEvent: {
+          message: 'checkout completed',
+          request: {
+            path: '/checkout',
+          },
+        },
+        droppedByProcessor: null,
+        routing: [
+          {
+            kind: 'output',
+            transport: target.includes('|otlp|') ? 'otlp' : 'http',
+            id: target.split('|').at(-1) ?? 'primary-http',
+            label: target || 'routing-summary',
+            matched: true,
+          },
+        ],
+        targetPreview: target
+          ? {
+              kind: 'output',
+              transport: target.includes('|otlp|') ? 'otlp' : 'http',
+              id: target.split('|').at(-1) ?? 'primary-http',
+              label: target || 'primary-http',
+              matched: true,
+              request: {
+                headers: {
+                  'content-type': 'application/json',
+                },
+                body: '{"message":"checkout completed"}',
+                truncated: false,
+              },
+            }
+          : null,
+      });
     }
     if (requestUrl.pathname === '/recipes/apply' && method === 'POST') {
       const body = typeof init?.body === 'string'

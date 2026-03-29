@@ -1,13 +1,15 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Badge } from './components/ui.js';
 import {
   useCapabilitiesQuery,
   useConfigQuery,
   useHealthQuery,
   useLoggingPluginQuery,
+  useRecipesQuery,
   useRulesQuery,
 } from './hooks/use-operator-data.js';
 import { formatUptime } from './lib/format.js';
+import { buildLearnTutorials, getPageLearnContext } from './lib/learn.js';
 import { buildSetupProgress } from './lib/setup-progress.js';
 import { useOperatorUiState } from './lib/ui-state.js';
 
@@ -16,6 +18,7 @@ const NAV_ITEMS = [
   { to: '/capabilities', label: 'Capabilities', group: 'overview' },
   { to: '/setup', label: 'Setup', group: 'overview' },
   { to: '/recipes', label: 'Recipes', group: 'overview' },
+  { to: '/learn', label: 'Learn', group: 'overview' },
   { to: '/channels', label: 'Channels', group: 'runtime' },
   { to: '/outputs', label: 'Outputs', group: 'runtime' },
   { to: '/events', label: 'Event Inspector', group: 'runtime' },
@@ -34,16 +37,20 @@ function linkClass({ isActive }: { isActive: boolean }): string {
 
 export function AppShell(): JSX.Element {
   const { sidebarOpen, setSidebarOpen } = useOperatorUiState();
+  const location = useLocation();
   const healthQuery = useHealthQuery();
   const configQuery = useConfigQuery();
   const pluginQuery = useLoggingPluginQuery();
   const rulesQuery = useRulesQuery();
   const capabilitiesQuery = useCapabilitiesQuery();
+  const recipesQuery = useRecipesQuery();
   const setupProgress = buildSetupProgress({
     config: configQuery.data,
     rules: rulesQuery.data,
     capabilities: capabilitiesQuery.data,
   });
+  const tutorials = buildLearnTutorials(recipesQuery.data, capabilitiesQuery.data);
+  const learnContext = getPageLearnContext(location.pathname, tutorials);
 
   return (
     <div className="app-shell">
@@ -149,6 +156,16 @@ export function AppShell(): JSX.Element {
           </div>
 
           <div className="topbar-actions">
+            {learnContext ? (
+              <>
+                <Link className="topbar-link" to={learnContext.tutorialTo}>
+                  Guide: {learnContext.tutorialLabel}
+                </Link>
+                <Link className="topbar-link" to={learnContext.apiTo}>
+                  {learnContext.apiLabel}
+                </Link>
+              </>
+            ) : null}
             <a className="topbar-link" href="/api-docs">
               API Docs
             </a>
