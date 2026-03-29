@@ -405,18 +405,18 @@ export class PlugCoreServer {
     const server = new PlugCoreServer({
       port: overrides.port ?? config.server.port,
       host: overrides.host ?? config.server.host,
-      trustProxy: config.server.trustProxy,
-      bufferRequestBody: config.server.bufferRequestBody,
-      maxRequestBodyBytes: config.server.maxRequestBodyBytes,
+      trustProxy: overrides.trustProxy ?? config.server.trustProxy,
+      bufferRequestBody: overrides.bufferRequestBody ?? config.server.bufferRequestBody,
+      maxRequestBodyBytes: overrides.maxRequestBodyBytes ?? config.server.maxRequestBodyBytes,
       proxy: {
-        target: config.proxy.target,
-        timeout: config.proxy.timeout,
-        changeOrigin: config.proxy.changeOrigin,
-        xfwd: config.proxy.xfwd,
+        target: overrides.proxy?.target ?? config.proxy.target,
+        timeout: overrides.proxy?.timeout ?? config.proxy.timeout,
+        changeOrigin: overrides.proxy?.changeOrigin ?? config.proxy.changeOrigin,
+        xfwd: overrides.proxy?.xfwd ?? config.proxy.xfwd,
       },
       logger,
       registry,
-      rules: config.rules,
+      rules: overrides.rules ?? config.rules,
     });
 
     server.config = config;
@@ -584,6 +584,14 @@ export class PlugCoreServer {
   ): RequestBodyBufferPlan {
     const maxRequestBodyBytes = this.resolveMaxRequestBodyBytes();
     const contentLength = parseContentLength(ctx.request.headers['content-length']);
+    if (this.options.bufferRequestBody) {
+      if (contentLength !== undefined && contentLength > maxRequestBodyBytes) {
+        throw new RequestBodyTooLargeError(contentLength, maxRequestBodyBytes);
+      }
+
+      return { shouldBuffer: true };
+    }
+
     if (contentLength !== undefined && contentLength > maxRequestBodyBytes) {
       return {
         shouldBuffer: false,
@@ -594,10 +602,6 @@ export class PlugCoreServer {
           source: 'buffer-limit',
         },
       };
-    }
-
-    if (this.options.bufferRequestBody) {
-      return { shouldBuffer: true };
     }
 
     const policy = this.resolveCachedLoggingPolicy(ctx, plugins, overrides);

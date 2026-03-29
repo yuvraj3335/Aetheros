@@ -110,6 +110,47 @@ plugins:
     expect(JSON.parse(res.body).status).toBe('ok');
   });
 
+  it('applies proxy overrides when bootstrapping from config', async () => {
+    const overrideBackend = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ status: 'override' }));
+    });
+    await new Promise<void>((resolve) => overrideBackend.listen(0, '127.0.0.1', () => resolve()));
+    const overrideAddress = overrideBackend.address();
+    if (!overrideAddress || typeof overrideAddress === 'string') {
+      throw new Error('Failed to start override backend');
+    }
+
+    const configPath = writeConfig(`
+proxy:
+  target: '${backend.url}'
+server:
+  port: 0
+  host: '127.0.0.1'
+`);
+
+    const server = PlugCoreServer.fromConfig(configPath, {
+      logger,
+      port: 0,
+      host: '127.0.0.1',
+      proxy: {
+        target: `http://127.0.0.1:${overrideAddress.port}`,
+      },
+    });
+
+    try {
+      await server.start();
+      const res = await httpRequest(`http://127.0.0.1:${server.address!.port}/health`);
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual({ status: 'override' });
+    } finally {
+      await server.stop().catch(() => undefined);
+      await new Promise<void>((resolve, reject) => {
+        overrideBackend.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  });
+
   it('applies config defaults when sections are omitted', () => {
     const configPath = writeConfig(`
 proxy:

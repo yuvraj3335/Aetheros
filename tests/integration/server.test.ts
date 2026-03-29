@@ -141,6 +141,33 @@ describe('PlugCoreServer integration', () => {
     });
   });
 
+  it('returns 413 when buffered request bodies exceed the configured limit with a Content-Length header', async () => {
+    const limitedServer = new PlugCoreServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger: pino({ level: 'silent' }),
+      bufferRequestBody: true,
+      maxRequestBodyBytes: 16,
+    });
+    await limitedServer.start();
+    const limitedUrl = `http://127.0.0.1:${limitedServer.address!.port}`;
+
+    const res = await httpRequest(
+      `${limitedUrl}/echo`,
+      'POST',
+      '{"too":"large-payload"}',
+    );
+
+    await limitedServer.stop();
+
+    expect(res.statusCode).toBe(413);
+    expect(JSON.parse(res.body)).toEqual({
+      error: 'Payload Too Large',
+      message: 'Buffered request body exceeded the configured limit of 16 bytes',
+    });
+  });
+
   it('should forward request headers to the backend', async () => {
     const res = await httpRequest(`${serverUrl}/echo`, 'GET', undefined, {
       'x-custom': 'test-header',
