@@ -127,6 +127,24 @@ describe('CLI api-client helpers', () => {
       expect(httpRequestMock).not.toHaveBeenCalled();
     });
 
+    it('preserves admin URL path prefixes when building requests', async () => {
+      process.env.PLUGCORE_ADMIN_URL = 'https://admin.example.com:9443/plugcore/api';
+      mockTransport(httpsRequestMock, {
+        statusCode: 200,
+        body: JSON.stringify({ ok: true }),
+      });
+
+      await apiRequest('/plugins');
+
+      expect(httpsRequestMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: '/plugcore/api/plugins',
+          method: 'GET',
+        }),
+        expect.any(Function),
+      );
+    });
+
     it('should send JSON payloads with content headers', async () => {
       process.env.PLUGCORE_ADMIN_URL = 'http://127.0.0.1:9090';
       mockTransport(httpRequestMock, {
@@ -167,6 +185,16 @@ describe('CLI api-client helpers', () => {
         }),
         expect.any(Function),
       );
+    });
+
+    it('fails fast for unsupported admin URL protocols', async () => {
+      process.env.PLUGCORE_ADMIN_URL = 'ftp://admin.example.com';
+
+      await expect(apiRequest('/plugins')).rejects.toThrow(
+        'Unsupported admin API URL protocol "ftp:". Use http:// or https://.',
+      );
+      expect(httpRequestMock).not.toHaveBeenCalled();
+      expect(httpsRequestMock).not.toHaveBeenCalled();
     });
   });
 });

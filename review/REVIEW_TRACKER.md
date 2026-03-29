@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R21
+> **Next recommended slice:** R22
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 20 |
+| Done | 21 |
 | In progress | 0 |
-| Pending | 11 |
+| Pending | 10 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -39,7 +39,7 @@
 | R18 | admin/services secondary | P4 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R19 | admin/openapi+interfaces | P4 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R20 | cli/commands | P5 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
-| R21 | cli/utils+entry | P5 | pending | - | - | - | - | - |
+| R21 | cli/utils+entry | P5 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R22 | ui/shell+navigation | P6 | pending | - | - | - | - | - |
 | R23 | ui/dashboard+setup | P6 | pending | - | - | - | - | - |
 | R24 | ui/events+simulator | P6 | pending | - | - | - | - | - |
@@ -1387,29 +1387,56 @@ _None_
 
 ### R21 -- CLI Utilities & Entry
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/cli/api-client.ts`
+- **Function:** `apiRequest` (line 45)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Admin API requests discarded any pathname prefix configured in `PLUGCORE_ADMIN_URL`.
+- **Failure scenario:** Setting `PLUGCORE_ADMIN_URL=https://example.com/plugcore/api` caused `plugcore status`, `plugins`, and `config` requests to hit `/health`, `/plugins`, and `/config` at the site root instead of `/plugcore/api/...`, so the CLI failed behind a reverse proxy or subpath deployment.
+- **Recommended fix:** Resolve request URLs relative to the configured admin base path by normalizing the base URL to a directory and stripping leading slashes from per-request paths before constructing the final `URL`.
+
+- **File:** `src/cli/api-client.ts`
+- **Function:** `apiRequest` (line 45)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The API client silently treated every non-HTTPS admin URL as plain HTTP instead of rejecting unsupported schemes.
+- **Failure scenario:** A misconfigured `PLUGCORE_ADMIN_URL=ftp://admin.example.com` sent the CLI down the `http.request()` path, producing confusing network behavior instead of a clear configuration error about the unsupported protocol.
+- **Recommended fix:** Validate that the resolved admin URL uses `http:` or `https:` before selecting the transport implementation and fail fast with an explicit error otherwise.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/cli/api-client.ts:45`, `apiRequest`
+- **Failure scenario:** CLI requests aimed at an admin API mounted under a path prefix were sent to the origin root instead, breaking commands behind reverse proxies such as `https://example.com/plugcore/api`.
+- **Root cause:** `new URL(path, baseUrl)` was called with slash-prefixed request paths, which replace the base pathname instead of extending it.
+- **Code change:** Added `resolveAdminRequestUrl()` to normalize the configured admin base URL as a directory, strip leading slashes from command request paths, and build the final URL relative to the preserved pathname prefix.
+- **Why correct:** The CLI now preserves existing `/plugcore/api`-style base paths while keeping the default `http://127.0.0.1:9090` behavior unchanged for origin-only URLs.
+- **Compatibility:** Existing `http://` and `https://` admin origins continue to work exactly as before; only path-prefixed admin URLs now route correctly.
+
+- **Location:** `src/cli/api-client.ts:23`, `resolveAdminRequestUrl`
+- **Failure scenario:** Unsupported schemes such as `ftp://` silently fell through to the HTTP transport, obscuring the real configuration problem and making failures harder to diagnose.
+- **Root cause:** Transport selection used `https.request` only for `https:` and defaulted every other scheme to `http.request`.
+- **Code change:** Added explicit protocol validation in `resolveAdminRequestUrl()` and now throw `Unsupported admin API URL protocol "...". Use http:// or https://.` before any request is attempted.
+- **Why correct:** The client now fails deterministically at configuration time for unsupported schemes instead of making an incorrect network call with the wrong transport.
+- **Compatibility:** Supported `http:` and `https:` URLs are unaffected; only invalid schemes now fail early with a clearer error.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 62 files, 744 tests
+- quick-start config verification: PASS (`tests/unit/cli/start-command.test.ts` covered via `npm test`)
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 

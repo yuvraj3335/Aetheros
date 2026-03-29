@@ -20,6 +20,16 @@ export function ensureApiSuccess(response: ApiResponse, fallbackMessage: string)
   throw new Error(extractApiError(response.data, fallbackMessage));
 }
 
+function resolveAdminRequestUrl(path: string, baseUrl: string): URL {
+  const base = new URL(baseUrl);
+  if (base.protocol !== 'http:' && base.protocol !== 'https:') {
+    throw new Error(`Unsupported admin API URL protocol "${base.protocol}". Use http:// or https://.`);
+  }
+
+  base.pathname = base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`;
+  return new URL(path.replace(/^\/+/, ''), base);
+}
+
 function extractApiError(data: unknown, fallbackMessage: string): string {
   if (typeof data === 'string' && data.trim().length > 0) {
     return data;
@@ -38,7 +48,7 @@ export async function apiRequest(
   body?: Record<string, unknown>,
 ): Promise<ApiResponse> {
   const baseUrl = getAdminUrl();
-  const url = new URL(path, baseUrl);
+  const url = resolveAdminRequestUrl(path, baseUrl);
 
   return new Promise((resolve, reject) => {
     const payload = body ? JSON.stringify(body) : undefined;
