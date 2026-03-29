@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R14
+> **Next recommended slice:** R15
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 13 |
+| Done | 14 |
 | In progress | 0 |
-| Pending | 18 |
+| Pending | 17 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -32,7 +32,7 @@
 | R11 | modularize interop/shared+barrel | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R12 | modularize logging/channel-runtime | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R13 | modularize logging/event-pipeline | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R14 | modularize core/policy+body | P3 | pending | - | - | - | - | - |
+| R14 | modularize core/policy+body | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R15 | admin/server+auth | P4 | pending | - | - | - | - | - |
 | R16 | admin/routes | P4 | pending | - | - | - | - | - |
 | R17 | admin/services core | P4 | pending | - | - | - | - | - |
@@ -929,29 +929,45 @@ _None_
 
 ### R14 -- Extract Policy Resolution & Body Handling from server.ts
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/core/server.ts`
+- **Function:** private policy-resolution and body-handling helper cluster (lines 145-345, 580-766 before extraction)
+- **Category:** fragile
+- **Confidence:** confirmed
+- **Description:** Logging policy resolution, request-body buffering, response-body capture planning, and body reader helpers still lived inside the public `core/server` entry module alongside startup, shutdown, rule evaluation, and request orchestration.
+- **Failure scenario:** A follow-up change to logging policy caching, body-size enforcement, or response capture behavior would still require editing the same public hot-path module that owns the server entrypoints, increasing the odds of regressions across unrelated request handling and export-surface drift.
+- **Recommended fix:** Extract the policy-resolution helpers into `src/core/policy-resolution.ts` and the body-handling helpers into `src/core/body-handling.ts`, then rewire `src/core/server.ts` to call those internal modules without changing behavior or public exports.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/core/server.ts`, private policy-resolution and body-handling helper cluster
+- **Failure scenario:** Future policy/body changes would continue to land in the same monolithic public server module, which raised regression risk across unrelated request orchestration, startup/shutdown behavior, and the exported server entrypoint.
+- **Root cause:** `src/core/server.ts` bundled logging policy caching, trace-priority resolution, request-body planning, response capture planning, and body buffering directly into the public `PlugCoreServer` implementation instead of isolating those internals behind focused modules.
+- **Code change:** Created `src/core/policy-resolution.ts` and `src/core/body-handling.ts`, moved the targeted helper cluster into those internal modules, and rewired `src/core/server.ts` to import the extracted functions and error type without changing request flow or external exports.
+- **Why correct:** The extraction is mechanical, preserves the original helper behavior and call order, keeps `PlugCoreServer` request processing unchanged, and isolates policy/body internals into focused modules for future review work.
+- **Compatibility:** Existing imports from `src/core/server.js` remain unchanged; `dist/core/server.js` still exports only `PlugCoreServer`, and `dist/core/server.d.ts` still exposes the same `ServerOptions` and `PlugCoreServer` declarations.
 
 #### Safe Cleanup Applied
-_None yet_
+- Lines moved: 356 lines out of `src/core/server.ts` (`875` -> `519` via `wc -l`).
+- New files created: `src/core/policy-resolution.ts` (`186` lines) and `src/core/body-handling.ts` (`233` lines).
+- The original server entry module now keeps request orchestration, startup, shutdown, and public API wiring while delegating policy/body internals to the new internal modules.
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 60 files, 725 tests
+- original file size: PASS (`wc -l src/core/server.ts src/core/policy-resolution.ts src/core/body-handling.ts`) -- `src/core/server.ts` `875` -> `519` lines
+- new files created: PASS (`wc -l src/core/policy-resolution.ts src/core/body-handling.ts`) -- `policy-resolution.ts` `186` lines, `body-handling.ts` `233` lines
+- import path verification: PASS (`node --input-type=module -e "const mod = await import('./dist/core/server.js'); console.log(JSON.stringify(Object.keys(mod).sort()));"` + `dist/core/server.d.ts` check) -- `dist/core/server.js` still exports only `PlugCoreServer`, the declaration surface still exposes only `ServerOptions` and `PlugCoreServer`, and unchanged callers in `src/index.ts`, `src/cli/commands/start.ts`, and the integration/unit suites continued to build and test without import changes
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 
