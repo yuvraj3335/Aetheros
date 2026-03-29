@@ -15,9 +15,15 @@ import type { RulesService } from '../services/rules.js';
 import { sendServiceError } from './service-errors.js';
 
 export function registerRulesRoutes(app: FastifyInstance, rulesService: RulesService): void {
-  app.get<{ Reply: RulesListResponse }>('/rules', {
+  app.get<{ Reply: RulesListResponse | ApiErrorResponse }>('/rules', {
     schema: getAdminRouteSchema('listRules'),
-  }, async () => rulesService.listRules());
+  }, async (_request, reply) => {
+    try {
+      return reply.send(rulesService.listRules());
+    } catch (error) {
+      return sendServiceError(reply, error, { action: 'list rules' });
+    }
+  });
 
   app.post<{
     Body: RuleTestRequest;

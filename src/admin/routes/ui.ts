@@ -1,9 +1,14 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import type { CapabilitiesResponse, OperatorUiHtmlResponse } from '../../shared/api-types.js';
+import type {
+  ApiErrorResponse,
+  CapabilitiesResponse,
+  OperatorUiHtmlResponse,
+} from '../../shared/api-types.js';
 import { matchesIfNoneMatch } from '../http-cache.js';
 import { getAdminRouteSchema } from '../openapi.js';
 import type { UiService } from '../services/ui.js';
 import { getOperatorUiUnavailableHtml, hasBuiltOperatorUi } from '../ui-static.js';
+import { sendServiceError } from './service-errors.js';
 
 export function registerUiRoutes(app: FastifyInstance, uiService: UiService): void {
   function sendOperatorUi(reply: FastifyReply): FastifyReply {
@@ -17,16 +22,20 @@ export function registerUiRoutes(app: FastifyInstance, uiService: UiService): vo
     return reply.type('text/html; charset=utf-8').sendFile('index.html');
   }
 
-  app.get<{ Reply: CapabilitiesResponse | '' }>('/capabilities', {
+  app.get<{ Reply: CapabilitiesResponse | ApiErrorResponse | '' }>('/capabilities', {
     schema: getAdminRouteSchema('getCapabilities'),
   }, async (request, reply) => {
-    const capabilities = uiService.getCapabilitiesDocument();
-    reply.header('ETag', capabilities.etag);
-    if (matchesIfNoneMatch(request.headers['if-none-match'], capabilities.etag)) {
-      return reply.code(304).send('');
-    }
+    try {
+      const capabilities = uiService.getCapabilitiesDocument();
+      reply.header('ETag', capabilities.etag);
+      if (matchesIfNoneMatch(request.headers['if-none-match'], capabilities.etag)) {
+        return reply.code(304).send('');
+      }
 
-    return reply.send(capabilities.body);
+      return reply.send(capabilities.body);
+    } catch (error) {
+      return sendServiceError(reply, error, { action: 'fetch capabilities' });
+    }
   });
 
   app.get<{ Reply: OperatorUiHtmlResponse }>('/ui', {

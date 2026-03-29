@@ -10,9 +10,15 @@ import type { RecipesService } from '../services/recipes.js';
 import { sendServiceError } from './service-errors.js';
 
 export function registerRecipeRoutes(app: FastifyInstance, recipesService: RecipesService): void {
-  app.get<{ Reply: RecipesListResponse }>('/recipes', {
+  app.get<{ Reply: RecipesListResponse | ApiErrorResponse }>('/recipes', {
     schema: getAdminRouteSchema('listRecipes'),
-  }, async () => recipesService.listRecipes());
+  }, async (_request, reply) => {
+    try {
+      return reply.send(recipesService.listRecipes());
+    } catch (error) {
+      return sendServiceError(reply, error, { action: 'list recipes' });
+    }
+  });
 
   app.post<{
     Body: RecipeApplyRequest;

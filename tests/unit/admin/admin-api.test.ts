@@ -2111,6 +2111,42 @@ service:
     });
   });
 
+  it('GET /rules returns structured errors when saved delivery targets drift out of config', async () => {
+    const deliveryConfig = {
+      preset: 'service',
+      outputs: {
+        stdout: { enabled: false },
+        http: [
+          { id: 'default-http', url: 'https://logs.example.com/default' },
+        ],
+      },
+    };
+    await registry.updateConfig('logging', deliveryConfig);
+    config.plugins.logging.config = deliveryConfig;
+    updatedRules = [
+      {
+        id: 'drifted-route-output-rule',
+        plugin: 'logging',
+        match: { path: '/api/**' },
+        delivery: {
+          outputs: [
+            { transport: 'http', destinationId: 'default-http' },
+          ],
+        },
+      },
+    ];
+
+    await registry.updateConfig('logging', { preset: 'service' });
+    config.plugins.logging.config = { preset: 'service' };
+
+    const res = await admin.fastify.inject({ method: 'GET', url: '/rules' });
+
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({
+      error: 'Failed to list rules: http destination "default-http" was not found on the default channel',
+    });
+  });
+
   it('GET /rules returns zero stats when no stats getter is configured', async () => {
     const createRes = await admin.fastify.inject({
       method: 'POST',

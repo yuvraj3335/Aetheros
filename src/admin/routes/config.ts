@@ -21,9 +21,15 @@ import {
 import { sendServiceError } from './service-errors.js';
 
 export function registerConfigRoutes(app: FastifyInstance, configService: ConfigService): void {
-  app.get<{ Reply: ConfigGetResponse }>('/config', {
+  app.get<{ Reply: ConfigGetResponse | ApiErrorResponse }>('/config', {
     schema: getAdminRouteSchema('getConfig'),
-  }, async () => configService.getConfig());
+  }, async (_request, reply) => {
+    try {
+      return reply.send(configService.getConfig());
+    } catch (error) {
+      return sendServiceError(reply, error, { action: 'fetch config' });
+    }
+  });
 
   app.post<{
     Body: ConfigValidateRequest;

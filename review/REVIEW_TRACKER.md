@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R16
+> **Next recommended slice:** R17
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 15 |
+| Done | 16 |
 | In progress | 0 |
-| Pending | 16 |
+| Pending | 15 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -34,7 +34,7 @@
 | R13 | modularize logging/event-pipeline | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R14 | modularize core/policy+body | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R15 | admin/server+auth | P4 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R16 | admin/routes | P4 | pending | - | - | - | - | - |
+| R16 | admin/routes | P4 | done | 2026-03-30 | 2026-03-30 | 2 | 1 | pass |
 | R17 | admin/services core | P4 | pending | - | - | - | - | - |
 | R18 | admin/services secondary | P4 | pending | - | - | - | - | - |
 | R19 | admin/openapi+interfaces | P4 | pending | - | - | - | - | - |
@@ -1012,29 +1012,54 @@ _None_
 
 ### R16 -- Admin Routes
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/admin/routes/rules.ts`
+- **Function:** `registerRulesRoutes` (`GET /rules`, line 18)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The rules list endpoint returned `rulesService.listRules()` directly even though `listRules()` can synchronously throw while rebuilding delivery summaries from the current logging config.
+- **Failure scenario:** A rule saved against an HTTP destination or template that was later removed from the logging config caused `describeRuleDeliveryIntent()` to throw during `GET /rules`, and Fastify emitted its default error payload instead of the admin API's `{ error }` shape.
+- **Recommended fix:** Catch rule-list failures in the route and normalize them with `sendServiceError`, then cover the drift case with a route test.
+
+- **File:** `src/admin/routes/sse.ts`
+- **Function:** `registerSseRoutes` (`pump`, line 40)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** The SSE route hijacks the response and awaits `session.poll()` without an explicit failure policy, so runtime-control or socket-write errors can still surface as abrupt stream termination.
+- **Failure scenario:** If the event-inspector/runtime-control path starts throwing during an active SSE session, the browser reconnects after a dropped stream and the route still lacks a tested, explicit degrade-or-close behavior.
+- **Recommended fix:** Add targeted SSE failure-path tests and decide whether poll/write failures should close the stream cleanly or emit a degraded snapshot before disconnecting.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/admin/routes/rules.ts:18`, `registerRulesRoutes`
+- **Failure scenario:** When saved rules referenced delivery targets that had been removed from the current logging config, `GET /rules` failed with Fastify's default error serialization instead of the admin API's stable `{ error }` envelope.
+- **Root cause:** The list route returned `rulesService.listRules()` directly and skipped the `sendServiceError` boundary even though delivery-summary generation depends on mutable config and can throw after config drift.
+- **Code change:** Wrapped `GET /rules` in `try/catch`, routed failures through `sendServiceError(reply, error, { action: 'list rules' })`, and added a regression test in `tests/unit/admin/admin-api.test.ts` that removes a previously referenced destination before listing rules.
+- **Why correct:** The route now preserves the existing admin API error contract for a real runtime failure mode without changing successful rule-list behavior.
+- **Compatibility:** Successful responses are unchanged; only the error payload for drifted rule targets changed from Fastify's default error body to the API's documented `{ error }` shape.
 
 #### Safe Cleanup Applied
-_None yet_
+- Added the same `sendServiceError` boundary to the remaining direct service-backed read routes so they no longer bypass the admin API error envelope on thrown exceptions:
+  `src/admin/routes/health.ts`, `src/admin/routes/metrics.ts`, `src/admin/routes/config.ts`, `src/admin/routes/plugins.ts`, `src/admin/routes/recipes.ts`, and `src/admin/routes/ui.ts` (`GET /capabilities`).
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `src/admin/routes/sse.ts`
+- **Function:** `registerSseRoutes` (`pump`, line 40)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** Post-hijack SSE poll/write failures are still only implicitly handled by connection teardown semantics.
+- **Rationale for deferral:** The exact user-visible behavior depends on Fastify/Node socket handling after `reply.hijack()`, so this needs a dedicated test-first patch rather than a speculative change during the routes slice.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+- Add a focused `/sse` failure-path test that simulates runtime-control rejection after `reply.hijack()` and locks down the intended disconnect behavior before changing that route.
 
 ---
 

@@ -33,9 +33,15 @@ export function registerPluginRoutes(
     configHistory: ConfigHistoryService;
   },
 ): void {
-  app.get<{ Reply: PluginsListResponse }>('/plugins', {
+  app.get<{ Reply: PluginsListResponse | ApiErrorResponse }>('/plugins', {
     schema: getAdminRouteSchema('listPlugins'),
-  }, async () => services.plugins.listPlugins());
+  }, async (_request, reply) => {
+    try {
+      return reply.send(services.plugins.listPlugins());
+    } catch (error) {
+      return sendServiceError(reply, error, { action: 'list plugins' });
+    }
+  });
 
   app.get<{
     Params: PluginNameParams;
