@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R06
+> **Next recommended slice:** R07
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 5 |
+| Done | 6 |
 | In progress | 0 |
-| Pending | 26 |
+| Pending | 25 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -24,7 +24,7 @@
 | R03 | plugins/logging.plugin.ts | P1 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R04 | plugins/logging/delivery | P1 | done | 2026-03-30 | 2026-03-30 | 13 | 10 | pass |
 | R05 | config/loader+validator | P2 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R06 | config/schema+diagnostics | P2 | pending | - | - | - | - | - |
+| R06 | config/schema+diagnostics | P2 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R07 | config/interop import | P2 | pending | - | - | - | - | - |
 | R08 | config/interop export+utils | P2 | pending | - | - | - | - | - |
 | R09 | modularize interop/otel | P3 | pending | - | - | - | - | - |
@@ -510,29 +510,40 @@ _None_
 
 ### R06 -- Config Schema & Diagnostics
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/config/diagnostics.ts`
+- **Function:** `filterValidationNoise` (line 163)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Diagnostic filtering dropped all standalone `oneOf` / `not` combinator failures, which let structurally invalid configs come back from `getConfigDiagnostics()` as `valid: true` with no errors.
+- **Failure scenario:** A bootstrap config with `admin.auth.apiKeys[0]` setting both `value` and `valueEnv`, or a rule delivery target setting both `destinationId` and `template`, passed the diagnostics layer even though `validateConfig()` correctly rejected it.
+- **Recommended fix:** Keep combinator failures when there is no same-path sibling error explaining the problem, then translate the known exclusive-field conflicts into plain-English diagnostics and suggestions.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/config/diagnostics.ts:163`, `filterValidationNoise`; `src/config/diagnostics.ts:324`, `toDiagnostic`; `src/config/diagnostics.ts:631`, `buildDiagnosticMessage`; `src/config/diagnostics.ts:726`, `buildSuggestion`; `src/config/diagnostics.ts:857`, `resolveDiagnosticCode`
+- **Failure scenario:** Config validation in the CLI/admin flow reported `valid: true` for invalid bootstrap configs that only failed JSON Schema exclusivity rules, so operators could be told their config was safe even when startup validation would reject it.
+- **Root cause:** `filterValidationNoise()` treated every `oneOf` / `not` failure as disposable noise instead of checking whether a more specific sibling error existed for the same path.
+- **Code change:** Kept combinator failures when they are the only same-path signal, added targeted message/code/suggestion handling for admin API key secret-source conflicts and rule delivery target conflicts, and covered both regressions in `tests/unit/config/validator.test.ts`.
+- **Why correct:** Missing-field and type diagnostics still suppress redundant combinator noise, while previously hidden exclusivity violations now surface as actionable errors without altering validator semantics.
+- **Compatibility:** Valid configs are unchanged. Existing diagnostics only change for invalid cases that were previously empty or misleading.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 

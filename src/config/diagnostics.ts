@@ -165,13 +165,17 @@ function filterValidationNoise(errors: ValidationError[]): ValidationError[] {
 
   return deduped.filter((error, index, list) => {
     const parsed = parseValidationMessage(error.message);
+    const siblingErrors = list.filter((candidate, candidateIndex) => (
+      candidateIndex !== index
+      && candidate.path === error.path
+    ));
 
-    if (
-      parsed.text.includes('must match exactly one schema in oneOf')
-      || parsed.text.includes('must match a schema in anyOf')
-      || parsed.text.includes('must NOT be valid')
-    ) {
-      return false;
+    if (isCombinatorValidationError(parsed.text)) {
+      if (parsed.text.includes('must NOT be valid')) {
+        return siblingErrors.length === 0;
+      }
+
+      return !siblingErrors.some((candidate) => !isCombinatorValidationError(parseValidationMessage(candidate.message).text));
     }
 
     if (
@@ -331,8 +335,8 @@ function toDiagnostic(
       ? normalizedPath.slice('/config'.length) || '/'
       : normalizedPath,
   );
-  const code = resolveDiagnosticCode(parsed.text, parsed.params);
-  const message = buildDiagnosticMessage(locationInfo.location, parsed, actualValue);
+  const code = resolveDiagnosticCode(normalizedPath, parsed.text, parsed.params);
+  const message = buildDiagnosticMessage(locationInfo.location, normalizedPath, parsed, actualValue);
   const suggestion = buildSuggestion(scope, normalizedPath, parsed, actualValue);
 
   return {
@@ -626,9 +630,18 @@ function buildSimpleDescriptor(
 
 function buildDiagnosticMessage(
   location: string,
+  path: string,
   parsed: ParsedValidationMessage,
   actualValue: unknown,
 ): string {
+  if (isAdminApiKeySecretSourceConflict(path, parsed.text)) {
+    return `${location} needs exactly one secret source: an inline value, an environment variable, or a file.`;
+  }
+
+  if (isRuleDeliveryTargetConflict(path, parsed.text)) {
+    return `${location} cannot include both destination Id and template.`;
+  }
+
   const additionalProperty = typeof parsed.params.additionalProperty === 'string'
     ? parsed.params.additionalProperty
     : undefined;
@@ -716,6 +729,14 @@ function buildSuggestion(
   parsed: ParsedValidationMessage,
   actualValue: unknown,
 ): string | undefined {
+  if (isAdminApiKeySecretSourceConflict(path, parsed.text)) {
+    return 'Choose either value, valueEnv, or valueFile, and remove the others.';
+  }
+
+  if (isRuleDeliveryTargetConflict(path, parsed.text)) {
+    return 'Set either destinationId or template, but not both.';
+  }
+
   const additionalProperty = typeof parsed.params.additionalProperty === 'string'
     ? parsed.params.additionalProperty
     : undefined;
@@ -833,12 +854,18 @@ function buildSuggestion(
   return undefined;
 }
 
-function resolveDiagnosticCode(text: string, params: Record<string, unknown>): string {
+function resolveDiagnosticCode(path: string, text: string, params: Record<string, unknown>): string {
   if (typeof params.additionalProperty === 'string') {
     return 'unknown-field';
   }
   if (typeof params.missingProperty === 'string') {
     return 'missing-field';
+  }
+  if (isAdminApiKeySecretSourceConflict(path, text)) {
+    return 'invalid-secret-source';
+  }
+  if (isRuleDeliveryTargetConflict(path, text)) {
+    return 'invalid-delivery-target';
   }
   if (text.includes('must be equal to one of the allowed values')) {
     return 'invalid-choice';
@@ -1003,6 +1030,25 @@ function levenshteinDistance(left: string, right: string): number {
 
 function appendPointerSegment(pointer: string, segment: string): string {
   return `${pointer === '/' ? '' : pointer}/${segment}`.replace(/\/+/g, '/');
+}
+
+function isCombinatorValidationError(text: string): boolean {
+  return text.includes('must match exactly one schema in oneOf')
+    || text.includes('must match a schema in anyOf')
+    || text.includes('must NOT be valid');
+}
+
+function isAdminApiKeySecretSourceConflict(path: string, text: string): boolean {
+  return /^\/admin\/auth\/apiKeys\/\d+$/.test(path)
+    && text.includes('must match exactly one schema in oneOf');
+}
+
+function isRuleDeliveryTargetConflict(path: string, text: string): boolean {
+  return /^\/rules\/\d+\/delivery\/outputs\/\d+$/.test(path)
+    && (
+      text.includes('must match exactly one schema in oneOf')
+      || text.includes('must NOT be valid')
+    );
 }
 
 function humanizeToken(token: string): string {

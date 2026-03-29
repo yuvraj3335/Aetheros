@@ -1062,4 +1062,66 @@ describe('getConfigDiagnostics', () => {
       }),
     ]));
   });
+
+  it('keeps admin API key secret-source conflicts as validation errors', () => {
+    const diagnostics = getConfigDiagnostics('bootstrap', {
+      proxy: {
+        target: 'http://localhost:8080',
+      },
+      admin: {
+        auth: {
+          apiKeys: [
+            {
+              name: 'primary',
+              value: 'inline-secret',
+              valueEnv: 'PLUGCORE_ADMIN_KEY',
+            },
+          ],
+        },
+      },
+    });
+
+    expect(diagnostics.valid).toBe(false);
+    expect(diagnostics.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        code: 'invalid-secret-source',
+        path: '/admin/auth/apiKeys/0',
+        message: 'Admin API key #1 needs exactly one secret source: an inline value, an environment variable, or a file.',
+        suggestion: 'Choose either value, valueEnv, or valueFile, and remove the others.',
+      }),
+    ]));
+  });
+
+  it('surfaces conflicting rule delivery selectors instead of filtering them away', () => {
+    const diagnostics = getConfigDiagnostics('bootstrap', {
+      proxy: {
+        target: 'http://localhost:8080',
+      },
+      rules: [
+        {
+          plugin: 'logging',
+          match: { path: '/orders' },
+          delivery: {
+            outputs: [
+              {
+                transport: 'http',
+                destinationId: 'primary-http',
+                template: 'fallback-template',
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(diagnostics.valid).toBe(false);
+    expect(diagnostics.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        code: 'invalid-delivery-target',
+        path: '/rules/0/delivery/outputs/0',
+        message: 'Rule #1 delivery outputs #1 cannot include both destination Id and template.',
+        suggestion: 'Set either destinationId or template, but not both.',
+      }),
+    ]));
+  });
 });
