@@ -1,24 +1,25 @@
 import type { PlugCoreConfig, RuleConfig } from '../config/schema.js';
+import type { ILoggingPluginRuntime, IPluginCatalog } from './interfaces/plugins.js';
 import type { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
-import type { PluginRegistry } from '../plugins/registry.js';
 import type { RuleMatchStats } from '../rules/engine.js';
 
 export interface HealthServiceContext {
-  registry: PluginRegistry;
+  plugins: IPluginCatalog;
   getUptime: () => number;
 }
 
 export interface PluginServiceContext {
-  registry: PluginRegistry;
+  plugins: IPluginCatalog;
   config?: PlugCoreConfig;
 }
 
 export interface ConfigHistoryServiceContext {
-  registry: PluginRegistry;
+  plugins: IPluginCatalog;
 }
 
 export interface RulesServiceContext {
-  registry: PluginRegistry;
+  plugins: IPluginCatalog;
+  logging: ILoggingPluginRuntime | null;
   config?: PlugCoreConfig;
   getRules: () => RuleConfig[];
   setRules: (rules: RuleConfig[]) => void;
@@ -27,18 +28,18 @@ export interface RulesServiceContext {
 }
 
 export interface EventsServiceContext {
-  registry: PluginRegistry;
+  logging: ILoggingPluginRuntime | null;
 }
 
 export interface ConfigServiceContext {
-  registry: PluginRegistry;
+  plugins: IPluginCatalog;
   config?: PlugCoreConfig;
   getRules: () => RuleConfig[];
   proxyConfigUpdater?: (proxyConfig: Partial<PlugCoreConfig['proxy']>) => Promise<void> | void;
 }
 
 export interface MetricsServiceContext {
-  registry: PluginRegistry;
+  logging: ILoggingPluginRuntime | null;
   metricsTracker: HealthTransitionTracker;
   getUptime: () => number;
 }

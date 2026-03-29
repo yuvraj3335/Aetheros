@@ -1,10 +1,11 @@
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import type { PlugCoreConfig, RuleConfig } from '../config/schema.js';
+import { createAdminPluginCatalog, type PluginRuntimeSource } from '../plugins/admin-plugin-catalog.js';
 import { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
-import type { PluginRegistry } from '../plugins/registry.js';
 import type { RuleMatchStats } from '../rules/engine.js';
 import { createAdminHttpsOptions, isAdminTlsEnabled, registerAdminSecurity } from './auth.js';
+import { asLoggingPluginRuntime, type IPluginCatalog } from './interfaces/plugins.js';
 import { registerAdminOpenApi } from './openapi.js';
 import { registerConfigRoutes } from './routes/config.js';
 import { registerEventRoutes } from './routes/events.js';
@@ -20,7 +21,8 @@ export interface AdminServerOptions {
   port?: number;
   host?: string;
   logger?: Logger;
-  registry: PluginRegistry;
+  plugins?: IPluginCatalog;
+  registry?: PluginRuntimeSource;
   config?: PlugCoreConfig;
   ruleEngineUpdater?: (rules: RuleConfig[]) => Promise<void> | void;
   rulesGetter?: () => RuleConfig[];
@@ -34,9 +36,11 @@ export class AdminServer {
   private readonly options: AdminServerOptions;
   private readonly startTime = Date.now();
   private readonly tlsEnabled: boolean;
+  private readonly plugins: IPluginCatalog;
 
   constructor(options: AdminServerOptions) {
     this.options = options;
+    this.plugins = this.resolvePluginCatalog(options);
     const httpsOptions = createAdminHttpsOptions(this.options.config?.admin);
     this.tlsEnabled = isAdminTlsEnabled(this.options.config?.admin);
     this.app = Fastify({
@@ -55,6 +59,18 @@ export class AdminServer {
     });
     registerAdminOpenApi(this.app);
     this.registerRoutes();
+  }
+
+  private resolvePluginCatalog(options: AdminServerOptions): IPluginCatalog {
+    if (options.plugins) {
+      return options.plugins;
+    }
+
+    if (options.registry) {
+      return createAdminPluginCatalog(options.registry);
+    }
+
+    throw new Error('AdminServer requires either plugins or registry');
   }
 
   private configureValidationErrors(): void {
@@ -150,35 +166,37 @@ export class AdminServer {
       }
     };
     const getUptime = () => Date.now() - this.startTime;
+    const logging = asLoggingPluginRuntime(this.plugins.get('logging'));
 
     const services = createAdminServices({
       health: {
-        registry: this.options.registry,
+        plugins: this.plugins,
         getUptime,
       },
       config: {
-        registry: this.options.registry,
+        plugins: this.plugins,
         config: this.options.config,
         getRules,
         proxyConfigUpdater: this.options.proxyConfigUpdater,
       },
       configHistory: {
-        registry: this.options.registry,
+        plugins: this.plugins,
       },
       events: {
-        registry: this.options.registry,
+        logging,
       },
       metrics: {
-        registry: this.options.registry,
+        logging,
         metricsTracker,
         getUptime,
       },
       plugins: {
-        registry: this.options.registry,
+        plugins: this.plugins,
         config: this.options.config,
       },
       rules: {
-        registry: this.options.registry,
+        plugins: this.plugins,
+        logging,
         config: this.options.config,
         getRules,
         setRules,

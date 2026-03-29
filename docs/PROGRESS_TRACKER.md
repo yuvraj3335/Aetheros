@@ -2,9 +2,9 @@
 
 <!-- Changed 2026-03-29: Enterprise architecture and React pivot — new Enterprise Architecture & UI Modernization phases (P64–P69) inserted before DX-first extension (P44–P50). Current priority shifted from P44-T1 to P64-T1. -->
 > **Last Updated:** 2026-03-29
-> **Current Phase:** P66 — Enterprise Architecture & UI Modernization
-> **Current Task:** P66-T1 Plugin-facing interfaces and registry decoupling
-> **Overall Status:** All code-health phases through P57, shipped-code improvements P51-P53, enterprise reliability P40-P43, architecture planning P58, and V1 architecture migration P59-P63 are complete. Phases P64 and P65 are now complete as well: PlugCore has a canonical OpenAPI 3.1 admin API spec, generated TypeScript contracts, spec-backed Fastify validation/docs, and now authenticated admin mutations with API keys, optional admin mTLS, redacted `admin.auth` config views, authenticated actor propagation into config-history, and actor-aware mutating audit logs. The next priority is the remaining **Enterprise Architecture & UI Modernization** work (P66–P69): backend decoupling, React/Vite SPA migration, and enterprise operability documentation. The DX-first extension (P44–P50) remains sequenced after P69.
+> **Current Phase:** P67 — Enterprise Architecture & UI Modernization
+> **Current Task:** P67-T1 Vite + React project scaffold and Fastify integration
+> **Overall Status:** All code-health phases through P57, shipped-code improvements P51-P53, enterprise reliability P40-P43, architecture planning P58, and V1 architecture migration P59-P63 are complete. Phases P64, P65, and P66 are now complete as well: PlugCore has a canonical OpenAPI 3.1 admin API spec with generated TypeScript contracts, authenticated admin mutations with API keys and optional admin mTLS, and now a strict admin-facing plugin boundary with `src/admin/interfaces/`, a registry adapter outside `src/admin/`, mock-based service tests, and no `PluginRegistry` imports remaining in the admin layer. The next priority is the remaining **Enterprise Architecture & UI Modernization** work (P67–P69): React/Vite SPA setup, UI migration, and enterprise operability documentation. The DX-first extension (P44–P50) remains sequenced after P69.
 
 ---
 
@@ -63,7 +63,7 @@
 | | **--- Enterprise Architecture & UI Modernization (V2) ---** | | | |
 | P64 | OpenAPI contract formalization | done | 1 | 1 |
 | P65 | Admin API security (auth/authz) | done | 1 | 1 |
-| P66 | Backend decoupling (interface boundaries) | pending | 1 | 0 |
+| P66 | Backend decoupling (interface boundaries) | done | 1 | 1 |
 | P67 | Vite + React toolchain setup | pending | 1 | 0 |
 | P68 | UI framework migration (React components) | pending | 1 | 0 |
 | P69 | Enterprise operability documentation | pending | 1 | 0 |
@@ -75,7 +75,7 @@
 | P48 | One-command deployment packaging | pending | 1 | 0 |
 | P49 | Smart config validation and fix suggestions | pending | 1 | 0 |
 | P50 | Developer playground and documentation hub | pending | 1 | 0 |
-| **Total** | | | **122** | **109** |
+| **Total** | | | **122** | **110** |
 
 ---
 
@@ -436,7 +436,7 @@
 
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
-| P66-T1 | Plugin-facing interfaces and registry decoupling | pending | P64-T1 |  |  |  |  | Pending | Define `ILoggingPluginRuntime` and similar interfaces in `src/admin/interfaces/`, refactor admin services to depend on interfaces, remove `PluginRegistry` imports from `src/admin/`, mock-based service unit tests. |
+| P66-T1 | Plugin-facing interfaces and registry decoupling | done | P64-T1 | Codex GPT-5 | 2026-03-29 | 2026-03-29 | `docs/{PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `src/{admin/{context,interfaces,server,services/{config-history,config,events,health,metrics,plugin-config-view,plugins,rules}},cli/commands/start,plugins/{admin-plugin-catalog,config-revision-types,registry}}.ts`, `tests/unit/{admin/services/{config-history,config,events-metrics,helpers,plugin,rules},cli/start-command}.test.ts` | `npm test -- tests/unit/admin/services/plugin.service.test.ts tests/unit/admin/services/config-history.service.test.ts tests/unit/admin/services/events-metrics.service.test.ts tests/unit/admin/services/config.service.test.ts tests/unit/admin/services/rules.service.test.ts tests/unit/cli/start-command.test.ts tests/unit/admin/admin-api.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/sse-route.test.ts`, `npm test -- tests/integration/admin-api.test.ts tests/unit/cli/plugins-command.test.ts tests/unit/cli/api-client.test.ts`, `npm run lint`, `npm run build`, `npm test`, `rg -n "import .*PluginRegistry" src/admin` | Added `IPluginCatalog`/`ILoggingPluginRuntime` admin interfaces plus a registry adapter outside `src/admin/`, refactored admin services/server context to consume interfaces instead of `PluginRegistry`, kept runtime behavior stable across unregister/reconfigure paths, updated the CLI start handoff to use the same interface boundary, and replaced registry-backed admin service tests with mock-based interface fixtures. |
 
 ### Phase 67: Vite + React Toolchain Setup
 
@@ -462,6 +462,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-03-29 | P66-T1 | Completed backend decoupling: added admin-facing plugin interfaces under `src/admin/interfaces/`, introduced a registry adapter outside `src/admin/`, refactored the admin server/service layer to depend on interface boundaries instead of `PluginRegistry`, updated quick-start/admin bootstrap to pass the same boundary, converted service-unit coverage to mocked interface fixtures, preserved dynamic logging-plugin unregister behavior, and validated with focused admin/service/CLI regressions plus full lint/build/test and a clean `PluginRegistry`-import scan. | Codex GPT-5 |
 | 2026-03-29 | P65-T1 | Completed admin API security: added opt-in Fastify auth middleware for bearer/X-API-key and optional admin-port mTLS, extended config/schema/default docs with `admin.auth`, redacted admin auth material from config views, propagated authenticated actor identity into plugin config-history apply/rollback records and mutating audit logs, updated the CLI client/OpenAPI contract/regressions, and added a loopback probe so Vitest only excludes socket-bound suites when the host forbids local listeners. | Codex GPT-5 |
 | 2026-03-29 | P64-T1 | Completed OpenAPI contract formalization: added `openapi/admin-api.yaml` as the canonical admin API spec, generated `src/generated/admin-api.ts`, rewired `src/shared/api-types.ts` to generated contracts with compile-time assertions, attached spec-backed Fastify validation plus `/api-docs` Swagger UI docs across health/config/plugins/rules/events/metrics/SSE/UI routes, added spec validation/breaking-change/compile-drift scripts, aligned rule/event validation behavior with the live runtime contract, and validated with full lint/build/test plus OpenAPI-specific checks (651 passing tests). | Codex GPT-5 |
 | 2026-03-29 | P63-T1 | Completed the operator UI architecture migration: extracted a documented component library under `src/ui/operator-ui/components/`, migrated the remaining operator pages onto reactive page registration helpers, converted Capabilities/Channels/Outputs to typed reactive renderers while keeping the complex guided workflows on the same runtime mount path, removed the legacy router-side string-rendering fallback, added structural component/page regressions, and validated with focused UI tests plus full build/lint/test (648 passing tests). | Codex GPT-5 |
@@ -564,7 +565,7 @@
 
 ## Next Recommended Task
 
-P66-T1 — Plugin-facing interfaces and registry decoupling.
+P67-T1 — Vite + React project scaffold and Fastify integration.
 
 ---
 
@@ -576,11 +577,11 @@ P66-T1 — Plugin-facing interfaces and registry decoupling.
 > 2. Read `docs/MASTER_PLAN.md` — vision, goals, phases, and backend+UI architecture migration plan
 > 3. Read `docs/UI_BACKEND_ARCHITECTURE.md` — if your task touches admin API or operator UI
 > 4. Read this tracker
-> 5. Continue `P66-T1` unless the user redirects. **All code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, and enterprise architecture work through `P65-T1` are complete.**
+> 5. Continue `P67-T1` unless the user redirects. **All code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, and enterprise architecture work through `P66-T1` are complete.**
 >
 > **Product identity:** PlugCore is a **drop-in observability sidecar** that competes on Developer Experience and time-to-first-log, not raw proxy throughput. The UI is the primary configuration surface; YAML is the advanced escape hatch.
 >
-> **Current state (109 tasks done, 13 pending):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a fully reactive 13-page operator UI with a documented inline component library under `src/ui/operator-ui/components/`, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, and now authenticated admin mutations with API keys, optional mTLS, redacted auth config views, and actor-aware audit trails/config-history. The next roadmap slice is `P66-T1`, which introduces plugin-facing interfaces and removes `PluginRegistry` leakage from the admin API layer.
+> **Current state (110 tasks done, 12 pending):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a fully reactive 13-page operator UI with a documented inline component library under `src/ui/operator-ui/components/`, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, and now a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`. The next roadmap slice is `P67-T1`, which scaffolds the Vite + React frontend toolchain and Fastify asset serving path.
 >
 > **PRIORITY ORDER (strictly enforced):**
 >
@@ -588,7 +589,7 @@ P66-T1 — Plugin-facing interfaces and registry decoupling.
 > 2. ~~**Shipped-code improvements P51–P53** — all done.~~
 > 3. ~~**Enterprise reliability P40–P43** — all done.~~
 > 4. ~~**Architecture migration P59–P64** — OpenAPI contract formalization is now done.~~
-> 5. **Enterprise architecture P66–P69** (NEXT) — backend decoupling (P66), Vite + React scaffold (P67), React page migration (P68), operability docs (P69).
+> 5. **Enterprise architecture P67–P69** (NEXT) — Vite + React scaffold (P67), React page migration (P68), operability docs (P69).
 > 6. **DX-first extension P44–P50** (after P69) — adoption and accessibility: zero-config quick-start (P44), config recipes (P45), OTel/FluentBit config import/export (P46), contextual help (P47), Docker/K8s packaging (P48), human-readable validation (P49), in-product docs (P50).
 >
 > Follow-on phases are seeded through the architecture migration and DX-first extension roadmap. Future runs should consume the remaining tasks in priority order unless the user explicitly redirects.

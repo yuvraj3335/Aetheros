@@ -1,5 +1,5 @@
 import type { PluginServiceContext } from '../context.js';
-import type { ConfigRevisionMetadata, PluginConfigRevision } from '../../plugins/registry.js';
+import type { ConfigRevisionMetadata, PluginConfigRevision } from '../../plugins/config-revision-types.js';
 import type {
   AnyPluginDetailResponse,
   PluginConfigHistoryApplyRequest,
@@ -44,7 +44,7 @@ export function createPluginService(
   configHistory: ConfigHistoryService,
 ): PluginService {
   function ensurePlugin(name: string) {
-    const plugin = ctx.registry.get(name);
+    const plugin = ctx.plugins.get(name);
     if (!plugin) {
       throw new AdminServiceError(404, `Plugin "${name}" not found`);
     }
@@ -52,8 +52,8 @@ export function createPluginService(
   }
 
   function getPluginConfigView(name: string): Record<string, unknown> {
-    ensurePlugin(name);
-    return sanitizePluginConfigView(ctx.registry, name);
+    const plugin = ensurePlugin(name);
+    return sanitizePluginConfigView(plugin, plugin.getConfig());
   }
 
   function syncBootstrapPluginState(
@@ -65,10 +65,11 @@ export function createPluginService(
     }
 
     const existing = ctx.config.plugins[name as keyof typeof ctx.config.plugins];
+    const plugin = ctx.plugins.get(name);
     ctx.config.plugins[name as keyof typeof ctx.config.plugins] = {
-      enabled: patch.enabled ?? existing?.enabled ?? ctx.registry.isEnabled(name),
-      priority: patch.priority ?? existing?.priority ?? ctx.registry.get(name)?.metadata.priority ?? 0,
-      config: patch.config ?? existing?.config ?? ctx.registry.getConfig(name),
+      enabled: patch.enabled ?? existing?.enabled ?? plugin?.isEnabled() ?? false,
+      priority: patch.priority ?? existing?.priority ?? plugin?.metadata.priority ?? 0,
+      config: patch.config ?? existing?.config ?? plugin?.getConfig() ?? {},
     };
   }
 
@@ -77,19 +78,20 @@ export function createPluginService(
     config: Record<string, unknown>,
     metadata?: ConfigRevisionMetadata,
   ): Promise<PluginConfigRevision> {
-    const revision = await ctx.registry.updateConfig(name, config, metadata);
-    syncBootstrapPluginState(name, { config: ctx.registry.getConfig(name) as Record<string, unknown> });
+    const plugin = ensurePlugin(name);
+    const revision = await plugin.updateConfig(config, metadata);
+    syncBootstrapPluginState(name, { config: plugin.getConfig() as Record<string, unknown> });
     return revision;
   }
 
   return {
     listPlugins(): PluginsListResponse {
-      return ctx.registry.getAll().map((plugin) => ({
+      return ctx.plugins.list().map((plugin) => ({
         name: plugin.metadata.name,
         version: plugin.metadata.version,
         description: plugin.metadata.description ?? '',
         priority: plugin.metadata.priority,
-        enabled: ctx.registry.isEnabled(plugin.metadata.name),
+        enabled: plugin.isEnabled(),
       }));
     },
 
@@ -101,9 +103,9 @@ export function createPluginService(
         version: plugin.metadata.version,
         description: plugin.metadata.description ?? '',
         priority: plugin.metadata.priority,
-        enabled: ctx.registry.isEnabled(name),
+        enabled: plugin.isEnabled(),
         config: getPluginConfigView(name),
-        runtime: plugin.getRuntimeState?.() as Record<string, unknown> | undefined,
+        runtime: plugin.getRuntimeState() as Record<string, unknown> | undefined,
         configHistory: configHistory.getSummary(name),
       };
     },
@@ -114,7 +116,7 @@ export function createPluginService(
       payload?: Record<string, unknown>,
     ): Promise<Record<string, unknown>> {
       const plugin = ensurePlugin(name);
-      if (!plugin.controlRuntime) {
+      if (!plugin.supportsRuntimeControl()) {
         throw new AdminServiceError(400, `Plugin "${name}" does not expose runtime controls`);
       }
 
@@ -130,7 +132,7 @@ export function createPluginService(
       payload?: Record<string, unknown>,
     ): Promise<PluginPreflightResponse | Record<string, unknown>> {
       const plugin = ensurePlugin(name);
-      if (!plugin.controlRuntime) {
+      if (!plugin.supportsRuntimeControl()) {
         throw new AdminServiceError(400, `Plugin "${name}" does not expose readiness checks`);
       }
 
@@ -229,7 +231,7 @@ export function createPluginService(
       ensurePlugin(name);
 
       try {
-        await ctx.registry.setEnabledState(name, enabled);
+        await ensurePlugin(name).setEnabledState(enabled);
       } catch (error) {
         throw new AdminServiceError(
           500,

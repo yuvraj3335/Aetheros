@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createConfigHistoryService } from '../../../../src/admin/services/config-history.js';
-import { createRegistryWithLogging } from './helpers.js';
+import { createPluginCatalogWithLogging } from './helpers.js';
 
 describe('config history service', () => {
   it('lists redacted revision history and diff details', async () => {
-    const { registry, plugin } = await createRegistryWithLogging();
+    const { plugins, plugin } = createPluginCatalogWithLogging();
     plugin.getPublicConfig = vi.fn((cfg: Record<string, unknown>) => {
       const outputs = cfg.outputs as { http?: Array<{ auth?: { value?: string } }> } | undefined;
       return {
@@ -14,7 +14,7 @@ describe('config history service', () => {
       };
     });
 
-    await registry.updateConfig('logging', {
+    await plugin.updateConfig({
       preset: 'service',
       level: 'debug',
       outputs: {
@@ -36,7 +36,7 @@ describe('config history service', () => {
       changeSummary: 'Enable debug logging',
     });
 
-    const service = createConfigHistoryService({ registry });
+    const service = createConfigHistoryService({ plugins });
     const history = service.listHistory('logging');
     const diff = service.getDiff('logging', 'logging-cfg-1', 'current');
 

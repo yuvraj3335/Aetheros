@@ -25,6 +25,7 @@ export function registerStartCommand(program: Command): void {
         const configPath = opts.target ? undefined : resolveStartupConfigPath(opts.config);
         const { AdminServer } = await import('../../admin/server.js');
         const { PlugCoreServer } = await import('../../core/server.js');
+        const { createAdminPluginCatalog } = await import('../../plugins/admin-plugin-catalog.js');
 
         let server: InstanceType<typeof PlugCoreServer>;
 
@@ -76,7 +77,7 @@ export function registerStartCommand(program: Command): void {
 
         if (adminEnabled) {
           const adminServer = new AdminServer({
-            registry: server.getRegistry(),
+            plugins: createAdminPluginCatalog(server.getRegistry()),
             config,
             port: adminPort,
             host: opts.host ?? '0.0.0.0',

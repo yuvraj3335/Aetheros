@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRulesService } from '../../../../src/admin/services/rules.js';
 import type { EventsRecentResponse } from '../../../../src/shared/api-types.js';
-import { createBaseConfig, createRegistryWithLogging } from './helpers.js';
+import { createBaseConfig, createPluginCatalogWithLogging } from './helpers.js';
 
 describe('rules service', () => {
   it('creates, updates, and deletes runtime rules through the injected updater', async () => {
-    const { registry } = await createRegistryWithLogging();
+    const { plugins, plugin } = createPluginCatalogWithLogging();
     const config = createBaseConfig();
     let localRules = [...config.rules];
     const ruleEngineUpdater = vi.fn(async (rules) => {
@@ -13,7 +13,8 @@ describe('rules service', () => {
     });
 
     const service = createRulesService({
-      registry,
+      plugins,
+      logging: plugin,
       config,
       getRules: () => localRules,
       setRules: (rules) => {
@@ -47,7 +48,7 @@ describe('rules service', () => {
   });
 
   it('tests draft rules against recent inspector events', async () => {
-    const { registry, plugin } = await createRegistryWithLogging();
+    const { plugins, plugin } = createPluginCatalogWithLogging();
     (plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,
       events: [
@@ -77,7 +78,8 @@ describe('rules service', () => {
     } satisfies EventsRecentResponse);
 
     const service = createRulesService({
-      registry,
+      plugins,
+      logging: plugin,
       config: createBaseConfig(),
       getRules: () => [],
       setRules: () => undefined,

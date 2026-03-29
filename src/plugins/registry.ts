@@ -1,4 +1,5 @@
 import type { Plugin, PluginConfig } from './plugin.interface.js';
+import type { ConfigRevisionMetadata, PluginConfigRevision } from './config-revision-types.js';
 import { validatePluginConfig } from '../config/validator.js';
 
 interface PluginEntry {
@@ -6,25 +7,6 @@ interface PluginEntry {
   enabled: boolean;
   config: PluginConfig;
   initialized: boolean;
-}
-
-export interface ConfigRevisionMetadata {
-  source?: string;
-  actor?: string;
-  changeSummary?: string;
-  rollbackTargetId?: string | null;
-}
-
-export interface PluginConfigRevision {
-  id: string;
-  sequence: number;
-  createdAt: string;
-  source: string;
-  actor: string | null;
-  changeSummary: string;
-  baseRevisionId: string | null;
-  rollbackTargetId: string | null;
-  config: PluginConfig;
 }
 
 const MAX_CONFIG_HISTORY_REVISIONS = 50;
@@ -347,6 +329,8 @@ export class PluginRegistry {
     };
   }
 }
+
+export type { ConfigRevisionMetadata, PluginConfigRevision } from './config-revision-types.js';
 
 function resolveRevisionSummary(
   source: string,

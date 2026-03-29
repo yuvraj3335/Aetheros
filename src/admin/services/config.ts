@@ -90,21 +90,21 @@ export function createConfigService(ctx: ConfigServiceContext): ConfigService {
 
     const pluginNames = new Set([
       ...Object.keys(ctx.config.plugins),
-      ...ctx.registry.getAll().map((plugin) => plugin.metadata.name),
+      ...ctx.plugins.list().map((plugin) => plugin.metadata.name),
     ]);
 
     return Object.fromEntries(
       Array.from(pluginNames).map((name) => {
-        const plugin = ctx.registry.get(name);
+        const plugin = ctx.plugins.get(name);
         const configured = ctx.config!.plugins[name as keyof typeof ctx.config.plugins];
 
         return [
           name,
           {
-            enabled: plugin ? ctx.registry.isEnabled(name) : configured?.enabled ?? false,
+            enabled: plugin ? plugin.isEnabled() : configured?.enabled ?? false,
             priority: plugin?.metadata.priority ?? configured?.priority ?? 0,
             config: plugin
-              ? sanitizePluginConfigView(ctx.registry, name, ctx.registry.getConfig(name))
+              ? sanitizePluginConfigView(plugin, plugin.getConfig())
               : configured?.config ?? {},
           },
         ];

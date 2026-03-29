@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createConfigHistoryService } from '../../../../src/admin/services/config-history.js';
 import { createPluginService } from '../../../../src/admin/services/plugins.js';
-import { createBaseConfig, createRegistryWithLogging } from './helpers.js';
+import { createBaseConfig, createPluginCatalogWithLogging } from './helpers.js';
 
 describe('plugin service', () => {
-  it('returns plugin detail with config history summary', async () => {
-    const { registry, plugin } = await createRegistryWithLogging();
+  it('returns plugin detail with config history summary', () => {
+    const { plugins, plugin } = createPluginCatalogWithLogging();
     plugin.getPublicConfig = vi.fn(() => ({ token: '[REDACTED]' }));
-    const configHistory = createConfigHistoryService({ registry });
+    const configHistory = createConfigHistoryService({ plugins });
     const service = createPluginService({
-      registry,
+      plugins,
       config: createBaseConfig(),
     }, configHistory);
 
@@ -24,10 +24,10 @@ describe('plugin service', () => {
   });
 
   it('updates config and rollback flows through the registry-backed history service', async () => {
-    const { registry } = await createRegistryWithLogging();
+    const { plugins } = createPluginCatalogWithLogging();
     const config = createBaseConfig();
-    const configHistory = createConfigHistoryService({ registry });
-    const service = createPluginService({ registry, config }, configHistory);
+    const configHistory = createConfigHistoryService({ plugins });
+    const service = createPluginService({ plugins, config }, configHistory);
 
     await expect(service.updatePluginConfig('logging', { preset: 'dev', level: 'debug' })).resolves.toMatchObject({
       ok: true,
@@ -55,11 +55,11 @@ describe('plugin service', () => {
   });
 
   it('wraps runtime action failures with service-safe error messages', async () => {
-    const { registry, plugin } = await createRegistryWithLogging();
+    const { plugins, plugin } = createPluginCatalogWithLogging();
     (plugin.controlRuntime as ReturnType<typeof vi.fn>).mockRejectedValueOnce('runtime offline');
-    const configHistory = createConfigHistoryService({ registry });
+    const configHistory = createConfigHistoryService({ plugins });
     const service = createPluginService({
-      registry,
+      plugins,
       config: createBaseConfig(),
     }, configHistory);
 

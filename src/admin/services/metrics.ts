@@ -30,12 +30,11 @@ export interface MetricsService {
 
 export function createMetricsService(ctx: MetricsServiceContext): MetricsService {
   function getLoggingRuntime(): LoggingMetricsRuntimeState | null {
-    const plugin = ctx.registry.get('logging');
-    if (!plugin?.getRuntimeState) {
+    if (!ctx.logging) {
       return null;
     }
 
-    return (plugin.getRuntimeState() as LoggingMetricsRuntimeState) ?? null;
+    return (ctx.logging.getRuntimeState() as LoggingMetricsRuntimeState) ?? null;
   }
 
   function getDeliveryHealth(): LoggingDeliveryHealthSummary | null {
@@ -60,7 +59,7 @@ export function createMetricsService(ctx: MetricsServiceContext): MetricsService
   }
 
   function buildDefaultAlertsResponse(): MetricsAlertsResponse {
-    const config = ctx.registry.getConfig('logging') as LoggingConfig;
+    const config = (ctx.logging?.getConfig() ?? {}) as LoggingConfig;
     const policy = normalizeConfig(config);
 
     return {
@@ -112,7 +111,7 @@ export function createMetricsService(ctx: MetricsServiceContext): MetricsService
       return null;
     }
 
-    const config = ctx.registry.getConfig('logging') as LoggingConfig;
+    const config = (ctx.logging?.getConfig() ?? {}) as LoggingConfig;
     const policy = normalizeConfig(config);
 
     return evaluateDeliveryThresholds({
@@ -167,7 +166,7 @@ export function createMetricsService(ctx: MetricsServiceContext): MetricsService
     },
 
     getAlerts(): MetricsAlertsResponse {
-      const config = ctx.registry.getConfig('logging') as LoggingConfig;
+      const config = (ctx.logging?.getConfig() ?? {}) as LoggingConfig;
       const policy = normalizeConfig(config);
       const health = getDeliveryHealth();
       if (health) {

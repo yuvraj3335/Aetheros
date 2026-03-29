@@ -11,7 +11,7 @@ export function createHealthService(ctx: HealthServiceContext): HealthService {
       return {
         status: 'ok',
         uptime: ctx.getUptime(),
-        plugins: ctx.registry.getAll().length,
+        plugins: ctx.plugins.count(),
       };
     },
   };

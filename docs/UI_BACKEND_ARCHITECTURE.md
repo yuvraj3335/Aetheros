@@ -3,10 +3,11 @@
 <!-- Changed 2026-03-29: Enterprise architecture and React pivot -->
 <!-- Changed 2026-03-29: P64 shipped with the canonical OpenAPI contract, generated types, Fastify validation, and /api-docs Swagger UI -->
 <!-- Changed 2026-03-29: P65 shipped with admin API authentication, optional mTLS, and authenticated audit-trail identity -->
+<!-- Changed 2026-03-29: P66 shipped with admin-facing plugin interfaces, a registry adapter boundary, and mock-based service tests -->
 
 > **Version:** 2.0.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration in progress — P64–P65 complete, P66–P69 queued
+> **Status:** V2 migration in progress — P64–P66 complete, P67–P69 queued
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -229,10 +230,12 @@ The migration is sequenced to minimize risk and deliver value incrementally. Eac
 
 ### Phase P66: Backend Decoupling
 
+- **Status:** done (2026-03-29)
 - Define plugin-facing interfaces (`ILoggingPluginRuntime`, etc.) in `src/admin/interfaces/`.
 - Refactor admin services to depend on interfaces instead of concrete plugin classes.
 - Remove `PluginRegistry` references from the admin API layer.
 - Ensure service-level unit tests use mocked interface implementations.
+- **Delivered:** `src/admin/interfaces/plugins.ts` now defines the admin-facing plugin contracts, `src/plugins/admin-plugin-catalog.ts` adapts registry-backed plugins outside `src/admin/`, admin services/context/server consume `IPluginCatalog` and `ILoggingPluginRuntime` instead of `PluginRegistry`, `plugcore start` now passes the same interface boundary into the admin server, and the service-unit suite uses mocked interface fixtures instead of live registry instances.
 - **Dependencies:** P64 (services must return OpenAPI-typed responses).
 - **Risk:** Medium. Interface extraction requires careful behavior preservation. Existing integration tests provide safety net.
 

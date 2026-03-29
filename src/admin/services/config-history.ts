@@ -4,7 +4,7 @@ import {
   buildConfigDiff,
   type ConfigDiffSummary,
 } from '../../plugins/config-history.js';
-import type { PluginConfigRevision } from '../../plugins/registry.js';
+import type { PluginConfigRevision } from '../../plugins/config-revision-types.js';
 import type {
   PluginConfigHistoryDiffResponse,
   PluginConfigHistoryListResponse,
@@ -42,10 +42,13 @@ export interface ConfigHistoryService {
 }
 
 export function createConfigHistoryService(ctx: ConfigHistoryServiceContext): ConfigHistoryService {
-  function ensurePluginExists(name: string): void {
-    if (!ctx.registry.get(name)) {
+  function ensurePluginExists(name: string) {
+    const plugin = ctx.plugins.get(name);
+    if (!plugin) {
       throw new AdminServiceError(404, `Plugin "${name}" not found`);
     }
+
+    return plugin;
   }
 
   function summarizeRevision(
@@ -57,8 +60,8 @@ export function createConfigHistoryService(ctx: ConfigHistoryServiceContext): Co
       isCurrent?: boolean;
     } = {},
   ): PluginConfigRevisionSummaryResponse {
-    ensurePluginExists(name);
-    const currentRevisionId = ctx.registry.getCurrentConfigRevision(name)?.id ?? null;
+    const plugin = ensurePluginExists(name);
+    const currentRevisionId = plugin.getCurrentConfigRevision()?.id ?? null;
 
     return {
       id: revision.id,
@@ -76,29 +79,29 @@ export function createConfigHistoryService(ctx: ConfigHistoryServiceContext): Co
   }
 
   function getSummary(name: string): PluginConfigHistorySummaryResponse {
-    ensurePluginExists(name);
-    const history = ctx.registry.getConfigHistory(name);
+    const plugin = ensurePluginExists(name);
+    const history = plugin.getConfigHistory();
     const currentRevision = history.length > 0 ? history[history.length - 1] : null;
 
     return {
       currentRevisionId: currentRevision?.id ?? null,
       totalRevisions: history.length,
       lastUpdatedAt: currentRevision?.createdAt ?? null,
-      maxRevisions: ctx.registry.getConfigHistoryLimit(),
+      maxRevisions: ctx.plugins.getConfigHistoryLimit(),
     };
   }
 
   function resolveRevisionToken(name: string, token: string): PluginConfigRevision | null {
-    ensurePluginExists(name);
+    const plugin = ensurePluginExists(name);
     if (token === 'current') {
-      return ctx.registry.getCurrentConfigRevision(name);
+      return plugin.getCurrentConfigRevision();
     }
-    return ctx.registry.getConfigRevision(name, token);
+    return plugin.getConfigRevision(token);
   }
 
   function getRevisionRecord(name: string, revisionId: string): PluginConfigRevision {
-    ensurePluginExists(name);
-    const revision = ctx.registry.getConfigRevision(name, revisionId);
+    const plugin = ensurePluginExists(name);
+    const revision = plugin.getConfigRevision(revisionId);
     if (!revision) {
       throw new AdminServiceError(404, `Config revision "${revisionId}" not found`);
     }
@@ -120,21 +123,21 @@ export function createConfigHistoryService(ctx: ConfigHistoryServiceContext): Co
     },
 
     listHistory(name: string): PluginConfigHistoryListResponse {
-      ensurePluginExists(name);
-      const history = ctx.registry.getConfigHistory(name);
+      const plugin = ensurePluginExists(name);
+      const history = plugin.getConfigHistory();
       const currentRevision = history.length > 0 ? history[history.length - 1] : null;
       const revisionById = new Map(history.map((revision) => [revision.id, revision]));
       const sanitizedConfigById = new Map(
         history.map((revision) => [
           revision.id,
-          sanitizePluginConfigView(ctx.registry, name, revision.config),
+          sanitizePluginConfigView(plugin, revision.config),
         ]),
       );
 
       return {
         currentRevisionId: currentRevision?.id ?? null,
         totalRevisions: history.length,
-        maxRevisions: ctx.registry.getConfigHistoryLimit(),
+        maxRevisions: ctx.plugins.getConfigHistoryLimit(),
         revisions: history
           .slice()
           .reverse()
@@ -165,8 +168,9 @@ export function createConfigHistoryService(ctx: ConfigHistoryServiceContext): Co
         throw new AdminServiceError(404, `Config revision "${toToken}" not found`);
       }
 
-      const beforeConfig = sanitizePluginConfigView(ctx.registry, name, fromRevision.config);
-      const afterConfig = sanitizePluginConfigView(ctx.registry, name, toRevision.config);
+      const plugin = ensurePluginExists(name);
+      const beforeConfig = sanitizePluginConfigView(plugin, fromRevision.config);
+      const afterConfig = sanitizePluginConfigView(plugin, toRevision.config);
       const diff = buildConfigDiff(beforeConfig, afterConfig);
 
       return {
@@ -182,17 +186,17 @@ export function createConfigHistoryService(ctx: ConfigHistoryServiceContext): Co
 
     getRevision(name: string, revisionId: string): PluginConfigHistoryRevisionResponse {
       const revision = getRevisionRecord(name, revisionId);
+      const plugin = ensurePluginExists(name);
       return {
         revision: {
           ...summarizeRevision(name, revision),
-          config: sanitizePluginConfigView(ctx.registry, name, revision.config),
+          config: sanitizePluginConfigView(plugin, revision.config),
         },
       };
     },
 
     getCurrentRevision(name: string): PluginConfigRevision | null {
-      ensurePluginExists(name);
-      return ctx.registry.getCurrentConfigRevision(name);
+      return ensurePluginExists(name).getCurrentConfigRevision();
     },
 
     getRevisionRecord,

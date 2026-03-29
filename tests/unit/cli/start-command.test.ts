@@ -6,6 +6,7 @@ const {
   fromConfigMock,
   serverConstructorMock,
   adminConstructorMock,
+  createAdminPluginCatalogMock,
   registryRegisterMock,
   adminStartMock,
   adminStopMock,
@@ -16,6 +17,7 @@ const {
   fromConfigMock: vi.fn(),
   serverConstructorMock: vi.fn(),
   adminConstructorMock: vi.fn(),
+  createAdminPluginCatalogMock: vi.fn((registry) => ({ registry, viaInterface: true })),
   registryRegisterMock: vi.fn(),
   adminStartMock: vi.fn(),
   adminStopMock: vi.fn(),
@@ -51,6 +53,10 @@ vi.mock('../../../src/admin/server.js', () => ({
       };
     }
   },
+}));
+
+vi.mock('../../../src/plugins/admin-plugin-catalog.js', () => ({
+  createAdminPluginCatalog: createAdminPluginCatalogMock,
 }));
 
 vi.mock('../../../src/plugins/registry.js', () => ({
@@ -94,6 +100,8 @@ describe('start CLI command', () => {
     fromConfigMock.mockReset();
     serverConstructorMock.mockReset();
     adminConstructorMock.mockReset();
+    createAdminPluginCatalogMock.mockReset();
+    createAdminPluginCatalogMock.mockImplementation((registry) => ({ registry, viaInterface: true }));
     registryRegisterMock.mockReset();
     adminStartMock.mockReset();
     adminStopMock.mockReset();
@@ -150,7 +158,11 @@ describe('start CLI command', () => {
     expect(registryRegisterMock).toHaveBeenCalledTimes(1);
     expect(primeConfigMock).not.toHaveBeenCalled();
     expect(createLoggingPluginMock).toHaveBeenCalledTimes(1);
+    expect(createAdminPluginCatalogMock).toHaveBeenCalledTimes(1);
     expect(adminConstructorMock).toHaveBeenCalledWith(expect.objectContaining({
+      plugins: expect.objectContaining({
+        viaInterface: true,
+      }),
       rulesGetter: expect.any(Function),
     }));
     expect(adminStartMock).toHaveBeenCalledTimes(1);

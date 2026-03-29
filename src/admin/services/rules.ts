@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { RuleConfig } from '../../config/schema.js';
 import { validateRules } from '../../config/validator.js';
-import { getLoggingBaseConfig } from '../../plugins/logging/base-config.js';
 import { matchesOutputRouting } from '../../plugins/logging/routing.js';
 import { describeRuleDeliveryIntent } from '../../plugins/logging/rule-delivery-intent.js';
 import { compileMatcher } from '../../rules/matchers.js';
@@ -42,7 +41,12 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
   }
 
   function getRuleValidationBaseConfig() {
-    return getLoggingBaseConfig(ctx.registry, ctx.config);
+    if (ctx.logging) {
+      return ctx.logging.getConfig() as Record<string, unknown>;
+    }
+
+    const loggingConfig = ctx.config?.plugins.logging?.config;
+    return loggingConfig && typeof loggingConfig === 'object' ? { ...loggingConfig } : {};
   }
 
   function toRuleTestRoutingEvent(evt: InspectorEvent): {
@@ -123,8 +127,8 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
         throw new AdminServiceError(400, 'Invalid match pattern');
       }
 
-      const plugin = ctx.registry.get('logging');
-      if (!plugin?.controlRuntime) {
+      const plugin = ctx.logging;
+      if (!plugin || !plugin.supportsRuntimeControl()) {
         return {
           matchedEvents: [],
           totalTested: 0,

@@ -4,17 +4,17 @@ import {
   createConfigService,
   resolveRuntimeConfigUpdate,
 } from '../../../../src/admin/services/config.js';
-import { createBaseConfig, createRegistryWithLogging } from './helpers.js';
+import { createBaseConfig, createPluginCatalogWithLogging } from './helpers.js';
 
 describe('config service', () => {
-  it('returns a merged config snapshot with public plugin config views', async () => {
-    const { registry, plugin } = await createRegistryWithLogging();
+  it('returns a merged config snapshot with public plugin config views', () => {
+    const { plugins, plugin } = createPluginCatalogWithLogging();
     plugin.getPublicConfig = vi.fn(() => ({
       token: '[REDACTED]',
     }));
 
     const service = createConfigService({
-      registry,
+      plugins,
       config: createBaseConfig(),
       getRules: () => [],
       proxyConfigUpdater: vi.fn(),
@@ -32,11 +32,11 @@ describe('config service', () => {
   });
 
   it('updates proxy timeout through the injected runtime updater', async () => {
-    const { registry } = await createRegistryWithLogging();
+    const { plugins } = createPluginCatalogWithLogging();
     const config = createBaseConfig();
     const proxyConfigUpdater = vi.fn().mockResolvedValue(undefined);
     const service = createConfigService({
-      registry,
+      plugins,
       config,
       getRules: () => [],
       proxyConfigUpdater,
