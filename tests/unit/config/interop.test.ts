@@ -61,6 +61,19 @@ service:
     ]));
   });
 
+  it('fails when a declared OpenTelemetry logs pipeline has no readable exporter refs', () => {
+    expect(() => importLoggingConfig('otel', `
+exporters:
+  datadog/primary:
+    api:
+      key: \${env:DD_API_KEY}
+service:
+  pipelines:
+    logs:
+      exporters: []
+`)).toThrow('OpenTelemetry Collector logs pipeline did not declare any readable exporters');
+  });
+
   it('imports Fluent Bit output blocks with deterministic ids and partial-field warnings', () => {
     const imported = importLoggingConfig('fluentbit', `
 [OUTPUT]
@@ -107,6 +120,29 @@ service:
     expect(imported.warnings).toEqual(expect.arrayContaining([
       expect.stringContaining('dynamic label entry'),
     ]));
+  });
+
+  it('imports Fluent Bit outputs with raw IPv6 hosts as valid URLs', () => {
+    const imported = importLoggingConfig('fluentbit', `
+[OUTPUT]
+  Name http
+  Host ::1
+  Port 8080
+`);
+
+    expect(imported.config).toMatchObject({
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            id: 'http-1',
+            profile: 'generic',
+            url: 'http://[::1]:8080/',
+            format: 'json-array',
+          },
+        ],
+      },
+    });
   });
 
   it('exports PlugCore logging config as an OTel Collector fragment with env references and warnings', () => {

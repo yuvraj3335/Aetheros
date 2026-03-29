@@ -198,6 +198,9 @@ function importOtelCollectorConfig(
   }
 
   const exporterRefs = collectOtelLogExporterRefs(document, exporters, warnings);
+  if (exporterRefs.length === 0) {
+    throw new Error('OpenTelemetry Collector logs pipeline did not declare any readable exporters');
+  }
   const outputs: OutputConfig = {};
   const recommendedProfiles = new Set<RecommendedSchemaProfile>();
   let translatedCount = 0;
@@ -255,11 +258,14 @@ function collectOtelLogExporterRefs(
     : undefined;
 
   const logsPipelineRefs: string[] = [];
+  let sawLogsPipeline = false;
   if (pipelines) {
     for (const [pipelineName, pipelineValue] of Object.entries(pipelines)) {
       if (pipelineName !== 'logs' && !pipelineName.startsWith('logs/')) {
         continue;
       }
+
+      sawLogsPipeline = true;
 
       if (!isPlainObject(pipelineValue) || !Array.isArray(pipelineValue.exporters)) {
         continue;
@@ -274,6 +280,10 @@ function collectOtelLogExporterRefs(
   }
 
   if (logsPipelineRefs.length === 0) {
+    if (sawLogsPipeline) {
+      warnings.push('A logs pipeline was declared in service.pipelines, but PlugCore could not read any exporter refs from it.');
+      return [];
+    }
     warnings.push('No logs pipeline was declared in service.pipelines, so PlugCore imported every exporter from the exporters section.');
     return Object.keys(exporters);
   }
@@ -1744,7 +1754,10 @@ function buildFluentBitUrl(
   const path = readFluentBitString(block, 'uri')
     ?? readFluentBitString(block, 'path')
     ?? options.defaultPath;
-  return `${scheme}://${host.trim()}:${port.trim()}${path.startsWith('/') ? path : `/${path}`}`;
+  const normalizedHost = host.includes(':') && !/^\[[^\]]+\]$/.test(host)
+    ? `[${host.trim()}]`
+    : host.trim();
+  return `${scheme}://${normalizedHost}:${port.trim()}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
 function readFluentBitString(block: FluentBitBlock, key: string): string | undefined {

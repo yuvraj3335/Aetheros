@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R07
+> **Next recommended slice:** R08
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 6 |
+| Done | 7 |
 | In progress | 0 |
-| Pending | 25 |
+| Pending | 24 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -25,7 +25,7 @@
 | R04 | plugins/logging/delivery | P1 | done | 2026-03-30 | 2026-03-30 | 13 | 10 | pass |
 | R05 | config/loader+validator | P2 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R06 | config/schema+diagnostics | P2 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R07 | config/interop import | P2 | pending | - | - | - | - | - |
+| R07 | config/interop import | P2 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R08 | config/interop export+utils | P2 | pending | - | - | - | - | - |
 | R09 | modularize interop/otel | P3 | pending | - | - | - | - | - |
 | R10 | modularize interop/fluentbit | P3 | pending | - | - | - | - | - |
@@ -549,29 +549,61 @@ _None_
 
 ### R07 -- Config Interop Import Path
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/config/interop.ts`
+- **Function:** `collectOtelLogExporterRefs` / `importOtelCollectorConfig` (lines 250, 183)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** When a `service.pipelines.logs` pipeline existed but its `exporters` list was empty or unreadable, the importer treated that as “no logs pipeline declared” and fell back to importing every exporter from the top-level `exporters` section.
+- **Failure scenario:** A Collector config with `service.pipelines.logs.exporters: []` still imported unrelated exporters such as Datadog outputs that were never wired into the logs pipeline, producing a misleading PlugCore draft instead of failing fast.
+- **Recommended fix:** Distinguish “logs pipeline absent” from “logs pipeline present but unreadable,” return no refs for the latter, and surface a direct import error instead of falling back to every exporter.
+
+- **File:** `src/config/interop.ts`
+- **Function:** `buildFluentBitUrl` (line 1734)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Fluent Bit classic imports built URLs by concatenating `scheme://host:port/path` without normalizing raw IPv6 hosts.
+- **Failure scenario:** A valid Fluent Bit output block with `Host ::1` produced `http://::1:8080/`, which failed PlugCore URL validation and made the import path reject otherwise valid configs.
+- **Recommended fix:** Bracket raw IPv6 host values before constructing the destination URL.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/config/interop.ts:200`, `importOtelCollectorConfig`; `src/config/interop.ts:250`, `collectOtelLogExporterRefs`
+- **Failure scenario:** Collector configs with an explicit but empty/unreadable `service.pipelines.logs.exporters` list imported every exporter from the `exporters` section even though none were selected by the logs pipeline.
+- **Root cause:** The importer only checked whether any readable log-exporter refs were collected and treated `0` refs as “no logs pipeline declared,” even when a logs pipeline was present.
+- **Code change:** Added a `sawLogsPipeline` guard, kept the broad fallback only for configs with no logs pipeline at all, and now throw `OpenTelemetry Collector logs pipeline did not declare any readable exporters` when an explicit logs pipeline yields no readable refs.
+- **Why correct:** Import behavior now matches the collector wiring: if the logs pipeline explicitly selects nothing readable, PlugCore stops instead of inventing destinations from unrelated exporters.
+- **Compatibility:** Existing best-effort fallback for configs that truly omit a logs pipeline is unchanged; only the previously incorrect fallback for declared-but-empty/malformed logs pipelines changes.
+
+- **Location:** `src/config/interop.ts:1734`, `buildFluentBitUrl`
+- **Failure scenario:** Fluent Bit imports with `Host ::1` failed validation because the generated URL was not bracketed as an IPv6 literal.
+- **Root cause:** URL construction assumed every host could be inserted verbatim into `scheme://host:port`, which is invalid for raw IPv6 literals.
+- **Code change:** Normalized colon-containing unbracketed hosts to `[host]` before composing the final URL string.
+- **Why correct:** The importer now generates RFC-valid absolute URLs for the same IPv6 host values Fluent Bit accepts in classic output blocks.
+- **Compatibility:** Existing hostnames, IPv4 values, and already-bracketed IPv6 literals are unchanged.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `src/config/interop.ts`
+- **Function:** `parseFluentBitClassicOutputs` (line 742)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** The classic parser only accepts single-line `key value` pairs and silently ignores additional indented lines inside `[OUTPUT]` blocks.
+- **Failure scenario:** If operators import classic Fluent Bit output blocks that rely on continued or multi-line values, PlugCore may truncate those values without surfacing a warning.
+- **Recommended fix:** Add explicit continuation-line handling or emit a warning when dangling indented lines appear inside an active output block.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+- Evaluate whether classic Fluent Bit import should support or explicitly warn on continued multi-line values inside `[OUTPUT]` blocks.
 
 ---
 
