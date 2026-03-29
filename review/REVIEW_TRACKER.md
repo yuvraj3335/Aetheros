@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R10
+> **Next recommended slice:** R11
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 9 |
+| Done | 10 |
 | In progress | 0 |
-| Pending | 22 |
+| Pending | 21 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -28,7 +28,7 @@
 | R07 | config/interop import | P2 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R08 | config/interop export+utils | P2 | done | 2026-03-30 | 2026-03-30 | 5 | 3 | pass |
 | R09 | modularize interop/otel | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R10 | modularize interop/fluentbit | P3 | pending | - | - | - | - | - |
+| R10 | modularize interop/fluentbit | P3 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R11 | modularize interop/shared+barrel | P3 | pending | - | - | - | - | - |
 | R12 | modularize logging/channel-runtime | P3 | pending | - | - | - | - | - |
 | R13 | modularize logging/event-pipeline | P3 | pending | - | - | - | - | - |
@@ -752,29 +752,45 @@ _None yet_
 
 ### R10 -- Extract FluentBit Import from interop.ts
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/config/interop.ts`
+- **Function:** module-level Fluent Bit import cluster (lines 192-839 before extraction)
+- **Category:** fragile
+- **Confidence:** confirmed
+- **Description:** Fluent Bit import parsing, vendor translation, and private helper logic still lived inside the public `config/interop` entry module alongside native import and OTel export paths, which kept the entry point harder to audit and made future Fluent Bit edits riskier.
+- **Failure scenario:** A follow-up change to Fluent Bit YAML/classic parsing, auth/header handling, or URL normalization would still require editing the same public module that owns interop dispatch and OTel/native flows, increasing the odds of accidental regressions outside the Fluent Bit path.
+- **Recommended fix:** Extract the Fluent Bit import cluster into an internal `src/config/interop/fluentbit.ts` module and leave `src/config/interop.ts` as the unchanged public entry point.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/config/interop.ts`, module-level Fluent Bit import cluster
+- **Failure scenario:** The public interop entry point remained coupled to all Fluent Bit parsing and translation internals, so future Fluent Bit changes would keep carrying unnecessary regression risk for unrelated import/export formats.
+- **Root cause:** `src/config/interop.ts` still bundled Fluent Bit YAML/classic parsing, vendor translators, and low-level helpers inside the same module that exposes the public `importLoggingConfig` / `exportLoggingConfig` API.
+- **Code change:** Extracted the full Fluent Bit import cluster into `src/config/interop/fluentbit.ts`, moved the local Fluent Bit block types with it, and rewired `src/config/interop.ts` to import `importFluentBitConfig` from the new internal module without changing logic or public exports.
+- **Why correct:** The extraction is mechanical, keeps the Fluent Bit logic together with its private helpers, continues to reuse `src/config/interop/shared.ts` for shared parsing/auth utilities, and preserves the original public interop entry point unchanged for callers.
+- **Compatibility:** Existing callers still import from `src/config/interop.js`; the built runtime export surface remains only `importLoggingConfig` and `exportLoggingConfig`, and type-only imports continued to compile unchanged.
 
 #### Safe Cleanup Applied
-_None yet_
+- Moved 655 lines out of `src/config/interop.ts` (`850` -> `195` via `wc -l`).
+- Created `src/config/interop/fluentbit.ts` (`661` lines).
+- Confirmed all extracted Fluent Bit helpers were file-private before the move, so no external import paths needed to change.
 
 #### Likely Issues Deferred
 _None yet_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 60 files, 725 tests
+- original file size: PASS (`wc -l src/config/interop.ts src/config/interop/fluentbit.ts src/config/interop/shared.ts`) -- `src/config/interop.ts` 850 -> 195 lines
+- new files created: PASS (`wc -l src/config/interop/fluentbit.ts`) -- `src/config/interop/fluentbit.ts` 661 lines
+- import path verification: PASS (`node --input-type=module -e "const mod = await import('./dist/config/interop.js'); console.log(JSON.stringify(Object.keys(mod).sort()));"`) -- `dist/config/interop.js` still exports only `importLoggingConfig` and `exportLoggingConfig`, and existing callers/build/tests continued to work without import changes
 
 #### Follow-up Items
-_None yet_
+- R11 can finish the interop modularization by extracting the remaining native/validation/shared entry-point pieces into the planned barrel layout without changing the public `src/config/interop.ts` API.
 
 ---
 
