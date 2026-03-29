@@ -10,7 +10,21 @@ const testConfigPath = path.join(fixturesDir, 'test-config.yaml');
 describe('loadConfig', () => {
   afterEach(() => {
     for (const key of Object.keys(process.env)) {
-      if (key.startsWith('PLUGCORE_')) {
+      if (
+        key.startsWith('PLUGCORE_')
+        || [
+          'DD_API_KEY',
+          'DD_SITE',
+          'ELASTIC_URL',
+          'ELASTIC_USERNAME',
+          'ELASTIC_PASSWORD',
+          'LOKI_URL',
+          'OTLP_URL',
+          'OTLP_TOKEN',
+          'SPLUNK_HEC_TOKEN',
+          'SPLUNK_HEC_URL',
+        ].includes(key)
+      ) {
         delete process.env[key];
       }
     }
@@ -89,6 +103,98 @@ describe('loadConfig', () => {
     expect(config.plugins.logging?.priority).toBe(90);
     expect(config.plugins.logging?.config.level).toBe('warn');
     expect(config.plugins.logging?.config.schemaProfile).toBe('ecs');
+  });
+
+  it('bootstraps an env-only deployment config with partner outputs', () => {
+    process.env.PLUGCORE_TARGET = 'http://backend:8080';
+    process.env.PLUGCORE_PRESET = 'compliance';
+    process.env.PLUGCORE_SCHEMA_PROFILE = 'ecs';
+    process.env.PLUGCORE_ADMIN_PORT = '9191';
+    process.env.DD_API_KEY = 'dd-secret';
+    process.env.PLUGCORE_SPLUNK_URL = 'https://splunk.example.com/services/collector/event';
+    process.env.SPLUNK_HEC_TOKEN = 'splunk-secret';
+    process.env.ELASTIC_URL = 'https://elastic.example.com/_bulk';
+    process.env.ELASTIC_USERNAME = 'elastic-user';
+    process.env.ELASTIC_PASSWORD = 'elastic-pass';
+    process.env.LOKI_URL = 'https://loki.example.com/loki/api/v1/push';
+    process.env.OTLP_URL = 'https://otel.example.com/v1/logs';
+    process.env.OTLP_TOKEN = 'otel-secret';
+
+    const config = loadConfig();
+
+    expect(config.proxy.target).toBe('http://backend:8080');
+    expect(config.admin.port).toBe(9191);
+    expect(config.plugins.logging).toMatchObject({
+      enabled: true,
+      priority: 90,
+      config: {
+        preset: 'compliance',
+        schemaProfile: 'ecs',
+      },
+    });
+
+    const httpOutputs = config.plugins.logging?.config.outputs?.http as Array<Record<string, unknown>>;
+    const otlpOutputs = config.plugins.logging?.config.outputs?.otlp as Array<Record<string, unknown>>;
+
+    expect(httpOutputs.map((output) => output.id)).toEqual([
+      'datadog-main',
+      'splunk-main',
+      'elastic-main',
+      'loki-main',
+    ]);
+    expect(httpOutputs[0]).toMatchObject({
+      profile: 'datadog',
+      url: 'https://http-intake.logs.datadoghq.com/api/v2/logs',
+      datadog: {
+        apiKeyEnv: 'DD_API_KEY',
+      },
+    });
+    expect(httpOutputs[1]).toMatchObject({
+      profile: 'splunk-hec',
+      url: 'https://splunk.example.com/services/collector/event',
+      auth: {
+        type: 'header',
+        valueEnv: 'SPLUNK_HEC_TOKEN',
+      },
+    });
+    expect(httpOutputs[2]).toMatchObject({
+      profile: 'elastic',
+      url: 'https://elastic.example.com/_bulk',
+      auth: {
+        type: 'basic',
+        usernameEnv: 'ELASTIC_USERNAME',
+        passwordEnv: 'ELASTIC_PASSWORD',
+      },
+    });
+    expect(httpOutputs[3]).toMatchObject({
+      profile: 'loki',
+      url: 'https://loki.example.com/loki/api/v1/push',
+    });
+    expect(otlpOutputs).toEqual([
+      expect.objectContaining({
+        id: 'otlp-main',
+        url: 'https://otel.example.com/v1/logs',
+        protocol: 'http/json',
+        auth: {
+          type: 'bearer',
+          tokenEnv: 'OTLP_TOKEN',
+        },
+      }),
+    ]);
+  });
+
+  it('warns when a partner env bootstrap is incomplete', () => {
+    const emitWarningSpy = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    process.env.PLUGCORE_TARGET = 'http://backend:8080';
+    process.env.SPLUNK_HEC_TOKEN = 'splunk-secret';
+
+    const config = loadConfig();
+
+    expect(config.plugins.logging?.config.outputs).toBeUndefined();
+    expect(emitWarningSpy).toHaveBeenCalledWith(
+      'Skipping Splunk env bootstrap output because both PLUGCORE_SPLUNK_URL (or SPLUNK_HEC_URL) and SPLUNK_HEC_TOKEN are required.',
+      { code: 'PLUGCORE_ENV_BOOTSTRAP' },
+    );
   });
 
   it('exposes PLUGCORE_ADMIN_API_KEY as a named admin auth entry', () => {

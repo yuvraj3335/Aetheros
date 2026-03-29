@@ -50,6 +50,10 @@ describe('bootstrap server from config', () => {
   });
 
   afterEach(() => {
+    delete process.env.PLUGCORE_TARGET;
+    delete process.env.PLUGCORE_PRESET;
+    delete process.env.PLUGCORE_SCHEMA_PROFILE;
+    delete process.env.PLUGCORE_ADMIN_PORT;
     tempFiles.splice(0, tempFiles.length).forEach((file) => fs.rmSync(file, { force: true }));
   });
 
@@ -126,6 +130,33 @@ proxy:
         enabled: true,
       },
       rules: [],
+    });
+  });
+
+  it('starts from env-only config without a YAML file', async () => {
+    process.env.PLUGCORE_TARGET = backend.url;
+    process.env.PLUGCORE_PRESET = 'service';
+    process.env.PLUGCORE_SCHEMA_PROFILE = 'ecs';
+    process.env.PLUGCORE_ADMIN_PORT = '9191';
+
+    const server = PlugCoreServer.fromConfig(undefined, { logger, port: 0, host: '127.0.0.1' });
+    await server.start();
+
+    const res = await httpRequest(`http://127.0.0.1:${server.address!.port}/health`);
+    await server.stop();
+
+    expect(res.statusCode).toBe(200);
+    expect(server.getConfig()).toMatchObject({
+      proxy: { target: backend.url },
+      admin: { port: 9191, enabled: true },
+      plugins: {
+        logging: {
+          config: {
+            preset: 'service',
+            schemaProfile: 'ecs',
+          },
+        },
+      },
     });
   });
 

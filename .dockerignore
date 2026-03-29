@@ -1,11 +1,9 @@
 node_modules
-src
 tests
 benchmarks
 docs
 .git
 *.md
-tsconfig*.json
 vitest.config.ts
 eslint.config.js
 .env

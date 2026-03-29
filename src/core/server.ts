@@ -387,7 +387,10 @@ export class PlugCoreServer {
   }
 
   static fromConfig(configPath?: string, overrides: Partial<ServerOptions> = {}): PlugCoreServer {
-    const config = loadConfig(configPath);
+    return PlugCoreServer.fromConfigObject(loadConfig(configPath), overrides);
+  }
+
+  static fromConfigObject(config: PlugCoreConfig, overrides: Partial<ServerOptions> = {}): PlugCoreServer {
     const result = validateConfig(config);
 
     if (!result.valid) {

@@ -1,0 +1,33 @@
+version: "3.9"
+
+services:
+  sample-app:
+    image: hashicorp/http-echo:1.0.0
+    command: ["-listen=:8080", "-text=hello from sample-app"]
+    expose:
+      - "8080"
+
+  plugcore:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    depends_on:
+      - sample-app
+    environment:
+      PLUGCORE_TARGET: http://sample-app:8080
+      PLUGCORE_PRESET: dev
+      PLUGCORE_SCHEMA_PROFILE: plugcore
+      PLUGCORE_ADMIN_PORT: "9090"
+      # Optional remote outputs:
+      # DD_API_KEY: ${DD_API_KEY}
+      # PLUGCORE_ELASTIC_URL: https://elastic.example.com/_bulk
+      # ELASTIC_USERNAME: ${ELASTIC_USERNAME}
+      # ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      # PLUGCORE_LOKI_URL: https://loki.example.com/loki/api/v1/push
+      # PLUGCORE_OTLP_URL: https://otel-collector.example.com/v1/logs
+      # OTLP_TOKEN: ${OTLP_TOKEN}
+      # PLUGCORE_SPLUNK_URL: https://splunk.example.com/services/collector/event
+      # SPLUNK_HEC_TOKEN: ${SPLUNK_HEC_TOKEN}
+    ports:
+      - "3000:3000"
+      - "9090:9090"

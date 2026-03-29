@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import type { Command } from 'commander';
 import { openUrlInBrowser } from '../browser.js';
 import { startQuickStartFirstLogWatcher } from '../quick-start.js';
+import type { PlugCoreConfig } from '../../config/schema.js';
 
 const DEFAULT_CONFIG_PATH = 'config/default.yaml';
 const QUICK_START_DEFAULT_PRESET = 'service';
@@ -65,6 +66,29 @@ function resolveDisplayHost(host: string | undefined): string {
   return host;
 }
 
+function ensureQuickStartLoggingConfig(config: PlugCoreConfig, preset?: string): void {
+  const loggingEntry = config.plugins.logging ?? {
+    enabled: true,
+    priority: 90,
+    config: {},
+  };
+  loggingEntry.enabled = true;
+
+  if (preset) {
+    loggingEntry.config = {
+      ...loggingEntry.config,
+      preset,
+    };
+  } else if (loggingEntry.config.preset === undefined) {
+    loggingEntry.config = {
+      ...loggingEntry.config,
+      preset: QUICK_START_DEFAULT_PRESET,
+    };
+  }
+
+  config.plugins.logging = loggingEntry;
+}
+
 function registerStartOptions(command: Command): Command {
   return command
     .option('--config <path>', 'Path to config file')
@@ -104,10 +128,11 @@ function printStartupBanner(options: {
   uiAutoOpen: boolean;
 }): void {
   console.log('');
-  console.log(options.quickStart ? '  PlugCore quick start is running' : '  PlugCore is running');
+  console.log('  PlugCore is running');
   console.log('');
 
   if (options.quickStart) {
+    console.log('  Mode:     quick start');
     console.log(`  Target:   ${options.target}`);
     console.log(`  Preset:   ${options.preset ?? QUICK_START_DEFAULT_PRESET}`);
   }
@@ -141,6 +166,7 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
     const quickStartPreset = quickStartTarget ? resolveQuickStartPreset(opts) : undefined;
     const { AdminServer } = await import('../../admin/server.js');
     const { PlugCoreServer } = await import('../../core/server.js');
+    const { loadConfig } = await import('../../config/loader.js');
     const { createAdminPluginCatalog } = await import('../../plugins/admin-plugin-catalog.js');
 
     let server: InstanceType<typeof PlugCoreServer>;
@@ -151,25 +177,18 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
         host: opts.host,
       });
     } else {
-      const { createLoggingPlugin } = await import('../../plugins/logging.plugin.js');
-      const { PluginRegistry } = await import('../../plugins/registry.js');
-
       const target = quickStartTarget;
       if (!target) {
         printMissingTargetHelp();
       }
 
-      const registry = new PluginRegistry();
-      registry.register(createLoggingPlugin());
-      if (quickStartPreset) {
-        registry.primeConfig('logging', { preset: quickStartPreset });
-      }
+      const resolvedConfig = loadConfig();
+      resolvedConfig.proxy.target = target;
+      ensureQuickStartLoggingConfig(resolvedConfig, quickStartPreset);
 
-      server = new PlugCoreServer({
+      server = PlugCoreServer.fromConfigObject(resolvedConfig, {
         port: opts.port ?? DEFAULT_PROXY_PORT,
         host: opts.host ?? DEFAULT_HOST,
-        proxy: { target },
-        registry,
       });
     }
 

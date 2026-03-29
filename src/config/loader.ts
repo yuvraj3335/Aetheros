@@ -22,9 +22,21 @@ const ALLOWED_ENV_OVERRIDES = {
   proxy: new Set(['target', 'timeout', 'changeOrigin', 'xfwd']),
   admin: new Set(['port', 'enabled']),
 } as const;
+const ENV_BOOTSTRAP_WARNING_CODE = 'PLUGCORE_ENV_BOOTSTRAP';
+
+type LoggingOutputRecord = Record<string, unknown>;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function trimEnvValue(value: string | undefined): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
 }
 
 export function loadConfigFile(filePath: string): Record<string, unknown> {
@@ -48,7 +60,7 @@ export function loadConfigFile(filePath: string): Record<string, unknown> {
 function getEnvOverrides(): Record<string, string> {
   const overrides: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (key.startsWith('PLUGCORE_') && value !== undefined) {
+    if (value !== undefined) {
       overrides[key] = value;
     }
   }
@@ -94,6 +106,248 @@ function parseEnvValue(value: string): unknown {
   return value;
 }
 
+function resolveEnvValue(env: Record<string, string>, names: string[]): string | undefined {
+  for (const name of names) {
+    const value = trimEnvValue(env[name]);
+    if (value) {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function resolveEnvName(env: Record<string, string>, names: string[]): string | undefined {
+  for (const name of names) {
+    if (trimEnvValue(env[name])) {
+      return name;
+    }
+  }
+
+  return undefined;
+}
+
+function emitEnvBootstrapWarning(message: string): void {
+  process.emitWarning(message, { code: ENV_BOOTSTRAP_WARNING_CODE });
+}
+
+function resolveEnvTarget(env: Record<string, string>): string | undefined {
+  return resolveEnvValue(env, ['PLUGCORE_TARGET', 'PLUGCORE_PROXY_TARGET']);
+}
+
+function resolveDatadogEnvUrl(env: Record<string, string>): string {
+  const explicitUrl = resolveEnvValue(env, ['PLUGCORE_DATADOG_URL', 'PLUGCORE_DD_URL']);
+  if (explicitUrl) {
+    return explicitUrl;
+  }
+
+  const site = resolveEnvValue(env, ['PLUGCORE_DD_SITE', 'DD_SITE']) ?? 'datadoghq.com';
+  return `https://http-intake.logs.${site}/api/v2/logs`;
+}
+
+function cloneOutputArray(value: unknown): unknown[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.map((entry) => (isPlainObject(entry) ? { ...entry } : entry));
+}
+
+function mergeEnvironmentOutputs(
+  existingOutputs: unknown,
+  environmentOutputs: {
+    http: LoggingOutputRecord[];
+    otlp: LoggingOutputRecord[];
+  },
+): Record<string, unknown> {
+  const mergedOutputs = isPlainObject(existingOutputs) ? { ...existingOutputs } : {};
+
+  if (environmentOutputs.http.length > 0) {
+    mergedOutputs.http = [
+      ...cloneOutputArray(mergedOutputs.http),
+      ...environmentOutputs.http.map((output) => ({ ...output })),
+    ];
+  }
+
+  if (environmentOutputs.otlp.length > 0) {
+    mergedOutputs.otlp = [
+      ...cloneOutputArray(mergedOutputs.otlp),
+      ...environmentOutputs.otlp.map((output) => ({ ...output })),
+    ];
+  }
+
+  return mergedOutputs;
+}
+
+function buildEnvironmentOutputs(env: Record<string, string>): {
+  http: LoggingOutputRecord[];
+  otlp: LoggingOutputRecord[];
+} {
+  const http: LoggingOutputRecord[] = [];
+  const otlp: LoggingOutputRecord[] = [];
+
+  const datadogApiKeyEnv = resolveEnvName(env, ['PLUGCORE_DD_API_KEY', 'PLUGCORE_DATADOG_API_KEY', 'DD_API_KEY']);
+  if (datadogApiKeyEnv) {
+    http.push({
+      id: 'datadog-main',
+      profile: 'datadog',
+      url: resolveDatadogEnvUrl(env),
+      compression: 'gzip',
+      datadog: {
+        apiKeyEnv: datadogApiKeyEnv,
+        source: 'plugcore',
+      },
+      routing: {
+        channels: ['http'],
+        events: ['http.response', 'http.error'],
+        outcomes: ['success', 'failure'],
+      },
+    });
+  }
+
+  const splunkUrl = resolveEnvValue(env, ['PLUGCORE_SPLUNK_URL', 'PLUGCORE_SPLUNK_HEC_URL', 'SPLUNK_HEC_URL']);
+  const splunkTokenEnv = resolveEnvName(env, ['PLUGCORE_SPLUNK_HEC_TOKEN', 'SPLUNK_HEC_TOKEN']);
+  if (splunkUrl && splunkTokenEnv) {
+    http.push({
+      id: 'splunk-main',
+      profile: 'splunk-hec',
+      url: splunkUrl,
+      format: 'ndjson',
+      compression: 'gzip',
+      auth: {
+        type: 'header',
+        header: 'authorization',
+        scheme: 'Splunk',
+        valueEnv: splunkTokenEnv,
+      },
+      routing: {
+        channels: ['http'],
+        events: ['http.response', 'http.error'],
+      },
+    });
+  } else if (splunkUrl || splunkTokenEnv) {
+    emitEnvBootstrapWarning(
+      'Skipping Splunk env bootstrap output because both PLUGCORE_SPLUNK_URL (or SPLUNK_HEC_URL) and SPLUNK_HEC_TOKEN are required.',
+    );
+  }
+
+  const elasticUrl = resolveEnvValue(env, ['PLUGCORE_ELASTIC_URL', 'ELASTIC_URL']);
+  if (elasticUrl) {
+    const elasticOutput: LoggingOutputRecord = {
+      id: 'elastic-main',
+      profile: 'elastic',
+      url: elasticUrl,
+      compression: 'gzip',
+      routing: {
+        channels: ['http'],
+        events: ['http.response', 'http.error'],
+      },
+    };
+
+    const elasticUsernameEnv = resolveEnvName(env, ['PLUGCORE_ELASTIC_USERNAME', 'ELASTIC_USERNAME']);
+    const elasticPasswordEnv = resolveEnvName(env, ['PLUGCORE_ELASTIC_PASSWORD', 'ELASTIC_PASSWORD']);
+    if (elasticUsernameEnv && elasticPasswordEnv) {
+      elasticOutput.auth = {
+        type: 'basic',
+        usernameEnv: elasticUsernameEnv,
+        passwordEnv: elasticPasswordEnv,
+      };
+    } else if (elasticUsernameEnv || elasticPasswordEnv) {
+      emitEnvBootstrapWarning(
+        'Elastic env bootstrap auth requires both ELASTIC_USERNAME and ELASTIC_PASSWORD. Continuing with an unauthenticated Elastic output.',
+      );
+    }
+
+    http.push(elasticOutput);
+  }
+
+  const lokiUrl = resolveEnvValue(env, ['PLUGCORE_LOKI_URL', 'LOKI_URL']);
+  if (lokiUrl) {
+    http.push({
+      id: 'loki-main',
+      profile: 'loki',
+      url: lokiUrl,
+      compression: 'gzip',
+      routing: {
+        channels: ['http'],
+        events: ['http.response', 'http.error'],
+      },
+    });
+  }
+
+  const otlpUrl = resolveEnvValue(env, ['PLUGCORE_OTLP_URL', 'OTLP_URL']);
+  if (otlpUrl) {
+    const otlpOutput: LoggingOutputRecord = {
+      id: 'otlp-main',
+      url: otlpUrl,
+      protocol: 'http/json',
+      compression: 'gzip',
+      routing: {
+        channels: ['http'],
+        events: ['http.response', 'http.error'],
+      },
+    };
+
+    const otlpTokenEnv = resolveEnvName(env, ['PLUGCORE_OTLP_TOKEN', 'OTLP_TOKEN']);
+    if (otlpTokenEnv) {
+      otlpOutput.auth = {
+        type: 'bearer',
+        tokenEnv: otlpTokenEnv,
+      };
+    }
+
+    otlp.push(otlpOutput);
+  }
+
+  return { http, otlp };
+}
+
+function applyEnvironmentLoggingBootstrap(
+  plugins: PluginsConfig,
+  env: Record<string, string>,
+): void {
+  const target = resolveEnvTarget(env);
+  const preset = trimEnvValue(env.PLUGCORE_PRESET);
+  const schemaProfile = trimEnvValue(env.PLUGCORE_SCHEMA_PROFILE);
+  const environmentOutputs = buildEnvironmentOutputs(env);
+  const shouldBootstrap = Boolean(
+    target
+      || preset
+      || schemaProfile
+      || environmentOutputs.http.length > 0
+      || environmentOutputs.otlp.length > 0,
+  );
+
+  if (!shouldBootstrap) {
+    return;
+  }
+
+  const entry: PluginEntry = plugins.logging ?? {
+    enabled: true,
+    priority: 90,
+    config: {},
+  };
+  const loggingConfig = isPlainObject(entry.config) ? { ...entry.config } : {};
+
+  if (loggingConfig.preset === undefined) {
+    loggingConfig.preset = preset ?? 'service';
+  }
+
+  if (schemaProfile && loggingConfig.schemaProfile === undefined) {
+    loggingConfig.schemaProfile = schemaProfile;
+  }
+
+  if (
+    environmentOutputs.http.length > 0
+    || environmentOutputs.otlp.length > 0
+    || loggingConfig.outputs !== undefined
+  ) {
+    loggingConfig.outputs = mergeEnvironmentOutputs(loggingConfig.outputs, environmentOutputs);
+  }
+  entry.config = loggingConfig;
+  plugins.logging = entry;
+}
+
 export function loadConfig(filePath?: string): PlugCoreConfig {
   let raw: Record<string, unknown> = {};
 
@@ -110,10 +364,13 @@ export function loadConfig(filePath?: string): PlugCoreConfig {
   };
 
   const rawProxy = (raw.proxy ?? {}) as Partial<ProxyConfig>;
+  const envTarget = filePath
+    ? trimEnvValue(env.PLUGCORE_PROXY_TARGET)
+    : resolveEnvTarget(env);
   const proxy: ProxyConfig = {
-    target: rawProxy.target ?? 'http://localhost:8080',
     ...DEFAULT_PROXY,
     ...rawProxy,
+    target: envTarget ?? rawProxy.target ?? 'http://localhost:8080',
   };
 
   const admin = normalizeAdminConfig(raw.admin, env);
@@ -122,6 +379,9 @@ export function loadConfig(filePath?: string): PlugCoreConfig {
   const rules = (raw.rules ?? []) as PlugCoreConfig['rules'];
 
   applyPluginEnvOverrides(plugins, env);
+  if (!filePath) {
+    applyEnvironmentLoggingBootstrap(plugins, env);
+  }
 
   return { server, proxy, admin, plugins, rules };
 }

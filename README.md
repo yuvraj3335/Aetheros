@@ -27,6 +27,37 @@ Now:
 
 If you already have your own app listening somewhere else, replace `http://localhost:8080` with your real upstream target.
 
+## Docker And Env-Only Start
+
+Build the image once, then point PlugCore at any upstream service with env vars only:
+
+```bash
+docker build -t plugcore:local .
+
+docker run --rm \
+  -p 3000:3000 \
+  -p 9090:9090 \
+  -e PLUGCORE_TARGET=http://host.docker.internal:8080 \
+  -e PLUGCORE_PRESET=service \
+  -e PLUGCORE_SCHEMA_PROFILE=plugcore \
+  plugcore:local
+```
+
+PlugCore-owned deployment settings use the `PLUGCORE_` prefix. Partner auth secrets keep their vendor-native names so you can reuse the same secret stores you already have for Datadog, Splunk, Elastic, Loki, or OTLP collectors.
+
+- `PLUGCORE_TARGET`: upstream HTTP service URL. Required for zero-YAML startup.
+- `PLUGCORE_PRESET`: `dev`, `service`, `high-volume`, or `compliance`.
+- `PLUGCORE_SCHEMA_PROFILE`: `plugcore`, `ecs`, or `otel-flat`.
+- `PLUGCORE_SERVER_PORT`: proxy port inside the container. Defaults to `3000`.
+- `PLUGCORE_ADMIN_PORT`: admin API and UI port inside the container. Defaults to `9090`.
+- `DD_API_KEY`: enables the built-in Datadog output. Override the intake URL with `PLUGCORE_DATADOG_URL` or `PLUGCORE_DD_URL`, or switch sites with `PLUGCORE_DD_SITE`.
+- `PLUGCORE_SPLUNK_URL` or `SPLUNK_HEC_URL` plus `SPLUNK_HEC_TOKEN`: enables the Splunk HEC output.
+- `PLUGCORE_ELASTIC_URL` or `ELASTIC_URL` plus optional `ELASTIC_USERNAME` and `ELASTIC_PASSWORD`: enables the Elastic output.
+- `PLUGCORE_LOKI_URL` or `LOKI_URL`: enables the Loki output.
+- `PLUGCORE_OTLP_URL` or `OTLP_URL` plus optional `OTLP_TOKEN`: enables the OTLP/HTTP output.
+
+Deployment templates live in [deploy/docker-compose.sidecar.yaml](deploy/docker-compose.sidecar.yaml) and [deploy/kubernetes-sidecar.yaml](deploy/kubernetes-sidecar.yaml).
+
 ## What You Get
 
 - Structured `http.request`, `http.response`, and `http.error` events
