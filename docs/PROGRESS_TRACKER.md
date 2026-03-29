@@ -2,10 +2,11 @@
 
 <!-- Changed 2026-03-29: Enterprise architecture and React pivot — new Enterprise Architecture & UI Modernization phases (P64–P69) inserted before DX-first extension (P44–P50). Current priority shifted from P44-T1 to P64-T1. -->
 <!-- Changed 2026-03-29: P68 completed with the React operator UI fully replacing the legacy renderer; /ui-legacy now aliases the same SPA. -->
+<!-- Changed 2026-03-29: P69 completed with the shipped enterprise-operability docs covering runbooks, failure modes, privacy/retention, and security hardening. -->
 > **Last Updated:** 2026-03-29
-> **Current Phase:** P69 — Enterprise Operability Documentation
-> **Current Task:** P69-T1 SRE runbooks, failure modes, and data privacy documentation
-> **Overall Status:** All code-health phases through P57, shipped-code improvements P51-P53, enterprise reliability P40-P43, architecture planning P58, and V1 architecture migration P59-P63 are complete. Phases P64, P65, P66, P67, and now P68 are complete as well: PlugCore has a canonical OpenAPI 3.1 admin API spec with generated TypeScript contracts, authenticated admin mutations with API keys and optional admin mTLS, a strict admin-facing plugin boundary with `src/admin/interfaces/`, and a Vite-built React operator UI served from Fastify at `/ui` with `/ui-legacy` preserved only as a compatibility alias to the same SPA. The next priority is the remaining **Enterprise Architecture & UI Modernization** work in P69: enterprise operability documentation. The DX-first extension (P44–P50) remains sequenced after P69.
+> **Current Phase:** P44 — Zero-to-First-Log Onboarding
+> **Current Task:** P44-T1 Zero-config CLI quick-start mode
+> **Overall Status:** All code-health phases through P57, shipped-code improvements P51-P53, enterprise reliability P40-P43, architecture planning P58, V1 architecture migration P59-P63, and the full V2 enterprise architecture migration P64-P69 are complete. PlugCore now has a canonical OpenAPI 3.1 admin API spec with generated TypeScript contracts, authenticated admin mutations with API keys and optional admin mTLS, a strict admin-facing plugin boundary with `src/admin/interfaces/`, a Vite-built React operator UI served from Fastify at `/ui` with `/ui-legacy` preserved as a compatibility alias to the same SPA, and the shipped enterprise-operability documentation set in `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`. The next priority is the DX-first extension starting with `P44-T1`.
 
 ---
 
@@ -67,7 +68,7 @@
 | P66 | Backend decoupling (interface boundaries) | done | 1 | 1 |
 | P67 | Vite + React toolchain setup | done | 1 | 1 |
 | P68 | UI framework migration (React components) | done | 1 | 1 |
-| P69 | Enterprise operability documentation | pending | 1 | 0 |
+| P69 | Enterprise operability documentation | done | 1 | 1 |
 | | **--- DX-First Extension (after P69) ---** | | | |
 | P44 | Zero-to-first-log onboarding | pending | 2 | 0 |
 | P45 | Config recipes and scenario library | pending | 1 | 0 |
@@ -76,7 +77,7 @@
 | P48 | One-command deployment packaging | pending | 1 | 0 |
 | P49 | Smart config validation and fix suggestions | pending | 1 | 0 |
 | P50 | Developer playground and documentation hub | pending | 1 | 0 |
-| **Total** | | | **122** | **112** |
+| **Total** | | | **122** | **113** |
 
 ---
 
@@ -455,7 +456,7 @@
 
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
-| P69-T1 | SRE runbooks, failure modes, and data privacy documentation | pending | P65-T1 |  |  |  |  | Pending | SRE runbooks for delivery degradation/spillover/admin unavailability/config rollback/cert rotation, failure mode docs per transport, data privacy/retention documentation, security hardening guide. |
+| P69-T1 | SRE runbooks, failure modes, and data privacy documentation | done | P65-T1 | Codex GPT-5 | 2026-03-29 | 2026-03-29 | `docs/{SRE_RUNBOOKS,FAILURE_MODES,DATA_PRIVACY_AND_RETENTION,SECURITY_HARDENING,MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | Manual review of documentation completeness and accuracy against `config/{default.yaml,schema/*.json}`, `src/core/{server,context}.ts`, `src/rules/engine.ts`, `src/plugins/{registry,config-history,logging.plugin}.ts`, `src/plugins/logging/{http-delivery,otlp-delivery,delivery-spillover,runtime-state,simulation,transport-auth,transport-security}.ts`, `src/admin/{server,auth,routes/*,services/*,ui-static}.ts`, and `src/ui/react-app/src/{app,lib/{api,runtime,sse-bridge}}.ts{x}` | Added a shipped enterprise-operability doc set covering delivery recovery, spillover handling, admin outages, config rollback, certificate rotation, per-transport failure modes, storage and purge boundaries for event/config/spillover state, and admin/API hardening guidance, then marked the V2 architecture migration complete. |
 
 ---
 
@@ -463,6 +464,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-03-29 | P69-T1 | Completed the enterprise-operability documentation phase: added `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`, each grounded in the shipped proxy, delivery, auth, admin, and React UI code paths; updated the master plan, architecture direction doc, and tracker to mark the full P64-P69 migration complete; and manually validated the docs against the implementation before moving the roadmap to `P44-T1`. | Codex GPT-5 |
 | 2026-03-29 | P68-T1 | Completed the React migration and legacy UI removal: all operator routes now render through the Vite/React SPA, `/ui-legacy` is a compatibility alias to the same app (including deep links and old hash links), the hand-rolled `src/ui/operator-ui/` tree plus `buildOperatorUI()`/server-side HTML generation path were removed, admin/UI regression coverage was updated, spillover runtime compatibility fields were restored for the migrated page contract, and validation passed with full lint/build/test plus browser verification across all pages. | Codex GPT-5 |
 | 2026-03-29 | P67-T1 | Completed the React/Vite toolchain setup: added a Vite-built React shell under `src/ui/react-app` with React Router and TanStack Query, wired Fastify to serve the compiled SPA at `/ui` with `/ui/*` falling back to `index.html`, preserved the existing hand-rolled operator UI at `/ui-legacy`, added Vite dev-server proxy coverage plus React Testing Library/Vitest harnesses, and validated with full lint/build/test (673 passing tests). | Codex GPT-5 |
 | 2026-03-29 | P66-T1 | Completed backend decoupling: added admin-facing plugin interfaces under `src/admin/interfaces/`, introduced a registry adapter outside `src/admin/`, refactored the admin server/service layer to depend on interface boundaries instead of `PluginRegistry`, updated quick-start/admin bootstrap to pass the same boundary, converted service-unit coverage to mocked interface fixtures, preserved dynamic logging-plugin unregister behavior, and validated with focused admin/service/CLI regressions plus full lint/build/test and a clean `PluginRegistry`-import scan. | Codex GPT-5 |
@@ -568,7 +570,7 @@
 
 ## Next Recommended Task
 
-P69-T1 — SRE runbooks, failure modes, and data privacy documentation.
+P44-T1 — Zero-config CLI quick-start mode.
 
 ---
 
@@ -580,11 +582,11 @@ P69-T1 — SRE runbooks, failure modes, and data privacy documentation.
 > 2. Read `docs/MASTER_PLAN.md` — vision, goals, phases, and backend+UI architecture migration plan
 > 3. Read `docs/UI_BACKEND_ARCHITECTURE.md` — if your task touches admin API or operator UI
 > 4. Read this tracker
-> 5. Continue `P69-T1` unless the user redirects. **All code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, and enterprise architecture work through `P68-T1` are complete.**
+> 5. Continue `P44-T1` unless the user redirects. **All code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, and enterprise architecture work through `P69-T1` are complete.**
 >
 > **Product identity:** PlugCore is a **drop-in observability sidecar** that competes on Developer Experience and time-to-first-log, not raw proxy throughput. The UI is the primary configuration surface; YAML is the advanced escape hatch.
 >
-> **Current state (112 tasks done, 10 pending):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a Vite-built React operator UI served at `/ui`, a `/ui-legacy` compatibility alias to the same SPA, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, and a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`. The next roadmap slice is `P69-T1`, which documents runbooks, failure modes, data retention, and security hardening for the shipped enterprise architecture.
+> **Current state (113 tasks done, 9 pending):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a Vite-built React operator UI served at `/ui`, a `/ui-legacy` compatibility alias to the same SPA, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`, and an enterprise-operability doc set covering runbooks, failure modes, privacy/retention, and security hardening. The next roadmap slice is `P44-T1`, which starts the DX-first extension with the zero-config quick-start path.
 >
 > **PRIORITY ORDER (strictly enforced):**
 >
@@ -592,7 +594,7 @@ P69-T1 — SRE runbooks, failure modes, and data privacy documentation.
 > 2. ~~**Shipped-code improvements P51–P53** — all done.~~
 > 3. ~~**Enterprise reliability P40–P43** — all done.~~
 > 4. ~~**Architecture migration P59–P64** — OpenAPI contract formalization is now done.~~
-> 5. **Enterprise architecture P69** (NEXT) — enterprise operability documentation.
-> 6. **DX-first extension P44–P50** (after P69) — adoption and accessibility: zero-config quick-start (P44), config recipes (P45), OTel/FluentBit config import/export (P46), contextual help (P47), Docker/K8s packaging (P48), human-readable validation (P49), in-product docs (P50).
+> 5. ~~**Enterprise architecture P69** — done.~~
+> 6. **DX-first extension P44–P50** (NEXT) — adoption and accessibility: zero-config quick-start (P44), config recipes (P45), OTel/FluentBit config import/export (P46), contextual help (P47), Docker/K8s packaging (P48), human-readable validation (P49), in-product docs (P50).
 >
 > Follow-on phases are seeded through the architecture migration and DX-first extension roadmap. Future runs should consume the remaining tasks in priority order unless the user explicitly redirects.

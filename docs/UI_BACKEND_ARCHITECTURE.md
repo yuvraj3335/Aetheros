@@ -6,10 +6,11 @@
 <!-- Changed 2026-03-29: P66 shipped with admin-facing plugin interfaces, a registry adapter boundary, and mock-based service tests -->
 <!-- Changed 2026-03-29: P67 shipped with the Vite/React toolchain, Fastify static asset serving, and the /ui versus /ui-legacy split -->
 <!-- Changed 2026-03-29: P68 shipped with all operator routes on React, /ui-legacy as a compatibility alias, and the legacy renderer removed -->
+<!-- Changed 2026-03-29: P69 shipped the enterprise-operability documentation set and completed the V2 migration -->
 
 > **Version:** 2.0.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration in progress — P64–P68 complete, P69 queued
+> **Status:** V2 migration complete — P64–P69 complete
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -269,10 +270,12 @@ The migration is sequenced to minimize risk and deliver value incrementally. Eac
 
 ### Phase P69: Enterprise Operability Documentation
 
+- **Status:** done (2026-03-29)
 - Create SRE runbooks for common operational scenarios (delivery degradation, spillover exhaustion, admin API unavailability, config rollback procedures).
 - Document failure modes and recovery procedures for each delivery transport.
 - Create data privacy and retention documentation (what PlugCore stores, where, for how long, how to purge).
 - Create security hardening guide (admin API authentication, mTLS setup, network segmentation recommendations).
+- **Delivered:** `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`, each cross-checked against the shipped proxy, delivery, auth, admin, and React UI implementation.
 - **Dependencies:** P65 (security documentation requires the auth implementation to be complete).
 - **Risk:** Low. Documentation-only phase with no code changes.
 
@@ -289,7 +292,7 @@ P65 (Admin API Security)                         ← done
 P66 (Backend Decoupling)                         ← done
 P67 (Vite + React Toolchain Setup)               ← done
 P68 (UI Framework Migration)                     ← done
-P69 (Enterprise Operability Docs)                ← before enterprise adoption
+P69 (Enterprise Operability Docs)                ← done
     │
 P44-P50 (DX-First Extension)                    ← built on the enterprise foundation
 ```
@@ -370,7 +373,7 @@ Key rules:
    patterns. See Section 8 of the architecture doc for the full non-goals list.
 6. Real-time data uses the existing SSE endpoint (P61). In React, integrate SSE with
    TanStack Query cache invalidation.
-7. Authentication is required for mutating admin API endpoints (once P65 ships it).
+7. Authentication is required for mutating admin API endpoints.
    Include authentication in new endpoint implementations.
 
 Migration phase status (check PROGRESS_TRACKER.md for current state):
@@ -378,8 +381,8 @@ Migration phase status (check PROGRESS_TRACKER.md for current state):
 - P65: Admin API Security (done)
 - P66: Backend Decoupling (done)
 - P67: Vite + React Toolchain Setup (done)
-- P68: UI Framework Migration (React components)
-- P69: Enterprise Operability Documentation
+- P68: UI Framework Migration (done)
+- P69: Enterprise Operability Documentation (done)
 
 The enterprise architecture phases (P64–P69) must complete before P44–P50 (DX-First
 Extension) begins. P44–P50 features will be built with React from the start.

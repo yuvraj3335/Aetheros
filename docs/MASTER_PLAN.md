@@ -2,7 +2,7 @@
 
 > **Version:** 4.0.0
 > **Last Updated:** 2026-03-29
-> **Status:** Enterprise architecture pivot — V1 architecture migration (P59–P63) complete, V2 enterprise migration (P64–P69) defined with React/Vite SPA, OpenAPI contracts, admin security, and strict backend decoupling. DX-first extension (P44–P50) re-sequenced after enterprise foundation.
+> **Status:** Enterprise architecture pivot — V1 architecture migration (P59–P63) complete, V2 enterprise migration (P64–P69) complete with React/Vite SPA, OpenAPI contracts, admin security, strict backend decoupling, and enterprise-operability documentation. DX-first extension (P44–P50) is next.
 
 ---
 
@@ -963,6 +963,8 @@ This phase rewrites the existing operator UI pages as React components, replacin
 
 This phase creates the operational documentation required for enterprise compliance and security reviews.
 
+<!-- Changed 2026-03-29: completed P69 enterprise-operability documentation with shipped runbooks, failure modes, privacy/retention coverage, and security hardening guidance. -->
+
 | Task ID | Title | Dependencies | Acceptance Criteria | Validation |
 |---------|-------|-------------|---------------------|------------|
 | P69-T1 | SRE runbooks, failure modes, and data privacy documentation | P65-T1 | Create SRE runbooks for common operational scenarios: delivery degradation and recovery, spillover exhaustion and purge, admin API unavailability, config rollback procedures, and certificate rotation. Document failure modes and recovery procedures for each delivery transport (HTTP, OTLP, buffered-http sinks). Create data privacy and retention documentation covering what PlugCore stores (event buffer, config history, spillover spool), where it stores it, retention policies, and how to purge. Create a security hardening guide covering admin API authentication setup, mTLS configuration, network segmentation recommendations, and secret management best practices. All documentation should be accurate against the shipped P64–P68 implementation. | Manual review of documentation completeness and accuracy. Cross-reference against shipped implementation. |
@@ -976,4 +978,4 @@ This phase creates the operational documentation required for enterprise complia
 
 See `docs/UI_BACKEND_ARCHITECTURE.md` for the complete V2 architecture analysis, recommended direction, migration approach, risks, rationale, and reusable agent prompt block.
 
-This section exists as a cross-reference. The architecture document is the source of truth for all backend+UI architecture decisions. The V1 migration (P59–P63) is complete and delivered the service layer, SSE, and initial UI improvements. The V2 migration (P64–P69) delivered P64–P68 on 2026-03-29: OpenAPI contracts, admin security, strict backend decoupling, and the full React/Vite SPA pivot with the legacy UI removed. P69 remains as the final enterprise-operability documentation phase.
+This section exists as a cross-reference. The architecture document is the source of truth for all backend+UI architecture decisions. The V1 migration (P59–P63) is complete and delivered the service layer, SSE, and initial UI improvements. The V2 migration (P64–P69) is now complete: P64–P68 delivered the OpenAPI contracts, admin security, strict backend decoupling, and full React/Vite SPA pivot, and P69 added the shipped enterprise-operability docs in `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`.
