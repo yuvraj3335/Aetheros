@@ -16,10 +16,11 @@
 <!-- Changed 2026-03-30: P73-T1 shipped the shell/navigation/page-header density reset; P73-T2 is now the next product-layer refinement task on the same React/OpenAPI stack -->
 <!-- Changed 2026-03-30: P73-T2 shipped the dashboard/first-run flattening pass; P73-T3 is now the next product-layer refinement task on the same React/OpenAPI stack -->
 <!-- Changed 2026-03-30: P73-T3 shipped the runtime analytics redesign pass; P74-T1 is now the next product-layer refinement task on the same React/OpenAPI stack -->
+<!-- Changed 2026-03-31: P74-T1 shipped the setup/output workflow simplification pass; P74-T2 is now the next product-layer refinement task on the same React/OpenAPI stack -->
 
-> **Version:** 2.3.4
+> **Version:** 2.3.5
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P73 complete, with P74–P79 queued on the same stack
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P74-T1 complete, with P74-T2–P79 queued on the same stack
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 

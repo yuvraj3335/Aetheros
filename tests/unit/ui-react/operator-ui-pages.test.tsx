@@ -501,6 +501,23 @@ describe('React operator UI pages', () => {
     expect(screen.queryByText('No remote outputs configured.')).not.toBeInTheDocument();
   });
 
+  it('offers empty-state quick starts on the outputs route when no remote destinations exist', async () => {
+    installOperatorUiMocks(createFirstRunOperatorUiFixtures());
+
+    renderOperatorUiAt('/ui/outputs');
+
+    await screen.findByRole('heading', { name: 'Outputs' });
+    expect(await screen.findByRole('heading', { name: 'No remote outputs configured.' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add HTTP destination' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add OTLP destination' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add sink destination' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add OTLP destination' }));
+
+    expect(await screen.findByRole('heading', { name: 'Add destination draft' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Destination type')).toHaveValue('otlp');
+  });
+
   it('applies a destination draft from the outputs route', async () => {
     renderOperatorUiAt('/ui/outputs');
 

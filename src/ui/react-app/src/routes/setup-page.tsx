@@ -9,6 +9,7 @@ import {
   Card,
   CodeBlock,
   Field,
+  KeyValueList,
   Notice,
   PageHeader,
   SelectInput,
@@ -28,6 +29,15 @@ import { useOperatorUiState } from '../lib/ui-state.js';
 const STEPS = ['Basics', 'Local Outputs', 'Remote Destination', 'Delivery', 'Privacy', 'Audit', 'Review'] as const;
 const WELCOME_QUERY_PARAM = 'welcome';
 const STEP_CARD_HELP_IDS = ['guided-setup', 'stdout', 'destination-workflows', 'delivery-config', 'redaction', 'audit-channel', 'config-history'] as const;
+const STEP_SUMMARIES = [
+  'Set the baseline logging posture and signal shape before you touch destinations.',
+  'Keep local safety nets intentional so operators always have a fallback view.',
+  'Add or tune the remote destination without losing the live config context.',
+  'Shape queueing, batching, and spillover so delivery stays predictable under load.',
+  'Lock down redaction and masking before logs leave the sidecar.',
+  'Decide how much high-signal traffic should land in the audit channel.',
+  'Validate the merged draft, export it, and apply it through the standard config-history path.',
+] as const;
 
 type WelcomeSetupPath = 'datadog' | 'elastic' | 'loki' | 'otlp' | 'local';
 type SetupDestinationTransport = Exclude<SetupDraft['destinationType'], 'none'>;
@@ -265,6 +275,237 @@ function getWelcomePathLabel(path: WelcomeSetupPath): string {
   return 'Local-only';
 }
 
+function describeDestinationChoice(draft: SetupDraft): string {
+  if (draft.destinationType === 'none') {
+    return 'No remote destination selected';
+  }
+
+  return draft.destinationId.trim() || draft.destinationType.toUpperCase();
+}
+
+function describeAuthChoice(draft: SetupDraft): string {
+  if (draft.authType === 'none') {
+    return 'No auth';
+  }
+
+  return draft.authType;
+}
+
+function describeRoutingChoice(draft: SetupDraft): string {
+  const filters = [
+    draft.routingChannels,
+    draft.routingEvents,
+    draft.routingLevels,
+    draft.routingOutcomes,
+  ].filter((value) => value.trim().length > 0);
+
+  return filters.length > 0 ? `${filters.length} filter set${filters.length === 1 ? '' : 's'}` : 'All matching events';
+}
+
+function describeMaskingChoice(draft: SetupDraft): string {
+  if (!draft.maskingEnabled && !draft.maskingTemplate && !draft.maskingPatterns && !draft.maskingFields) {
+    return 'No masking';
+  }
+
+  return draft.maskingTemplate.trim() || (draft.maskingEnabled ? 'Inline masking' : 'Masking template only');
+}
+
+function buildStepGuide(
+  step: number,
+  draft: SetupDraft,
+  preflightResult: Record<string, unknown> | null,
+): {
+  title: string;
+  summary: string;
+  bullets: string[];
+  facts: Array<{ label: string; value: React.ReactNode }>;
+} {
+  if (step === 0) {
+    return {
+      title: 'Choose the default posture first',
+      summary: 'This step should answer what PlugCore emits by default before any destination-specific tuning begins.',
+      bullets: [
+        'Presets keep the five-minute path short by seeding the most common capture and output expectations.',
+        'Schema profile changes the shape operators and downstream tools will see everywhere.',
+        'Sampling is easiest to reason about here before outputs and audit rules add more topology.',
+      ],
+      facts: [
+        { label: 'Preset', value: draft.preset },
+        { label: 'Schema', value: draft.schemaProfile },
+        { label: 'Sampling', value: `${draft.successRate}/${draft.errorRate}/${draft.slowRate}` },
+      ],
+    };
+  }
+
+  if (step === 1) {
+    return {
+      title: 'Keep a local safety net',
+      summary: 'Stdout and rolling files are the quickest way to verify the sidecar is still telling the truth while remote delivery evolves.',
+      bullets: [
+        'Stdout stays ideal for first-run checks, local debugging, and container-native collection.',
+        'Rolling files are worth enabling only when you want an extra operational breadcrumb trail.',
+        'These toggles merge onto the live config, so you can safely disable inherited file output without deleting its path details.',
+      ],
+      facts: [
+        { label: 'Stdout', value: draft.stdoutEnabled ? draft.stdoutFormat : 'disabled' },
+        { label: 'File output', value: draft.fileEnabled ? 'enabled' : 'disabled' },
+        { label: 'Rotation', value: draft.fileEnabled ? `${draft.fileFrequency} / ${draft.fileMaxFiles || '-'}` : '-' },
+      ],
+    };
+  }
+
+  if (step === 2) {
+    return {
+      title: 'Add one destination cleanly',
+      summary: 'Keep the destination definition readable first, then layer auth and routing only where they actually clarify operator intent.',
+      bullets: [
+        'The wizard hydrates from the current live destination so review previews do not duplicate the active output.',
+        'Reusable templates remain available, but the direct fields stay visible so operators can see what they are changing.',
+        'Server-side validation still owns the final contract; this step only keeps the authoring surface calmer.',
+      ],
+      facts: [
+        { label: 'Destination', value: describeDestinationChoice(draft) },
+        { label: 'Auth', value: describeAuthChoice(draft) },
+        { label: 'Routing', value: describeRoutingChoice(draft) },
+      ],
+    };
+  }
+
+  if (step === 3) {
+    return {
+      title: 'Tune delivery pressure deliberately',
+      summary: 'Queueing and spillover should read like operational posture, not just raw transport knobs.',
+      bullets: [
+        'Queue settings handle short bursts; spillover is the longer outage safety valve.',
+        'Overflow remains a meaningful operator contract because `block` changes how pressure feels on the hot path.',
+        'Keep these values sparse unless you are intentionally diverging from the runtime defaults.',
+      ],
+      facts: [
+        { label: 'Queue max', value: draft.queueMaxItems.trim() || 'runtime default' },
+        { label: 'Overflow', value: draft.queueOverflow.trim() || 'runtime default' },
+        { label: 'Spillover', value: draft.spilloverEnabled ? 'enabled' : 'disabled' },
+      ],
+    };
+  }
+
+  if (step === 4) {
+    return {
+      title: 'Protect data before it ships',
+      summary: 'Redaction and masking need to be obvious enough that operators can trust what leaves the sidecar.',
+      bullets: [
+        'Use a reusable profile when you want consistent privacy posture across several destinations or environments.',
+        'Inline header/query rules are best when you only need a few targeted adjustments.',
+        'Masking is separate from redaction so operators can preserve structure while still hiding sensitive values.',
+      ],
+      facts: [
+        { label: 'Redaction', value: draft.redactionTemplate.trim() || draft.redactionProfile || 'none' },
+        { label: 'Masking', value: describeMaskingChoice(draft) },
+        { label: 'Inline rules', value: `${splitCsv(draft.redactionHeaders).length + splitCsv(draft.redactionQuery).length}` },
+      ],
+    };
+  }
+
+  if (step === 5) {
+    return {
+      title: 'Decide what earns audit treatment',
+      summary: 'The audit channel is for higher-signal or compliance-sensitive traffic, so keep its intent explicit.',
+      bullets: [
+        'Audit can stay configured but disabled so teams keep the posture visible without paying for it immediately.',
+        'Capture response bodies only when that tradeoff is truly worth the extra sensitivity and volume.',
+        'Error capture stays separate so operators can preserve high-signal failures even with lighter response logging.',
+      ],
+      facts: [
+        { label: 'Audit channel', value: draft.auditEnabled ? 'enabled' : 'disabled' },
+        { label: 'Preset', value: draft.auditPreset },
+        { label: 'Capture', value: `${draft.auditCaptureResponse ? 'responses' : 'headers only'} / ${draft.auditCaptureErrors ? 'errors on' : 'errors off'}` },
+      ],
+    };
+  }
+
+  return {
+    title: 'Verify the merged draft before it lands',
+    summary: 'The review step keeps the config-history workflow intact: inspect the merged config, optionally preflight it, and apply once the diff makes sense.',
+    bullets: [
+      'JSON and YAML previews are generated from the same merged config the apply mutation sends to the admin API.',
+      'Preflight continues to call the live readiness path with connectivity checks enabled.',
+      'Change summary stays attached to the config revision so rollback context remains human-readable later.',
+    ],
+    facts: [
+      { label: 'Change record', value: draft.changeSummary.trim() || 'Use default summary' },
+      { label: 'Preflight', value: preflightResult ? 'completed' : 'not run' },
+      { label: 'Merge model', value: 'Live config + guided edits' },
+    ],
+  };
+}
+
+function SetupFieldSection({
+  title,
+  summary,
+  children,
+  layout = 'grid',
+}: {
+  title: string;
+  summary: string;
+  children: React.ReactNode;
+  layout?: 'grid' | 'stack';
+}): JSX.Element {
+  return (
+    <section className="workflow-section">
+      <div className="workflow-section-header">
+        <div className="workflow-section-copy">
+          <h3>{title}</h3>
+          <p className="muted-copy">{summary}</p>
+        </div>
+      </div>
+      <div className={layout === 'grid' ? 'form-grid workflow-section-fields' : 'page-stack'}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function SetupStepGuide({
+  step,
+  draft,
+  welcomePath,
+  preflightResult,
+}: {
+  step: number;
+  draft: SetupDraft;
+  welcomePath: WelcomeSetupPath | null;
+  preflightResult: Record<string, unknown> | null;
+}): JSX.Element {
+  const guide = buildStepGuide(step, draft, preflightResult);
+
+  return (
+    <div className="workflow-stage">
+      <div className="workflow-stage-header">
+        <div className="workflow-stage-copy">
+          <p className="eyebrow">Step {step + 1} of {STEPS.length}</p>
+          <h3>{guide.title}</h3>
+          <p className="muted-copy">{guide.summary}</p>
+        </div>
+        <div className="workflow-stage-pills">
+          <Badge tone="info">{STEPS[step]}</Badge>
+          {welcomePath ? <Badge tone="success">{getWelcomePathLabel(welcomePath)}</Badge> : <Badge tone="muted">Live-config merge</Badge>}
+        </div>
+      </div>
+
+      <aside className="workflow-guide-card">
+        <div className="workflow-guide-copy">
+          <p className="eyebrow">What To Verify</p>
+          <KeyValueList entries={guide.facts} />
+        </div>
+        <ul className="compact-list workflow-guide-list">
+          {guide.bullets.map((bullet) => (
+            <li key={bullet}>{bullet}</li>
+          ))}
+        </ul>
+      </aside>
+    </div>
+  );
+}
+
 export function SetupPage(): JSX.Element {
   const location = useLocation();
   const welcomePath = useMemo(() => resolveWelcomeSetupPath(location.search), [location.search]);
@@ -405,8 +646,6 @@ export function SetupPage(): JSX.Element {
     );
   }
 
-  const welcomeStepIndex = welcomePath ? getWelcomeSetupStep(welcomePath) : null;
-
   return (
     <div className="page-layout">
       <PageHeader
@@ -423,75 +662,30 @@ export function SetupPage(): JSX.Element {
       />
 
       <div className="setup-flow-layout">
-        <div className="setup-flow-sidebar">
-          <section className="setup-context-panel">
-            <div className="setup-context-header">
-              <div className="setup-context-copy">
-                <p className="eyebrow">{welcomePath ? 'First-run path' : 'Guided setup'}</p>
-                <h2>{welcomePath ? `${getWelcomePathLabel(welcomePath)} path loaded` : 'Safe merged preview'}</h2>
-                <p className="muted-copy">
-                  {welcomePath
-                    ? describeWelcomePath(welcomePath)
-                    : 'Every step starts from the live logging config. Previews, preflight checks, and applies merge onto what PlugCore is already running instead of replacing it with static defaults.'}
-                </p>
-              </div>
-              <div className="setup-context-badges">
-                <Badge tone="info">Step {step + 1} of {STEPS.length}</Badge>
-                <Badge tone={welcomePath ? 'success' : 'muted'}>
-                  {welcomePath && welcomeStepIndex !== null ? STEPS[welcomeStepIndex] : 'Live config aware'}
-                </Badge>
-              </div>
-            </div>
-
-            <div className="setup-context-facts">
-              <div className="setup-context-fact">
-                <span>Current focus</span>
-                <strong>{STEPS[step]}</strong>
-              </div>
-              <div className="setup-context-fact">
-                <span>Live merge model</span>
-                <strong>Preserve existing outputs and policy</strong>
-              </div>
-              <div className="setup-context-fact">
-                <span>{welcomePath ? 'Loaded path' : 'Workflow'}</span>
-                <strong>{welcomePath ? getWelcomePathLabel(welcomePath) : 'Guided logging setup'}</strong>
-              </div>
-            </div>
-          </section>
-
-          <Card {...withHelpId({ title: 'Wizard Progress' }, 'guided-setup')}>
-            <div className="wizard-steps">
-              {STEPS.map((label, index) => (
-                <button
-                  key={label}
-                  aria-current={index === step ? 'step' : undefined}
-                  aria-label={`Step ${index + 1} of ${STEPS.length}: ${label}`}
-                  className={index === step ? 'wizard-step wizard-step-active' : index < step ? 'wizard-step wizard-step-complete' : 'wizard-step'}
-                  ref={(node) => {
-                    stepButtonRefs.current[index] = node;
-                  }}
-                  onClick={() => setStep(index)}
-                  type="button"
-                >
-                  <span>{index + 1}</span>
-                  <strong>{label}</strong>
-                </button>
-              ))}
-            </div>
-          </Card>
-        </div>
-
         <div className="setup-flow-main">
-          <Card {...withHelpId({ title: STEPS[step] }, STEP_CARD_HELP_IDS[step])}>
-            {step === 0 ? renderBasicsStep(draft, setDraft) : null}
+          <Card
+            {...withHelpId({
+              title: STEPS[step],
+              subtitle: STEP_SUMMARIES[step],
+              className: 'setup-stage-card',
+            }, STEP_CARD_HELP_IDS[step])}
+          >
+            <SetupStepGuide
+              step={step}
+              draft={draft}
+              welcomePath={welcomePath}
+              preflightResult={preflightResult}
+            />
+
+            {step === 0 ? renderBasicsStep(draft, setDraft, welcomePath) : null}
             {step === 1 ? renderLocalStep(draft, setDraft) : null}
             {step === 2 ? renderRemoteStep(draft, setDraft) : null}
             {step === 3 ? renderDeliveryStep(draft, setDraft) : null}
             {step === 4 ? renderPrivacyStep(draft, setDraft) : null}
             {step === 5 ? renderAuditStep(draft, setDraft) : null}
-            {step === 6 ? renderReviewStep(draft, setDraft, previewConfig, preflightResult) : null}
+            {step === 6 ? renderReviewStep(draft, setDraft, previewConfig, preflightResult, welcomePath) : null}
 
-            <div className="button-row">
+            <div className="button-row workflow-action-row">
               {step > 0 ? <Button onClick={() => setStep(step - 1)}>Back</Button> : null}
               {step < STEPS.length - 1 ? (
                 <Button tone="primary" onClick={() => setStep(step + 1)}>
@@ -518,6 +712,64 @@ export function SetupPage(): JSX.Element {
             </div>
           </Card>
         </div>
+
+        <div className="setup-flow-sidebar">
+          <section className="setup-context-panel workflow-rail-card">
+            <div className="workflow-rail-header">
+              <div className="setup-context-copy">
+                <p className="eyebrow">{welcomePath ? 'First-run path' : 'Guided setup'}</p>
+                <h2>{welcomePath ? `${getWelcomePathLabel(welcomePath)} path loaded` : 'Safe merged workflow'}</h2>
+                <p className="muted-copy">
+                  {welcomePath
+                    ? describeWelcomePath(welcomePath)
+                    : 'Each step starts from the live logging config so previews, preflight checks, and applies preserve the rest of the running sidecar unless you change it here.'}
+                </p>
+              </div>
+            </div>
+
+            <KeyValueList
+              entries={[
+                { label: 'Current step', value: STEPS[step] },
+                { label: 'Merge model', value: 'Preserve existing outputs and policy' },
+                {
+                  label: welcomePath ? 'Loaded path' : 'Next action',
+                  value: welcomePath
+                    ? getWelcomePathLabel(welcomePath)
+                    : step < STEPS.length - 1
+                      ? `Continue to ${STEPS[step + 1]}`
+                      : 'Preflight or apply the merged draft',
+                },
+              ]}
+            />
+          </section>
+
+          <Card
+            {...withHelpId({
+              title: 'Wizard Progress',
+              subtitle: STEP_SUMMARIES[step],
+              className: 'workflow-rail-card',
+            }, 'guided-setup')}
+          >
+            <div className="wizard-steps">
+              {STEPS.map((label, index) => (
+                <button
+                  key={label}
+                  aria-current={index === step ? 'step' : undefined}
+                  aria-label={`Step ${index + 1} of ${STEPS.length}: ${label}`}
+                  className={index === step ? 'wizard-step wizard-step-active' : index < step ? 'wizard-step wizard-step-complete' : 'wizard-step'}
+                  ref={(node) => {
+                    stepButtonRefs.current[index] = node;
+                  }}
+                  onClick={() => setStep(index)}
+                  type="button"
+                >
+                  <span>{index + 1}</span>
+                  <strong>{label}</strong>
+                </button>
+              ))}
+            </div>
+          </Card>
+        </div>
       </div>
     </div>
   );
@@ -526,49 +778,67 @@ export function SetupPage(): JSX.Element {
 function renderBasicsStep(
   draft: SetupDraft,
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
+  welcomePath: WelcomeSetupPath | null,
 ): JSX.Element {
   return (
-    <div className="form-grid">
-      <Field
-        {...withHelpId({
-          label: 'Preset',
-          hint: "Controls PlugCore's default local outputs and capture posture.",
-        }, 'guided-setup')}
+    <div className="workflow-section-stack">
+      {welcomePath ? (
+        <Notice tone="info">
+          {getWelcomePathLabel(welcomePath)} defaults are already loaded into this draft. Use this step to confirm the global posture before you move deeper into outputs or delivery.
+        </Notice>
+      ) : null}
+
+      <SetupFieldSection
+        title="Default policy"
+        summary="Choose the baseline preset, level, and schema operators should expect everywhere."
       >
-        <SelectInput value={draft.preset} onChange={(event) => setDraftValue(setDraft, 'preset', event.currentTarget.value)}>
-          <option value="service">Service</option>
-          <option value="dev">Development</option>
-          <option value="high-volume">High Volume</option>
-          <option value="compliance">Compliance</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Log level' }, 'log-levels')}>
-        <SelectInput value={draft.level} onChange={(event) => setDraftValue(setDraft, 'level', event.currentTarget.value)}>
-          <option value="debug">debug</option>
-          <option value="info">info</option>
-          <option value="warn">warn</option>
-          <option value="error">error</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Schema profile' }, 'schema-profiles')}>
-        <SelectInput value={draft.schemaProfile} onChange={(event) => setDraftValue(setDraft, 'schemaProfile', event.currentTarget.value)}>
-          <option value="plugcore">plugcore</option>
-          <option value="ecs">ecs</option>
-          <option value="otel-flat">otel-flat</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Success rate' }, 'sampling')}>
-        <TextInput value={draft.successRate} onChange={(event) => setDraftValue(setDraft, 'successRate', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Error rate' }, 'sampling')}>
-        <TextInput value={draft.errorRate} onChange={(event) => setDraftValue(setDraft, 'errorRate', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Slow request rate' }, 'sampling')}>
-        <TextInput value={draft.slowRate} onChange={(event) => setDraftValue(setDraft, 'slowRate', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Slow threshold (ms)' }, 'sampling')}>
-        <TextInput value={draft.slowThresholdMs} onChange={(event) => setDraftValue(setDraft, 'slowThresholdMs', event.currentTarget.value)} />
-      </Field>
+        <Field
+          {...withHelpId({
+            label: 'Preset',
+            hint: "Controls PlugCore's default local outputs and capture posture.",
+          }, 'guided-setup')}
+        >
+          <SelectInput value={draft.preset} onChange={(event) => setDraftValue(setDraft, 'preset', event.currentTarget.value)}>
+            <option value="service">Service</option>
+            <option value="dev">Development</option>
+            <option value="high-volume">High Volume</option>
+            <option value="compliance">Compliance</option>
+          </SelectInput>
+        </Field>
+        <Field {...withHelpId({ label: 'Log level' }, 'log-levels')}>
+          <SelectInput value={draft.level} onChange={(event) => setDraftValue(setDraft, 'level', event.currentTarget.value)}>
+            <option value="debug">debug</option>
+            <option value="info">info</option>
+            <option value="warn">warn</option>
+            <option value="error">error</option>
+          </SelectInput>
+        </Field>
+        <Field {...withHelpId({ label: 'Schema profile' }, 'schema-profiles')}>
+          <SelectInput value={draft.schemaProfile} onChange={(event) => setDraftValue(setDraft, 'schemaProfile', event.currentTarget.value)}>
+            <option value="plugcore">plugcore</option>
+            <option value="ecs">ecs</option>
+            <option value="otel-flat">otel-flat</option>
+          </SelectInput>
+        </Field>
+      </SetupFieldSection>
+
+      <SetupFieldSection
+        title="Sampling posture"
+        summary="Keep these defaults readable so operators understand what gets through before route-level overrides exist."
+      >
+        <Field {...withHelpId({ label: 'Success rate' }, 'sampling')}>
+          <TextInput value={draft.successRate} onChange={(event) => setDraftValue(setDraft, 'successRate', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Error rate' }, 'sampling')}>
+          <TextInput value={draft.errorRate} onChange={(event) => setDraftValue(setDraft, 'errorRate', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Slow request rate' }, 'sampling')}>
+          <TextInput value={draft.slowRate} onChange={(event) => setDraftValue(setDraft, 'slowRate', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Slow threshold (ms)' }, 'sampling')}>
+          <TextInput value={draft.slowThresholdMs} onChange={(event) => setDraftValue(setDraft, 'slowThresholdMs', event.currentTarget.value)} />
+        </Field>
+      </SetupFieldSection>
     </div>
   );
 }
@@ -578,37 +848,48 @@ function renderLocalStep(
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
 ): JSX.Element {
   return (
-    <div className="form-grid">
-      <Field {...withHelpId({ label: 'Stdout enabled' }, 'stdout')}>
-        <SelectInput value={draft.stdoutEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'stdoutEnabled', event.currentTarget.value === 'yes')}>
-          <option value="yes">yes</option>
-          <option value="no">no</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Stdout format' }, 'stdout')}>
-        <SelectInput value={draft.stdoutFormat} onChange={(event) => setDraftValue(setDraft, 'stdoutFormat', event.currentTarget.value)}>
-          <option value="json">json</option>
-          <option value="pretty">pretty</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'File logging enabled' }, 'file-outputs')}>
-        <SelectInput value={draft.fileEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'fileEnabled', event.currentTarget.value === 'yes')}>
-          <option value="no">no</option>
-          <option value="yes">yes</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'File path' }, 'file-outputs')}>
-        <TextInput value={draft.filePath} onChange={(event) => setDraftValue(setDraft, 'filePath', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Rotation frequency' }, 'file-outputs')}>
-        <SelectInput value={draft.fileFrequency} onChange={(event) => setDraftValue(setDraft, 'fileFrequency', event.currentTarget.value)}>
-          <option value="daily">daily</option>
-          <option value="hourly">hourly</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Max files' }, 'file-outputs')}>
-        <TextInput value={draft.fileMaxFiles} onChange={(event) => setDraftValue(setDraft, 'fileMaxFiles', event.currentTarget.value)} />
-      </Field>
+    <div className="workflow-section-stack">
+      <SetupFieldSection
+        title="Stdout path"
+        summary="Keep the first log visible in the terminal or container logs unless you have a strong reason not to."
+      >
+        <Field {...withHelpId({ label: 'Stdout enabled' }, 'stdout')}>
+          <SelectInput value={draft.stdoutEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'stdoutEnabled', event.currentTarget.value === 'yes')}>
+            <option value="yes">yes</option>
+            <option value="no">no</option>
+          </SelectInput>
+        </Field>
+        <Field {...withHelpId({ label: 'Stdout format' }, 'stdout')}>
+          <SelectInput value={draft.stdoutFormat} onChange={(event) => setDraftValue(setDraft, 'stdoutFormat', event.currentTarget.value)}>
+            <option value="json">json</option>
+            <option value="pretty">pretty</option>
+          </SelectInput>
+        </Field>
+      </SetupFieldSection>
+
+      <SetupFieldSection
+        title="Rolling file fallback"
+        summary="Use local files when the team needs a second breadcrumb trail beyond stdout or remote delivery."
+      >
+        <Field {...withHelpId({ label: 'File logging enabled' }, 'file-outputs')}>
+          <SelectInput value={draft.fileEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'fileEnabled', event.currentTarget.value === 'yes')}>
+            <option value="no">no</option>
+            <option value="yes">yes</option>
+          </SelectInput>
+        </Field>
+        <Field {...withHelpId({ label: 'File path' }, 'file-outputs')}>
+          <TextInput value={draft.filePath} onChange={(event) => setDraftValue(setDraft, 'filePath', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Rotation frequency' }, 'file-outputs')}>
+          <SelectInput value={draft.fileFrequency} onChange={(event) => setDraftValue(setDraft, 'fileFrequency', event.currentTarget.value)}>
+            <option value="daily">daily</option>
+            <option value="hourly">hourly</option>
+          </SelectInput>
+        </Field>
+        <Field {...withHelpId({ label: 'Max files' }, 'file-outputs')}>
+          <TextInput value={draft.fileMaxFiles} onChange={(event) => setDraftValue(setDraft, 'fileMaxFiles', event.currentTarget.value)} />
+        </Field>
+      </SetupFieldSection>
     </div>
   );
 }
@@ -618,77 +899,94 @@ function renderRemoteStep(
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
 ): JSX.Element {
   return (
-    <div className="form-grid">
-      <Field {...withHelpId({ label: 'Destination type' }, 'destination-workflows')}>
-        <SelectInput value={draft.destinationType} onChange={(event) => setDraftValue(setDraft, 'destinationType', event.currentTarget.value as SetupDraft['destinationType'])}>
-          <option value="none">None</option>
-          <option value="http">HTTP</option>
-          <option value="otlp">OTLP</option>
-          <option value="sinks">Sink</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Destination id' }, 'destination-workflows')}>
-        <TextInput value={draft.destinationId} onChange={(event) => setDraftValue(setDraft, 'destinationId', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Destination URL' }, 'destination-workflows')}>
-        <TextInput value={draft.destinationUrl} onChange={(event) => setDraftValue(setDraft, 'destinationUrl', event.currentTarget.value)} />
-      </Field>
-      <Field
-        {...withHelpId({
-          label: 'Profile or sink type',
-          hint: 'Use Datadog, Elastic, Loki, buffered-http, or a compatible runtime profile.',
-        }, 'destination-workflows')}
+    <div className="workflow-section-stack">
+      <SetupFieldSection
+        title="Destination identity"
+        summary="Keep the transport, endpoint, and reusable template visible in one place before you add auth or routing filters."
       >
-        <TextInput value={draft.destinationProfile} onChange={(event) => setDraftValue(setDraft, 'destinationProfile', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Reusable template' }, 'templates-defaults')}>
-        <TextInput value={draft.destinationTemplate} onChange={(event) => setDraftValue(setDraft, 'destinationTemplate', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Auth type' }, 'transport-auth')}>
-        <SelectInput value={draft.authType} onChange={(event) => setDraftValue(setDraft, 'authType', event.currentTarget.value as SetupDraft['authType'])}>
-          <option value="none">none</option>
-          <option value="bearer">bearer</option>
-          <option value="basic">basic</option>
-          <option value="header">header</option>
-        </SelectInput>
-      </Field>
-      {draft.authType === 'bearer' ? (
-        <Field {...withHelpId({ label: 'Token env var' }, 'transport-auth')}>
-          <TextInput value={draft.authTokenEnv} onChange={(event) => setDraftValue(setDraft, 'authTokenEnv', event.currentTarget.value)} />
+        <Field {...withHelpId({ label: 'Destination type' }, 'destination-workflows')}>
+          <SelectInput value={draft.destinationType} onChange={(event) => setDraftValue(setDraft, 'destinationType', event.currentTarget.value as SetupDraft['destinationType'])}>
+            <option value="none">None</option>
+            <option value="http">HTTP</option>
+            <option value="otlp">OTLP</option>
+            <option value="sinks">Sink</option>
+          </SelectInput>
         </Field>
-      ) : null}
-      {draft.authType === 'basic' ? (
-        <>
-          <Field {...withHelpId({ label: 'Username env var' }, 'transport-auth')}>
-            <TextInput value={draft.authUsernameEnv} onChange={(event) => setDraftValue(setDraft, 'authUsernameEnv', event.currentTarget.value)} />
+        <Field {...withHelpId({ label: 'Destination id' }, 'destination-workflows')}>
+          <TextInput value={draft.destinationId} onChange={(event) => setDraftValue(setDraft, 'destinationId', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Destination URL' }, 'destination-workflows')}>
+          <TextInput value={draft.destinationUrl} onChange={(event) => setDraftValue(setDraft, 'destinationUrl', event.currentTarget.value)} />
+        </Field>
+        <Field
+          {...withHelpId({
+            label: 'Profile or sink type',
+            hint: 'Use Datadog, Elastic, Loki, buffered-http, or a compatible runtime profile.',
+          }, 'destination-workflows')}
+        >
+          <TextInput value={draft.destinationProfile} onChange={(event) => setDraftValue(setDraft, 'destinationProfile', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Reusable template' }, 'templates-defaults')}>
+          <TextInput value={draft.destinationTemplate} onChange={(event) => setDraftValue(setDraft, 'destinationTemplate', event.currentTarget.value)} />
+        </Field>
+      </SetupFieldSection>
+
+      <SetupFieldSection
+        title="Authentication"
+        summary="Only expand the credential shape you need so the transport intent stays readable to the next operator."
+      >
+        <Field {...withHelpId({ label: 'Auth type' }, 'transport-auth')}>
+          <SelectInput value={draft.authType} onChange={(event) => setDraftValue(setDraft, 'authType', event.currentTarget.value as SetupDraft['authType'])}>
+            <option value="none">none</option>
+            <option value="bearer">bearer</option>
+            <option value="basic">basic</option>
+            <option value="header">header</option>
+          </SelectInput>
+        </Field>
+        {draft.authType === 'bearer' ? (
+          <Field {...withHelpId({ label: 'Token env var' }, 'transport-auth')}>
+            <TextInput value={draft.authTokenEnv} onChange={(event) => setDraftValue(setDraft, 'authTokenEnv', event.currentTarget.value)} />
           </Field>
-          <Field {...withHelpId({ label: 'Password env var' }, 'transport-auth')}>
-            <TextInput value={draft.authPasswordEnv} onChange={(event) => setDraftValue(setDraft, 'authPasswordEnv', event.currentTarget.value)} />
-          </Field>
-        </>
-      ) : null}
-      {draft.authType === 'header' ? (
-        <>
-          <Field {...withHelpId({ label: 'Header name' }, 'transport-auth')}>
-            <TextInput value={draft.authHeader} onChange={(event) => setDraftValue(setDraft, 'authHeader', event.currentTarget.value)} />
-          </Field>
-          <Field {...withHelpId({ label: 'Header value env var' }, 'transport-auth')}>
-            <TextInput value={draft.authValueEnv} onChange={(event) => setDraftValue(setDraft, 'authValueEnv', event.currentTarget.value)} />
-          </Field>
-        </>
-      ) : null}
-      <Field {...withHelpId({ label: 'Routing channels' }, 'channel-routing')}>
-        <TextInput value={draft.routingChannels} onChange={(event) => setDraftValue(setDraft, 'routingChannels', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Routing events' }, 'event-routing')}>
-        <TextInput value={draft.routingEvents} onChange={(event) => setDraftValue(setDraft, 'routingEvents', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Routing levels' }, 'level-routing')}>
-        <TextInput value={draft.routingLevels} onChange={(event) => setDraftValue(setDraft, 'routingLevels', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Routing outcomes' }, 'outcome-routing')}>
-        <TextInput value={draft.routingOutcomes} onChange={(event) => setDraftValue(setDraft, 'routingOutcomes', event.currentTarget.value)} />
-      </Field>
+        ) : null}
+        {draft.authType === 'basic' ? (
+          <>
+            <Field {...withHelpId({ label: 'Username env var' }, 'transport-auth')}>
+              <TextInput value={draft.authUsernameEnv} onChange={(event) => setDraftValue(setDraft, 'authUsernameEnv', event.currentTarget.value)} />
+            </Field>
+            <Field {...withHelpId({ label: 'Password env var' }, 'transport-auth')}>
+              <TextInput value={draft.authPasswordEnv} onChange={(event) => setDraftValue(setDraft, 'authPasswordEnv', event.currentTarget.value)} />
+            </Field>
+          </>
+        ) : null}
+        {draft.authType === 'header' ? (
+          <>
+            <Field {...withHelpId({ label: 'Header name' }, 'transport-auth')}>
+              <TextInput value={draft.authHeader} onChange={(event) => setDraftValue(setDraft, 'authHeader', event.currentTarget.value)} />
+            </Field>
+            <Field {...withHelpId({ label: 'Header value env var' }, 'transport-auth')}>
+              <TextInput value={draft.authValueEnv} onChange={(event) => setDraftValue(setDraft, 'authValueEnv', event.currentTarget.value)} />
+            </Field>
+          </>
+        ) : null}
+      </SetupFieldSection>
+
+      <SetupFieldSection
+        title="Routing filters"
+        summary="Add filters only when this destination should diverge from the default channel or event mix."
+      >
+        <Field {...withHelpId({ label: 'Routing channels' }, 'channel-routing')}>
+          <TextInput value={draft.routingChannels} onChange={(event) => setDraftValue(setDraft, 'routingChannels', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Routing events' }, 'event-routing')}>
+          <TextInput value={draft.routingEvents} onChange={(event) => setDraftValue(setDraft, 'routingEvents', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Routing levels' }, 'level-routing')}>
+          <TextInput value={draft.routingLevels} onChange={(event) => setDraftValue(setDraft, 'routingLevels', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Routing outcomes' }, 'outcome-routing')}>
+          <TextInput value={draft.routingOutcomes} onChange={(event) => setDraftValue(setDraft, 'routingOutcomes', event.currentTarget.value)} />
+        </Field>
+      </SetupFieldSection>
     </div>
   );
 }
@@ -698,39 +996,50 @@ function renderDeliveryStep(
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
 ): JSX.Element {
   return (
-    <div className="form-grid">
-      <Field {...withHelpId({ label: 'Queue max items' }, 'delivery-config')}>
-        <TextInput value={draft.queueMaxItems} onChange={(event) => setDraftValue(setDraft, 'queueMaxItems', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Queue overflow' }, 'delivery-config')}>
-        <SelectInput value={draft.queueOverflow} onChange={(event) => setDraftValue(setDraft, 'queueOverflow', event.currentTarget.value)}>
-          <option value="">runtime default</option>
-          <option value="drop-oldest">drop-oldest</option>
-          <option value="drop-newest">drop-newest</option>
-          <option value="block">block</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Batch max items' }, 'delivery-config')}>
-        <TextInput value={draft.batchMaxItems} onChange={(event) => setDraftValue(setDraft, 'batchMaxItems', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Batch flush interval (ms)' }, 'delivery-config')}>
-        <TextInput value={draft.batchFlushMs} onChange={(event) => setDraftValue(setDraft, 'batchFlushMs', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Disk spillover enabled' }, 'spillover')}>
-        <SelectInput value={draft.spilloverEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'spilloverEnabled', event.currentTarget.value === 'yes')}>
-          <option value="no">no</option>
-          <option value="yes">yes</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Spillover path' }, 'spillover')}>
-        <TextInput value={draft.spilloverPath} onChange={(event) => setDraftValue(setDraft, 'spilloverPath', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Spillover max items' }, 'spillover')}>
-        <TextInput value={draft.spilloverMaxItems} onChange={(event) => setDraftValue(setDraft, 'spilloverMaxItems', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Spillover max bytes' }, 'spillover')}>
-        <TextInput value={draft.spilloverMaxBytes} onChange={(event) => setDraftValue(setDraft, 'spilloverMaxBytes', event.currentTarget.value)} />
-      </Field>
+    <div className="workflow-section-stack">
+      <SetupFieldSection
+        title="Queue and batch posture"
+        summary="Keep hot-path controls together so it is obvious whether the runtime should wait, drop, or flush more aggressively."
+      >
+        <Field {...withHelpId({ label: 'Queue max items' }, 'delivery-config')}>
+          <TextInput value={draft.queueMaxItems} onChange={(event) => setDraftValue(setDraft, 'queueMaxItems', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Queue overflow' }, 'delivery-config')}>
+          <SelectInput value={draft.queueOverflow} onChange={(event) => setDraftValue(setDraft, 'queueOverflow', event.currentTarget.value)}>
+            <option value="">runtime default</option>
+            <option value="drop-oldest">drop-oldest</option>
+            <option value="drop-newest">drop-newest</option>
+            <option value="block">block</option>
+          </SelectInput>
+        </Field>
+        <Field {...withHelpId({ label: 'Batch max items' }, 'delivery-config')}>
+          <TextInput value={draft.batchMaxItems} onChange={(event) => setDraftValue(setDraft, 'batchMaxItems', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Batch flush interval (ms)' }, 'delivery-config')}>
+          <TextInput value={draft.batchFlushMs} onChange={(event) => setDraftValue(setDraft, 'batchFlushMs', event.currentTarget.value)} />
+        </Field>
+      </SetupFieldSection>
+
+      <SetupFieldSection
+        title="Disk spillover"
+        summary="Treat spillover like a longer-outage recovery tool, not just one more transport flag."
+      >
+        <Field {...withHelpId({ label: 'Disk spillover enabled' }, 'spillover')}>
+          <SelectInput value={draft.spilloverEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'spilloverEnabled', event.currentTarget.value === 'yes')}>
+            <option value="no">no</option>
+            <option value="yes">yes</option>
+          </SelectInput>
+        </Field>
+        <Field {...withHelpId({ label: 'Spillover path' }, 'spillover')}>
+          <TextInput value={draft.spilloverPath} onChange={(event) => setDraftValue(setDraft, 'spilloverPath', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Spillover max items' }, 'spillover')}>
+          <TextInput value={draft.spilloverMaxItems} onChange={(event) => setDraftValue(setDraft, 'spilloverMaxItems', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Spillover max bytes' }, 'spillover')}>
+          <TextInput value={draft.spilloverMaxBytes} onChange={(event) => setDraftValue(setDraft, 'spilloverMaxBytes', event.currentTarget.value)} />
+        </Field>
+      </SetupFieldSection>
     </div>
   );
 }
@@ -740,38 +1049,49 @@ function renderPrivacyStep(
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
 ): JSX.Element {
   return (
-    <div className="form-grid">
-      <Field {...withHelpId({ label: 'Reusable redaction profile' }, 'redaction')}>
-        <TextInput value={draft.redactionTemplate} onChange={(event) => setDraftValue(setDraft, 'redactionTemplate', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Built-in redaction profile' }, 'redaction')}>
-        <SelectInput value={draft.redactionProfile} onChange={(event) => setDraftValue(setDraft, 'redactionProfile', event.currentTarget.value)}>
-          <option value="">none</option>
-          <option value="default">default</option>
-          <option value="strict">strict</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Headers to redact' }, 'redaction')}>
-        <TextInput value={draft.redactionHeaders} onChange={(event) => setDraftValue(setDraft, 'redactionHeaders', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Query params to redact' }, 'redaction')}>
-        <TextInput value={draft.redactionQuery} onChange={(event) => setDraftValue(setDraft, 'redactionQuery', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Masking enabled' }, 'masking')}>
-        <SelectInput value={draft.maskingEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'maskingEnabled', event.currentTarget.value === 'yes')}>
-          <option value="no">no</option>
-          <option value="yes">yes</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Reusable masking profile' }, 'masking')}>
-        <TextInput value={draft.maskingTemplate} onChange={(event) => setDraftValue(setDraft, 'maskingTemplate', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Mask builtin patterns' }, 'masking')}>
-        <TextInput value={draft.maskingPatterns} onChange={(event) => setDraftValue(setDraft, 'maskingPatterns', event.currentTarget.value)} />
-      </Field>
-      <Field {...withHelpId({ label: 'Mask fields' }, 'masking')}>
-        <TextInput value={draft.maskingFields} onChange={(event) => setDraftValue(setDraft, 'maskingFields', event.currentTarget.value)} />
-      </Field>
+    <div className="workflow-section-stack">
+      <SetupFieldSection
+        title="Redaction"
+        summary="Choose the reusable privacy posture first, then add only the inline header or query exceptions that really matter."
+      >
+        <Field {...withHelpId({ label: 'Reusable redaction profile' }, 'redaction')}>
+          <TextInput value={draft.redactionTemplate} onChange={(event) => setDraftValue(setDraft, 'redactionTemplate', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Built-in redaction profile' }, 'redaction')}>
+          <SelectInput value={draft.redactionProfile} onChange={(event) => setDraftValue(setDraft, 'redactionProfile', event.currentTarget.value)}>
+            <option value="">none</option>
+            <option value="default">default</option>
+            <option value="strict">strict</option>
+          </SelectInput>
+        </Field>
+        <Field {...withHelpId({ label: 'Headers to redact' }, 'redaction')}>
+          <TextInput value={draft.redactionHeaders} onChange={(event) => setDraftValue(setDraft, 'redactionHeaders', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Query params to redact' }, 'redaction')}>
+          <TextInput value={draft.redactionQuery} onChange={(event) => setDraftValue(setDraft, 'redactionQuery', event.currentTarget.value)} />
+        </Field>
+      </SetupFieldSection>
+
+      <SetupFieldSection
+        title="Masking"
+        summary="Mask fields when operators still need structure, but the values themselves should not survive in plaintext."
+      >
+        <Field {...withHelpId({ label: 'Masking enabled' }, 'masking')}>
+          <SelectInput value={draft.maskingEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'maskingEnabled', event.currentTarget.value === 'yes')}>
+            <option value="no">no</option>
+            <option value="yes">yes</option>
+          </SelectInput>
+        </Field>
+        <Field {...withHelpId({ label: 'Reusable masking profile' }, 'masking')}>
+          <TextInput value={draft.maskingTemplate} onChange={(event) => setDraftValue(setDraft, 'maskingTemplate', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Mask builtin patterns' }, 'masking')}>
+          <TextInput value={draft.maskingPatterns} onChange={(event) => setDraftValue(setDraft, 'maskingPatterns', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Mask fields' }, 'masking')}>
+          <TextInput value={draft.maskingFields} onChange={(event) => setDraftValue(setDraft, 'maskingFields', event.currentTarget.value)} />
+        </Field>
+      </SetupFieldSection>
     </div>
   );
 }
@@ -781,33 +1101,44 @@ function renderAuditStep(
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
 ): JSX.Element {
   return (
-    <div className="form-grid">
-      <Field {...withHelpId({ label: 'Audit channel enabled' }, 'audit-channel')}>
-        <SelectInput value={draft.auditEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'auditEnabled', event.currentTarget.value === 'yes')}>
-          <option value="no">no</option>
-          <option value="yes">yes</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Audit preset' }, 'audit-channel')}>
-        <SelectInput value={draft.auditPreset} onChange={(event) => setDraftValue(setDraft, 'auditPreset', event.currentTarget.value)}>
-          <option value="compliance">compliance</option>
-          <option value="service">service</option>
-          <option value="high-volume">high-volume</option>
-          <option value="dev">dev</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Capture response bodies' }, 'audit-channel')}>
-        <SelectInput value={draft.auditCaptureResponse ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'auditCaptureResponse', event.currentTarget.value === 'yes')}>
-          <option value="no">no</option>
-          <option value="yes">yes</option>
-        </SelectInput>
-      </Field>
-      <Field {...withHelpId({ label: 'Capture error details' }, 'audit-channel')}>
-        <SelectInput value={draft.auditCaptureErrors ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'auditCaptureErrors', event.currentTarget.value === 'yes')}>
-          <option value="yes">yes</option>
-          <option value="no">no</option>
-        </SelectInput>
-      </Field>
+    <div className="workflow-section-stack">
+      <SetupFieldSection
+        title="Audit channel posture"
+        summary="Make the audit intent explicit so teams can tell whether it is dormant, active, or deliberately strict."
+      >
+        <Field {...withHelpId({ label: 'Audit channel enabled' }, 'audit-channel')}>
+          <SelectInput value={draft.auditEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'auditEnabled', event.currentTarget.value === 'yes')}>
+            <option value="no">no</option>
+            <option value="yes">yes</option>
+          </SelectInput>
+        </Field>
+        <Field {...withHelpId({ label: 'Audit preset' }, 'audit-channel')}>
+          <SelectInput value={draft.auditPreset} onChange={(event) => setDraftValue(setDraft, 'auditPreset', event.currentTarget.value)}>
+            <option value="compliance">compliance</option>
+            <option value="service">service</option>
+            <option value="high-volume">high-volume</option>
+            <option value="dev">dev</option>
+          </SelectInput>
+        </Field>
+      </SetupFieldSection>
+
+      <SetupFieldSection
+        title="Capture posture"
+        summary="Keep the sensitive parts of audit capture visible so response bodies and error details never feel accidental."
+      >
+        <Field {...withHelpId({ label: 'Capture response bodies' }, 'audit-channel')}>
+          <SelectInput value={draft.auditCaptureResponse ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'auditCaptureResponse', event.currentTarget.value === 'yes')}>
+            <option value="no">no</option>
+            <option value="yes">yes</option>
+          </SelectInput>
+        </Field>
+        <Field {...withHelpId({ label: 'Capture error details' }, 'audit-channel')}>
+          <SelectInput value={draft.auditCaptureErrors ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'auditCaptureErrors', event.currentTarget.value === 'yes')}>
+            <option value="yes">yes</option>
+            <option value="no">no</option>
+          </SelectInput>
+        </Field>
+      </SetupFieldSection>
     </div>
   );
 }
@@ -817,31 +1148,49 @@ function renderReviewStep(
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
   config: LoggingConfig,
   preflightResult: Record<string, unknown> | null,
+  welcomePath: WelcomeSetupPath | null,
 ): JSX.Element {
   return (
-    <div className="page-stack">
-      <Field
-        {...withHelpId({
-          label: 'Change summary',
-          hint: 'Stored with the config revision for audit and rollback context.',
-        }, 'config-history')}
-      >
-        <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue(setDraft, 'changeSummary', event.currentTarget.value)} />
-      </Field>
-
-      <Card {...withHelpId({ title: 'JSON Preview' }, 'guided-setup')}>
-        <CodeBlock language="json" value={safeJsonStringify(config)} />
-      </Card>
-
-      <Card {...withHelpId({ title: 'YAML Preview' }, 'guided-setup')}>
-        <CodeBlock language="yaml" value={toYaml({ plugins: { logging: config } })} />
-      </Card>
-
-      {preflightResult ? (
-        <Card {...withHelpId({ title: 'Preflight Result' }, 'guided-setup')}>
-          <CodeBlock language="json" value={safeJsonStringify(preflightResult)} />
-        </Card>
+    <div className="workflow-section-stack">
+      {welcomePath ? (
+        <Notice tone="info">
+          This review still applies through the same config-history workflow as every other operator edit, even when the wizard started from a first-run {getWelcomePathLabel(welcomePath)} path.
+        </Notice>
       ) : null}
+
+      <SetupFieldSection
+        title="Revision context"
+        summary="Leave a short operator-facing note so the resulting revision is easy to audit or roll back later."
+      >
+        <Field
+          {...withHelpId({
+            label: 'Change summary',
+            hint: 'Stored with the config revision for audit and rollback context.',
+          }, 'config-history')}
+        >
+          <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue(setDraft, 'changeSummary', event.currentTarget.value)} />
+        </Field>
+      </SetupFieldSection>
+
+      <SetupFieldSection
+        title="Merged preview"
+        summary="These previews come directly from the merged config the apply mutation sends to the admin API."
+        layout="stack"
+      >
+        <Card {...withHelpId({ title: 'JSON Preview' }, 'guided-setup')}>
+          <CodeBlock language="json" value={safeJsonStringify(config)} />
+        </Card>
+
+        <Card {...withHelpId({ title: 'YAML Preview' }, 'guided-setup')}>
+          <CodeBlock language="yaml" value={toYaml({ plugins: { logging: config } })} />
+        </Card>
+
+        {preflightResult ? (
+          <Card {...withHelpId({ title: 'Preflight Result' }, 'guided-setup')}>
+            <CodeBlock language="json" value={safeJsonStringify(preflightResult)} />
+          </Card>
+        ) : null}
+      </SetupFieldSection>
     </div>
   );
 }

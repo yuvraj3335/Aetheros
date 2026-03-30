@@ -1214,7 +1214,7 @@ textarea {
 
 .dashboard-focus-grid,
 .setup-flow-layout {
-  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.95fr);
+  grid-template-columns: minmax(0, 1.18fr) minmax(280px, 0.72fr);
   align-items: start;
 }
 
@@ -1429,6 +1429,107 @@ textarea {
 
 .setup-context-panel {
   padding: 1rem 1.05rem;
+}
+
+.workflow-rail-card,
+.setup-stage-card {
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.98) 0%, hsl(210 33% 98% / 0.98) 100%);
+  border-color: var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.workflow-rail-card .card-body,
+.setup-stage-card .card-body {
+  gap: 0.95rem;
+}
+
+.workflow-rail-header,
+.workflow-stage-header,
+.workflow-section-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.workflow-stage,
+.workflow-guide-copy,
+.workflow-section-copy,
+.outputs-draft-layout,
+.outputs-workflow-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.workflow-stage-copy,
+.workflow-guide-card,
+.workflow-section-copy {
+  min-width: 0;
+}
+
+.workflow-stage-copy h3,
+.workflow-guide-card h3,
+.workflow-section-copy h3 {
+  margin: 0;
+}
+
+.workflow-stage-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.workflow-stage-grid,
+.outputs-draft-layout {
+  grid-template-columns: minmax(0, 1.08fr) minmax(240px, 0.72fr);
+  align-items: start;
+}
+
+.workflow-guide-card {
+  padding: 0.95rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: hsl(0 0% 100% / 0.8);
+}
+
+.workflow-guide-card .kv-list {
+  margin: 0;
+}
+
+.workflow-guide-list,
+.workflow-guide-card .button-row {
+  margin-top: 0.25rem;
+}
+
+.workflow-section {
+  display: grid;
+  gap: 0.85rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.workflow-section:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.workflow-section-fields {
+  gap: 0.9rem;
+}
+
+.workflow-action-row {
+  padding-top: 0.25rem;
+}
+
+.outputs-workflow-grid {
+  grid-template-columns: minmax(0, 1.18fr) minmax(280px, 0.82fr);
+  align-items: start;
+}
+
+.outputs-empty-actions {
+  margin-top: -0.15rem;
 }
 
 .setup-context-fact {
@@ -1783,35 +1884,35 @@ textarea {
 
 .wizard-steps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 0.75rem;
+  gap: 0.55rem;
 }
 
 .wizard-step {
   display: grid;
-  gap: 0.35rem;
-  padding: 0.8rem;
-  border-radius: var(--radius-lg);
+  gap: 0.2rem;
+  padding: 0.72rem 0.8rem;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
-  background: var(--bg-panel);
+  background: hsl(0 0% 100% / 0.62);
   cursor: pointer;
   text-align: left;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
 }
 
 .wizard-step:hover {
-  background: var(--bg-panel-strong);
+  background: hsl(0 0% 100% / 0.9);
   border-color: var(--border-strong);
+  transform: translateY(-1px);
 }
 
 .wizard-step-active {
   border-color: var(--accent-border);
-  background: var(--surface-accent-soft);
+  background: hsl(204 66% 47% / 0.08);
 }
 
 .wizard-step-complete {
   border-color: var(--success-border);
-  background: var(--success-soft);
+  background: hsl(145 63% 42% / 0.08);
 }
 
 .feature-card {
@@ -2050,6 +2151,9 @@ textarea {
   .dashboard-focus-grid,
   .dashboard-first-run-hero,
   .setup-flow-layout,
+  .workflow-stage-grid,
+  .outputs-draft-layout,
+  .outputs-workflow-grid,
   .runtime-event-layout,
   .runtime-metrics-layout {
     grid-template-columns: 1fr;
@@ -2070,6 +2174,7 @@ textarea {
 
   .dashboard-first-run-actions,
   .setup-context-badges,
+  .workflow-stage-pills,
   .dashboard-check-actions {
     justify-content: flex-start;
   }

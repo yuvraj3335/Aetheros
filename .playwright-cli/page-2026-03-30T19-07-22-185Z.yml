@@ -1,0 +1,237 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - generic [ref=e8]: /ui
+      - heading "Operator UI" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+    - navigation [ref=e12]:
+      - generic [ref=e13]:
+        - paragraph [ref=e14]: Overview
+        - generic [ref=e15]:
+          - link "Dashboard" [ref=e16] [cursor=pointer]:
+            - /url: /ui
+          - link "Capabilities" [ref=e17] [cursor=pointer]:
+            - /url: /ui/capabilities
+          - link "Setup" [ref=e18] [cursor=pointer]:
+            - /url: /ui/setup
+          - link "Recipes" [ref=e19] [cursor=pointer]:
+            - /url: /ui/recipes
+          - link "Learn" [ref=e20] [cursor=pointer]:
+            - /url: /ui/learn
+      - generic [ref=e21]:
+        - paragraph [ref=e22]: Runtime
+        - generic [ref=e23]:
+          - link "Channels" [ref=e24] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Outputs" [ref=e25] [cursor=pointer]:
+            - /url: /ui/outputs
+          - link "Event Inspector" [ref=e26] [cursor=pointer]:
+            - /url: /ui/events
+          - link "Payload Simulator" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+          - link "Delivery & Controls" [ref=e28] [cursor=pointer]:
+            - /url: /ui/delivery
+          - link "Spillover Ops" [ref=e29] [cursor=pointer]:
+            - /url: /ui/spillover
+          - link "Metrics & Alerts" [ref=e30] [cursor=pointer]:
+            - /url: /ui/metrics
+      - generic [ref=e31]:
+        - paragraph [ref=e32]: Configure
+        - generic [ref=e33]:
+          - link "Reusable Config" [ref=e34] [cursor=pointer]:
+            - /url: /ui/reuse
+          - link "Processing" [ref=e35] [cursor=pointer]:
+            - /url: /ui/processing
+          - link "Configuration" [ref=e36] [cursor=pointer]:
+            - /url: /ui/configuration
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - generic [ref=e39]:
+          - generic [ref=e40]:
+            - generic [ref=e41]:
+              - paragraph [ref=e42]: Setup Progress
+              - generic [ref=e43]: 60%
+            - paragraph [ref=e44]: 3 of 5 onboarding milestones are configured.
+          - generic [ref=e45]: 3/5
+        - progressbar "Setup progress 60% complete" [ref=e46]
+        - generic [ref=e48]:
+          - link "Privacy & redaction Remove or replace sensitive headers, query parameters, and body fields before logging." [ref=e49] [cursor=pointer]:
+            - /url: /ui/processing
+            - strong [ref=e50]: Privacy & redaction
+            - generic [ref=e51]: Remove or replace sensitive headers, query parameters, and body fields before logging.
+          - link "Rules Override logging behavior per-request based on path, method, IP, or header matching with live match counters." [ref=e52] [cursor=pointer]:
+            - /url: /ui/configuration
+            - strong [ref=e53]: Rules
+            - generic [ref=e54]: Override logging behavior per-request based on path, method, IP, or header matching with live match counters.
+      - generic [ref=e55]:
+        - paragraph [ref=e56]: Compatibility Alias
+        - paragraph [ref=e57]: "`/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI."
+  - main [ref=e58]:
+    - generic [ref=e59]:
+      - generic [ref=e61]:
+        - generic [ref=e62]: Up 3h 3m
+        - generic [ref=e63]: Logging active
+      - generic [ref=e64]:
+        - 'link "Guide: Send to Datadog" [ref=e65] [cursor=pointer]':
+          - /url: /ui/learn#tutorial-datadog
+        - link "API reference" [ref=e66] [cursor=pointer]:
+          - /url: /ui/learn#api-getPluginDetail
+        - link "API Docs" [ref=e67] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e69]:
+      - generic [ref=e70]:
+        - generic [ref=e72]:
+          - generic [ref=e73]:
+            - heading "Outputs" [level=1] [ref=e74]
+            - paragraph [ref=e75]: Remote HTTP, OTLP, and sink-backed destinations across both logging channels.
+          - paragraph [ref=e77]: Runtime destination health comes from the live logging plugin, while draft applies still flow through the same merged config-history path used everywhere else in the operator UI.
+        - generic [ref=e78]:
+          - button "Add destination" [ref=e80] [cursor=pointer]
+          - generic [ref=e81]:
+            - link "Learn more" [ref=e82] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-destination-workflows
+            - button "Help for Destination Workflows" [ref=e84] [cursor=pointer]: i
+      - generic [ref=e85]:
+        - article [ref=e86]:
+          - generic [ref=e87]:
+            - paragraph [ref=e88]: Destinations
+            - generic [ref=e89]: "6"
+          - paragraph [ref=e90]: Live HTTP, OTLP, and sink-backed runtime rows across both channels
+        - article [ref=e91]:
+          - generic [ref=e92]:
+            - paragraph [ref=e93]: Healthy now
+            - generic [ref=e94]: "3"
+          - paragraph [ref=e95]: Destinations currently reporting healthy runtime posture
+        - article [ref=e96]:
+          - generic [ref=e97]:
+            - paragraph [ref=e98]: Needs attention
+            - generic [ref=e99]: "3"
+          - paragraph [ref=e100]: Rows currently degraded, retrying, paused, or otherwise non-healthy
+        - article [ref=e101]:
+          - generic [ref=e102]:
+            - paragraph [ref=e103]: Channels covered
+            - generic [ref=e104]: "2"
+          - paragraph [ref=e105]: Default and audit stay visible in one runtime view
+      - generic [ref=e106]:
+        - generic [ref=e107]:
+          - generic [ref=e108]:
+            - generic [ref=e109]:
+              - heading "Current destinations" [level=2] [ref=e110]
+              - paragraph [ref=e111]: The runtime table below mirrors the live destination managers exposed by the logging plugin.
+            - generic [ref=e113]:
+              - link "Learn more" [ref=e114] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-destination-workflows
+              - button "Help for Destination Workflows" [ref=e116] [cursor=pointer]: i
+          - table [ref=e119]:
+            - rowgroup [ref=e120]:
+              - row "ID Channel Kind URL / Endpoint Profile Health Queue Sent Dropped" [ref=e121]:
+                - columnheader "ID" [ref=e122]
+                - columnheader "Channel" [ref=e123]
+                - columnheader "Kind" [ref=e124]
+                - columnheader "URL / Endpoint" [ref=e125]
+                - columnheader "Profile" [ref=e126]
+                - columnheader "Health" [ref=e127]
+                - columnheader "Queue" [ref=e128]
+                - columnheader "Sent" [ref=e129]
+                - columnheader "Dropped" [ref=e130]
+            - rowgroup [ref=e131]:
+              - row "primary-http default HTTP http://127.0.0.1:18181/http generic degraded 0 / - 0 40" [ref=e132]:
+                - cell "primary-http" [ref=e133]
+                - cell "default" [ref=e134]:
+                  - generic [ref=e135]: default
+                - cell "HTTP" [ref=e136]
+                - cell "http://127.0.0.1:18181/http" [ref=e137]
+                - cell "generic" [ref=e138]
+                - cell "degraded" [ref=e139]:
+                  - generic [ref=e140]: degraded
+                - cell "0 / -" [ref=e141]
+                - cell "0" [ref=e142]
+                - cell "40" [ref=e143]
+              - row "primary-otlp default OTLP http://127.0.0.1:18181/v1/logs http/json degraded 0 / - 0 40" [ref=e144]:
+                - cell "primary-otlp" [ref=e145]
+                - cell "default" [ref=e146]:
+                  - generic [ref=e147]: default
+                - cell "OTLP" [ref=e148]
+                - cell "http://127.0.0.1:18181/v1/logs" [ref=e149]
+                - cell "http/json" [ref=e150]
+                - cell "degraded" [ref=e151]:
+                  - generic [ref=e152]: degraded
+                - cell "0 / -" [ref=e153]
+                - cell "0" [ref=e154]
+                - cell "40" [ref=e155]
+              - row "buffered-main default Sink:buffered-http http://127.0.0.1:18181/sink - degraded 0 / - 0 40" [ref=e156]:
+                - cell "buffered-main" [ref=e157]
+                - cell "default" [ref=e158]:
+                  - generic [ref=e159]: default
+                - cell "Sink:buffered-http" [ref=e160]
+                - cell "http://127.0.0.1:18181/sink" [ref=e161]
+                - cell "-" [ref=e162]
+                - cell "degraded" [ref=e163]:
+                  - generic [ref=e164]: degraded
+                - cell "0 / -" [ref=e165]
+                - cell "0" [ref=e166]
+                - cell "40" [ref=e167]
+              - row "primary-http audit HTTP http://127.0.0.1:18181/http generic healthy 0 / - 0 0" [ref=e168]:
+                - cell "primary-http" [ref=e169]
+                - cell "audit" [ref=e170]:
+                  - generic [ref=e171]: audit
+                - cell "HTTP" [ref=e172]
+                - cell "http://127.0.0.1:18181/http" [ref=e173]
+                - cell "generic" [ref=e174]
+                - cell "healthy" [ref=e175]:
+                  - generic [ref=e176]: healthy
+                - cell "0 / -" [ref=e177]
+                - cell "0" [ref=e178]
+                - cell "0" [ref=e179]
+              - row "primary-otlp audit OTLP http://127.0.0.1:18181/v1/logs http/json healthy 0 / - 0 0" [ref=e180]:
+                - cell "primary-otlp" [ref=e181]
+                - cell "audit" [ref=e182]:
+                  - generic [ref=e183]: audit
+                - cell "OTLP" [ref=e184]
+                - cell "http://127.0.0.1:18181/v1/logs" [ref=e185]
+                - cell "http/json" [ref=e186]
+                - cell "healthy" [ref=e187]:
+                  - generic [ref=e188]: healthy
+                - cell "0 / -" [ref=e189]
+                - cell "0" [ref=e190]
+                - cell "0" [ref=e191]
+              - row "buffered-main audit Sink:buffered-http http://127.0.0.1:18181/sink - healthy 0 / - 0 0" [ref=e192]:
+                - cell "buffered-main" [ref=e193]
+                - cell "audit" [ref=e194]:
+                  - generic [ref=e195]: audit
+                - cell "Sink:buffered-http" [ref=e196]
+                - cell "http://127.0.0.1:18181/sink" [ref=e197]
+                - cell "-" [ref=e198]
+                - cell "healthy" [ref=e199]:
+                  - generic [ref=e200]: healthy
+                - cell "0 / -" [ref=e201]
+                - cell "0" [ref=e202]
+                - cell "0" [ref=e203]
+        - generic [ref=e204]:
+          - generic [ref=e205]:
+            - generic [ref=e206]:
+              - heading "Add a destination" [level=2] [ref=e207]
+              - paragraph [ref=e208]: Start from the transport you need, then keep auth and routing as small as possible.
+            - generic [ref=e210]:
+              - link "Learn more" [ref=e211] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-destination-workflows
+              - button "Help for Destination Workflows" [ref=e213] [cursor=pointer]: i
+          - generic [ref=e215]:
+            - generic [ref=e216]: Opening a draft never patches the runtime directly. It previews a full merged logging config and applies through config history once you confirm it.
+            - generic [ref=e217]:
+              - button "Start HTTP draft" [ref=e218] [cursor=pointer]
+              - button "Start OTLP draft" [ref=e219] [cursor=pointer]
+              - button "Start sink draft" [ref=e220] [cursor=pointer]
+            - generic [ref=e221]:
+              - generic [ref=e222]:
+                - term [ref=e223]: Selected draft
+                - definition [ref=e224]: HTTP
+              - generic [ref=e225]:
+                - term [ref=e226]: Preview state
+                - definition [ref=e227]: merged config ready to review
+              - generic [ref=e228]:
+                - term [ref=e229]: Change record
+                - definition [ref=e230]: Uses default apply summary
+            - paragraph [ref=e231]: Keep the table for live truth and this panel for authoring. That split makes sparse setups feel intentional instead of empty, and busy setups easier to scan.
