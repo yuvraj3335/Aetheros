@@ -27,7 +27,7 @@ describe('React operator UI shell', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Recipes' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Learn' })).toBeInTheDocument();
-    expect(screen.getByText(/\/ui-legacy/i).closest('.sidebar-panel')).not.toBeNull();
+    expect(screen.getByText(/\/ui-legacy/i).closest('.sidebar-note')).not.toBeNull();
     expect(screen.getByText('Setup Progress').closest('.sidebar-panel')).not.toBeNull();
 
     await screen.findByRole('heading', { name: 'Dashboard' });
@@ -35,6 +35,7 @@ describe('React operator UI shell', () => {
     await waitFor(() => {
       expect(screen.getByRole('progressbar', { name: /Setup progress 100% complete/i })).toBeInTheDocument();
       expect(screen.getByText('Logging active')).toHaveClass('topbar-chip');
+      expect(screen.getByText('100%')).toHaveClass('sidebar-progress-percent');
     });
   });
 

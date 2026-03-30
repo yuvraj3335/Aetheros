@@ -91,17 +91,23 @@ export function PageHeader({
   helpId?: string;
 }): JSX.Element {
   return (
-    <div className="page-header">
-      <div className="page-header-copy">
-        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-        <div className="page-header-heading">
-          <h1>{title}</h1>
-          {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
+    <header className="page-header">
+      <div className="page-header-main">
+        {eyebrow ? (
+          <div className="page-header-meta">
+            <p className="eyebrow">{eyebrow}</p>
+          </div>
+        ) : null}
+        <div className="page-header-copy">
+          <div className="page-header-heading">
+            <h1>{title}</h1>
+            {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
+          </div>
+          {description ? <div className="page-description">{description}</div> : null}
         </div>
-        {description ? <div className="page-description">{description}</div> : null}
       </div>
-      <SectionSupport helpId={helpId} actions={actions} />
-    </div>
+      <SectionSupport variant="page-header" helpId={helpId} actions={actions} />
+    </header>
   );
 }
 
@@ -383,16 +389,24 @@ export function KeyValueList({
 function SectionSupport({
   helpId,
   actions,
+  variant = 'default',
 }: {
   helpId?: string;
   actions?: ReactNode;
+  variant?: 'default' | 'page-header';
 }): JSX.Element | null {
   if (!helpId && !actions) {
     return null;
   }
 
   return (
-    <div className={cn('section-support', actions && 'section-support-with-actions', helpId && 'section-support-with-links')}>
+    <div className={cn(
+      'section-support',
+      variant === 'page-header' && 'section-support-page-header',
+      actions && 'section-support-with-actions',
+      helpId && 'section-support-with-links',
+    )}
+    >
       {actions ? <div className="section-support-actions">{actions}</div> : null}
       {helpId ? (
         <div className="section-support-links">

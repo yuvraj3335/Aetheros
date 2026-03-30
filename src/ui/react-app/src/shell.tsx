@@ -32,6 +32,12 @@ const NAV_ITEMS = [
   { to: '/configuration', label: 'Configuration', group: 'configure' },
 ] as const;
 
+const NAV_GROUPS = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'runtime', label: 'Runtime' },
+  { key: 'configure', label: 'Configure' },
+] as const;
+
 function linkClass({ isActive }: { isActive: boolean }): string {
   return isActive ? 'nav-link nav-link-active' : 'nav-link';
 }
@@ -107,46 +113,50 @@ export function AppShell(): JSX.Element {
         aria-label="Primary"
       >
         <div className="sidebar-brand">
-          <div className="sidebar-brand-copy">
+          <div className="sidebar-brand-row">
             <p className="eyebrow">PlugCore</p>
-            <div className="sidebar-brand-heading">
-              <h1>Operator UI</h1>
-            </div>
+            <span className="sidebar-brand-badge">/ui</span>
+          </div>
+          <div className="sidebar-brand-copy">
+            <h1>Operator UI</h1>
           </div>
           <p className="sidebar-tagline">
-            Drop-in observability sidecar with live delivery, privacy, and event visibility.
+            Live delivery, privacy, and event visibility for the sidecar you are operating right now.
           </p>
         </div>
 
         <nav className="sidebar-nav">
-          <p className="sidebar-group-label">Overview</p>
-          {NAV_ITEMS.filter((item) => item.group === 'overview').map((item) => (
-            <NavLink key={item.to} end={item.end} to={item.to} className={linkClass} onClick={() => setSidebarOpen(false)}>
-              {item.label}
-            </NavLink>
-          ))}
-
-          <p className="sidebar-group-label">Runtime</p>
-          {NAV_ITEMS.filter((item) => item.group === 'runtime').map((item) => (
-            <NavLink key={item.to} to={item.to} className={linkClass} onClick={() => setSidebarOpen(false)}>
-              {item.label}
-            </NavLink>
-          ))}
-
-          <p className="sidebar-group-label">Configure</p>
-          {NAV_ITEMS.filter((item) => item.group === 'configure').map((item) => (
-            <NavLink key={item.to} to={item.to} className={linkClass} onClick={() => setSidebarOpen(false)}>
-              {item.label}
-            </NavLink>
+          {NAV_GROUPS.map((group) => (
+            <div key={group.key} className="sidebar-nav-section">
+              <p className="sidebar-group-label">{group.label}</p>
+              <div className="sidebar-nav-links">
+                {NAV_ITEMS.filter((item) => item.group === group.key).map((item) => (
+                  <NavLink
+                    key={item.to}
+                    end={item.end}
+                    to={item.to}
+                    className={linkClass}
+                    onClick={() => setSidebarOpen(false)}
+                  >
+                    {item.label}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
 
         <div className="sidebar-foot">
           <div className="sidebar-progress sidebar-panel">
             <div className="sidebar-progress-header">
-              <div>
-                <p className="sidebar-status-label">Setup Progress</p>
-                <strong>Your setup is {setupProgress.percentComplete}% complete</strong>
+              <div className="sidebar-progress-summary">
+                <div className="sidebar-progress-label-row">
+                  <p className="sidebar-status-label">Setup Progress</p>
+                  <span className="sidebar-progress-percent">{setupProgress.percentComplete}%</span>
+                </div>
+                <p className="sidebar-progress-copy">
+                  {setupProgress.completedCount} of {setupProgress.totalCount} onboarding milestones are configured.
+                </p>
               </div>
               <Badge tone={setupProgress.percentComplete === 100 ? 'success' : 'info'}>
                 {setupProgress.completedCount}/{setupProgress.totalCount}
@@ -178,15 +188,15 @@ export function AppShell(): JSX.Element {
               </div>
             ) : (
               <p className="sidebar-progress-copy">
-                Core onboarding steps are complete. Use the dashboard and capabilities catalog to keep refining delivery and visibility.
+                Core onboarding is in place. Use the dashboard and capabilities catalog to keep refining delivery and visibility.
               </p>
             )}
           </div>
 
-          <div className="sidebar-callout sidebar-panel">
+          <div className="sidebar-note">
             <p className="sidebar-callout-title">Compatibility Alias</p>
             <p>
-              `/ui-legacy` now points to the React app too, so older links still land on the migrated interface.
+              `/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI.
             </p>
           </div>
         </div>
@@ -194,21 +204,23 @@ export function AppShell(): JSX.Element {
 
       <main className="main-shell">
         <header className="topbar">
-          <button
-            className="menu-button"
-            type="button"
-            aria-controls={sidebarId}
-            aria-expanded={sidebarOpen}
-            aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-          >
-            ☰
-          </button>
+          <div className="topbar-leading">
+            <button
+              className="menu-button"
+              type="button"
+              aria-controls={sidebarId}
+              aria-expanded={sidebarOpen}
+              aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+            >
+              ☰
+            </button>
 
-          <div aria-live="polite" className="topbar-status">
-            <span className="topbar-chip">{healthStatus}</span>
-            <span className="topbar-chip">{loggingStatus}</span>
-            {liveUpdatesStatus ? <span className="topbar-chip">{liveUpdatesStatus}</span> : null}
+            <div aria-live="polite" className="topbar-status">
+              <span className="topbar-chip">{healthStatus}</span>
+              <span className="topbar-chip">{loggingStatus}</span>
+              {liveUpdatesStatus ? <span className="topbar-chip">{liveUpdatesStatus}</span> : null}
+            </div>
           </div>
 
           <div className="topbar-actions">

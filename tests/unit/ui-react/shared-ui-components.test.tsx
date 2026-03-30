@@ -97,7 +97,8 @@ describe('shared UI components', () => {
     const emptyState = screen.getByRole('heading', { name: 'No spillover backlog' }).closest('.empty-state');
 
     expect(pageHeader?.querySelector('.page-header-heading')).not.toBeNull();
-    expect(pageHeader?.querySelector('.section-support')).not.toBeNull();
+    expect(pageHeader?.querySelector('.page-header-main')).not.toBeNull();
+    expect(pageHeader?.querySelector('.section-support-page-header')).not.toBeNull();
     expect(card?.querySelector('.card-header-copy')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Review changes' })).toHaveClass('button-primary');
     expect(fieldControl?.querySelector('.text-input')).not.toBeNull();
