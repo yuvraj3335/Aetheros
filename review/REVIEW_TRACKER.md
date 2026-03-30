@@ -3,16 +3,16 @@
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R42 (Dark Redesign Part 1: Global Tokens, Sidebar, Navigation, Layout Shell)
+> **Next recommended slice:** R43 (Dark Redesign Part 2: Components, Typography, Density)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 43 |
-| Done | 31 |
+| Done | 32 |
 | In progress | 0 |
-| Pending | 12 |
+| Pending | 11 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -61,7 +61,7 @@
 | R39 | ui/a11y-resilience | P8 | pending | - | - | - | - | - |
 | R40 | ops/dockerfile-k8s | P8 | pending | - | - | - | - | - |
 | R41 | docs/product-truth | P8 | pending | - | - | - | - | - |
-| R42 | ui-dark-redesign/tokens+shell | P9 | pending | - | - | - | - | - |
+| R42 | ui-dark-redesign/tokens+shell | P9 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
 | R43 | ui-dark-redesign/components+density | P9 | pending | - | - | - | - | - |
 
 ---
@@ -2783,21 +2783,36 @@ _Pending_
 
 ### R42 — Dark Redesign Part 1: Global Tokens, Sidebar, Navigation, Layout Shell
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Design Problems Addressed
-_None yet_
+- Replaced the warm beige/orange shell palette with a near-black, cyan-led token system and enabled `color-scheme: dark` so the app reads as a native dark workspace.
+- Removed the sidebar radial glow and converted sidebar panels to flat dark surfaces with subtle borders, tighter spacing, and sharper radii.
+- Removed the playful nav `translateX` motion and split hover vs active states into distinct treatments: neutral hover, accent-backed active state with a persistent left-edge indicator.
+- Anchored the topbar with explicit background and bottom border separation, plus status pills that visually group runtime state instead of leaving the header floating.
+- Routed shell colors through CSS variables so the `:root`, sidebar, nav, topbar, progress, and shell layout sections no longer rely on raw hex or `rgba(...)` literals.
+- Removed `backdrop-filter` and reduced elevation weight by collapsing the global shell/card shadow token to `none`.
+- Tightened shell density by reducing padding, trimming radii, and normalizing sidebar/progress alignment.
+- Darkened the shared primitives rendered on the required verification routes so forms, notices, badges, wizard steps, and toasts no longer clash with the redesigned shell.
 
 #### CSS Variables Added/Changed
-_None yet_
+- Canvas and shell surfaces: `--bg`, `--bg-panel`, `--bg-panel-strong`, `--bg-panel-accent`, `--bg-sidebar`, `--bg-sidebar-elevated`, `--bg-topbar`, `--bg-overlay`
+- Interaction surfaces: `--surface-field`, `--surface-hover`, `--surface-active`, `--surface-accent`, `--surface-accent-hover`, `--surface-accent-soft`, `--surface-code`
+- Text and border tokens: `--text`, `--text-muted`, `--text-placeholder`, `--text-soft`, `--text-sidebar`, `--text-sidebar-muted`, `--text-on-accent`, `--border`, `--border-strong`, `--border-subtle`, `--border-inverse`
+- Accent and semantic tokens: `--accent`, `--accent-deep`, `--accent-border`, `--accent-ring`, `--success`, `--success-soft`, `--success-border`, `--warning`, `--warning-soft`, `--warning-border`, `--error`, `--error-soft`, `--error-border`
+- Elevation token: `--shadow` changed from a large warm drop shadow to `none`
 
 #### Components Restyled
-_None yet_
+- Shell and navigation: `:root`, `.app-shell`, `.main-shell`, `.sidebar`, `.sidebar-brand`, `.sidebar-nav`, `.sidebar-group-label`, `.nav-link`, `.nav-link-active`, `.sidebar-foot`, `.sidebar-status`, `.sidebar-callout`, `.sidebar-progress`, `.progress-bar`, `.progress-fill`, `.progress-link`, `.content`, `.page-shell`, `.topbar`, `.topbar-status`, `.topbar-link`, `.menu-button`, responsive shell media rules
+- Shared primitives touched to keep required routes visually coherent: `.button*`, `.card*`, `.panel*`, `.welcome-*`, `.panel-link`, `.nested-card`, `.help-button`, `.help-popover`, `.import-dropzone`, `.text-input`, `.select-input`, `.text-area`, `.notice*`, `.data-table`, `.code-block`, `.wizard-step*`, `.capability-focus`, `.badge*`, `.inline-code`, `.toast*`
 
 #### Validation
-_Pending_
+- build: PASS (`npm run build`)
+- lint: PASS (`npm run lint`)
+- browser: PASS (`npm run ui:dev -- --host 127.0.0.1 --port 4173` then visual verification of `/ui`, `/ui/setup`, `/ui/events`, `/ui/configuration`, `/ui/channels`)
+- note: admin-backed pages were verified in their unavailable/error states because the local admin API was not running; repeated `502` export toasts on `/ui/configuration` remained readable in the dark theme
 
 ---
 
