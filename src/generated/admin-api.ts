@@ -1552,6 +1552,15 @@ export interface operations {
                     "application/json": components["schemas"]["ConfigGetResponse"];
                 };
             };
+            /** @description Config lookup failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
         };
     };
     updateConfig: {

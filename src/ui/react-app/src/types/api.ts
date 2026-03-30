@@ -1,7 +1,13 @@
-import type { operations } from '../../../../generated/admin-api.js';
+import type { components, operations } from '../../../../generated/admin-api.js';
 
 export type ApiErrorResponse =
   operations['getHealth']['responses']['default']['content']['application/json'];
+
+type RequestJsonBody<TOperation extends keyof operations> =
+  NonNullable<operations[TOperation]['requestBody']>['content']['application/json'];
+
+type OptionalRequestJsonBody<TOperation extends keyof operations> =
+  RequestJsonBody<TOperation> | undefined;
 
 export type HealthResponse =
   operations['getHealth']['responses']['200']['content']['application/json'];
@@ -28,7 +34,7 @@ export type RecipesResponse =
   operations['listRecipes']['responses']['200']['content']['application/json'];
 
 export type LoggingPluginDetail =
-  operations['getPluginDetail']['responses']['200']['content']['application/json'];
+  components['schemas']['LoggingPluginDetailResponse'];
 
 export type RulesResponse =
   operations['listRules']['responses']['200']['content']['application/json'];
@@ -129,6 +135,9 @@ export type MetricsAlertsResponse =
 export type MetricsTransitionsResponse =
   operations['getMetricTransitions']['responses']['200']['content']['application/json'];
 
+export type MetricsTransitionsQuery =
+  NonNullable<operations['getMetricTransitions']['parameters']['query']>;
+
 export type ConfigHistoryListResponse =
   operations['listPluginConfigHistory']['responses']['200']['content']['application/json'];
 
@@ -139,49 +148,49 @@ export type ConfigHistoryRevisionResponse =
   operations['getPluginConfigHistoryRevision']['responses']['200']['content']['application/json'];
 
 export type RuntimeActionRequest =
-  operations['runPluginRuntimeAction']['requestBody']['content']['application/json'];
+  OptionalRequestJsonBody<'runPluginRuntimeAction'>;
 
 export type RuntimeActionResponse =
   operations['runPluginRuntimeAction']['responses']['200']['content']['application/json'];
 
 export type PreflightRequest =
-  operations['runPluginPreflight']['requestBody']['content']['application/json'];
+  OptionalRequestJsonBody<'runPluginPreflight'>;
 
 export type PreflightResponse =
   operations['runPluginPreflight']['responses']['200']['content']['application/json'];
 
 export type ApplyConfigRequest =
-  operations['applyPluginConfigHistory']['requestBody']['content']['application/json'];
+  RequestJsonBody<'applyPluginConfigHistory'>;
 
 export type ApplyConfigResponse =
   operations['applyPluginConfigHistory']['responses']['200']['content']['application/json'];
 
 export type RecipeApplyRequest =
-  operations['applyRecipe']['requestBody']['content']['application/json'];
+  RequestJsonBody<'applyRecipe'>;
 
 export type RecipeApplyResponse =
   operations['applyRecipe']['responses']['200']['content']['application/json'];
 
 export type RollbackConfigRequest =
-  operations['rollbackPluginConfigHistory']['requestBody']['content']['application/json'];
+  OptionalRequestJsonBody<'rollbackPluginConfigHistory'>;
 
 export type RollbackConfigResponse =
   operations['rollbackPluginConfigHistory']['responses']['200']['content']['application/json'];
 
 export type UpdatePluginConfigRequest =
-  operations['updatePluginConfig']['requestBody']['content']['application/json'];
+  RequestJsonBody<'updatePluginConfig'>;
 
 export type UpdatePluginConfigResponse =
   operations['updatePluginConfig']['responses']['200']['content']['application/json'];
 
 export type RuleCreateRequest =
-  operations['createRule']['requestBody']['content']['application/json'];
+  RequestJsonBody<'createRule'>;
 
 export type RuleCreateResponse =
   operations['createRule']['responses']['201']['content']['application/json'];
 
 export type RuleUpdateRequest =
-  operations['updateRule']['requestBody']['content']['application/json'];
+  RequestJsonBody<'updateRule'>;
 
 export type RuleUpdateResponse =
   operations['updateRule']['responses']['200']['content']['application/json'];
@@ -190,7 +199,7 @@ export type RuleDeleteResponse =
   operations['deleteRule']['responses']['200']['content']['application/json'];
 
 export type RuleTestRequest =
-  operations['testRule']['requestBody']['content']['application/json'];
+  RequestJsonBody<'testRule'>;
 
 export type RuleTestResponse =
   operations['testRule']['responses']['200']['content']['application/json'];
@@ -211,13 +220,13 @@ export type ClearEventsResponse =
   operations['clearRecentEvents']['responses']['200']['content']['application/json'];
 
 export type SimulateRequest =
-  operations['simulateEvent']['requestBody']['content']['application/json'];
+  RequestJsonBody<'simulateEvent'>;
 
 export type SimulateResponse =
   operations['simulateEvent']['responses']['200']['content']['application/json'];
 
 export type PrivacyPreviewRequest =
-  operations['previewPrivacy']['requestBody']['content']['application/json'];
+  RequestJsonBody<'previewPrivacy'>;
 
 export type PrivacyPreviewResponse =
   operations['previewPrivacy']['responses']['200']['content']['application/json'];

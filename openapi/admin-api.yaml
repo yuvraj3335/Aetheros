@@ -45,6 +45,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConfigGetResponse'
+        default:
+          description: Config lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
     put:
       operationId: updateConfig
       tags: [Config]

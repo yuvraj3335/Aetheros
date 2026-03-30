@@ -22,6 +22,7 @@ import type {
   LoggingPluginDetail,
   MetricsAlertsResponse,
   MetricsJsonResponse,
+  MetricsTransitionsQuery,
   MetricsTransitionsResponse,
   OpenApiDocument,
   PreflightRequest,
@@ -215,8 +216,8 @@ export const api = {
     return requestJson<MetricsAlertsResponse>('/metrics/alerts');
   },
 
-  getMetricsTransitions(): Promise<MetricsTransitionsResponse> {
-    return requestJson<MetricsTransitionsResponse>('/metrics/transitions');
+  getMetricsTransitions(params: MetricsTransitionsQuery = {}): Promise<MetricsTransitionsResponse> {
+    return requestJson<MetricsTransitionsResponse>(`/metrics/transitions${buildQueryString(params)}`);
   },
 
   getConfigHistory(): Promise<ConfigHistoryListResponse> {
@@ -249,7 +250,7 @@ export const api = {
     });
   },
 
-  rollbackConfig(revisionId: string, payload: RollbackConfigRequest): Promise<RollbackConfigResponse> {
+  rollbackConfig(revisionId: string, payload?: RollbackConfigRequest): Promise<RollbackConfigResponse> {
     return requestJson<RollbackConfigResponse>(
       `/plugins/logging/config/history/${encodeURIComponent(revisionId)}/rollback`,
       {
@@ -269,7 +270,7 @@ export const api = {
     );
   },
 
-  runPreflight(payload: PreflightRequest): Promise<PreflightResponse> {
+  runPreflight(payload?: PreflightRequest): Promise<PreflightResponse> {
     return requestJson<PreflightResponse>('/plugins/logging/preflight', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -483,12 +484,12 @@ export async function applyRecipeSafe(
 
 export async function rollbackLoggingConfig(
   revisionId: string,
-  payload: RollbackConfigRequest,
+  payload?: RollbackConfigRequest,
 ): Promise<RollbackConfigResponse> {
   return api.rollbackConfig(revisionId, payload);
 }
 
-export async function runPreflight(payload: PreflightRequest): Promise<PreflightResponse> {
+export async function runPreflight(payload?: PreflightRequest): Promise<PreflightResponse> {
   return api.runPreflight(payload);
 }
 

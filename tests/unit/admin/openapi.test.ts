@@ -244,6 +244,13 @@ describe('admin OpenAPI integration', () => {
             }),
           },
         },
+        '/config': {
+          get: {
+            responses: expect.objectContaining({
+              default: expect.any(Object),
+            }),
+          },
+        },
         '/recipes': {
           get: {
             responses: expect.objectContaining({

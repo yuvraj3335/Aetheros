@@ -3,15 +3,15 @@
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R36 (OpenAPI / Implementation / UI Drift)
+> **Next recommended slice:** R37 (Second Wave Modularization: Delivery Files)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 43 |
-| Done | 37 |
-| In progress | 1 |
+| Done | 38 |
+| In progress | 0 |
 | Pending | 5 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
@@ -55,7 +55,7 @@
 | R33 | core/proxy-ssrf | P8 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R34 | config/path-disk-smuggling | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R35 | perf/capacity-backpressure | P8 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R36 | openapi/impl-ui-drift | P8 | in_progress | 2026-03-30 | - | 4 | 4 | pass |
+| R36 | openapi/impl-ui-drift | P8 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
 | R37 | modularize/delivery-files | P8 | pending | - | - | - | - | - |
 | R38 | modularize/diagnostics-learn | P8 | pending | - | - | - | - | - |
 | R39 | ui/a11y-resilience | P8 | pending | - | - | - | - | - |
@@ -2775,13 +2775,13 @@ _None_
 
 ### R36 — OpenAPI / Implementation / UI Drift
 
-**Status:** in_progress
+**Status:** done
 **Started:** 2026-03-30
-**Completed:** -
+**Completed:** 2026-03-30
 
 #### Findings
 - **File:** `src/ui/react-app/src/types/api.ts`
-- **Function:** `MetricsAlertsResponse` type alias (line 126)
+- **Function:** `MetricsAlertsResponse` type alias (line 132)
 - **Category:** bug
 - **Confidence:** confirmed
 - **Description:** The React API type layer referenced `operations['getMetricsAlerts']`, but the canonical OpenAPI operation ID is `getMetricAlerts`.
@@ -2789,7 +2789,7 @@ _None_
 - **Recommended fix:** Point the alias at `operations['getMetricAlerts']` so the UI type layer follows the generated operation ID exactly.
 
 - **File:** `src/ui/react-app/src/types/api.ts`
-- **Function:** `RuleCreateResponse` type alias (line 180)
+- **Function:** `RuleCreateResponse` type alias (line 189)
 - **Category:** bug
 - **Confidence:** confirmed
 - **Description:** The React API type layer modeled `createRule` as a `200` response even though the route implementation and OpenAPI contract return `201 Created`.
@@ -2812,15 +2812,47 @@ _None_
 - **Failure scenario:** Operators and generated consumers were told the HTML entrypoints always succeed even though the runtime intentionally serves an unavailable page when assets are missing.
 - **Recommended fix:** Add explicit `503` HTML responses for both entrypoints and regenerate the OpenAPI-derived types.
 
-#### Fixes Applied
-- **Location:** `src/ui/react-app/src/types/api.ts:126`, `MetricsAlertsResponse`
+- **File:** `openapi/admin-api.yaml`
+- **Function:** `GET /config` response contract (line 37)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The config read route can fall back to `sendServiceError`, but the spec only documented the `200` success response.
+- **Failure scenario:** Consumers generated from the canonical admin contract could not see the real `{ error: string }` response path for `/config`, even though the implementation already returns it when config lookup fails.
+- **Recommended fix:** Add a `default` `ApiErrorResponse` to `GET /config` and regenerate `src/generated/admin-api.ts`.
+
+- **File:** `src/ui/react-app/src/types/api.ts`
+- **Function:** `LoggingPluginDetail` type alias (line 36)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The React client hardcodes `GET /plugins/logging`, but its alias still used the generic `getPluginDetail` response shape instead of the concrete logging-plugin schema published in the generated components.
+- **Failure scenario:** UI code that depends on logging runtime fields lost precise compile-time coverage and could drift behind broad `FreeformObject` shapes without a red type test.
+- **Recommended fix:** Point `LoggingPluginDetail` at `components['schemas']['LoggingPluginDetailResponse']` to match the concrete `/plugins/logging` payload the client actually requests.
+
+- **File:** `src/ui/react-app/src/types/api.ts`
+- **Function:** optional request-body aliases (`RuntimeActionRequest`, `PreflightRequest`, `RollbackConfigRequest`) (lines 150-176)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** React type aliases flattened optional OpenAPI request bodies into required JSON object shapes.
+- **Failure scenario:** The UI/client layer no longer modeled the documented ability to omit those request bodies, so callers were forced to fabricate payload objects for endpoints that the server and spec both allow to be body-less.
+- **Recommended fix:** Represent those aliases as `requestBody | undefined` while leaving required-body operations bound to the concrete JSON schema.
+
+- **File:** `src/ui/react-app/src/lib/api.ts`
+- **Function:** `getMetricsTransitions`, `rollbackConfig`, `runPreflight` (lines 219-276, 485-493)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The React API client dropped documented optional inputs: `/metrics/transitions` exposed no `since` query, and the rollback/preflight helpers required payload arguments even though their OpenAPI request bodies are optional.
+- **Failure scenario:** UI code could not request incremental transition snapshots through the shared client and could not call those optional-body endpoints without passing dummy payload objects, despite both being supported server-side.
+- **Recommended fix:** Add `MetricsTransitionsQuery` to the type layer, thread it into `getMetricsTransitions()`, and make the rollback/preflight client helpers accept `undefined`.
+
+#### Confirmed Bugs Fixed
+- **Location:** `src/ui/react-app/src/types/api.ts:132`, `MetricsAlertsResponse`
 - **Failure scenario:** The React type layer referenced a non-canonical operation ID and could drift from the generated admin contract.
 - **Root cause:** Manual alias wiring used `getMetricsAlerts` instead of the actual OpenAPI `operationId`, `getMetricAlerts`.
 - **Code change:** Repointed `MetricsAlertsResponse` to `operations['getMetricAlerts']['responses']['200']['content']['application/json']`.
 - **Why correct:** The alias now resolves to the exact generated operation used by `/metrics/alerts`, restoring compile-time parity between the React client and the spec.
 - **Compatibility:** No runtime behavior change; this is a type-contract correction only.
 
-- **Location:** `src/ui/react-app/src/types/api.ts:180`, `RuleCreateResponse`
+- **Location:** `src/ui/react-app/src/types/api.ts:189`, `RuleCreateResponse`
 - **Failure scenario:** The UI modeled rule creation as a `200` response even though the admin route sends `201`.
 - **Root cause:** The alias was wired to the wrong response status in the generated operation map.
 - **Code change:** Updated the alias to `operations['createRule']['responses']['201']['content']['application/json']`.
@@ -2841,11 +2873,47 @@ _None_
 - **Why correct:** The contract now matches the real routing behavior when UI assets are absent.
 - **Compatibility:** Backward compatible; it documents an already-shipped response path.
 
+- **Location:** `openapi/admin-api.yaml:37`, `src/generated/admin-api.ts:1555`, `tests/unit/admin/openapi.test.ts:247`
+- **Failure scenario:** `/config` could emit the standard JSON error envelope at runtime while the published contract described success-only behavior.
+- **Root cause:** The spec modeled the happy path for `GET /config` but missed the shared `sendServiceError()` fallback already used by `registerConfigRoutes`.
+- **Code change:** Added a `default` `ApiErrorResponse` to `GET /config`, regenerated the generated OpenAPI types, and expanded the OpenAPI regression test to pin the contract.
+- **Why correct:** The documented schema now matches the route handler’s real exception path without changing runtime behavior.
+- **Compatibility:** Backward compatible; it only broadens the published contract for an existing response path.
+
+- **Location:** `src/ui/react-app/src/types/api.ts:36`, `LoggingPluginDetail`
+- **Failure scenario:** `api.getLoggingPlugin()` hardcoded `/plugins/logging`, but the alias only promised the generic plugin-detail shape, which weakened compile-time checks around logging runtime fields.
+- **Root cause:** The client reused the generic operation response type even though the call site is permanently specialized to the logging plugin.
+- **Code change:** Switched `LoggingPluginDetail` to the generated `components['schemas']['LoggingPluginDetailResponse']` schema and added a type regression test to pin that specialization.
+- **Why correct:** The alias now matches the concrete runtime payload the UI requests, so editor/type checks cover the logging plugin’s documented runtime fields again.
+- **Compatibility:** No runtime behavior change; this is a stricter and more accurate client-side contract.
+
+- **Location:** `src/ui/react-app/src/types/api.ts:6-10,150-176`, optional request-body aliases
+- **Failure scenario:** Optional-body admin endpoints were typed as if they always required JSON objects, so UI/client callers lost the ability to represent omission even though the server supports it.
+- **Root cause:** The alias layer indexed directly into `requestBody.content` and erased the optionality encoded by the generated operation type.
+- **Code change:** Added `RequestJsonBody` / `OptionalRequestJsonBody` helpers, converted runtime-action/preflight/rollback to `... | undefined`, and kept required-body aliases bound to the concrete JSON schema.
+- **Why correct:** The alias layer now preserves the OpenAPI contract’s optional-vs-required distinction instead of flattening everything to required payloads.
+- **Compatibility:** Backward compatible; existing object payload callers still type-check, and omission is newly modeled correctly.
+
+- **Location:** `src/ui/react-app/src/types/api.ts:138`, `src/ui/react-app/src/lib/api.ts:219-276`, `src/ui/react-app/src/lib/api.ts:485-493`
+- **Failure scenario:** The shared React client could not pass the documented `since` filter to `/metrics/transitions`, and rollback/preflight helpers forced payload arguments even though those request bodies are optional.
+- **Root cause:** The client surface hardcoded zero-argument metrics transitions and non-optional rollback/preflight function signatures.
+- **Code change:** Added `MetricsTransitionsQuery`, threaded it into `api.getMetricsTransitions(params = {})`, and updated rollback/preflight helpers to accept `undefined` payloads end to end.
+- **Why correct:** The client surface now exposes the same optional inputs that the spec and route handlers already support, restoring parity between UI helper signatures and the admin contract.
+- **Compatibility:** Backward compatible; existing zero-argument metrics calls and object payload calls still work, while the omitted-input cases are now supported cleanly.
+
 #### Safe Cleanup Applied
-- Added focused regressions in `tests/unit/admin/openapi.test.ts` covering default JSON error responses for read routes and `503` HTML responses for `/ui` and `/ui-legacy`.
-- Added `tests/unit/ui-react/api-types.test.ts` to pin the React alias layer to the generated OpenAPI operation ID for metrics alerts and the `201` response code for rule creation.
+- Expanded `tests/unit/admin/openapi.test.ts` to cover the newly documented default JSON error response on `GET /config` in addition to the earlier read-route and HTML-entrypoint drift cases.
+- Expanded `tests/unit/ui-react/api-types.test.ts` to pin the logging-plugin specialization, optional request-body aliases, optional metrics-transitions query typing, and the earlier metrics-alerts/rule-create regressions against generated OpenAPI types.
 
 #### Likely Issues Deferred
+- **File:** `src/admin/openapi.ts`
+- **Function:** `getAdminRouteSchema` (line 263)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** Fastify still needs the optional-body schema widening to `null` in order to accept omitted JSON request bodies for runtime action, preflight, and rollback, so the route schema remains slightly broader than the canonical OpenAPI document.
+- **Failure scenario:** Explicit `null` can reach the handler-level body guards even though the published contract only describes omission, not nullable payloads.
+- **Recommended fix:** Rework the Fastify body-schema strategy for optional JSON bodies so omitted payloads stay allowed without admitting explicit `null`.
+
 - **File:** `src/admin/routes/ui.ts`
 - **Function:** catch-all SPA handlers for `/ui/*` and `/ui-legacy/*`
 - **Category:** likely
@@ -2858,11 +2926,11 @@ _None_
 - lint: PASS (`npm run lint`)
 - build: PASS (`npm run build`)
 - focused regression tests: PASS (`npx vitest run tests/unit/admin/openapi.test.ts tests/unit/ui-react/api-types.test.ts`)
-- full test suite: NOT CLEAN (`npm test`)
-- full-suite failure analysis: unrelated flaky baseline tests outside this slice failed during repeated full runs, while each passed immediately in isolation:
-  - `tests/integration/proxy.test.ts -t "should stream upstream response chunks when only logging response hooks are active"`: PASS in isolation
-  - `tests/unit/ui-react/operator-ui-pages.test.tsx -t "shows operator-friendly dashboard fallback states when logging runtime requests fail"`: PASS in isolation
-- slice status remains `in_progress` because the repository-wide `npm test` gate did not complete cleanly enough to close the slice formally.
+- full test suite: PASS (`npm test`) -- 66 files, 817 tests
+
+#### Follow-up Items
+- Decide whether `/api-docs/json` should remain an intentionally auxiliary UI endpoint or be pulled into the published admin contract so the React OpenAPI explorer no longer depends on an undocumented route.
+- If stricter omittable-not-nullable semantics are required for optional JSON request bodies, introduce a Fastify validation approach that preserves omitted bodies without widening the route schema to admit explicit `null`.
 
 ---
 
