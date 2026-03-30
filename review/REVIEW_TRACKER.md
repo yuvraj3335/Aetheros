@@ -3,16 +3,16 @@
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R43 (Dark Redesign Part 2: Components, Typography, Density)
+> **Next recommended slice:** R32 (Admin Security Authz)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 43 |
-| Done | 32 |
+| Done | 33 |
 | In progress | 0 |
-| Pending | 11 |
+| Pending | 10 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -62,7 +62,7 @@
 | R40 | ops/dockerfile-k8s | P8 | pending | - | - | - | - | - |
 | R41 | docs/product-truth | P8 | pending | - | - | - | - | - |
 | R42 | ui-dark-redesign/tokens+shell | P9 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
-| R43 | ui-dark-redesign/components+density | P9 | pending | - | - | - | - | - |
+| R43 | ui-dark-redesign/components+density | P9 | done | 2026-03-30 | 2026-03-30 | 14 | 14 | pass |
 
 ---
 
@@ -2818,18 +2818,33 @@ _Pending_
 
 ### R43 — Dark Redesign Part 2: Components, Typography, Density
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Design Problems Addressed
-_None yet_
+- Tightened the shared geometry by introducing reusable radius tokens and applying them across cards, panels, nested surfaces, inputs, notices, code blocks, toasts, and action controls so the UI reads as deliberate instead of bubbly.
+- Removed the remaining hardcoded white/frosted docs API treatment and pushed the final raw hex/`rgba(...)` usages back through the dark token system, leaving the CSS file fully variable-driven for color usage.
+- Rebuilt button styling around a crisp dark neutral base plus a single cyan accent for primary/active states, with semantic variants using bordered dark surfaces instead of pastel fills.
+- Shifted passive UI text away from cyan overuse by moving metric labels, table headers, and help metadata to muted typography, keeping the accent focused on interactive or selected states.
+- Tightened component density by trimming internal padding and grid gaps on cards, metric tiles, welcome panels, nested cards, panel links, dropzones, tables, form controls, and toasts.
+- Added the sharper typography treatment requested for the redesign by applying negative letter-spacing and stronger weight hierarchy to page headings, card/panel headings, empty states, feature cards, and metric values.
+- Unified component interaction states so docs API items, help buttons, wizard steps, dropzones, inputs, buttons, and toasts all rely on the same dark hover surfaces, accent borders, and no-shadow presentation.
+- Restyled remaining warm/high-contrast remnants including wizard active states, capability focus callouts, inline code, notices, badges, and code blocks so every shared component now sits inside the same cool near-black system.
 
 #### CSS Variables Added/Changed
-_None yet_
+- Added interaction and geometry tokens: `--surface-field-hover`, `--radius-xs`, `--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-pill`
+- Reused the existing shell tokens (`--bg-panel*`, `--surface-*`, `--accent*`, `--success*`, `--warning*`, `--error*`, `--border*`, `--text*`) to replace the last hardcoded component colors, including the docs API list and semantic surfaces
 
 #### Components Restyled
-_None yet_
+- Shared layout/typography support: `.page-stack`, `.page-layout`, `.page-header-copy`, `.page-description`, `.page-subtitle`, `.field`, `.field-label`
+- Buttons and links: `.docs-link`, `.button`, `.button-*`, `.button-link`, `.menu-button`, `.panel-link`, `.welcome-inline-link`
+- Cards and dense surfaces: `.card`, `.card-*`, `.card-header`, `.card-body`, `.panel`, `.panel-header`, `.panel-body`, `.metric-card`, `.metric-label`, `.metric-value`, `.feature-card`, `.empty-state`, `.nested-card`, `.welcome-step-card`, `.welcome-path-card`
+- Interactive helpers and forms: `.help-button`, `.help-button-open`, `.help-popover`, `.import-dropzone`, `.text-input`, `.select-input`, `.text-area`, `.notice`, `.notice-*`, `.wizard-step`, `.wizard-step-*`
+- Data and status treatments: `.docs-api-item`, `.docs-api-item-active`, `.data-table`, `.code-block`, `.capability-focus`, `.badge`, `.badge-*`, `.inline-code`, `.toast`, `.toast-*`
 
 #### Validation
-_Pending_
+- build: PASS (`npm run build`)
+- lint: PASS (`npm run lint`)
+- browser: PASS (`npm run ui:dev -- --host 127.0.0.1 --port 4173`, then route verification for `/ui`, `/ui/setup`, `/ui/events`, `/ui/configuration`, `/ui/channels`, plus Playwright computed-style checks for the full shared component set)
+- note: admin-backed routes were verified in their loading/error states because the local admin API was not running locally; the shared classes were additionally mounted off-screen in-browser to confirm the final dark styles for wizard steps, docs API items, code blocks, help buttons, dropzones, inputs, badges, capability focus, inline code, and toasts
