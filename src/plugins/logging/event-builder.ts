@@ -1,7 +1,7 @@
 import os from 'node:os';
 import type { PlugContext } from '../../core/context.js';
 import type { Masker } from './masking.js';
-import { isPlainObject } from './shared.js';
+import { DEFAULT_PLUGCORE_SERVICE_VERSION, isPlainObject } from './shared.js';
 import type {
   CanonicalLogEvent,
   EventOutcome,
@@ -213,7 +213,7 @@ export function collectLogEnrichments(
 export function resolveServiceMetadata(config: ServiceConfig | undefined): Record<string, string> {
   return {
     serviceName: config?.name ?? process.env.OTEL_SERVICE_NAME ?? process.env.SERVICE_NAME ?? 'plugcore',
-    serviceVersion: config?.version ?? '1.0.0',
+    serviceVersion: config?.version ?? DEFAULT_PLUGCORE_SERVICE_VERSION,
     environment: config?.environment ?? process.env.NODE_ENV ?? 'development',
     hostname: config?.hostname ?? os.hostname(),
   };

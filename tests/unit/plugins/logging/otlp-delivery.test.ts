@@ -605,6 +605,12 @@ describe('logging OTLP delivery manager', () => {
 
     const [, diagnosticOptions] = fetchMock.mock.calls[0] as [string, RequestInit];
     const diagnosticPayload = JSON.parse(diagnosticOptions.body as string);
+    expect(diagnosticPayload.resourceLogs[0].resource.attributes).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        key: 'service.version',
+        value: { stringValue: '1.0.0' },
+      }),
+    ]));
     const diagnosticRecord = diagnosticPayload.resourceLogs[0].scopeLogs[0].logRecords[0];
     expect(diagnosticRecord.attributes).toEqual(expect.arrayContaining([
       expect.objectContaining({

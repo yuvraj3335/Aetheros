@@ -14,6 +14,7 @@ import {
 } from './otlp-delivery.js';
 import {
   resolveLoggingSinkConfigs,
+  validateLoggingSinkConfigs,
   type ResolvedLoggingSinkConfig,
 } from './sinks.js';
 import {
@@ -22,6 +23,7 @@ import {
   normalizeOutputRouting,
   type ResolvedOutputRouting,
 } from './routing.js';
+import { deepMergeValues } from './shared.js';
 import {
   resolveReusableLoggingConfig,
   type LoggingRemoteDefaultsConfig,
@@ -362,11 +364,15 @@ function getBranchConfig(
   channel: RuleDeliveryChannel,
 ): RuleDeliveryBranchConfig {
   if (channel === 'audit') {
+    const auditBranch = config.audit;
     return {
-      enabled: config.audit?.enabled,
-      outputs: config.audit?.outputs,
-      remoteDefaults: config.audit?.remoteDefaults,
-      templates: config.audit?.templates,
+      enabled: auditBranch?.enabled,
+      outputs: deepMergeValues(config.outputs, auditBranch?.outputs) as OutputConfig | undefined,
+      remoteDefaults: deepMergeValues(
+        config.remoteDefaults,
+        auditBranch?.remoteDefaults,
+      ) as LoggingRemoteDefaultsConfig | undefined,
+      templates: deepMergeValues(config.templates, auditBranch?.templates) as LoggingTemplatesConfig | undefined,
     };
   }
 
@@ -415,7 +421,7 @@ function resolveRuleTemplateTransportOutputs(
       } else if (transport === 'otlp') {
         resolveOtlpOutputs([candidate as OtlpOutputConfig]);
       } else {
-        resolveLoggingSinkConfigs([candidate as SinkOutputConfig]);
+        validateLoggingSinkConfigs([candidate as SinkOutputConfig], `${channel}.outputs.sinks`);
       }
 
       resolvedOutputs.push(candidate);

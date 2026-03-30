@@ -17,7 +17,13 @@ import { normalizeConfig, validateLoggingConfig } from './config-resolution.js';
 import { inspectTransportAuthPosture } from './transport-auth.js';
 import { closeTransportDispatchers, inspectTransportTlsPosture } from './transport-security.js';
 import { combineSecretComponentPostures, type SecretPostureRuntimeState } from './secret-posture.js';
-import { cloneValue, isPlainObject, isStringRecord } from './shared.js';
+import {
+  cloneValue,
+  DEFAULT_PLUGCORE_SERVICE_VERSION,
+  isPlainObject,
+  isStringRecord,
+  sanitizePathSegment,
+} from './shared.js';
 import type {
   CanonicalLogEvent,
   LoggingConfig,
@@ -1172,11 +1178,6 @@ function resolveScopedSpilloverPath(
   return path.join(path.resolve(basePath ?? './data/logging-spillover'), ...segments);
 }
 
-function sanitizePathSegment(value: string, fallback: string): string {
-  const sanitized = value.trim().replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
-  return sanitized.length > 0 ? sanitized : fallback;
-}
-
 function finalizePreflightResult(input: {
   scope: 'live' | 'draft';
   checkedAt: string;
@@ -1324,7 +1325,7 @@ function createHttpDiagnosticEvent(output: ResolvedHttpOutputConfig): Record<str
     requestId: `delivery-test-${output.id}`,
     correlationId: `delivery-test-${output.id}`,
     serviceName: 'plugcore',
-    serviceVersion: '4.0.0',
+    serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
     environment: process.env.NODE_ENV ?? 'development',
     hostname: 'plugcore',
     diagnostic: {
@@ -1353,7 +1354,7 @@ function createOtlpDiagnosticEvent(output: ResolvedOtlpOutputConfig): CanonicalL
     clientIp: '127.0.0.1',
     service: {
       serviceName: 'plugcore',
-      serviceVersion: '4.0.0',
+      serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
       environment: process.env.NODE_ENV ?? 'development',
       hostname: 'plugcore',
     },

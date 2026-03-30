@@ -14,6 +14,11 @@ import {
   type DeliveryManagerControlResponse,
   type DeliveryManagerRuntimeState,
 } from './delivery-controls.js';
+import {
+  cloneValue,
+  DEFAULT_PLUGCORE_SERVICE_VERSION,
+  isPlainObject,
+} from './shared.js';
 import type {
   CompressionFormat,
   DeliveryConfig,
@@ -253,7 +258,7 @@ export function describeLoggingSinks(sinks: CompiledLoggingSink[]): LoggingSinkR
       defaultsApplied: sink.defaultsApplied,
       routing: cloneOutputRouting(sink.routing),
       supportedActions: [...runtime.supportedActions],
-      destinations: runtime.destinations.map((destination) => cloneRuntimeValue(destination)),
+      destinations: runtime.destinations.map((destination) => cloneValue(destination)),
     };
     });
 }
@@ -438,7 +443,7 @@ function createBufferedHttpDiagnosticEvent(id: string, profile: string): Record<
     requestId: `sink-test-${id}`,
     correlationId: `sink-test-${id}`,
     serviceName: 'plugcore',
-    serviceVersion: '4.0.0',
+    serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
     environment: process.env.NODE_ENV ?? 'development',
     hostname: 'plugcore',
     diagnostic: {
@@ -447,26 +452,6 @@ function createBufferedHttpDiagnosticEvent(id: string, profile: string): Record<
       kind: 'buffered-http-sink',
     },
   };
-}
-
-function cloneRuntimeValue<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((entry) => cloneRuntimeValue(entry)) as T;
-  }
-
-  if (isPlainObject(value)) {
-    const result: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) {
-      result[key] = cloneRuntimeValue(entry);
-    }
-    return result as T;
-  }
-
-  return value;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isStringRecord(value: unknown): value is Record<string, string> {

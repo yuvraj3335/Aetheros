@@ -41,6 +41,10 @@ import {
   cloneSecretPosture,
   type SecretPostureRuntimeState,
 } from './secret-posture.js';
+import {
+  cloneValue,
+  DEFAULT_PLUGCORE_SERVICE_VERSION,
+} from './shared.js';
 import type {
   CompressionFormat,
   DeliveryConfig,
@@ -1355,26 +1359,6 @@ async function readResponseBody(response: Response): Promise<string> {
   }
 }
 
-function cloneValue<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((entry) => cloneValue(entry)) as T;
-  }
-
-  if (isPlainObject(value)) {
-    const result: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) {
-      result[key] = cloneValue(entry);
-    }
-    return result as T;
-  }
-
-  return value;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function truncate(value: string, maxLength: number): string {
   if (value.length <= maxLength) {
     return value;
@@ -1401,7 +1385,7 @@ function createOtlpDiagnosticEvent(output: ResolvedOtlpOutputConfig): CanonicalL
     clientIp: '127.0.0.1',
     service: {
       serviceName: 'plugcore',
-      serviceVersion: DEFAULT_SCOPE_VERSION,
+      serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
       environment: process.env.NODE_ENV ?? 'development',
       hostname: 'plugcore',
     },

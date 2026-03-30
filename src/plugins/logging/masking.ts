@@ -118,7 +118,7 @@ export function createMasker(config: MaskingConfig): Masker {
     return result;
   }
 
-  function maskObject<T>(obj: T, _seen?: WeakSet<object>): T {
+  function maskObject<T>(obj: T, activeStack?: WeakSet<object>): T {
     if (obj === null || obj === undefined) {
       return obj;
     }
@@ -129,30 +129,34 @@ export function createMasker(config: MaskingConfig): Masker {
 
     // Circular reference protection
     if (typeof obj === 'object') {
-      const seen = _seen ?? new WeakSet<object>();
-      if (seen.has(obj as object)) {
+      const stack = activeStack ?? new WeakSet<object>();
+      if (stack.has(obj as object)) {
         return '[Circular]' as T;
       }
-      seen.add(obj as object);
+      stack.add(obj as object);
 
-      if (Array.isArray(obj)) {
-        return obj.map(item => maskObject(item, seen)) as T;
-      }
-
-      const result: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
-        if (fieldSet.has(key.toLowerCase())) {
-          // Mask the entire field value
-          result[key] = replacement;
-        } else if (typeof value === 'string') {
-          result[key] = mask(value);
-        } else if (typeof value === 'object' && value !== null) {
-          result[key] = maskObject(value, seen);
-        } else {
-          result[key] = value;
+      try {
+        if (Array.isArray(obj)) {
+          return obj.map(item => maskObject(item, stack)) as T;
         }
+
+        const result: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
+          if (fieldSet.has(key.toLowerCase())) {
+            // Mask the entire field value
+            result[key] = replacement;
+          } else if (typeof value === 'string') {
+            result[key] = mask(value);
+          } else if (typeof value === 'object' && value !== null) {
+            result[key] = maskObject(value, stack);
+          } else {
+            result[key] = value;
+          }
+        }
+        return result as T;
+      } finally {
+        stack.delete(obj as object);
       }
-      return result as T;
     }
 
     return obj;

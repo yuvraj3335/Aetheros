@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R30
+> **Next recommended slice:** R31
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 29 |
+| Done | 30 |
 | In progress | 0 |
-| Pending | 2 |
+| Pending | 1 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -48,7 +48,7 @@
 | R27 | ui/secondary pages | P6 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
 | R28 | ui/shared components+libs | P6 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R29 | rules/engine+matchers | P7 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R30 | plugins/logging subsystem | P7 | pending | - | - | - | - | - |
+| R30 | plugins/logging subsystem | P7 | done | 2026-03-30 | 2026-03-30 | 7 | 5 | pass |
 | R31 | tests/coverage audit | P7 | pending | - | - | - | - | - |
 
 ---
@@ -2256,29 +2256,131 @@ _None_
 
 ### R30 -- Logging Subsystem Modules
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/plugins/logging/config-resolution.ts`
+- **Function:** `validateSharedConfig` HTTP output validation loop (line 528)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Validation duplicated HTTP format checks with a stale allowlist that only accepted `json-array` and `ndjson`, even though the runtime resolver explicitly supports `format: "json"` for the Loki profile.
+- **Failure scenario:** A valid logging config with `outputs.http[].profile = "loki"` and `format = "json"` was rejected during config validation even though `resolveHttpOutputs()` accepted and delivered it correctly at runtime.
+- **Recommended fix:** Remove the stale pre-check and let the profile-aware HTTP output resolver remain the single source of truth for format validation.
+
+- **File:** `src/plugins/logging/masking.ts`
+- **Function:** `maskObject` (line 121)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Circular-reference detection tracked every visited object globally for the whole traversal instead of only the active recursion stack.
+- **Failure scenario:** Two sibling fields pointing at the same non-cyclic object caused the second branch to be replaced with `"[Circular]"`, corrupting masked previews and emitted payloads in callers such as event building and simulation.
+- **Recommended fix:** Track only the active recursion stack and remove each object from the set when unwinding so true cycles still short-circuit but repeated shared references are preserved.
+
+- **File:** `src/plugins/logging/rule-delivery-intent.ts`
+- **Function:** `getBranchConfig` (line 362)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Audit-channel rule-delivery catalogs were built from raw `config.audit` values only, instead of the merged audit branch that inherits base outputs, defaults, and templates.
+- **Failure scenario:** A rule targeting `channel: "audit"` could not select a destination that existed only in the base logging outputs even though `normalizeConfig()` correctly exposed that inherited destination on the audit runtime policy.
+- **Recommended fix:** Build the audit branch catalog from a deep merge of the base branch plus audit overrides so rule-delivery validation and runtime targeting match normalized audit behavior.
+
+- **File:** `src/plugins/logging/rule-delivery-intent.ts`
+- **Function:** `resolveRuleTemplateTransportOutputs` (line 387)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Rule-template materialization only normalized sink configs and never ran sink-definition validation for standalone rule-only templates.
+- **Failure scenario:** An invalid buffered-http sink template without a required `config.url` could survive validation, get materialized into rule runtime outputs, and then crash sink compilation during plugin initialization.
+- **Recommended fix:** Validate standalone sink-template candidates with `validateLoggingSinkConfigs()` before admitting them into rule-template runtime outputs.
+
+- **File:** `src/plugins/logging/event-builder.ts`, `src/plugins/logging/channel-runtime.ts`, `src/plugins/logging/http-delivery.ts`, `src/plugins/logging/preflight.ts`, `src/plugins/logging/otlp-delivery.ts`, `src/plugins/logging/sinks.ts`
+- **Function:** `resolveServiceMetadata` (line 213) and delivery diagnostic builders (`createHttpDeliveryDiagnosticEvent`, `createHttpDiagnosticEvent`, `createOtlpDiagnosticEvent`, `createBufferedHttpDiagnosticEvent`)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Normal logging metadata defaulted `serviceVersion` to `1.0.0`, but delivery, preflight, OTLP, and sink diagnostic events hardcoded `4.0.0`.
+- **Failure scenario:** The same PlugCore build emitted inconsistent `service.version` values across normal logs and diagnostic/test traffic, which can split streams or dashboards downstream by version unexpectedly.
+- **Recommended fix:** Centralize the default PlugCore service version and reuse it everywhere diagnostic events synthesize service metadata.
+
+- **File:** `src/plugins/logging.plugin.ts`, `src/plugins/logging/channel-runtime.ts`, `src/plugins/logging/event-pipeline.ts`
+- **Function:** `resolveEffectivePolicy` (line 272) plus runtime delivery reuse (`event-pipeline.ts:116`)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** Per-request logging overrides can produce an effective policy with new remote outputs or dedicated local-output requirements, but the request still reuses the long-lived channel runtime that was built from the base policy.
+- **Failure scenario:** A matching rule that adds HTTP/OTLP/sink delivery or switches the request onto a dedicated file transport can appear enabled in the effective policy while the event still ships through the old runtime, silently dropping the intended override behavior.
+- **Recommended fix:** Either reject per-request output/delivery overrides up front or build a separate ephemeral runtime when the effective outputs diverge from the base channel runtime.
+
+- **File:** `src/plugins/logging/runtime-health.ts`
+- **Function:** `createPressurePolicy` (line 455)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** Delivery runtime health always reports `requestPathBehavior: "never-block"` even when queue overflow is configured as `"block"` and enqueue paths wait up to `blockTimeoutMs`.
+- **Failure scenario:** Operators and automation can read the runtime policy as fail-open/non-blocking while live request paths still stall under queue pressure.
+- **Recommended fix:** Expand the pressure-policy contract to represent bounded blocking accurately, then report the true runtime behavior for `"block"` overflow.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/plugins/logging/config-resolution.ts:528`, `validateSharedConfig`
+- **Failure scenario:** Valid Loki destinations using the explicitly supported `format: "json"` setting failed config validation before delivery could start.
+- **Root cause:** `validateSharedConfig()` kept its own generic HTTP-format allowlist that diverged from `resolveHttpOutputs()` and did not understand profile-specific formats.
+- **Code change:** Removed the duplicate HTTP format pre-check and let the shared HTTP output resolver perform the authoritative, profile-aware validation.
+- **Why correct:** `resolveHttpOutputs()` already validates every HTTP profile, so removing the stale front-door check fixes the Loki false negative without weakening validation for generic, Datadog, Splunk, or Elastic outputs.
+- **Compatibility:** Invalid formats are still rejected; only the previously broken valid Loki `json` case now passes.
+
+- **Location:** `src/plugins/logging/masking.ts:121`, `maskObject`
+- **Failure scenario:** Reused object references in nested payloads were emitted as `"[Circular]"` even when no cycle existed.
+- **Root cause:** The masker used a single visited-object set for the whole traversal instead of a stack that only marks the currently active recursion path.
+- **Code change:** Switched the circular guard to an active-stack model with `try/finally` cleanup so each object is removed from the set when its branch finishes.
+- **Why correct:** True cycles still resolve to `"[Circular]"`, but repeated sibling references are now masked consistently instead of being misclassified as recursion loops.
+- **Compatibility:** Existing self-referential and nested-cycle protection behavior is preserved.
+
+- **Location:** `src/plugins/logging/rule-delivery-intent.ts:362`, `getBranchConfig`
+- **Failure scenario:** Audit-channel rule targets could not resolve inherited base outputs, defaults, or templates, so valid audit targets were rejected as missing.
+- **Root cause:** The audit branch catalog ignored base logging config and only inspected raw audit overrides.
+- **Code change:** Merged base branch outputs, remote defaults, and templates with audit overrides before building the audit delivery catalog.
+- **Why correct:** Rule-delivery validation and runtime targeting now see the same inherited audit surface that `normalizeConfig()` already exposes to the live logging runtime.
+- **Compatibility:** Explicit audit overrides still win; the change only restores inherited base outputs that were already part of normalized audit behavior.
+
+- **Location:** `src/plugins/logging/rule-delivery-intent.ts:387`, `resolveRuleTemplateTransportOutputs`
+- **Failure scenario:** Invalid standalone sink templates could survive rule-template materialization and later crash buffered sink compilation during plugin startup.
+- **Root cause:** Sink template materialization only normalized sink configs and skipped sink-definition validation.
+- **Code change:** Replaced the sink normalization probe with `validateLoggingSinkConfigs()` so unresolved or invalid standalone sink templates are filtered out before they reach runtime compilation.
+- **Why correct:** The rule-template runtime output set now excludes sink templates that cannot stand on their own, matching the existing HTTP and OTLP materialization safety checks.
+- **Compatibility:** Valid sink templates are unchanged; only invalid standalone templates stop leaking into runtime compilation.
+
+- **Location:** `src/plugins/logging/shared.ts:1`, `src/plugins/logging/event-builder.ts:213`, `src/plugins/logging/channel-runtime.ts:58`, `src/plugins/logging/http-delivery.ts:1720`, `src/plugins/logging/preflight.ts:1319`, `src/plugins/logging/otlp-delivery.ts:1369`, `src/plugins/logging/sinks.ts:437`
+- **Failure scenario:** Normal request/response logs and delivery diagnostic events from the same build advertised different `serviceVersion` values.
+- **Root cause:** Delivery diagnostic builders hardcoded `4.0.0` instead of using the same default service version as normal log event metadata.
+- **Code change:** Added `DEFAULT_PLUGCORE_SERVICE_VERSION` to logging shared helpers and switched normal metadata plus all delivery/preflight/sink diagnostic builders to that shared default.
+- **Why correct:** Every synthesized logging event now uses the same default PlugCore service version unless an explicit service config overrides it.
+- **Compatibility:** This only changes the default reported version for diagnostic/test events from the stale `4.0.0` literal to the actual package version default `1.0.0`.
 
 #### Safe Cleanup Applied
-_None yet_
+- Consolidated `sanitizePathSegment()` into `src/plugins/logging/shared.ts` and removed the duplicate implementations from `src/plugins/logging/delivery-spillover.ts` and `src/plugins/logging/preflight.ts`.
+- Consolidated `computeDropRatePct()` into `src/plugins/logging/shared.ts` and removed the duplicate implementations from `src/plugins/logging/delivery-metrics.ts` and `src/plugins/logging/delivery-thresholds.ts`.
+- Consolidated `cloneValue()`/`isPlainObject()` usage onto shared helpers in `src/plugins/logging/http-delivery.ts`, `src/plugins/logging/otlp-delivery.ts`, and `src/plugins/logging/sinks.ts`, and removed the stale duplicate HTTP format pre-check from `src/plugins/logging/config-resolution.ts`.
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `src/plugins/logging.plugin.ts`, `src/plugins/logging/channel-runtime.ts`, `src/plugins/logging/event-pipeline.ts`
+- **Function:** `resolveEffectivePolicy` plus runtime delivery reuse
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** Per-request output and delivery overrides can describe transports that the reused channel runtime never instantiates.
+- **Rationale for deferral:** Fixing this cleanly requires either narrowing the supported override surface or adding ephemeral per-request runtimes, which is a larger behavioral decision than the safe slice-sized fixes shipped here.
+
+- **File:** `src/plugins/logging/runtime-health.ts`
+- **Function:** `createPressurePolicy` (line 455)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** Runtime health still reports `requestPathBehavior: "never-block"` even when enqueue paths can block briefly under `overflow: "block"`.
+- **Rationale for deferral:** The current API/schema only admits `"never-block"`, so exposing the true behavior needs a contract change rather than a local one-line patch.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 64 files, 796 tests
 
 #### Follow-up Items
-_None yet_
+- Decide whether per-request logging overrides should be rejected when they alter output topology, or whether the plugin should grow ephemeral per-request runtimes to honor them fully.
+- Expand the delivery pressure-policy schema so runtime health can represent bounded blocking under `overflow: "block"` without lying to operators.
 
 ---
 

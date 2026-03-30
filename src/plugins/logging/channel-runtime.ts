@@ -3,6 +3,7 @@ import type { PlugContext } from '../../core/context.js';
 import { createMasker, type Masker } from './masking.js';
 import { HttpDeliveryManager } from './http-delivery.js';
 import { OtlpDeliveryManager } from './otlp-delivery.js';
+import { DEFAULT_PLUGCORE_SERVICE_VERSION } from './shared.js';
 import { buildTransportConfig, type OutputConfig } from './transports.js';
 import {
   compileLoggingProcessors,
@@ -67,7 +68,7 @@ export function createHttpDeliveryDiagnosticEvent(
       requestId: `delivery-test-${destinationId}`,
       correlationId: `delivery-test-${destinationId}`,
       serviceName: 'plugcore',
-      serviceVersion: '4.0.0',
+      serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
       environment: process.env.NODE_ENV ?? 'development',
       hostname: 'plugcore',
       diagnostic: {

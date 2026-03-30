@@ -530,10 +530,6 @@ function validateSharedConfig(config: SharedLoggingConfigShape, prefix = ''): vo
       throw new Error(`Invalid HTTP output profile at ${prefix}outputs.http[${index}]: ${output.profile}`);
     }
 
-    if (output.format && !['json-array', 'ndjson'].includes(output.format)) {
-      throw new Error(`Invalid HTTP output format at ${prefix}outputs.http[${index}]: ${output.format}`);
-    }
-
     if (output.compression && !['none', 'gzip'].includes(output.compression)) {
       throw new Error(`Invalid HTTP output compression at ${prefix}outputs.http[${index}]: ${output.compression}`);
     }

@@ -286,6 +286,37 @@ describe('logging sink registry', () => {
     await sink.close();
   });
 
+  it('emits diagnostic events with the shared PlugCore service version', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 202 }));
+
+    const sink = createBufferedHttpLoggingSink({
+      id: 'generic-main',
+      url: 'https://logs.example.com/intake',
+      delivery: {
+        batch: {
+          maxItems: 10,
+          flushIntervalMs: 60_000,
+        },
+      },
+    });
+
+    const diagnostic = await sink.control('test', { destinationId: 'generic-main' });
+    expect(diagnostic.destinations[0]).toEqual(expect.objectContaining({
+      id: 'generic-main',
+      ok: true,
+    }));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const payload = JSON.parse(options.body as string);
+    expect(payload[0]).toEqual(expect.objectContaining({
+      eventType: 'plugcore.delivery.test',
+      serviceVersion: '1.0.0',
+    }));
+
+    await sink.close();
+  });
+
   it('passes buffered-http sink TLS config through to the shared HTTP delivery manager', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 202 }));
 

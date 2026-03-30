@@ -291,6 +291,7 @@ describe('validatePluginConfig', () => {
           {
             profile: 'loki',
             url: 'https://logs.example.com/loki/api/v1/push',
+            format: 'json',
             profileConfig: {
               tenantId: 'team-platform',
               labels: {
@@ -415,7 +416,7 @@ describe('validatePluginConfig', () => {
     expect(result.errors).toEqual(expect.arrayContaining([
       expect.objectContaining({
         path: '/config',
-        message: expect.stringContaining('Invalid HTTP output format'),
+        message: expect.stringContaining('reserved for partner profiles'),
       }),
     ]));
   });

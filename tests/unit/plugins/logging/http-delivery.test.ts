@@ -936,6 +936,7 @@ describe('logging HTTP delivery manager', () => {
     const diagnosticPayload = JSON.parse(diagnosticOptions.body as string);
     expect(diagnosticPayload[0]).toEqual(expect.objectContaining({
       eventType: 'plugcore.delivery.test',
+      serviceVersion: '1.0.0',
       diagnostic: expect.objectContaining({
         destinationId: 'remote-main',
       }),

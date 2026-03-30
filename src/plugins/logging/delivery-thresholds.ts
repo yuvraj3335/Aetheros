@@ -4,6 +4,7 @@ import type {
   DeliveryDestinationSummary,
   LoggingDeliveryHealthSummary,
 } from './runtime-health.js';
+import { computeDropRatePct } from './shared.js';
 
 export type DeliveryThresholdStatus = 'healthy' | 'warning' | 'critical';
 export type DeliveryThresholdSeverity = Exclude<DeliveryThresholdStatus, 'healthy'>;
@@ -373,15 +374,6 @@ function maxStatus(statuses: Array<DeliveryThresholdStatus | DeliveryThresholdSe
   }
 
   return 'healthy';
-}
-
-function computeDropRatePct(sentEvents: number, droppedEvents: number): number {
-  const total = sentEvents + droppedEvents;
-  if (total <= 0) {
-    return 0;
-  }
-
-  return roundMetric((droppedEvents / total) * 100);
 }
 
 function countRecentTransitions(transitions: DeliveryTransitionSample[] | undefined): number {

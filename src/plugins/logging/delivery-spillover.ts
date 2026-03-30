@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { sanitizePathSegment } from './shared.js';
 
 export const DEFAULT_DELIVERY_SPILLOVER_PATH = './data/logging-spillover';
 
@@ -464,11 +465,6 @@ function buildScopePathSegments(scope: DeliverySpilloverScope): string[] {
   return sinkSegment
     ? [channelSegment, transportSegment, sinkSegment, destinationSegment]
     : [channelSegment, transportSegment, destinationSegment];
-}
-
-function sanitizePathSegment(value: string, fallback: string): string {
-  const sanitized = value.trim().replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
-  return sanitized.length > 0 ? sanitized : fallback;
 }
 
 function purgeDirectorySync(directoryPath: string): { items: number; bytes: number } {

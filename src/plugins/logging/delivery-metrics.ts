@@ -6,6 +6,7 @@ import type {
   LoggingDeliveryHealthSummary,
 } from './runtime-health.js';
 import type { ResolvedDeliveryConfig } from './http-delivery.js';
+import { computeDropRatePct } from './shared.js';
 
 /* ── Health transition tracking ── */
 
@@ -442,15 +443,6 @@ function gauge(name: string, help: string, labels: Record<string, string>, value
 
 function counter(metrics: MetricEntry[], name: string, help: string, labels: Record<string, string>, value: number): void {
   metrics.push({ name, type: 'counter', help, labels, value });
-}
-
-function computeDropRatePct(sentEvents: number, droppedEvents: number): number {
-  const total = sentEvents + droppedEvents;
-  if (total <= 0) {
-    return 0;
-  }
-
-  return Math.round((droppedEvents / total) * 1000) / 10;
 }
 
 function defaultAlertPolicy(): ResolvedDeliveryConfig['thresholds'] {

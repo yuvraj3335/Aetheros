@@ -175,6 +175,20 @@ describe('PII Masking Engine', () => {
       expect(((result.b as Record<string, unknown>).c as Record<string, unknown>).value).toBe('c');
       expect(((result.b as Record<string, unknown>).c as Record<string, unknown>).a).toBe('[Circular]');
     });
+
+    it('should preserve repeated shared references that are not circular', () => {
+      const masker = createMasker({ builtinPatterns: ['email'] });
+      const shared = { email: 'user@example.com' };
+      const input = {
+        primary: shared,
+        secondary: shared,
+      };
+
+      const result = masker.maskObject(input);
+
+      expect(result.primary).toEqual({ email: '[MASKED]' });
+      expect(result.secondary).toEqual({ email: '[MASKED]' });
+    });
   });
 
   // ─── Phase 1.3: ReDoS Protection ───────────────────────────────────────────

@@ -1,3 +1,5 @@
+export const DEFAULT_PLUGCORE_SERVICE_VERSION = '1.0.0';
+
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -43,4 +45,18 @@ export function deepMergeValues(base: unknown, override: unknown): unknown {
 
 export function isStringRecord(value: unknown): value is Record<string, string> {
   return isPlainObject(value) && Object.values(value).every((entry) => typeof entry === 'string');
+}
+
+export function sanitizePathSegment(value: string, fallback: string): string {
+  const sanitized = value.trim().replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+  return sanitized.length > 0 ? sanitized : fallback;
+}
+
+export function computeDropRatePct(sentEvents: number, droppedEvents: number): number {
+  const total = sentEvents + droppedEvents;
+  if (total <= 0) {
+    return 0;
+  }
+
+  return Math.round((droppedEvents / total) * 1000) / 10;
 }

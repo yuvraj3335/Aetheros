@@ -56,6 +56,11 @@ import {
   listLoggingVendorProfileTypes,
   type LoggingVendorProfileEvent,
 } from './vendor-profiles.js';
+import {
+  cloneValue,
+  DEFAULT_PLUGCORE_SERVICE_VERSION,
+  isPlainObject,
+} from './shared.js';
 
 export interface ResolvedDeliveryConfig {
   queue: {
@@ -1682,10 +1687,6 @@ function toProfileConfig(value: Record<string, unknown> | undefined, label: stri
   return { ...value };
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function defaultSerializeHttpBatch<TEvent>(
   output: ResolvedHttpOutputConfig,
   entries: QueueEntry<TEvent>[],
@@ -1725,7 +1726,7 @@ function createHttpDiagnosticEvent(output: ResolvedHttpOutputConfig): Record<str
     requestId: `delivery-test-${output.id}`,
     correlationId: `delivery-test-${output.id}`,
     serviceName: 'plugcore',
-    serviceVersion: '4.0.0',
+    serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
     environment: process.env.NODE_ENV ?? 'development',
     hostname: 'plugcore',
     diagnostic: {
@@ -1742,22 +1743,6 @@ async function readResponseBody(response: Response): Promise<string> {
   } catch {
     return '';
   }
-}
-
-function cloneValue<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((entry) => cloneValue(entry)) as T;
-  }
-
-  if (isPlainObject(value)) {
-    const result: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) {
-      result[key] = cloneValue(entry);
-    }
-    return result as T;
-  }
-
-  return value;
 }
 
 function truncate(value: string, maxLength: number): string {
