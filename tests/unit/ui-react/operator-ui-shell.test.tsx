@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createFirstRunOperatorUiFixtures,
@@ -146,6 +146,43 @@ describe('React operator UI shell', () => {
 
     await waitFor(() => {
       expect(screen.getByText('3 plugin(s), up 1h 0m')).toBeInTheDocument();
+    });
+  });
+
+  it('surfaces SSE reconnect state and resyncs live queries after the stream opens again', async () => {
+    renderOperatorUiAt('/ui/');
+    await screen.findByRole('heading', { name: 'Dashboard' });
+    await waitFor(() => {
+      expect(screen.getByText('Logging active')).toBeInTheDocument();
+    });
+
+    const fetchSpy = vi.mocked(fetch);
+    const fetchCallsBeforeReconnect = fetchSpy.mock.calls.length;
+    const source = getLatestEventSource();
+
+    act(() => {
+      source.emit('error', { message: 'connection lost' });
+    });
+    await waitFor(() => {
+      expect(screen.getByText('Live updates reconnecting. Polling continues.')).toBeInTheDocument();
+    });
+
+    act(() => {
+      source.emit('open', {});
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Live updates reconnecting. Polling continues.')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      const reconnectPaths = fetchSpy.mock.calls
+        .slice(fetchCallsBeforeReconnect)
+        .map(([input]) => new URL(String(input), 'http://localhost').pathname);
+
+      expect(reconnectPaths).toEqual(expect.arrayContaining([
+        '/health',
+        '/plugins/logging',
+        '/rules',
+      ]));
     });
   });
 

@@ -135,6 +135,23 @@ describe('React operator UI pages', () => {
     expect(screen.getByLabelText('File path')).toBeInTheDocument();
   });
 
+  it('keeps keyboard focus on the active wizard step when moving through the setup flow', async () => {
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: 'Wizard Progress' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Step 2 of 7: Local Outputs/i })).toHaveFocus();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Step 1 of 7: Basics/i })).toHaveFocus();
+    });
+  });
+
   it('blocks the setup wizard until the current config is available', async () => {
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/config' && method === 'GET'
@@ -168,6 +185,26 @@ describe('React operator UI pages', () => {
       'href',
       '/ui/capabilities#capability-file-outputs',
     );
+  });
+
+  it('lets keyboard users dismiss setup help popovers with Escape and restores focus to the trigger', async () => {
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
+
+    const helpButton = screen.getByRole('button', { name: 'Help for File path' });
+    fireEvent.click(helpButton);
+
+    const helpLink = within(screen.getByRole('note')).getByRole('link', { name: 'Learn more' });
+    helpLink.focus();
+    fireEvent.keyDown(helpLink, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+      expect(helpButton).toHaveFocus();
+    });
   });
 
   it('writes audit preview fields the runtime actually uses', async () => {

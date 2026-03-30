@@ -11,8 +11,8 @@
 |--------|-------|
 | Total slices | 43 |
 | Done | 40 |
-| In progress | 0 |
-| Pending | 3 |
+| In progress | 1 |
+| Pending | 2 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -58,7 +58,7 @@
 | R36 | openapi/impl-ui-drift | P8 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
 | R37 | modularize/delivery-files | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R38 | modularize/diagnostics-learn | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R39 | ui/a11y-resilience | P8 | pending | - | - | - | - | - |
+| R39 | ui/a11y-resilience | P8 | in progress | 2026-03-30 | - | 6 | 6 | pass |
 | R40 | ops/dockerfile-k8s | P8 | pending | - | - | - | - | - |
 | R41 | docs/product-truth | P8 | pending | - | - | - | - | - |
 | R42 | ui-dark-redesign/tokens+shell | P9 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
@@ -3039,15 +3039,101 @@ _None_
 
 ### R39 — UX / Accessibility / Resilience
 
-**Status:** pending
-**Started:** -
+**Status:** in progress
+**Started:** 2026-03-30
 **Completed:** -
 
 #### Findings
-_None yet_
+- **File:** `src/ui/react-app/src/routes/setup-page.tsx`
+- **Location:** `SetupPage` wizard navigation, around lines 271-381
+- **Category:** usability
+- **Current behavior:** Moving between setup steps with `Next` / `Back` remounted the step content without restoring focus, so keyboard users could lose their place in the wizard after the active button disappeared.
+- **Expected behavior:** After a step change, focus should land on a stable element that confirms which step is active.
+- **Fix:** Track the wizard step buttons by ref and focus the active step after each non-initial transition.
+- **Why:** Keeps the guided setup flow keyboard-completable instead of forcing users to restart tab navigation from the top of the page.
+
+- **File:** `src/ui/react-app/src/components/ui.tsx`
+- **Location:** `CapabilityHelpButton`, around lines 406-451
+- **Category:** usability
+- **Current behavior:** Inline help popovers only closed via pointer interaction or by re-clicking the trigger; pressing `Escape` while focused inside the popover left the help panel open.
+- **Expected behavior:** `Escape` should dismiss the popover and return focus to the help trigger.
+- **Fix:** Added a trigger ref plus `Escape` handling on the help anchor so the popover closes and focus returns to the button.
+- **Why:** Matches expected keyboard help behavior and prevents the popover from feeling trap-like for keyboard users.
+
+- **File:** `src/ui/react-app/src/styles.css`
+- **Location:** shared `:focus-visible` selector block, around lines 251-259
+- **Category:** visual
+- **Current behavior:** Wizard step buttons were excluded from the app’s shared focus-visible styling and relied on browser-default outlines.
+- **Expected behavior:** Stepper buttons should receive the same explicit focus treatment as the rest of the UI controls.
+- **Fix:** Added `.wizard-step:focus-visible` to the shared focus-ring rule.
+- **Why:** Makes keyboard focus on the setup stepper consistent and obvious for operators moving through the wizard without a mouse.
+
+- **File:** `src/ui/react-app/src/components/ui.tsx`
+- **Location:** `DataTable`, around lines 208-216
+- **Category:** enterprise
+- **Current behavior:** Shared table headers rendered as `<th>` elements without `scope="col"`.
+- **Expected behavior:** Column headers should explicitly declare column scope for assistive technologies.
+- **Fix:** Added `scope="col"` to shared table header cells.
+- **Why:** Improves semantics across every table that reuses the shared component.
+
+- **File:** `src/ui/react-app/src/components/ui.tsx`
+- **Location:** `ToastViewport`, around lines 511-520
+- **Category:** enterprise
+- **Current behavior:** The toast live region did not mark updates as atomic, so assistive technologies could announce partial notification changes.
+- **Expected behavior:** Each toast update should be announced as a whole message.
+- **Fix:** Added `aria-atomic="true"` to the toast viewport.
+- **Why:** Makes success and error notifications clearer for screen-reader users.
+
+- **File:** `src/ui/react-app/src/lib/sse-bridge.tsx`
+- **Location:** `OperatorSseBridge`, around lines 106-246
+- **Category:** integration
+- **Current behavior:** When the SSE stream disconnected, the shell kept showing the last live data without any reconnect status, and the UI waited for scheduled polling to repair missed updates.
+- **Expected behavior:** Operators should see when live updates are reconnecting or unsupported, and the bridge should immediately resync active live queries once the stream opens again.
+- **Fix:** Added live-update status to shared UI state, surfaced reconnect/unsupported copy in the shell topbar, marked the bridge as reconnecting on SSE errors, and invalidated live queries on reopen.
+- **Why:** Makes stale-live-data risk visible and restores dashboard correctness faster after transient network interruptions.
 
 #### Fixes Applied
-_None yet_
+- **Location:** `src/ui/react-app/src/routes/setup-page.tsx`, `SetupPage`
+- **Failure scenario:** Advancing the wizard with `Next` / `Back` could leave keyboard focus on an element that was just unmounted, forcing operators to recover their place manually.
+- **Root cause:** Step changes remounted the button row and step content without any focus handoff.
+- **Code change:** Added step-button refs plus a post-transition focus effect that targets the active step button.
+- **Why correct:** The active step remains visible and stable after each transition, so focus is restored to a meaningful control every time.
+- **Compatibility:** Mouse behavior is unchanged; the fix only improves keyboard flow.
+
+- **Location:** `src/ui/react-app/src/components/ui.tsx`, `CapabilityHelpButton`
+- **Failure scenario:** Keyboard users could open inline help but had no standard keyboard shortcut to dismiss it and recover focus.
+- **Root cause:** The popover only toggled on button click and did not listen for keyboard dismissal.
+- **Code change:** Added a trigger ref and `Escape` handling that closes the popover and focuses the trigger again.
+- **Why correct:** `Escape` is the expected dismissal path for transient help surfaces and restores a predictable focus target.
+- **Compatibility:** Existing click behavior is unchanged.
+
+- **Location:** `src/ui/react-app/src/styles.css`
+- **Failure scenario:** The setup stepper did not receive the project’s consistent focus-ring styling, so keyboard focus could be subtle or browser-dependent.
+- **Root cause:** `.wizard-step` was omitted from the shared focus-visible selector list.
+- **Code change:** Added `.wizard-step:focus-visible` to the shared focus-outline rule.
+- **Why correct:** The stepper now matches the rest of the app’s keyboard-focus treatment.
+- **Compatibility:** No layout or pointer behavior changed.
+
+- **Location:** `src/ui/react-app/src/components/ui.tsx`, `DataTable`
+- **Failure scenario:** Screen readers had less explicit column-header metadata on shared tables.
+- **Root cause:** Header cells rendered without `scope="col"`.
+- **Code change:** Added `scope="col"` to shared table headers.
+- **Why correct:** `scope="col"` is the appropriate semantic marker for simple column headers.
+- **Compatibility:** Rendering is unchanged visually.
+
+- **Location:** `src/ui/react-app/src/components/ui.tsx`, `ToastViewport`
+- **Failure scenario:** Screen readers could announce only parts of a notification update instead of the full message.
+- **Root cause:** The live region omitted `aria-atomic`.
+- **Code change:** Added `aria-atomic="true"` to the shared toast viewport.
+- **Why correct:** Atomic live regions announce the full updated message, which is the intended notification behavior here.
+- **Compatibility:** Visual toast behavior is unchanged.
+
+- **Location:** `src/ui/react-app/src/lib/sse-bridge.tsx`, `src/ui/react-app/src/lib/ui-state.tsx`, `src/ui/react-app/src/shell.tsx`
+- **Failure scenario:** After an SSE disconnect, operators had no indication that dashboard data might be stale, and missed live updates were only repaired on the next polling cycle.
+- **Root cause:** The bridge ignored `open` / `error` lifecycle events and never resynced active queries after reconnect.
+- **Code change:** Added live-update status state, topbar reconnect copy, SSE `open` / `error` listeners, and reconnect-time query invalidation for active live data.
+- **Why correct:** The shell now shows reconnect state when live updates are impaired, and active dashboards immediately refresh when the stream recovers.
+- **Compatibility:** Existing SSE payload merging stays intact; the change only adds resilience and visibility around disconnects.
 
 #### Safe Cleanup Applied
 _None_
@@ -3056,7 +3142,13 @@ _None_
 _None_
 
 #### Validation
-_Pending_
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- focused UI verification: PASS (`npm test -- --run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/shared-ui-helpers.test.ts tests/unit/ui-react/shared-ui-components.test.tsx tests/unit/ui-react/ui-state.test.tsx`)
+- full test suite: FAIL (`npm test`) because of unrelated/pre-existing timeouts and integration failures in `tests/integration/admin-api.test.ts`, `tests/integration/logging-v4.test.ts`, `tests/unit/admin/admin-api.test.ts`, plus broad `tests/unit/ui-react/operator-ui-pages.test.tsx` / `tests/unit/ui-react/operator-ui-shell.test.tsx` timeouts that do not reproduce in focused reruns.
+
+#### Follow-up Items
+- Re-run `npm test` after the broader admin/integration timeout failures are resolved; keep R39 open until the full validation gate is green.
 
 ---
 

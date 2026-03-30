@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dump as toYaml } from 'js-yaml';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { LoggingConfig } from '../../../../shared/api-types.js';
 import {
@@ -253,6 +253,8 @@ export function SetupPage(): JSX.Element {
   const [step, setStep] = useState(() => (welcomePath ? getWelcomeSetupStep(welcomePath) : 0));
   const [draft, setDraft] = useState<SetupDraft>(() => (welcomePath ? buildWelcomeDraft(welcomePath) : createDefaultDraft()));
   const [preflightResult, setPreflightResult] = useState<Record<string, unknown> | null>(null);
+  const stepButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const hasMountedStepRef = useRef(false);
   const queryClient = useQueryClient();
   const { pushToast } = useOperatorUiState();
   const configQuery = useQuery(configQueryOptions());
@@ -268,6 +270,15 @@ export function SetupPage(): JSX.Element {
   useEffect(() => {
     setPreflightResult(null);
   }, [draft]);
+
+  useEffect(() => {
+    if (!hasMountedStepRef.current) {
+      hasMountedStepRef.current = true;
+      return;
+    }
+
+    stepButtonRefs.current[step]?.focus();
+  }, [step]);
 
   const applyMutation = useMutation({
     mutationFn: async () => {
@@ -362,6 +373,9 @@ export function SetupPage(): JSX.Element {
               aria-current={index === step ? 'step' : undefined}
               aria-label={`Step ${index + 1} of ${STEPS.length}: ${label}`}
               className={index === step ? 'wizard-step wizard-step-active' : index < step ? 'wizard-step wizard-step-complete' : 'wizard-step'}
+              ref={(node) => {
+                stepButtonRefs.current[index] = node;
+              }}
               onClick={() => setStep(index)}
               type="button"
             >

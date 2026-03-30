@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { render, screen } from '@testing-library/react';
+import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DataTable } from '../../../src/ui/react-app/src/components/ui.js';
 import { executeLearnApiRequest, type LearnApiDraft, type LearnApiOperation } from '../../../src/ui/react-app/src/lib/learn.js';
 import { downloadTextFile, formatBytes } from '../../../src/ui/react-app/src/lib/format.js';
 
@@ -79,5 +84,27 @@ describe('shared UI helpers', () => {
     expect(result.ok).toBe(false);
     expect(result.status).toBe(502);
     expect(result.bodyText).toBe('{"status":');
+  });
+
+  it('marks shared data-table headers as column headers', () => {
+    render(
+      createElement(DataTable<{ name: string }>, {
+        columns: [
+          { key: 'name', header: 'Name', render: (row) => row.name },
+        ],
+        rows: [{ name: 'primary-http' }],
+      }),
+    );
+
+    expect(screen.getByRole('columnheader', { name: 'Name' })).toHaveAttribute('scope', 'col');
+  });
+
+  it('keeps a visible focus ring selector for the setup wizard stepper', () => {
+    const styles = readFileSync(
+      path.resolve(process.cwd(), 'src/ui/react-app/src/styles.css'),
+      'utf8',
+    );
+
+    expect(styles).toContain('.wizard-step:focus-visible');
   });
 });

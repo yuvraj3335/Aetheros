@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useId, useMemo, useState, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
 import { buildCapabilityLearnMoreTo, findCapabilityHelp } from '../lib/capability-help.js';
@@ -211,7 +211,7 @@ export function DataTable<Row>({
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} className={column.className}>
+              <th key={column.key} className={column.className} scope="col">
                 {column.header ?? column.label ?? column.key}
               </th>
             ))}
@@ -406,6 +406,7 @@ function CapabilityHelpButton({
   label?: string;
 }): JSX.Element | null {
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelId = useId();
   const capabilitiesQuery = useCapabilitiesQuery();
   const descriptor = useMemo(
@@ -418,12 +419,24 @@ function CapabilityHelpButton({
   }
 
   return (
-    <div className="help-anchor">
+    <div
+      className="help-anchor"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) {
+          return;
+        }
+
+        event.preventDefault();
+        setOpen(false);
+        buttonRef.current?.focus();
+      }}
+    >
       <button
         aria-controls={panelId}
         aria-expanded={open}
         aria-label={label ? `Help for ${label}` : `Help for ${descriptor.capability.name}`}
         className={cn('help-button', open && 'help-button-open')}
+        ref={buttonRef}
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
@@ -498,7 +511,7 @@ export function ToastViewport(): JSX.Element {
   const { toasts, dismissToast } = useOperatorUiState();
 
   return (
-    <div className="toast-viewport" aria-live="polite">
+    <div className="toast-viewport" aria-atomic="true" aria-live="polite">
       {toasts.map((toast) => (
         <button
           key={toast.id}

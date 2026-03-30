@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import type {
   EventsRecentResponse,
   LoggingPluginDetailResponse,
@@ -7,6 +7,7 @@ import type {
   OperatorUiSseEventMap,
 } from '../../../../shared/api-types.js';
 import { OPERATOR_QUERY_KEYS } from './api.js';
+import { useOperatorUiState } from './ui-state.js';
 
 function mergePluginPayload(
   current: LoggingPluginDetailResponse | undefined,
@@ -105,11 +106,15 @@ function mergeTransitions(
 
 export function OperatorSseBridge(): null {
   const queryClient = useQueryClient();
+  const { setLiveUpdatesStatus } = useOperatorUiState();
+  const shouldResyncOnReconnect = useRef(false);
 
   const handleSseEvent = useEffectEvent((
     eventName: keyof OperatorUiSseEventMap,
     payload: OperatorUiSseEventMap[keyof OperatorUiSseEventMap],
   ) => {
+    setLiveUpdatesStatus('live');
+
     switch (eventName) {
       case 'health': {
         queryClient.setQueryData(OPERATOR_QUERY_KEYS.health, payload.health);
@@ -157,13 +162,51 @@ export function OperatorSseBridge(): null {
     }
   });
 
+  const refetchLiveQueries = useEffectEvent(() => {
+    void Promise.all([
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.health }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.plugin }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.rules }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.metricsJson }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.alerts }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.recentEvents }),
+    ]);
+  });
+
+  const handleOpen = useEffectEvent(() => {
+    setLiveUpdatesStatus('live');
+
+    if (!shouldResyncOnReconnect.current) {
+      return;
+    }
+
+    shouldResyncOnReconnect.current = false;
+    refetchLiveQueries();
+  });
+
+  const handleError = useEffectEvent(() => {
+    shouldResyncOnReconnect.current = true;
+    setLiveUpdatesStatus('reconnecting');
+  });
+
+  const handleUnsupported = useEffectEvent(() => {
+    setLiveUpdatesStatus('unsupported');
+  });
+
   useEffect(() => {
     if (typeof EventSource === 'undefined') {
+      handleUnsupported();
       return undefined;
     }
 
     const source = new EventSource('/sse');
     const listeners = new Map<string, (event: MessageEvent) => void>();
+    const openListener: EventListener = () => {
+      handleOpen();
+    };
+    const errorListener: EventListener = () => {
+      handleError();
+    };
 
     const bind = <TEvent extends keyof OperatorUiSseEventMap>(eventName: TEvent): void => {
       const listener = (event: MessageEvent) => {
@@ -185,14 +228,18 @@ export function OperatorSseBridge(): null {
     bind('rules-stats');
     bind('events');
     bind('health-transitions');
+    source.addEventListener('open', openListener);
+    source.addEventListener('error', errorListener);
 
     return () => {
       listeners.forEach((listener, eventName) => {
         source.removeEventListener(eventName, listener as EventListener);
       });
+      source.removeEventListener('open', openListener);
+      source.removeEventListener('error', errorListener);
       source.close();
     };
-  }, [handleSseEvent]);
+  }, []);
 
   return null;
 }

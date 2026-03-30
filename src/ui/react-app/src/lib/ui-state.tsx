@@ -25,6 +25,10 @@ export interface ToastMessage {
   message: string;
 }
 
+export interface LiveUpdatesState {
+  status: 'live' | 'reconnecting' | 'unsupported';
+}
+
 interface OperatorUiUiContextValue {
   sidebarOpen: boolean;
   setSidebarOpen(next: boolean): void;
@@ -34,6 +38,8 @@ interface OperatorUiUiContextValue {
   toasts: ToastMessage[];
   pushToast(message: string, tone?: ToastMessage['tone']): void;
   dismissToast(id: string): void;
+  liveUpdates: LiveUpdatesState;
+  setLiveUpdatesStatus(status: LiveUpdatesState['status']): void;
 }
 
 const DEFAULT_EVENT_FILTERS: EventFilterState = {
@@ -53,6 +59,7 @@ export function OperatorUiStateProvider({ children }: PropsWithChildren): JSX.El
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [eventFilters, setStoredEventFilters] = useState<EventFilterState>(DEFAULT_EVENT_FILTERS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [liveUpdates, setLiveUpdates] = useState<LiveUpdatesState>({ status: 'live' });
   const toastTimeouts = useRef(new Map<string, ReturnType<typeof globalThis.setTimeout>>());
 
   useEffect(() => () => {
@@ -90,7 +97,11 @@ export function OperatorUiStateProvider({ children }: PropsWithChildren): JSX.El
       }
       setToasts((current) => current.filter((toast) => toast.id !== id));
     },
-  }), [eventFilters, sidebarOpen, toasts]);
+    liveUpdates,
+    setLiveUpdatesStatus(status) {
+      setLiveUpdates((current) => (current.status === status ? current : { status }));
+    },
+  }), [eventFilters, liveUpdates, sidebarOpen, toasts]);
 
   return (
     <OperatorUiUiContext.Provider value={value}>

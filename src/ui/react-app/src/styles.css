@@ -255,6 +255,7 @@ textarea {
 .button:focus-visible,
 .button-link:focus-visible,
 .menu-button:focus-visible,
+.wizard-step:focus-visible,
 .toast:focus-visible {
   outline: 2px solid var(--accent-ring);
   outline-offset: 2px;

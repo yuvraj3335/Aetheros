@@ -44,8 +44,20 @@ function getTopbarHealthStatus(uptime: number | null | undefined): string {
   return 'Admin status loading...';
 }
 
+function getLiveUpdatesStatus(status: ReturnType<typeof useOperatorUiState>['liveUpdates']['status']): string | null {
+  if (status === 'reconnecting') {
+    return 'Live updates reconnecting. Polling continues.';
+  }
+
+  if (status === 'unsupported') {
+    return 'Live updates unavailable in this browser.';
+  }
+
+  return null;
+}
+
 export function AppShell(): JSX.Element {
-  const { sidebarOpen, setSidebarOpen } = useOperatorUiState();
+  const { liveUpdates, sidebarOpen, setSidebarOpen } = useOperatorUiState();
   const location = useLocation();
   const healthQuery = useHealthQuery();
   const configQuery = useConfigQuery();
@@ -73,6 +85,7 @@ export function AppShell(): JSX.Element {
     : pluginQuery.isError
       ? 'Logging status unavailable'
       : 'Logging status loading...';
+  const liveUpdatesStatus = getLiveUpdatesStatus(liveUpdates.status);
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -193,6 +206,7 @@ export function AppShell(): JSX.Element {
           <div aria-live="polite" className="topbar-status">
             <span>{healthStatus}</span>
             <span>{loggingStatus}</span>
+            {liveUpdatesStatus ? <span>{liveUpdatesStatus}</span> : null}
           </div>
 
           <div className="topbar-actions">
