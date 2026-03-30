@@ -25,7 +25,12 @@ import {
   cloneValue,
   DEFAULT_PLUGCORE_SERVICE_VERSION,
 } from './shared.js';
-import { toOtlpExportRequest } from './otlp-serialization.js';
+import {
+  buildOtlpExportRequestFromPreparedEntries,
+  estimatePreparedOtlpExportEntryBytes,
+  prepareOtlpExportEntry,
+  type PreparedOtlpExportEntry,
+} from './otlp-serialization.js';
 import type {
   DeliveryControlAction,
   DeliveryControlResult,
@@ -38,6 +43,7 @@ import type {
 
 interface QueueEntry {
   event: CanonicalLogEvent;
+  prepared: PreparedOtlpExportEntry;
   bytes: number;
   enqueuedAt: number;
 }
@@ -465,14 +471,11 @@ export class OtlpDeliverySink {
   private serializeEvent(event: CanonicalLogEvent): QueueEntry {
     const snapshot = cloneValue(event);
     const enqueuedAt = Date.now();
-    const encoded = JSON.stringify(toOtlpExportRequest(this.output, [{
-      event: snapshot,
-      bytes: 0,
-      enqueuedAt,
-    }]));
+    const prepared = prepareOtlpExportEntry(this.output, snapshot);
     return {
       event: snapshot,
-      bytes: Buffer.byteLength(encoded),
+      prepared,
+      bytes: estimatePreparedOtlpExportEntryBytes(prepared),
       enqueuedAt,
     };
   }
@@ -684,11 +687,15 @@ export class OtlpDeliverySink {
     }
 
     return {
-      entries: spilloverBatch.items.map((item) => ({
-        event: cloneValue(item.data.event),
-        bytes: item.data.bytes,
-        enqueuedAt: item.data.enqueuedAt,
-      })),
+      entries: spilloverBatch.items.map((item) => {
+        const event = cloneValue(item.data.event);
+        return {
+          event,
+          prepared: prepareOtlpExportEntry(this.output, event),
+          bytes: item.data.bytes,
+          enqueuedAt: item.data.enqueuedAt,
+        };
+      }),
       spilloverBatch,
     };
   }
@@ -700,7 +707,9 @@ export class OtlpDeliverySink {
       ...this.output.headers,
     };
 
-    const serialized = JSON.stringify(toOtlpExportRequest(this.output, entries));
+    const serialized = JSON.stringify(
+      buildOtlpExportRequestFromPreparedEntries(entries.map((entry) => entry.prepared)),
+    );
 
     let body: string | Buffer = serialized;
     if (this.output.compression === 'gzip') {

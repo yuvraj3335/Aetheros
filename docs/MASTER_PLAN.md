@@ -1051,7 +1051,9 @@ This phase closes the remaining review-system product-truth gap and the validati
 
 ### 15.64 Runtime Truth And Performance Follow-Through
 
+<!-- Changed 2026-03-31: P77-T2 completed by preparing OTLP export entries once for queue sizing and batch assembly instead of estimating bytes via enqueue-time full-request serialization, and by documenting that channel-level deliveryHealth remains the shared cross-transport pressure signal because HTTP/OTLP bounded-block waits already overlap within a channel. -->
 This phase promotes the largest deferred runtime/performance items from the review tracker into explicit future tasks so they do not remain buried in slice notes.
+The shipped `P77-T2` follow-through now prepares OTLP export entries once for queue sizing and final batch assembly, and it records that PlugCore will continue using channel-level `deliveryHealth` summaries as the shared cross-transport pressure signal for now because HTTP and OTLP bounded-block waits already overlap within a channel instead of stacking linearly.
 
 | Task ID | Title | Dependencies | Acceptance Criteria | Validation |
 |---------|-------|-------------|---------------------|------------|

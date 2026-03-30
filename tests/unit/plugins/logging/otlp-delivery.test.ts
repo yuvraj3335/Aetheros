@@ -3,6 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OtlpDeliveryManager, resolveOtlpOutputs } from '../../../../src/plugins/logging/otlp-delivery.js';
+import {
+  estimatePreparedOtlpExportEntryBytes,
+  prepareOtlpExportEntry,
+} from '../../../../src/plugins/logging/otlp-serialization.js';
 import type { CanonicalLogEvent } from '../../../../src/plugins/logging.plugin.js';
 
 function createEvent(overrides: Partial<CanonicalLogEvent> = {}): CanonicalLogEvent {
@@ -372,6 +376,47 @@ describe('logging OTLP delivery manager', () => {
         value: { stringValue: 'orders-api' },
       }),
     ]));
+
+    await manager.close();
+  });
+
+  it('tracks queued OTLP bytes from prepared entry sizing before flush', async () => {
+    const outputConfig = {
+      id: 'otel-main',
+      url: 'http://collector:4318/v1/logs',
+      resourceAttributes: {
+        'service.namespace': 'platform',
+      },
+    } as const;
+    const manager = new OtlpDeliveryManager(
+      [outputConfig],
+      {
+        batch: {
+          maxItems: 10,
+          flushIntervalMs: 60_000,
+        },
+      },
+    );
+
+    await manager.control('pause', { destinationId: 'otel-main' });
+
+    const event = createEvent({
+      message: 'queued "payload"\nwith unicode ✓',
+      requestHeaders: {
+        'x-quoted': '"value"',
+      },
+    });
+    const resolvedOutput = resolveOtlpOutputs([outputConfig])[0];
+    const expectedQueuedBytes = estimatePreparedOtlpExportEntryBytes(
+      prepareOtlpExportEntry(resolvedOutput, event),
+    );
+
+    await manager.enqueue(event);
+
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      queueSize: 1,
+      queuedBytes: expectedQueuedBytes,
+    }));
 
     await manager.close();
   });

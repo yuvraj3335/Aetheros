@@ -3,8 +3,6 @@ import type { ResolvedOtlpOutputConfig } from './otlp-delivery.js';
 
 interface OtlpExportEntry {
   event: CanonicalLogEvent;
-  bytes?: number;
-  enqueuedAt?: number;
 }
 
 interface OtlpAttribute {
@@ -25,6 +23,11 @@ interface OtlpAnyValue {
   };
 }
 
+interface OtlpScope {
+  name: string;
+  version: string;
+}
+
 interface OtlpLogRecord {
   timeUnixNano: string;
   observedTimeUnixNano: string;
@@ -36,6 +39,13 @@ interface OtlpLogRecord {
   spanId?: string;
 }
 
+export interface PreparedOtlpExportEntry {
+  resourceAttributes: OtlpAttribute[];
+  scope: OtlpScope;
+  groupKey: string;
+  logRecord: OtlpLogRecord;
+}
+
 export const DEFAULT_OTLP_SCOPE_NAME = 'plugcore.logging';
 export const DEFAULT_OTLP_SCOPE_VERSION = '4.0.0';
 
@@ -43,55 +53,59 @@ export function buildOtlpExportRequestPreview(
   output: ResolvedOtlpOutputConfig,
   events: CanonicalLogEvent[],
 ): Record<string, unknown> {
-  return toOtlpExportRequest(output, events.map((event) => ({
-    event,
-    bytes: Buffer.byteLength(JSON.stringify(event)),
-    enqueuedAt: Date.now(),
-  })));
+  return buildOtlpExportRequestFromPreparedEntries(
+    events.map((event) => prepareOtlpExportEntry(output, event)),
+  );
 }
 
 export function toOtlpExportRequest(
   output: ResolvedOtlpOutputConfig,
   entries: OtlpExportEntry[],
 ): Record<string, unknown> {
+  return buildOtlpExportRequestFromPreparedEntries(
+    entries.map((entry) => prepareOtlpExportEntry(output, entry.event)),
+  );
+}
+
+export function prepareOtlpExportEntry(
+  output: ResolvedOtlpOutputConfig,
+  event: CanonicalLogEvent,
+): PreparedOtlpExportEntry {
+  const resourceAttributes = buildResourceAttributes(output, event);
+  const scope = buildScope(output);
+
+  return {
+    resourceAttributes,
+    scope,
+    groupKey: buildGroupKey(resourceAttributes, scope),
+    logRecord: toOtlpLogRecord(event),
+  };
+}
+
+export function estimatePreparedOtlpExportEntryBytes(entry: PreparedOtlpExportEntry): number {
+  return estimateJsonEncodedBytes(buildOtlpExportRequestFromPreparedEntries([entry]));
+}
+
+export function buildOtlpExportRequestFromPreparedEntries(
+  entries: PreparedOtlpExportEntry[],
+): Record<string, unknown> {
   const groups = new Map<string, {
     resourceAttributes: OtlpAttribute[];
-    scope: { name: string; version: string };
+    scope: OtlpScope;
     logRecords: OtlpLogRecord[];
   }>();
 
   for (const entry of entries) {
-    const resourceAttributes = toAttributes({
-      'service.name': entry.event.service.serviceName,
-      'service.version': entry.event.service.serviceVersion,
-      'deployment.environment.name': entry.event.service.environment,
-      'host.name': entry.event.service.hostname,
-      'telemetry.sdk.name': 'plugcore',
-      'telemetry.sdk.language': 'nodejs',
-      'telemetry.sdk.version': DEFAULT_OTLP_SCOPE_VERSION,
-      ...output.resourceAttributes,
-    });
-
-    const scope = {
-      name: output.scopeName,
-      version: output.scopeVersion,
-    };
-
-    const key = JSON.stringify({
-      resourceAttributes,
-      scope,
-    });
-
-    const existing = groups.get(key);
+    const existing = groups.get(entry.groupKey);
     if (existing) {
-      existing.logRecords.push(toOtlpLogRecord(entry.event));
+      existing.logRecords.push(entry.logRecord);
       continue;
     }
 
-    groups.set(key, {
-      resourceAttributes,
-      scope,
-      logRecords: [toOtlpLogRecord(entry.event)],
+    groups.set(entry.groupKey, {
+      resourceAttributes: entry.resourceAttributes,
+      scope: entry.scope,
+      logRecords: [entry.logRecord],
     });
   }
 
@@ -108,6 +122,36 @@ export function toOtlpExportRequest(
       ],
     })),
   };
+}
+
+function buildResourceAttributes(
+  output: ResolvedOtlpOutputConfig,
+  event: CanonicalLogEvent,
+): OtlpAttribute[] {
+  return toAttributes({
+    'service.name': event.service.serviceName,
+    'service.version': event.service.serviceVersion,
+    'deployment.environment.name': event.service.environment,
+    'host.name': event.service.hostname,
+    'telemetry.sdk.name': 'plugcore',
+    'telemetry.sdk.language': 'nodejs',
+    'telemetry.sdk.version': DEFAULT_OTLP_SCOPE_VERSION,
+    ...output.resourceAttributes,
+  });
+}
+
+function buildScope(output: ResolvedOtlpOutputConfig): OtlpScope {
+  return {
+    name: output.scopeName,
+    version: output.scopeVersion,
+  };
+}
+
+function buildGroupKey(resourceAttributes: OtlpAttribute[], scope: OtlpScope): string {
+  return JSON.stringify({
+    resourceAttributes,
+    scope,
+  });
 }
 
 export function toOtlpLogRecord(event: CanonicalLogEvent): OtlpLogRecord {
@@ -235,6 +279,63 @@ export function toAnyValue(value: unknown): OtlpAnyValue | undefined {
   }
 
   return { stringValue: String(value) };
+}
+
+function estimateJsonEncodedBytes(value: unknown): number {
+  if (value === null) {
+    return 4;
+  }
+
+  if (typeof value === 'string') {
+    return Buffer.byteLength(JSON.stringify(value));
+  }
+
+  if (typeof value === 'number') {
+    return Number.isFinite(value)
+      ? Buffer.byteLength(String(value))
+      : 4;
+  }
+
+  if (typeof value === 'boolean') {
+    return value ? 4 : 5;
+  }
+
+  if (Array.isArray(value)) {
+    let bytes = 2;
+    for (const [index, item] of value.entries()) {
+      if (index > 0) {
+        bytes += 1;
+      }
+      const normalized = item === undefined || typeof item === 'function' || typeof item === 'symbol'
+        ? null
+        : item;
+      bytes += estimateJsonEncodedBytes(normalized);
+    }
+    return bytes;
+  }
+
+  if (typeof value === 'object') {
+    const entries = Object.entries(value).filter(([, entry]) => (
+      entry !== undefined
+      && typeof entry !== 'function'
+      && typeof entry !== 'symbol'
+    ));
+
+    let bytes = 2;
+    for (const [index, [key, entry]] of entries.entries()) {
+      if (index > 0) {
+        bytes += 1;
+      }
+
+      bytes += Buffer.byteLength(JSON.stringify(key));
+      bytes += 1;
+      bytes += estimateJsonEncodedBytes(entry);
+    }
+
+    return bytes;
+  }
+
+  return Buffer.byteLength(JSON.stringify(String(value)));
 }
 
 export function normalizeTraceId(value: string | undefined): string | undefined {
