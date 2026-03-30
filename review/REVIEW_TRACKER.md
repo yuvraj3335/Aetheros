@@ -11,8 +11,8 @@
 |--------|-------|
 | Total slices | 43 |
 | Done | 37 |
-| In progress | 0 |
-| Pending | 6 |
+| In progress | 1 |
+| Pending | 5 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -55,7 +55,7 @@
 | R33 | core/proxy-ssrf | P8 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R34 | config/path-disk-smuggling | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R35 | perf/capacity-backpressure | P8 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R36 | openapi/impl-ui-drift | P8 | pending | - | - | - | - | - |
+| R36 | openapi/impl-ui-drift | P8 | in_progress | 2026-03-30 | - | 4 | 4 | pass |
 | R37 | modularize/delivery-files | P8 | pending | - | - | - | - | - |
 | R38 | modularize/diagnostics-learn | P8 | pending | - | - | - | - | - |
 | R39 | ui/a11y-resilience | P8 | pending | - | - | - | - | - |
@@ -2775,24 +2775,94 @@ _None_
 
 ### R36 — OpenAPI / Implementation / UI Drift
 
-**Status:** pending
-**Started:** -
+**Status:** in_progress
+**Started:** 2026-03-30
 **Completed:** -
 
 #### Findings
-_None yet_
+- **File:** `src/ui/react-app/src/types/api.ts`
+- **Function:** `MetricsAlertsResponse` type alias (line 126)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The React API type layer referenced `operations['getMetricsAlerts']`, but the canonical OpenAPI operation ID is `getMetricAlerts`.
+- **Failure scenario:** Any compile-time or editor-assisted use of `MetricsAlertsResponse` drifted away from the generated contract and could silently mask future backend shape changes behind the wrong operation key.
+- **Recommended fix:** Point the alias at `operations['getMetricAlerts']` so the UI type layer follows the generated operation ID exactly.
+
+- **File:** `src/ui/react-app/src/types/api.ts`
+- **Function:** `RuleCreateResponse` type alias (line 180)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The React API type layer modeled `createRule` as a `200` response even though the route implementation and OpenAPI contract return `201 Created`.
+- **Failure scenario:** Frontend mutations and type-level checks were validating against a status code that the server never emits, which weakens compile-time drift detection around the rule-creation path.
+- **Recommended fix:** Bind the alias to `operations['createRule']['responses']['201']`.
+
+- **File:** `openapi/admin-api.yaml`
+- **Function:** read-route response contracts (`/health`, `/recipes`, `/plugins`, `/rules`, `/metrics*`)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Multiple read routes return `ApiErrorResponse` via `sendServiceError`, but the OpenAPI spec omitted those fallback JSON error responses.
+- **Failure scenario:** Swagger output and generated types under-described real runtime behavior, so consumers saw incomplete contracts for failure paths and Fastify’s spec-derived route schemas did not advertise the responses actually returned on exceptions.
+- **Recommended fix:** Add `default` JSON error responses for each affected read route in the canonical spec and regenerate `src/generated/admin-api.ts`.
+
+- **File:** `openapi/admin-api.yaml`
+- **Function:** `/ui` and `/ui-legacy` response contracts
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The UI entrypoint routes can return `503` HTML when built assets are unavailable, but the OpenAPI spec only documented `200`.
+- **Failure scenario:** Operators and generated consumers were told the HTML entrypoints always succeed even though the runtime intentionally serves an unavailable page when assets are missing.
+- **Recommended fix:** Add explicit `503` HTML responses for both entrypoints and regenerate the OpenAPI-derived types.
 
 #### Fixes Applied
-_None yet_
+- **Location:** `src/ui/react-app/src/types/api.ts:126`, `MetricsAlertsResponse`
+- **Failure scenario:** The React type layer referenced a non-canonical operation ID and could drift from the generated admin contract.
+- **Root cause:** Manual alias wiring used `getMetricsAlerts` instead of the actual OpenAPI `operationId`, `getMetricAlerts`.
+- **Code change:** Repointed `MetricsAlertsResponse` to `operations['getMetricAlerts']['responses']['200']['content']['application/json']`.
+- **Why correct:** The alias now resolves to the exact generated operation used by `/metrics/alerts`, restoring compile-time parity between the React client and the spec.
+- **Compatibility:** No runtime behavior change; this is a type-contract correction only.
+
+- **Location:** `src/ui/react-app/src/types/api.ts:180`, `RuleCreateResponse`
+- **Failure scenario:** The UI modeled rule creation as a `200` response even though the admin route sends `201`.
+- **Root cause:** The alias was wired to the wrong response status in the generated operation map.
+- **Code change:** Updated the alias to `operations['createRule']['responses']['201']['content']['application/json']`.
+- **Why correct:** The type layer now matches both the OpenAPI contract and `registerRulesRoutes`, which sends `reply.status(201)` on successful rule creation.
+- **Compatibility:** No runtime behavior change; this only fixes the compile-time contract.
+
+- **Location:** `openapi/admin-api.yaml` plus regenerated `src/generated/admin-api.ts`
+- **Failure scenario:** Read-route failures returned `{ error: string }` bodies that were real at runtime but absent from the published contract.
+- **Root cause:** The canonical spec omitted default error responses for routes that already funnel exceptions through `sendServiceError`.
+- **Code change:** Added `default` `ApiErrorResponse` entries for `/health`, `/recipes`, `/plugins`, `/rules`, `/metrics`, `/metrics/json`, `/metrics/transitions`, and `/metrics/alerts`, then regenerated the OpenAPI types.
+- **Why correct:** These routes all share the same runtime error envelope, so documenting the default error response makes the OpenAPI contract reflect actual server behavior without changing the handlers.
+- **Compatibility:** Backward compatible; it broadens documentation and generated typing for existing runtime responses.
+
+- **Location:** `openapi/admin-api.yaml` plus regenerated `src/generated/admin-api.ts`
+- **Failure scenario:** `/ui` and `/ui-legacy` could legitimately return unavailable HTML while the spec claimed only `200`.
+- **Root cause:** The spec modeled only the happy path and missed the `hasBuiltOperatorUi()` guard in `registerUiRoutes`.
+- **Code change:** Added explicit `503` HTML responses for both entrypoints and regenerated the generated contract.
+- **Why correct:** The contract now matches the real routing behavior when UI assets are absent.
+- **Compatibility:** Backward compatible; it documents an already-shipped response path.
 
 #### Safe Cleanup Applied
-_None_
+- Added focused regressions in `tests/unit/admin/openapi.test.ts` covering default JSON error responses for read routes and `503` HTML responses for `/ui` and `/ui-legacy`.
+- Added `tests/unit/ui-react/api-types.test.ts` to pin the React alias layer to the generated OpenAPI operation ID for metrics alerts and the `201` response code for rule creation.
 
 #### Likely Issues Deferred
-_None_
+- **File:** `src/admin/routes/ui.ts`
+- **Function:** catch-all SPA handlers for `/ui/*` and `/ui-legacy/*`
+- **Category:** likely
+- **Confidence:** likely
+- **Description:** The spec documents the HTML entrypoints but not the wildcard asset/deep-link handlers used by the SPA router.
+- **Failure scenario:** External consumers reading only the OpenAPI document may not realize that nested SPA paths are intentionally served by the same HTML shell.
+- **Recommended fix:** Consider whether those wildcard routes belong in the public admin contract or should stay intentionally undocumented as static asset/deep-link infrastructure.
 
 #### Validation
-_Pending_
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- focused regression tests: PASS (`npx vitest run tests/unit/admin/openapi.test.ts tests/unit/ui-react/api-types.test.ts`)
+- full test suite: NOT CLEAN (`npm test`)
+- full-suite failure analysis: unrelated flaky baseline tests outside this slice failed during repeated full runs, while each passed immediately in isolation:
+  - `tests/integration/proxy.test.ts -t "should stream upstream response chunks when only logging response hooks are active"`: PASS in isolation
+  - `tests/unit/ui-react/operator-ui-pages.test.tsx -t "shows operator-friendly dashboard fallback states when logging runtime requests fail"`: PASS in isolation
+- slice status remains `in_progress` because the repository-wide `npm test` gate did not complete cleanly enough to close the slice formally.
 
 ---
 

@@ -1523,6 +1523,15 @@ export interface operations {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
             };
+            /** @description Health lookup failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
         };
     };
     getConfig: {
@@ -1747,6 +1756,15 @@ export interface operations {
                     "application/json": components["schemas"]["RecipesListResponse"];
                 };
             };
+            /** @description Recipe catalog lookup failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
         };
     };
     applyRecipe: {
@@ -1816,6 +1834,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginsListResponse"];
+                };
+            };
+            /** @description Plugin list failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
         };
@@ -2322,6 +2349,15 @@ export interface operations {
                     "application/json": components["schemas"]["RulesListResponse"];
                 };
             };
+            /** @description Rule list failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
         };
     };
     createRule: {
@@ -2748,6 +2784,15 @@ export interface operations {
                     "text/plain": components["schemas"]["MetricsPrometheusResponse"];
                 };
             };
+            /** @description Metrics export failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
         };
     };
     getMetricsJson: {
@@ -2766,6 +2811,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetricsJsonResponse"];
+                };
+            };
+            /** @description Metrics JSON export failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
         };
@@ -2790,6 +2844,15 @@ export interface operations {
                     "application/json": components["schemas"]["MetricsTransitionsResponse"];
                 };
             };
+            /** @description Metrics transition lookup failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
         };
     };
     getMetricAlerts: {
@@ -2808,6 +2871,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MetricsAlertsResponse"];
+                };
+            };
+            /** @description Metrics alert lookup failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
         };
@@ -2868,6 +2940,15 @@ export interface operations {
                     "text/html": components["schemas"]["OperatorUiHtmlResponse"];
                 };
             };
+            /** @description Operator UI assets are unavailable on this server instance. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": components["schemas"]["OperatorUiHtmlResponse"];
+                };
+            };
         };
     };
     getLegacyOperatorUiHtml: {
@@ -2881,6 +2962,15 @@ export interface operations {
         responses: {
             /** @description Compatibility alias for the React/Vite operator UI entrypoint. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": components["schemas"]["OperatorUiHtmlResponse"];
+                };
+            };
+            /** @description Operator UI assets are unavailable on this server instance. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -124,7 +124,7 @@ export type MetricsJsonResponse =
   operations['getMetricsJson']['responses']['200']['content']['application/json'];
 
 export type MetricsAlertsResponse =
-  operations['getMetricsAlerts']['responses']['200']['content']['application/json'];
+  operations['getMetricAlerts']['responses']['200']['content']['application/json'];
 
 export type MetricsTransitionsResponse =
   operations['getMetricTransitions']['responses']['200']['content']['application/json'];
@@ -178,7 +178,7 @@ export type RuleCreateRequest =
   operations['createRule']['requestBody']['content']['application/json'];
 
 export type RuleCreateResponse =
-  operations['createRule']['responses']['200']['content']['application/json'];
+  operations['createRule']['responses']['201']['content']['application/json'];
 
 export type RuleUpdateRequest =
   operations['updateRule']['requestBody']['content']['application/json'];

@@ -28,6 +28,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+        default:
+          description: Health lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /config:
     get:
       operationId: getConfig
@@ -185,6 +191,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RecipesListResponse'
+        default:
+          description: Recipe catalog lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /recipes/apply:
     post:
       operationId: applyRecipe
@@ -235,6 +247,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PluginsListResponse'
+        default:
+          description: Plugin list failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /plugins/{name}:
     parameters:
       - $ref: '#/components/parameters/PluginNameParam'
@@ -592,6 +610,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RulesListResponse'
+        default:
+          description: Rule list failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
     post:
       operationId: createRule
       tags: [Rules]
@@ -890,6 +914,12 @@ paths:
             text/plain:
               schema:
                 $ref: '#/components/schemas/MetricsPrometheusResponse'
+        default:
+          description: Metrics export failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /metrics/json:
     get:
       operationId: getMetricsJson
@@ -901,6 +931,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MetricsJsonResponse'
+        default:
+          description: Metrics JSON export failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /metrics/transitions:
     get:
       operationId: getMetricTransitions
@@ -914,6 +950,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MetricsTransitionsResponse'
+        default:
+          description: Metrics transition lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /metrics/alerts:
     get:
       operationId: getMetricAlerts
@@ -925,6 +967,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MetricsAlertsResponse'
+        default:
+          description: Metrics alert lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /capabilities:
     get:
       operationId: getCapabilities
@@ -959,6 +1007,12 @@ paths:
             text/html:
               schema:
                 $ref: '#/components/schemas/OperatorUiHtmlResponse'
+        '503':
+          description: Operator UI assets are unavailable on this server instance.
+          content:
+            text/html:
+              schema:
+                $ref: '#/components/schemas/OperatorUiHtmlResponse'
   /ui-legacy:
     get:
       operationId: getLegacyOperatorUiHtml
@@ -966,6 +1020,12 @@ paths:
       responses:
         '200':
           description: Compatibility alias for the React/Vite operator UI entrypoint.
+          content:
+            text/html:
+              schema:
+                $ref: '#/components/schemas/OperatorUiHtmlResponse'
+        '503':
+          description: Operator UI assets are unavailable on this server instance.
           content:
             text/html:
               schema:

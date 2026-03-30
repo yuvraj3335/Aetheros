@@ -225,6 +225,98 @@ describe('admin OpenAPI integration', () => {
     });
   });
 
+  it('documents default JSON error responses for read routes and 503 HTML fallbacks for UI entrypoints', async () => {
+    const res = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      paths: {
+        '/health': {
+          get: {
+            responses: expect.objectContaining({
+              default: expect.objectContaining({
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/ApiErrorResponse' },
+                  },
+                },
+              }),
+            }),
+          },
+        },
+        '/recipes': {
+          get: {
+            responses: expect.objectContaining({
+              default: expect.any(Object),
+            }),
+          },
+        },
+        '/plugins': {
+          get: {
+            responses: expect.objectContaining({
+              default: expect.any(Object),
+            }),
+          },
+        },
+        '/rules': {
+          get: {
+            responses: expect.objectContaining({
+              default: expect.any(Object),
+            }),
+          },
+        },
+        '/metrics': {
+          get: {
+            responses: expect.objectContaining({
+              default: expect.any(Object),
+            }),
+          },
+        },
+        '/metrics/json': {
+          get: {
+            responses: expect.objectContaining({
+              default: expect.any(Object),
+            }),
+          },
+        },
+        '/metrics/transitions': {
+          get: {
+            responses: expect.objectContaining({
+              default: expect.any(Object),
+            }),
+          },
+        },
+        '/metrics/alerts': {
+          get: {
+            responses: expect.objectContaining({
+              default: expect.any(Object),
+            }),
+          },
+        },
+        '/ui': {
+          get: {
+            responses: expect.objectContaining({
+              '503': expect.objectContaining({
+                content: {
+                  'text/html': {
+                    schema: { $ref: '#/components/schemas/OperatorUiHtmlResponse' },
+                  },
+                },
+              }),
+            }),
+          },
+        },
+        '/ui-legacy': {
+          get: {
+            responses: expect.objectContaining({
+              '503': expect.any(Object),
+            }),
+          },
+        },
+      },
+    });
+  });
+
   it('returns PlugCore-style validation errors when schema validation fails', async () => {
     const res = await admin.fastify.inject({
       method: 'GET',
