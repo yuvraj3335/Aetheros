@@ -5,7 +5,7 @@
 
 ## Scope
 
-This plan defines 31 review slices across 7 phases covering every source directory in PlugCore.
+This plan defines 43 review slices across 9 phases covering every source directory in PlugCore.
 Each slice performs a full cycle: deep inspect, audit, dry-run reasoning, bug identification, fix, lint fix, track.
 
 ## Phase Overview
@@ -19,6 +19,8 @@ Each slice performs a full cycle: deep inspect, audit, dry-run reasoning, bug id
 | P5 | CLI & entry points | R20-R21 | Smaller scope, fewer dependencies |
 | P6 | UI quality & polish | R22-R28 | Full backend must be solid before UI polish |
 | P7 | Tests & cross-cutting | R29-R31 | Final sweep after all code changes |
+| P8 | Security, perf, drift, ops, docs (second wave) | R32-R41 | All P1-P7 changes settled; now audit security surfaces, capacity, doc truth |
+| P9 | UI dark minimal redesign (visual overhaul) | R42-R43 | Priority: transform from warm/heavy to dark/sleek before P8 runs |
 
 ---
 
@@ -684,3 +686,301 @@ Each slice performs a full cycle: deep inspect, audit, dry-run reasoning, bug id
 - Coverage report documented
 - Top 5 gaps identified with skeleton tests
 - At least 2 new test cases for bugs found in earlier slices
+
+---
+
+## Phase 8: Second Wave — Security, Performance, Drift, Ops, Docs
+
+### R32 — Security: Admin Surface AuthZ & API Key Handling
+
+**Files:**
+- `src/admin/auth.ts`
+- `src/admin/server.ts`
+- `src/admin/routes/config.ts`
+- `src/admin/routes/plugins.ts`
+- `src/admin/routes/rules.ts`
+
+**Audit focus:**
+- AuthZ completeness: Does every admin route enforce authentication? Are there any routes that bypass `verifyAdminAuth`?
+- API key handling: Are key values ever written to logs, error responses, or stack traces? Is timing-safe comparison used consistently?
+- Error responses: Do validation errors or 500s leak file paths, stack traces, or internal config structure?
+- CORS: Is the admin server's CORS configuration present and appropriately restrictive?
+- Header injection: Can malformed `Authorization` header values trigger unexpected behavior?
+
+**Acceptance criteria:**
+- All admin routes confirmed to require auth or have explicit exemption documented
+- No key material in logs or error payloads confirmed
+- CORS stance documented or hardened
+- At least 1 confirmed security fix
+
+---
+
+### R33 — Security: Proxy/SSRF & Outbound Delivery Trust
+
+**Files:**
+- `src/core/proxy.ts`
+- `src/plugins/logging/http-delivery.ts` (config + URL handling)
+- `src/plugins/logging/otlp-delivery.ts` (config + URL handling)
+
+**Audit focus:**
+- `parseTargetUrl`: Does it allow `file://`, `ftp://`, or internal IP ranges (127.x, 169.254.x, 10.x, 172.16-31.x, 192.168.x)? DNS rebinding scenarios?
+- Upstream URL rules: Are delivery endpoint URLs (from config) validated at startup or only at send time?
+- Config-supplied URL trust: Can a POST `/admin/apply` inject a delivery URL pointing to internal infrastructure?
+- `assertValidHttpUrl` divergence: Does validation logic differ between http-delivery and otlp-delivery?
+
+**Acceptance criteria:**
+- SSRF surface in `parseTargetUrl` documented with any needed restrictions
+- Delivery URL validation confirmed or hardened
+- At least 1 SSRF-related finding documented or confirmed clean
+
+---
+
+### R34 — Security: Path/Disk & Config Apply Smuggling
+
+**Files:**
+- `src/config/loader.ts` (`loadConfigFile`)
+- `src/cli/` entry points accepting `--config` flag
+- `src/admin/routes/config.ts` (POST /admin/apply)
+- `src/admin/services/` (config apply service)
+
+**Audit focus:**
+- Config file paths: Is the `--config` CLI argument sanitized against path traversal?
+- Symlink traversal: Does `loadConfigFile` follow symlinks into sensitive locations?
+- POST apply smuggling: Can deeply nested YAML/JSON keys cause prototype pollution? Are YAML anchors/aliases bounded?
+- YAML parsing safety: Is a safe parser mode used (no `js-yaml` `load()` with untrusted input — must be `safeLoad()` or schema-restricted)?
+
+**Acceptance criteria:**
+- Config file path handling audited end-to-end
+- YAML parsing safety confirmed
+- POST apply input validated against schema before processing
+- At least 1 confirmed fix or clean confirmation with evidence
+
+---
+
+### R35 — Performance & Capacity
+
+**Files:**
+- `src/plugins/logging.plugin.ts` (hot path: `emitEvent`, `onRequest`, `onResponse`)
+- `src/plugins/logging/http-delivery.ts` (queue and backpressure)
+- `src/plugins/logging/otlp-delivery.ts` (queue and backpressure)
+- `src/core/server.ts` (`handleRequest` hot path)
+
+**Audit focus:**
+- Hot-path allocations: Does `emitEvent` create unnecessary object copies or array spreads on every request?
+- Backpressure: What happens when both HTTP and OTLP delivery queues are full simultaneously? Is there coordinated backpressure back to `emitEvent`?
+- Spillover interaction: Does the spillover system engage before queues overflow, or only after data loss?
+- Timeouts alignment: Are delivery, proxy, and request timeouts consistent and sensibly ordered (proxy < request)?
+- Timer accumulation: Are `setTimeout`/`setInterval` handles consistently cleared in cleanup paths?
+
+**Acceptance criteria:**
+- Hot-path allocation profile documented
+- Backpressure flow traced end-to-end (enqueue → full → spillover → drain)
+- At least 1 performance or capacity fix
+
+---
+
+### R36 — OpenAPI / Implementation / UI Drift
+
+**Files:**
+- `openapi/` spec files (all admin routes)
+- `src/admin/routes/` (all route files)
+- `src/ui/react-app/src/lib/api.ts`
+- `src/ui/react-app/src/types/api.ts`
+- `src/admin/openapi.ts`
+
+**Audit focus:**
+- For every admin route: does the Fastify JSON schema match the OpenAPI spec? Do the TypeScript types match both? Does `api.ts` call the correct method, path, and expect the right response shape?
+- Missing fields: Response fields returned by the implementation but absent from spec or React types
+- Extra fields: Spec-defined fields the implementation never sends
+- Error shape consistency: Do all error responses follow a consistent `{ error: string }` shape across spec, implementation, and React error handling?
+
+**Acceptance criteria:**
+- Every admin route cross-checked (spec vs Fastify schema vs React types vs api.ts call)
+- Drift table produced listing any mismatches
+- At least 2 drift fixes applied
+
+---
+
+### R37 — Second Wave Modularization: Delivery Files
+
+**Files:**
+- `src/plugins/logging/http-delivery.ts`
+- `src/plugins/logging/otlp-delivery.ts`
+
+**Extraction targets:**
+- `http-delivery.ts`: Vendor resolver functions (`resolveDatadogOutput`, `resolveSplunkHecOutput`, `resolveElasticOutput`, `resolveLokiOutput`) → `http-delivery-vendors.ts`
+- Shared utilities (`cloneValue`, `isPlainObject`, `truncate`, `readResponseBody`, `assertValidHttpUrl`) duplicated across both files → `delivery-utils.ts`
+- `otlp-delivery.ts`: OTLP serialization functions (`toOtlpExportRequest`, `toOtlpLogRecord`, `toAnyValue`, `normalizeTraceId`, `normalizeSpanId`) → `otlp-serialization.ts`
+
+**Modularization rules:** Same as R09-R14 — no logic changes, public API preserved, barrel re-exports, all import paths continue to work.
+
+**Acceptance criteria:**
+- `http-delivery.ts` reduced to under 900 lines
+- `otlp-delivery.ts` reduced to under 750 lines
+- Shared utilities deduplicated into one module
+- Zero lint regressions, build passes, all tests pass
+
+---
+
+### R38 — Second Wave Modularization: Diagnostics & Learn
+
+**Files:**
+- `src/config/diagnostics.ts`
+- `src/ui/react-app/src/lib/learn.ts`
+
+**Extraction targets:**
+- `diagnostics.ts`: Message-building group → `diagnostics-messages.ts`; fuzzy-match utilities (`getClosestValue`, `levenshteinDistance`) → `diagnostics-fuzzy.ts`; path-inference regex cluster → `diagnostics-path-inference.ts`
+- `learn.ts`: Static tutorial data structures → `learn-content.ts`; builder logic separated from static content
+
+**Acceptance criteria:**
+- `diagnostics.ts` reduced to under 550 lines
+- `learn.ts` reduced to under 500 lines
+- Zero lint regressions, build passes, all tests pass
+
+---
+
+### R39 — UX / Accessibility / Resilience
+
+**Files:**
+- `src/ui/react-app/src/shell.tsx`
+- `src/ui/react-app/src/components/ui.tsx`
+- `src/ui/react-app/src/lib/sse-bridge.tsx`
+- `src/ui/react-app/src/routes/` (setup wizard pages)
+
+**Audit focus:**
+- Focus order: Does Tab order follow visual reading order? Are modals/dialogs focus-trapped?
+- Labels: Do all form inputs have associated `<label>` elements or `aria-label`? Do icon-only buttons have `aria-label`?
+- Keyboard nav on wizard: Can the setup wizard be completed entirely with keyboard?
+- Keyboard nav on tables: Can table row action buttons be reached without a mouse?
+- Offline/admin-down: When the admin API is unreachable, does the UI show a clear actionable error state rather than blank panels?
+- SSE reconnect: Does `sse-bridge.tsx` reconnect after network interruption with backoff? Can duplicate events arrive post-reconnect and are they deduplicated?
+
+**Acceptance criteria:**
+- All form fields verified for label association
+- All icon-only interactive elements have `aria-label`
+- SSE reconnect logic traced and verified or hardened
+- Offline/error state documented for all panels
+- At least 2 a11y fixes and 1 resilience fix
+
+---
+
+### R40 — Packaging & Ops
+
+**Files:**
+- `Dockerfile`
+- `deploy/docker-compose.sidecar.yaml`
+- `deploy/kubernetes-sidecar.yaml`
+- `src/cli/` (env-only vs YAML config paths)
+
+**Audit focus:**
+- Dockerfile: Does the healthcheck use the correct admin port env var? Is `start-period` adequate for cold starts? No dev artifacts in runtime stage?
+- Signals: Does `dumb-init` forward SIGTERM to Node.js? Does graceful shutdown complete within Docker stop timeout?
+- Compose/K8s: Are liveness/readiness probes defined in K8s manifest pointing to `/health`? Resource limits and requests set?
+- Env-only config: Can the server boot with zero config files using only environment variables? Is this path documented in CLI help?
+
+**Acceptance criteria:**
+- Docker healthcheck verified correct
+- K8s probes confirmed present
+- Env-only boot path tested or documented
+- At least 1 ops fix
+
+---
+
+### R41 — Product Truth / Docs
+
+**Files:**
+- `README.md`
+- `docs/SECURITY_HARDENING.md`
+- `docs/FAILURE_MODES.md`
+- `docs/SRE_RUNBOOKS.md`
+
+**Audit focus:**
+- README vs actual behavior: Does the README accurately reflect current config format, CLI flags, and feature set? References to removed/renamed features?
+- `SECURITY_HARDENING.md` vs code paths: Do hardening recommendations match what the code actually does (cross-reference R32 findings)?
+- `FAILURE_MODES.md` vs code: Are documented failure modes still accurate after P1-P7 fixes?
+- `SRE_RUNBOOKS.md`: Do runbook commands reference current CLI flags and config keys?
+- Dead doc sections: Any sections describing features that no longer exist?
+
+**Acceptance criteria:**
+- README accuracy verified for config format and CLI flags
+- At least 1 doc section updated to match current code
+- Security hardening claims verified against code
+- At least 1 FAILURE_MODES or SRE_RUNBOOKS correction
+
+---
+
+## Phase 9: UI Dark Minimal Redesign (Priority — run before P8)
+
+> **Goal:** Transform the UI from warm, heavy, college-project aesthetic to dark, sleek, minimal, professional.
+> Uses `review/prompts/ui-dark-redesign-agent.md` — the agent decides implementation details.
+
+### R42 — Dark Redesign Part 1: Global Tokens, Sidebar, Navigation, Layout Shell
+
+**Files:**
+- `src/ui/react-app/src/styles.css` (`:root` variables, `.sidebar`, `.nav-link`, `.nav-link-active`, `.topbar`, `.brand`, `.sidebar-*`, `.progress-*`, `.app-shell`, `.main-shell`, `.content`, `.page-shell`)
+- `src/ui/react-app/src/shell.tsx` (check for any inline styles or hardcoded colors)
+
+**Design problems to solve:**
+- The entire color palette is warm (beige backgrounds, orange accents, cream text) — must be replaced with a cool dark system
+- The sidebar has a warm orange radial glow on top of a dark navy — it looks dated
+- Nav links animate with `translateX` on hover — playful, not professional
+- Nav link active/hover states are inconsistent (both use the same treatment)
+- The topbar floats with no visual anchor — no border, just a bottom margin
+- CSS variables are defined but dozens of hardcoded hex/rgba values exist throughout the file bypassing the variable system
+- There are no CSS variables for elevated surface backgrounds, hover states, or accent-subtle tints — forcing hardcoded values everywhere
+
+**Scope:**
+- Replace the entire `:root` custom property block with a dark-mode token system
+- Remove all hardcoded color values in the sidebar, nav, topbar, and shell sections
+- All colors must go through CSS variables — zero hardcoded hex/rgba in scope sections
+- The `backdrop-filter: blur` on cards/panels should be removed (useless on dark backgrounds, adds paint cost)
+
+**Acceptance criteria:**
+- No warm colors visible anywhere in the shell, sidebar, or navigation
+- No hardcoded hex/rgba color values in the `:root`, sidebar, nav, topbar, or shell CSS sections
+- All colors flow through CSS variables
+- Active nav link is visually distinct from hover (e.g. accent-colored left-border indicator)
+- Topbar has clear visual separation from page content
+- `npm run build` passes, `npm run lint` passes
+
+---
+
+### R43 — Dark Redesign Part 2: Components, Typography, Density
+
+**Files:**
+- `src/ui/react-app/src/styles.css` (all component classes: `.card`, `.panel`, `.button*`, `.badge*`, `.notice*`, `.wizard-step*`, `.code-block`, `.data-table`, `.help-*`, `.import-dropzone`, `.text-input`, `.select-input`, `.text-area`, `.toast*`, `.nested-card`, `.welcome-*`, `.capability-focus`, `.inline-code`, `.metric-*`, `.docs-api-item*`)
+- `src/ui/react-app/src/components/ui.tsx` (read to understand component structure — do not change TypeScript logic)
+
+**Design problems to solve:**
+- Cards and panels have excessive `border-radius` (1.2rem) making them look "bubbly" and toy-like
+- Heavy `box-shadow` on every card (`0 24px 64px`) creates visual clutter across all pages
+- Buttons use dark navy background with cream text — looks like 2010 government website
+- Ghost button has opaque white background — completely wrong for dark mode
+- Warning/error buttons use light pastel backgrounds — wrong for dark mode
+- Badges use warm-tinted backgrounds — inconsistent with a cool dark palette
+- Form inputs have opaque white background — wrong for dark mode
+- The wizard step active state uses warm orange highlight
+- Code blocks use a bespoke dark navy (`#11263f`) that doesn't match the rest of the dark system
+- Notices use warm-tinted backgrounds inconsistent with the redesigned semantic colors
+- The `capability-focus` box uses warm cream background
+- `.docs-api-item` has white frosted background — wrong for dark mode
+- Component spacing/padding is too loose, making pages feel sparse and bloated simultaneously
+- Font weight hierarchy is flat — insufficient visual differentiation between headings and body
+
+**Scope:**
+- All component color values → CSS variables (zero hardcoded hex/rgba remaining in scope)
+- Reduce `border-radius` across all components for sharper, more precise geometry
+- Remove or dramatically reduce `box-shadow` — use `border` for separation instead
+- Fix all button variants for dark mode
+- Fix all badge variants for dark mode
+- Fix form inputs for dark mode
+- Fix all remaining warm-color highlights (wizard, capability focus, dropzone hover, help button open)
+- Typography: add `letter-spacing: -0.02em` to headings and metric values for modern feel
+- Tighten component density: reduce padding where it's excessive
+
+**Acceptance criteria:**
+- No warm colors visible on any component across any page
+- No hardcoded hex/rgba color values anywhere in the entire CSS file
+- All components visually consistent — the palette feels like a single cohesive system
+- Reduced visual weight: pages feel crisp and information-dense, not spacious and bloated
+- `npm run build` passes, `npm run lint` passes

@@ -1,17 +1,18 @@
 # PlugCore Review Tracker
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
+> **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** None (all review slices complete)
+> **Next recommended slice:** R42 (Dark Redesign Part 1: Global Tokens, Sidebar, Navigation, Layout Shell)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
-| Total slices | 31 |
+| Total slices | 43 |
 | Done | 31 |
 | In progress | 0 |
-| Pending | 0 |
+| Pending | 12 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -41,15 +42,27 @@
 | R20 | cli/commands | P5 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R21 | cli/utils+entry | P5 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R22 | ui/shell+navigation | P6 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R23 | ui/dashboard+setup | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
-| R24 | ui/events+simulator | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
-| R25 | ui/configuration+outputs | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
-| R26 | ui/delivery+metrics+spillover | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
+| R23 | ui/dashboard+setup | P6 | done | 2026-03-30 | 2026-03-30 | 12 | 6 | pass |
+| R24 | ui/events+simulator | P6 | done | 2026-03-30 | 2026-03-30 | 12 | 6 | pass |
+| R25 | ui/configuration+outputs | P6 | done | 2026-03-30 | 2026-03-30 | 12 | 6 | pass |
+| R26 | ui/delivery+metrics+spillover | P6 | done | 2026-03-30 | 2026-03-30 | 12 | 6 | pass |
 | R27 | ui/secondary pages | P6 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
-| R28 | ui/shared components+libs | P6 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
+| R28 | ui/shared components+libs | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 3 | pass |
 | R29 | rules/engine+matchers | P7 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R30 | plugins/logging subsystem | P7 | done | 2026-03-30 | 2026-03-30 | 7 | 5 | pass |
 | R31 | tests/coverage audit | P7 | done | 2026-03-30 | 2026-03-30 | 7 | 7 | pass |
+| R32 | admin/security-authz | P8 | pending | - | - | - | - | - |
+| R33 | core/proxy-ssrf | P8 | pending | - | - | - | - | - |
+| R34 | config/path-disk-smuggling | P8 | pending | - | - | - | - | - |
+| R35 | perf/capacity-backpressure | P8 | pending | - | - | - | - | - |
+| R36 | openapi/impl-ui-drift | P8 | pending | - | - | - | - | - |
+| R37 | modularize/delivery-files | P8 | pending | - | - | - | - | - |
+| R38 | modularize/diagnostics-learn | P8 | pending | - | - | - | - | - |
+| R39 | ui/a11y-resilience | P8 | pending | - | - | - | - | - |
+| R40 | ops/dockerfile-k8s | P8 | pending | - | - | - | - | - |
+| R41 | docs/product-truth | P8 | pending | - | - | - | - | - |
+| R42 | ui-dark-redesign/tokens+shell | P9 | pending | - | - | - | - | - |
+| R43 | ui-dark-redesign/components+density | P9 | pending | - | - | - | - | - |
 
 ---
 
@@ -2535,3 +2548,273 @@ _None_
 - Top uncovered P1/P2 risk gap: `src/config/interop/otel.ts` (56.29% lines). Scenario: authenticator-extension warnings, legacy OTLP HTTP endpoint failures, and TLS/compression translation branches remain thinly covered. Skeleton test: `it('warns on authenticator extensions and rejects legacy OTLP exporters that lack an HTTP logs endpoint')`.
 - Top uncovered P1/P2 risk gap: `src/config/interop/fluentbit.ts` (54.72% lines). Scenario: classic Fluent Bit continuation lines, duplicate-key normalization, and unsupported list parsing still lack a focused fixture matrix. Skeleton test: `it('warns when classic Fluent Bit output blocks contain continued lines that cannot be represented faithfully')`.
 - Review-plan inventory drift remains: `review/REVIEW_PLAN.md` says 63 files in `tests/`, while the current repo contains 70 files under `tests/` (27,491 lines total).
+
+---
+
+### R32 — Security: Admin Surface AuthZ & API Key Handling
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Findings
+_None yet_
+
+#### Fixes Applied
+_None yet_
+
+#### Safe Cleanup Applied
+_None_
+
+#### Likely Issues Deferred
+_None_
+
+#### Validation
+_Pending_
+
+---
+
+### R33 — Security: Proxy/SSRF & Outbound Delivery Trust
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Findings
+_None yet_
+
+#### Fixes Applied
+_None yet_
+
+#### Safe Cleanup Applied
+_None_
+
+#### Likely Issues Deferred
+_None_
+
+#### Validation
+_Pending_
+
+---
+
+### R34 — Security: Path/Disk & Config Apply Smuggling
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Findings
+_None yet_
+
+#### Fixes Applied
+_None yet_
+
+#### Safe Cleanup Applied
+_None_
+
+#### Likely Issues Deferred
+_None_
+
+#### Validation
+_Pending_
+
+---
+
+### R35 — Performance & Capacity
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Findings
+_None yet_
+
+#### Fixes Applied
+_None yet_
+
+#### Safe Cleanup Applied
+_None_
+
+#### Likely Issues Deferred
+_None_
+
+#### Validation
+_Pending_
+
+---
+
+### R36 — OpenAPI / Implementation / UI Drift
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Findings
+_None yet_
+
+#### Fixes Applied
+_None yet_
+
+#### Safe Cleanup Applied
+_None_
+
+#### Likely Issues Deferred
+_None_
+
+#### Validation
+_Pending_
+
+---
+
+### R37 — Second Wave Modularization: Delivery Files
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Findings
+_None yet_
+
+#### Fixes Applied
+_None yet_
+
+#### Safe Cleanup Applied
+_None_
+
+#### Likely Issues Deferred
+_None_
+
+#### Validation
+_Pending_
+
+---
+
+### R38 — Second Wave Modularization: Diagnostics & Learn
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Findings
+_None yet_
+
+#### Fixes Applied
+_None yet_
+
+#### Safe Cleanup Applied
+_None_
+
+#### Likely Issues Deferred
+_None_
+
+#### Validation
+_Pending_
+
+---
+
+### R39 — UX / Accessibility / Resilience
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Findings
+_None yet_
+
+#### Fixes Applied
+_None yet_
+
+#### Safe Cleanup Applied
+_None_
+
+#### Likely Issues Deferred
+_None_
+
+#### Validation
+_Pending_
+
+---
+
+### R40 — Packaging & Ops
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Findings
+_None yet_
+
+#### Fixes Applied
+_None yet_
+
+#### Safe Cleanup Applied
+_None_
+
+#### Likely Issues Deferred
+_None_
+
+#### Validation
+_Pending_
+
+---
+
+### R41 — Product Truth / Docs
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Findings
+_None yet_
+
+#### Fixes Applied
+_None yet_
+
+#### Safe Cleanup Applied
+_None_
+
+#### Likely Issues Deferred
+_None_
+
+#### Validation
+_Pending_
+
+---
+
+### R42 — Dark Redesign Part 1: Global Tokens, Sidebar, Navigation, Layout Shell
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Design Problems Addressed
+_None yet_
+
+#### CSS Variables Added/Changed
+_None yet_
+
+#### Components Restyled
+_None yet_
+
+#### Validation
+_Pending_
+
+---
+
+### R43 — Dark Redesign Part 2: Components, Typography, Density
+
+**Status:** pending
+**Started:** -
+**Completed:** -
+
+#### Design Problems Addressed
+_None yet_
+
+#### CSS Variables Added/Changed
+_None yet_
+
+#### Components Restyled
+_None yet_
+
+#### Validation
+_Pending_

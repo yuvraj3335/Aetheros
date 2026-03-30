@@ -72,10 +72,14 @@ _select_prompt() {
   local slice_num=${next_slice#R}
   slice_num=$((10#$slice_num))  # force decimal interpretation
 
-  if [[ $slice_num -ge 9 && $slice_num -le 14 ]]; then
+  if [[ $slice_num -ge 9 && $slice_num -le 14 ]] || [[ $slice_num -eq 37 || $slice_num -eq 38 ]]; then
     echo "modularization"
-  elif [[ $slice_num -ge 22 && $slice_num -le 28 ]]; then
+  elif [[ $slice_num -ge 22 && $slice_num -le 28 ]] || [[ $slice_num -eq 39 ]]; then
     echo "ui-review"
+  elif [[ $slice_num -ge 32 && $slice_num -le 34 ]]; then
+    echo "security-review"
+  elif [[ $slice_num -eq 42 || $slice_num -eq 43 ]]; then
+    echo "ui-dark-redesign"
   else
     echo "review"
   fi
@@ -109,7 +113,7 @@ _auto_commit() {
   # Try to extract which slice was completed from the tracker diff
   local completed_line slice_id commit_msg
   completed_line=$(git diff -- review/REVIEW_TRACKER.md 2>/dev/null \
-    | grep "^+|.*| *done *|" | head -1 || true)
+    | grep "^+| R[0-9]\+.*| done |" | head -1 || true)
 
   if [[ -n "$completed_line" ]]; then
     slice_id=$(echo "$completed_line" | awk -F'|' '{print $2}' | xargs)
@@ -276,7 +280,7 @@ while true; do
   # --- Snapshot state before running Codex ---
   PENDING_BEFORE=0
   if [[ -f "$TRACKER" ]]; then
-    PENDING_BEFORE=$(grep -ic "| *pending *|" "$TRACKER" || true)
+    PENDING_BEFORE=$(grep -c "| R[0-9]\+.*| pending |" "$TRACKER" || true)
     PENDING_BEFORE=${PENDING_BEFORE:-0}
   fi
   COMMITS_BEFORE=$(git -C "$REPO_DIR" rev-list --count HEAD 2>/dev/null || echo 0)
@@ -341,7 +345,7 @@ while true; do
   # --- Count pending slices after the run ---
   PENDING_AFTER=0
   if [[ -f "$TRACKER" ]]; then
-    PENDING_AFTER=$(grep -ic "| *pending *|" "$TRACKER" || true)
+    PENDING_AFTER=$(grep -c "| R[0-9]\+.*| pending |" "$TRACKER" || true)
     PENDING_AFTER=${PENDING_AFTER:-0}
   fi
   SLICES_THIS_RUN=$(( PENDING_BEFORE - PENDING_AFTER ))
