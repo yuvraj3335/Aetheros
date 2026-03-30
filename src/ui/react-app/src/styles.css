@@ -900,6 +900,194 @@ textarea {
   color: var(--error);
 }
 
+.runtime-analytics-page {
+  gap: 1.1rem;
+}
+
+.runtime-summary-grid {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: stretch;
+}
+
+.runtime-summary-card {
+  min-height: 100%;
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.98) 0%, hsl(210 33% 98% / 0.98) 100%);
+  border-color: var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.runtime-surface-card {
+  background: hsl(0 0% 100% / 0.95);
+  border-color: var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.runtime-channel-grid,
+.runtime-section-stack,
+.runtime-event-layout,
+.runtime-metrics-layout,
+.runtime-detail-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.runtime-channel-grid {
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+
+.runtime-event-layout,
+.runtime-metrics-layout {
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+  align-items: start;
+}
+
+.runtime-channel-card .card-body,
+.runtime-table-card .card-body {
+  gap: 0.9rem;
+}
+
+.runtime-channel-overview,
+.runtime-filter-header {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.runtime-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.runtime-summary-note,
+.runtime-event-meta,
+.runtime-signal-empty,
+.runtime-endpoint-card p {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.runtime-detail-metric-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.runtime-detail-metric {
+  padding: 0.88rem 0.9rem;
+  background: var(--bg-panel-strong);
+  border-color: var(--border-subtle);
+  box-shadow: none;
+}
+
+.runtime-detail-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
+}
+
+.runtime-detail-panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.95rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel-strong);
+}
+
+.runtime-signal-stack,
+.runtime-top-path-list,
+.runtime-event-list,
+.runtime-recommendation-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.runtime-signal-group {
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.runtime-signal-group:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.runtime-path-card,
+.runtime-event-card,
+.runtime-endpoint-card,
+.runtime-recommendation-card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.95rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel-strong);
+}
+
+.runtime-path-card-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+}
+
+.runtime-path-card-header h3,
+.runtime-endpoint-card h3 {
+  margin: 0;
+}
+
+.runtime-event-row {
+  align-items: center;
+}
+
+.runtime-event-main {
+  min-width: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.runtime-event-side {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: end;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.runtime-guidance-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.45rem;
+  color: var(--text-muted);
+}
+
+.runtime-endpoint-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.runtime-endpoint-card code,
+.runtime-recommendation-card code {
+  font-size: 0.84rem;
+}
+
+.runtime-table {
+  border-color: var(--border-subtle);
+  box-shadow: none;
+}
+
+.runtime-table .data-table th {
+  background: hsl(210 33% 98% / 0.98);
+}
+
+.runtime-table .data-table td {
+  background: transparent;
+}
+
 .panel {
   overflow: hidden;
 }
@@ -1861,7 +2049,9 @@ textarea {
 
   .dashboard-focus-grid,
   .dashboard-first-run-hero,
-  .setup-flow-layout {
+  .setup-flow-layout,
+  .runtime-event-layout,
+  .runtime-metrics-layout {
     grid-template-columns: 1fr;
   }
 
@@ -1887,5 +2077,16 @@ textarea {
   .kv-row {
     grid-template-columns: 1fr;
     gap: 0.35rem;
+  }
+
+  .runtime-path-card-header,
+  .runtime-event-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .runtime-event-side {
+    justify-items: start;
+    text-align: left;
   }
 }

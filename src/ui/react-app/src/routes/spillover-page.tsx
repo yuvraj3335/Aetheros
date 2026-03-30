@@ -3,7 +3,7 @@ import { useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { runRuntimeAction } from '../lib/api.js';
 import { formatBytes, formatNumber } from '../lib/format.js';
 import { useToast } from '../lib/toast-context.js';
-import { Badge, Button, Card, DataTable, EmptyState, PageHeader, SpillBadge } from '../components/ui.js';
+import { Badge, Button, Card, DataTable, EmptyState, MetricCard, MetricGrid, PageHeader, SpillBadge } from '../components/ui.js';
 
 type SpilloverOperations = NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime']['spilloverOperations'];
 
@@ -127,6 +127,12 @@ export function SpilloverPage(): JSX.Element {
   const runtimeLoading = !runtimeUnavailable && pluginQuery.isLoading && !operations;
   const replayTargets = collectManagerTargets(destinations, 'replay');
   const purgeTargets = collectManagerTargets(destinations, 'purge');
+  const enabledDestinations = destinations.filter((row) => row.spilloverEnabled);
+  const totalSpillItems = operations?.summary.totalSpooledItems ?? destinations.reduce((sum, row) => sum + (row.spilloverItems ?? 0), 0);
+  const totalSpillBytes = operations?.summary.totalSpooledBytes ?? destinations.reduce((sum, row) => sum + (row.spilloverBytes ?? 0), 0);
+  const replayableDestinations = enabledDestinations.filter((row) => row.actions?.canReplay !== false).length;
+  const purgeableDestinations = enabledDestinations.filter((row) => row.actions?.canPurge !== false).length;
+  const dormantDestinations = destinations.length - enabledDestinations.length;
 
   const handleAction = async (
     action: 'replay' | 'purge',
@@ -175,7 +181,7 @@ export function SpilloverPage(): JSX.Element {
   };
 
   return (
-    <div className="page-layout">
+    <div className="page-stack runtime-analytics-page">
       <PageHeader
         eyebrow="Recovery"
         title="Spillover Ops"
@@ -184,6 +190,23 @@ export function SpilloverPage(): JSX.Element {
             Durable spillover keeps PlugCore fail-open during downstream trouble. Inspect backlog posture and
             run replay or purge controls before touching the disk spool.
           </p>
+        )}
+        actions={(
+          <div className="button-row">
+            <Button
+              disabled={pendingAction !== null || replayTargets.length === 0}
+              onClick={() => void handleAction('replay', replayTargets, 'all spillover-enabled managers')}
+            >
+              Replay all
+            </Button>
+            <Button
+              tone="danger"
+              disabled={pendingAction !== null || purgeTargets.length === 0}
+              onClick={() => void handleAction('purge', purgeTargets, 'all spillover-enabled managers', { confirmAll: true, confirmPurge: true })}
+            >
+              Purge all
+            </Button>
+          </div>
         )}
       />
 
@@ -203,57 +226,155 @@ export function SpilloverPage(): JSX.Element {
         </>
       ) : (
         <>
-          <Card title="Spillover summary" subtitle="Aggregate posture across all spillover-aware destinations.">
-            <div className="list-row">
-              <div className="list-row-tags">
-                <SpillBadge status={operations.summary.status} />
-                <Badge tone="info">{formatNumber(operations.summary.backloggedDestinations)} backlogged</Badge>
+          <MetricGrid className="runtime-summary-grid">
+            <MetricCard
+              className="runtime-summary-card"
+              label="Tracked Destinations"
+              value={formatNumber(operations.summary.totalDestinations)}
+              detail="Destinations visible in spillover-aware runtime posture"
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Stores Enabled"
+              value={formatNumber(enabledDestinations.length)}
+              detail={`${formatNumber(dormantDestinations)} destination(s) currently rely on in-memory delivery only`}
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Backlog Items"
+              value={formatNumber(totalSpillItems)}
+              detail={`${formatNumber(operations.summary.backloggedDestinations)} destination(s) currently backlogged`}
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Backlog Footprint"
+              value={formatBytes(totalSpillBytes)}
+              detail="Total spillover bytes currently staged for recovery"
+            />
+          </MetricGrid>
+
+          <div className="runtime-metrics-layout">
+            <Card
+              title="Spillover summary"
+              subtitle="Aggregate posture across all spillover-aware destinations."
+              className="runtime-surface-card"
+            >
+              <div className="runtime-channel-overview">
+                <div className="runtime-pill-row">
+                  <SpillBadge status={operations.summary.status} />
+                  <Badge tone="info">{formatNumber(operations.summary.backloggedDestinations)} backlogged</Badge>
+                  <Badge tone="default">{formatNumber(enabledDestinations.length)} enabled</Badge>
+                </div>
+                <p className="runtime-summary-note">
+                  Spillover uses the same runtime action surface as the CLI, so replay and purge decisions here map directly to the live delivery managers backing each destination.
+                </p>
               </div>
-            </div>
-            <div className="metric-grid">
-              <div className="metric-card">
-                <p className="metric-label">Tracked destinations</p>
-                <p className="metric-value">{formatNumber(operations.summary.totalDestinations)}</p>
+
+              <MetricGrid className="runtime-detail-metric-grid">
+                <MetricCard
+                  className="runtime-detail-metric"
+                  label="Replay Ready"
+                  value={formatNumber(replayableDestinations)}
+                  detail="Enabled destinations that can be replayed right now"
+                />
+                <MetricCard
+                  className="runtime-detail-metric"
+                  label="Purge Ready"
+                  value={formatNumber(purgeableDestinations)}
+                  detail="Enabled destinations that can be purged right now"
+                />
+                <MetricCard
+                  className="runtime-detail-metric"
+                  label="Dormant"
+                  value={formatNumber(dormantDestinations)}
+                  detail="Configured destinations with spillover disabled"
+                />
+              </MetricGrid>
+
+              <ul className="runtime-guidance-list">
+                {operations.summary.guidance.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </Card>
+
+            <Card
+              title="Recovery posture"
+              subtitle="Quick read on whether the current spill backlog needs intervention."
+              className="runtime-surface-card"
+            >
+              <div className="runtime-signal-stack">
+                <section className="runtime-signal-group">
+                  <div className="runtime-path-card-header">
+                    <h3>Status</h3>
+                  </div>
+                  <div className="inline-badges">
+                    <SpillBadge status={operations.summary.status} />
+                    <Badge tone={operations.summary.backloggedDestinations > 0 ? 'warning' : 'success'}>
+                      {operations.summary.backloggedDestinations > 0 ? 'Backlog present' : 'Queues drained'}
+                    </Badge>
+                  </div>
+                </section>
+                <section className="runtime-signal-group">
+                  <div className="runtime-path-card-header">
+                    <h3>Action groups</h3>
+                  </div>
+                  <p className="runtime-signal-empty">
+                    Bulk replay and purge stay in the page header so operators can act immediately without losing sight of backlog totals and destination posture.
+                  </p>
+                </section>
               </div>
-              <div className="metric-card">
-                <p className="metric-label">Stores enabled</p>
-                <p className="metric-value">{formatNumber(operations.summary.spilloverEnabledDestinations)}</p>
-              </div>
-              <div className="metric-card">
-                <p className="metric-label">Backlogged destinations</p>
-                <p className="metric-value">{formatNumber(operations.summary.backloggedDestinations)}</p>
-              </div>
-            </div>
-          </Card>
+            </Card>
+          </div>
 
           <Card
             title="Destination posture"
-            subtitle="Replay and purge controls use the same runtime action surface as the CLI."
-            actions={(
-              <div className="button-row">
-                <Button
-                  disabled={pendingAction !== null || replayTargets.length === 0}
-                  onClick={() => void handleAction('replay', replayTargets, 'all spillover-enabled managers')}
-                >
-                  Replay all
-                </Button>
-                <Button
-                  tone="danger"
-                  disabled={pendingAction !== null || purgeTargets.length === 0}
-                  onClick={() => void handleAction('purge', purgeTargets, 'all spillover-enabled managers', { confirmAll: true, confirmPurge: true })}
-                >
-                  Purge all
-                </Button>
-              </div>
-            )}
+            subtitle="Replay and purge controls continue to honor backend action gating per destination."
+            className="runtime-surface-card runtime-table-card"
           >
             <DataTable
+              className="runtime-table"
               columns={[
-                { key: 'destination', label: 'Destination', render: (row) => row.destinationId ?? row.id ?? '-' },
+                {
+                  key: 'destination',
+                  label: 'Destination',
+                  render: (row) => (
+                    <div>
+                      <div className="mono-text">{row.destinationId ?? row.id ?? '-'}</div>
+                      {row.sinkId ? <div className="table-subtle">sink {row.sinkId}</div> : null}
+                    </div>
+                  ),
+                },
                 { key: 'channel', label: 'Channel', render: (row) => row.channel ? <Badge tone="info">{row.channel}</Badge> : '-' },
-                { key: 'transport', label: 'Transport', render: (row) => row.transport ? <Badge tone="default">{row.transport}</Badge> : '-' },
-                { key: 'items', label: 'Spill items', render: (row) => formatNumber(row.spilloverItems ?? 0) },
-                { key: 'bytes', label: 'Spill bytes', render: (row) => formatBytes(row.spilloverBytes ?? 0) },
+                {
+                  key: 'transport',
+                  label: 'Transport',
+                  render: (row) => {
+                    if (!row.transport) {
+                      return '-';
+                    }
+                    return <Badge tone="default">{row.transport === 'sinks' ? 'sink' : row.transport}</Badge>;
+                  },
+                },
+                {
+                  key: 'backlog',
+                  label: 'Backlog',
+                  render: (row) => (
+                    <div>
+                      <div>{formatNumber(row.spilloverItems ?? 0)} item(s)</div>
+                      <div className="table-subtle">{formatBytes(row.spilloverBytes ?? 0)}</div>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'store',
+                  label: 'Store',
+                  render: (row) => (
+                    <Badge tone={row.spilloverEnabled ? 'success' : 'default'}>
+                      {row.spilloverEnabled ? 'enabled' : 'disabled'}
+                    </Badge>
+                  ),
+                },
                 { key: 'status', label: 'Status', render: (row) => <SpillBadge status={row.status} /> },
                 {
                   key: 'actions',

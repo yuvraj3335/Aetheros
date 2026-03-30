@@ -3,7 +3,7 @@ import { runRuntimeAction } from '../lib/api.js';
 import { formatNumber } from '../lib/format.js';
 import { useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { useToast } from '../lib/toast-context.js';
-import { Badge, Button, Card, DataTable, EmptyState, HealthBadge, PageHeader } from '../components/ui.js';
+import { Badge, Button, Card, DataTable, EmptyState, HealthBadge, MetricCard, MetricGrid, PageHeader } from '../components/ui.js';
 
 interface ActionTarget {
   channel: 'default' | 'audit';
@@ -12,12 +12,75 @@ interface ActionTarget {
   sinkId?: string;
 }
 
+interface DeliveryRow {
+  id: string;
+  type: string;
+  health: string;
+  queue: string;
+  queueSize: number;
+  sent: number;
+  dropped: number;
+  payload: ActionTarget;
+}
+
 type ActionResponse = Awaited<ReturnType<typeof runRuntimeAction>>;
 
 function getActionError(response: ActionResponse, fallback: string): string {
   return response.body && 'error' in response.body
     ? response.body.error
     : fallback;
+}
+
+function buildDeliveryRows(
+  channelName: ActionTarget['channel'],
+  channel: NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime']['channels']['default'],
+): DeliveryRow[] {
+  return [
+    ...channel.remote.http.destinations.map((destination) => ({
+      id: destination.id ?? destination.url ?? `${channelName}-http`,
+      type: 'HTTP',
+      health: destination.health,
+      queue: `${formatNumber(destination.queueSize)} / ${formatNumber(destination.queueCapacity)}`,
+      queueSize: destination.queueSize,
+      sent: destination.sentEvents,
+      dropped: destination.droppedEvents,
+      payload: {
+        channel: channelName,
+        transport: 'http',
+        destinationId: destination.id,
+      } satisfies ActionTarget,
+    })),
+    ...channel.remote.otlp.destinations.map((destination) => ({
+      id: destination.id ?? destination.url ?? `${channelName}-otlp`,
+      type: 'OTLP',
+      health: destination.health,
+      queue: `${formatNumber(destination.queueSize)} / ${formatNumber(destination.queueCapacity)}`,
+      queueSize: destination.queueSize,
+      sent: destination.sentEvents,
+      dropped: destination.droppedEvents,
+      payload: {
+        channel: channelName,
+        transport: 'otlp',
+        destinationId: destination.id,
+      } satisfies ActionTarget,
+    })),
+    ...channel.remote.sinks.flatMap((sink) => (
+      sink.destinations.map((destination) => ({
+        id: destination.id ?? destination.url ?? `${sink.id}`,
+        type: `Sink:${sink.type}`,
+        health: destination.health,
+        queue: `${formatNumber(destination.queueSize)} / ${formatNumber(destination.queueCapacity)}`,
+        queueSize: destination.queueSize,
+        sent: destination.sentEvents,
+        dropped: destination.droppedEvents,
+        payload: {
+          channel: channelName,
+          sinkId: sink.id,
+          destinationId: destination.id,
+        } satisfies ActionTarget,
+      }))
+    )),
+  ];
 }
 
 export function DeliveryPage(): JSX.Element {
@@ -79,9 +142,37 @@ export function DeliveryPage(): JSX.Element {
     }
   };
   const allTargets = (['default', 'audit'] as const).flatMap((channelName) => collectChannelTargets(channelName));
+  const channelRows = (['default', 'audit'] as const).map((channelName) => {
+    const channel = channels?.[channelName];
+    if (!channel) {
+      return null;
+    }
+
+    return {
+      channelName,
+      channel,
+      channelTargets: collectChannelTargets(channelName),
+      rows: buildDeliveryRows(channelName, channel),
+    };
+  }).filter(Boolean) as Array<{
+    channelName: 'default' | 'audit';
+    channel: NonNullable<NonNullable<typeof channels>['default']>;
+    channelTargets: ActionTarget[];
+    rows: DeliveryRow[];
+  }>;
+  const totalDestinations = channelRows.reduce((sum, entry) => sum + entry.rows.length, 0);
+  const queuedEvents = channelRows.reduce((sum, entry) => (
+    sum + entry.rows.reduce((rowSum, row) => rowSum + row.queueSize, 0)
+  ), 0);
+  const droppedEvents = channelRows.reduce((sum, entry) => (
+    sum + entry.rows.reduce((rowSum, row) => rowSum + row.dropped, 0)
+  ), 0);
+  const retryingDestinations = channelRows.reduce((sum, entry) => (
+    sum + entry.rows.filter((row) => row.health === 'retrying' || row.health === 'degraded').length
+  ), 0);
 
   return (
-    <div className="page-layout">
+    <div className="page-stack runtime-analytics-page">
       <PageHeader
         eyebrow="Operations"
         title="Delivery & Controls"
@@ -132,63 +223,43 @@ export function DeliveryPage(): JSX.Element {
           ) : null}
         </>
       ) : (
-        <div className="stack-list">
-          {(['default', 'audit'] as const).map((channelName) => {
-            const channel = channels[channelName];
-            if (!channel) {
-              return null;
-            }
-            const channelTargets = collectChannelTargets(channelName);
+        <>
+          <MetricGrid className="runtime-summary-grid">
+            <MetricCard
+              className="runtime-summary-card"
+              label="Tracked Destinations"
+              value={formatNumber(totalDestinations)}
+              detail="HTTP, OTLP, and sink-backed managers currently exposed by the runtime"
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Retrying Or Degraded"
+              value={formatNumber(retryingDestinations)}
+              detail="Managers currently reporting delivery trouble"
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Queued Events"
+              value={formatNumber(queuedEvents)}
+              detail="Live in-memory backlog across all configured managers"
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Dropped Events"
+              value={formatNumber(droppedEvents)}
+              detail="Events already shed under the current fail-open pressure posture"
+            />
+          </MetricGrid>
 
-            const rows = [
-              ...channel.remote.http.destinations.map((destination) => ({
-                id: destination.id ?? destination.url ?? `${channelName}-http`,
-                type: 'HTTP',
-                health: destination.health,
-                queue: `${formatNumber(destination.queueSize)} / ${formatNumber(destination.queueCapacity)}`,
-                sent: destination.sentEvents,
-                dropped: destination.droppedEvents,
-                payload: {
-                  channel: channelName,
-                  transport: 'http',
-                  destinationId: destination.id,
-                } satisfies ActionTarget,
-              })),
-              ...channel.remote.otlp.destinations.map((destination) => ({
-                id: destination.id ?? destination.url ?? `${channelName}-otlp`,
-                type: 'OTLP',
-                health: destination.health,
-                queue: `${formatNumber(destination.queueSize)} / ${formatNumber(destination.queueCapacity)}`,
-                sent: destination.sentEvents,
-                dropped: destination.droppedEvents,
-                payload: {
-                  channel: channelName,
-                  transport: 'otlp',
-                  destinationId: destination.id,
-                } satisfies ActionTarget,
-              })),
-              ...channel.remote.sinks.flatMap((sink) => (
-                sink.destinations.map((destination) => ({
-                  id: destination.id ?? destination.url ?? `${sink.id}`,
-                  type: `Sink:${sink.type}`,
-                  health: destination.health,
-                  queue: `${formatNumber(destination.queueSize)} / ${formatNumber(destination.queueCapacity)}`,
-                  sent: destination.sentEvents,
-                  dropped: destination.droppedEvents,
-                  payload: {
-                    channel: channelName,
-                    sinkId: sink.id,
-                    destinationId: destination.id,
-                  } satisfies ActionTarget,
-                }))
-              )),
-            ];
-
-            return (
+          <div className="runtime-section-stack">
+            {channelRows.map(({ channelName, channel, channelTargets, rows }) => (
               <Card
                 key={channelName}
+                className="runtime-surface-card runtime-table-card"
                 title={channelName === 'default' ? 'Default channel' : 'Audit channel'}
-                subtitle={`Overall ${channel.remote.summary.overallHealth} health`}
+                subtitle={channelName === 'default'
+                  ? 'Primary delivery posture for request and response traffic.'
+                  : 'Audit delivery posture stays visible even when the audit channel is disabled.'}
                 actions={(
                   <div className="button-row">
                     <Button
@@ -206,14 +277,42 @@ export function DeliveryPage(): JSX.Element {
                   </div>
                 )}
               >
-                <div className="list-row">
-                  <div className="list-row-tags">
+                <div className="runtime-channel-overview">
+                  <div className="runtime-pill-row">
                     <HealthBadge value={channel.remote.summary.overallHealth} />
                     <Badge tone="default">{formatNumber(channel.remote.summary.totalDestinations)} destinations</Badge>
                     <Badge tone="info">{formatNumber(channel.remote.summary.degradedDestinations)} degraded</Badge>
                   </div>
+                  <p className="runtime-summary-note">
+                    {channelName === 'audit' && !channel.enabled
+                      ? 'Audit outputs remain listed here so operators can inspect dormant routing and run diagnostics before turning the channel on.'
+                      : 'Bulk actions stay grouped above, while per-destination health and queue posture remain visible in one dense table.'}
+                  </p>
                 </div>
+
+                <MetricGrid className="runtime-detail-metric-grid">
+                  <MetricCard
+                    className="runtime-detail-metric"
+                    label="Overall Health"
+                    value={<HealthBadge value={channel.remote.summary.overallHealth} />}
+                    detail={`${formatNumber(channel.remote.summary.degradedDestinations)} degraded manager${channel.remote.summary.degradedDestinations === 1 ? '' : 's'}`}
+                  />
+                  <MetricCard
+                    className="runtime-detail-metric"
+                    label="Queued"
+                    value={formatNumber(rows.reduce((sum, row) => sum + row.queueSize, 0))}
+                    detail="Items waiting in memory right now"
+                  />
+                  <MetricCard
+                    className="runtime-detail-metric"
+                    label="Dropped"
+                    value={formatNumber(rows.reduce((sum, row) => sum + row.dropped, 0))}
+                    detail="Events already discarded for this channel"
+                  />
+                </MetricGrid>
+
                 <DataTable
+                  className="runtime-table"
                   columns={[
                     { key: 'id', label: 'Destination', render: (row) => row.id },
                     { key: 'type', label: 'Type', render: (row) => <Badge tone="info">{row.type}</Badge> },
@@ -247,9 +346,9 @@ export function DeliveryPage(): JSX.Element {
                   emptyMessage="No remote destinations on this channel."
                 />
               </Card>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

@@ -118,6 +118,7 @@ export function Card({
   children,
   tone,
   helpId,
+  className,
 }: {
   title?: string;
   subtitle?: ReactNode;
@@ -125,9 +126,10 @@ export function Card({
   children: ReactNode;
   tone?: 'default' | 'warning' | 'error' | 'info';
   helpId?: string;
+  className?: string;
 }): JSX.Element {
   return (
-    <section className={cn('card', tone && tone !== 'default' && `card-${tone}`)}>
+    <section className={cn('card', tone && tone !== 'default' && `card-${tone}`, className)}>
       {title || actions ? (
         <header className="card-header">
           <div className="card-header-copy">
@@ -147,14 +149,16 @@ export function MetricCard({
   value,
   detail,
   tone,
+  className,
 }: {
   label: string;
   value: ReactNode;
   detail?: ReactNode;
   tone?: 'default' | 'success' | 'warning' | 'error' | 'info';
+  className?: string;
 }): JSX.Element {
   return (
-    <article className="metric-card">
+    <article className={cn('metric-card', className)}>
       <div className="metric-card-copy">
         <p className="metric-label">{label}</p>
         <div className={cn('metric-value', tone && tone !== 'default' && `metric-${tone}`)}>{value}</div>
@@ -164,8 +168,14 @@ export function MetricCard({
   );
 }
 
-export function MetricGrid({ children }: { children: ReactNode }): JSX.Element {
-  return <div className="metric-grid">{children}</div>;
+export function MetricGrid({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}): JSX.Element {
+  return <div className={cn('metric-grid', className)}>{children}</div>;
 }
 
 export function EmptyState({
@@ -207,18 +217,20 @@ export function DataTable<Row>({
   rows,
   emptyMessage,
   getRowKey,
+  className,
 }: {
   columns: Array<TableColumn<Row>>;
   rows: Row[];
   emptyMessage?: string;
   getRowKey?: (row: Row, index: number) => string;
+  className?: string;
 }): JSX.Element {
   if (rows.length === 0) {
     return <EmptyState title="No rows" message={emptyMessage ?? 'There is nothing to show here yet.'} />;
   }
 
   return (
-    <div className="table-wrap">
+    <div className={cn('table-wrap', className)}>
       <table className="data-table">
         <thead>
           <tr>

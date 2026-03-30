@@ -455,6 +455,8 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/channels');
     await screen.findByRole('heading', { name: 'Channels' });
     await screen.findByText('Default channel');
+    expect(screen.getByText('Channels In View')).toBeInTheDocument();
+    expect(screen.getByText('Remote Destinations')).toBeInTheDocument();
     expect((await screen.findAllByText('Sampling')).length).toBeGreaterThan(0);
   });
 
@@ -535,7 +537,9 @@ describe('React operator UI pages', () => {
   it('renders the event inspector route', async () => {
     renderOperatorUiAt('/ui/events');
     await screen.findByRole('heading', { name: 'Event Inspector' });
-    expect(screen.getByText('Matched Events')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Matched Events' })).toBeInTheDocument();
+    expect(screen.getByText('Search & Filters')).toBeInTheDocument();
+    expect(screen.getByText('Signal Slices')).toBeInTheDocument();
     await screen.findByRole('button', { name: /#103/i });
     fireEvent.change(screen.getByPlaceholderText('status 500 checkout auth'), { target: { value: 'timeout' } });
     expect(await screen.findByRole('button', { name: /#102/i })).toBeInTheDocument();
@@ -631,6 +635,8 @@ describe('React operator UI pages', () => {
   it('renders the delivery route', async () => {
     renderOperatorUiAt('/ui/delivery');
     await screen.findByRole('heading', { name: 'Delivery & Controls' });
+    expect(await screen.findByText('Tracked Destinations')).toBeInTheDocument();
+    expect(screen.getByText('Retrying Or Degraded')).toBeInTheDocument();
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Pause all' })).toBeInTheDocument();
   });
@@ -682,6 +688,8 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/spillover');
     await screen.findByRole('heading', { name: 'Spillover Ops' });
     await screen.findByText('Destination posture');
+    expect(screen.getByText('Backlog Items')).toBeInTheDocument();
+    expect(screen.getByText('Recovery posture')).toBeInTheDocument();
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
   });
 
@@ -739,6 +747,8 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/metrics');
     await screen.findByRole('heading', { name: 'Metrics & Alerts' });
     await screen.findByText('Per-Destination Telemetry');
+    expect(screen.getByText('Destinations Needing Attention')).toBeInTheDocument();
+    expect(screen.getByText('Scrape Endpoints')).toBeInTheDocument();
     expect(screen.getByText('Queue depth warning')).toBeInTheDocument();
   });
 
@@ -768,7 +778,7 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Metrics & Alerts' });
     expect(await screen.findByText(/could not load alert posture or recommendations/i)).toBeInTheDocument();
-    expect(screen.getByText('Alert posture unavailable')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Alert posture unavailable' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry loading alerts' })).toBeInTheDocument();
   });
 
