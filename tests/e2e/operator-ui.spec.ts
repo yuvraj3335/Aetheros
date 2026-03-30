@@ -1,0 +1,86 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { OperatorUiBrowserHarness } from '../fixtures/operator-ui-browser-harness.js';
+import { startOperatorUiBrowserHarness } from '../fixtures/operator-ui-browser-harness.js';
+
+async function goToUiRoute(page: Page, app: OperatorUiBrowserHarness, route = ''): Promise<void> {
+  await page.goto(`${app.uiBaseUrl}${route}`);
+}
+
+test.describe('operator UI browser flows', () => {
+  let app: OperatorUiBrowserHarness;
+
+  test.beforeEach(async () => {
+    app = await startOperatorUiBrowserHarness();
+  });
+
+  test.afterEach(async () => {
+    await app.stop();
+  });
+
+  test('shows first-run dashboard guidance and updates live after new traffic', async ({ page }) => {
+    await goToUiRoute(page, app);
+
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Get Started' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Send to Datadog/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Just local logs/i })).toBeVisible();
+
+    const confirmCard = page.locator('article', { hasText: '1. Confirm the upstream target' });
+    const firstLogCard = page.locator('article', { hasText: '2. Watch your first log' });
+
+    const proxyResponse = await app.requestProxy('/echo?status=202', { method: 'GET' });
+    expect(proxyResponse.status).toBe(202);
+
+    await expect(confirmCard).toContainText('Confirmed', { timeout: 5000 });
+    await expect(firstLogCard).toContainText('/echo', { timeout: 5000 });
+  });
+
+  test('runs the welcome-path setup onboarding and applies a real remote destination', async ({ page }) => {
+    await goToUiRoute(page, app);
+    await page.getByRole('link', { name: /Send to Datadog/i }).click();
+
+    await expect(page.getByRole('heading', { name: 'Setup' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Datadog path loaded' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Destination type' })).toHaveValue('http');
+    await expect(page.getByRole('textbox', { name: 'Destination URL' })).toHaveValue('https://http-intake.logs.datadoghq.com/api/v2/logs');
+
+    await page.getByRole('textbox', { name: 'Destination URL' }).fill(app.intakeUrl);
+    await page.getByRole('textbox', { name: 'Profile or sink type' }).fill('generic');
+    await page.getByRole('combobox', { name: 'Auth type' }).selectOption('none');
+
+    for (let count = 0; count < 4; count += 1) {
+      await page.getByRole('button', { name: 'Next' }).click();
+    }
+
+    await expect(page.getByText('This review still applies through the same config-history workflow')).toBeVisible();
+    await page.getByRole('button', { name: 'Apply Setup' }).click();
+    await expect(page.getByText('Guided setup applied successfully')).toBeVisible();
+
+    const proxyResponse = await app.requestProxy('/echo?status=201', { method: 'GET' });
+    expect(proxyResponse.status).toBe(201);
+
+    const intakeRequests = await app.waitForIntakeRequests(1);
+    expect(intakeRequests[0]?.path).toBe('/');
+    expect(intakeRequests[0]?.body).toContain('/echo');
+
+    await goToUiRoute(page, app);
+    await expect(page.getByRole('heading', { name: 'Get Started' })).toHaveCount(0);
+  });
+
+  test('rolls back configuration history through the browser workspace', async ({ page }) => {
+    await app.seedRemoteHttpOutput();
+    await goToUiRoute(page, app, '/configuration');
+
+    await expect(page.getByRole('heading', { name: 'Configuration' })).toBeVisible();
+    await page.getByRole('combobox', { name: 'Selected revision' }).selectOption(app.initialRevisionId);
+    await page.getByRole('button', { name: 'Roll back' }).click();
+
+    await expect(page.getByText('Rollback applied.')).toBeVisible();
+    await expect
+      .poll(async () => await page.getByRole('textbox', { name: 'Logging config JSON' }).inputValue())
+      .not.toContain(app.intakeUrl);
+
+    const history = await app.listConfigHistory();
+    expect(history.currentRevisionId).not.toBe(app.initialRevisionId);
+  });
+});

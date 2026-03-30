@@ -62,7 +62,12 @@
     "build": "npm run openapi:generate && npm run clean && npm run ui:build && tsc -p tsconfig.build.json",
     "dev": "tsx watch src/cli/index.ts start",
     "start": "node dist/cli/index.js start",
-    "test": "npm run openapi:generate && npm run ui:build && vitest run",
+    "test:prepare": "npm run openapi:generate && npm run ui:build",
+    "test:unit": "npm run test:prepare && vitest run",
+    "test:e2e:install": "playwright install chromium",
+    "test:e2e": "npm run test:prepare && playwright test",
+    "test:e2e:headed": "npm run test:prepare && playwright test --headed",
+    "test": "npm run test:prepare && vitest run && playwright test",
     "lint": "eslint src/ tests/"
   },
   "keywords": [],
@@ -91,6 +96,7 @@
   "devDependencies": {
     "@apidevtools/swagger-parser": "^12.1.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.58.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/autocannon": "^7.12.7",

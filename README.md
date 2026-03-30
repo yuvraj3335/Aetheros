@@ -635,3 +635,12 @@ npm run lint
 npm run build
 npm test
 ```
+
+Browser E2E:
+
+```bash
+npm run test:e2e:install
+npm run test:e2e
+```
+
+The Playwright harness boots the real `PlugCoreServer` + `AdminServer` stack in-process, serves the built React UI from `/ui`, and covers first-run dashboard guidance, guided setup apply, config-history rollback, and SSE-driven live updates against the actual proxy/admin/runtime path.
