@@ -3,16 +3,16 @@
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R37 (Second Wave Modularization: Delivery Files)
+> **Next recommended slice:** R38 (Second Wave Modularization: Diagnostics & Learn)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 43 |
-| Done | 38 |
+| Done | 39 |
 | In progress | 0 |
-| Pending | 5 |
+| Pending | 4 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -56,7 +56,7 @@
 | R34 | config/path-disk-smuggling | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R35 | perf/capacity-backpressure | P8 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R36 | openapi/impl-ui-drift | P8 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
-| R37 | modularize/delivery-files | P8 | pending | - | - | - | - | - |
+| R37 | modularize/delivery-files | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R38 | modularize/diagnostics-learn | P8 | pending | - | - | - | - | - |
 | R39 | ui/a11y-resilience | P8 | pending | - | - | - | - | - |
 | R40 | ops/dockerfile-k8s | P8 | pending | - | - | - | - | - |
@@ -2936,24 +2936,52 @@ _None_
 
 ### R37 — Second Wave Modularization: Delivery Files
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/plugins/logging/http-delivery.ts`, `src/plugins/logging/otlp-delivery.ts`
+- **Function:** module-level delivery entrypoint clusters (HTTP sink/runtime + vendor resolution + shared delivery helpers; OTLP sink/runtime + serialization + shared delivery helpers)
+- **Category:** fragile
+- **Confidence:** confirmed
+- **Description:** The public delivery entry modules still bundled queue runtime orchestration, retry/flush behavior, vendor/serialization internals, and duplicated HTTP response/URL helper logic into two very large files.
+- **Failure scenario:** A follow-up change to vendor output resolution, OTLP serialization, or delivery queue behavior would still require editing the same public deep-import modules that expose `HttpDeliveryManager`, `normalizeDeliveryConfig`, `resolveHttpOutputs`, `OtlpDeliveryManager`, `resolveOtlpOutputs`, and `buildOtlpExportRequestPreview`, increasing the odds of unrelated regressions and making the delivery path harder to audit.
+- **Recommended fix:** Extract the private delivery sink/runtime clusters, HTTP vendor resolver cluster, OTLP serialization cluster, and shared delivery utilities into focused sibling modules while preserving the exact runtime and declaration export surface of `http-delivery.ts` and `otlp-delivery.ts`.
 
-#### Fixes Applied
-_None yet_
+#### Confirmed Bugs Fixed
+- **Location:** `src/plugins/logging/http-delivery.ts`, `src/plugins/logging/otlp-delivery.ts`, and new internal modules under `src/plugins/logging/`
+- **Failure scenario:** Future delivery changes would continue landing in two monolithic public modules, which raised regression risk across unrelated runtime, serialization, and configuration paths and kept the delivery stack difficult to verify mechanically.
+- **Root cause:** The HTTP and OTLP delivery entrypoints still co-located private queue runtime code, vendor/serialization helpers, and duplicate transport utility logic instead of isolating those internals behind focused modules.
+- **Code change:** Created `src/plugins/logging/http-delivery-sink.ts`, `src/plugins/logging/http-delivery-vendors.ts`, `src/plugins/logging/otlp-delivery-sink.ts`, `src/plugins/logging/otlp-serialization.ts`, and `src/plugins/logging/delivery-utils.ts`; moved the HTTP sink/runtime logic, HTTP vendor resolvers, OTLP sink/runtime logic, OTLP serialization helpers, and shared `readResponseBody` / `truncate` / `assertValidHttpUrl` / compression / timeout validators into those modules; and rewired `src/plugins/logging/http-delivery.ts` and `src/plugins/logging/otlp-delivery.ts` to remain the unchanged public entry points.
+- **Why correct:** The extraction is mechanical, keeps the original helper names and behavior intact, centralizes the remaining duplicate delivery utilities, and leaves the two public delivery modules as thin façades over the same runtime logic.
+- **Compatibility:** Runtime exports from `dist/plugins/logging/http-delivery.js` remain exactly `HttpDeliveryManager`, `normalizeDeliveryConfig`, and `resolveHttpOutputs`; runtime exports from `dist/plugins/logging/otlp-delivery.js` remain exactly `OtlpDeliveryManager`, `buildOtlpExportRequestPreview`, and `resolveOtlpOutputs`; the declaration surfaces in `dist/plugins/logging/http-delivery.d.ts` and `dist/plugins/logging/otlp-delivery.d.ts` continue to expose the same public interfaces and classes as before.
 
 #### Safe Cleanup Applied
-_None_
+- Lines moved: `2558` total from the original public delivery files via `wc -l` before/after checks:
+  `src/plugins/logging/http-delivery.ts` `1793` -> `384` (`1409` lines moved)
+  `src/plugins/logging/otlp-delivery.ts` `1418` -> `269` (`1149` lines moved)
+- New files created:
+  `src/plugins/logging/http-delivery-sink.ts` (`923` lines)
+  `src/plugins/logging/http-delivery-vendors.ts` (`483` lines)
+  `src/plugins/logging/otlp-delivery-sink.ts` (`888` lines)
+  `src/plugins/logging/otlp-serialization.ts` (`256` lines)
+  `src/plugins/logging/delivery-utils.ts` (`54` lines)
+- The legacy R37 dedup target for `cloneValue` / `isPlainObject` was already satisfied before this slice via `src/plugins/logging/shared.ts`, so this slice only centralized the remaining duplicated delivery helpers into `delivery-utils.ts`.
 
 #### Likely Issues Deferred
 _None_
 
 #### Validation
-_Pending_
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 66 files, 817 tests
+- original file size: PASS (`wc -l src/plugins/logging/http-delivery.ts src/plugins/logging/otlp-delivery.ts src/plugins/logging/http-delivery-sink.ts src/plugins/logging/http-delivery-vendors.ts src/plugins/logging/otlp-delivery-sink.ts src/plugins/logging/otlp-serialization.ts src/plugins/logging/delivery-utils.ts`) -- `src/plugins/logging/http-delivery.ts` `1793` -> `384`, `src/plugins/logging/otlp-delivery.ts` `1418` -> `269`
+- new files created: PASS (`wc -l src/plugins/logging/http-delivery-sink.ts src/plugins/logging/http-delivery-vendors.ts src/plugins/logging/otlp-delivery-sink.ts src/plugins/logging/otlp-serialization.ts src/plugins/logging/delivery-utils.ts`) -- `http-delivery-sink.ts` `923` lines, `http-delivery-vendors.ts` `483` lines, `otlp-delivery-sink.ts` `888` lines, `otlp-serialization.ts` `256` lines, `delivery-utils.ts` `54` lines
+- import path verification: PASS (`node --input-type=module -e "const http = await import('./dist/plugins/logging/http-delivery.js'); const otlp = await import('./dist/plugins/logging/otlp-delivery.js'); console.log(JSON.stringify({http: Object.keys(http).sort(), otlp: Object.keys(otlp).sort()}, null, 2));"` + `dist/plugins/logging/*.d.ts` export check) -- existing deep import paths continue to work, runtime exports are unchanged, and the built declaration files still expose the same public delivery interfaces/classes without adding new exports
+
+#### Follow-up Items
+- R38 can modularize the remaining diagnostics and learn-content monoliths using the same mechanical extraction approach now that the delivery files are split into focused internal modules.
 
 ---
 
