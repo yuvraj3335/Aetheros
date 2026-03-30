@@ -3,16 +3,16 @@
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R38 (Second Wave Modularization: Diagnostics & Learn)
+> **Next recommended slice:** R39 (UX / Accessibility / Resilience)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 43 |
-| Done | 39 |
+| Done | 40 |
 | In progress | 0 |
-| Pending | 4 |
+| Pending | 3 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -57,7 +57,7 @@
 | R35 | perf/capacity-backpressure | P8 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R36 | openapi/impl-ui-drift | P8 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
 | R37 | modularize/delivery-files | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R38 | modularize/diagnostics-learn | P8 | pending | - | - | - | - | - |
+| R38 | modularize/diagnostics-learn | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R39 | ui/a11y-resilience | P8 | pending | - | - | - | - | - |
 | R40 | ops/dockerfile-k8s | P8 | pending | - | - | - | - | - |
 | R41 | docs/product-truth | P8 | pending | - | - | - | - | - |
@@ -2987,24 +2987,53 @@ _None_
 
 ### R38 — Second Wave Modularization: Diagnostics & Learn
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/config/diagnostics.ts`, `src/ui/react-app/src/lib/learn.ts`
+- **Function:** diagnostics rendering/path-inference helper clusters and learn tutorial/API builder clusters
+- **Category:** fragile
+- **Confidence:** confirmed
+- **Description:** The diagnostics and learn entry modules still co-located large private helper groups with their public APIs, leaving two oversized modules that were harder to audit and more error-prone to change.
+- **Failure scenario:** A future adjustment to diagnostic message rendering, path inference, tutorial content, or Learn API example generation would still require editing the same public entry files that callers import today, increasing regression risk across unrelated configuration and UI-help flows.
+- **Recommended fix:** Extract the diagnostics path/fuzzy/message helpers and the learn content/tutorial/API builder logic into focused sibling modules while preserving the exact public exports from `src/config/diagnostics.ts` and `src/ui/react-app/src/lib/learn.ts`.
 
 #### Fixes Applied
-_None yet_
+- **Location:** `src/config/diagnostics.ts`, `src/ui/react-app/src/lib/learn.ts`, and new internal modules under `src/config/` and `src/ui/react-app/src/lib/`
+- **Failure scenario:** Follow-up changes to diagnostics rendering/path inference or Learn tutorial/API generation would continue landing in two monolithic public modules, which raised regression risk and made the remaining review slices harder to audit mechanically.
+- **Root cause:** The public diagnostics and learn entrypoints still bundled private parsing, message-building, tutorial content, and OpenAPI/example-generation helpers instead of delegating those internals to focused sibling modules.
+- **Code change:** Created `src/config/diagnostics-path-inference.ts`, `src/config/diagnostics-fuzzy.ts`, `src/config/diagnostics-messages.ts`, `src/ui/react-app/src/lib/learn-types.ts`, `src/ui/react-app/src/lib/learn-content.ts`, `src/ui/react-app/src/lib/learn-tutorials.ts`, and `src/ui/react-app/src/lib/learn-api.ts`; moved the diagnostics path parsing, fuzzy matching, message/suggestion rendering, Learn static content, tutorial builders, and Learn API builder/execution helpers into those files; and rewired `src/config/diagnostics.ts` and `src/ui/react-app/src/lib/learn.ts` to remain the unchanged public entry points.
+- **Why correct:** The extraction is mechanical, keeps the original helper behavior intact, leaves the public diagnostics and learn import paths in place, and reduces each entry file to a thin facade over the same logic.
+- **Compatibility:** `dist/config/diagnostics.js` still exports only `getConfigDiagnostics`, `dist/config/diagnostics.d.ts` still exposes the same public diagnostics types and function signature, and the existing `../lib/learn.js` import sites in the UI and tests continued to compile and pass unchanged.
 
 #### Safe Cleanup Applied
-_None_
+- Lines moved: `1837` total from the original public entry files via `wc -l` before/after checks:
+  `src/config/diagnostics.ts` `1085` -> `390` (`695` lines moved)
+  `src/ui/react-app/src/lib/learn.ts` `1163` -> `21` (`1142` lines moved)
+- New files created:
+  `src/config/diagnostics-path-inference.ts` (`120` lines)
+  `src/config/diagnostics-fuzzy.ts` (`58` lines)
+  `src/config/diagnostics-messages.ts` (`530` lines)
+  `src/ui/react-app/src/lib/learn-types.ts` (`135` lines)
+  `src/ui/react-app/src/lib/learn-content.ts` (`282` lines)
+  `src/ui/react-app/src/lib/learn-tutorials.ts` (`294` lines)
+  `src/ui/react-app/src/lib/learn-api.ts` (`494` lines)
 
 #### Likely Issues Deferred
 _None_
 
 #### Validation
-_Pending_
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 66 files, 817 tests
+- original file size: PASS (`wc -l src/config/diagnostics.ts src/config/diagnostics-path-inference.ts src/config/diagnostics-fuzzy.ts src/config/diagnostics-messages.ts src/ui/react-app/src/lib/learn.ts src/ui/react-app/src/lib/learn-types.ts src/ui/react-app/src/lib/learn-content.ts src/ui/react-app/src/lib/learn-tutorials.ts src/ui/react-app/src/lib/learn-api.ts`) -- `src/config/diagnostics.ts` `1085` -> `390`, `src/ui/react-app/src/lib/learn.ts` `1163` -> `21`
+- new files created: PASS (`wc -l src/config/diagnostics-path-inference.ts src/config/diagnostics-fuzzy.ts src/config/diagnostics-messages.ts src/ui/react-app/src/lib/learn-types.ts src/ui/react-app/src/lib/learn-content.ts src/ui/react-app/src/lib/learn-tutorials.ts src/ui/react-app/src/lib/learn-api.ts`) -- `diagnostics-path-inference.ts` `120` lines, `diagnostics-fuzzy.ts` `58` lines, `diagnostics-messages.ts` `530` lines, `learn-types.ts` `135` lines, `learn-content.ts` `282` lines, `learn-tutorials.ts` `294` lines, `learn-api.ts` `494` lines
+- import path verification: PASS (`node --input-type=module -e "const diagnostics = await import('./dist/config/diagnostics.js'); console.log(JSON.stringify({ diagnostics: Object.keys(diagnostics).sort() }, null, 2));"` + `sed -n '1,120p' dist/config/diagnostics.d.ts` + `npm run build` + `npm test`) -- `dist/config/diagnostics.js` still exports only `getConfigDiagnostics`, its declaration file still exposes the same public diagnostics types, and the existing `../lib/learn.js` import sites in `src/ui/react-app/src/shell.tsx`, `src/ui/react-app/src/routes/learn-page.tsx`, and `tests/unit/ui-react/shared-ui-helpers.test.ts` compiled and passed unchanged through the Vite/Vitest pipeline
+
+#### Follow-up Items
+- R39 can audit keyboard navigation, labeling, and SSE/offline resilience on top of the slimmer Learn/UI surfaces now that the large Learn helper monolith has been split.
 
 ---
 
