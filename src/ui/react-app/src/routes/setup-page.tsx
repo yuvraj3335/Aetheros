@@ -774,6 +774,11 @@ function buildSetupConfig(draft: SetupDraft, baseConfig: LoggingConfig | null): 
       frequency: draft.fileFrequency as 'hourly' | 'daily',
       maxFiles: numberOrUndefined(draft.fileMaxFiles) ?? 14,
     };
+  } else if (config.outputs.file) {
+    config.outputs.file = {
+      ...config.outputs.file,
+      enabled: false,
+    };
   }
 
   removeWizardOutputs(config);
@@ -851,6 +856,11 @@ function buildSetupConfig(draft: SetupDraft, baseConfig: LoggingConfig | null): 
           enabled: draft.auditCaptureErrors,
         },
       },
+    };
+  } else if (config.audit) {
+    config.audit = {
+      ...config.audit,
+      enabled: false,
     };
   }
 

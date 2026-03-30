@@ -229,6 +229,82 @@ describe('React operator UI pages', () => {
     expect(jsonPreview).not.toHaveTextContent(/"errors"/);
   });
 
+  it('disables inherited file output in the setup preview when file logging is turned off', async () => {
+    const fixtures = createOperatorUiFixtures();
+    fixtures.config.plugins.logging.config.outputs.file = {
+      enabled: true,
+      path: './logs/inherited.log',
+      frequency: 'hourly',
+      maxFiles: 7,
+    };
+    fixtures.plugin.config.outputs.file = {
+      enabled: true,
+      path: './logs/inherited.log',
+      frequency: 'hourly',
+      maxFiles: 7,
+    };
+
+    installOperatorUiMocks(fixtures);
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
+    fireEvent.change(screen.getByLabelText('File logging enabled'), { target: { value: 'no' } });
+    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+
+    const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
+    expect(jsonPreview).not.toBeNull();
+    expect(jsonPreview).toHaveTextContent(/"file"/);
+    expect(jsonPreview).toHaveTextContent(/"enabled": false/);
+    expect(jsonPreview).toHaveTextContent(/"path": "\.\/logs\/inherited\.log"/);
+  });
+
+  it('disables inherited audit config in the setup preview when audit is turned off', async () => {
+    const fixtures = createOperatorUiFixtures();
+    fixtures.config.plugins.logging.config.audit = {
+      enabled: true,
+      preset: 'compliance',
+      capture: {
+        response: {
+          enabled: true,
+          body: true,
+        },
+        error: {
+          enabled: true,
+        },
+      },
+    };
+    fixtures.plugin.config.audit = {
+      enabled: true,
+      preset: 'compliance',
+      capture: {
+        response: {
+          enabled: true,
+          body: true,
+        },
+        error: {
+          enabled: true,
+        },
+      },
+    };
+
+    installOperatorUiMocks(fixtures);
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    fireEvent.click(screen.getByRole('button', { name: /Audit/i }));
+    fireEvent.change(screen.getByLabelText('Audit channel enabled'), { target: { value: 'no' } });
+    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+
+    const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
+    expect(jsonPreview).not.toBeNull();
+    expect(jsonPreview).toHaveTextContent(/"audit"/);
+    expect(jsonPreview).toHaveTextContent(/"enabled": false/);
+    expect(jsonPreview).toHaveTextContent(/"preset": "compliance"/);
+  });
+
   it('renders the recipes route with scenario cards and a preview panel', async () => {
     renderOperatorUiAt('/ui/recipes');
 

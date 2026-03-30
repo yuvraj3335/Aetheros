@@ -42,7 +42,7 @@
 | R20 | cli/commands | P5 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R21 | cli/utils+entry | P5 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R22 | ui/shell+navigation | P6 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R23 | ui/dashboard+setup | P6 | done | 2026-03-30 | 2026-03-30 | 12 | 6 | pass |
+| R23 | ui/dashboard+setup | P6 | done | 2026-03-30 | 2026-03-30 | 14 | 8 | pass |
 | R24 | ui/events+simulator | P6 | done | 2026-03-30 | 2026-03-30 | 12 | 6 | pass |
 | R25 | ui/configuration+outputs | P6 | done | 2026-03-30 | 2026-03-30 | 12 | 6 | pass |
 | R26 | ui/delivery+metrics+spillover | P6 | done | 2026-03-30 | 2026-03-30 | 12 | 6 | pass |
@@ -1563,6 +1563,22 @@ _None_
 - **Fix:** Added `aria-current` plus explicit step labels to the wizard buttons and introduced `setDraftValue()` so field values are captured before the state update runs.
 - **Why:** The guided setup flow is now more accessible and more reliable during real operator input.
 
+- **File:** `src/ui/react-app/src/routes/setup-page.tsx`
+- **Location:** `buildSetupConfig`, inherited file-output merge path (`766-782`)
+- **Category:** integration
+- **Current behavior:** Turning file logging off in the wizard left an inherited `outputs.file.enabled: true` block untouched in the merged preview whenever the live config already had file logging enabled.
+- **Expected behavior:** The review preview and applied config should explicitly disable file logging when the operator selects `File logging enabled = no`.
+- **Fix:** When the draft disables file logging and the base config already has a file output, preserve its metadata but force `enabled: false` in the merged preview.
+- **Why:** Operators can trust the local-output toggle to actually turn file delivery off instead of silently preserving a stale file sink.
+
+- **File:** `src/ui/react-app/src/routes/setup-page.tsx`
+- **Location:** `buildSetupConfig`, inherited audit-channel merge path (`842-865`)
+- **Category:** integration
+- **Current behavior:** Turning audit off in the wizard left an inherited `audit.enabled: true` block intact, so the review preview still kept the audit channel live.
+- **Expected behavior:** The merged preview should explicitly disable an existing audit channel when the operator selects `Audit channel enabled = no`.
+- **Fix:** When the draft disables audit and the base config already contains audit settings, preserve the existing audit metadata but force `enabled: false`.
+- **Why:** This keeps the wizard truthful for compliance-sensitive setups where operators need to see that the audit channel really will be disabled before they apply.
+
 #### Confirmed Bugs Fixed
 - **Location:** `src/ui/react-app/src/routes/dashboard-page.tsx:101`, `getLatestReachabilityEvent`, plus welcome messaging at `163-221` and `264-275`
 - **Failure scenario:** One earlier success event followed by newer `http.error` traffic still marked the upstream as confirmed in the first-run welcome flow.
@@ -1606,9 +1622,24 @@ _None_
 - **Why correct:** Input updates are now stable under React's event lifecycle, and the stepper exposes the navigation state to keyboard and screen-reader users.
 - **Compatibility:** The form behavior and layout stay the same for mouse users; the change only hardens event handling and accessibility metadata.
 
+- **Location:** `src/ui/react-app/src/routes/setup-page.tsx:766-782`, `buildSetupConfig`
+- **Failure scenario:** A live config with file logging enabled stayed enabled in the review preview even after the operator chose `File logging enabled = no`, so Apply Setup could preserve a file sink the UI claimed would be turned off.
+- **Root cause:** The setup merge only wrote `config.outputs.file` when the draft enabled file logging and never touched an inherited file-output block on the disable path.
+- **Code change:** When the draft disables file logging and the base config already has `outputs.file`, the merge now preserves the existing path/rotation settings but flips `enabled` to `false`.
+- **Why correct:** The preview and saved config now reflect the operator's local-output choice without discarding existing file metadata that could be reused later.
+- **Compatibility:** Existing enabled file-output behavior is unchanged; only the previously ignored disable path now updates the merged config.
+
+- **Location:** `src/ui/react-app/src/routes/setup-page.tsx:842-865`, `buildSetupConfig`
+- **Failure scenario:** A live config with `audit.enabled: true` remained enabled in the review preview even after the operator chose `Audit channel enabled = no`, so the wizard could not actually turn off an inherited audit channel.
+- **Root cause:** The setup merge only rewrote `config.audit` when the draft enabled audit and otherwise left inherited audit state untouched.
+- **Code change:** When the draft disables audit and the base config already contains audit settings, the merge now preserves the existing audit block but forces `enabled` to `false`.
+- **Why correct:** The wizard now shows and applies the real audit-off outcome while keeping the rest of the audit metadata available for future re-enablement.
+- **Compatibility:** Audit-enable behavior is unchanged; only the previously broken disable path now takes effect.
+
 #### Safe Cleanup Applied
 - Added dashboard and setup regression coverage in `tests/unit/ui-react/operator-ui-pages.test.tsx` for recent-event failures, plugin runtime failures, config-gated setup rendering, audit-field mapping, and the first-run reachability edge case.
 - Extended `tests/unit/ui-react/test-helpers.tsx` so individual page tests can override admin API responses and simulate targeted failure paths without mutating shared fixtures.
+- Added targeted setup regressions in `tests/unit/ui-react/operator-ui-pages.test.tsx` covering inherited file-output disablement and inherited audit disablement in the review preview.
 
 #### Likely Issues Deferred
 - **File:** `src/ui/react-app/src/routes/setup-page.tsx`
@@ -1618,9 +1649,10 @@ _None_
 - **Recommended fix:** Add explicit current-config draft hydration in a later slice so the form mirrors already-enabled outputs, delivery settings, and audit state before the operator makes edits.
 
 #### Validation
+- targeted UI spec: PASS (`npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`)
 - lint: PASS (`npm run lint`)
 - build: PASS (`npm run build`)
-- test: PASS (`npm test`)
+- test: FAIL (`npm test`) due unrelated existing suite failures/timeouts outside R23, including `tests/integration/admin-api.test.ts`, `tests/integration/proxy.test.ts`, `tests/unit/admin/admin-api.test.ts`, `tests/unit/admin/openapi.test.ts`, and timeout-heavy reruns in `tests/unit/ui-react/operator-ui-shell.test.tsx`
 
 #### Follow-up Items
 _None_
