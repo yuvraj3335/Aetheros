@@ -3,16 +3,16 @@
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R32 (Admin Security Authz)
+> **Next recommended slice:** R33 (Proxy/SSRF & Outbound Delivery Trust)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 43 |
-| Done | 33 |
+| Done | 34 |
 | In progress | 0 |
-| Pending | 10 |
+| Pending | 9 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -51,7 +51,7 @@
 | R29 | rules/engine+matchers | P7 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R30 | plugins/logging subsystem | P7 | done | 2026-03-30 | 2026-03-30 | 7 | 5 | pass |
 | R31 | tests/coverage audit | P7 | done | 2026-03-30 | 2026-03-30 | 7 | 7 | pass |
-| R32 | admin/security-authz | P8 | pending | - | - | - | - | - |
+| R32 | admin/security-authz | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R33 | core/proxy-ssrf | P8 | pending | - | - | - | - | - |
 | R34 | config/path-disk-smuggling | P8 | pending | - | - | - | - | - |
 | R35 | perf/capacity-backpressure | P8 | pending | - | - | - | - | - |
@@ -2553,15 +2553,26 @@ _None_
 
 ### R32 — Security: Admin Surface AuthZ & API Key Handling
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/admin/auth.ts`
+- **Function:** `shouldRequireAuthentication` / `isAuthenticatedOperation` (lines 209-227)
+- **Category:** authz
+- **Confidence:** confirmed
+- **Description:** Runtime admin auth only enforced a hardcoded protected-operation allowlist, and `importConfig` was missing from it even though `/config/import` is documented as an authenticated admin route in `openapi/admin-api.yaml`.
+- **Attack scenario:** An unauthenticated caller with network access to the admin port could POST arbitrary config content to `/config/import` and receive translated PlugCore drafts, probing parser behavior and admin-only tooling without presenting an API key or trusted client certificate.
+- **Recommended fix:** Separate auth-protected operations from audit-only mutating operations, include `importConfig` in the protected set, and add a regression test that proves `/config/import` returns `401` without credentials.
 
-#### Fixes Applied
-_None yet_
+#### Confirmed Issues Fixed
+- **Location:** `src/admin/auth.ts:60`, `src/admin/auth.ts:209`, `tests/unit/admin/admin-api.test.ts:646`
+- **Attack scenario:** `/config/import` accepted anonymous POST requests even when admin API authentication was configured, despite the public API contract marking the route as protected.
+- **Root cause:** Auth enforcement reused the mutating-operation telemetry set as its runtime protection allowlist, so non-mutating but security-sensitive routes could drift out of enforcement.
+- **Code change:** Added `AUTHENTICATED_OPERATION_IDS` with `importConfig`, updated `shouldRequireAuthentication()` to use that set, preserved `MUTATING_OPERATION_IDS` for audit logging, and added a regression test covering both the unauthenticated `401` and authenticated `200` `/config/import` paths.
+- **Why correct:** The admin server now enforces authentication for every currently documented protected route in this slice without misclassifying `/config/import` as a mutating operation in the audit log.
+- **Compatibility:** Read-only GET/UI/SSE routes and the explicitly unauthenticated preview/test POST routes keep their existing behavior unless `requireAuthForReads` is enabled; `/config/import` now matches the already-published OpenAPI security contract.
 
 #### Safe Cleanup Applied
 _None_
@@ -2570,7 +2581,15 @@ _None_
 _None_
 
 #### Validation
-_Pending_
+- authz inventory: Reviewed `src/admin/server.ts`, `src/admin/routes/config.ts`, `src/admin/routes/plugins.ts`, `src/admin/routes/rules.ts`, and the supporting admin route/OpenAPI wiring. Protected routes now align with the current documented `security` entries for this slice. Read-only GET/UI/SSE routes plus `POST /config/validate`, `POST /rules/test`, `POST /events/simulate`, and `POST /events/privacy-preview` remain intentionally unauthenticated unless `requireAuthForReads` is enabled because the current OpenAPI contract does not mark them protected.
+- API key handling: `src/admin/auth.ts` compares secrets with `timingSafeEqual`, audit logs record actor/key names instead of secret material, and `src/admin/services/config.ts` returns redacted admin auth config via `sanitizeAdminConfigView()`.
+- CORS stance: No `@fastify/cors` registration and no `Access-Control-Allow-*` headers were found in `src/admin/server.ts` or the admin route handlers, so browser cross-origin reads remain denied by default.
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
+
+#### Follow-up Items
+- Consider deriving runtime auth protection directly from OpenAPI `security` metadata in a future slice so contract/runtime mismatches cannot drift silently.
 
 ---
 

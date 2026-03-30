@@ -643,6 +643,65 @@ service:
     });
   });
 
+  it('requires authentication for config import when admin API keys are configured', async () => {
+    await admin.stop().catch(() => undefined);
+    config.admin.auth = {
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          value: 'top-secret-admin-key',
+        },
+      ],
+    };
+    admin = createAdminServer();
+
+    const payload = {
+      format: 'otel',
+      content: `
+exporters:
+  otlphttp/main:
+    endpoint: https://otel.example.com
+service:
+  pipelines:
+    logs:
+      exporters: [otlphttp/main]
+`,
+    };
+
+    const unauthenticated = await admin.fastify.inject({
+      method: 'POST',
+      url: '/config/import',
+      payload,
+    });
+    expect(unauthenticated.statusCode).toBe(401);
+    expect(unauthenticated.json()).toEqual({
+      error: 'Admin API authentication required via API key',
+    });
+
+    const authenticated = await admin.fastify.inject({
+      method: 'POST',
+      url: '/config/import',
+      headers: {
+        authorization: 'Bearer top-secret-admin-key',
+      },
+      payload,
+    });
+
+    expect(authenticated.statusCode).toBe(200);
+    expect(authenticated.json()).toMatchObject({
+      format: 'otel',
+      config: {
+        outputs: {
+          otlp: [
+            expect.objectContaining({
+              url: 'https://otel.example.com/v1/logs',
+            }),
+          ],
+        },
+      },
+    });
+  });
+
   it('requires authentication for plugin preflight checks when admin API keys are configured', async () => {
     await admin.stop().catch(() => undefined);
     config.admin.auth = {

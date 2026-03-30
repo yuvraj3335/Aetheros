@@ -57,6 +57,10 @@ const MUTATING_OPERATION_IDS = new Set([
   'deleteRule',
   'clearRecentEvents',
 ]);
+const AUTHENTICATED_OPERATION_IDS = new Set([
+  ...MUTATING_OPERATION_IDS,
+  'importConfig',
+]);
 
 export function registerAdminSecurity(
   app: FastifyInstance,
@@ -206,7 +210,7 @@ function shouldRequireAuthentication(
   request: FastifyRequest,
   security: ResolvedAdminSecurityState,
 ): boolean {
-  if (isMutatingRequest(request)) {
+  if (isAuthenticatedOperation(request)) {
     return true;
   }
 
@@ -216,6 +220,11 @@ function shouldRequireAuthentication(
 function isMutatingRequest(request: FastifyRequest): boolean {
   const operationId = getOperationId(request);
   return typeof operationId === 'string' && MUTATING_OPERATION_IDS.has(operationId);
+}
+
+function isAuthenticatedOperation(request: FastifyRequest): boolean {
+  const operationId = getOperationId(request);
+  return typeof operationId === 'string' && AUTHENTICATED_OPERATION_IDS.has(operationId);
 }
 
 function getOperationId(request: FastifyRequest): string | undefined {
