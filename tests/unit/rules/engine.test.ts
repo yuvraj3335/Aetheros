@@ -87,6 +87,22 @@ describe('RuleEngine', () => {
     expect(result.config).toBeNull();
   });
 
+  it('treats malformed encoded paths as non-matching instead of throwing', () => {
+    const engine = new RuleEngine([
+      {
+        plugin: 'logging',
+        match: { path: '/orders/:id' },
+        config: { preset: 'dev' },
+      },
+    ]);
+    const plugins = [makePlugin('logging', 90)];
+
+    const [result] = engine.evaluate(makeCtx({ path: '/orders/%E0%A4%A' }), plugins);
+
+    expect(result.plugin.metadata.name).toBe('logging');
+    expect(result.config).toBeNull();
+  });
+
   it('can disable the logging plugin for matching traffic', () => {
     const engine = new RuleEngine([
       {

@@ -24,6 +24,9 @@ export interface CompiledMatcher {
   match: (ctx: MatchContext) => boolean;
 }
 
+type ParsedIpAddress = ipaddr.IPv4 | ipaddr.IPv6;
+type ParsedIpRange = [ParsedIpAddress, number];
+
 function escapeRegExp(value: string): string {
   return value.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');
 }
@@ -59,7 +62,13 @@ export function compilePathMatcher(pattern: string): MatcherFn {
   }
 
   const fn = match(pattern, { decode: decodeURIComponent });
-  return (ctx) => fn(ctx.path) !== false;
+  return (ctx) => {
+    try {
+      return fn(ctx.path) !== false;
+    } catch {
+      return false;
+    }
+  };
 }
 
 // ─── Method Matcher ──────────────────────────────────────────────────────────
@@ -121,21 +130,21 @@ export function compileHeaderMatcher(
  *   '::ffff:192.168.0.0/112' — IPv6-mapped IPv4
  */
 export function compileClientIpMatcher(ips: string[]): MatcherFn {
-  const ranges: Array<[ipaddr.IPv4 | ipaddr.IPv6, number]> = [];
-  const exactIps: Array<ipaddr.IPv4 | ipaddr.IPv6> = [];
+  const ranges: ParsedIpRange[] = [];
+  const exactIps: ParsedIpAddress[] = [];
 
   for (const ip of ips) {
     if (ipaddr.isValidCIDR(ip)) {
-      ranges.push(ipaddr.parseCIDR(ip));
+      ranges.push(normalizeIpRange(ipaddr.parseCIDR(ip)));
     } else if (ipaddr.isValid(ip)) {
-      exactIps.push(ipaddr.parse(ip));
+      exactIps.push(normalizeIpAddress(ipaddr.parse(ip)));
     }
   }
 
   return (ctx) => {
-    let clientAddr: ipaddr.IPv4 | ipaddr.IPv6;
+    let clientAddr: ParsedIpAddress;
     try {
-      clientAddr = ipaddr.process(ctx.clientIp);
+      clientAddr = normalizeIpAddress(ipaddr.parse(ctx.clientIp));
     } catch {
       return false;
     }
@@ -160,6 +169,30 @@ export function compileClientIpMatcher(ips: string[]): MatcherFn {
 
     return false;
   };
+}
+
+function normalizeIpAddress(address: ParsedIpAddress): ParsedIpAddress {
+  if (address.kind() === 'ipv6') {
+    const ipv6Address = address as ipaddr.IPv6;
+    if (ipv6Address.isIPv4MappedAddress()) {
+      return ipv6Address.toIPv4Address();
+    }
+  }
+
+  return address;
+}
+
+function normalizeIpRange(range: ParsedIpRange): ParsedIpRange {
+  const [address, prefix] = range;
+
+  if (address.kind() === 'ipv6') {
+    const ipv6Address = address as ipaddr.IPv6;
+    if (ipv6Address.isIPv4MappedAddress() && prefix >= 96) {
+      return [ipv6Address.toIPv4Address(), prefix - 96];
+    }
+  }
+
+  return range;
 }
 
 // ─── Composite Matcher ───────────────────────────────────────────────────────

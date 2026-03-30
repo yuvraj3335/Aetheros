@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R29
+> **Next recommended slice:** R30
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 28 |
+| Done | 29 |
 | In progress | 0 |
-| Pending | 3 |
+| Pending | 2 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -47,7 +47,7 @@
 | R26 | ui/delivery+metrics+spillover | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R27 | ui/secondary pages | P6 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
 | R28 | ui/shared components+libs | P6 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
-| R29 | rules/engine+matchers | P7 | pending | - | - | - | - | - |
+| R29 | rules/engine+matchers | P7 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R30 | plugins/logging subsystem | P7 | pending | - | - | - | - | - |
 | R31 | tests/coverage audit | P7 | pending | - | - | - | - | - |
 
@@ -2202,29 +2202,55 @@ _None_
 
 ### R29 -- Rules Engine & Matchers
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/rules/matchers.ts`
+- **Function:** `compilePathMatcher` (line 59)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Parameterized path matching let `decodeURIComponent` errors escape when a request path contained malformed percent-encoding.
+- **Failure scenario:** A request such as `GET /orders/%E0%A4%A` against a rule like `/orders/:id` caused `RuleEngine.evaluate()` to throw, and the server fell back to the default plugin chain for that request instead of applying rule-based overrides or exclusions.
+- **Recommended fix:** Treat decode failures as a non-match inside `compilePathMatcher` so malformed input cannot abort rule evaluation.
+
+- **File:** `src/rules/matchers.ts`
+- **Function:** `compileClientIpMatcher` (line 132)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** IPv6-mapped IPv4 CIDR rules never matched because configured ranges stayed in the IPv6 family while request client IPs were normalized to IPv4.
+- **Failure scenario:** A rule using `clientIp: ::ffff:192.168.0.0/112` never matched either `192.168.1.1` or `::ffff:192.168.1.1`, so IP-scoped logging rules silently failed open.
+- **Recommended fix:** Normalize mapped IPv6 exact IPs and CIDR ranges into their IPv4 equivalents before comparing them with the request client IP.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/rules/matchers.ts:59`, `compilePathMatcher`
+- **Failure scenario:** Malformed percent-encoded request paths caused rule evaluation to throw and bypassed all rule-based plugin selection for the affected request.
+- **Root cause:** `path-to-regexp` used `decodeURIComponent` internally for parameterized matches, and the matcher result was returned directly without guarding decode failures.
+- **Code change:** Wrapped the compiled matcher call in a `try/catch` and return `false` when decoding the request path fails. Added regressions in `tests/unit/rules/matchers.test.ts` and `tests/unit/rules/engine.test.ts`.
+- **Why correct:** Invalid request paths should simply fail the specific rule match, not tear down the entire rule evaluation path. The fix preserves valid matching behavior while containing malformed input safely.
+- **Compatibility:** Valid exact, glob, and parameterized path matches are unchanged; only previously throwing malformed paths now evaluate as non-matches.
+
+- **Location:** `src/rules/matchers.ts:132`, `compileClientIpMatcher`
+- **Failure scenario:** Rules using documented IPv6-mapped IPv4 CIDRs never matched incoming IPv4 or mapped IPv6 client addresses.
+- **Root cause:** Configured exact IPs and CIDR ranges were parsed without the same mapped-address normalization that request client IPs used, which left comparisons in mixed address families.
+- **Code change:** Added `normalizeIpAddress` and `normalizeIpRange` helpers so mapped IPv6 addresses and CIDRs are converted to IPv4 before exact or CIDR comparison. Added regression coverage in `tests/unit/rules/matchers.test.ts`.
+- **Why correct:** Both configured values and runtime client IPs now compare in the same address family, which restores the matcher behavior already documented in the module comments.
+- **Compatibility:** Existing pure IPv4 and pure IPv6 matches are unchanged; only IPv6-mapped IPv4 exact/CIDR handling now works as intended.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 

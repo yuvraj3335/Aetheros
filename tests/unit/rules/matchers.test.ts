@@ -69,6 +69,11 @@ describe('compilePathMatcher', () => {
     const fn = compilePathMatcher('/api/users/:name');
     expect(fn(makeCtx({ path: '/api/users/John%20Doe' }))).toBe(true);
   });
+
+  it('should treat malformed encoded path segments as non-matches', () => {
+    const fn = compilePathMatcher('/api/users/:name');
+    expect(fn(makeCtx({ path: '/api/users/%E0%A4%A' }))).toBe(false);
+  });
 });
 
 // ─── Method Matcher ──────────────────────────────────────────────────────────
@@ -178,6 +183,13 @@ describe('compileClientIpMatcher', () => {
   it('should return false for invalid client IP', () => {
     const fn = compileClientIpMatcher(['10.0.0.0/8']);
     expect(fn(makeCtx({ clientIp: 'not-an-ip' }))).toBe(false);
+  });
+
+  it('should match IPv6-mapped IPv4 CIDR ranges', () => {
+    const fn = compileClientIpMatcher(['::ffff:192.168.0.0/112']);
+    expect(fn(makeCtx({ clientIp: '192.168.1.1' }))).toBe(true);
+    expect(fn(makeCtx({ clientIp: '::ffff:192.168.1.1' }))).toBe(true);
+    expect(fn(makeCtx({ clientIp: '10.0.0.1' }))).toBe(false);
   });
 });
 
