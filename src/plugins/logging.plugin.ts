@@ -1,26 +1,17 @@
-import type { RuleConfig } from '../config/schema.js';
 import type { PlugContext } from '../core/context.js';
 import type { Plugin, PluginConfig } from './plugin.interface.js';
-import { createMasker, type Masker } from './logging/masking.js';
-import { HttpDeliveryManager } from './logging/http-delivery.js';
-import { OtlpDeliveryManager } from './logging/otlp-delivery.js';
 import {
-  compileLoggingProcessors,
   listLoggingProcessorTypes,
   registerLoggingProcessor,
   resetLoggingProcessorRegistry,
   unregisterLoggingProcessor,
-  type CompiledLoggingProcessor,
 } from './logging/processors.js';
-import { SUPPORTED_DELIVERY_ACTIONS, type DeliveryControlAction } from './logging/delivery-controls.js';
 import {
   createBufferedHttpLoggingSink,
   listLoggingSinkTypes,
   registerLoggingSink,
   resetLoggingSinkRegistry,
   unregisterLoggingSink,
-  type CompiledLoggingSink,
-  type LoggingSinkEvent,
 } from './logging/sinks.js';
 import {
   listLoggingVendorProfileTypes,
@@ -28,28 +19,6 @@ import {
   resetLoggingVendorProfileRegistry,
   unregisterLoggingVendorProfile,
 } from './logging/vendor-profiles.js';
-import {
-  createChannelRuntime,
-  createEmptyChannelRuntime,
-  closeChannelRuntime,
-  emptySamplingCounters,
-  findRequestScopedRuntimeTopologyDifferences,
-  formatRequestScopedRuntimeTopologyError,
-  resolveChannelLogger,
-  resolveChannelMasker,
-  resolveChannelProcessors,
-} from './logging/channel-runtime.js';
-import {
-  EventRingBuffer,
-  resolveInspectorConfig,
-  type EventFilterOptions,
-} from './logging/event-inspector.js';
-import {
-  buildRuleTemplateRuntimeOutputs,
-  hasRuleDeliveryTargetsForChannel,
-  resolveRuleDeliveryTargeting,
-  type RuleDeliveryChannelTargeting,
-} from './logging/rule-delivery-intent.js';
 import {
   inspectRequestScopedLoggingConfigOverride,
   assertSafeLogFieldName,
@@ -60,43 +29,19 @@ import {
   shouldBufferRequestBody,
   validateLoggingConfig,
 } from './logging/config-resolution.js';
+import type { LoggingConfig } from './logging/types.js';
 import {
-  buildErrorEventFromContext,
-  buildRequestEventFromContext,
-  buildResponseEventFromContext,
-  collectLogEnrichments,
-} from './logging/event-builder.js';
+  buildLoggingPluginRuntimeState,
+  createLoggingPluginState,
+  initializeLoggingPluginState,
+  resetLoggingPluginState,
+} from './logging/plugin-lifecycle.js';
 import {
-  emitEvent,
-  normalizeLoggingRuntimeError,
-  runProcessorChain,
-} from './logging/event-pipeline.js';
-import { shouldLogResponse } from './logging/sampling.js';
-import {
-  buildLoggingRuntimeState,
-  type SamplingCounters,
-} from './logging/runtime-state.js';
-import {
-  buildLoggingSimulatorState,
-  runLoggingPrivacyPreview,
-  runLoggingSimulationPreview,
-} from './logging/simulation.js';
-import {
-  type LoggingPreflightRequest,
-  runLoggingPreflight,
-} from './logging/preflight.js';
-import { cloneValue } from './logging/shared.js';
-import type { LoggingPluginRuntimeState } from '../shared/api-types.js';
-import type {
-  CanonicalLogEvent,
-  ChannelRuntime,
-  LoggingConfig,
-  LoggingSimulationPayload,
-  LoggingRuntimeChannelName,
-  LoggingRuntimeTransportName,
-  RuntimeChannelPolicy,
-  RuntimePolicy,
-} from './logging/types.js';
+  runLoggingOnError,
+  runLoggingOnRequest,
+  runLoggingOnResponse,
+} from './logging/plugin-hooks.js';
+import { controlLoggingRuntime } from './logging/plugin-runtime-controls.js';
 
 export function setLogFields(ctx: PlugContext, fields: Record<string, unknown>): void {
   for (const [key, value] of Object.entries(fields)) {
@@ -176,354 +121,8 @@ export type {
   InspectorConfig,
 } from './logging/event-inspector.js';
 
-function resolveDeliveryManager(
-  runtime: ChannelRuntime,
-  transport: LoggingRuntimeTransportName,
-): HttpDeliveryManager<LoggingSinkEvent> | OtlpDeliveryManager | null {
-  return transport === 'http' ? runtime.httpDeliveryManager : runtime.otlpDeliveryManager;
-}
-
-function resolveConfiguredSink(runtime: ChannelRuntime, sinkId: string): CompiledLoggingSink | null {
-  return runtime.sinks.find((sink) => sink.id === sinkId) ?? null;
-}
-
-function normalizeRuntimeControlRequest(
-  action: string,
-  payload: Record<string, unknown> | undefined,
-): {
-  action: DeliveryControlAction;
-  channel: LoggingRuntimeChannelName;
-  transport?: LoggingRuntimeTransportName;
-  sinkId?: string;
-  destinationId?: string;
-  confirmPurge: boolean;
-  confirmAll: boolean;
-} {
-  if (!SUPPORTED_DELIVERY_ACTIONS.includes(action as DeliveryControlAction)) {
-    throw new Error(`Unsupported logging runtime action "${action}"`);
-  }
-
-  const channelValue = payload?.channel;
-  const channel = channelValue === undefined ? 'default' : channelValue;
-  if (channel !== 'default' && channel !== 'audit') {
-    throw new Error('Logging runtime controls require channel "default" or "audit"');
-  }
-
-  const sinkIdValue = payload?.sinkId;
-  const sinkId = sinkIdValue === undefined ? undefined : sinkIdValue;
-  if (sinkId !== undefined && (typeof sinkId !== 'string' || sinkId.trim().length === 0)) {
-    throw new Error('Logging runtime control sinkId must be a non-empty string when provided');
-  }
-
-  const transportValue = payload?.transport;
-  const transport = transportValue === undefined ? undefined : transportValue;
-  if (transport !== undefined && transport !== 'http' && transport !== 'otlp') {
-    throw new Error('Logging runtime controls require transport "http" or "otlp" when provided');
-  }
-
-  if (!transport && !sinkId) {
-    throw new Error('Logging runtime controls require either transport or sinkId');
-  }
-
-  const destinationId = payload?.destinationId;
-  if (destinationId !== undefined && (typeof destinationId !== 'string' || destinationId.trim().length === 0)) {
-    throw new Error('Logging runtime control destinationId must be a non-empty string when provided');
-  }
-
-  const confirmPurge = payload?.confirmPurge === true;
-  const confirmAll = payload?.confirmAll === true;
-
-  return {
-    action: action as DeliveryControlAction,
-    channel,
-    transport,
-    sinkId,
-    destinationId,
-    confirmPurge,
-    confirmAll,
-  };
-}
-
-
 export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
-  let storedConfig: LoggingConfig = defaultConfig ? cloneValue(defaultConfig) : {};
-  let policy = normalizeConfig(storedConfig);
-  let defaultRuntime: ChannelRuntime = createEmptyChannelRuntime();
-  let auditRuntime: ChannelRuntime = createEmptyChannelRuntime();
-  let defaultMasker: Masker | null = null;
-  let auditMasker: Masker | null = null;
-  let defaultProcessors: CompiledLoggingProcessor[] = [];
-  let auditProcessors: CompiledLoggingProcessor[] = [];
-  let defaultSamplingCounters: SamplingCounters = emptySamplingCounters();
-  let auditSamplingCounters: SamplingCounters = emptySamplingCounters();
-  let inspectorEnabled = true;
-  let eventBuffer: EventRingBuffer = new EventRingBuffer();
-
-  function getSelectedLoggingRule(ctx: PlugContext): RuleConfig | undefined {
-    return ctx.state.get('_pluginRule.logging') as RuleConfig | undefined;
-  }
-
-  function resolveRuleDeliveryForChannel(
-    ctx: PlugContext,
-    channel: LoggingRuntimeChannelName,
-  ): RuleDeliveryChannelTargeting | null {
-    const rule = getSelectedLoggingRule(ctx);
-    if (!rule) {
-      return null;
-    }
-
-    return resolveRuleDeliveryTargeting(rule, storedConfig, channel);
-  }
-
-  function resolveEffectivePolicy(ctx: PlugContext): RuntimePolicy {
-    const perRequest = ctx.state.get('_pluginConfig.logging') as LoggingConfig | undefined;
-    const selectedRule = getSelectedLoggingRule(ctx);
-    const resolved = perRequest
-      ? (() => {
-        const nextConfig = mergeLoggingConfig(storedConfig, perRequest);
-        validateLoggingConfig(nextConfig);
-        const nextPolicy = normalizeConfig(nextConfig);
-        const runtimeDifferences = findRequestScopedRuntimeTopologyDifferences(policy, nextPolicy);
-        if (runtimeDifferences.length > 0) {
-          throw new Error(formatRequestScopedRuntimeTopologyError(runtimeDifferences));
-        }
-        return nextPolicy;
-      })()
-      : policy;
-    const auditEnabledOverride = ctx.state.get('_logging.audit.enabled');
-    const forceAuditFromRule = selectedRule
-      ? hasRuleDeliveryTargetsForChannel(selectedRule, 'audit')
-      : false;
-
-    if (typeof auditEnabledOverride !== 'boolean' && !forceAuditFromRule) {
-      return resolved;
-    }
-
-    return {
-      ...resolved,
-      audit: {
-        ...resolved.audit,
-        enabled: typeof auditEnabledOverride === 'boolean' ? auditEnabledOverride : true,
-      },
-    };
-  }
-
-  async function resetRuntimeState(): Promise<void> {
-    await Promise.all([
-      closeChannelRuntime(defaultRuntime),
-      closeChannelRuntime(auditRuntime),
-    ]);
-
-    defaultRuntime = createEmptyChannelRuntime();
-    auditRuntime = createEmptyChannelRuntime();
-    defaultMasker = null;
-    auditMasker = null;
-    defaultProcessors = [];
-    auditProcessors = [];
-    defaultSamplingCounters = emptySamplingCounters();
-    auditSamplingCounters = emptySamplingCounters();
-  }
-
-  function resolveInspectorFilters(payload?: Record<string, unknown>): EventFilterOptions {
-    const filters: EventFilterOptions = {};
-
-    if (payload?.channel && typeof payload.channel === 'string') filters.channel = payload.channel;
-    if (payload?.eventType && typeof payload.eventType === 'string') filters.eventType = payload.eventType;
-    if (payload?.level && typeof payload.level === 'string') filters.level = payload.level;
-    if (payload?.method && typeof payload.method === 'string') filters.method = payload.method;
-    if (payload?.path && typeof payload.path === 'string') filters.path = payload.path;
-    if (payload?.search && typeof payload.search === 'string') filters.search = payload.search;
-    if (payload?.statusMin != null && typeof payload.statusMin === 'number' && Number.isFinite(payload.statusMin)) {
-      filters.statusMin = payload.statusMin;
-    }
-    if (payload?.statusMax != null && typeof payload.statusMax === 'number' && Number.isFinite(payload.statusMax)) {
-      filters.statusMax = payload.statusMax;
-    }
-    if (payload?.since != null && typeof payload.since === 'number' && Number.isFinite(payload.since)) {
-      filters.since = payload.since;
-    }
-    if (payload?.limit != null && typeof payload.limit === 'number' && Number.isFinite(payload.limit)) {
-      filters.limit = payload.limit;
-    }
-
-    return filters;
-  }
-
-  function buildRuntimeState(): LoggingPluginRuntimeState {
-    return buildLoggingRuntimeState({
-      policy,
-      storedConfig,
-      defaultRuntime,
-      auditRuntime,
-      defaultProcessors,
-      auditProcessors,
-      defaultSamplingCounters,
-      auditSamplingCounters,
-      simulatorState: buildLoggingSimulatorState(),
-      inspectorState: inspectorEnabled
-        ? eventBuffer.getStats()
-        : { enabled: false, bufferSize: 0, currentCount: 0, totalCaptured: 0, oldestSeq: null, newestSeq: null },
-    });
-  }
-
-  async function runChannelEmission(
-    ctx: PlugContext,
-    channel: LoggingRuntimeChannelName,
-    hook: 'onRequest' | 'onResponse' | 'onError',
-    emit: () => Promise<void>,
-  ): Promise<void> {
-    try {
-      await emit();
-    } catch (error) {
-      ctx.logger.error(
-        {
-          err: normalizeLoggingRuntimeError(error),
-          channel,
-          hook,
-        },
-        'Logging channel emission failed',
-      );
-    }
-  }
-
-  async function emitRequestForChannel(
-    ctx: PlugContext,
-    channel: CanonicalLogEvent['channel'],
-    channelPolicy: RuntimeChannelPolicy,
-    runtime: ChannelRuntime,
-    channelMasker: Masker | null,
-    channelProcessors: CompiledLoggingProcessor[],
-    enrichments: Record<string, unknown> | undefined,
-  ): Promise<void> {
-    if (channelPolicy.outputsMuted || !channelPolicy.capture.request.enabled) {
-      return;
-    }
-
-    const deliveryTargeting = resolveRuleDeliveryForChannel(ctx, channel === 'audit' ? 'audit' : 'default');
-    const event = buildRequestEventFromContext(
-      ctx,
-      channel,
-      channelPolicy,
-      channelMasker,
-      enrichments,
-    );
-
-    await emitEvent(
-      {
-        ...runtime,
-        logger: resolveChannelLogger(ctx, channelPolicy, runtime),
-      },
-      channelPolicy,
-      channelProcessors,
-      ctx,
-      channelMasker,
-      event,
-      { enabled: inspectorEnabled, buffer: eventBuffer },
-      deliveryTargeting,
-    );
-  }
-
-  async function emitResponseForChannel(
-    ctx: PlugContext,
-    channel: CanonicalLogEvent['channel'],
-    channelPolicy: RuntimeChannelPolicy,
-    runtime: ChannelRuntime,
-    channelMasker: Masker | null,
-    channelProcessors: CompiledLoggingProcessor[],
-    enrichments: Record<string, unknown> | undefined,
-    durationMs: number,
-  ): Promise<void> {
-    if (channelPolicy.outputsMuted) {
-      return;
-    }
-
-    const counters = channel === 'audit' ? auditSamplingCounters : defaultSamplingCounters;
-    const { shouldLog, level, slow, tier } = shouldLogResponse(
-      channelPolicy,
-      ctx.response.statusCode,
-      durationMs,
-      ctx.request.id,
-    );
-
-    counters.totalRequests += 1;
-    if (shouldLog) {
-      counters.sampledResponses += 1;
-    } else {
-      if (tier === 'success') counters.droppedBySuccessRate += 1;
-      else if (tier === 'error') counters.droppedByErrorRate += 1;
-      else counters.droppedBySlowRate += 1;
-    }
-
-    if (!shouldLog) {
-      return;
-    }
-
-    const deliveryTargeting = resolveRuleDeliveryForChannel(ctx, channel === 'audit' ? 'audit' : 'default');
-    const event = buildResponseEventFromContext(
-      ctx,
-      channel,
-      channelPolicy,
-      channelMasker,
-      enrichments,
-      durationMs,
-      level,
-      slow,
-    );
-
-    await emitEvent(
-      {
-        ...runtime,
-        logger: resolveChannelLogger(ctx, channelPolicy, runtime),
-      },
-      channelPolicy,
-      channelProcessors,
-      ctx,
-      channelMasker,
-      event,
-      { enabled: inspectorEnabled, buffer: eventBuffer },
-      deliveryTargeting,
-    );
-  }
-
-  async function emitErrorForChannel(
-    ctx: PlugContext,
-    channel: CanonicalLogEvent['channel'],
-    channelPolicy: RuntimeChannelPolicy,
-    runtime: ChannelRuntime,
-    channelMasker: Masker | null,
-    channelProcessors: CompiledLoggingProcessor[],
-    enrichments: Record<string, unknown> | undefined,
-    error: Error,
-    durationMs: number,
-  ): Promise<void> {
-    if (channelPolicy.outputsMuted || !channelPolicy.capture.error.enabled) {
-      return;
-    }
-
-    const deliveryTargeting = resolveRuleDeliveryForChannel(ctx, channel === 'audit' ? 'audit' : 'default');
-    const event = buildErrorEventFromContext(
-      ctx,
-      channel,
-      channelPolicy,
-      enrichments,
-      error,
-      durationMs,
-    );
-
-    await emitEvent(
-      {
-        ...runtime,
-        logger: resolveChannelLogger(ctx, channelPolicy, runtime),
-      },
-      channelPolicy,
-      channelProcessors,
-      ctx,
-      channelMasker,
-      event,
-      { enabled: inspectorEnabled, buffer: eventBuffer },
-      deliveryTargeting,
-    );
-  }
+  const state = createLoggingPluginState(defaultConfig);
 
   return {
     metadata: {
@@ -534,331 +133,34 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
     },
 
     onInit: async (config: PluginConfig) => {
-      const nextConfig = mergeLoggingConfig(defaultConfig ?? {}, config as LoggingConfig);
-      validateLoggingConfig(nextConfig);
-
-      await resetRuntimeState();
-
-      storedConfig = nextConfig;
-      const inspectorCfg = resolveInspectorConfig(storedConfig.inspector);
-      inspectorEnabled = inspectorCfg.enabled;
-      eventBuffer = new EventRingBuffer(inspectorCfg.bufferSize);
-      policy = normalizeConfig(storedConfig);
-      defaultMasker = policy.redaction.masking?.enabled ? createMasker(policy.redaction.masking) : null;
-      auditMasker = policy.audit.redaction.masking?.enabled ? createMasker(policy.audit.redaction.masking) : null;
-      defaultProcessors = compileLoggingProcessors(policy.processors, 'logging.processors');
-      auditProcessors = compileLoggingProcessors(policy.audit.processors, 'logging.audit.processors');
-      defaultRuntime = createChannelRuntime(
-        policy,
-        'default',
-        buildRuleTemplateRuntimeOutputs(storedConfig, 'default'),
-      );
-      auditRuntime = createChannelRuntime(
-        policy.audit,
-        'audit',
-        buildRuleTemplateRuntimeOutputs(storedConfig, 'audit'),
-      );
+      await initializeLoggingPluginState(state, config as LoggingConfig);
     },
 
     onRequest: async (ctx: PlugContext) => {
-      const effectivePolicy = resolveEffectivePolicy(ctx);
-      await runChannelEmission(ctx, 'default', 'onRequest', async () => {
-        const effectiveDefaultMasker = resolveChannelMasker(effectivePolicy, policy, defaultMasker);
-        const effectiveDefaultProcessors = resolveChannelProcessors(
-          effectivePolicy,
-          policy,
-          defaultProcessors,
-          'logging.processors',
-        );
-        const defaultEnrichments = collectLogEnrichments(ctx.state, effectiveDefaultMasker);
-
-        await emitRequestForChannel(
-          ctx,
-          'http',
-          effectivePolicy,
-          defaultRuntime,
-          effectiveDefaultMasker,
-          effectiveDefaultProcessors,
-          defaultEnrichments,
-        );
-      });
-
-      if (!effectivePolicy.audit.enabled || !effectivePolicy.audit.include.request) {
-        return;
-      }
-
-      await runChannelEmission(ctx, 'audit', 'onRequest', async () => {
-        const effectiveAuditMasker = resolveChannelMasker(effectivePolicy.audit, policy.audit, auditMasker);
-        const effectiveAuditProcessors = resolveChannelProcessors(
-          effectivePolicy.audit,
-          policy.audit,
-          auditProcessors,
-          'logging.audit.processors',
-        );
-        const auditEnrichments = collectLogEnrichments(ctx.state, effectiveAuditMasker, ['_log.', '_audit.']);
-        await emitRequestForChannel(
-          ctx,
-          'audit',
-          effectivePolicy.audit,
-          auditRuntime,
-          effectiveAuditMasker,
-          effectiveAuditProcessors,
-          auditEnrichments,
-        );
-      });
+      await runLoggingOnRequest(state, ctx);
     },
 
     onResponse: async (ctx: PlugContext) => {
-      const effectivePolicy = resolveEffectivePolicy(ctx);
-      const durationMs = Number(process.hrtime.bigint() - ctx.request.startTime) / 1_000_000;
-      await runChannelEmission(ctx, 'default', 'onResponse', async () => {
-        const effectiveDefaultMasker = resolveChannelMasker(effectivePolicy, policy, defaultMasker);
-        const effectiveDefaultProcessors = resolveChannelProcessors(
-          effectivePolicy,
-          policy,
-          defaultProcessors,
-          'logging.processors',
-        );
-        const defaultEnrichments = collectLogEnrichments(ctx.state, effectiveDefaultMasker);
-
-        await emitResponseForChannel(
-          ctx,
-          'http',
-          effectivePolicy,
-          defaultRuntime,
-          effectiveDefaultMasker,
-          effectiveDefaultProcessors,
-          defaultEnrichments,
-          durationMs,
-        );
-      });
-
-      if (!effectivePolicy.audit.enabled || !effectivePolicy.audit.include.response) {
-        return;
-      }
-
-      await runChannelEmission(ctx, 'audit', 'onResponse', async () => {
-        const effectiveAuditMasker = resolveChannelMasker(effectivePolicy.audit, policy.audit, auditMasker);
-        const effectiveAuditProcessors = resolveChannelProcessors(
-          effectivePolicy.audit,
-          policy.audit,
-          auditProcessors,
-          'logging.audit.processors',
-        );
-        const auditEnrichments = collectLogEnrichments(ctx.state, effectiveAuditMasker, ['_log.', '_audit.']);
-        await emitResponseForChannel(
-          ctx,
-          'audit',
-          effectivePolicy.audit,
-          auditRuntime,
-          effectiveAuditMasker,
-          effectiveAuditProcessors,
-          auditEnrichments,
-          durationMs,
-        );
-      });
+      await runLoggingOnResponse(state, ctx);
     },
 
     onError: async (ctx: PlugContext, error: Error) => {
-      const effectivePolicy = resolveEffectivePolicy(ctx);
-      const durationMs = ctx.timing.totalDuration > 0
-        ? ctx.timing.totalDuration
-        : Number(process.hrtime.bigint() - ctx.request.startTime) / 1_000_000;
-      await runChannelEmission(ctx, 'default', 'onError', async () => {
-        const effectiveDefaultMasker = resolveChannelMasker(effectivePolicy, policy, defaultMasker);
-        const effectiveDefaultProcessors = resolveChannelProcessors(
-          effectivePolicy,
-          policy,
-          defaultProcessors,
-          'logging.processors',
-        );
-        const defaultEnrichments = collectLogEnrichments(ctx.state, effectiveDefaultMasker);
-
-        await emitErrorForChannel(
-          ctx,
-          'http',
-          effectivePolicy,
-          defaultRuntime,
-          effectiveDefaultMasker,
-          effectiveDefaultProcessors,
-          defaultEnrichments,
-          error,
-          durationMs,
-        );
-      });
-
-      if (!effectivePolicy.audit.enabled || !effectivePolicy.audit.include.error) {
-        return;
-      }
-
-      await runChannelEmission(ctx, 'audit', 'onError', async () => {
-        const effectiveAuditMasker = resolveChannelMasker(effectivePolicy.audit, policy.audit, auditMasker);
-        const effectiveAuditProcessors = resolveChannelProcessors(
-          effectivePolicy.audit,
-          policy.audit,
-          auditProcessors,
-          'logging.audit.processors',
-        );
-        const auditEnrichments = collectLogEnrichments(ctx.state, effectiveAuditMasker, ['_log.', '_audit.']);
-        await emitErrorForChannel(
-          ctx,
-          'audit',
-          effectivePolicy.audit,
-          auditRuntime,
-          effectiveAuditMasker,
-          effectiveAuditProcessors,
-          auditEnrichments,
-          error,
-          durationMs,
-        );
-      });
+      await runLoggingOnError(state, ctx, error);
     },
 
     onDestroy: async () => {
-      await resetRuntimeState();
+      await resetLoggingPluginState(state);
     },
 
     getPublicConfig: (config: PluginConfig) => {
-      const sourceConfig = Object.keys(config).length > 0 ? config as LoggingConfig : storedConfig;
+      const sourceConfig = Object.keys(config).length > 0 ? config as LoggingConfig : state.storedConfig;
       return sanitizeLoggingConfigView(sourceConfig);
     },
 
     controlRuntime: async (action, payload) => {
-      if (payload !== undefined && (typeof payload !== 'object' || payload === null || Array.isArray(payload))) {
-        throw new Error('Logging runtime control payload must be a JSON object');
-      }
-
-      if (action === 'preflight') {
-        return await runLoggingPreflight({
-          storedConfig,
-          request: payload as LoggingPreflightRequest | undefined,
-        }) as unknown as Record<string, unknown>;
-      }
-
-      if (action === 'inspector-query') {
-        if (!inspectorEnabled) {
-          return { ok: true, events: [], stats: { enabled: false, bufferSize: 0, currentCount: 0, totalCaptured: 0, oldestSeq: null, newestSeq: null } };
-        }
-        const filters = resolveInspectorFilters(payload);
-        return { ok: true, events: eventBuffer.getRecent(filters), stats: eventBuffer.getStats() };
-      }
-
-      if (action === 'inspector-aggregate') {
-        if (!inspectorEnabled) {
-          return {
-            ok: true,
-            summary: {
-              totalMatches: 0,
-              channels: [],
-              eventTypes: [],
-              levels: [],
-              methods: [],
-              statusClasses: [],
-              outcomes: [],
-              topPaths: [],
-              duration: { avgMs: null, p95Ms: null, maxMs: null },
-            },
-            stats: { enabled: false, bufferSize: 0, currentCount: 0, totalCaptured: 0, oldestSeq: null, newestSeq: null },
-          };
-        }
-        const filters = resolveInspectorFilters(payload);
-        const topPaths = (
-          payload?.topPaths != null
-          && typeof payload.topPaths === 'number'
-          && Number.isFinite(payload.topPaths)
-        )
-          ? payload.topPaths
-          : undefined;
-        return {
-          ok: true,
-          summary: eventBuffer.getAggregation({ ...filters, topPaths }),
-          stats: eventBuffer.getStats(),
-        };
-      }
-
-      if (action === 'inspector-clear') {
-        if (!inspectorEnabled) {
-          return { ok: true, stats: { enabled: false, bufferSize: 0, currentCount: 0, totalCaptured: 0, oldestSeq: null, newestSeq: null } };
-        }
-        eventBuffer.clear();
-        return { ok: true, stats: eventBuffer.getStats() };
-      }
-
-      if (action === 'inspector-simulate') {
-        return runLoggingSimulationPreview({
-          payload: payload as unknown as LoggingSimulationPayload,
-          storedConfig,
-          inspectorEnabled,
-          eventBuffer,
-          runProcessorChain,
-        });
-      }
-
-      if (action === 'privacy-preview') {
-        return runLoggingPrivacyPreview({
-          payload: payload as unknown as LoggingSimulationPayload,
-          storedConfig,
-          inspectorEnabled,
-          eventBuffer,
-        });
-      }
-
-      const request = normalizeRuntimeControlRequest(action, payload);
-      if (request.action === 'purge') {
-        if (!request.destinationId && !request.confirmAll) {
-          throw new Error('Spillover purge across multiple destinations requires confirmAll=true or a specific destinationId.');
-        }
-        if (!request.confirmPurge) {
-          throw new Error('Spillover purge is destructive. Re-run the action with confirmPurge=true after reviewing the targeted backlog.');
-        }
-      }
-
-      const runtime = request.channel === 'audit' ? auditRuntime : defaultRuntime;
-      if (request.sinkId) {
-        const sink = resolveConfiguredSink(runtime, request.sinkId);
-        if (!sink) {
-          throw new Error(`No configured logging sink matched "${request.sinkId}" on the ${request.channel} channel`);
-        }
-
-        const result = await sink.instance.control(request.action, {
-          destinationId: request.destinationId,
-          confirmPurge: request.confirmPurge,
-          confirmAll: request.confirmAll,
-        });
-
-        return {
-          ok: result.destinations.every((destination) => destination.ok),
-          action: request.action,
-          channel: request.channel,
-          sinkId: request.sinkId,
-          destinationId: request.destinationId,
-          result,
-          runtime: buildRuntimeState(),
-        };
-      }
-
-      const manager = request.transport ? resolveDeliveryManager(runtime, request.transport) : null;
-      if (!request.transport || !manager) {
-        throw new Error(`No ${request.transport?.toUpperCase() ?? 'requested'} delivery manager is configured for the ${request.channel} channel`);
-      }
-
-      const result = await manager.control(request.action, {
-        destinationId: request.destinationId,
-        confirmPurge: request.confirmPurge,
-        confirmAll: request.confirmAll,
-      });
-
-      return {
-        ok: result.destinations.every((destination) => destination.ok),
-        action: request.action,
-        channel: request.channel,
-        transport: request.transport,
-        destinationId: request.destinationId,
-        result,
-        runtime: buildRuntimeState(),
-      };
+      return await controlLoggingRuntime(state, action, payload);
     },
 
-    getRuntimeState: buildRuntimeState,
+    getRuntimeState: () => buildLoggingPluginRuntimeState(state),
   };
 };
