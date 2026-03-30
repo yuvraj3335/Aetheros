@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createFirstRunOperatorUiFixtures,
   getLatestEventSource,
@@ -38,6 +38,31 @@ describe('React operator UI shell', () => {
     });
   });
 
+  it('opens and dismisses the mobile navigation overlay from the menu button', async () => {
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+
+    const sidebar = screen.getByLabelText('Primary');
+    const menuButton = screen.getByRole('button', { name: 'Open navigation' });
+
+    expect(sidebar).not.toHaveClass('sidebar-open');
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(menuButton);
+
+    expect(sidebar).toHaveClass('sidebar-open');
+    expect(screen.getByRole('button', { name: 'Dismiss navigation overlay' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close navigation' })).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss navigation overlay' }));
+
+    await waitFor(() => {
+      expect(sidebar).not.toHaveClass('sidebar-open');
+      expect(screen.getByRole('button', { name: 'Open navigation' })).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
   it('shows contextual Learn and API links for the active page', async () => {
     renderOperatorUiAt('/ui/events');
 
@@ -65,6 +90,39 @@ describe('React operator UI shell', () => {
     });
   });
 
+  it.each([
+    ['/ui/', 'Dashboard'],
+    ['/ui/capabilities', 'Capabilities'],
+    ['/ui/setup', 'Setup'],
+    ['/ui/recipes', 'Recipes'],
+    ['/ui/learn', 'Learn'],
+    ['/ui/channels', 'Channels'],
+    ['/ui/outputs', 'Outputs'],
+    ['/ui/events', 'Event Inspector'],
+    ['/ui/simulator', 'Payload Simulator'],
+    ['/ui/delivery', 'Delivery & Controls'],
+    ['/ui/spillover', 'Spillover Ops'],
+    ['/ui/metrics', 'Metrics & Alerts'],
+    ['/ui/reuse', 'Reusable Config'],
+    ['/ui/processing', 'Processing'],
+    ['/ui/configuration', 'Configuration'],
+  ])('marks %s as the active navigation destination', async (pathname, label) => {
+    renderOperatorUiAt(pathname);
+
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
+    });
+  });
+
+  it('redirects the legacy configuration alias to the canonical configuration route', async () => {
+    renderOperatorUiAt('/ui/config');
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/ui/configuration');
+    });
+    expect(screen.getByRole('link', { name: 'Configuration' })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('supports deep links under the /ui-legacy compatibility basename', async () => {
     renderOperatorUiAt('/ui-legacy/processing');
 
@@ -89,5 +147,26 @@ describe('React operator UI shell', () => {
     await waitFor(() => {
       expect(screen.getByText('3 plugin(s), up 1h 0m')).toBeInTheDocument();
     });
+  });
+
+  it('shows unavailable status copy when topbar queries fail instead of implying logging is disabled', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => (
+      new Response(JSON.stringify({ error: 'admin offline' }), {
+        status: 503,
+        headers: {
+          'content-type': 'application/json',
+        },
+      })
+    )) as typeof fetch);
+
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+
+    await waitFor(() => {
+      expect(screen.getByText('Admin API unavailable')).toBeInTheDocument();
+      expect(screen.getByText('Logging status unavailable')).toBeInTheDocument();
+    }, { timeout: 4_000 });
+    expect(screen.queryByText('Logging disabled')).not.toBeInTheDocument();
   });
 });

@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R22
+> **Next recommended slice:** R23
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 21 |
+| Done | 22 |
 | In progress | 0 |
-| Pending | 10 |
+| Pending | 9 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -40,7 +40,7 @@
 | R19 | admin/openapi+interfaces | P4 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R20 | cli/commands | P5 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R21 | cli/utils+entry | P5 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R22 | ui/shell+navigation | P6 | pending | - | - | - | - | - |
+| R22 | ui/shell+navigation | P6 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R23 | ui/dashboard+setup | P6 | pending | - | - | - | - | - |
 | R24 | ui/events+simulator | P6 | pending | - | - | - | - | - |
 | R25 | ui/configuration+outputs | P6 | pending | - | - | - | - | - |
@@ -1442,29 +1442,56 @@ _None_
 
 ### R22 -- UI Shell & Navigation
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/ui/react-app/src/styles.css`
+- **Function:** mobile shell styles (line 1209)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The shell switched to a single-column layout below `1100px`, but the sidebar never gained any closed/open mobile behavior. The `sidebarOpen` React state toggled a `sidebar-open` class that had no matching styles, so the navigation stayed fully visible and covered the primary content on phones and tablets.
+- **Failure scenario:** At narrow widths the operator lands on a wall of navigation instead of the active page, the menu button appears but does not meaningfully change layout, and there is no backdrop or dismiss path for the overlay state.
+- **Recommended fix:** Add responsive off-canvas sidebar styles for the closed/open states, plus a dismissible backdrop so mobile navigation behaves like an overlay instead of a permanently expanded column.
+
+- **File:** `src/ui/react-app/src/shell.tsx`
+- **Function:** `AppShell` (line 47)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The topbar status copy treated missing plugin data as `Logging disabled` and kept health failures on `Admin status loading...`, which misrepresented real API outages or transient fetch failures as intentional operator settings.
+- **Failure scenario:** When `/plugins/logging` or `/health` fails, operators see misleading disabled/loading text in the most prominent status area and can assume logging is turned off instead of the admin API being unavailable.
+- **Recommended fix:** Derive explicit loading and error strings from the React Query state, preserve the existing success copy when data exists, and expose the menu state with ARIA attributes while the shell is being updated.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/ui/react-app/src/styles.css:1209`, mobile shell styles
+- **Failure scenario:** On viewports under `1100px`, the sidebar consumed the screen even when navigation was meant to be closed, leaving the menu button without a meaningful effect and obscuring the active page.
+- **Root cause:** The shell set a `sidebar-open` class in React, but the stylesheet only changed the grid layout and never defined an off-canvas closed state, open transform, or dismissible overlay.
+- **Code change:** Added responsive `sidebar`, `sidebar-open`, `sidebar-backdrop`, and `main-shell` rules so the sidebar is hidden by default on mobile, slides in when opened, and exposes a backdrop for dismissal.
+- **Why correct:** The shell now preserves the dashboard content as the primary mobile view, restores a clear navigation affordance, and prevents off-screen links from remaining interactive while the drawer is closed.
+- **Compatibility:** Desktop layout remains unchanged; only the small-screen shell behavior changes.
+
+- **Location:** `src/ui/react-app/src/shell.tsx:63`, `AppShell`
+- **Failure scenario:** During failed `/health` or `/plugins/logging` requests, the topbar incorrectly implied that the admin API was still loading and that logging had been intentionally disabled.
+- **Root cause:** The status copy only checked for truthy query `data`, so any pending or errored plugin query collapsed into `Logging disabled` and health errors never surfaced as operator-facing failures.
+- **Code change:** Added explicit loading/error status resolution, an `aria-live` status region, a dismissible navigation backdrop, dynamic menu button labels/ARIA state, and a route-change effect that closes the mobile drawer after navigation.
+- **Why correct:** Operators now get truthful status messaging during API failures, assistive technologies receive state updates, and the navigation state stays synchronized as routes change.
+- **Compatibility:** Existing success-state wording stays the same once health and plugin data load successfully.
 
 #### Safe Cleanup Applied
-_None yet_
+- Added shell-focused regression coverage in `tests/unit/ui-react/operator-ui-shell.test.tsx` for mobile drawer toggling, active-nav highlighting across all shell routes, the `/ui/config` alias redirect, and truthful topbar error copy.
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
+- browser: PASS (Playwright CLI against `http://127.0.0.1:4173/ui/`, verified the mobile drawer at `390x844` and confirmed truthful topbar outage copy)
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 

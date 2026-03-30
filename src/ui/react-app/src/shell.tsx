@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Badge } from './components/ui.js';
 import {
@@ -35,6 +36,14 @@ function linkClass({ isActive }: { isActive: boolean }): string {
   return isActive ? 'nav-link nav-link-active' : 'nav-link';
 }
 
+function getTopbarHealthStatus(uptime: number | null | undefined): string {
+  if (typeof uptime === 'number') {
+    return `Up ${formatUptime(uptime)}`;
+  }
+
+  return 'Admin status loading...';
+}
+
 export function AppShell(): JSX.Element {
   const { sidebarOpen, setSidebarOpen } = useOperatorUiState();
   const location = useLocation();
@@ -51,10 +60,39 @@ export function AppShell(): JSX.Element {
   });
   const tutorials = buildLearnTutorials(recipesQuery.data, capabilitiesQuery.data);
   const learnContext = getPageLearnContext(location.pathname, tutorials);
+  const sidebarId = 'operator-primary-sidebar';
+  const healthStatus = healthQuery.data
+    ? getTopbarHealthStatus(healthQuery.data.uptime)
+    : healthQuery.isError
+      ? 'Admin API unavailable'
+      : getTopbarHealthStatus(undefined);
+  const loggingStatus = pluginQuery.data
+    ? pluginQuery.data.enabled
+      ? 'Logging active'
+      : 'Logging disabled'
+    : pluginQuery.isError
+      ? 'Logging status unavailable'
+      : 'Logging status loading...';
+
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname, setSidebarOpen]);
 
   return (
     <div className="app-shell">
-      <aside className={sidebarOpen ? 'sidebar sidebar-open' : 'sidebar'} aria-label="Primary">
+      {sidebarOpen ? (
+        <button
+          aria-label="Dismiss navigation overlay"
+          className="sidebar-backdrop"
+          type="button"
+          onClick={() => setSidebarOpen(false)}
+        />
+      ) : null}
+      <aside
+        id={sidebarId}
+        className={sidebarOpen ? 'sidebar sidebar-open' : 'sidebar'}
+        aria-label="Primary"
+      >
         <div className="sidebar-brand">
           <div>
             <p className="eyebrow">PlugCore</p>
@@ -144,15 +182,17 @@ export function AppShell(): JSX.Element {
           <button
             className="menu-button"
             type="button"
-            aria-label="Toggle navigation"
+            aria-controls={sidebarId}
+            aria-expanded={sidebarOpen}
+            aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             ☰
           </button>
 
-          <div className="topbar-status">
-            <span>{healthQuery.data ? `Up ${formatUptime(healthQuery.data.uptime)}` : 'Admin status loading...'}</span>
-            <span>{pluginQuery.data?.enabled ? 'Logging active' : 'Logging disabled'}</span>
+          <div aria-live="polite" className="topbar-status">
+            <span>{healthStatus}</span>
+            <span>{loggingStatus}</span>
           </div>
 
           <div className="topbar-actions">
