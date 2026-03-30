@@ -180,6 +180,7 @@ describe('React operator UI shell', () => {
 
       expect(reconnectPaths).toEqual(expect.arrayContaining([
         '/health',
+        '/config',
         '/plugins/logging',
         '/rules',
       ]));

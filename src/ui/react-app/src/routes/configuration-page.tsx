@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import type { LoggingConfig } from '../../../../shared/api-types.js';
 import { useDeleteRuleMutation, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
 import { useApplyLoggingConfigMutation, useCreateRuleMutation, useRollbackLoggingConfigMutation, useTestRuleMutation, useUpdateRuleMutation } from '../hooks/use-operator-data.js';
 import { api } from '../lib/api.js';
@@ -46,6 +47,8 @@ const EXPORT_FORMAT_OPTIONS: Array<{ value: ConfigExportResponse['format']; labe
   { value: 'json', label: 'PlugCore JSON', hint: 'Current logging config as JSON.' },
 ];
 
+const OTEL_EXPORTABLE_HTTP_PROFILES = new Set(['datadog', 'splunk-hec', 'elastic', 'loki']);
+
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
   return (helpId ? { ...props, helpId } : props) as Props;
 }
@@ -72,6 +75,26 @@ function inferImportFormat(
 
 function getRequestErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
+}
+
+function serializeLoggingConfig(config: LoggingConfig): string {
+  return JSON.stringify(config, null, 2);
+}
+
+function hasOtelExportableOutputs(config: LoggingConfig | null | undefined): boolean {
+  if (!config) {
+    return false;
+  }
+
+  const hasEnabledOtlpOutput = (config.outputs?.otlp ?? []).some((output) => output.enabled !== false);
+  if (hasEnabledOtlpOutput) {
+    return true;
+  }
+
+  return (config.outputs?.http ?? []).some((output) => (
+    output.enabled !== false
+      && OTEL_EXPORTABLE_HTTP_PROFILES.has((output.profile ?? 'generic').toLowerCase())
+  ));
 }
 
 function buildRulePayload(draft: RuleDraft) {
@@ -119,6 +142,7 @@ export function ConfigurationPage(): JSX.Element {
   const importSourceInputId = useId();
 
   const [configText, setConfigText] = useState('');
+  const [savedConfigText, setSavedConfigText] = useState('');
   const [changeSummary, setChangeSummary] = useState('');
   const [importFormat, setImportFormat] = useState<ConfigImportResponse['format']>('otel');
   const [importSourceName, setImportSourceName] = useState('');
@@ -129,6 +153,7 @@ export function ConfigurationPage(): JSX.Element {
   const [exportFormat, setExportFormat] = useState<ConfigExportResponse['format']>('otel');
   const [exportPreview, setExportPreview] = useState<ConfigExportResponse | null>(null);
   const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [selectedRevisionId, setSelectedRevisionId] = useState('');
   const [historyPayload, setHistoryPayload] = useState<Record<string, unknown> | null>(null);
   const [historyBusy, setHistoryBusy] = useState(false);
@@ -139,27 +164,60 @@ export function ConfigurationPage(): JSX.Element {
   const [validationBusy, setValidationBusy] = useState(false);
 
   const configLoaded = pluginQuery.data?.config;
+  const currentRevisionId = pluginQuery.data?.configHistory.currentRevisionId ?? null;
+  const currentConfigTextFromQuery = useMemo(
+    () => (configLoaded ? serializeLoggingConfig(configLoaded as LoggingConfig) : ''),
+    [configLoaded],
+  );
+  const editorIsDirty = savedConfigText !== '' && configText !== '' && configText !== savedConfigText;
+  const otelExportSupported = hasOtelExportableOutputs(configLoaded as LoggingConfig | null | undefined);
+
   useEffect(() => {
-    if (configLoaded && !configText) {
-      setConfigText(JSON.stringify(configLoaded, null, 2));
+    if (!configLoaded) {
+      return;
     }
-  }, [configLoaded, configText]);
+
+    const editorWasSynced = !configText || configText === savedConfigText;
+    setSavedConfigText(currentConfigTextFromQuery);
+    if (editorWasSynced) {
+      setConfigText(currentConfigTextFromQuery);
+      setValidationResult(null);
+    }
+  }, [configLoaded, configText, currentConfigTextFromQuery, currentRevisionId, savedConfigText]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadExportPreview() {
+      if (!currentConfigTextFromQuery) {
+        setExportPreview(null);
+        setExportError(null);
+        setExportBusy(false);
+        return;
+      }
+
+      if (exportFormat === 'otel' && !otelExportSupported) {
+        setExportPreview(null);
+        setExportError('OTel export preview needs at least one enabled OTLP destination or a supported HTTP partner output (Datadog, Splunk HEC, Elastic, or Loki).');
+        setExportBusy(false);
+        return;
+      }
+
       setExportBusy(true);
+      setExportError(null);
 
       try {
         const response = await api.exportConfig(exportFormat);
         if (!cancelled) {
           setExportPreview(response);
+          setExportError(null);
         }
       } catch (error) {
         if (!cancelled) {
           setExportPreview(null);
-          pushToast(getRequestErrorMessage(error, 'Failed to load export preview'), 'error');
+          const message = getRequestErrorMessage(error, 'Failed to load export preview');
+          setExportError(message);
+          pushToast(message, 'error');
         }
       } finally {
         if (!cancelled) {
@@ -172,7 +230,7 @@ export function ConfigurationPage(): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [configLoaded, exportFormat, pushToast]);
+  }, [currentConfigTextFromQuery, currentRevisionId, exportFormat, otelExportSupported, pushToast]);
 
   const configLoading = pluginQuery.isLoading && !configLoaded;
   const configUnavailable = pluginQuery.isError && !configLoaded;
@@ -217,6 +275,11 @@ export function ConfigurationPage(): JSX.Element {
     });
 
     if (response.ok) {
+      const nextConfigText = serializeLoggingConfig(response.body.config as LoggingConfig);
+      setSavedConfigText(nextConfigText);
+      setConfigText(nextConfigText);
+      setValidationResult(null);
+      setChangeSummary('');
       pushToast('Logging config applied.', 'success');
     } else {
       pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to apply config', 'error');
@@ -289,8 +352,9 @@ export function ConfigurationPage(): JSX.Element {
       return;
     }
 
-    setConfigText(JSON.stringify(importPreview.config, null, 2));
+    setConfigText(serializeLoggingConfig(importPreview.config as LoggingConfig));
     setChangeSummary((current) => current.trim() || `Imported ${importFormat.toUpperCase()} config from the Configuration page`);
+    setValidationResult(null);
     pushToast('Imported config loaded into the editor. Review it, then apply when ready.', 'success');
   };
 
@@ -344,10 +408,25 @@ export function ConfigurationPage(): JSX.Element {
       },
     });
     if (response.ok) {
+      const nextConfigText = serializeLoggingConfig(response.body.config as LoggingConfig);
+      setSavedConfigText(nextConfigText);
+      setConfigText(nextConfigText);
+      setValidationResult(null);
+      setChangeSummary('');
       pushToast('Rollback applied.', 'success');
     } else {
       pushToast(response.body && 'error' in response.body ? response.body.error : 'Rollback failed', 'error');
     }
+  };
+
+  const resetConfigEditor = () => {
+    if (!configLoaded) {
+      return;
+    }
+
+    setConfigText(savedConfigText);
+    setValidationResult(null);
+    pushToast('Editor reset to the last saved logging config.', 'info');
   };
 
   const submitRule = async () => {
@@ -398,6 +477,11 @@ export function ConfigurationPage(): JSX.Element {
             </div>
           </Notice>
         ) : null}
+        {editorIsDirty ? (
+          <Notice tone="warning">
+            The editor contains unsaved changes. Apply them or reset to the last saved config before relying on exports or history details from this page.
+          </Notice>
+        ) : null}
         <Field {...withHelpId({ label: 'Change summary' }, 'config-history')}>
           <TextInput value={changeSummary} onChange={(event) => setChangeSummary(event.currentTarget.value)} placeholder="Describe what this change does" />
         </Field>
@@ -413,6 +497,9 @@ export function ConfigurationPage(): JSX.Element {
           </Button>
           <Button tone="primary" disabled={applyMutation.isPending} onClick={applyConfig}>
             Apply config
+          </Button>
+          <Button disabled={!editorIsDirty || !configLoaded} onClick={resetConfigEditor}>
+            Reset to saved config
           </Button>
           <Button onClick={() => configLoaded ? downloadLoggingConfig(cloneLoggingConfig(configLoaded), 'plugcore-config.yaml') : undefined}>
             Export YAML
@@ -627,6 +714,10 @@ export function ConfigurationPage(): JSX.Element {
               <Notice tone="info">Refreshing export preview...</Notice>
             ) : exportPreview ? (
               <CodeBlock language={exportFormat === 'json' ? 'json' : 'yaml'} value={exportPreview.content} />
+            ) : exportError ? (
+              <Notice tone={exportFormat === 'otel' && !otelExportSupported ? 'info' : 'warning'}>
+                {exportError}
+              </Notice>
             ) : (
               <Notice tone="warning">Export preview is unavailable right now.</Notice>
             )}

@@ -29,6 +29,7 @@ const WELCOME_QUERY_PARAM = 'welcome';
 const STEP_CARD_HELP_IDS = ['guided-setup', 'stdout', 'destination-workflows', 'delivery-config', 'redaction', 'audit-channel', 'config-history'] as const;
 
 type WelcomeSetupPath = 'datadog' | 'elastic' | 'loki' | 'otlp' | 'local';
+type SetupDestinationTransport = Exclude<SetupDraft['destinationType'], 'none'>;
 
 interface SetupDraft {
   preset: string;
@@ -80,6 +81,12 @@ interface SetupDraft {
   auditCaptureResponse: boolean;
   auditCaptureErrors: boolean;
   changeSummary: string;
+}
+
+interface SetupDestinationRef {
+  transport: SetupDestinationTransport;
+  id: string | null;
+  url: string | null;
 }
 
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
@@ -162,12 +169,9 @@ function resolveWelcomeSetupPath(search: string): WelcomeSetupPath | null {
   return null;
 }
 
-function buildWelcomeDraft(path: WelcomeSetupPath): SetupDraft {
-  const draft = createDefaultDraft();
-
+function buildWelcomeDraftOverrides(path: WelcomeSetupPath): Partial<SetupDraft> {
   if (path === 'datadog') {
     return {
-      ...draft,
       schemaProfile: 'ecs',
       destinationType: 'http',
       destinationId: 'http-dest-datadog',
@@ -182,7 +186,6 @@ function buildWelcomeDraft(path: WelcomeSetupPath): SetupDraft {
 
   if (path === 'elastic') {
     return {
-      ...draft,
       schemaProfile: 'ecs',
       destinationType: 'http',
       destinationId: 'http-dest-elastic',
@@ -197,7 +200,6 @@ function buildWelcomeDraft(path: WelcomeSetupPath): SetupDraft {
 
   if (path === 'loki') {
     return {
-      ...draft,
       destinationType: 'http',
       destinationId: 'http-dest-loki',
       destinationUrl: 'https://loki.example.com/loki/api/v1/push',
@@ -208,7 +210,6 @@ function buildWelcomeDraft(path: WelcomeSetupPath): SetupDraft {
 
   if (path === 'otlp') {
     return {
-      ...draft,
       schemaProfile: 'otel-flat',
       destinationType: 'otlp',
       destinationId: 'otlp-dest-collector',
@@ -220,7 +221,6 @@ function buildWelcomeDraft(path: WelcomeSetupPath): SetupDraft {
   }
 
   return {
-    ...draft,
     destinationType: 'none',
     changeSummary: 'Keep PlugCore on local JSON logs from the first-run welcome flow',
   };
@@ -251,7 +251,10 @@ export function SetupPage(): JSX.Element {
   const location = useLocation();
   const welcomePath = useMemo(() => resolveWelcomeSetupPath(location.search), [location.search]);
   const [step, setStep] = useState(() => (welcomePath ? getWelcomeSetupStep(welcomePath) : 0));
-  const [draft, setDraft] = useState<SetupDraft>(() => (welcomePath ? buildWelcomeDraft(welcomePath) : createDefaultDraft()));
+  const [draft, setDraft] = useState<SetupDraft>(() => createDefaultDraft());
+  const [hydratedDestinationRef, setHydratedDestinationRef] = useState<SetupDestinationRef | null>(null);
+  const [hydrationSignature, setHydrationSignature] = useState(() => serializeSetupDraftForSync(createDefaultDraft()));
+  const [hydrationSourceKey, setHydrationSourceKey] = useState<string | null>(null);
   const [preflightResult, setPreflightResult] = useState<Record<string, unknown> | null>(null);
   const stepButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const hasMountedStepRef = useRef(false);
@@ -259,17 +262,46 @@ export function SetupPage(): JSX.Element {
   const { pushToast } = useOperatorUiState();
   const configQuery = useQuery(configQueryOptions());
   const configSnapshot = useMemo(() => asConfigSnapshot(configQuery.data), [configQuery.data]);
-  const previewConfig = useMemo(() => buildSetupConfig(draft, getLoggingConfig(configSnapshot)), [configSnapshot, draft]);
+  const liveLoggingConfig = useMemo(() => getLoggingConfig(configSnapshot), [configSnapshot]);
+  const liveLoggingConfigKey = useMemo(
+    () => safeJsonStringify(liveLoggingConfig),
+    [liveLoggingConfig],
+  );
+  const draftSyncSignature = useMemo(() => serializeSetupDraftForSync(draft), [draft]);
+  const draftDirty = draftSyncSignature !== hydrationSignature;
+  const previewConfig = useMemo(
+    () => buildSetupConfig(draft, liveLoggingConfig, hydratedDestinationRef),
+    [draft, hydratedDestinationRef, liveLoggingConfig],
+  );
 
   useEffect(() => {
-    setDraft(welcomePath ? buildWelcomeDraft(welcomePath) : createDefaultDraft());
     setStep(welcomePath ? getWelcomeSetupStep(welcomePath) : 0);
     setPreflightResult(null);
+    setHydrationSourceKey(null);
   }, [welcomePath]);
 
   useEffect(() => {
     setPreflightResult(null);
   }, [draft]);
+
+  useEffect(() => {
+    const nextHydrationSourceKey = `${welcomePath ?? 'default'}:${liveLoggingConfigKey}`;
+    if (hydrationSourceKey === nextHydrationSourceKey) {
+      return;
+    }
+
+    if (draftDirty && hydrationSourceKey !== null) {
+      return;
+    }
+
+    const hydrated = hydrateSetupDraft(liveLoggingConfig, welcomePath);
+    const nextSignature = serializeSetupDraftForSync(hydrated.draft);
+
+    setDraft(hydrated.draft);
+    setHydratedDestinationRef(hydrated.destinationRef);
+    setHydrationSignature(nextSignature);
+    setHydrationSourceKey(nextHydrationSourceKey);
+  }, [draftDirty, hydrationSourceKey, liveLoggingConfig, liveLoggingConfigKey, welcomePath]);
 
   useEffect(() => {
     if (!hasMountedStepRef.current) {
@@ -289,6 +321,7 @@ export function SetupPage(): JSX.Element {
       });
     },
     onSuccess: async () => {
+      setHydrationSignature(draftSyncSignature);
       pushToast('Guided setup applied successfully', 'success');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.plugin }),
@@ -748,7 +781,11 @@ function renderReviewStep(
   );
 }
 
-function buildSetupConfig(draft: SetupDraft, baseConfig: LoggingConfig | null): LoggingConfig {
+function buildSetupConfig(
+  draft: SetupDraft,
+  baseConfig: LoggingConfig | null,
+  hydratedDestinationRef: SetupDestinationRef | null,
+): LoggingConfig {
   const config = baseConfig ? deepClone(baseConfig) : { preset: 'service' };
   config.preset = draft.preset as LoggingConfig['preset'];
   config.level = draft.level as LoggingConfig['level'];
@@ -781,7 +818,7 @@ function buildSetupConfig(draft: SetupDraft, baseConfig: LoggingConfig | null): 
     };
   }
 
-  removeWizardOutputs(config);
+  removeWizardOutputs(config, hydratedDestinationRef);
   const destination = buildDestinationFromDraft(draft);
   if (destination) {
     if (draft.destinationType === 'http') {
@@ -936,10 +973,13 @@ function buildRouting(draft: SetupDraft): Record<string, unknown> | null {
   return Object.keys(routing).length ? routing : null;
 }
 
-function removeWizardOutputs(config: LoggingConfig): void {
-  config.outputs.http = (config.outputs.http ?? []).filter((output) => !String(output.id).startsWith('http-dest-'));
-  config.outputs.otlp = (config.outputs.otlp ?? []).filter((output) => !String(output.id).startsWith('otlp-dest-'));
-  config.outputs.sinks = (config.outputs.sinks ?? []).filter((output) => !String(output.id).startsWith('sink-dest-'));
+function removeWizardOutputs(
+  config: LoggingConfig,
+  hydratedDestinationRef: SetupDestinationRef | null,
+): void {
+  config.outputs.http = (config.outputs.http ?? []).filter((output) => !shouldRemoveDraftDestination('http', output, hydratedDestinationRef));
+  config.outputs.otlp = (config.outputs.otlp ?? []).filter((output) => !shouldRemoveDraftDestination('otlp', output, hydratedDestinationRef));
+  config.outputs.sinks = (config.outputs.sinks ?? []).filter((output) => !shouldRemoveDraftDestination('sinks', output, hydratedDestinationRef));
 }
 
 function numberOrUndefined(value: string): number | undefined {
@@ -949,4 +989,271 @@ function numberOrUndefined(value: string): number | undefined {
 
 function splitCsv(value: string): string[] {
   return value.split(',').map((entry) => entry.trim()).filter(Boolean);
+}
+
+function serializeSetupDraftForSync(draft: SetupDraft): string {
+  return JSON.stringify({
+    ...draft,
+    changeSummary: '',
+  });
+}
+
+function hydrateSetupDraft(
+  config: LoggingConfig | null,
+  welcomePath: WelcomeSetupPath | null,
+): {
+  draft: SetupDraft;
+  destinationRef: SetupDestinationRef | null;
+} {
+  const draft = createDefaultDraft();
+
+  if (config) {
+    draft.preset = config.preset ?? draft.preset;
+    draft.level = config.level ?? draft.level;
+    draft.schemaProfile = config.schemaProfile ?? draft.schemaProfile;
+    draft.successRate = stringifyNumber(config.sampling?.successRate, draft.successRate);
+    draft.errorRate = stringifyNumber(config.sampling?.errorRate, draft.errorRate);
+    draft.slowRate = stringifyNumber(config.sampling?.slowRequests?.rate, draft.slowRate);
+    draft.slowThresholdMs = stringifyNumber(config.sampling?.slowRequests?.thresholdMs, draft.slowThresholdMs);
+
+    draft.stdoutEnabled = config.outputs?.stdout?.enabled !== false;
+    draft.stdoutFormat = config.outputs?.stdout?.format ?? draft.stdoutFormat;
+    draft.fileEnabled = config.outputs?.file?.enabled === true;
+    draft.filePath = config.outputs?.file?.path ?? draft.filePath;
+    draft.fileFrequency = config.outputs?.file?.frequency ?? draft.fileFrequency;
+    draft.fileMaxFiles = stringifyNumber(config.outputs?.file?.maxFiles, draft.fileMaxFiles);
+
+    draft.queueMaxItems = stringifyNumber(config.delivery?.queue?.maxItems, draft.queueMaxItems);
+    draft.queueOverflow = config.delivery?.queue?.overflow ?? '';
+    draft.batchMaxItems = stringifyNumber(config.delivery?.batch?.maxItems, draft.batchMaxItems);
+    draft.batchFlushMs = stringifyNumber(config.delivery?.batch?.flushIntervalMs, draft.batchFlushMs);
+    draft.spilloverEnabled = config.delivery?.spillover?.enabled === true;
+    draft.spilloverPath = config.delivery?.spillover?.path ?? draft.spilloverPath;
+    draft.spilloverMaxItems = stringifyNumber(config.delivery?.spillover?.maxItems, draft.spilloverMaxItems);
+    draft.spilloverMaxBytes = stringifyNumber(config.delivery?.spillover?.maxBytes, draft.spilloverMaxBytes);
+
+    draft.redactionTemplate = config.redaction?.template ?? '';
+    draft.redactionProfile = config.redaction?.profile ?? '';
+    draft.redactionHeaders = joinCsv(config.redaction?.headers);
+    draft.redactionQuery = joinCsv(config.redaction?.queryParams);
+    draft.maskingEnabled = config.redaction?.masking?.enabled === true;
+    draft.maskingTemplate = config.redaction?.masking?.template ?? '';
+    draft.maskingPatterns = joinCsv(config.redaction?.masking?.builtinPatterns);
+    draft.maskingFields = joinCsv(config.redaction?.masking?.maskFields);
+
+    draft.auditEnabled = config.audit?.enabled === true;
+    draft.auditPreset = config.audit?.preset ?? draft.auditPreset;
+    draft.auditCaptureResponse = config.audit?.capture?.response?.body === true;
+    draft.auditCaptureErrors = config.audit?.capture?.error?.enabled ?? draft.auditCaptureErrors;
+  }
+
+  const hydratedDestination = selectHydratedDestination(config);
+  if (hydratedDestination) {
+    draft.destinationType = hydratedDestination.transport;
+    draft.destinationId = hydratedDestination.id ?? draft.destinationId;
+    draft.destinationUrl = hydratedDestination.url ?? '';
+    draft.destinationTemplate = hydratedDestination.template ?? '';
+    draft.destinationProfile = hydratedDestination.profile ?? '';
+    draft.authType = hydratedDestination.authType;
+    draft.authHeader = hydratedDestination.authHeader ?? draft.authHeader;
+    draft.authTokenEnv = hydratedDestination.authTokenEnv ?? '';
+    draft.authUsernameEnv = hydratedDestination.authUsernameEnv ?? '';
+    draft.authPasswordEnv = hydratedDestination.authPasswordEnv ?? '';
+    draft.authValueEnv = hydratedDestination.authValueEnv ?? '';
+    draft.routingChannels = joinCsv(hydratedDestination.routing?.channels);
+    draft.routingEvents = joinCsv(hydratedDestination.routing?.events);
+    draft.routingLevels = joinCsv(hydratedDestination.routing?.levels);
+    draft.routingOutcomes = joinCsv(hydratedDestination.routing?.outcomes);
+  }
+
+  if (welcomePath) {
+    Object.assign(draft, buildWelcomeDraftOverrides(welcomePath));
+  }
+
+  return {
+    draft,
+    destinationRef: welcomePath ? null : hydratedDestination?.ref ?? null,
+  };
+}
+
+function selectHydratedDestination(
+  config: LoggingConfig | null,
+): {
+  transport: SetupDestinationTransport;
+  id: string | null;
+  url: string | null;
+  template: string | null;
+  profile: string | null;
+  authType: SetupDraft['authType'];
+  authHeader: string | null;
+  authTokenEnv: string | null;
+  authUsernameEnv: string | null;
+  authPasswordEnv: string | null;
+  authValueEnv: string | null;
+  routing: LoggingConfig['outputs']['http'][number]['routing'] | LoggingConfig['outputs']['otlp'][number]['routing'] | LoggingConfig['outputs']['sinks'][number]['routing'];
+  ref: SetupDestinationRef;
+} | null {
+  const httpOutput = config?.outputs?.http?.find((output) => output.enabled !== false);
+  if (httpOutput) {
+    return {
+      transport: 'http',
+      id: readTrimmedString(httpOutput.id),
+      url: readTrimmedString(httpOutput.url),
+      template: readTrimmedString(httpOutput.template),
+      profile: readTrimmedString(httpOutput.profile),
+      ...readAuthDraft(httpOutput.auth),
+      routing: httpOutput.routing,
+      ref: {
+        transport: 'http',
+        id: readTrimmedString(httpOutput.id),
+        url: readTrimmedString(httpOutput.url),
+      },
+    };
+  }
+
+  const otlpOutput = config?.outputs?.otlp?.find((output) => output.enabled !== false);
+  if (otlpOutput) {
+    return {
+      transport: 'otlp',
+      id: readTrimmedString(otlpOutput.id),
+      url: readTrimmedString(otlpOutput.url),
+      template: readTrimmedString(otlpOutput.template),
+      profile: null,
+      ...readAuthDraft(otlpOutput.auth),
+      routing: otlpOutput.routing,
+      ref: {
+        transport: 'otlp',
+        id: readTrimmedString(otlpOutput.id),
+        url: readTrimmedString(otlpOutput.url),
+      },
+    };
+  }
+
+  const sinkOutput = config?.outputs?.sinks?.find((output) => output.enabled !== false);
+  if (sinkOutput) {
+    return {
+      transport: 'sinks',
+      id: readTrimmedString(sinkOutput.id),
+      url: readTrimmedString((sinkOutput.config as { url?: unknown } | undefined)?.url),
+      template: readTrimmedString(sinkOutput.template),
+      profile: readTrimmedString(sinkOutput.type ?? sinkOutput.profile),
+      authType: 'none',
+      authHeader: null,
+      authTokenEnv: null,
+      authUsernameEnv: null,
+      authPasswordEnv: null,
+      authValueEnv: null,
+      routing: sinkOutput.routing,
+      ref: {
+        transport: 'sinks',
+        id: readTrimmedString(sinkOutput.id),
+        url: readTrimmedString((sinkOutput.config as { url?: unknown } | undefined)?.url),
+      },
+    };
+  }
+
+  return null;
+}
+
+function readAuthDraft(auth: LoggingConfig['outputs']['http'][number]['auth']): {
+  authType: SetupDraft['authType'];
+  authHeader: string | null;
+  authTokenEnv: string | null;
+  authUsernameEnv: string | null;
+  authPasswordEnv: string | null;
+  authValueEnv: string | null;
+} {
+  if (!auth) {
+    return {
+      authType: 'none',
+      authHeader: null,
+      authTokenEnv: null,
+      authUsernameEnv: null,
+      authPasswordEnv: null,
+      authValueEnv: null,
+    };
+  }
+
+  if (auth.type === 'bearer') {
+    return {
+      authType: 'bearer',
+      authHeader: readTrimmedString(auth.header) ?? 'authorization',
+      authTokenEnv: readTrimmedString(auth.tokenEnv),
+      authUsernameEnv: null,
+      authPasswordEnv: null,
+      authValueEnv: null,
+    };
+  }
+
+  if (auth.type === 'basic') {
+    return {
+      authType: 'basic',
+      authHeader: readTrimmedString(auth.header),
+      authTokenEnv: null,
+      authUsernameEnv: readTrimmedString(auth.usernameEnv),
+      authPasswordEnv: readTrimmedString(auth.passwordEnv),
+      authValueEnv: null,
+    };
+  }
+
+  return {
+    authType: 'header',
+    authHeader: readTrimmedString(auth.header) ?? 'authorization',
+    authTokenEnv: null,
+    authUsernameEnv: null,
+    authPasswordEnv: null,
+    authValueEnv: readTrimmedString(auth.valueEnv),
+  };
+}
+
+function stringifyNumber(value: number | undefined, fallback = ''): string {
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : fallback;
+}
+
+function joinCsv(values: unknown): string {
+  return Array.isArray(values)
+    ? values
+      .map((value) => (typeof value === 'string' ? value.trim() : String(value)))
+      .filter(Boolean)
+      .join(', ')
+    : '';
+}
+
+function readTrimmedString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function shouldRemoveDraftDestination(
+  transport: SetupDestinationTransport,
+  output: { id?: string } & Record<string, unknown>,
+  hydratedDestinationRef: SetupDestinationRef | null,
+): boolean {
+  const id = readTrimmedString(output.id);
+  const matchesGeneratedId = transport === 'http'
+    ? id?.startsWith('http-dest-')
+    : transport === 'otlp'
+      ? id?.startsWith('otlp-dest-')
+      : id?.startsWith('sink-dest-');
+
+  if (matchesGeneratedId) {
+    return true;
+  }
+
+  if (!hydratedDestinationRef || hydratedDestinationRef.transport !== transport) {
+    return false;
+  }
+
+  if (hydratedDestinationRef.id && id === hydratedDestinationRef.id) {
+    return true;
+  }
+
+  if (!hydratedDestinationRef.url) {
+    return false;
+  }
+
+  const outputUrl = transport === 'sinks'
+    ? readTrimmedString((output.config as { url?: unknown } | undefined)?.url)
+    : readTrimmedString(output.url);
+
+  return outputUrl === hydratedDestinationRef.url;
 }

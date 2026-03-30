@@ -165,8 +165,10 @@ export function OperatorSseBridge(): null {
   const refetchLiveQueries = useEffectEvent(() => {
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.health }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.config }),
       queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.plugin }),
       queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.rules }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.configHistory }),
       queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.metricsJson }),
       queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.alerts }),
       queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.recentEvents }),

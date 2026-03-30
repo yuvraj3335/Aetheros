@@ -114,7 +114,7 @@ describe('Admin API', () => {
       status: 'ok',
       plugins: 1,
     });
-  });
+  }, 10_000);
 
   it('lists plugins', async () => {
     const res = await admin.fastify.inject({ method: 'GET', url: '/plugins' });

@@ -3,10 +3,14 @@
 <!-- Changed 2026-03-29: Enterprise architecture and React pivot — new Enterprise Architecture & UI Modernization phases (P64–P69) inserted before DX-first extension (P44–P50). Current priority shifted from P44-T1 to P64-T1. -->
 <!-- Changed 2026-03-29: P68 completed with the React operator UI fully replacing the legacy renderer; /ui-legacy now aliases the same SPA. -->
 <!-- Changed 2026-03-29: P69 completed with the shipped enterprise-operability docs covering runbooks, failure modes, privacy/retention, and security hardening. -->
+<!-- Changed 2026-03-30: seeded post-P50 operator experience refinement and UI stability phases P70-P75, starting with docs-only planning P70-T1 and making P71-T1 UI bug hardening the next implementation task before the redesign slices. -->
+<!-- Changed 2026-03-30: refined P71-P75 from a live Playwright audit of every top-level route and onboarding flow, splitting shell/dashboard/runtime/workflow/discovery/polish into narrower slices and grounding P71 in concrete live UI bugs. -->
+<!-- Changed 2026-03-30: promoted the unfinished review-tracker carry-forward work into the main agent pipeline as P76-P77 so docs/product-truth, validation stability, runtime truth, and delivery/perf follow-through are seeded after the current UI redesign track. -->
+<!-- Changed 2026-03-30: added post-review P78-P79 tasks after a direct code audit confirmed remaining admin shutdown parity, CLI signal re-entrancy, logging.plugin.ts modularity, test-megafile, and browser-E2E gaps. -->
 > **Last Updated:** 2026-03-30
-> **Current Phase:** P50 — Developer Playground And Documentation Hub (complete)
-> **Current Task:** None — seeded roadmap through P50 is complete
-> **Overall Status:** All seeded roadmap phases through P50 are now complete, including code-health fixes P54-P57, shipped-code improvements P51-P53, enterprise reliability P40-P43, architecture planning P58, V1 architecture migration P59-P63, and the full V2 enterprise architecture migration P64-P69. PlugCore now ships a canonical OpenAPI 3.1 admin API spec with generated TypeScript contracts, authenticated admin mutations with API keys and optional admin mTLS, a strict admin-facing plugin boundary with `src/admin/interfaces/`, a Vite-built React operator UI served from Fastify at `/ui` with `/ui-legacy` preserved as a compatibility alias to the same SPA, the shipped enterprise-operability documentation set in `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`, a zero-config quick-start path where `plugcore --target <url>` or `npx plugcore --target <url>` boots the service preset, opens the Operator UI, and announces the first captured log in the terminal, a first-run dashboard welcome flow with live-log preview and one-click partner setup paths, a built-in recipe library with admin apply endpoints plus a React recipes gallery for preview/customize/apply flows, a config-interop layer that imports OTel Collector and Fluent Bit outputs into PlugCore drafts and exports the current logging config as OTel/PlugCore YAML or JSON through the admin API and Configuration page, a data-driven contextual-help layer with inline learn-more links, persistent setup progress tracking, dashboard "What's Next" recommendations, a production-ready container packaging path with env-only deployment bootstrap plus shipped Docker Compose and Kubernetes sidecar templates, grouped human-readable validation diagnostics with fix suggestions across the admin API, CLI, and React UI, and the new Learn hub with five generated tutorials, a searchable "How do I...?" index, contextual guide/API links from each page, expected-output previews, and a live API explorer with "Try It". No unblocked seeded tasks remain.
+> **Current Phase:** P72 — Shared Visual System Simplification
+> **Current Task:** P72-T1 — Calm enterprise visual system and shared primitive refactor
+> **Overall Status:** All previously seeded roadmap phases through P50 remain complete, including code-health fixes P54-P57, shipped-code improvements P51-P53, enterprise reliability P40-P43, architecture planning P58, V1 architecture migration P59-P63, the full V2 enterprise architecture migration P64-P69, and the DX-first extension P44-P50. PlugCore now ships a canonical OpenAPI 3.1 admin API spec with generated TypeScript contracts, authenticated admin mutations with API keys and optional admin mTLS, a strict admin-facing plugin boundary with `src/admin/interfaces/`, a Vite-built React operator UI served from Fastify at `/ui` with `/ui-legacy` preserved as a compatibility alias to the same SPA, the shipped enterprise-operability documentation set in `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`, a zero-config quick-start path where `plugcore --target <url>` or `npx plugcore --target <url>` boots the service preset, opens the Operator UI, and announces the first captured log in the terminal, a first-run dashboard welcome flow with live-log preview and one-click partner setup paths, a built-in recipe library with admin apply endpoints plus a React recipes gallery for preview/customize/apply flows, a config-interop layer that imports OTel Collector and Fluent Bit outputs into PlugCore drafts and exports the current logging config as OTel/PlugCore YAML or JSON through the admin API and Configuration page, a data-driven contextual-help layer with inline learn-more links, persistent setup progress tracking, dashboard "What's Next" recommendations, a production-ready container packaging path with env-only deployment bootstrap plus shipped Docker Compose and Kubernetes sidecar templates, grouped human-readable validation diagnostics with fix suggestions across the admin API, CLI, and React UI, and the new Learn hub with five generated tutorials, a searchable "How do I...?" index, contextual guide/API links from each page, expected-output previews, and a live API explorer with "Try It". A post-P50 operator experience, review carry-forward, and post-review hardening roadmap is now seeded through `P79`: `P70-T1` completed the planning pass, `P71-T1` completed the operator-UI truth/state hardening pass, `P72–P75` now cover the audited UI redesign with `P72-T1` next, `P76–P77` carry forward the unfinished review docs/validation/runtime/perf work, and `P78–P79` now cover the verified lifecycle, modularity, testability, and browser-regression gaps from the current codebase.
 
 ---
 
@@ -77,7 +81,18 @@
 | P48 | One-command deployment packaging | done | 1 | 1 |
 | P49 | Smart config validation and fix suggestions | done | 1 | 1 |
 | P50 | Developer playground and documentation hub | done | 1 | 1 |
-| **Total** | | | **122** | **121** |
+| | **--- Post-P50 Operator Experience Refinement ---** | | | |
+| P70 | Roadmap extension and design direction | done | 1 | 1 |
+| P71 | Operator UI correctness and bug hardening | done | 1 | 1 |
+| P72 | Shared visual system simplification | pending | 1 | 0 |
+| P73 | Shell, dashboard, and runtime surface redesign | pending | 3 | 0 |
+| P74 | Guided workflow and knowledge-surface redesign | pending | 3 | 0 |
+| P75 | Interaction polish and regression guardrails | pending | 2 | 0 |
+| P76 | Product truth and review closure | pending | 2 | 0 |
+| P77 | Runtime truth and performance follow-through | pending | 2 | 0 |
+| P78 | Lifecycle and backend modularity hardening | pending | 2 | 0 |
+| P79 | Testability and browser regression hardening | pending | 3 | 0 |
+| **Total** | | | **142** | **123** |
 
 ---
 
@@ -372,6 +387,88 @@
 
 ---
 
+### Post-P50 Operator Experience Refinement Phases (P70–P75)
+
+<!-- Changed 2026-03-30: seeded post-P50 operator experience refinement so the agent loop can continue with UI-trust bug fixing first and a calmer enterprise-grade redesign after. -->
+
+> These phases keep the shipped React operator UI on the same architecture while fixing operator-trust bugs first and then refining the visual/interaction system into a sleeker enterprise dashboard. No new frontend framework or design-system dependency should be introduced without a new roadmap decision.
+
+### Phase 70: Roadmap Extension And Design Direction
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P70-T1 | Operator experience roadmap extension and design direction | done | P50-T1 | Codex GPT-5 | 2026-03-30 | 2026-03-30 | `AGENTS.md`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | Manual review of roadmap consistency across `AGENTS.md`, `docs/MASTER_PLAN.md`, `docs/PROGRESS_TRACKER.md`, and `docs/UI_BACKEND_ARCHITECTURE.md`, plus a live browser audit of representative operator UI routes | Surveyed the shipped React operator UI shell/routes/shared components/styles plus review-loop findings, then refined the roadmap from a live Playwright audit across every top-level route and the setup flow; seeded phases `P71–P75` with bugs-before-design ordering and then added `P76–P77` to absorb unfinished review carry-forward work, documented the calmer enterprise analytics-dashboard design north star, and updated the agent/task-selection docs so the loop can continue from `P71-T1` without application code changes. |
+
+### Phase 71: Operator UI Correctness And Bug Hardening
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P71-T1 | React operator UI state correctness and trust fixes | done | P70-T1 | Codex GPT-5 | 2026-03-30 | 2026-03-30 | `docs/{PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `src/ui/react-app/src/{lib/sse-bridge.tsx,routes/{configuration-page,setup-page}.tsx}`, `tests/unit/{admin/{admin-api,openapi}.test.ts,ui-react/{operator-ui-pages,operator-ui-shell}.test.tsx}` | `npm test -- tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`, `npm test -- tests/unit/admin/admin-api.test.ts tests/unit/admin/openapi.test.ts`, `npm run lint`, `npm run build`, `npm test` | Hydrated Setup from the live logging config, gave the Configuration page an explicit saved-vs-draft rehydrate model across apply/rollback/refetch, suppressed unsupported OTel export-preview spam, resynced `/config` on SSE reconnect, added focused regressions for each confirmed UI-truth bug, and bumped two slow admin inject tests to 10s so full-suite validation stays stable under full-run Vitest load. |
+
+### Phase 72: Shared Visual System Simplification
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P72-T1 | Calm enterprise visual system and shared primitive refactor | pending | P71-T1 | - | - | - | - | Focused shell/component regressions, `npm run lint`, `npm run build`, `npm test`, plus manual browser review of critical routes | Reset the shared React UI foundation around calmer colors, subtler dividers, lighter cards, quieter pills/help affordances, flatter hierarchy, stronger typography, cleaner spacing, calmer form chrome, and unobtrusive interactions without changing the underlying stack or adding UI dependencies. |
+
+### Phase 73: Shell, Dashboard, And Runtime Surface Redesign
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P73-T1 | Shell, navigation, and page-header density reset | pending | P72-T1 | - | - | - | - | Focused shell/navigation regressions, `npm run lint`, `npm run build`, `npm test`, plus manual browser review of `/ui`, representative inner pages, and mobile navigation states | Reduce the visual weight of the sidebar brand/setup-progress rail, calm the topbar status/help chrome, simplify navigation emphasis, and establish a cleaner page-header pattern before touching individual page families. |
+| P73-T2 | Dashboard and first-run flow flattening | pending | P73-T1 | - | - | - | - | Focused dashboard/first-run regressions, `npm run lint`, `npm run build`, `npm test`, plus manual browser review of `/ui` and `/ui/setup` | Flatten the Dashboard and first-run experience so the onboarding steps, first-log preview, and secondary status blocks feel calmer, more hierarchical, and less like one giant nested card stack. |
+| P73-T3 | Runtime analytics page redesign | pending | P73-T2 | - | - | - | - | Focused runtime-page regressions, `npm run lint`, `npm run build`, `npm test`, plus manual browser review of runtime routes | Refactor Channels, Event Inspector, Delivery, Spillover, and Metrics into flatter analytics-style surfaces with denser summaries, calmer tables, lighter status treatments, better-composed sparse pages, and less nested chrome while preserving every runtime action and live-update behavior. |
+
+### Phase 74: Guided Workflow And Knowledge Surface Redesign
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P74-T1 | Setup wizard and outputs workflow simplification | pending | P73-T3 | - | - | - | - | Focused onboarding/output regressions, `npm run lint`, `npm run build`, `npm test`, plus manual browser review of `/ui/setup` and `/ui/outputs` | Redesign Setup and Outputs into flatter guided workflows with lighter stepper/form chrome, clearer hierarchy, and more intentional sparse states while keeping validation and apply behavior unchanged. |
+| P74-T2 | Configuration authoring surface simplification | pending | P74-T1 | - | - | - | - | Focused configuration-authoring regressions, `npm run lint`, `npm run build`, `npm test`, plus manual browser review of `/ui/configuration`, `/ui/reuse`, and `/ui/processing` | Redesign Configuration, Reuse, and Processing into one calmer authoring family with less monolithic chrome, clearer sectioning, simplified preview/history/export panes, and more consistent action placement while keeping validation/import/export/apply semantics unchanged. |
+| P74-T3 | Recipes, Learn, and capabilities surface alignment | pending | P74-T2 | - | - | - | - | Focused discovery-page regressions, `npm run lint`, `npm run build`, `npm test`, plus manual browser review of `/ui/recipes`, `/ui/learn`, and `/ui/capabilities` | Bring the product-discovery surfaces into the same refined design language so Recipes, Learn, and Capabilities feel native to the operator dashboard instead of separate doc pages. |
+
+### Phase 75: Interaction Polish And Regression Guardrails
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P75-T1 | Interaction polish and responsive hardening | pending | P74-T3 | - | - | - | - | Focused UI shell/page regressions, `npm run lint`, `npm run build`, `npm test`, plus manual browser review of desktop and mobile critical routes | Finish with hover/focus/pressed/loading polish, motion timing, responsive overflow fixes, keyboard/mobile QA, and the cross-route interaction tightening needed to make the lighter redesign feel fast and unobtrusive. |
+| P75-T2 | Visual regression guardrails and doc refresh | pending | P75-T1 | - | - | - | - | Focused UI shell/page regressions, `npm run lint`, `npm run build`, `npm test`, plus manual browser review of critical routes and documentation consistency review | Add the regression/documentation guardrails needed to keep the refined UI stable after future changes, including refreshed screenshots/docs for critical operator surfaces. |
+
+---
+
+### Phase 76: Product Truth And Review Closure
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P76-T1 | Product-truth docs alignment and review-inventory reconciliation | pending | P75-T2 | - | - | - | - | Manual review of the touched docs against shipped routes/contracts plus `npm run lint`, `npm run build`, and targeted spot-checks of the referenced commands/examples | Carry the unfinished `R41` docs/product-truth work into the main roadmap: align the preflight and admin-auth docs with the shipped behavior and reconcile stale review-plan inventory claims against the current repo without modifying `review/REVIEW_TRACKER.md`. |
+| P76-T2 | Review-blocking full-suite stability hardening | pending | P76-T1 | - | - | - | - | Re-run the previously failing focused tests, `npm run lint`, `npm run build`, and `npm test` | Fix the repo-wide admin/UI/integration test instability that blocked closure of `R41`, using the review-tracker failing suites as the minimum expected scope. |
+
+### Phase 77: Runtime Truth And Performance Follow-Through
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P77-T1 | Logging runtime truth follow-through | pending | P76-T2 | - | - | - | - | Focused logging runtime/admin/OpenAPI regressions, `npm run lint`, `npm run build`, `npm test` | Promote the highest-signal deferred runtime-truth review items into the main pipeline: settle the per-request output/delivery override topology contract and stop runtime health from overstating `"never-block"` behavior when bounded blocking is possible. |
+| P77-T2 | Delivery hot-path sizing and backpressure follow-through | pending | P77-T1 | - | - | - | - | Focused delivery/performance regressions, `npm run lint`, `npm run build`, `npm test` | Revisit OTLP hot-path sizing so byte estimation does not require double serialization before delivery, and evaluate whether a shared backpressure signal is needed when multiple delivery managers saturate together. |
+
+---
+
+### Phase 78: Lifecycle And Backend Modularity Hardening
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P78-T1 | Admin/proxy shutdown parity and CLI signal hardening | pending | P77-T2 | - | - | - | - | Focused graceful-shutdown/admin/CLI regressions, `npm run lint`, `npm run build`, `npm test` | Close the current lifecycle gap where the proxy server has timeout-based teardown but the admin server still relies on plain `app.close()` and the CLI start path still uses async signal handlers without a re-entrancy guard. |
+| P78-T2 | Logging plugin orchestration modularization | pending | P78-T1 | - | - | - | - | Focused logging-plugin regressions, `npm run lint`, `npm run build`, `npm test` | Break `src/plugins/logging.plugin.ts` apart so orchestration, hook handling, runtime control, and config/runtime lifecycle no longer live in one 853-line module while preserving the current public plugin surface. |
+
+### Phase 79: Testability And Browser Regression Hardening
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P79-T1 | Test megafile decomposition | pending | P78-T2 | - | - | - | - | Run the affected focused test suites, `npm run lint`, `npm run build`, and `npm test` | Decompose `tests/unit/admin/admin-api.test.ts` and `tests/unit/plugins/logging.plugin.test.ts` into focused suites so failures are easier to localize and reviewers do not need to hold multi-thousand-line specs in memory. |
+| P79-T2 | First-class browser E2E operator-flow harness | pending | P79-T1 | - | - | - | - | Run the new focused browser E2E command(s), `npm run lint`, `npm run build`, and `npm test` | Add a first-class Playwright E2E harness wired into repo scripts/docs so critical operator flows are covered at browser level instead of only through unit/integration HTTP tests. |
+| P79-T3 | Admin surface composition and lifecycle isolation | pending | P79-T2 | - | - | - | - | Focused admin/bootstrap regressions, `npm run lint`, `npm run build`, `npm test` | Reduce the architectural concentration in `src/admin/server.ts` by isolating auth, OpenAPI, static UI, SSE, and bootstrap concerns into clearer composition boundaries while keeping one Fastify process and existing admin behavior. |
+
+---
+
 ### Backend + UI Architecture Migration Phases — V1 (P58–P63)
 
 <!-- Changed 2026-03-29: Enterprise architecture and React pivot — V1 migration complete. The V2 migration (P64–P69) supersedes the UI rendering and API contract approaches from V1. -->
@@ -464,6 +561,8 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-03-30 | P71-T1 | Completed the operator-UI truth/state hardening pass: the Setup wizard now hydrates from the live logging config and avoids duplicating hydrated destinations in previews, the Configuration page keeps a deterministic saved-vs-draft model across apply/rollback/refetch and stops unsupported OTel export-preview request/toast spam, SSE reconnects now resync `/config`, and focused React regressions cover each confirmed bug. Also stabilized two slow admin inject tests with explicit 10s time budgets so the full-suite validation remains green under full-run load. | Codex GPT-5 |
+| 2026-03-30 | P70-T1 | Completed and then refined the docs-only post-P50 roadmap extension: reviewed the shipped React operator UI and recent review-loop findings, ran a live Playwright audit across every top-level React route plus the setup flow, grounded `P71` in concrete trust bugs such as Configuration export-preview request/toast spam, split `P73–P75` into narrower shell/dashboard/runtime/workflow/discovery/polish slices, promoted the remaining unfinished review-tracker carry-forward work into seeded `P76–P77` tasks, then extended the roadmap again after a direct code audit confirmed additional lifecycle, modularity, test-megafile, and browser-E2E gaps worth seeding as `P78–P79`. Updated `AGENTS.md` priority rules, refreshed the master plan status/phase inventory, updated the tracker dashboard/task tables/next-step pointers, and noted in `docs/UI_BACKEND_ARCHITECTURE.md` that this work stays on the current React/OpenAPI architecture. | Codex GPT-5 |
 | 2026-03-30 | P50-T1 | Completed the in-product documentation hub: added a React Learn page that composes tutorials from recipe and capability metadata, builds a searchable "How do I...?" index plus contextual page guidance, previews expected simulator output for each walkthrough, consumes `/api-docs/json` for a live API explorer with "Try It", and validated with focused Learn/OpenAPI regressions plus full lint/build/test (696 passing tests). | Codex GPT-5 |
 | 2026-03-30 | P49-T1 | Completed human-readable config diagnostics: added a shared `src/config/diagnostics.ts` layer that translates schema/runtime validation into grouped plain-English errors and warnings with fix suggestions, exposed non-mutating draft validation at `POST /config/validate`, added `plugcore config validate <file>` with grouped CLI output and non-zero exit on errors, surfaced inline diagnostics plus apply-time validation gating on the React Configuration page, regenerated the OpenAPI-backed contracts, and validated with focused config/admin/CLI/UI regressions plus full lint/build/test (693 passing tests). | Codex GPT-5 |
 | 2026-03-29 | P48-T1 | Completed one-command deployment packaging: replaced the placeholder image with a multi-stage non-root Docker build using `dumb-init`, an admin `/health` check, exposed proxy/admin ports, and a `--no-open` default entrypoint; added env-only config synthesis for `PLUGCORE_TARGET`, `PLUGCORE_PRESET`, `PLUGCORE_SCHEMA_PROFILE`, `PLUGCORE_ADMIN_PORT`, and partner outputs/auth envs; routed quick-start through a real resolved config so admin/UI surfaces see the effective runtime config; added Docker Compose and Kubernetes sidecar templates under `deploy/`; and validated with focused config/CLI/server/Dockerfile regressions plus lint, build, and a successful `docker build -t plugcore:p48-test .`. | Codex GPT-5 |
@@ -525,6 +624,7 @@
 
 | Date | Task ID | Blocker / Decision | Status | Resolution |
 |------|---------|-------------------|--------|------------|
+| 2026-03-30 | P70-P79 | User requested a sleeker, minimal, enterprise-grade operator UI and asked the agent loop to continue with more slices instead of stopping at `P50-T1`. A docs-only planning pass was needed first so future runs do not jump into cosmetic churn while known UI truth/state bugs still remain, then a live browser audit was requested to sharpen the slices against the real shipped pages. The independent review tracker also still contained one unfinished docs slice plus several deferred carry-forward items that were not yet represented in the main roadmap, and a direct code audit confirmed additional lifecycle, modularity, testability, and browser-regression gaps that also deserved seeded follow-up tasks. | done | Added `P70-T1` through `P75-T2`, documented the design north star (lighter cards, subtler dividers, calmer palette, flatter structures, better typography, unobtrusive interaction), grounded `P71-T1` in live trust bugs such as Configuration export-preview request/toast spam, split the redesign into shell/dashboard/runtime/workflow/discovery/polish slices, seeded `P76-T1` through `P77-T2` for unfinished review-driven docs/product-truth, validation stability, runtime truth, and delivery/perf follow-through, then added `P78-T1` through `P79-T3` for shutdown parity, logging-plugin modularization, test megafile decomposition, browser E2E coverage, and admin composition hardening. Updated `AGENTS.md` priority rules and kept `P71-T1` as the next recommended implementation task. |
 | 2026-03-29 | P62-T1 | P62 originally read like a single sweep from runtime foundation through every page migration, but the highest-risk work was concentrated in the Event Inspector, Delivery, and Dashboard. Shipping the reactive runtime/store plus those three all-or-nothing page migrations first created a cleaner boundary than forcing the remaining lower-interaction pages into the same risk envelope. | done | Completed `P62-T1` with the runtime/store plus the three highest-interaction pages, and updated `MASTER_PLAN.md`, `UI_BACKEND_ARCHITECTURE.md`, and the P63 tracker notes so `P63-T1` now explicitly finishes the remaining low-interaction page migrations while extracting the reusable component library and removing the legacy renderer. |
 | 2026-03-29 | P63-T1 | The remaining operator surfaces still relied on a router-side legacy render branch, but fully rewriting every complex guided workflow at once would have increased risk more than necessary for the final migration step. | done | Completed `P63-T1` by moving every page onto reactive registration helpers, extracting reusable typed components for shared cards/forms/tables/status UI, converting the lower-risk discovery/runtime pages to typed renderers, and keeping the higher-complexity guided workflows on the same reactive mount path while removing the legacy router fallback entirely. |
 | 2026-03-29 | P61-T1 | P61 needed to eliminate polling-only event inspection without jumping early to the P62 reactive rewrite. Keeping `/events/aggregate` in the live loop would preserve the old sidecar polling architecture and weaken the value of the new SSE path. | done | Completed `P61-T1` by keeping the existing string-rendered UI but moving Event Inspector filtering/aggregation into client-side logic over the streamed recent-event buffer, so steady-state live updates come from `GET /sse` while slow-changing capability/history data stays on conditional GETs. |
@@ -578,7 +678,7 @@
 
 ## Next Recommended Task
 
-None — seeded roadmap through `P50-T1` is complete; await new roadmap direction before starting additional work.
+`P72-T1` — Calm enterprise visual system and shared primitive refactor.
 
 ---
 
@@ -590,19 +690,23 @@ None — seeded roadmap through `P50-T1` is complete; await new roadmap directio
 > 2. Read `docs/MASTER_PLAN.md` — vision, goals, phases, and backend+UI architecture migration plan
 > 3. Read `docs/UI_BACKEND_ARCHITECTURE.md` — if your task touches admin API or operator UI
 > 4. Read this tracker
-> 5. No unblocked seeded tasks remain. Align with the user on the next roadmap slice before starting additional work. **All code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, enterprise architecture work through `P69-T1`, zero-to-first-log onboarding `P44`, the recipe-library phase `P45`, config import/export compatibility `P46`, contextual help `P47`, deployment packaging `P48`, human-readable validation `P49`, and the Learn hub phase `P50` are complete.**
+> 5. Continue with `P72-T1` unless the user redirects. `P70-T1` completed the docs-only roadmap extension and live UI audit, `P71-T1` completed the operator-UI truth/state hardening pass across Setup, Configuration, and shared live-query behavior, and the next active roadmap tiers are the audited redesign slices across shared system, shell, dashboard, runtime, workflows, discovery, polish, and guardrails (`P72–P75`), then the seeded review follow-through slices (`P76–P77`), then the post-review lifecycle/modularity/testability hardening slices (`P78–P79`). **All earlier code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, enterprise architecture work through `P69-T1`, and DX-first work through `P50-T1` remain complete.**
 >
 > **Product identity:** PlugCore is a **drop-in observability sidecar** that competes on Developer Experience and time-to-first-log, not raw proxy throughput. The UI is the primary configuration surface; YAML is the advanced escape hatch.
 >
-> **Current state (121 tasks done, 0 pending, 1 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a Vite-built React operator UI served at `/ui`, a `/ui-legacy` compatibility alias to the same SPA, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`, an enterprise-operability doc set covering runbooks, failure modes, privacy/retention, and security hardening, a zero-config quick-start path with a first-run dashboard welcome and prefilled partner setup links, a built-in recipes gallery that can preview, customize, and apply 7 validated scenario configs, a config interoperability workflow that imports OTel Collector/Fluent Bit/native configs and exports the active logging config as OTel or PlugCore YAML/JSON, a contextual-help layer with learn-more links, setup progress tracking, dashboard next-step recommendations, a deployment package that now includes a production Docker image plus `deploy/docker-compose.sidecar.yaml` and `deploy/kubernetes-sidecar.yaml` for zero-YAML sidecar rollouts, grouped human-readable validation diagnostics with fix suggestions exposed through the admin API, CLI, and React Configuration page, and a shipped Learn hub with generated tutorials, searchable how-to guidance, contextual guide/API links, expected-output previews, and a live API explorer. No further seeded tasks remain in the current roadmap.
+> **Current state (123 tasks done, 18 pending, 1 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a Vite-built React operator UI served at `/ui`, a `/ui-legacy` compatibility alias to the same SPA, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`, an enterprise-operability doc set covering runbooks, failure modes, privacy/retention, and security hardening, a zero-config quick-start path with a first-run dashboard welcome and prefilled partner setup links, a built-in recipes gallery that can preview, customize, and apply 7 validated scenario configs, a config interoperability workflow that imports OTel Collector/Fluent Bit/native configs and exports the active logging config as OTel or PlugCore YAML/JSON, a contextual-help layer with learn-more links, setup progress tracking, dashboard next-step recommendations, a deployment package that now includes a production Docker image plus `deploy/docker-compose.sidecar.yaml` and `deploy/kubernetes-sidecar.yaml` for zero-YAML sidecar rollouts, grouped human-readable validation diagnostics with fix suggestions exposed through the admin API, CLI, and React Configuration page, and a shipped Learn hub with generated tutorials, searchable how-to guidance, contextual guide/API links, expected-output previews, and a live API explorer. `P71-T1` has now closed the main operator trust/state bugs around Setup hydration, Configuration draft drift, unsupported export-preview spam, and SSE config resync; the next roadmap tiers are the post-P50 operator experience redesign track (`P72–P75`), then review carry-forward follow-through (`P76–P77`), then post-review lifecycle/modularity/testability hardening (`P78–P79`) for shutdown parity, logging-plugin modularization, test decomposition, browser E2E coverage, and admin composition cleanup.
 >
 > **PRIORITY ORDER (strictly enforced):**
 >
 > 1. ~~**Code-health fixes P54–P57** — all done.~~
 > 2. ~~**Shipped-code improvements P51–P53** — all done.~~
-> 3. ~~**Enterprise reliability P40–P43** — all done.~~
-> 4. ~~**Architecture migration P59–P64** — OpenAPI contract formalization is now done.~~
-> 5. ~~**Enterprise architecture P69** — done.~~
-> 6. ~~**DX-first extension P44–P50** — all done.~~
+> 3. ~~**Operator UI bug hardening `P71`** — done.~~
+> 4. **Operator UI redesign and polish `P72–P75`** — next.
+> 5. **Review carry-forward follow-through `P76–P77`** — pending after `P75`.
+> 6. **Post-review architecture and testability hardening `P78–P79`** — pending after `P77`.
+> 7. ~~**Enterprise reliability P40–P43** — all done.~~
+> 8. ~~**Architecture migration P59–P64** — OpenAPI contract formalization is now done.~~
+> 9. ~~**Enterprise architecture P69** — done.~~
+> 10. ~~**DX-first extension P44–P50** — all done.~~
 >
-> The seeded roadmap is complete. Future runs should align with the user on new roadmap work before starting implementation.
+> The roadmap is now seeded through `P79`. Future runs should consume those slices in order unless the user explicitly redirects.

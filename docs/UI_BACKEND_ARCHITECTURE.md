@@ -7,10 +7,15 @@
 <!-- Changed 2026-03-29: P67 shipped with the Vite/React toolchain, Fastify static asset serving, and the /ui versus /ui-legacy split -->
 <!-- Changed 2026-03-29: P68 shipped with all operator routes on React, /ui-legacy as a compatibility alias, and the legacy renderer removed -->
 <!-- Changed 2026-03-29: P69 shipped the enterprise-operability documentation set and completed the V2 migration -->
+<!-- Changed 2026-03-30: post-V2 operator experience refinement phases P70-P75 were added as product-layer UI work on the same architecture, not as another framework migration -->
+<!-- Changed 2026-03-30: refined the post-V2 UI phases after a live browser audit of every top-level route and the setup flow, splitting redesign work by shell, dashboard, runtime, workflow-authoring, discovery, polish, and guardrails -->
+<!-- Changed 2026-03-30: promoted the remaining unfinished review-tracker carry-forward work into seeded P76-P77 tasks for docs/product truth, validation stability, runtime truth, and delivery/perf follow-through -->
+<!-- Changed 2026-03-30: added post-review P78-P79 hardening phases after a direct code audit confirmed remaining shutdown, modularity, test-megafile, and browser-E2E gaps -->
+<!-- Changed 2026-03-30: P71 shipped the operator-UI trust/state hardening pass; P72 is now the next product-layer refinement phase on the same React/OpenAPI stack -->
 
-> **Version:** 2.0.0
+> **Version:** 2.3.1
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P71 complete, with P72–P79 queued on the same stack
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -298,6 +303,24 @@ P44-P50 (DX-First Extension)                    ← built on the enterprise foun
 ```
 
 The enterprise architecture phases (P64–P69) **must complete before** the DX-first extension (P44–P50). Building welcome screens, recipe galleries, config importers, and interactive API explorers on the hand-rolled reactive layer would create more technical debt than it removes. These features should be built with React from the start.
+
+### Post-V2 Operator Experience Refinement, Review Carry-Forward, And Hardening (P70–P79)
+
+The next UI, review carry-forward, and hardening work does **not** reopen architecture decisions. Phases `P70–P79` stay on the shipped React + Vite + TanStack Query + OpenAPI-generated-types + Fastify stack and focus on product-layer refinement plus explicit follow-through from the independent review system:
+
+- A live browser audit of every top-level route confirmed the main product-layer issues are heavy shell chrome, bulky onboarding/forms, sparse runtime pages, monolithic authoring surfaces, and at least one concrete UI-trust bug on Configuration (unsupported export preview request spam with duplicate toasts). The roadmap refinement work should stay anchored to those observed surfaces.
+- `P71` is complete: the shipped React UI now hydrates Setup from the live config, keeps Configuration drafts aligned with persisted apply/rollback/refetch results, suppresses unsupported OTel export-preview request/toast spam, and resyncs `/config` state more reliably after SSE reconnects.
+- `P72` simplifies the shared visual system with calmer colors, lighter surfaces, flatter hierarchy, better typography, subtler dividers, quieter badges/help affordances, and reduced visual noise.
+- `P73` then applies that system in order to shell/navigation, dashboard/first-run, and runtime analytics surfaces without changing the underlying data-flow architecture.
+- `P74` extends the same system across setup/output workflows, configuration authoring surfaces, and discovery/knowledge pages.
+- `P75` finishes interaction polish, responsive hardening, regression guardrails, and documentation refresh.
+- `P76` closes the remaining product-truth/docs drift and the validation instability that blocked the unfinished review docs slice from being closed in the review tracker.
+- `P77` carries forward the largest deferred runtime-truth and delivery/performance review items into the main roadmap so they do not stay buried in review notes.
+- A direct code audit also confirmed several non-UI-polish gaps that deserved their own seeded work: `src/plugins/logging.plugin.ts` still centralizes orchestration in one 853-line module, the admin server still relies on plain `app.close()` while the proxy server has explicit timeout-based teardown, `src/cli/commands/start.ts` still registers async shutdown handlers without a re-entrancy guard, the largest unit tests still live in multi-thousand-line files, and the repo still lacks a first-class browser E2E harness wired into package scripts.
+- `P78` addresses the lifecycle and backend modularity side of those findings: admin/proxy shutdown parity, CLI shutdown hardening, and logging-plugin orchestration extraction.
+- `P79` addresses the safety and maintainability side: decomposing test megafiles, adding a first-class Playwright E2E harness, and isolating admin-surface composition/lifecycle boundaries more clearly.
+
+These phases are explicitly **not** a third migration. Do not reopen the framework, routing, data-fetching, API-contract, or build-tool choices unless a new user directive changes scope.
 
 ---
 

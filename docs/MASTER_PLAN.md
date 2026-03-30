@@ -1,8 +1,8 @@
 # PlugCore Master Plan
 
-> **Version:** 4.0.0
-> **Last Updated:** 2026-03-29
-> **Status:** Enterprise architecture pivot — V1 architecture migration (P59–P63) complete, V2 enterprise migration (P64–P69) complete with React/Vite SPA, OpenAPI contracts, admin security, strict backend decoupling, and enterprise-operability documentation. DX-first extension (P44–P50) is next.
+> **Version:** 4.3.0
+> **Last Updated:** 2026-03-30
+> **Status:** Enterprise architecture pivot complete — V1 architecture migration (P59–P63), V2 enterprise migration (P64–P69), and DX-first extension (P44–P50) are complete. Post-P50 operator experience refinement, review carry-forward, and post-review architecture/testability hardening (P70–P79) are now seeded, with UI bug hardening first, redesign second, review-derived cleanup third, and maintainability/testability hardening after that.
 
 ---
 
@@ -32,6 +32,7 @@
 <!-- Changed 2026-03-23: PlugCore was intentionally narrowed from a general multi-plugin proxy platform to a logging-only product at the user's direction. -->
 <!-- Changed 2026-03-28: user directed PlugCore to add a first-class operator UI so teams can discover capabilities and configure logging without hand-editing YAML. -->
 <!-- Changed 2026-03-29: strategic repositioning from "enterprise HTTP logging proxy" to "drop-in observability sidecar" after product review concluded that PlugCore's winning edge is developer experience and zero-code visibility, not competing on raw proxy throughput against Nginx/Envoy/Vector. -->
+<!-- Changed 2026-03-30: user requested a post-launch operator UI refinement roadmap focused on calmer enterprise-grade design, flatter analytics-style layouts, lighter surfaces, and explicit UI bug hardening before visual redesign work begins. -->
 PlugCore is a **drop-in observability sidecar** that gives any HTTP service structured, production-grade logging in under five minutes — without touching application code.
 
 Point it at your backend, open the UI, and you immediately have structured request/response/error logs flowing to stdout, Datadog, Splunk, Elastic, Loki, or any OTLP collector. The built-in operator UI lets you configure everything visually, preview exactly how your logs will look before shipping them, and manage delivery health in real time.
@@ -971,6 +972,121 @@ This phase creates the operational documentation required for enterprise complia
 
 ---
 
+## Post-P50 Operator Experience Refinement & UI Stability (P70–P75)
+
+<!-- Changed 2026-03-30: added post-P50 phases so the agent loop can continue with UI trust fixes first, then a calmer enterprise-grade redesign across the shipped React operator UI. -->
+<!-- Changed 2026-03-30: refined P71-P75 after a live Playwright audit of every top-level route and the setup flow, splitting the redesign into shell, dashboard, runtime, workflow-authoring, discovery, polish, and guardrail slices. -->
+
+> These phases keep PlugCore on the shipped React/Vite/OpenAPI/TanStack Query foundation while refining the operator UI into a sleeker, calmer, enterprise-grade analytics dashboard. They are **not** another architecture migration. Fix operator-trust bugs first, then simplify the shared visual system, then roll the new system through high-traffic pages and finish with polish/regression guardrails.
+
+### 15.57 Roadmap Extension And Design Direction
+
+This phase captures the post-P50 roadmap extension and design direction work. It is documentation-only and exists so future agent-loop runs have explicit slices to consume instead of inventing ad hoc UI polish work.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P70-T1 | Operator experience roadmap extension and design direction | P50-T1 | Review the shipped React operator UI (`shell`, routes, shared components, shared styles) and the latest independent review-loop findings, then confirm the roadmap through a live browser audit of the shipped pages/onboarding. Seed a post-P50 roadmap that: (1) fixes operator-trust bugs before visual work, (2) defines a calm, minimal, enterprise-grade design north star with lighter cards, subtler dividers, flatter structures, stronger typography hierarchy, calmer colors, and unobtrusive interactions, and (3) breaks the redesign into explicit implementation slices future agents can execute one at a time. Update `AGENTS.md`, `docs/MASTER_PLAN.md`, `docs/PROGRESS_TRACKER.md`, and `docs/UI_BACKEND_ARCHITECTURE.md`. No application code changes. | Manual review of roadmap consistency across `AGENTS.md`, `docs/MASTER_PLAN.md`, `docs/PROGRESS_TRACKER.md`, and `docs/UI_BACKEND_ARCHITECTURE.md`, plus a live browser audit of representative operator UI routes. |
+
+### 15.58 Operator UI Correctness And Bug Hardening
+
+This phase fixes the remaining React operator UI correctness issues that can undermine operator trust before any visual redesign work begins.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P71-T1 | React operator UI state correctness and trust fixes | P70-T1 | Audit the shipped React operator UI for correctness bugs that can make the UI lie about the live system or drift from persisted config. At minimum: hydrate the Setup wizard from the current live config snapshot instead of static defaults; resolve Configuration-page persisted-vs-draft drift after apply/rollback/refetch through an explicit dirty-state or deterministic rehydrate model; stop the Configuration export preview from repeatedly requesting unsupported OTel exports and spamming duplicate failure toasts when the current config has no exportable outputs; and fix any stale-query/query-invalidation, loading/unavailable-state, empty-state truthfulness, or mutation-result drift bugs uncovered in Dashboard, Setup, Outputs, Configuration, Learn, or shared UI state/helpers. Preserve existing admin API contracts and add focused regression coverage for every confirmed UI bug fixed. | Run focused React UI regressions for touched routes/components, `npm run lint`, `npm run build`, and `npm test`. |
+
+### 15.59 Shared Visual System Simplification
+
+This phase resets the shared visual system so every later page-level redesign lands on calmer, lighter, more consistent foundations instead of stacking new layouts on top of the current heavy styling.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P72-T1 | Calm enterprise visual system and shared primitive refactor | P71-T1 | Refactor the shared operator UI visual system across `styles.css`, shell primitives, and reusable React components so PlugCore reads like a modern analytics dashboard: fewer accents, softer contrasts, better typography hierarchy, cleaner spacing, subtle dividers, lightweight cards, flatter structures, quieter badges/pills/help affordances, calmer form/input chrome, and fast-feeling but unobtrusive interactions. Remove unnecessary nested container treatments, establish a consistent surface/divider system for dense pages and empty states, and keep the implementation on the existing React + shared CSS stack with no new UI dependencies. Add regression coverage for shared shell/component render states most likely to regress. | Run focused shell/component regressions, `npm run lint`, `npm run build`, and `npm test`. Manual browser review of critical routes. |
+
+### 15.60 Shell, Dashboard, And Runtime Surface Redesign
+
+This phase applies the lighter design system to the most frequently-seen product surfaces so the product feels enterprise-grade the moment the UI opens.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P73-T1 | Shell, navigation, and page-header density reset | P72-T1 | Apply the simplified visual system to the global shell, topbar, sidebar, page headers, and always-visible chrome. Specifically reduce the visual weight of the sidebar brand block and setup-progress rail, simplify nav emphasis, calm the topbar status pills and help links, and establish a cleaner page-header pattern that works across dense and sparse routes. Preserve desktop/mobile navigation behavior and live-status visibility. | Run focused shell/navigation regressions, `npm run lint`, `npm run build`, and `npm test`. Manual browser review of `/ui`, representative inner pages, and mobile navigation states. |
+| P73-T2 | Dashboard and first-run flow flattening | P73-T1 | Redesign the default landing experience so Dashboard and the first-run "Get Started" surfaces feel calmer, flatter, and more scannable. Reduce nested panel stacks, preserve the first-log moment, improve hierarchy between overview metrics versus next-step guidance, and rebalance the dashboard so onboarding, live preview, and secondary status cards do not compete equally for attention. | Run focused dashboard/first-run UI regressions, `npm run lint`, `npm run build`, and `npm test`. Manual browser review of `/ui` and `/ui/setup`. |
+| P73-T3 | Runtime analytics page redesign | P73-T2 | Refactor the high-frequency runtime pages (Channels, Event Inspector, Delivery & Controls, Spillover Ops, Metrics & Alerts) into flatter analytics-style surfaces with denser summaries, subtler status treatments, calmer tables, lighter empty/error states, and cleaner control groupings. Use the live audit findings directly: reduce repeated heavy card shells, rebalance detached action clusters, and improve sparse KPI pages so they feel intentional rather than empty. Keep all existing runtime actions, live-update semantics, and admin integrations intact while improving scanability and reducing visual noise. | Run focused runtime-page UI regressions, `npm run lint`, `npm run build`, and `npm test`. Manual browser review of runtime routes. |
+
+### 15.61 Guided Workflow And Knowledge Surface Redesign
+
+This phase extends the redesign across the configuration and discovery surfaces so the product feels coherent instead of mixing a new shell with older nested workflow pages.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P74-T1 | Setup wizard and outputs workflow simplification | P73-T3 | Redesign Setup and Outputs so the onboarding path reads as a guided, flatter enterprise workflow instead of a stack of bordered blocks. Reduce the weight of the step tiles, simplify form section chrome, improve the balance between guidance and inputs, and make sparse destination states feel composed rather than empty while keeping server-side validation/apply semantics unchanged. | Run focused onboarding/output UI regressions, `npm run lint`, `npm run build`, and `npm test`. Manual browser review of `/ui/setup` and `/ui/outputs`. |
+| P74-T2 | Configuration authoring surface simplification | P74-T1 | Redesign Configuration, Reuse, and Processing so the authoring experience feels like one calm product family instead of several monolithic JSON-and-form pages. Break oversized editor/review/history surfaces into flatter, clearer sections; simplify preview/export/history panes; align labels, textarea/code surfaces, and action placement; and keep validation/import/export/apply semantics unchanged. | Run focused configuration-authoring UI regressions, `npm run lint`, `npm run build`, and `npm test`. Manual browser review of `/ui/configuration`, `/ui/reuse`, and `/ui/processing`. |
+| P74-T3 | Recipes, Learn, and capabilities surface alignment | P74-T2 | Bring Recipes, Learn, and Capabilities into the same refined design language: calmer cards, clearer search/results hierarchy, less doc-page noise, tighter integration with contextual help and API explorer surfaces, and a more product-native relationship to the rest of the dashboard. Keep the content/data model unchanged while making these discovery pages feel native to the operator dashboard. | Run focused discovery-page UI regressions, `npm run lint`, `npm run build`, and `npm test`. Manual browser review of `/ui/recipes`, `/ui/learn`, and `/ui/capabilities`. |
+
+### 15.62 Interaction Polish, Responsive QA, And Guardrails
+
+This phase finishes the redesign by tightening interaction feel, responsive behavior, and regression protection so the refined UI stays stable after future product work.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P75-T1 | Interaction polish and responsive hardening | P74-T3 | Finish the redesign with a cross-cutting polish pass over hover/focus/pressed/loading states, motion timing, keyboard navigation, responsive/tablet/mobile layouts, sticky actions, and overflow handling. Use the live audit as a guide for pages most at risk of feeling noisy or broken under density changes: shell/sidebar, setup stepper, runtime action clusters, empty states, and large authoring forms. | Run focused UI shell/page regressions, `npm run lint`, `npm run build`, and `npm test`. Manual browser review of desktop and mobile critical routes. |
+| P75-T2 | Visual regression guardrails and doc refresh | P75-T1 | Add or expand regression guardrails for critical routes/components and refresh roadmap/docs/screenshots that no longer match the refined UI so the calmer enterprise design stays stable after future changes. Cover the shell, dashboard, onboarding, runtime analytics, configuration authoring, and discovery surfaces with durable regression/documentation expectations. | Run focused UI shell/page regressions, `npm run lint`, `npm run build`, and `npm test`. Manual browser review of critical routes plus documentation consistency review. |
+
+---
+
+## Post-Review Carry-Forward Follow-Through (P76–P77)
+
+<!-- Changed 2026-03-30: promoted the remaining unfinished review-tracker work into the main roadmap so docs/product-truth, validation stability, and deferred runtime/perf truth items can be consumed by the normal agent loop without modifying review/REVIEW_TRACKER.md. -->
+
+> The independent review system is intentionally tracked outside the main roadmap, but a few items remain unfinished or intentionally deferred. These phases pull the highest-signal carry-forward work into the seeded agent pipeline without duplicating review slices that are already represented elsewhere. Review-derived UI hydration/drift issues from `R23` and `R25` are already covered by `P71-T1`; `P76–P77` capture the remaining docs, validation-stability, runtime-truth, and performance follow-through work.
+
+### 15.63 Product Truth And Review Closure
+
+This phase closes the remaining review-system product-truth gap and the validation instability that prevented the independent review docs slice from being marked complete.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P76-T1 | Product-truth docs alignment and review-inventory reconciliation | P75-T2 | Fold the unfinished `review/REVIEW_TRACKER.md` product-truth work into the main docs set. At minimum: keep `docs/SRE_RUNBOOKS.md` aligned with the shipped logging preflight request shape, keep `docs/SECURITY_HARDENING.md` aligned with the actual authenticated non-mutating admin operations (`POST /plugins/logging/preflight`, `POST /config/import`), and reconcile review-system inventory drift such as stale `review/REVIEW_PLAN.md` repo/file-count claims against the current repository. No review-tracker edits; update the product docs and any main-plan/tracker references needed so the normal agent loop can own the work. | Manual review of the touched docs against the shipped routes/contracts plus `npm run lint`, `npm run build`, and targeted spot-checks of the referenced commands/examples. |
+| P76-T2 | Review-blocking full-suite stability hardening | P76-T1 | Resolve the repo-wide test instability that blocked closure of the review docs slice. Use the `R41` validation failures as the minimum expected scope: stabilize the timeout-heavy failures in `tests/integration/admin-api.test.ts`, `tests/integration/logging-remote.test.ts`, `tests/integration/logging-v4.test.ts`, `tests/unit/admin/admin-api.test.ts`, `tests/unit/admin/openapi.test.ts`, `tests/unit/ui-react/operator-ui-shell.test.tsx`, and `tests/unit/ui-react/operator-ui-pages.test.tsx` without weakening the behavioral contract those tests are meant to protect. | Run the previously failing focused tests, `npm run lint`, `npm run build`, and `npm test`. |
+
+### 15.64 Runtime Truth And Performance Follow-Through
+
+This phase promotes the largest deferred runtime/performance items from the review tracker into explicit future tasks so they do not remain buried in slice notes.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P77-T1 | Logging runtime truth follow-through | P76-T2 | Resolve the most operator-visible deferred runtime-truth gaps called out by the review tracker. At minimum: decide and implement one coherent contract for per-request output/delivery overrides whose topology differs from the reused channel runtime (either reject unsupported overrides clearly or build the runtime support needed to honor them), and stop runtime health from claiming `requestPathBehavior: "never-block"` when bounded blocking can occur under `overflow: "block"` by extending the contract/schema as needed. Preserve existing admin/service boundaries and document any behavioral contract changes. | Run focused logging runtime/admin/OpenAPI regressions, `npm run lint`, `npm run build`, and `npm test`. |
+| P77-T2 | Delivery hot-path sizing and backpressure follow-through | P77-T1 | Address the highest-signal deferred performance follow-up items from the review tracker. At minimum: revisit OTLP hot-path sizing so byte estimation does not require serializing each event twice before delivery, and evaluate whether PlugCore needs a shared backpressure signal above individual delivery managers when HTTP and OTLP transports saturate simultaneously. If only part of the work is safe to ship now, land the safe improvement and document the remaining contract/architecture decision explicitly in the main roadmap/tracker notes. | Run focused delivery/performance regressions, `npm run lint`, `npm run build`, and `npm test`. |
+
+---
+
+## Post-Review Architecture And Testability Hardening (P78–P79)
+
+<!-- Changed 2026-03-30: after a direct code audit of the current repo, seeded explicit follow-up tasks for admin/proxy lifecycle parity, CLI shutdown re-entrancy, logging.plugin.ts modularization, test megafile decomposition, and a first-class browser E2E harness. -->
+
+> A direct code audit confirmed that some of the remaining issues are not UI-polish work and are not fully captured by `P71–P77`: `src/plugins/logging.plugin.ts` is still 853 lines and centralizes major orchestration concerns, the admin server still uses a plain `Fastify(...)` plus `await this.app.close()` path while the proxy server has explicit timeout-based teardown, `src/cli/commands/start.ts` still registers async signal handlers without a re-entrancy guard, `tests/unit/admin/admin-api.test.ts` and `tests/unit/plugins/logging.plugin.test.ts` remain 2460 and 2979 lines respectively, and the repo still has no first-class Playwright/Cypress project wired into package scripts for browser-level operator flows. These phases seed that work explicitly so it is part of the normal agent loop.
+
+### 15.65 Lifecycle And Backend Modularity Hardening
+
+This phase hardens the service lifecycle and backend modularity issues confirmed in the current codebase.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P78-T1 | Admin/proxy shutdown parity and CLI signal hardening | P77-T2 | Align the lifecycle story across the proxy server, admin server, and CLI startup path. At minimum: harden admin shutdown so long-lived SSE/keep-alive clients do not block shutdown indefinitely, add timeout/forced-close semantics or equivalent connection tracking to the admin path, and add a re-entrancy guard plus orderly listener cleanup to `src/cli/commands/start.ts` so repeated `SIGINT`/`SIGTERM` cannot overlap shutdown work or duplicate operator-facing output. Preserve the single-process deployment model. | Run focused graceful-shutdown/admin/CLI regressions, `npm run lint`, `npm run build`, and `npm test`. |
+| P78-T2 | Logging plugin orchestration modularization | P78-T1 | Refactor `src/plugins/logging.plugin.ts` so orchestration concerns no longer live in one 850+ line module. Split hook orchestration, runtime control handling, config/runtime lifecycle, and shared helper glue into focused sibling modules while preserving the current public plugin surface and the already-modular delivery stack. Add focused regressions for the extracted seams most likely to drift. | Run focused logging-plugin regressions, `npm run lint`, `npm run build`, and `npm test`. |
+
+### 15.66 Testability And Browser-Level Regression Hardening
+
+This phase addresses the maintainability and safety costs of the current oversized test modules and the lack of first-class browser E2E coverage.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P79-T1 | Test megafile decomposition | P78-T2 | Break the largest test files into focused suites without reducing behavioral coverage. At minimum: decompose `tests/unit/admin/admin-api.test.ts` and `tests/unit/plugins/logging.plugin.test.ts` into smaller domain-oriented files/helpers so failures are easier to localize and future changes do not require reviewers to hold multi-thousand-line specs in memory. Keep the current behavioral contract intact and avoid snapshot-heavy rewrites that reduce clarity. | Run the affected focused test suites, `npm run lint`, `npm run build`, and `npm test`. |
+| P79-T2 | First-class browser E2E operator-flow harness | P79-T1 | Add a first-class Playwright-based browser E2E harness wired into the repository scripts/docs so operator flows are not only covered by unit/integration HTTP tests. Cover the highest-signal flows at minimum: setup onboarding, config apply/rollback or draft refresh, SSE/React Query live-update behavior, and first-run/dashboard guidance. Keep the harness deterministic and CI-friendly. | Run the new focused browser E2E command(s), `npm run lint`, `npm run build`, and `npm test`. |
+| P79-T3 | Admin surface composition and lifecycle isolation | P79-T2 | Reduce the architectural concentration currently held in `src/admin/server.ts` by isolating auth, OpenAPI, static UI, SSE, and route/bootstrap concerns into clearer composition boundaries that make lifecycle blockers easier to reason about. Preserve the single Fastify process and existing admin API behavior, but make startup/shutdown responsibilities and teardown-critical concerns more explicit in code and architecture docs. | Run focused admin/bootstrap regressions, `npm run lint`, `npm run build`, and `npm test`. |
+
+---
+
 ## 16. Backend + UI Architecture Direction
 
 <!-- Changed 2026-03-29: Enterprise architecture and React pivot -->
@@ -978,4 +1094,4 @@ This phase creates the operational documentation required for enterprise complia
 
 See `docs/UI_BACKEND_ARCHITECTURE.md` for the complete V2 architecture analysis, recommended direction, migration approach, risks, rationale, and reusable agent prompt block.
 
-This section exists as a cross-reference. The architecture document is the source of truth for all backend+UI architecture decisions. The V1 migration (P59–P63) is complete and delivered the service layer, SSE, and initial UI improvements. The V2 migration (P64–P69) is now complete: P64–P68 delivered the OpenAPI contracts, admin security, strict backend decoupling, and full React/Vite SPA pivot, and P69 added the shipped enterprise-operability docs in `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`.
+This section exists as a cross-reference. The architecture document is the source of truth for all backend+UI architecture decisions. The V1 migration (P59–P63) is complete and delivered the service layer, SSE, and initial UI improvements. The V2 migration (P64–P69) is now complete: P64–P68 delivered the OpenAPI contracts, admin security, strict backend decoupling, and full React/Vite SPA pivot, and P69 added the shipped enterprise-operability docs in `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`. The post-P50 refinement phases `P70–P75` stay on that shipped architecture and focus on UI correctness, visual simplification, workflow redesign, and interaction polish, `P76–P77` carry forward the remaining review-derived docs, validation-stability, runtime-truth, and performance follow-up work, and `P78–P79` address the confirmed lifecycle, modularity, testability, and browser-regression gaps without reopening the stack.

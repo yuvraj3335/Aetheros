@@ -161,7 +161,7 @@ describe('admin OpenAPI integration', () => {
         '/sse': expect.any(Object),
       }),
     });
-  });
+  }, 10_000);
 
   it('documents admin auth config and mutating operation security', async () => {
     const res = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });

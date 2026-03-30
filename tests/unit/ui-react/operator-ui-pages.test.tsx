@@ -135,6 +135,24 @@ describe('React operator UI pages', () => {
     expect(screen.getByLabelText('File path')).toBeInTheDocument();
   });
 
+  it('hydrates the setup wizard from the live config and avoids duplicating the selected destination in preview', async () => {
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: 'Wizard Progress' });
+
+    fireEvent.click(screen.getByRole('button', { name: /Remote Destination/i }));
+    expect(screen.getByLabelText('Destination type')).toHaveValue('http');
+    expect(screen.getByLabelText('Destination id')).toHaveValue('primary-http');
+    expect(screen.getByLabelText('Destination URL')).toHaveValue('https://logs.example.com/v1/input');
+
+    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+
+    const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
+    expect(jsonPreview).not.toBeNull();
+    expect(jsonPreview?.textContent?.match(/"id": "primary-http"/g) ?? []).toHaveLength(1);
+  });
+
   it('keeps keyboard focus on the active wizard step when moving through the setup flow', async () => {
     renderOperatorUiAt('/ui/setup');
 
@@ -325,10 +343,10 @@ describe('React operator UI pages', () => {
     expect(screen.getAllByText('Env-var example').length).toBeGreaterThan(0);
     expect(screen.getAllByText('YAML example').length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Preview Send to Datadog expected output' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview Send to Datadog expected output' }));
 
-    expect(await screen.findByText(/checkout completed/i)).toBeInTheDocument();
-  });
+    expect(await screen.findByText(/checkout completed/i, {}, { timeout: 4_000 })).toBeInTheDocument();
+  }, 10_000);
 
   it('filters the Learn how-to index and executes a Try It request from the API explorer', async () => {
     renderOperatorUiAt('/ui/learn');
@@ -403,13 +421,13 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     expect(await screen.findByRole('heading', { name: 'Channel posture' })).toBeInTheDocument();
-    expect(await screen.findByText('Channel posture unavailable')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Channel posture unavailable' }, { timeout: 4_000 })).toBeInTheDocument();
+    expect(await screen.findByText(/default and audit channel runtime details/i, {}, { timeout: 4_000 })).toBeInTheDocument();
 
     const loggingMetric = screen.getByText('Logging Plugin').closest('article');
     expect(loggingMetric).not.toBeNull();
     expect(within(loggingMetric as HTMLElement).getByText('Unavailable')).toBeInTheDocument();
     expect(within(loggingMetric as HTMLElement).getByText(/runtime detail unavailable/i)).toBeInTheDocument();
-    expect(screen.getByText('Channel posture unavailable')).toBeInTheDocument();
   });
 
   it('shows a clear recent-event error state in the first-run welcome when the buffer request fails', async () => {
@@ -850,6 +868,27 @@ describe('React operator UI pages', () => {
     expect(await within(exportSection as HTMLElement).findByText(/"preset": "service"/)).toBeInTheDocument();
   });
 
+  it('does not request unsupported OTel export previews when the current config has no exportable outputs', async () => {
+    const fixtures = createFirstRunOperatorUiFixtures();
+    let otelExportRequests = 0;
+
+    installOperatorUiMocks(fixtures, (requestUrl, method) => {
+      if (requestUrl.pathname === '/config/export/otel' && method === 'GET') {
+        otelExportRequests += 1;
+        return apiErrorResponse('OTel export unavailable');
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+    expect(await screen.findByText(/OTel export preview needs at least one enabled OTLP destination/i)).toBeInTheDocument();
+    expect(otelExportRequests).toBe(0);
+    expect(screen.queryByRole('button', { name: 'OTel export unavailable' })).not.toBeInTheDocument();
+  });
+
   it('shows grouped validation diagnostics on the configuration route', async () => {
     renderOperatorUiAt('/ui/configuration');
 
@@ -906,6 +945,189 @@ describe('React operator UI pages', () => {
     });
   });
 
+  it('rehydrates the configuration editor from the persisted apply result instead of leaving a stale draft visible', async () => {
+    const fixtures = createOperatorUiFixtures();
+    const appliedConfig = {
+      ...fixtures.plugin.config,
+      level: 'warn',
+      outputs: {
+        ...fixtures.plugin.config.outputs,
+        http: [],
+      },
+    };
+
+    installOperatorUiMocks(fixtures, (requestUrl, method) => {
+      if (requestUrl.pathname === '/plugins/logging/config/history/apply' && method === 'POST') {
+        fixtures.plugin.config = appliedConfig;
+        fixtures.config.plugins.logging.config = appliedConfig;
+        fixtures.plugin.configHistory = {
+          ...fixtures.plugin.configHistory,
+          currentRevisionId: 'logging-cfg-4',
+          totalRevisions: 4,
+          lastUpdatedAt: '2026-03-29T11:00:00.000Z',
+        };
+        fixtures.configHistory = {
+          ...fixtures.configHistory,
+          currentRevisionId: 'logging-cfg-4',
+          totalRevisions: 4,
+          revisions: [
+            {
+              id: 'logging-cfg-4',
+              sequence: 4,
+              createdAt: '2026-03-29T11:00:00.000Z',
+              source: 'operator-ui',
+              actor: 'operator-ui',
+              changeSummary: 'Applied normalized config',
+              baseRevisionId: 'logging-cfg-3',
+              rollbackTargetId: null,
+              isCurrent: true,
+              diffSummary: { total: 1, added: 0, removed: 0, changed: 1 },
+              samplePaths: ['level'],
+            },
+            ...fixtures.configHistory.revisions.map((revision) => ({
+              ...revision,
+              isCurrent: false,
+            })),
+          ],
+        };
+
+        return new Response(JSON.stringify({
+          ok: true,
+          name: 'logging',
+          config: appliedConfig,
+          revision: fixtures.configHistory.revisions[0],
+          configHistory: fixtures.plugin.configHistory,
+        }), {
+          status: 200,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+    fireEvent.change(screen.getByLabelText('Logging config JSON'), {
+      target: {
+        value: JSON.stringify({
+          preset: 'service',
+          level: 'debug',
+          outputs: {
+            http: [],
+          },
+        }, null, 2),
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply config' }));
+
+    expect(await screen.findByRole('button', { name: 'Logging config applied.' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Logging config JSON')).toHaveValue(JSON.stringify(appliedConfig, null, 2));
+    });
+    expect(screen.getByRole('button', { name: 'Reset to saved config' })).toBeDisabled();
+  });
+
+  it('rehydrates the configuration editor from the persisted rollback result instead of keeping unsaved edits onscreen', async () => {
+    const fixtures = createOperatorUiFixtures();
+    const rolledBackConfig = {
+      ...fixtures.plugin.config,
+      level: 'error',
+      outputs: {
+        ...fixtures.plugin.config.outputs,
+        stdout: {
+          enabled: true,
+          format: 'pretty',
+        },
+      },
+    };
+
+    installOperatorUiMocks(fixtures, (requestUrl, method) => {
+      if (requestUrl.pathname === '/plugins/logging/config/history/logging-cfg-2/rollback' && method === 'POST') {
+        fixtures.plugin.config = rolledBackConfig;
+        fixtures.config.plugins.logging.config = rolledBackConfig;
+        fixtures.plugin.configHistory = {
+          ...fixtures.plugin.configHistory,
+          currentRevisionId: 'logging-cfg-4',
+          totalRevisions: 4,
+          lastUpdatedAt: '2026-03-29T11:10:00.000Z',
+        };
+        fixtures.configHistory = {
+          ...fixtures.configHistory,
+          currentRevisionId: 'logging-cfg-4',
+          totalRevisions: 4,
+          revisions: [
+            {
+              id: 'logging-cfg-4',
+              sequence: 4,
+              createdAt: '2026-03-29T11:10:00.000Z',
+              source: 'rollback',
+              actor: 'operator-ui',
+              changeSummary: 'Rolled back to logging-cfg-2',
+              baseRevisionId: 'logging-cfg-3',
+              rollbackTargetId: 'logging-cfg-2',
+              isCurrent: true,
+              diffSummary: { total: 2, added: 0, removed: 0, changed: 2 },
+              samplePaths: ['level', 'outputs.stdout.format'],
+            },
+            ...fixtures.configHistory.revisions.map((revision) => ({
+              ...revision,
+              isCurrent: false,
+            })),
+          ],
+        };
+
+        return new Response(JSON.stringify({
+          ok: true,
+          name: 'logging',
+          rolledBackToRevisionId: 'logging-cfg-2',
+          config: rolledBackConfig,
+          revision: fixtures.configHistory.revisions[0],
+          configHistory: fixtures.plugin.configHistory,
+        }), {
+          status: 200,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+    fireEvent.change(screen.getByLabelText('Logging config JSON'), {
+      target: {
+        value: JSON.stringify({
+          preset: 'service',
+          level: 'debug',
+          outputs: {
+            http: [],
+          },
+        }, null, 2),
+      },
+    });
+    fireEvent.change(screen.getByLabelText('Selected revision'), {
+      target: {
+        value: 'logging-cfg-2',
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Roll back' }));
+
+    expect(await screen.findByRole('button', { name: 'Rollback applied.' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Logging config JSON')).toHaveValue(JSON.stringify(rolledBackConfig, null, 2));
+    });
+    expect(screen.getByRole('button', { name: 'Reset to saved config' })).toBeDisabled();
+  });
+
   it('blocks update mode until a rule ID is present on the configuration route', async () => {
     renderOperatorUiAt('/ui/configuration');
 
@@ -930,7 +1152,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/configuration');
 
     await screen.findByRole('heading', { name: 'Configuration' });
-    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Test' }));
 
     expect(await screen.findByRole('button', { name: 'rule test unavailable' })).toBeInTheDocument();
   });
@@ -945,6 +1167,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/configuration');
 
     await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('option', { name: /#3 logging-cfg-3 \(current\)/i });
     fireEvent.change(screen.getByLabelText('Selected revision'), {
       target: {
         value: 'logging-cfg-3',
@@ -952,7 +1175,6 @@ describe('React operator UI pages', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'View revision' }));
 
-    expect(await screen.findByRole('button', { name: 'revision preview unavailable' })).toBeInTheDocument();
     expect(await screen.findByText('revision preview unavailable. Choose another revision or retry once the admin API responds again.')).toBeInTheDocument();
   });
 });

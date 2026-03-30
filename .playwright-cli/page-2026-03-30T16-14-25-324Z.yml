@@ -1,0 +1,124 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - heading "Operator UI" [level=1] [ref=e8]
+      - paragraph [ref=e9]: Drop-in observability sidecar with live delivery, privacy, and event visibility.
+    - navigation [ref=e10]:
+      - paragraph [ref=e11]: Overview
+      - link "Dashboard" [ref=e12] [cursor=pointer]:
+        - /url: /ui
+      - link "Capabilities" [ref=e13] [cursor=pointer]:
+        - /url: /ui/capabilities
+      - link "Setup" [ref=e14] [cursor=pointer]:
+        - /url: /ui/setup
+      - link "Recipes" [ref=e15] [cursor=pointer]:
+        - /url: /ui/recipes
+      - link "Learn" [ref=e16] [cursor=pointer]:
+        - /url: /ui/learn
+      - paragraph [ref=e17]: Runtime
+      - link "Channels" [ref=e18] [cursor=pointer]:
+        - /url: /ui/channels
+      - link "Outputs" [ref=e19] [cursor=pointer]:
+        - /url: /ui/outputs
+      - link "Event Inspector" [ref=e20] [cursor=pointer]:
+        - /url: /ui/events
+      - link "Payload Simulator" [ref=e21] [cursor=pointer]:
+        - /url: /ui/simulator
+      - link "Delivery & Controls" [ref=e22] [cursor=pointer]:
+        - /url: /ui/delivery
+      - link "Spillover Ops" [ref=e23] [cursor=pointer]:
+        - /url: /ui/spillover
+      - link "Metrics & Alerts" [ref=e24] [cursor=pointer]:
+        - /url: /ui/metrics
+      - paragraph [ref=e25]: Configure
+      - link "Reusable Config" [ref=e26] [cursor=pointer]:
+        - /url: /ui/reuse
+      - link "Processing" [ref=e27] [cursor=pointer]:
+        - /url: /ui/processing
+      - link "Configuration" [ref=e28] [cursor=pointer]:
+        - /url: /ui/configuration
+    - generic [ref=e29]:
+      - generic [ref=e30]:
+        - generic [ref=e31]:
+          - generic [ref=e32]:
+            - paragraph [ref=e33]: Setup Progress
+            - strong [ref=e34]: Your setup is 20% complete
+          - generic [ref=e35]: 1/5
+        - progressbar "Setup progress 20% complete" [ref=e36]
+        - generic [ref=e38]:
+          - link "Local outputs Emit structured JSON or human-readable pretty-printed logs to standard output." [ref=e39] [cursor=pointer]:
+            - /url: /ui/setup
+            - strong [ref=e40]: Local outputs
+            - generic [ref=e41]: Emit structured JSON or human-readable pretty-printed logs to standard output.
+          - link "Remote destinations Add HTTP, OTLP, or sink destinations through the Setup and Outputs pages with guided forms, previews, and server-side validation." [ref=e42] [cursor=pointer]:
+            - /url: /ui/outputs
+            - strong [ref=e43]: Remote destinations
+            - generic [ref=e44]: Add HTTP, OTLP, or sink destinations through the Setup and Outputs pages with guided forms, previews, and server-side validation.
+          - link "Privacy & redaction Remove or replace sensitive headers, query parameters, and body fields before logging." [ref=e45] [cursor=pointer]:
+            - /url: /ui/processing
+            - strong [ref=e46]: Privacy & redaction
+            - generic [ref=e47]: Remove or replace sensitive headers, query parameters, and body fields before logging.
+          - link "Rules Override logging behavior per-request based on path, method, IP, or header matching with live match counters." [ref=e48] [cursor=pointer]:
+            - /url: /ui/configuration
+            - strong [ref=e49]: Rules
+            - generic [ref=e50]: Override logging behavior per-request based on path, method, IP, or header matching with live match counters.
+      - generic [ref=e51]:
+        - paragraph [ref=e52]: Compatibility Alias
+        - paragraph [ref=e53]: "`/ui-legacy` now points to the React app too, so older links still land on the migrated interface."
+  - main [ref=e54]:
+    - generic [ref=e55]:
+      - generic [ref=e56]:
+        - generic [ref=e57]: Up 10m 17s
+        - generic [ref=e58]: Logging active
+      - generic [ref=e59]:
+        - 'link "Guide: Send to Datadog" [ref=e60] [cursor=pointer]':
+          - /url: /ui/learn#tutorial-datadog
+        - link "API reference" [ref=e61] [cursor=pointer]:
+          - /url: /ui/learn#api-runPluginRuntimeAction
+        - link "API Docs" [ref=e62] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e64]:
+      - generic [ref=e65]:
+        - generic [ref=e66]:
+          - paragraph [ref=e67]: Operations
+          - heading "Delivery & Controls" [level=1] [ref=e68]
+          - paragraph [ref=e70]: Inspect destination health across HTTP, OTLP, and sinks, then run runtime actions against the same delivery managers that ship your logs.
+        - generic [ref=e73]:
+          - button "Pause all" [disabled] [ref=e74]
+          - button "Resume all" [disabled] [ref=e75]
+          - button "Flush all" [disabled] [ref=e76]
+      - generic [ref=e77]:
+        - generic [ref=e78]:
+          - generic [ref=e79]:
+            - generic [ref=e80]:
+              - heading "Default channel" [level=2] [ref=e81]
+              - paragraph [ref=e82]: Overall unconfigured health
+            - generic [ref=e85]:
+              - button "Test" [disabled] [ref=e86]
+              - button "Replay" [disabled] [ref=e87]
+          - generic [ref=e88]:
+            - generic [ref=e90]:
+              - generic [ref=e91]: unconfigured
+              - generic [ref=e92]: 0 destinations
+              - generic [ref=e93]: 0 degraded
+            - generic [ref=e94]:
+              - heading "No rows" [level=3] [ref=e95]
+              - paragraph [ref=e96]: No remote destinations on this channel.
+        - generic [ref=e97]:
+          - generic [ref=e98]:
+            - generic [ref=e99]:
+              - heading "Audit channel" [level=2] [ref=e100]
+              - paragraph [ref=e101]: Overall disabled health
+            - generic [ref=e104]:
+              - button "Test" [disabled] [ref=e105]
+              - button "Replay" [disabled] [ref=e106]
+          - generic [ref=e107]:
+            - generic [ref=e109]:
+              - generic [ref=e110]: disabled
+              - generic [ref=e111]: 0 destinations
+              - generic [ref=e112]: 0 degraded
+            - generic [ref=e113]:
+              - heading "No rows" [level=3] [ref=e114]
+              - paragraph [ref=e115]: No remote destinations on this channel.

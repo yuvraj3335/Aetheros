@@ -38,13 +38,21 @@
 - **Priority order (strictly enforced):**
   1. **Code-health fixes (P54–P57)** — bugs, dead code, error handling, duplication
   2. **Shipped-code improvements (P51–P53)** — refactoring and structural debt
-  3. **Enterprise reliability features (P40–P43)** — new features
-  4. **DX-first features (P44–P50)** — new features
+  3. **Post-launch operator UI correctness and stability (P71)** — state drift, stale data, hydration, trust, and workflow bugs
+  4. **Post-launch operator UI redesign and polish (P72–P75)** — design system simplification, flatter workflows, analytics-dashboard refinement, regression guardrails
+  5. **Review carry-forward follow-through (P76–P77)** — product-truth docs, review-blocking validation stability, runtime truth, and delivery/perf follow-up
+  6. **Post-review architecture and testability hardening (P78–P79)** — shutdown parity, admin composition, plugin modularization, test decomposition, browser E2E
+  7. **Enterprise reliability features (P40–P43)** — new features
+  8. **DX-first features (P44–P50)** — new features
 - Within the same priority tier, use phase number order then task number order.
 - A task is **blocked** if any of its dependencies have status other than `done`.
 - If the recommended "Next Recommended Task" is unblocked, start there.
 - If the user specifies a task ID (e.g., "do P2-T3"), work on that task regardless of order.
 - **Never start a new feature task (P40+) while any code-health fix (P54–P57) or shipped-code improvement (P51–P53) task is still pending and unblocked.**
+- **Never start a redesign task (P72+) while the operator-UI bug-hardening task `P71-T1` is still pending and unblocked.**
+- The post-P50 redesign slices were refined from a live browser audit of every top-level route. Consume them in order: shared system (`P72-T1`) → shell/navigation (`P73-T1`) → dashboard/first-run (`P73-T2`) → runtime analytics (`P73-T3`) → setup/outputs (`P74-T1`) → configuration authoring (`P74-T2`) → discovery surfaces (`P74-T3`) → polish/responsive hardening (`P75-T1`) → guardrails/doc refresh (`P75-T2`).
+- After `P75`, continue the review carry-forward tasks in order: product-truth docs (`P76-T1`) → full-suite stability (`P76-T2`) → runtime truth (`P77-T1`) → delivery/perf follow-through (`P77-T2`).
+- After `P77`, continue the post-review hardening tasks in order: shutdown parity (`P78-T1`) → logging plugin modularization (`P78-T2`) → test megafile decomposition (`P79-T1`) → browser E2E harness (`P79-T2`) → admin composition/lifecycle isolation (`P79-T3`).
 
 ---
 
@@ -130,7 +138,8 @@ Sometimes implementation reveals that the plan is wrong or incomplete. This is e
 - **Keep the tracker current.** The tracker is the source of truth for project status. If it's wrong, nothing works.
 - **DX over complexity.** When choosing between a more powerful feature and a simpler one, prefer the one a new user can understand in 30 seconds.
 - **Fixes before features.** Bug fixes and code-health work (P54–P57) always take priority over new features (P40–P50). Never start a new feature while a fix task is pending and unblocked.
-- **Roadmap continuity.** The repo roadmap is pre-seeded through P57. Consume those tasks in priority order (fixes → improvements → features) unless the user explicitly redirects. Do not skip ahead to invent new features while seeded tasks remain.
+- **Bug trust before polish.** In the post-P50 operator UI refinement work, complete `P71-T1` before starting the visual redesign and polish phases `P72–P75`.
+- **Roadmap continuity.** The repo roadmap is now pre-seeded through `P79`. Consume those tasks in priority order (fixes → improvements → UI bug hardening → audited UI redesign slices → review carry-forward follow-through → post-review architecture/testability hardening → features) unless the user explicitly redirects. Do not skip ahead to invent new work while seeded tasks remain.
 
 ---
 
