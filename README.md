@@ -83,7 +83,13 @@ Open the UI to configure logging, inspect events, and manage delivery.
 
 **Operator UI**
 
-![PlugCore operator UI placeholder](docs/assets/plugcore-ui-placeholder.svg)
+Dashboard with live runtime posture and next-step guidance:
+
+![PlugCore dashboard](docs/assets/plugcore-ui-dashboard.png)
+
+Configuration workspace with the live editor, validation, history, and export surfaces:
+
+![PlugCore configuration workspace](docs/assets/plugcore-ui-configuration.png)
 
 **Example log event**
 

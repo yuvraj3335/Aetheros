@@ -1,0 +1,181 @@
+// @vitest-environment jsdom
+
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createFirstRunOperatorUiFixtures,
+  installOperatorUiMocks,
+  renderOperatorUiAt,
+  resetOperatorUiTestState,
+} from './test-helpers.js';
+
+async function expectGuardrails(container: HTMLElement, selectors: string[]): Promise<void> {
+  await waitFor(() => {
+    selectors.forEach((selector) => {
+      expect(container.querySelector(selector), `Expected layout hook "${selector}" to be present`).not.toBeNull();
+    });
+  });
+}
+
+describe('React operator UI visual guardrails', () => {
+  beforeEach(() => {
+    installOperatorUiMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+    resetOperatorUiTestState();
+  });
+
+  it('keeps the shared shell structure used by the calmer React UI', async () => {
+    const { container } = renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+
+    await expectGuardrails(container, [
+      '.app-shell',
+      '.sidebar',
+      '.main-shell',
+      '.topbar',
+      '.page-shell',
+      '.sidebar-progress.sidebar-panel',
+      '.sidebar-note',
+    ]);
+  });
+
+  it('keeps the first-run dashboard hero, quick paths, and focus-grid layout hooks', async () => {
+    installOperatorUiMocks(createFirstRunOperatorUiFixtures());
+
+    const { container } = renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+
+    await expectGuardrails(container, [
+      '.dashboard-first-run',
+      '.dashboard-first-run-hero',
+      '.dashboard-first-log-panel',
+      '.dashboard-first-run-paths',
+      '.dashboard-focus-grid',
+      '.dashboard-quick-links',
+    ]);
+  });
+
+  it('keeps the guided setup split-layout and workflow rails intact', async () => {
+    const { container } = renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+
+    await expectGuardrails(container, [
+      '.setup-flow-layout',
+      '.setup-flow-main',
+      '.setup-flow-sidebar',
+      '.setup-stage-card',
+      '.setup-context-panel.workflow-rail-card',
+      '.wizard-steps',
+      '.workflow-action-row',
+    ]);
+  });
+
+  it.each([
+    {
+      pathname: '/ui/channels',
+      heading: 'Channels',
+      selectors: [
+        '.runtime-analytics-page',
+        '.runtime-summary-grid',
+        '.runtime-channel-grid',
+        '.runtime-surface-card.runtime-channel-card',
+      ],
+    },
+    {
+      pathname: '/ui/events',
+      heading: 'Event Inspector',
+      selectors: [
+        '.runtime-analytics-page',
+        '.runtime-summary-grid',
+        '.runtime-event-layout',
+        '.runtime-event-list',
+      ],
+    },
+    {
+      pathname: '/ui/delivery',
+      heading: 'Delivery & Controls',
+      selectors: [
+        '.runtime-analytics-page',
+        '.runtime-summary-grid',
+        '.runtime-section-stack',
+        '.runtime-surface-card.runtime-table-card',
+      ],
+    },
+    {
+      pathname: '/ui/metrics',
+      heading: 'Metrics & Alerts',
+      selectors: [
+        '.runtime-analytics-page',
+        '.runtime-summary-grid',
+        '.runtime-metrics-layout',
+        '.runtime-surface-card.runtime-table-card',
+      ],
+    },
+  ])('keeps runtime analytics route $pathname on the shared redesigned surface system', async ({ pathname, heading, selectors }) => {
+    const { container } = renderOperatorUiAt(pathname);
+
+    await screen.findByRole('heading', { name: heading });
+
+    await expectGuardrails(container, selectors);
+  });
+
+  it('keeps configuration authoring split into editor, guide, and import-export surfaces', async () => {
+    const { container } = renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+
+    await expectGuardrails(container, [
+      '.authoring-surface-card',
+      '.authoring-workflow-grid',
+      '.authoring-section-stack',
+      '.authoring-guide-card',
+      '.configuration-interop-grid',
+      '.authoring-summary-card',
+    ]);
+  });
+
+  it.each([
+    {
+      pathname: '/ui/recipes',
+      heading: 'Recipes',
+      selectors: [
+        '.discovery-metric-grid',
+        '.discovery-overview-grid',
+        '.discovery-workflow-grid',
+        '.discovery-selection-grid',
+      ],
+    },
+    {
+      pathname: '/ui/learn',
+      heading: 'Learn',
+      selectors: [
+        '.discovery-metric-grid',
+        '.discovery-overview-grid',
+        '.authoring-surface-card',
+        '.discovery-quick-links',
+      ],
+    },
+    {
+      pathname: '/ui/capabilities',
+      heading: 'Capabilities',
+      selectors: [
+        '.discovery-metric-grid',
+        '.discovery-overview-grid',
+        '.discovery-catalog-stack',
+        '.discovery-capability-list',
+      ],
+    },
+  ])('keeps discovery route $pathname on the calmer overview/workflow layout', async ({ pathname, heading, selectors }) => {
+    const { container } = renderOperatorUiAt(pathname);
+
+    await screen.findByRole('heading', { name: heading });
+
+    await expectGuardrails(container, selectors);
+  });
+});
