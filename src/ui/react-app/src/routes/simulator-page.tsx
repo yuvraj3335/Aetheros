@@ -1,10 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { asConfigSnapshot, configQueryOptions, recentEventsQueryOptions } from '../lib/api.js';
-import { buildSimulationTargetOptions, getLoggingConfig } from '../lib/runtime.js';
-import { safeJsonStringify } from '../lib/format.js';
+import { buildSimulationTargetOptions, getLoggingConfig, parseSimulationTargetValue } from '../lib/runtime.js';
+import { parseJsonObject, safeJsonStringify } from '../lib/format.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import { Button, Card, CodeBlock, EmptyState, Field, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import { Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 import { api } from '../lib/api.js';
 
 type SimulatorSource = 'recent' | 'sample';
@@ -35,6 +35,19 @@ const DEFAULT_SAMPLE: SimulatorSample = {
   state: '{\n  "_log.tenant": "acme"\n}',
 };
 
+interface SimulationPreview {
+  source?: {
+    type?: string;
+    summary?: string;
+  };
+  baseEvent?: unknown;
+  canonicalEvent?: unknown | null;
+  shapedEvent?: unknown | null;
+  droppedByProcessor?: unknown | null;
+  routing?: unknown;
+  targetPreview?: unknown | null;
+}
+
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
   return (helpId ? { ...props, helpId } : props) as Props;
 }
@@ -51,10 +64,16 @@ export function SimulatorPage(): JSX.Element {
 
   const loggingConfig = getLoggingConfig(asConfigSnapshot(configQuery.data));
   const targetOptions = buildSimulationTargetOptions(loggingConfig);
+  const recentEvents = recentEventsQuery.data?.events ?? [];
+  const recentEventsLoading = recentEventsQuery.isPending && !recentEventsQuery.data;
+  const recentEventsUnavailable = recentEventsQuery.isError && !recentEventsQuery.data;
+  const configLoading = configQuery.isPending && !configQuery.data;
+  const configUnavailable = configQuery.isError && !configQuery.data;
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const configOverride = overrideConfig.trim() ? JSON.parse(overrideConfig) : undefined;
+      const configOverride = parseJsonObject<Record<string, unknown>>(overrideConfig, 'Config override JSON');
+      const parsedTarget = parseSimulationTargetValue(target);
       if (sourceType === 'recent') {
         if (!selectedSeq) {
           throw new Error('Choose a recent event to simulate');
@@ -62,7 +81,7 @@ export function SimulatorPage(): JSX.Element {
         return await api.simulateEvent({
           source: { type: 'recent', seq: Number(selectedSeq) },
           configOverride,
-          target: target || undefined,
+          target: parsedTarget,
         });
       }
 
@@ -76,18 +95,18 @@ export function SimulatorPage(): JSX.Element {
               method: sample.method,
               path: sample.path,
               body: sample.requestBody || undefined,
-              headers: sample.requestHeaders ? JSON.parse(sample.requestHeaders) : undefined,
+              headers: parseJsonObject<Record<string, unknown>>(sample.requestHeaders, 'Request headers JSON'),
             },
             response: sample.eventType === 'http.request' ? undefined : {
-              statusCode: sample.statusCode ? Number(sample.statusCode) : undefined,
+              statusCode: parseOptionalStatusCode(sample.statusCode),
               body: sample.responseBody || undefined,
-              headers: sample.responseHeaders ? JSON.parse(sample.responseHeaders) : undefined,
+              headers: parseJsonObject<Record<string, unknown>>(sample.responseHeaders, 'Response headers JSON'),
             },
-            state: sample.state ? JSON.parse(sample.state) : undefined,
+            state: parseJsonObject<Record<string, unknown>>(sample.state, 'State JSON'),
           },
         },
         configOverride,
-        target: target || undefined,
+        target: parsedTarget,
       });
     },
     onError: (error) => {
@@ -97,6 +116,9 @@ export function SimulatorPage(): JSX.Element {
       pushToast('Simulation preview ready', 'success');
     },
   });
+  const simulation = mutation.data as SimulationPreview | undefined;
+  const responseFieldsDisabled = sample.eventType === 'http.request';
+  const runDisabled = mutation.isPending || (sourceType === 'recent' && (!selectedSeq || recentEventsLoading || recentEventsUnavailable));
 
   return (
     <div className="page-layout">
@@ -107,6 +129,38 @@ export function SimulatorPage(): JSX.Element {
         }, 'payload-simulator')}
       />
 
+      {configUnavailable ? (
+        <Notice tone="warning">
+          PlugCore could not load the current logging config. You can still run a routing summary, but output and template choices may be incomplete until the config reloads.
+          <div className="button-row">
+            <Button onClick={() => void configQuery.refetch()}>Retry loading config</Button>
+          </div>
+        </Notice>
+      ) : configLoading ? (
+        <Notice tone="info">
+          Loading the current logging config so the simulator can offer the right outputs and templates.
+        </Notice>
+      ) : null}
+
+      {sourceType === 'recent' ? (
+        recentEventsUnavailable ? (
+          <Notice tone="danger">
+            PlugCore could not load recent events for replay. Retry the live buffer or switch to the guided sample path.
+            <div className="button-row">
+              <Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>
+            </div>
+          </Notice>
+        ) : recentEventsLoading ? (
+          <Notice tone="info">
+            Loading recent events so you can replay a real request or response through the simulator.
+          </Notice>
+        ) : recentEvents.length === 0 ? (
+          <Notice tone="info">
+            No recent events are buffered yet. Send traffic through PlugCore or use the guided sample to preview routing.
+          </Notice>
+        ) : null
+      ) : null}
+
       <Card {...withHelpId({ title: 'Simulator input' }, 'payload-simulator')}>
         <div className="form-grid">
           <Field {...withHelpId({ label: 'Source type' }, 'payload-simulator')}>
@@ -115,7 +169,14 @@ export function SimulatorPage(): JSX.Element {
               <option value="sample">Guided sample</option>
             </SelectInput>
           </Field>
-          <Field {...withHelpId({ label: 'Target output / template' }, 'payload-simulator')}>
+          <Field
+            {...withHelpId({
+              label: 'Target output / template',
+              hint: configUnavailable
+                ? 'Current config unavailable. Routing summary is still available while PlugCore reconnects.'
+                : undefined,
+            }, 'payload-simulator')}
+          >
             <SelectInput value={target} onChange={(event) => setTarget(event.currentTarget.value)}>
               {targetOptions.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
@@ -125,10 +186,25 @@ export function SimulatorPage(): JSX.Element {
         </div>
 
         {sourceType === 'recent' ? (
-          <Field {...withHelpId({ label: 'Recent event' }, 'payload-simulator')}>
-            <SelectInput value={selectedSeq} onChange={(event) => setSelectedSeq(event.currentTarget.value)}>
+          <Field
+            {...withHelpId({
+              label: 'Recent event',
+              hint: recentEventsLoading
+                ? 'Loading recent events…'
+                : recentEventsUnavailable
+                  ? 'Recent event replay is unavailable until the admin API reconnects.'
+                  : recentEvents.length
+                    ? `Pick from ${recentEvents.length} buffered event(s).`
+                    : 'No recent events are buffered yet.',
+            }, 'payload-simulator')}
+          >
+            <SelectInput
+              disabled={recentEventsLoading || recentEventsUnavailable || recentEvents.length === 0}
+              value={selectedSeq}
+              onChange={(event) => setSelectedSeq(event.currentTarget.value)}
+            >
               <option value="">Choose an event</option>
-              {(recentEventsQuery.data?.events ?? []).map((entry) => (
+              {recentEvents.map((entry) => (
                 <option key={entry.seq} value={String(entry.seq)}>
                   #{entry.seq} {entry.method} {entry.path} [{entry.eventType}]
                 </option>
@@ -157,16 +233,37 @@ export function SimulatorPage(): JSX.Element {
               <Field {...withHelpId({ label: 'Path' }, 'payload-simulator')}>
                 <TextInput value={sample.path} onChange={(event) => setSample((current) => ({ ...current, path: event.currentTarget.value }))} />
               </Field>
-              <Field {...withHelpId({ label: 'Status code' }, 'payload-simulator')}>
-                <TextInput value={sample.statusCode} onChange={(event) => setSample((current) => ({ ...current, statusCode: event.currentTarget.value }))} />
+              <Field
+                {...withHelpId({
+                  label: 'Status code',
+                  hint: responseFieldsDisabled ? 'Ignored for request samples.' : 'Use an HTTP status code for response and error samples.',
+                }, 'payload-simulator')}
+              >
+                <TextInput
+                  disabled={responseFieldsDisabled}
+                  inputMode="numeric"
+                  placeholder="200"
+                  value={sample.statusCode}
+                  onChange={(event) => setSample((current) => ({ ...current, statusCode: event.currentTarget.value }))}
+                />
               </Field>
             </div>
             <div className="form-grid">
               <Field {...withHelpId({ label: 'Request headers JSON' }, 'payload-simulator')}>
                 <TextArea rows={4} value={sample.requestHeaders} onChange={(event) => setSample((current) => ({ ...current, requestHeaders: event.currentTarget.value }))} />
               </Field>
-              <Field {...withHelpId({ label: 'Response headers JSON' }, 'payload-simulator')}>
-                <TextArea rows={4} value={sample.responseHeaders} onChange={(event) => setSample((current) => ({ ...current, responseHeaders: event.currentTarget.value }))} />
+              <Field
+                {...withHelpId({
+                  label: 'Response headers JSON',
+                  hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
+                }, 'payload-simulator')}
+              >
+                <TextArea
+                  disabled={responseFieldsDisabled}
+                  rows={4}
+                  value={sample.responseHeaders}
+                  onChange={(event) => setSample((current) => ({ ...current, responseHeaders: event.currentTarget.value }))}
+                />
               </Field>
               <Field {...withHelpId({ label: 'State JSON' }, 'payload-simulator')}>
                 <TextArea rows={4} value={sample.state} onChange={(event) => setSample((current) => ({ ...current, state: event.currentTarget.value }))} />
@@ -176,8 +273,18 @@ export function SimulatorPage(): JSX.Element {
               <Field {...withHelpId({ label: 'Request body' }, 'payload-simulator')}>
                 <TextArea rows={5} value={sample.requestBody} onChange={(event) => setSample((current) => ({ ...current, requestBody: event.currentTarget.value }))} />
               </Field>
-              <Field {...withHelpId({ label: 'Response body' }, 'payload-simulator')}>
-                <TextArea rows={5} value={sample.responseBody} onChange={(event) => setSample((current) => ({ ...current, responseBody: event.currentTarget.value }))} />
+              <Field
+                {...withHelpId({
+                  label: 'Response body',
+                  hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
+                }, 'payload-simulator')}
+              >
+                <TextArea
+                  disabled={responseFieldsDisabled}
+                  rows={5}
+                  value={sample.responseBody}
+                  onChange={(event) => setSample((current) => ({ ...current, responseBody: event.currentTarget.value }))}
+                />
               </Field>
             </div>
           </>
@@ -193,27 +300,66 @@ export function SimulatorPage(): JSX.Element {
         </Field>
 
         <div className="button-row">
-          <Button tone="primary" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button tone="primary" disabled={runDisabled} onClick={() => mutation.mutate()}>
             Run simulation
           </Button>
         </div>
       </Card>
 
-      {!mutation.data ? (
+      {!simulation ? (
         <EmptyState title="No simulation run yet" message="Choose a recent event or guided sample and run the simulator." />
       ) : (
         <>
-          <Card {...withHelpId({ title: 'Routing summary' }, 'payload-simulator')}>
-            <CodeBlock language="json" value={safeJsonStringify(mutation.data.routing)} />
+          <Card
+            {...withHelpId({
+              title: 'Routing summary',
+              subtitle: simulation.source?.summary,
+            }, 'payload-simulator')}
+          >
+            <CodeBlock language="json" value={safeJsonStringify(simulation.routing)} />
           </Card>
+          {simulation.droppedByProcessor ? (
+            <Notice tone="warning">
+              A processor dropped this event before PlugCore emitted a canonical log event. Review the routing summary and processor result below before changing production config.
+            </Notice>
+          ) : null}
           <Card {...withHelpId({ title: 'Canonical event preview' }, 'canonical-events')}>
-            <CodeBlock language="json" value={safeJsonStringify(mutation.data.event)} />
+            {simulation.canonicalEvent ? (
+              <CodeBlock language="json" value={safeJsonStringify(simulation.canonicalEvent)} />
+            ) : (
+              <EmptyState title="No canonical event emitted" message="This simulation did not produce a canonical event preview." />
+            )}
+          </Card>
+          <Card {...withHelpId({ title: 'Schema-shaped preview' }, 'canonical-events')}>
+            {simulation.shapedEvent ? (
+              <CodeBlock language="json" value={safeJsonStringify(simulation.shapedEvent)} />
+            ) : (
+              <EmptyState title="No shaped preview available" message="PlugCore did not produce a schema-shaped event for this simulation." />
+            )}
           </Card>
           <Card {...withHelpId({ title: 'Destination payload preview' }, 'destination-workflows')}>
-            <CodeBlock language="json" value={safeJsonStringify(mutation.data.target)} />
+            {simulation.targetPreview ? (
+              <CodeBlock language="json" value={safeJsonStringify(simulation.targetPreview)} />
+            ) : (
+              <EmptyState title="Routing summary only" message="Choose a target output or template to preview the final destination payload." />
+            )}
           </Card>
         </>
       )}
     </div>
   );
+}
+
+function parseOptionalStatusCode(value: string): number | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  const parsed = Number(trimmed);
+  if (!Number.isInteger(parsed) || parsed < 100 || parsed > 599) {
+    throw new Error('Status code must be a whole number between 100 and 599');
+  }
+
+  return parsed;
 }

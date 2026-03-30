@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createFirstRunOperatorUiFixtures,
   createOperatorUiFixtures,
+  getLatestEventSource,
   installOperatorUiMocks,
   renderOperatorUiAt,
   resetOperatorUiTestState,
@@ -313,6 +314,84 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Simulator input')).toBeInTheDocument();
     expect(await screen.findByRole('option', { name: /HTTP output: primary-http/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run simulation' })).toBeInTheDocument();
+  });
+
+  it('updates the simulator recent-event picker from live SSE traffic', async () => {
+    renderOperatorUiAt('/ui/simulator');
+    await screen.findByRole('heading', { name: 'Payload Simulator' });
+
+    const source = getLatestEventSource();
+    source.emit('events', {
+      snapshot: false,
+      recent: {
+        ok: true,
+        events: [
+          {
+            seq: 104,
+            capturedAt: '2026-03-29T10:28:00.000Z',
+            channel: 'default',
+            eventType: 'http.response',
+            level: 'info',
+            method: 'GET',
+            path: '/orders',
+            statusCode: 201,
+            durationMs: 24,
+            event: { message: 'order created', tenant: 'acme' },
+          },
+        ],
+        stats: {
+          enabled: true,
+          bufferSize: 120,
+          currentCount: 4,
+          totalCaptured: 19,
+          oldestSeq: 101,
+          newestSeq: 104,
+        },
+      },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: /#104 GET \/orders \[http.response\]/i })).toBeInTheDocument();
+    });
+  });
+
+  it('renders simulator previews from the runtime response payload', async () => {
+    renderOperatorUiAt('/ui/simulator');
+    await screen.findByRole('heading', { name: 'Payload Simulator' });
+    await screen.findByRole('option', { name: /#103 POST \/checkout \[http.response\]/i });
+    await screen.findByRole('option', { name: /HTTP output: primary-http/i });
+
+    fireEvent.change(screen.getByLabelText('Recent event'), { target: { value: '103' } });
+    fireEvent.change(screen.getByLabelText('Target output / template'), { target: { value: 'output|http|primary-http' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Run simulation' }));
+
+    const canonicalCard = (await screen.findByRole('heading', { name: 'Canonical event preview' })).closest('section');
+    expect(canonicalCard).not.toBeNull();
+    expect(canonicalCard).toHaveTextContent(/"message": "checkout completed"/);
+
+    const shapedCard = screen.getByRole('heading', { name: 'Schema-shaped preview' }).closest('section');
+    expect(shapedCard).not.toBeNull();
+    expect(shapedCard).toHaveTextContent(/"request": \{/);
+
+    const targetCard = screen.getByRole('heading', { name: 'Destination payload preview' }).closest('section');
+    expect(targetCard).not.toBeNull();
+    expect(targetCard).toHaveTextContent(/primary-http/);
+  });
+
+  it('surfaces clear-buffer failures on the event inspector instead of showing a success toast', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/events' && method === 'DELETE'
+        ? apiErrorResponse('clear failed')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/events');
+    await screen.findByRole('heading', { name: 'Event Inspector' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Buffer' }));
+
+    expect(await screen.findByRole('button', { name: 'clear failed' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Recent events cleared' })).not.toBeInTheDocument();
   });
 
   it('renders the delivery route', async () => {

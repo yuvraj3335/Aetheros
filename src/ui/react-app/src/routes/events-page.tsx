@@ -7,6 +7,7 @@ import {
   CodeBlock,
   EmptyState,
   Field,
+  Notice,
   PageHeader,
   SelectInput,
   TextInput,
@@ -32,9 +33,13 @@ interface EventSummary {
   channels: EventSummaryBucket[];
   eventTypes: EventSummaryBucket[];
   levels: EventSummaryBucket[];
-  outcomes: EventSummaryBucket[];
   statusClasses: EventSummaryBucket[];
   topPaths: EventSummaryPath[];
+}
+
+interface SafeMutationResponse<TBody> {
+  ok: boolean;
+  body: TBody | { error?: string } | null;
 }
 
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
@@ -53,20 +58,44 @@ export function EventsPage(): JSX.Element {
 
   const clearMutation = useMutation({
     mutationFn: clearRecentEvents,
-    onSuccess: async () => {
+    onSuccess: async (response) => {
+      if (!response.ok) {
+        pushToast(getSafeResponseError(response, 'Failed to clear recent events'), 'error');
+        return;
+      }
       pushToast('Recent events cleared', 'success');
       setOpenRows({});
-      await queryClient.invalidateQueries({ queryKey: [...OPERATOR_QUERY_KEYS.recentEvents, 120] });
+      setPausedSnapshot([]);
+      await queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.recentEvents });
     },
     onError: (error) => {
       pushToast(error instanceof Error ? error.message : 'Failed to clear recent events', 'error');
     },
   });
 
+  const recentEventsLoading = recentEventsQuery.isPending && !recentEventsQuery.data;
+  const recentEventsUnavailable = recentEventsQuery.isError && !recentEventsQuery.data;
   const sourceEvents = paused ? pausedSnapshot : (recentEventsQuery.data?.events ?? []);
+  const activeFilters = useMemo(() => ({
+    channel: eventFilters.channel,
+    eventType: eventFilters.eventType,
+    level: eventFilters.level,
+    method: eventFilters.method,
+    path: eventFilters.path,
+    statusMin: eventFilters.statusMin,
+    statusMax: eventFilters.statusMax,
+  }), [
+    eventFilters.channel,
+    eventFilters.eventType,
+    eventFilters.level,
+    eventFilters.method,
+    eventFilters.path,
+    eventFilters.statusMin,
+    eventFilters.statusMax,
+  ]);
   const filteredEvents = useMemo(() => {
-    return sourceEvents.filter((entry) => matchesFilter(entry, { ...eventFilters, search }));
-  }, [eventFilters, search, sourceEvents]);
+    return sourceEvents.filter((entry) => matchesFilter(entry, { ...activeFilters, search }));
+  }, [activeFilters, search, sourceEvents]);
   const summary = useMemo(() => buildSummary(filteredEvents), [filteredEvents]);
 
   const methods = uniqueValues(sourceEvents.map((entry) => entry.method).filter(Boolean));
@@ -103,6 +132,23 @@ export function EventsPage(): JSX.Element {
           ),
         }, 'event-inspector')}
       />
+
+      {paused ? (
+        <Notice tone="warning">
+          Live updates are paused. You are reviewing a frozen snapshot of {formatNumber(pausedSnapshot.length)} event(s). Resume live traffic to catch new requests.
+        </Notice>
+      ) : recentEventsUnavailable ? (
+        <Notice tone="danger">
+          PlugCore could not load the recent-event buffer. Check the admin API or inspector runtime, then retry the live feed.
+          <div className="button-row">
+            <Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>
+          </div>
+        </Notice>
+      ) : recentEventsLoading ? (
+        <Notice tone="info">
+          PlugCore is loading the current event buffer and wiring up the live feed for the inspector.
+        </Notice>
+      ) : null}
 
       <Card {...withHelpId({ title: 'Filters' }, 'event-inspector')}>
         <div className="filter-grid">
@@ -149,10 +195,20 @@ export function EventsPage(): JSX.Element {
             <TextInput value={eventFilters.path} onChange={(event) => setEventFilters({ path: event.currentTarget.value })} />
           </Field>
           <Field {...withHelpId({ label: 'Min status' }, 'event-inspector')}>
-            <TextInput value={eventFilters.statusMin} onChange={(event) => setEventFilters({ statusMin: event.currentTarget.value })} />
+            <TextInput
+              inputMode="numeric"
+              placeholder="400"
+              value={eventFilters.statusMin}
+              onChange={(event) => setEventFilters({ statusMin: event.currentTarget.value })}
+            />
           </Field>
           <Field {...withHelpId({ label: 'Max status' }, 'event-inspector')}>
-            <TextInput value={eventFilters.statusMax} onChange={(event) => setEventFilters({ statusMax: event.currentTarget.value })} />
+            <TextInput
+              inputMode="numeric"
+              placeholder="599"
+              value={eventFilters.statusMax}
+              onChange={(event) => setEventFilters({ statusMax: event.currentTarget.value })}
+            />
           </Field>
         </div>
         <div className="button-row">
@@ -164,28 +220,44 @@ export function EventsPage(): JSX.Element {
         <Card {...withHelpId({ title: 'Matches' }, 'event-inspector')}>
           <div className="metric-inline">
             <strong>{formatNumber(summary.totalMatches)}</strong>
-            <span>{recentEventsQuery.data?.stats ? `${formatNumber(recentEventsQuery.data.stats.currentCount)} buffered` : 'waiting on buffer stats'}</span>
+            <span>
+              {paused
+                ? `${formatNumber(pausedSnapshot.length)} in paused snapshot`
+                : recentEventsQuery.data?.stats
+                  ? `${formatNumber(recentEventsQuery.data.stats.currentCount)} buffered live`
+                  : recentEventsLoading
+                    ? 'loading live buffer'
+                    : 'buffer stats unavailable'}
+            </span>
           </div>
         </Card>
         <Card {...withHelpId({ title: 'Failure Signals' }, 'event-inspector')}>
-          <div className="inline-badges">
-            {summary.statusClasses.slice(0, 4).map((entry) => (
-              <span key={entry.key} className="inline-pair">
-                <strong>{entry.key}</strong>
-                <span>{formatNumber(entry.count)}</span>
-              </span>
-            ))}
-          </div>
+          {summary.statusClasses.length ? (
+            <div className="inline-badges">
+              {summary.statusClasses.slice(0, 4).map((entry) => (
+                <span key={entry.key} className="inline-pair">
+                  <strong>{entry.key}</strong>
+                  <span>{formatNumber(entry.count)}</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="table-subtle">No matched failure classes yet.</p>
+          )}
         </Card>
         <Card {...withHelpId({ title: 'Channels' }, 'event-inspector')}>
-          <div className="inline-badges">
-            {summary.channels.map((entry) => (
-              <span key={entry.key} className="inline-pair">
-                <strong>{entry.key || 'n/a'}</strong>
-                <span>{formatNumber(entry.count)}</span>
-              </span>
-            ))}
-          </div>
+          {summary.channels.length ? (
+            <div className="inline-badges">
+              {summary.channels.map((entry) => (
+                <span key={entry.key} className="inline-pair">
+                  <strong>{entry.key || 'n/a'}</strong>
+                  <span>{formatNumber(entry.count)}</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="table-subtle">No matched channels yet.</p>
+          )}
         </Card>
       </div>
 
@@ -204,6 +276,10 @@ export function EventsPage(): JSX.Element {
               </article>
             ))}
           </div>
+        ) : recentEventsUnavailable ? (
+          <EmptyState title="Recent events unavailable" message="PlugCore could not load the live event buffer. Retry once the admin API reconnects." />
+        ) : recentEventsLoading ? (
+          <EmptyState title="Loading recent events" message="PlugCore is fetching the current event buffer for the inspector." />
         ) : (
           <EmptyState title="No matching paths" message="Relax the filters or let more traffic pass through PlugCore." />
         )}
@@ -211,12 +287,19 @@ export function EventsPage(): JSX.Element {
 
       <Card {...withHelpId({ title: 'Matched Events' }, 'event-inspector')}>
         {filteredEvents.length === 0 ? (
-          <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
+          recentEventsUnavailable ? (
+            <EmptyState title="Recent events unavailable" message="PlugCore could not load the live event buffer. Retry once the admin API reconnects." />
+          ) : recentEventsLoading ? (
+            <EmptyState title="Loading recent events" message="PlugCore is fetching the current event buffer and preparing live updates." />
+          ) : (
+            <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
+          )
         ) : (
           <div className="stack-list">
             {filteredEvents.map((entry) => (
               <article key={entry.seq} className="nested-card">
                 <button
+                  aria-expanded={Boolean(openRows[entry.seq])}
                   className="event-row"
                   type="button"
                   onClick={() => setOpenRows((current) => ({ ...current, [entry.seq]: !current[entry.seq] }))}
@@ -314,7 +397,6 @@ function buildSummary(events: CapturedEvent[]): EventSummary {
   const channels = new Map<string, number>();
   const eventTypes = new Map<string, number>();
   const levels = new Map<string, number>();
-  const outcomes = new Map<string, number>();
   const statusClasses = new Map<string, number>();
   const pathStats = new Map<string, { count: number; errorCount: number; maxMs: number | null }>();
 
@@ -322,7 +404,6 @@ function buildSummary(events: CapturedEvent[]): EventSummary {
     incrementBucket(channels, event.channel ?? '');
     incrementBucket(eventTypes, event.eventType ?? '');
     incrementBucket(levels, event.level ?? '');
-    incrementBucket(outcomes, getOutcome(event));
     incrementBucket(statusClasses, getStatusClass(event));
 
     const pathKey = event.path || '(unknown)';
@@ -342,7 +423,6 @@ function buildSummary(events: CapturedEvent[]): EventSummary {
     channels: sortBuckets(channels),
     eventTypes: sortBuckets(eventTypes),
     levels: sortBuckets(levels),
-    outcomes: sortBuckets(outcomes),
     statusClasses: sortBuckets(statusClasses),
     topPaths: Array.from(pathStats.entries())
       .map(([path, stats]) => ({ path, ...stats }))
@@ -374,12 +454,13 @@ function isFailure(event: CapturedEvent): boolean {
     || (typeof event.statusCode === 'number' && event.statusCode >= 400);
 }
 
-function getOutcome(event: CapturedEvent): string {
-  if (event.eventType === 'http.request') {
-    return 'received';
+function getSafeResponseError(
+  response: SafeMutationResponse<unknown>,
+  fallback: string,
+): string {
+  const body = response.body;
+  if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' && body.error.trim()) {
+    return body.error;
   }
-  if (typeof event.statusCode === 'number') {
-    return event.statusCode >= 400 ? 'failure' : 'success';
-  }
-  return isFailure(event) ? 'failure' : 'other';
+  return fallback;
 }

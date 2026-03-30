@@ -32,16 +32,21 @@ function mergePluginPayload(
 function mergeRecentEvents(
   current: EventsRecentResponse | undefined,
   incoming: OperatorUiSseEventMap['events'],
+  limit?: number,
 ): EventsRecentResponse {
+  const maxItems = limit ?? incoming.recent.stats.bufferSize ?? current?.stats.bufferSize ?? 120;
+
   if (incoming.snapshot || !current) {
-    return incoming.recent;
+    return {
+      ...incoming.recent,
+      events: incoming.recent.events.slice(0, maxItems),
+    };
   }
 
   const entries = new Map<number, EventsRecentResponse['events'][number]>();
   current.events.forEach((event) => entries.set(event.seq, event));
   incoming.recent.events.forEach((event) => entries.set(event.seq, event));
 
-  const maxItems = incoming.recent.stats.bufferSize ?? current.stats.bufferSize ?? 120;
   const merged = Array.from(entries.values())
     .sort((left, right) => right.seq - left.seq)
     .slice(0, maxItems);
@@ -51,6 +56,11 @@ function mergeRecentEvents(
     events: merged,
     stats: incoming.recent.stats,
   };
+}
+
+function getRecentEventsLimit(queryKey: readonly unknown[]): number | undefined {
+  const limit = queryKey.at(-1);
+  return typeof limit === 'number' && Number.isFinite(limit) ? limit : undefined;
 }
 
 function mergeTransitions(
@@ -122,10 +132,16 @@ export function OperatorSseBridge(): null {
         break;
       }
       case 'events': {
-        queryClient.setQueryData<EventsRecentResponse | undefined>(
-          [...OPERATOR_QUERY_KEYS.recentEvents, 120],
-          (current) => mergeRecentEvents(current, payload),
-        );
+        const eventQueries = queryClient.getQueryCache().findAll({
+          queryKey: OPERATOR_QUERY_KEYS.recentEvents,
+        });
+        eventQueries.forEach((query) => {
+          const queryKey = query.queryKey as readonly unknown[];
+          queryClient.setQueryData<EventsRecentResponse | undefined>(
+            queryKey,
+            (current) => mergeRecentEvents(current, payload, getRecentEventsLimit(queryKey)),
+          );
+        });
         break;
       }
       case 'health-transitions': {

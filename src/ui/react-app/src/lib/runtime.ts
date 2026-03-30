@@ -42,6 +42,14 @@ export interface SimulationTargetOption {
   label: string;
 }
 
+export interface SimulationTargetRequest {
+  kind: 'output' | 'template';
+  transport: 'http' | 'otlp' | 'sink';
+  id?: string;
+  name?: string;
+  sinkType?: string;
+}
+
 export function getLoggingConfig(config: ConfigSnapshotResponse | null | undefined): LoggingConfig | null {
   const pluginEntry = config?.plugins.logging;
   if (!pluginEntry?.config || typeof pluginEntry.config !== 'object') {
@@ -222,6 +230,33 @@ export function buildSimulationTargetOptions(config: LoggingConfig | null | unde
   });
 
   return options;
+}
+
+export function parseSimulationTargetValue(value: string): SimulationTargetRequest | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  const [kind, transport, primary, extra] = trimmed.split('|');
+  if ((kind !== 'output' && kind !== 'template') || (transport !== 'http' && transport !== 'otlp' && transport !== 'sink') || !primary) {
+    return undefined;
+  }
+
+  if (kind === 'output') {
+    return {
+      kind,
+      transport,
+      id: primary,
+    };
+  }
+
+  return {
+    kind,
+    transport,
+    name: primary,
+    ...(transport === 'sink' && extra ? { sinkType: extra } : {}),
+  };
 }
 
 function numberValue(value: unknown): number | undefined {

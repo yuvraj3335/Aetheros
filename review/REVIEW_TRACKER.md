@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R24
+> **Next recommended slice:** R25
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 23 |
+| Done | 24 |
 | In progress | 0 |
-| Pending | 8 |
+| Pending | 7 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -42,7 +42,7 @@
 | R21 | cli/utils+entry | P5 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R22 | ui/shell+navigation | P6 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R23 | ui/dashboard+setup | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
-| R24 | ui/events+simulator | P6 | pending | - | - | - | - | - |
+| R24 | ui/events+simulator | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R25 | ui/configuration+outputs | P6 | pending | - | - | - | - | - |
 | R26 | ui/delivery+metrics+spillover | P6 | pending | - | - | - | - | - |
 | R27 | ui/secondary pages | P6 | pending | - | - | - | - | - |
@@ -1616,29 +1616,118 @@ _None_
 
 ### R24 -- UI Events & Simulator
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/ui/react-app/src/routes/simulator-page.tsx`
+- **Location:** `SimulatorPage`, target serialization in `mutationFn` plus target option encoding (`73-110`, `172-185`) and `src/ui/react-app/src/lib/runtime.ts` `buildSimulationTargetOptions` / `parseSimulationTargetValue` (`187-260`)
+- **Category:** integration
+- **Current behavior:** The target picker stored encoded strings like `output|http|primary-http` and posted that raw value back to the simulator API.
+- **Expected behavior:** The simulator request should send the structured `{ kind, transport, id/name }` payload the backend preview path expects.
+- **Fix:** Added `parseSimulationTargetValue()` and now convert the selected option into a structured `target` object before posting the simulation request.
+- **Why:** Operators can now preview a specific output or template instead of getting routing-summary-only behavior or backend target-validation failures.
+
+- **File:** `src/ui/react-app/src/routes/simulator-page.tsx`
+- **Location:** `SimulatorPage`, result rendering (`309-346`)
+- **Category:** integration
+- **Current behavior:** The page rendered `mutation.data.event` and `mutation.data.target`, but the simulator response actually returns `canonicalEvent`, `shapedEvent`, and `targetPreview`.
+- **Expected behavior:** Successful simulations should show the actual canonical event, schema-shaped preview, and destination payload preview returned by the runtime.
+- **Fix:** Rewired the result cards to `canonicalEvent`, `shapedEvent`, and `targetPreview`, added an empty-state fallback for routing-summary-only runs, and surfaced processor-drop warnings inline.
+- **Why:** The simulator now shows the payloads real customers care about instead of blank preview cards after a successful run.
+
+- **File:** `src/ui/react-app/src/routes/events-page.tsx`
+- **Location:** `EventsPage`, clear-buffer mutation and paused snapshot handling (`59-74`)
+- **Category:** integration
+- **Current behavior:** Clearing the recent-event buffer treated every resolved `safeRequestJson` result as success, invalidated only the `120` query key, and left paused snapshots visible after a successful clear.
+- **Expected behavior:** Failed clears should show an error, all recent-event caches should refresh, and the paused snapshot should stop contradicting the success state.
+- **Fix:** The clear flow now inspects `response.ok`, uses API error text when available, clears the paused snapshot on success, and invalidates the full `recentEvents` query family.
+- **Why:** Operators no longer get a false “Recent events cleared” toast while still looking at stale data.
+
+- **File:** `src/ui/react-app/src/lib/sse-bridge.tsx`
+- **Location:** `mergeRecentEvents`, `getRecentEventsLimit`, and the `events` SSE handler (`32-64`, `134-145`)
+- **Category:** integration
+- **Current behavior:** SSE updates only wrote to the `120` recent-events cache key and trimmed merged buffers to inspector capacity instead of the query’s requested limit.
+- **Expected behavior:** Every live recent-events query should stay fresh and preserve its own requested row count.
+- **Fix:** The bridge now finds all cached `recentEvents` queries, infers each query’s limit from its key, and merges snapshot/delta payloads without overflowing smaller query views like the simulator’s `limit=50` list.
+- **Why:** Recent-event replay and inspector views stay in sync with live traffic without silently growing beyond their intended size.
+
+- **File:** `src/ui/react-app/src/routes/events-page.tsx`
+- **Location:** `EventsPage`, query-state notices and empty states (`76-151`, `264-296`)
+- **Category:** usability
+- **Current behavior:** When `/events/recent` was loading or unavailable, the page mostly collapsed into generic empty states such as “No matching paths” or “No matching events”.
+- **Expected behavior:** Loading, paused, and failed live-buffer states should explain what happened and what the operator can do next.
+- **Fix:** Added explicit paused/loading/error notices, retry affordances, truthful metric copy, and error-specific empty states for top paths and matched events.
+- **Why:** The inspector now reads like a professional live console instead of implying “nothing happened” during outages or reconnects.
+
+- **File:** `src/ui/react-app/src/routes/events-page.tsx` and `src/ui/react-app/src/routes/simulator-page.tsx`
+- **Location:** deferred filter memo and sample-form controls (`79-98` in `events-page.tsx`, `188-289` plus `353-361` in `simulator-page.tsx`)
+- **Category:** usability
+- **Current behavior:** Event search still recomputed synchronously on every keystroke despite `useDeferredValue`, and request-only simulator samples kept response-only fields active with raw JSON parsing failures surfacing late.
+- **Expected behavior:** Deferred search should keep the inspector responsive on large buffers, and request samples should clearly disable ignored response fields while validating JSON/status inputs with human-readable errors.
+- **Fix:** Stabilized non-search filters so the deferred search actually gates expensive filtering, disabled response-only inputs for `http.request` samples, and switched simulator JSON/status parsing to explicit validation helpers.
+- **Why:** Both pages stay calmer under real operator input, which improves confidence during live debugging.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/ui/react-app/src/lib/runtime.ts:235-260`, `parseSimulationTargetValue`, and `src/ui/react-app/src/routes/simulator-page.tsx:73-110`
+- **Failure scenario:** Selecting a specific output or template in the simulator could produce no destination preview or trigger backend target-validation failures because the UI posted an encoded string instead of the expected target object.
+- **Root cause:** The target select stored UI-friendly string values, but the mutation forwarded them directly instead of translating them into the runtime’s structured `LoggingSimulationTarget` shape.
+- **Code change:** Added `parseSimulationTargetValue()` and now serialize simulator targets into `{ kind, transport, id/name, sinkType }` before calling `/events/simulate`.
+- **Why correct:** The simulator backend already resolves previews from that structured payload, so the UI now matches the server contract and the selected destination preview works as intended.
+- **Compatibility:** Existing target option labels and values remain unchanged in the UI; only the posted request body is corrected.
+
+- **Location:** `src/ui/react-app/src/routes/simulator-page.tsx:309-346`
+- **Failure scenario:** A successful simulator run showed routing output while the canonical-event and destination-preview cards stayed blank.
+- **Root cause:** The page rendered non-existent `event` and `target` fields even though the runtime returns `canonicalEvent`, `shapedEvent`, and `targetPreview`.
+- **Code change:** Rewired the cards to the real response fields, added a new schema-shaped preview card, and provided clear empty-state copy when a run produces routing-only output.
+- **Why correct:** The rendered cards now line up with the actual simulator response payload from the backend, so successful runs show their previews immediately.
+- **Compatibility:** Routing-summary-only runs still render cleanly; the fix only restores the missing preview content.
+
+- **Location:** `src/ui/react-app/src/routes/events-page.tsx:59-74`
+- **Failure scenario:** Operators could see a success toast after a failed buffer clear, and paused screens could keep showing old events after a real clear completed.
+- **Root cause:** `clearRecentEvents()` resolves both success and failure through `safeRequestJson`, but the mutation treated every resolved response as success and never cleared the paused snapshot.
+- **Code change:** The mutation now branches on `response.ok`, reuses API error text when present, clears the paused snapshot on success, and invalidates the entire recent-events query family.
+- **Why correct:** The event inspector state now reflects the actual DELETE outcome instead of collapsing failures and stale paused data into the same success path.
+- **Compatibility:** Successful clear behavior is unchanged apart from becoming consistent across paused and live inspector modes.
+
+- **Location:** `src/ui/react-app/src/lib/sse-bridge.tsx:32-64`, `134-145`
+- **Failure scenario:** The simulator’s recent-event picker and other non-`120` recent-event views could stay stale until the next poll, and live SSE merges could silently expand lists past their requested size.
+- **Root cause:** The SSE bridge only updated one hard-coded cache key and trimmed merged lists to buffer capacity rather than the individual query limit.
+- **Code change:** The bridge now updates every cached recent-events query and trims snapshot/delta merges to the limit encoded in each query key.
+- **Why correct:** Each view now gets live recent-event updates while preserving its own expected list size.
+- **Compatibility:** Existing `limit=120` behavior stays live; smaller caches simply stop drifting.
+
+- **Location:** `src/ui/react-app/src/routes/events-page.tsx:79-98`
+- **Failure scenario:** Typing into the event search box still ran a full synchronous filter pass on every keystroke, which would make larger inspector buffers feel sticky.
+- **Root cause:** The memoized filter depended on the whole `eventFilters` object, so `useDeferredValue(eventFilters.search)` never prevented immediate recomputation.
+- **Code change:** Split non-search filters into a stable memo and keyed the expensive filter pass off the deferred search value instead of the full mutable filter object.
+- **Why correct:** Deferred search now actually delays the expensive search recomputation while preserving immediate updates for the other filters.
+- **Compatibility:** Search results remain the same; only the update scheduling changes.
+
+- **Location:** `src/ui/react-app/src/routes/simulator-page.tsx:88-110`, `236-289`, `353-361`
+- **Failure scenario:** Request-only sample runs still invited operators to edit ignored response fields, and malformed JSON/status input surfaced as unhelpful late failures.
+- **Root cause:** The sample form never reflected the selected event type in its enabled controls and parsed JSON/status input opportunistically inside the mutation.
+- **Code change:** Disabled response-only inputs for `http.request` samples and replaced ad-hoc parsing with explicit JSON/status validators that throw human-readable errors.
+- **Why correct:** The form now matches the runtime contract before submission and guides operators toward valid simulator input.
+- **Compatibility:** Response and error samples still allow the full set of response fields; only request samples become clearer and stricter.
 
 #### Safe Cleanup Applied
-_None yet_
+- Removed the unused `outcomes` summary bucket from `src/ui/react-app/src/routes/events-page.tsx` after the inspector cards were simplified to the signals the page actually displays.
+- Added `parseSimulationTargetValue()` in `src/ui/react-app/src/lib/runtime.ts` so the simulator and future target-driven pages can share one encoding/decoding path.
+- Extended `tests/unit/ui-react/operator-ui-pages.test.tsx` and `tests/unit/ui-react/test-helpers.tsx` with regression coverage for live recent-event SSE updates, simulator preview rendering, and clear-buffer failures.
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
+- browser: PASS (Playwright CLI against temporary mock operator UI routes at `http://127.0.0.1:4310/ui/events` and `http://127.0.0.1:4310/ui/simulator`, verified the updated notices, filter copy, and simulator input hierarchy)
 
 #### Follow-up Items
-_None yet_
+- Tighten the admin OpenAPI schema for `EventsSimulateRequest` and `EventsSimulateResponse`, which are still modeled as `FreeformObject`; stronger types would have caught the broken simulator request/response field wiring at compile time.
 
 ---
 

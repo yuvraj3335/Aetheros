@@ -768,9 +768,17 @@ export function installOperatorUiMocks(
     }
     if (requestUrl.pathname === '/events/simulate' && method === 'POST') {
       const body = typeof init?.body === 'string'
-        ? JSON.parse(init.body) as { target?: string }
+        ? JSON.parse(init.body) as {
+          target?: {
+            kind?: 'output' | 'template';
+            transport?: 'http' | 'otlp' | 'sink';
+            id?: string;
+            name?: string;
+            sinkType?: string;
+          } | string;
+        }
         : {};
-      const target = typeof body.target === 'string' ? body.target : '';
+      const target = normalizeSimulationTarget(body.target);
 
       return jsonResponse({
         ok: true,
@@ -800,19 +808,19 @@ export function installOperatorUiMocks(
         droppedByProcessor: null,
         routing: [
           {
-            kind: 'output',
-            transport: target.includes('|otlp|') ? 'otlp' : 'http',
-            id: target.split('|').at(-1) ?? 'primary-http',
-            label: target || 'routing-summary',
+            kind: target?.kind ?? 'output',
+            transport: target?.transport ?? 'http',
+            id: target?.id ?? target?.name ?? 'primary-http',
+            label: target?.id ?? target?.name ?? 'routing-summary',
             matched: true,
           },
         ],
         targetPreview: target
           ? {
-              kind: 'output',
-              transport: target.includes('|otlp|') ? 'otlp' : 'http',
-              id: target.split('|').at(-1) ?? 'primary-http',
-              label: target || 'primary-http',
+              kind: target.kind,
+              transport: target.transport,
+              id: target.id ?? target.name ?? 'primary-http',
+              label: target.id ?? target.name ?? 'primary-http',
               matched: true,
               request: {
                 headers: {
@@ -911,4 +919,39 @@ function jsonResponse(value: unknown): Response {
       'content-type': 'application/json',
     },
   });
+}
+
+function normalizeSimulationTarget(target: {
+  kind?: 'output' | 'template';
+  transport?: 'http' | 'otlp' | 'sink';
+  id?: string;
+  name?: string;
+  sinkType?: string;
+} | string | undefined): {
+  kind: 'output' | 'template';
+  transport: 'http' | 'otlp' | 'sink';
+  id?: string;
+  name?: string;
+  sinkType?: string;
+} | null {
+  if (!target) {
+    return null;
+  }
+
+  if (typeof target === 'string') {
+    const [kind, transport, primary, extra] = target.split('|');
+    if ((kind !== 'output' && kind !== 'template') || (transport !== 'http' && transport !== 'otlp' && transport !== 'sink') || !primary) {
+      return null;
+    }
+
+    return kind === 'output'
+      ? { kind, transport, id: primary }
+      : { kind, transport, name: primary, ...(transport === 'sink' && extra ? { sinkType: extra } : {}) };
+  }
+
+  if ((target.kind !== 'output' && target.kind !== 'template') || (target.transport !== 'http' && target.transport !== 'otlp' && target.transport !== 'sink')) {
+    return null;
+  }
+
+  return target;
 }
