@@ -1408,4 +1408,8 @@ function assertValidHttpUrl(value: string, label: string): void {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error(`${label} must use http:// or https://`);
   }
+
+  if (parsed.username || parsed.password) {
+    throw new Error(`${label} must not include username/password credentials in the URL`);
+  }
 }

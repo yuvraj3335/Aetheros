@@ -73,11 +73,15 @@ function parseTargetUrl(target: string): URL {
   try {
     parsed = new URL(target);
   } catch {
-    throw new Error(`Invalid proxy target URL: ${target}`);
+    throw new Error('Invalid proxy target URL');
   }
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error(`Unsupported proxy target protocol: ${parsed.protocol}`);
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error('Proxy target URL must not include username/password credentials');
   }
 
   return parsed;

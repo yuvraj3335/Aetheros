@@ -63,6 +63,29 @@ describe('logging HTTP delivery manager', () => {
     }));
   });
 
+  it('rejects Datadog site values outside the documented intake site list', () => {
+    process.env.DD_API_KEY = 'test-key';
+
+    expect(() => resolveHttpOutputs([
+      {
+        profile: 'datadog',
+        datadog: {
+          apiKeyEnv: 'DD_API_KEY',
+          site: 'datadoghq.com@169.254.169.254',
+        },
+      },
+    ])).toThrow('logging.outputs.http[0].datadog.site must be one of');
+  });
+
+  it('rejects HTTP delivery URLs with embedded credentials', () => {
+    expect(() => resolveHttpOutputs([
+      {
+        id: 'generic-main',
+        url: 'https://user:pass@logs.example.com/intake',
+      },
+    ])).toThrow('logging.outputs.http[0].url must not include username/password credentials in the URL');
+  });
+
   it('resolves reusable auth headers and exposes auth runtime metadata', () => {
     process.env.HEADER_TOKEN = 'header-secret';
 

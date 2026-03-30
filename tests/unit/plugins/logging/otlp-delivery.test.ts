@@ -73,6 +73,14 @@ describe('logging OTLP delivery manager', () => {
     }));
   });
 
+  it('rejects OTLP delivery URLs with embedded credentials', () => {
+    expect(() => resolveOtlpOutputs([
+      {
+        url: 'https://user:pass@collector.example.com/v1/logs',
+      },
+    ])).toThrow('logging.outputs.otlp[0].url must not include username/password credentials in the URL');
+  });
+
   it('resolves OTLP auth headers from env-backed bearer tokens', () => {
     process.env.OTLP_BEARER_TOKEN = 'otel-secret';
 

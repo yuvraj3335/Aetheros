@@ -440,6 +440,30 @@ describe('validatePluginConfig', () => {
     ]));
   });
 
+  it('rejects Datadog helper site values that can rewrite the generated intake host', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            profile: 'datadog',
+            datadog: {
+              apiKey: 'dd-test-key',
+              site: 'datadoghq.com@169.254.169.254',
+            },
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        path: '/config',
+        message: expect.stringContaining('logging.outputs.http[0].datadog.site must be one of'),
+      }),
+    ]));
+  });
+
   it('validates destination templates and shared remote defaults', () => {
     const result = validatePluginConfig('logging', {
       remoteDefaults: {

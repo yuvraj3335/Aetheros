@@ -3,16 +3,16 @@
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R33 (Proxy/SSRF & Outbound Delivery Trust)
+> **Next recommended slice:** R34 (Path/Disk & Config Apply Smuggling)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 43 |
-| Done | 34 |
+| Done | 35 |
 | In progress | 0 |
-| Pending | 9 |
+| Pending | 8 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -52,7 +52,7 @@
 | R30 | plugins/logging subsystem | P7 | done | 2026-03-30 | 2026-03-30 | 7 | 5 | pass |
 | R31 | tests/coverage audit | P7 | done | 2026-03-30 | 2026-03-30 | 7 | 7 | pass |
 | R32 | admin/security-authz | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R33 | core/proxy-ssrf | P8 | pending | - | - | - | - | - |
+| R33 | core/proxy-ssrf | P8 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R34 | config/path-disk-smuggling | P8 | pending | - | - | - | - | - |
 | R35 | perf/capacity-backpressure | P8 | pending | - | - | - | - | - |
 | R36 | openapi/impl-ui-drift | P8 | pending | - | - | - | - | - |
@@ -2595,24 +2595,78 @@ _None_
 
 ### R33 — Security: Proxy/SSRF & Outbound Delivery Trust
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/plugins/logging/http-delivery.ts`
+- **Function:** `resolveDatadogOutput` / `resolveDatadogSite` (lines 1277-1502)
+- **Category:** ssrf
+- **Confidence:** confirmed
+- **Description:** The Datadog profile synthesized its default intake URL by interpolating `datadog.site` directly into the authority component without constraining it to real Datadog sites.
+- **Attack scenario:** An authenticated operator or imported config could set `datadog.site` to a value like `datadoghq.com@169.254.169.254`, causing the generated URL to target an internal or metadata IP while still appearing to use the guided Datadog setup path.
+- **Recommended fix:** Validate `datadog.site` against the documented Datadog site allowlist before building the default intake URL, and require custom destinations to use the explicit `url` field instead.
 
-#### Fixes Applied
-_None yet_
+- **File:** `src/plugins/logging/http-delivery.ts`, `src/plugins/logging/otlp-delivery.ts`
+- **Function:** `assertValidHttpUrl` (lines 1775-1788 and 1400-1413)
+- **Category:** info-leak
+- **Confidence:** confirmed
+- **Description:** HTTP and OTLP delivery URL validation accepted `username:password@host` URLs even though Node's `fetch()` rejects credential-bearing URLs and the runtime state keeps `output.url` verbatim.
+- **Attack scenario:** A config update using `https://user:pass@collector.example.com/v1/logs` would fail only at send time, while the embedded secret remained present in runtime/config views and any downstream error handling.
+- **Recommended fix:** Fail validation early when an outbound delivery URL includes URL credentials, and direct operators to use the existing auth configuration fields instead.
+
+- **File:** `src/core/proxy.ts`
+- **Function:** `parseTargetUrl` (line 70)
+- **Category:** info-leak
+- **Confidence:** confirmed
+- **Description:** Proxy target parsing accepted credential-bearing URLs and echoed the full raw target string back in the invalid-URL error path.
+- **Attack scenario:** A misconfigured proxy target such as `http://user:pass@localhost:8080` could leak embedded credentials through startup/runtime error messages, and the proxy path still would not honor those credentials because it manually maps only hostname/port/path into `http.request()`.
+- **Recommended fix:** Remove the raw URL from the invalid-target error and reject proxy targets that include URL credentials.
+
+#### Confirmed Issues Fixed
+- **Location:** `src/plugins/logging/http-delivery.ts:1277`, `resolveDatadogOutput`; `src/plugins/logging/http-delivery.ts:1496`, `resolveDatadogSite`; `tests/unit/plugins/logging/http-delivery.test.ts:66`; `tests/unit/config/validator.test.ts:443`
+- **Attack scenario:** A crafted `datadog.site` like `datadoghq.com@169.254.169.254` rewrote the generated Datadog intake host to an internal IP whenever the operator relied on the profile default URL.
+- **Root cause:** The Datadog helper treated `datadog.site` as raw URL authority material instead of a constrained site selector.
+- **Code change:** Added `DATADOG_ALLOWED_SITES`, introduced `resolveDatadogSite()`, and now only synthesize the default Datadog intake URL from documented site values; added regression coverage in both direct output resolution and `validatePluginConfig()`.
+- **Why correct:** The helper now preserves its intended "pick a Datadog site" contract and forces any non-Datadog destination to go through the explicit `url` path where the operator can see and validate the exact endpoint.
+- **Compatibility:** Official Datadog site defaults (`datadoghq.com`, `datadoghq.eu`, `us3`, `us5`, `ap1`, `ap2`, `ddog-gov`) continue to work unchanged; custom Datadog-like destinations must now use `url`.
+
+- **Location:** `src/plugins/logging/http-delivery.ts:1775`, `src/plugins/logging/otlp-delivery.ts:1400`, `tests/unit/plugins/logging/http-delivery.test.ts:80`, `tests/unit/plugins/logging/otlp-delivery.test.ts:76`
+- **Attack scenario:** Credential-bearing delivery URLs passed config validation, then failed only when `fetch()` tried to send the batch, while the raw URL remained available in runtime/config state.
+- **Root cause:** The delivery validators only enforced `http:`/`https:` schemes and never rejected URL userinfo.
+- **Code change:** Hardened both `assertValidHttpUrl()` implementations to reject any URL with `username` or `password` components and added focused unit coverage for HTTP and OTLP outputs.
+- **Why correct:** The delivery path now fails closed before any runtime send attempt, which matches actual fetch behavior and prevents URL-embedded secrets from being stored or surfaced through the delivery runtime.
+- **Compatibility:** Standard `http://` and `https://` destinations remain unchanged; operators must use the existing `auth` blocks rather than URL userinfo for credentials.
+
+- **Location:** `src/core/proxy.ts:70`, `tests/unit/core/proxy.test.ts:169`
+- **Attack scenario:** A proxy target with embedded credentials leaked those credentials in parse errors and still would not have authenticated upstream requests because the proxy implementation does not forward URL userinfo into `http.request()`.
+- **Root cause:** `parseTargetUrl()` returned any `http(s)` URL and interpolated the full raw input into its invalid-URL error message.
+- **Code change:** Removed the raw target echo from the invalid-URL error and now reject proxy targets that include URL credentials.
+- **Why correct:** The parser now matches the actual proxy behavior, avoids reflecting secrets in errors, and prevents operators from thinking URL userinfo is a supported auth path for upstream proxying.
+- **Compatibility:** Valid existing proxy targets remain unchanged; only previously misleading `user:pass@host` targets now fail fast.
 
 #### Safe Cleanup Applied
 _None_
 
 #### Likely Issues Deferred
-_None_
+- **File:** `src/core/proxy.ts`
+- **Function:** `parseTargetUrl` (line 70)
+- **Category:** ssrf
+- **Confidence:** likely
+- **Description:** Proxy and outbound delivery code still intentionally allow operator-supplied `http(s)` targets that resolve to private or loopback addresses.
+- **Rationale for deferral:** Blocking RFC1918/loopback targets in this slice would break legitimate PlugCore sidecar deployments, where the proxy upstream and self-hosted observability backends commonly live on localhost or private networks. Any stronger outbound restriction needs a product-level allowlist/policy surface rather than a hardcoded denylist.
 
 #### Validation
-_Pending_
+- SSRF/data-flow confirmation: `src/admin/services/plugins.ts:84`, `src/plugins/registry.ts:120-155`, `src/config/validator.ts:129-152`, and `src/plugins/logging/config-resolution.ts:664-670` show that authenticated plugin config updates are validated through `validatePluginConfig()` and then `resolveHttpOutputs()` / `resolveOtlpOutputs()` before the logging plugin starts using new delivery URLs.
+- Proxy surface confirmation: repo search found no request-driven assignment to `ctx.targetUrl`; the only in-tree assignment remains `createContext(..., { targetUrl })` in `src/core/context.ts:86-191`, so `parseTargetUrl()` currently gates bootstrap/plugin-supplied overrides rather than query/body parameters.
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 65 files, 811 tests
+
+#### Follow-up Items
+- Harmonize the duplicate URL validator in `src/plugins/logging/sinks.ts` with the new delivery URL credential restrictions so buffered sink configs do not drift from HTTP/OTLP output behavior.
+- If PlugCore needs stricter outbound SSRF controls in the future, add an explicit operator-facing allowlist/policy feature rather than hard-blocking private-network destinations in the core proxy/delivery paths.
 
 ---
 

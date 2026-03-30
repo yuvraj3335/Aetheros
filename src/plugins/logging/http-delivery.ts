@@ -233,6 +233,15 @@ export interface HttpDeliveryManagerOptions<TEvent> {
 
 const DEFAULT_RETRY_STATUS_CODES = [408, 429, 500, 502, 503, 504];
 const CLOSE_TIMEOUT_MS = 2000;
+const DATADOG_ALLOWED_SITES = new Set([
+  'datadoghq.com',
+  'us3.datadoghq.com',
+  'us5.datadoghq.com',
+  'datadoghq.eu',
+  'ap1.datadoghq.com',
+  'ap2.datadoghq.com',
+  'ddog-gov.com',
+]);
 
 function clampPositiveInteger(value: number | undefined, fallback: number): number {
   if (value === undefined) {
@@ -1266,7 +1275,6 @@ function resolveHttpOutput(config: HttpOutputConfig, index: number): ResolvedHtt
 }
 
 function resolveDatadogOutput(config: HttpOutputConfig, index: number, enabled: boolean): ResolvedHttpOutputConfig {
-  const site = config.datadog?.site ?? 'datadoghq.com';
   const authConfig = resolveDatadogAuthConfig(config);
   if (!authConfig) {
     throw new Error(
@@ -1274,7 +1282,9 @@ function resolveDatadogOutput(config: HttpOutputConfig, index: number, enabled: 
     );
   }
 
-  const url = config.url ?? `https://http-intake.logs.${site}/api/v2/logs`;
+  const url = config.url ?? `https://http-intake.logs.${
+    resolveDatadogSite(config.datadog?.site, `logging.outputs.http[${index}].datadog.site`)
+  }/api/v2/logs`;
   const format = config.format ?? 'json-array';
   if (format !== 'json-array') {
     throw new Error(`logging.outputs.http[${index}] datadog profile only supports format "json-array"`);
@@ -1481,6 +1491,15 @@ function resolveDatadogAuthConfig(config: HttpOutputConfig): HttpOutputConfig['a
     value: config.datadog?.apiKey,
     valueEnv: config.datadog?.apiKeyEnv,
   };
+}
+
+function resolveDatadogSite(value: string | undefined, label: string): string {
+  const site = value?.trim().toLowerCase() ?? 'datadoghq.com';
+  if (DATADOG_ALLOWED_SITES.has(site)) {
+    return site;
+  }
+
+  throw new Error(`${label} must be one of: ${[...DATADOG_ALLOWED_SITES].join(', ')}`);
 }
 
 function hasAuthorizationHeader(headers: Record<string, string> | undefined): boolean {
@@ -1763,5 +1782,9 @@ function assertValidHttpUrl(value: string, label: string): void {
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error(`${label} must use http:// or https://`);
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error(`${label} must not include username/password credentials in the URL`);
   }
 }

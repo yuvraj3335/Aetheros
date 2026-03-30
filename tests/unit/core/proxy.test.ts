@@ -169,6 +169,9 @@ describe('ProxyManager', () => {
   it('should validate proxy target URLs eagerly', () => {
     expect(() => parseTargetUrl('not-a-url')).toThrow('Invalid proxy target URL');
     expect(() => parseTargetUrl('ftp://example.com')).toThrow('Unsupported proxy target protocol');
+    expect(() => parseTargetUrl('http://user:pass@127.0.0.1:8080')).toThrow(
+      'Proxy target URL must not include username/password credentials',
+    );
   });
 
   it('should merge target and request query parameters when building the upstream path', () => {
