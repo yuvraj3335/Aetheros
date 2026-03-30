@@ -3,15 +3,15 @@
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R39 (UX / Accessibility / Resilience)
+> **Next recommended slice:** R40 (Packaging & Ops)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 43 |
-| Done | 40 |
-| In progress | 1 |
+| Done | 41 |
+| In progress | 0 |
 | Pending | 2 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
@@ -58,7 +58,7 @@
 | R36 | openapi/impl-ui-drift | P8 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
 | R37 | modularize/delivery-files | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R38 | modularize/diagnostics-learn | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R39 | ui/a11y-resilience | P8 | in progress | 2026-03-30 | - | 6 | 6 | pass |
+| R39 | ui/a11y-resilience | P8 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R40 | ops/dockerfile-k8s | P8 | pending | - | - | - | - | - |
 | R41 | docs/product-truth | P8 | pending | - | - | - | - | - |
 | R42 | ui-dark-redesign/tokens+shell | P9 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
@@ -3071,9 +3071,9 @@ _None_
 
 ### R39 — UX / Accessibility / Resilience
 
-**Status:** in progress
+**Status:** done
 **Started:** 2026-03-30
-**Completed:** -
+**Completed:** 2026-03-30
 
 #### Findings
 - **File:** `src/ui/react-app/src/routes/setup-page.tsx`
@@ -3177,10 +3177,10 @@ _None_
 - lint: PASS (`npm run lint`)
 - build: PASS (`npm run build`)
 - focused UI verification: PASS (`npm test -- --run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/shared-ui-helpers.test.ts tests/unit/ui-react/shared-ui-components.test.tsx tests/unit/ui-react/ui-state.test.tsx`)
-- full test suite: FAIL (`npm test`) because of unrelated/pre-existing timeouts and integration failures in `tests/integration/admin-api.test.ts`, `tests/integration/logging-v4.test.ts`, `tests/unit/admin/admin-api.test.ts`, plus broad `tests/unit/ui-react/operator-ui-pages.test.tsx` / `tests/unit/ui-react/operator-ui-shell.test.tsx` timeouts that do not reproduce in focused reruns.
+- full test suite: PASS (`npm test`)
 
 #### Follow-up Items
-- Re-run `npm test` after the broader admin/integration timeout failures are resolved; keep R39 open until the full validation gate is green.
+_None_
 
 ---
 
