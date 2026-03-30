@@ -18,10 +18,11 @@
 <!-- Changed 2026-03-30: P73-T3 shipped the runtime analytics redesign pass; P74-T1 is now the next product-layer refinement task on the same React/OpenAPI stack -->
 <!-- Changed 2026-03-31: P74-T1 shipped the setup/output workflow simplification pass; P74-T2 is now the next product-layer refinement task on the same React/OpenAPI stack -->
 <!-- Changed 2026-03-31: P74-T2 shipped the configuration authoring simplification pass; P74-T3 is now the next product-layer refinement task on the same React/OpenAPI stack -->
+<!-- Changed 2026-03-31: P74-T3 shipped the discovery/knowledge-surface alignment pass; P75-T1 is now the next product-layer refinement task on the same React/OpenAPI stack -->
 
 > **Version:** 2.3.5
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P74-T2 complete, with P74-T3–P79 queued on the same stack
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P74 complete, with P75–P79 queued on the same stack
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -320,9 +321,8 @@ The next UI, review carry-forward, and hardening work does **not** reopen archit
 - `P73-T1` is complete: the calmer system now covers the global shell, topbar, sidebar, setup-progress rail, and shared page-header pattern without changing the underlying data-flow architecture.
 - `P73-T2` is complete: the dashboard and first-run setup surfaces now use flatter onboarding hierarchy, a dedicated first-log preview, calmer partner-path navigation, and a richer live-config-aware setup context panel without changing the underlying data-flow architecture.
 - `P73-T3` is complete: the calmer system now covers the runtime analytics surfaces (Channels, Event Inspector, Delivery, Spillover, and Metrics) with denser KPI strips, lighter filter/guidance panels, quieter status treatments, and calmer tables on the same React + Query + SSE stack.
-- `P74-T1` and `P74-T2` are complete: the same calmer system now covers setup/output workflows plus configuration authoring surfaces across Configuration, Reuse, and Processing without changing the underlying React + Query + SSE + Fastify stack.
-- `P74-T3` is next: it extends that same system into the Recipes, Learn, and Capabilities discovery/knowledge pages.
-- `P75` finishes interaction polish, responsive hardening, regression guardrails, and documentation refresh.
+- `P74-T1`, `P74-T2`, and `P74-T3` are complete: the same calmer system now covers setup/output workflows, configuration authoring surfaces across Configuration/Reuse/Processing, and the Recipes/Learn/Capabilities discovery pages without changing the underlying React + Query + SSE + Fastify stack.
+- `P75` is next: it finishes interaction polish, responsive hardening, regression guardrails, and documentation refresh.
 - `P76` closes the remaining product-truth/docs drift and the validation instability that blocked the unfinished review docs slice from being closed in the review tracker.
 - `P77` carries forward the largest deferred runtime-truth and delivery/performance review items into the main roadmap so they do not stay buried in review notes.
 - A direct code audit also confirmed several non-UI-polish gaps that deserved their own seeded work: `src/plugins/logging.plugin.ts` still centralizes orchestration in one 853-line module, the admin server still relies on plain `app.close()` while the proxy server has explicit timeout-based teardown, `src/cli/commands/start.ts` still registers async shutdown handlers without a re-entrancy guard, the largest unit tests still live in multi-thousand-line files, and the repo still lacks a first-class browser E2E harness wired into package scripts.

@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Badge, Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, TextArea, TextInput } from '../components/ui.js';
+import { AuthoringGuide } from '../components/authoring.js';
+import { Badge, Button, Card, CodeBlock, EmptyState, Field, MetricCard, MetricGrid, Notice, PageHeader, TextArea, TextInput } from '../components/ui.js';
 import { useCapabilitiesQuery, useOpenApiQuery, useRecipesQuery } from '../hooks/use-operator-data.js';
 import { api } from '../lib/api.js';
 import {
@@ -197,7 +198,75 @@ export function LearnPage(): JSX.Element {
         </Notice>
       ) : null}
 
-      <Card title='How do I...?' subtitle='Search common operator questions and jump straight to the right workflow or API surface.'>
+      <MetricGrid className="discovery-metric-grid">
+        <MetricCard
+          label="Guided tutorials"
+          value={tutorials.length}
+          detail="Scenario paths generated from the shipped recipe library and linked back into Setup, Outputs, runtime pages, and the simulator."
+        />
+        <MetricCard
+          label="How-to prompts"
+          value={howToEntries.length}
+          detail="Searchable operator questions mapped to the right workflow or API entry point."
+        />
+        <MetricCard
+          label="Live API endpoints"
+          value={operations.length}
+          detail="Endpoint descriptions, examples, and Try It flows come from the running OpenAPI document at /api-docs/json."
+        />
+      </MetricGrid>
+
+      <div className="discovery-overview-grid">
+        <Card
+          title="Learn workflow"
+          subtitle="Move from a question to a guided path, then drop into the exact admin endpoint or runtime surface that backs it."
+          className="authoring-surface-card"
+        >
+          <ol className="discovery-sequence-list">
+            <li className="discovery-sequence-item">
+              <strong>Start with the question you have</strong>
+              <p className="muted-copy">Search the “How do I...?” index when you need the fastest route to a workflow instead of guessing which page owns it.</p>
+            </li>
+            <li className="discovery-sequence-item">
+              <strong>Use a generated tutorial when you want guardrails</strong>
+              <p className="muted-copy">Tutorials stay grounded in shipped recipes, expected-output previews, and the exact routes operators use in the product.</p>
+            </li>
+            <li className="discovery-sequence-item">
+              <strong>Drop into the live API explorer when you need precision</strong>
+              <p className="muted-copy">Inspect the request shape, tweak inputs, and execute the endpoint against the running instance without leaving the dashboard.</p>
+            </li>
+          </ol>
+          <div className="discovery-quick-links">
+            <Link className="docs-link" to={{ pathname: '/learn', hash: '#tutorials' }}>Jump to tutorials</Link>
+            <Link className="button button-ghost" to={{ pathname: '/learn', hash: '#api-explorer' }}>Jump to API explorer</Link>
+            <Link className="button button-ghost" to="/recipes">Open Recipes</Link>
+          </div>
+        </Card>
+
+        <AuthoringGuide
+          eyebrow="Live sources"
+          title="Generated from the running sidecar"
+          summary="This page is not hand-maintained documentation. It is assembled from the shipped recipe library, capability catalog, and OpenAPI contract exposed by the current PlugCore instance."
+          facts={[
+            { label: 'Recipes', value: recipesQuery.data?.recipes.length ?? 0 },
+            { label: 'Capabilities', value: capabilitiesQuery.data?.categories.length ?? 0 },
+            { label: 'Endpoints', value: operations.length },
+          ]}
+          actions={(
+            <>
+              <a className="docs-link" href="/api-docs">Open Swagger UI</a>
+              <Link className="button button-ghost" to="/capabilities">View capability catalog</Link>
+            </>
+          )}
+        />
+      </div>
+
+      <Card
+        title='How do I...?'
+        subtitle='Search common operator questions and jump straight to the right workflow or API surface.'
+        className="authoring-surface-card"
+        actions={<Badge tone='muted'>{filteredHowToEntries.length} results</Badge>}
+      >
         <Field label='Search the index'>
           <TextInput
             placeholder='datadog audit recent events simulate'
@@ -235,8 +304,8 @@ export function LearnPage(): JSX.Element {
         )}
       </Card>
 
-      <section className='docs-section'>
-        <div className='docs-section-header'>
+      <section className='discovery-section-stack' id='tutorials'>
+        <div className='discovery-section-heading'>
           <div>
             <p className='eyebrow'>Tutorials</p>
             <h2>Five-minute guided paths</h2>
@@ -249,7 +318,7 @@ export function LearnPage(): JSX.Element {
         {loading ? (
           <EmptyState title='Loading tutorials' message='Recipe and capability metadata are still loading.' />
         ) : (
-          <div className='docs-tutorial-grid'>
+          <div className='docs-tutorial-grid discovery-card-grid'>
             {tutorials.map((tutorial) => {
               const preview = tutorialPreviewResults[tutorial.id] as
                 | {
@@ -265,6 +334,7 @@ export function LearnPage(): JSX.Element {
                   title={tutorial.title}
                   subtitle={tutorial.summary}
                   helpId={tutorial.helpCapabilityId}
+                  className='authoring-surface-card'
                   actions={(
                     <div className='button-row docs-action-row'>
                       <Link className='docs-link' to={tutorial.routeTo}>
@@ -345,8 +415,8 @@ export function LearnPage(): JSX.Element {
         )}
       </section>
 
-      <section className='docs-section' id='api-explorer'>
-        <div className='docs-section-header'>
+      <section className='discovery-section-stack' id='api-explorer'>
+        <div className='discovery-section-heading'>
           <div>
             <p className='eyebrow'>Admin API</p>
             <h2>Interactive API explorer</h2>
@@ -367,8 +437,12 @@ export function LearnPage(): JSX.Element {
             message='OpenAPI metadata is unavailable right now. Check the admin API contract endpoint and retry.'
           />
         ) : apiFilterEmpty ? (
-          <div className='docs-api-layout'>
-            <Card title='Endpoints' subtitle='Search all admin routes and pick one to inspect or execute.'>
+          <div className='docs-api-layout discovery-api-layout'>
+            <Card
+              title='Endpoints'
+              subtitle='Search all admin routes and pick one to inspect or execute.'
+              className='authoring-surface-card'
+            >
               <Field label='Filter endpoints'>
                 <TextInput
                   placeholder='health metrics events rules'
@@ -381,7 +455,11 @@ export function LearnPage(): JSX.Element {
                 message='Clear the filter or try health, metrics, events, or rules.'
               />
             </Card>
-            <Card title='Search again' subtitle='The current filter hides every admin endpoint.'>
+            <Card
+              title='Search again'
+              subtitle='The current filter hides every admin endpoint.'
+              className='authoring-guide-card'
+            >
               <EmptyState
                 title='No endpoint selected'
                 message='Update the filter to inspect a route or run a Try It request.'
@@ -389,8 +467,13 @@ export function LearnPage(): JSX.Element {
             </Card>
           </div>
         ) : (
-          <div className='docs-api-layout'>
-            <Card title='Endpoints' subtitle='Search all admin routes and pick one to inspect or execute.'>
+          <div className='docs-api-layout discovery-api-layout'>
+            <Card
+              title='Endpoints'
+              subtitle='Search all admin routes and pick one to inspect or execute.'
+              className='authoring-surface-card'
+              actions={<Badge tone='muted'>{filteredOperations.length} visible</Badge>}
+            >
               <Field label='Filter endpoints'>
                 <TextInput
                   placeholder='health metrics events rules'
@@ -424,6 +507,7 @@ export function LearnPage(): JSX.Element {
             <Card
               title={activeOperation?.label}
               subtitle={activeOperation?.description}
+              className='authoring-surface-card'
               actions={(
                 <div className='button-row docs-action-row'>
                   <a className='button button-ghost' href='/api-docs'>

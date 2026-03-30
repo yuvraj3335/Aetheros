@@ -547,6 +547,169 @@ textarea {
   transform: translateY(-1px);
 }
 
+.discovery-overview-grid,
+.discovery-workflow-grid,
+.discovery-section-stack,
+.discovery-catalog-stack,
+.discovery-guide-copy,
+.discovery-map-summary,
+.discovery-preview-stack,
+.discovery-selection-copy,
+.discovery-capability-copy {
+  display: grid;
+  gap: 1rem;
+}
+
+.discovery-overview-grid,
+.discovery-api-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1.08fr) minmax(260px, 0.72fr);
+  align-items: start;
+}
+
+.discovery-workflow-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1.02fr) minmax(300px, 0.82fr);
+  align-items: start;
+}
+
+.discovery-metric-grid {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+
+.discovery-metric-grid .metric-card {
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.97) 0%, hsl(210 28% 98% / 0.97) 100%);
+  border-color: var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.discovery-section-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: end;
+}
+
+.discovery-section-heading .muted-copy {
+  max-width: 38rem;
+}
+
+.discovery-sequence-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.discovery-sequence-item {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.discovery-quick-links,
+.discovery-map-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.discovery-selection-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.discovery-selection-card {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: hsl(0 0% 100% / 0.82);
+  box-shadow: var(--shadow-soft);
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.discovery-selection-card:hover {
+  border-color: var(--border-strong);
+  background: hsl(0 0% 100% / 0.96);
+  transform: translateY(-1px);
+}
+
+.discovery-selection-card-active {
+  border-color: var(--accent-border);
+  background: linear-gradient(180deg, var(--surface-accent-soft) 0%, hsl(0 0% 100% / 0.94) 100%);
+}
+
+.discovery-selection-heading,
+.discovery-capability-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.discovery-selection-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.discovery-selection-copy {
+  min-width: 0;
+}
+
+.discovery-capability-list {
+  display: grid;
+  gap: 0;
+}
+
+.discovery-capability-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: start;
+  padding: 1rem 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.discovery-capability-row:first-child {
+  padding-top: 0.15rem;
+  border-top: none;
+}
+
+.discovery-capability-row:last-child {
+  padding-bottom: 0.15rem;
+}
+
+.discovery-capability-copy {
+  min-width: 0;
+  gap: 0.6rem;
+}
+
+.discovery-capability-meta {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: end;
+  align-content: start;
+}
+
+.discovery-inline-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel-strong);
+  color: var(--text-soft);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
 .docs-section {
   display: grid;
   gap: 1rem;
@@ -2198,6 +2361,9 @@ textarea {
   .authoring-workflow-grid,
   .configuration-history-layout,
   .configuration-rules-layout,
+  .discovery-overview-grid,
+  .discovery-workflow-grid,
+  .discovery-api-layout,
   .setup-flow-layout,
   .workflow-stage-grid,
   .outputs-draft-layout,
@@ -2215,16 +2381,27 @@ textarea {
   .setup-context-header,
   .dashboard-guidance-primary,
   .dashboard-capability-summary,
-  .dashboard-first-log-header {
+  .dashboard-first-log-header,
+  .discovery-section-heading,
+  .discovery-capability-header {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .discovery-capability-row {
+    grid-template-columns: 1fr;
   }
 
   .dashboard-first-run-actions,
   .setup-context-badges,
   .workflow-stage-pills,
-  .dashboard-check-actions {
+  .dashboard-check-actions,
+  .discovery-capability-meta {
     justify-content: flex-start;
+  }
+
+  .discovery-capability-meta {
+    justify-items: start;
   }
 
   .kv-row {

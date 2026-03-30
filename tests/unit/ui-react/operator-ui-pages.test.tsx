@@ -105,6 +105,9 @@ describe('React operator UI pages', () => {
   it('renders the capabilities route', async () => {
     renderOperatorUiAt('/ui/capabilities');
     await screen.findByRole('heading', { name: 'Capabilities' });
+    expect(await screen.findByRole('heading', { name: 'Jump to a category' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Browse Recipes' })).toHaveAttribute('href', '/ui/recipes');
+    expect(screen.getByRole('link', { name: 'Open Learn hub' })).toHaveAttribute('href', '/ui/learn');
     await screen.findByRole('heading', { name: 'Guided Workflows' });
     await screen.findByRole('heading', { name: 'HTTP Logging' });
     expect(screen.getByText(/Guided setup keeps the five-minute promise/i)).toBeInTheDocument();
@@ -328,9 +331,12 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/recipes');
 
     await screen.findByRole('heading', { name: 'Recipes' });
-    expect(await screen.findByRole('heading', { name: 'Local Dev' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Send to Datadog' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Recipe workflow' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Scenario library' })).toBeInTheDocument();
+    expect((await screen.findAllByRole('heading', { name: 'Local Dev' })).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Send to Datadog')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Preview: Local Dev' })).toBeInTheDocument();
+    expect(screen.getByText('Selected recipe')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Customize before applying' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Apply Local Dev' })).toBeInTheDocument();
   });
@@ -339,6 +345,8 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/learn');
 
     await screen.findByRole('heading', { name: 'Learn' });
+    expect(screen.getByRole('heading', { name: 'Learn workflow' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Jump to API explorer' })).toHaveAttribute('href', '/ui/learn#api-explorer');
     expect(screen.getByRole('heading', { name: 'Five-minute guided paths' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Send to Datadog' })).toBeInTheDocument();
     expect(screen.getAllByText('Env-var example').length).toBeGreaterThan(0);
