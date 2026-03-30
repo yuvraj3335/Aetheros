@@ -1455,6 +1455,14 @@ textarea {
 .workflow-stage,
 .workflow-guide-copy,
 .workflow-section-copy,
+.authoring-preview-grid,
+.authoring-section-stack,
+.authoring-summary-grid,
+.authoring-surface-grid,
+.authoring-workflow-grid,
+.configuration-history-layout,
+.configuration-interop-grid,
+.configuration-rules-layout,
 .outputs-draft-layout,
 .outputs-workflow-grid {
   display: grid;
@@ -1482,9 +1490,46 @@ textarea {
 }
 
 .workflow-stage-grid,
+.authoring-workflow-grid,
+.configuration-history-layout,
+.configuration-rules-layout,
 .outputs-draft-layout {
   grid-template-columns: minmax(0, 1.08fr) minmax(240px, 0.72fr);
   align-items: start;
+}
+
+.configuration-interop-grid,
+.authoring-preview-grid,
+.authoring-summary-grid,
+.authoring-surface-grid {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: start;
+}
+
+.authoring-guide-card {
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.98) 0%, hsl(210 33% 98% / 0.98) 100%);
+  border-color: var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.authoring-guide-card .kv-list {
+  margin: 0;
+}
+
+.authoring-guide-card .workflow-action-row {
+  margin-top: 0.15rem;
+}
+
+.authoring-summary-card,
+.authoring-surface-card {
+  background: hsl(0 0% 100% / 0.94);
+  border-color: var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.authoring-summary-card .card-body,
+.authoring-surface-card .card-body {
+  gap: 0.9rem;
 }
 
 .workflow-guide-card {
@@ -2150,6 +2195,9 @@ textarea {
 
   .dashboard-focus-grid,
   .dashboard-first-run-hero,
+  .authoring-workflow-grid,
+  .configuration-history-layout,
+  .configuration-rules-layout,
   .setup-flow-layout,
   .workflow-stage-grid,
   .outputs-draft-layout,

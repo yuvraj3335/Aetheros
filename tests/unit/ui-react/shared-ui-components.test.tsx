@@ -2,6 +2,7 @@
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { AuthoringGuide, AuthoringSection } from '../../../src/ui/react-app/src/components/authoring.js';
 import {
   Button,
   Card,
@@ -65,6 +66,25 @@ function SharedPrimitiveHarness(): JSX.Element {
           rows={[{ id: 'primary-http', health: 'healthy' }]}
         />
       </Card>
+      <div className="authoring-workflow-grid">
+        <AuthoringSection
+          title="Draft details"
+          summary="Authoring pages use the shared workflow section wrapper for calmer grouped forms."
+        >
+          <Field label="Template name">
+            <TextInput placeholder="payments-enrichment" />
+          </Field>
+        </AuthoringSection>
+        <AuthoringGuide
+          eyebrow="Apply Path"
+          title="Preview before apply"
+          summary="Guidance rails keep the status and actions aligned across authoring routes."
+          facts={[
+            { label: 'Preview', value: 'Ready' },
+          ]}
+          actions={<Button tone="primary">Apply draft</Button>}
+        />
+      </div>
       <EmptyState title="No spillover backlog" message="Everything is flowing normally right now." />
     </div>
   );
@@ -95,6 +115,8 @@ describe('shared UI components', () => {
     const fieldControl = container.querySelector('.field-control');
     const tableWrap = container.querySelector('.table-wrap');
     const emptyState = screen.getByRole('heading', { name: 'No spillover backlog' }).closest('.empty-state');
+    const authoringSection = screen.getByRole('heading', { name: 'Draft details' }).closest('.workflow-section');
+    const authoringGuide = screen.getByRole('heading', { name: 'Preview before apply' }).closest('.authoring-guide-card');
 
     expect(pageHeader?.querySelector('.page-header-heading')).not.toBeNull();
     expect(pageHeader?.querySelector('.page-header-main')).not.toBeNull();
@@ -104,6 +126,8 @@ describe('shared UI components', () => {
     expect(fieldControl?.querySelector('.text-input')).not.toBeNull();
     expect(tableWrap).not.toBeNull();
     expect(screen.getByRole('columnheader', { name: 'Destination' })).toBeInTheDocument();
+    expect(authoringSection).not.toBeNull();
+    expect(authoringGuide?.querySelector('.workflow-guide-copy')).not.toBeNull();
     expect(emptyState?.querySelector('.empty-state-copy')).not.toBeNull();
   });
 });

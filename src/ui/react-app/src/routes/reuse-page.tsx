@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
+import { AuthoringGuide, AuthoringSection } from '../components/authoring.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import { Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import { Badge, Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 type ReuseKind =
   | 'remote-http-default'
@@ -116,6 +117,10 @@ function deleteReuseEntry(config: Record<string, unknown>, kind: ReuseKind, name
   return next;
 }
 
+function countEntries(value: Record<string, unknown> | undefined): number {
+  return Object.keys(value ?? {}).length;
+}
+
 export function ReusePage(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
   const applyMutation = useApplyLoggingConfigMutation();
@@ -124,6 +129,12 @@ export function ReusePage(): JSX.Element {
 
   const config = pluginQuery.data?.config as Record<string, unknown> | undefined;
   const preview = useMemo(() => (config ? applyReuseDraft(config, draft) : null), [config, draft]);
+  const remoteDefaults = (config?.remoteDefaults as Record<string, unknown> | undefined) ?? {};
+  const templateOutputs = ((config?.templates as Record<string, unknown> | undefined)?.outputs as Record<string, unknown> | undefined) ?? {};
+  const deliveryTemplates = ((config?.templates as Record<string, unknown> | undefined)?.delivery as Record<string, unknown> | undefined) ?? {};
+  const outputTemplateCount = Object.values(templateOutputs).reduce((total, entry) => (
+    total + countEntries(entry as Record<string, unknown> | undefined)
+  ), 0);
   const setDraftValue = <Key extends keyof ReuseDraft>(key: Key, value: ReuseDraft[Key]) => {
     setDraft((current) => ({ ...current, [key]: value }));
   };
@@ -172,6 +183,12 @@ export function ReusePage(): JSX.Element {
         {...withHelpId({
           title: 'Reusable Config',
           subtitle: 'Manage remote defaults plus reusable HTTP, OTLP, sink, and delivery templates without leaving the UI.',
+          description: (
+            <p>
+              These shared definitions feed the live template-resolution path used by outputs and rules, but every
+              edit still applies through config history so the authoring trail stays reviewable.
+            </p>
+          ),
         }, 'templates-defaults')}
       />
 
@@ -179,71 +196,154 @@ export function ReusePage(): JSX.Element {
         <EmptyState title={pluginQuery.isLoading ? 'Loading reusable config.' : 'Logging config unavailable.'} message="PlugCore has not exposed a logging config snapshot yet." />
       ) : (
         <>
-          <div className="card-grid">
-            <Card {...withHelpId({ title: 'Remote defaults' }, 'templates-defaults')}>
-              <CodeBlock language="json" value={JSON.stringify(config.remoteDefaults ?? {}, null, 2)} />
+          <div className="authoring-workflow-grid">
+            <Card
+              {...withHelpId({
+                title: 'Reusable library',
+                subtitle: 'Review the live defaults and templates first, then open a focused draft when you need to change one.',
+                className: 'authoring-surface-card',
+              }, 'templates-defaults')}
+            >
+              <div className="authoring-summary-grid">
+                <div className="workflow-guide-card">
+                  <div className="workflow-guide-copy">
+                    <p className="eyebrow">Remote defaults</p>
+                    <h3>{countEntries(remoteDefaults)}</h3>
+                    <p className="muted-copy">Shared HTTP, OTLP, and sink defaults the runtime can fan out into concrete outputs.</p>
+                  </div>
+                </div>
+                <div className="workflow-guide-card">
+                  <div className="workflow-guide-copy">
+                    <p className="eyebrow">Output templates</p>
+                    <h3>{outputTemplateCount}</h3>
+                    <p className="muted-copy">Named output building blocks currently available to guided destination workflows.</p>
+                  </div>
+                </div>
+                <div className="workflow-guide-card">
+                  <div className="workflow-guide-copy">
+                    <p className="eyebrow">Delivery templates</p>
+                    <h3>{countEntries(deliveryTemplates)}</h3>
+                    <p className="muted-copy">Shared queue, retry, and spillover defaults operators can apply consistently.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="authoring-summary-grid">
+                <Card {...withHelpId({ title: 'Remote defaults', className: 'authoring-summary-card' }, 'templates-defaults')}>
+                  <CodeBlock language="json" value={JSON.stringify(remoteDefaults, null, 2)} />
+                </Card>
+                <Card {...withHelpId({ title: 'Output templates', className: 'authoring-summary-card' }, 'templates-defaults')}>
+                  <CodeBlock language="json" value={JSON.stringify(templateOutputs, null, 2)} />
+                </Card>
+                <Card {...withHelpId({ title: 'Delivery templates', className: 'authoring-summary-card' }, 'templates-defaults')}>
+                  <CodeBlock language="json" value={JSON.stringify(deliveryTemplates, null, 2)} />
+                </Card>
+              </div>
             </Card>
-            <Card {...withHelpId({ title: 'Output templates' }, 'templates-defaults')}>
-              <CodeBlock language="json" value={JSON.stringify((config.templates as Record<string, unknown> | undefined)?.outputs ?? {}, null, 2)} />
-            </Card>
-            <Card {...withHelpId({ title: 'Delivery templates' }, 'templates-defaults')}>
-              <CodeBlock language="json" value={JSON.stringify((config.templates as Record<string, unknown> | undefined)?.delivery ?? {}, null, 2)} />
-            </Card>
+
+            <AuthoringGuide
+              eyebrow="Apply Path"
+              title="Draft reusable config"
+              summary="Build one reusable definition at a time, preview the merged logging config, then commit it through the same config-history path used by the rest of the authoring UI."
+              facts={[
+                { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
+                { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },
+                { label: 'Preview status', value: preview?.error ? 'Needs fixes' : preview ? 'Ready to review' : 'Waiting for draft input' },
+                { label: 'Revision note', value: draft.changeSummary.trim() || 'Uses default apply summary' },
+              ]}
+            >
+              {preview?.error ? (
+                <Notice tone="danger">{preview.error}</Notice>
+              ) : (
+                <Notice tone="info">
+                  Keep shared defaults and templates intentionally narrow so operators can still understand what each
+                  reusable asset is responsible for at a glance.
+                </Notice>
+              )}
+            </AuthoringGuide>
           </div>
 
           <Card {...withHelpId({ title: 'Create or update reusable config' }, 'templates-defaults')}>
-            <div className="form-grid">
-              <Field {...withHelpId({ label: 'Kind' }, 'templates-defaults')}>
-                <SelectInput
-                  value={draft.kind}
-                  onChange={(event) => setDraftValue('kind', event.currentTarget.value as ReuseKind)}
+            <div className="authoring-workflow-grid">
+              <div className="authoring-section-stack">
+                <AuthoringSection
+                  title="Definition details"
+                  summary="Choose the reusable asset type first, then name it clearly so outputs and delivery policies can reference it without guesswork."
                 >
-                  <option value="remote-http-default">Remote default: HTTP</option>
-                  <option value="remote-otlp-default">Remote default: OTLP</option>
-                  <option value="remote-sink-default">Remote default: sink type</option>
-                  <option value="template-http">Template: HTTP output</option>
-                  <option value="template-otlp">Template: OTLP output</option>
-                  <option value="template-sink">Template: sink output</option>
-                  <option value="delivery-template">Template: delivery</option>
-                </SelectInput>
-              </Field>
-              <Field
-                {...withHelpId({
-                  label: 'Name / type',
-                  hint: 'Required for sink defaults and named templates.',
-                }, 'templates-defaults')}
+                  <Field {...withHelpId({ label: 'Kind' }, 'templates-defaults')}>
+                    <SelectInput
+                      value={draft.kind}
+                      onChange={(event) => setDraftValue('kind', event.currentTarget.value as ReuseKind)}
+                    >
+                      <option value="remote-http-default">Remote default: HTTP</option>
+                      <option value="remote-otlp-default">Remote default: OTLP</option>
+                      <option value="remote-sink-default">Remote default: sink type</option>
+                      <option value="template-http">Template: HTTP output</option>
+                      <option value="template-otlp">Template: OTLP output</option>
+                      <option value="template-sink">Template: sink output</option>
+                      <option value="delivery-template">Template: delivery</option>
+                    </SelectInput>
+                  </Field>
+                  <Field
+                    {...withHelpId({
+                      label: 'Name / type',
+                      hint: 'Required for sink defaults and named templates.',
+                    }, 'templates-defaults')}
+                  >
+                    <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
+                  </Field>
+                  <Field {...withHelpId({ label: 'Change summary' }, 'templates-defaults')}>
+                    <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
+                  </Field>
+                </AuthoringSection>
+
+                <AuthoringSection
+                  title="Reusable config JSON"
+                  summary="Paste the exact remote-default, output-template, or delivery-template payload you want the runtime to resolve."
+                  layout="stack"
+                >
+                  <Field {...withHelpId({ label: 'Reusable config JSON' }, 'templates-defaults')}>
+                    <TextArea
+                      rows={14}
+                      value={draft.json}
+                      onChange={(event) => setDraftValue('json', event.currentTarget.value)}
+                      placeholder='{"headers":{"x-env":"prod"},"timeoutMs":2000}'
+                    />
+                  </Field>
+                </AuthoringSection>
+              </div>
+
+              <AuthoringGuide
+                eyebrow="Preview"
+                title="Review the merged config"
+                summary="The preview shows the full logging config after this reusable definition is merged into the live runtime snapshot."
+                facts={[
+                  { label: 'Apply readiness', value: preview?.error ? 'Fix draft issues first' : preview ? 'Preview available' : 'Waiting for JSON' },
+                  { label: 'Live base config', value: 'Loaded from /plugins/logging' },
+                  { label: 'Export', value: preview && !preview.error ? 'YAML ready' : 'Unavailable until preview succeeds' },
+                ]}
+                actions={(
+                  <>
+                    <Button tone="primary" disabled={applyMutation.isPending || !preview || !!preview.error} onClick={applyDraft}>
+                      Apply reusable config
+                    </Button>
+                    <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-reuse-draft.yaml') : undefined}>
+                      Export YAML
+                    </Button>
+                  </>
+                )}
               >
-                <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
-              </Field>
-              <Field {...withHelpId({ label: 'Change summary' }, 'templates-defaults')}>
-                <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
-              </Field>
+                {preview && !preview.error ? <Badge tone="success">Preview ready</Badge> : <Badge tone="info">Waiting for valid draft</Badge>}
+              </AuthoringGuide>
             </div>
-            <Field {...withHelpId({ label: 'Reusable config JSON' }, 'templates-defaults')}>
-              <TextArea
-                rows={14}
-                value={draft.json}
-                onChange={(event) => setDraftValue('json', event.currentTarget.value)}
-                placeholder='{"headers":{"x-env":"prod"},"timeoutMs":2000}'
-              />
-            </Field>
-
-            <div className="button-row">
-              <Button tone="primary" disabled={applyMutation.isPending || !preview || !!preview.error} onClick={applyDraft}>
-                Apply reusable config
-              </Button>
-              <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-reuse-draft.yaml') : undefined}>
-                Export YAML
-              </Button>
-            </div>
-
-            {preview?.error ? <Notice tone="danger">{preview.error}</Notice> : null}
 
             {preview && !preview.error ? (
-              <Card {...withHelpId({ title: 'Preview' }, 'templates-defaults')}>
+              <Card {...withHelpId({ title: 'Preview', className: 'authoring-summary-card' }, 'templates-defaults')}>
                 <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
               </Card>
-            ) : null}
+            ) : (
+              <Notice tone="info">Fill in the reusable definition to generate a merged config preview here before you apply it.</Notice>
+            )}
           </Card>
 
           <Card

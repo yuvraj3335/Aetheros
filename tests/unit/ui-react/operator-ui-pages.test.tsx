@@ -833,7 +833,8 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/processing');
     await screen.findByRole('heading', { name: 'Processing' });
     await screen.findByText('Create or update processing assets');
-    expect(screen.getByText('Privacy preview')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Privacy preview' })).toBeInTheDocument();
+    expect(screen.getByText('Processing library')).toBeInTheDocument();
   });
 
   it('keeps processing apply actions disabled until the draft has a valid name and JSON body', async () => {
@@ -864,7 +865,8 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Configuration' });
     expect(screen.getByText('Logging config editor')).toBeInTheDocument();
     expect((await screen.findAllByText('rule-checkout')).length).toBeGreaterThan(0);
-    expect(await screen.findByText('logging-cfg-3')).toBeInTheDocument();
+    expect((await screen.findAllByText('logging-cfg-3')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Revision controls')).toBeInTheDocument();
   });
 
   it('previews config imports and exports on the configuration route', async () => {

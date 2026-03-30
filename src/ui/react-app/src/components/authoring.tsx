@@ -1,0 +1,60 @@
+import type { ReactNode } from 'react';
+import { cn } from '../lib/format.js';
+import { KeyValueList } from './ui.js';
+
+export function AuthoringSection({
+  title,
+  summary,
+  children,
+  layout = 'grid',
+}: {
+  title: string;
+  summary: string;
+  children: ReactNode;
+  layout?: 'grid' | 'stack';
+}): JSX.Element {
+  return (
+    <section className="workflow-section">
+      <div className="workflow-section-header">
+        <div className="workflow-section-copy">
+          <h3>{title}</h3>
+          <p className="muted-copy">{summary}</p>
+        </div>
+      </div>
+      <div className={layout === 'grid' ? 'form-grid workflow-section-fields' : 'page-stack'}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export function AuthoringGuide({
+  eyebrow,
+  title,
+  summary,
+  facts,
+  actions,
+  children,
+  className,
+}: {
+  eyebrow?: string;
+  title: string;
+  summary: string;
+  facts?: Array<{ label: string; value: ReactNode }>;
+  actions?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}): JSX.Element {
+  return (
+    <aside className={cn('workflow-guide-card', 'authoring-guide-card', className)}>
+      <div className="workflow-guide-copy">
+        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+        <h3>{title}</h3>
+        <p className="muted-copy">{summary}</p>
+        {facts?.length ? <KeyValueList entries={facts} /> : null}
+      </div>
+      {children}
+      {actions ? <div className="button-row workflow-action-row">{actions}</div> : null}
+    </aside>
+  );
+}

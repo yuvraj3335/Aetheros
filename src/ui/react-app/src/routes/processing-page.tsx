@@ -1,10 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import { AuthoringGuide, AuthoringSection } from '../components/authoring.js';
 import { api, recentEventsQueryOptions } from '../lib/api.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import { Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import { Badge, Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 type ProcessingKind = 'enrichment-profile' | 'processor-template' | 'redaction-profile' | 'masking-profile';
 
@@ -114,6 +115,10 @@ function applyProcessingDraft(
   return { config: next };
 }
 
+function countEntries(value: Record<string, unknown> | undefined): number {
+  return Object.keys(value ?? {}).length;
+}
+
 export function ProcessingPage(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
   const recentEventsQuery = useQuery(recentEventsQueryOptions(40));
@@ -126,6 +131,11 @@ export function ProcessingPage(): JSX.Element {
 
   const config = pluginQuery.data?.config as Record<string, unknown> | undefined;
   const preview = useMemo(() => (config ? applyProcessingDraft(config, draft) : null), [config, draft]);
+  const templates = (config?.templates as Record<string, unknown> | undefined) ?? {};
+  const enrichmentProfiles = templates.enrichmentProfiles as Record<string, unknown> | undefined;
+  const processorTemplates = templates.processors as Record<string, unknown> | undefined;
+  const redactionProfiles = templates.redactionProfiles as Record<string, unknown> | undefined;
+  const maskingProfiles = templates.maskingProfiles as Record<string, unknown> | undefined;
   const setDraftValue = <Key extends keyof ProcessingDraft>(key: Key, value: ProcessingDraft[Key]) => {
     setDraft((current) => ({ ...current, [key]: value }));
   };
@@ -203,6 +213,13 @@ export function ProcessingPage(): JSX.Element {
         {...withHelpId({
           title: 'Processing',
           subtitle: 'Manage enrichment profiles, processor templates, privacy profiles, and safe before/after preview workflows.',
+          description: (
+            <p>
+              Processing assets shape events before they reach delivery. This page keeps reusable transforms,
+              redaction policy, and preview tooling in one calmer authoring surface without bypassing server-side
+              validation.
+            </p>
+          ),
         }, 'enrichment-profiles')}
       />
 
@@ -210,63 +227,149 @@ export function ProcessingPage(): JSX.Element {
         <EmptyState title={pluginQuery.isLoading ? 'Loading processing config.' : 'Logging config unavailable.'} message="PlugCore has not exposed the current logging config yet." />
       ) : (
         <>
-          <div className="card-grid">
-            <Card {...withHelpId({ title: 'Enrichment profiles' }, 'enrichment-profiles')}>
-              <CodeBlock language="json" value={JSON.stringify((config.templates as Record<string, unknown> | undefined)?.enrichmentProfiles ?? {}, null, 2)} />
+          <div className="authoring-workflow-grid">
+            <Card
+              {...withHelpId({
+                title: 'Processing library',
+                subtitle: 'Review the live enrichment and privacy assets before you open a new draft.',
+                className: 'authoring-surface-card',
+              }, 'enrichment-profiles')}
+            >
+              <div className="authoring-summary-grid">
+                <div className="workflow-guide-card">
+                  <div className="workflow-guide-copy">
+                    <p className="eyebrow">Enrichment profiles</p>
+                    <h3>{countEntries(enrichmentProfiles)}</h3>
+                    <p className="muted-copy">Static fields and shared context operators can attach without duplicating them across channels.</p>
+                  </div>
+                </div>
+                <div className="workflow-guide-card">
+                  <div className="workflow-guide-copy">
+                    <p className="eyebrow">Processor templates</p>
+                    <h3>{countEntries(processorTemplates)}</h3>
+                    <p className="muted-copy">Reusable processor chains the runtime can resolve into the effective enrichment pipeline.</p>
+                  </div>
+                </div>
+                <div className="workflow-guide-card">
+                  <div className="workflow-guide-copy">
+                    <p className="eyebrow">Privacy profiles</p>
+                    <h3>{countEntries(redactionProfiles) + countEntries(maskingProfiles)}</h3>
+                    <p className="muted-copy">Redaction and masking assets that keep the event stream safe before delivery leaves the sidecar.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="authoring-summary-grid">
+                <Card {...withHelpId({ title: 'Enrichment profiles', className: 'authoring-summary-card' }, 'enrichment-profiles')}>
+                  <CodeBlock language="json" value={JSON.stringify(enrichmentProfiles ?? {}, null, 2)} />
+                </Card>
+                <Card {...withHelpId({ title: 'Processor templates', className: 'authoring-summary-card' }, 'enrichment-profiles')}>
+                  <CodeBlock language="json" value={JSON.stringify(processorTemplates ?? {}, null, 2)} />
+                </Card>
+                <Card {...withHelpId({ title: 'Privacy profiles', className: 'authoring-summary-card' }, 'redaction')}>
+                  <CodeBlock language="json" value={JSON.stringify({
+                    redactionProfiles: redactionProfiles ?? {},
+                    maskingProfiles: maskingProfiles ?? {},
+                  }, null, 2)} />
+                </Card>
+              </div>
             </Card>
-            <Card {...withHelpId({ title: 'Processor templates' }, 'enrichment-profiles')}>
-              <CodeBlock language="json" value={JSON.stringify((config.templates as Record<string, unknown> | undefined)?.processors ?? {}, null, 2)} />
-            </Card>
-            <Card {...withHelpId({ title: 'Privacy profiles' }, 'redaction')}>
-              <CodeBlock language="json" value={JSON.stringify({
-                redactionProfiles: (config.templates as Record<string, unknown> | undefined)?.redactionProfiles ?? {},
-                maskingProfiles: (config.templates as Record<string, unknown> | undefined)?.maskingProfiles ?? {},
-              }, null, 2)} />
-            </Card>
+
+            <AuthoringGuide
+              eyebrow="Apply Path"
+              title="Draft processing assets"
+              summary="Build one reusable processing asset at a time, preview the merged logging config, then commit it through config history once it looks right."
+              facts={[
+                { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
+                { label: 'Asset name', value: draft.name.trim() || 'Not set yet' },
+                { label: 'Preview status', value: preview?.error ? 'Needs fixes' : preview ? 'Ready to review' : 'Waiting for draft input' },
+                { label: 'Privacy preview', value: privacySource === 'recent' ? 'Recent event mode' : 'Guided sample mode' },
+              ]}
+            >
+              {preview?.error ? (
+                <Notice tone="danger">{preview.error}</Notice>
+              ) : (
+                <Notice tone="info">
+                  Keep reusable processors and privacy assets focused. Smaller building blocks make it easier to trace
+                  why a field appeared, disappeared, or changed in the final event stream.
+                </Notice>
+              )}
+            </AuthoringGuide>
           </div>
 
           <Card {...withHelpId({ title: 'Create or update processing assets' }, 'enrichment-profiles')}>
-            <div className="form-grid">
-              <Field {...withHelpId({ label: 'Kind' }, getProcessingDraftHelpId(draft.kind))}>
-                <SelectInput
-                  value={draft.kind}
-                  onChange={(event) => setDraftValue('kind', event.currentTarget.value as ProcessingKind)}
+            <div className="authoring-workflow-grid">
+              <div className="authoring-section-stack">
+                <AuthoringSection
+                  title="Asset details"
+                  summary="Choose whether you are editing enrichment, processors, redaction, or masking, then name the reusable asset clearly before you define its JSON."
                 >
-                  <option value="enrichment-profile">Enrichment profile</option>
-                  <option value="processor-template">Processor template</option>
-                  <option value="redaction-profile">Redaction profile</option>
-                  <option value="masking-profile">Masking profile</option>
-                </SelectInput>
-              </Field>
-              <Field {...withHelpId({ label: 'Name' }, getProcessingDraftHelpId(draft.kind))}>
-                <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
-              </Field>
-              <Field {...withHelpId({ label: 'Change summary' }, getProcessingDraftHelpId(draft.kind))}>
-                <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
-              </Field>
+                  <Field {...withHelpId({ label: 'Kind' }, getProcessingDraftHelpId(draft.kind))}>
+                    <SelectInput
+                      value={draft.kind}
+                      onChange={(event) => setDraftValue('kind', event.currentTarget.value as ProcessingKind)}
+                    >
+                      <option value="enrichment-profile">Enrichment profile</option>
+                      <option value="processor-template">Processor template</option>
+                      <option value="redaction-profile">Redaction profile</option>
+                      <option value="masking-profile">Masking profile</option>
+                    </SelectInput>
+                  </Field>
+                  <Field {...withHelpId({ label: 'Name' }, getProcessingDraftHelpId(draft.kind))}>
+                    <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
+                  </Field>
+                  <Field {...withHelpId({ label: 'Change summary' }, getProcessingDraftHelpId(draft.kind))}>
+                    <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
+                  </Field>
+                </AuthoringSection>
+
+                <AuthoringSection
+                  title="Template / profile JSON"
+                  summary="Paste the exact reusable processing or privacy payload you want the runtime to resolve."
+                  layout="stack"
+                >
+                  <Field {...withHelpId({ label: 'Template / profile JSON' }, getProcessingDraftHelpId(draft.kind))}>
+                    <TextArea
+                      rows={14}
+                      value={draft.json}
+                      onChange={(event) => setDraftValue('json', event.currentTarget.value)}
+                      placeholder='{"staticFields":{"team":"payments"}}'
+                    />
+                  </Field>
+                </AuthoringSection>
+              </div>
+
+              <AuthoringGuide
+                eyebrow="Preview"
+                title="Review the merged processing config"
+                summary="The preview shows the full logging config after the current enrichment or privacy asset is merged into the live runtime snapshot."
+                facts={[
+                  { label: 'Apply readiness', value: preview?.error ? 'Fix draft issues first' : preview ? 'Preview available' : 'Waiting for JSON' },
+                  { label: 'Live base config', value: 'Loaded from /plugins/logging' },
+                  { label: 'Export', value: preview && !preview.error ? 'YAML ready' : 'Unavailable until preview succeeds' },
+                ]}
+                actions={(
+                  <>
+                    <Button tone="primary" disabled={applyMutation.isPending || !preview || !!preview.error} onClick={applyDraft}>
+                      Apply processing config
+                    </Button>
+                    <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-processing-draft.yaml') : undefined}>
+                      Export YAML
+                    </Button>
+                  </>
+                )}
+              >
+                {preview && !preview.error ? <Badge tone="success">Preview ready</Badge> : <Badge tone="info">Waiting for valid draft</Badge>}
+              </AuthoringGuide>
             </div>
-            <Field {...withHelpId({ label: 'Template / profile JSON' }, getProcessingDraftHelpId(draft.kind))}>
-              <TextArea
-                rows={14}
-                value={draft.json}
-                onChange={(event) => setDraftValue('json', event.currentTarget.value)}
-                placeholder='{"staticFields":{"team":"payments"}}'
-              />
-            </Field>
-            <div className="button-row">
-              <Button tone="primary" disabled={applyMutation.isPending || !preview || !!preview.error} onClick={applyDraft}>
-                Apply processing config
-              </Button>
-              <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-processing-draft.yaml') : undefined}>
-                Export YAML
-              </Button>
-            </div>
-            {preview?.error ? <Notice tone="danger">{preview.error}</Notice> : null}
+
             {preview && !preview.error ? (
-              <Card {...withHelpId({ title: 'Preview' }, getProcessingDraftHelpId(draft.kind))}>
+              <Card {...withHelpId({ title: 'Preview', className: 'authoring-summary-card' }, getProcessingDraftHelpId(draft.kind))}>
                 <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
               </Card>
-            ) : null}
+            ) : (
+              <Notice tone="info">Fill in the processing asset to generate a merged config preview here before you apply it.</Notice>
+            )}
           </Card>
 
           <Card
@@ -275,97 +378,131 @@ export function ProcessingPage(): JSX.Element {
               subtitle: 'Run a safe before/after preview against a recent event or guided sample.',
             }, 'privacy-preview')}
           >
-            <div className="form-grid">
-              <Field {...withHelpId({ label: 'Source type' }, 'privacy-preview')}>
-                <SelectInput value={privacySource} onChange={(event) => setPrivacySource(event.currentTarget.value as 'recent' | 'sample')}>
-                  <option value="sample">Guided sample</option>
-                  <option value="recent">Recent event</option>
-                </SelectInput>
-              </Field>
-              {privacySource === 'recent' ? (
-                <Field {...withHelpId({ label: 'Recent event' }, 'privacy-preview')}>
-                  <SelectInput value={privacySeq} onChange={(event) => setPrivacySeq(event.currentTarget.value)}>
-                    <option value="">Choose an event</option>
-                    {(recentEventsQuery.data?.events ?? []).map((entry) => (
-                      <option key={entry.seq} value={String(entry.seq)}>
-                        #{entry.seq} {entry.method} {entry.path} [{entry.eventType}]
-                      </option>
-                    ))}
-                  </SelectInput>
-                </Field>
-              ) : null}
-            </div>
-
-            {privacySource === 'sample' ? (
-              <>
-                <div className="form-grid">
-                  <Field {...withHelpId({ label: 'Event type' }, 'privacy-preview')}>
-                    <SelectInput
-                      value={privacySample.eventType}
-                      onChange={(event) => setPrivacySampleValue('eventType', event.currentTarget.value)}
-                    >
-                      <option value="http.request">http.request</option>
-                      <option value="http.response">http.response</option>
-                      <option value="http.error">http.error</option>
+            <div className="authoring-workflow-grid">
+              <div className="authoring-section-stack">
+                <AuthoringSection
+                  title="Preview source"
+                  summary="Choose whether the preview should start from a recent event already captured by PlugCore or from a guided sample you can edit directly."
+                >
+                  <Field {...withHelpId({ label: 'Source type' }, 'privacy-preview')}>
+                    <SelectInput value={privacySource} onChange={(event) => setPrivacySource(event.currentTarget.value as 'recent' | 'sample')}>
+                      <option value="sample">Guided sample</option>
+                      <option value="recent">Recent event</option>
                     </SelectInput>
                   </Field>
-                  <Field {...withHelpId({ label: 'Channel' }, 'privacy-preview')}>
-                    <SelectInput
-                      value={privacySample.channel}
-                      onChange={(event) => setPrivacySampleValue('channel', event.currentTarget.value)}
-                    >
-                      <option value="http">default</option>
-                      <option value="audit">audit</option>
-                    </SelectInput>
-                  </Field>
-                  <Field {...withHelpId({ label: 'Method' }, 'privacy-preview')}>
-                    <TextInput value={privacySample.method} onChange={(event) => setPrivacySampleValue('method', event.currentTarget.value)} />
-                  </Field>
-                  <Field {...withHelpId({ label: 'Path' }, 'privacy-preview')}>
-                    <TextInput value={privacySample.path} onChange={(event) => setPrivacySampleValue('path', event.currentTarget.value)} />
-                  </Field>
-                </div>
-                <div className="form-grid">
-                  <Field {...withHelpId({ label: 'Request headers JSON' }, 'privacy-preview')}>
-                    <TextArea rows={4} value={privacySample.requestHeaders} onChange={(event) => setPrivacySampleValue('requestHeaders', event.currentTarget.value)} />
-                  </Field>
-                  <Field {...withHelpId({ label: 'Response headers JSON' }, 'privacy-preview')}>
-                    <TextArea rows={4} value={privacySample.responseHeaders} onChange={(event) => setPrivacySampleValue('responseHeaders', event.currentTarget.value)} />
-                  </Field>
-                  <Field {...withHelpId({ label: 'State JSON' }, 'privacy-preview')}>
-                    <TextArea rows={4} value={privacySample.state} onChange={(event) => setPrivacySampleValue('state', event.currentTarget.value)} />
-                  </Field>
-                </div>
-                <div className="form-grid">
-                  <Field {...withHelpId({ label: 'Request body' }, 'privacy-preview')}>
-                    <TextArea rows={5} value={privacySample.requestBody} onChange={(event) => setPrivacySampleValue('requestBody', event.currentTarget.value)} />
-                  </Field>
-                  <Field {...withHelpId({ label: 'Response body' }, 'privacy-preview')}>
-                    <TextArea rows={5} value={privacySample.responseBody} onChange={(event) => setPrivacySampleValue('responseBody', event.currentTarget.value)} />
-                  </Field>
-                </div>
-              </>
-            ) : null}
+                  {privacySource === 'recent' ? (
+                    <Field {...withHelpId({ label: 'Recent event' }, 'privacy-preview')}>
+                      <SelectInput value={privacySeq} onChange={(event) => setPrivacySeq(event.currentTarget.value)}>
+                        <option value="">Choose an event</option>
+                        {(recentEventsQuery.data?.events ?? []).map((entry) => (
+                          <option key={entry.seq} value={String(entry.seq)}>
+                            #{entry.seq} {entry.method} {entry.path} [{entry.eventType}]
+                          </option>
+                        ))}
+                      </SelectInput>
+                    </Field>
+                  ) : null}
+                </AuthoringSection>
 
-            <div className="button-row">
-              <Button tone="primary" disabled={privacyMutation.isPending} onClick={() => privacyMutation.mutate()}>
-                Run privacy preview
-              </Button>
+                {privacySource === 'sample' ? (
+                  <>
+                    <AuthoringSection
+                      title="Guided event shape"
+                      summary="Set the high-level request or response details first so the preview has the same context your runtime policies expect."
+                    >
+                      <Field {...withHelpId({ label: 'Event type' }, 'privacy-preview')}>
+                        <SelectInput
+                          value={privacySample.eventType}
+                          onChange={(event) => setPrivacySampleValue('eventType', event.currentTarget.value)}
+                        >
+                          <option value="http.request">http.request</option>
+                          <option value="http.response">http.response</option>
+                          <option value="http.error">http.error</option>
+                        </SelectInput>
+                      </Field>
+                      <Field {...withHelpId({ label: 'Channel' }, 'privacy-preview')}>
+                        <SelectInput
+                          value={privacySample.channel}
+                          onChange={(event) => setPrivacySampleValue('channel', event.currentTarget.value)}
+                        >
+                          <option value="http">default</option>
+                          <option value="audit">audit</option>
+                        </SelectInput>
+                      </Field>
+                      <Field {...withHelpId({ label: 'Method' }, 'privacy-preview')}>
+                        <TextInput value={privacySample.method} onChange={(event) => setPrivacySampleValue('method', event.currentTarget.value)} />
+                      </Field>
+                      <Field {...withHelpId({ label: 'Path' }, 'privacy-preview')}>
+                        <TextInput value={privacySample.path} onChange={(event) => setPrivacySampleValue('path', event.currentTarget.value)} />
+                      </Field>
+                    </AuthoringSection>
+
+                    <AuthoringSection
+                      title="Headers and state"
+                      summary="Keep request headers, response headers, and state in one place so you can quickly see which sources redaction and masking will inspect."
+                    >
+                      <Field {...withHelpId({ label: 'Request headers JSON' }, 'privacy-preview')}>
+                        <TextArea rows={4} value={privacySample.requestHeaders} onChange={(event) => setPrivacySampleValue('requestHeaders', event.currentTarget.value)} />
+                      </Field>
+                      <Field {...withHelpId({ label: 'Response headers JSON' }, 'privacy-preview')}>
+                        <TextArea rows={4} value={privacySample.responseHeaders} onChange={(event) => setPrivacySampleValue('responseHeaders', event.currentTarget.value)} />
+                      </Field>
+                      <Field {...withHelpId({ label: 'State JSON' }, 'privacy-preview')}>
+                        <TextArea rows={4} value={privacySample.state} onChange={(event) => setPrivacySampleValue('state', event.currentTarget.value)} />
+                      </Field>
+                    </AuthoringSection>
+
+                    <AuthoringSection
+                      title="Bodies"
+                      summary="Keep the request and response payloads readable so the before/after preview makes it obvious which values were redacted or masked."
+                    >
+                      <Field {...withHelpId({ label: 'Request body' }, 'privacy-preview')}>
+                        <TextArea rows={5} value={privacySample.requestBody} onChange={(event) => setPrivacySampleValue('requestBody', event.currentTarget.value)} />
+                      </Field>
+                      <Field {...withHelpId({ label: 'Response body' }, 'privacy-preview')}>
+                        <TextArea rows={5} value={privacySample.responseBody} onChange={(event) => setPrivacySampleValue('responseBody', event.currentTarget.value)} />
+                      </Field>
+                    </AuthoringSection>
+                  </>
+                ) : null}
+              </div>
+
+              <AuthoringGuide
+                eyebrow="Preview"
+                title="Run the privacy pipeline"
+                summary="This preview never mutates runtime state. It resolves the effective privacy config, applies it to a recent or sample event, and shows the before/after diff."
+                facts={[
+                  { label: 'Source mode', value: privacySource === 'recent' ? 'Recent event buffer' : 'Guided sample' },
+                  { label: 'Override config', value: preview && !preview.error ? 'Uses current draft preview' : 'Uses persisted config' },
+                  { label: 'Recent events', value: recentEventsQuery.data?.events.length ?? 0 },
+                ]}
+                actions={(
+                  <Button tone="primary" disabled={privacyMutation.isPending} onClick={() => privacyMutation.mutate()}>
+                    {privacyMutation.isPending ? 'Running...' : 'Run privacy preview'}
+                  </Button>
+                )}
+              >
+                {recentEventsQuery.isError ? (
+                  <Notice tone="warning">Recent events are unavailable right now. Switch to the guided sample to keep reviewing privacy behavior.</Notice>
+                ) : null}
+              </AuthoringGuide>
             </div>
 
             {privacyMutation.data ? (
-              <div className="card-grid">
-                <Card {...withHelpId({ title: 'Before' }, 'privacy-preview')}>
+              <div className="authoring-preview-grid">
+                <Card {...withHelpId({ title: 'Before', className: 'authoring-summary-card' }, 'privacy-preview')}>
                   <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.before, null, 2)} />
                 </Card>
-                <Card {...withHelpId({ title: 'After' }, 'privacy-preview')}>
+                <Card {...withHelpId({ title: 'After', className: 'authoring-summary-card' }, 'privacy-preview')}>
                   <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.after, null, 2)} />
                 </Card>
-                <Card {...withHelpId({ title: 'Changes' }, 'privacy-preview')}>
+                <Card {...withHelpId({ title: 'Changes', className: 'authoring-summary-card' }, 'privacy-preview')}>
                   <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.changes, null, 2)} />
                 </Card>
               </div>
-            ) : null}
+            ) : (
+              <Notice tone="info">Run a privacy preview to compare the raw event, the protected event, and the exact field-level changes here.</Notice>
+            )}
           </Card>
         </>
       )}
