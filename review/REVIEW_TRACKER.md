@@ -3,16 +3,16 @@
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R40 (Packaging & Ops)
+> **Next recommended slice:** R41 (Product Truth / Docs)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 43 |
-| Done | 41 |
+| Done | 42 |
 | In progress | 0 |
-| Pending | 2 |
+| Pending | 1 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -59,7 +59,7 @@
 | R37 | modularize/delivery-files | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R38 | modularize/diagnostics-learn | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R39 | ui/a11y-resilience | P8 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
-| R40 | ops/dockerfile-k8s | P8 | pending | - | - | - | - | - |
+| R40 | ops/dockerfile-k8s | P8 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R41 | docs/product-truth | P8 | pending | - | - | - | - | - |
 | R42 | ui-dark-redesign/tokens+shell | P9 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
 | R43 | ui-dark-redesign/components+density | P9 | done | 2026-03-30 | 2026-03-30 | 14 | 14 | pass |
@@ -3186,24 +3186,56 @@ _None_
 
 ### R40 — Packaging & Ops
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/cli/commands/start.ts`
+- **Function:** `runStartCommand` quick-start bootstrap path (around line 196)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Env-only quick-start startup always passed default `port` and `host` overrides into `PlugCoreServer.fromConfigObject`, which silently overwrote `PLUGCORE_SERVER_PORT` and `PLUGCORE_SERVER_HOST` values already loaded into the config.
+- **Failure scenario:** Container or local env-only boots that set `PLUGCORE_TARGET` plus `PLUGCORE_SERVER_PORT=3105` / `PLUGCORE_SERVER_HOST=127.0.0.1` still started on `3000` / `0.0.0.0`, so packaging users could not relocate the listener without CLI flags or a YAML file.
+- **Recommended fix:** Only pass CLI-supplied `port` / `host` overrides into `fromConfigObject`; otherwise preserve the values resolved by `loadConfig()`.
+
+- **File:** `deploy/kubernetes-sidecar.yaml`
+- **Function:** deployment manifest container specs
+- **Category:** fragile
+- **Confidence:** confirmed
+- **Description:** The sidecar demo manifest defined liveness/readiness probes but omitted CPU and memory requests/limits for both containers.
+- **Failure scenario:** The pod could be scheduled without reserved capacity and the sidecar could grow without any Kubernetes-enforced bounds, making the example prone to noisy-neighbor throttling, unpredictable eviction, or uncontained memory pressure during delivery backlogs.
+- **Recommended fix:** Add explicit CPU/memory requests and limits to the `sample-app` and `plugcore` containers, and cover the manifest contract with a packaging test.
 
 #### Fixes Applied
-_None yet_
+- **Location:** `src/cli/commands/start.ts:196`, quick-start `PlugCoreServer.fromConfigObject(...)` call
+- **Failure scenario:** Env-only boots ignored `PLUGCORE_SERVER_PORT` and `PLUGCORE_SERVER_HOST`, so runtime listener settings reverted to `3000` / `0.0.0.0` unless the operator also passed CLI flags.
+- **Root cause:** The quick-start path treated default CLI fallback values as explicit overrides and passed them into `fromConfigObject`, which takes precedence over the config object returned by `loadConfig()`.
+- **Code change:** Removed the unconditional `DEFAULT_PROXY_PORT` / `DEFAULT_HOST` overrides from the quick-start bootstrap path so only actual CLI `--port` / `--host` values override the loaded config.
+- **Why correct:** `loadConfig()` already resolves defaults and env overrides; preserving that object lets env-only packaging flows control the listener while keeping CLI flags higher priority when they are provided.
+- **Compatibility:** Existing CLI flag behavior is unchanged. The only behavioral change is that env-only quick-start now honors server host/port values instead of discarding them.
+
+- **Location:** `deploy/kubernetes-sidecar.yaml`, `tests/unit/packaging/deploy-manifests.test.ts`
+- **Failure scenario:** The example sidecar deployment had health probes but no resource bounds, so it was not a safe baseline for operators copying the manifest into real clusters.
+- **Root cause:** The manifest declared ports and probes only, without any CPU or memory requests/limits, and there was no test locking that deployment contract in place.
+- **Code change:** Added CPU/memory requests and limits to both deployment containers and created a packaging test that asserts the compose env-only bootstrap variables plus the Kubernetes `/health` probes and resource blocks.
+- **Why correct:** The manifest now matches the review slice’s ops expectations for bounded workloads, and the test prevents future regressions in the sample deployment assets.
+- **Compatibility:** This only changes the demo manifest and adds tests; runtime code paths are unaffected.
 
 #### Safe Cleanup Applied
-_None_
+- Added `tests/unit/packaging/deploy-manifests.test.ts` to lock the Docker Compose env-only bootstrap example and the Kubernetes probe/resource contract into the packaging suite.
 
 #### Likely Issues Deferred
 _None_
 
 #### Validation
-_Pending_
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 68 files, 828 tests
+- env-only startup smoke check: PASS (`node --input-type=module -e "..."`) -- built CLI started in quick-start mode with `PLUGCORE_TARGET=http://127.0.0.1:8080`, `PLUGCORE_SERVER_PORT=3105`, `PLUGCORE_SERVER_HOST=127.0.0.1`, and logged `port:3105` / `host:127.0.0.1` before clean SIGTERM shutdown
+
+#### Follow-up Items
+_None_
 
 ---
 

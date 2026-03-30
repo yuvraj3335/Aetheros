@@ -199,8 +199,8 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
       ensureQuickStartLoggingConfig(resolvedConfig, quickStartPreset);
 
       server = PlugCoreServer.fromConfigObject(resolvedConfig, {
-        port: opts.port ?? DEFAULT_PROXY_PORT,
-        host: opts.host ?? DEFAULT_HOST,
+        port: opts.port,
+        host: opts.host,
       });
     }
 

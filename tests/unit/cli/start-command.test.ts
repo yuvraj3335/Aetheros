@@ -162,8 +162,8 @@ describe('start CLI command', () => {
         }),
       },
     }), {
-      port: 3000,
-      host: '0.0.0.0',
+      port: undefined,
+      host: undefined,
     });
     expect(createAdminPluginCatalogMock).toHaveBeenCalledTimes(1);
     expect(startQuickStartFirstLogWatcherMock).toHaveBeenCalledTimes(1);
@@ -216,8 +216,8 @@ describe('start CLI command', () => {
         target: 'http://backend:8080',
       }),
     }), {
-      port: 3000,
-      host: '0.0.0.0',
+      port: undefined,
+      host: undefined,
     });
     expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9090/ui');
   });
@@ -237,8 +237,30 @@ describe('start CLI command', () => {
         target: 'http://backend:8080',
       }),
     }), {
-      port: 3000,
-      host: '0.0.0.0',
+      port: undefined,
+      host: undefined,
+    });
+  });
+
+  it('preserves env-driven server host and port in quick-start mode when flags are absent', async () => {
+    existsSyncMock.mockReturnValue(false);
+    process.env.PLUGCORE_TARGET = 'http://backend:8080';
+    process.env.PLUGCORE_SERVER_PORT = '4310';
+    process.env.PLUGCORE_SERVER_HOST = '127.0.0.1';
+
+    const program = new Command();
+    registerRootStartAction(program);
+
+    await program.parseAsync(['node', 'plugcore']);
+
+    expect(fromConfigObjectMock).toHaveBeenCalledWith(expect.objectContaining({
+      server: expect.objectContaining({
+        port: 4310,
+        host: '127.0.0.1',
+      }),
+    }), {
+      port: undefined,
+      host: undefined,
     });
   });
 
