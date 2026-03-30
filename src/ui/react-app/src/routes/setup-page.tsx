@@ -571,6 +571,35 @@ export function SetupPage(): JSX.Element {
     stepButtonRefs.current[step]?.focus();
   }, [step]);
 
+  const moveToStep = (nextStep: number) => {
+    setStep(Math.max(0, Math.min(STEPS.length - 1, nextStep)));
+  };
+
+  const handleStepKeyDown = (index: number, event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      moveToStep(index + 1);
+      return;
+    }
+
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      moveToStep(index - 1);
+      return;
+    }
+
+    if (event.key === 'Home') {
+      event.preventDefault();
+      moveToStep(0);
+      return;
+    }
+
+    if (event.key === 'End') {
+      event.preventDefault();
+      moveToStep(STEPS.length - 1);
+    }
+  };
+
   const applyMutation = useMutation({
     mutationFn: async () => {
       return await applyLoggingConfig({
@@ -686,14 +715,14 @@ export function SetupPage(): JSX.Element {
             {step === 6 ? renderReviewStep(draft, setDraft, previewConfig, preflightResult, welcomePath) : null}
 
             <div className="button-row workflow-action-row">
-              {step > 0 ? <Button onClick={() => setStep(step - 1)}>Back</Button> : null}
+              {step > 0 ? <Button onClick={() => moveToStep(step - 1)}>Back</Button> : null}
               {step < STEPS.length - 1 ? (
-                <Button tone="primary" onClick={() => setStep(step + 1)}>
+                <Button tone="primary" onClick={() => moveToStep(step + 1)}>
                   Next
                 </Button>
               ) : (
                 <>
-                  <Button onClick={() => preflightMutation.mutate()} disabled={preflightMutation.isPending}>
+                  <Button busy={preflightMutation.isPending} onClick={() => preflightMutation.mutate()}>
                     Run Preflight
                   </Button>
                   <Button
@@ -704,7 +733,7 @@ export function SetupPage(): JSX.Element {
                   >
                     Export YAML
                   </Button>
-                  <Button tone="primary" onClick={() => applyMutation.mutate()} disabled={applyMutation.isPending}>
+                  <Button busy={applyMutation.isPending} tone="primary" onClick={() => applyMutation.mutate()}>
                     Apply Setup
                   </Button>
                 </>
@@ -760,7 +789,8 @@ export function SetupPage(): JSX.Element {
                   ref={(node) => {
                     stepButtonRefs.current[index] = node;
                   }}
-                  onClick={() => setStep(index)}
+                  onClick={() => moveToStep(index)}
+                  onKeyDown={(event) => handleStepKeyDown(index, event)}
                   type="button"
                 >
                   <span>{index + 1}</span>

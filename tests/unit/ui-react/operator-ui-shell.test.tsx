@@ -53,6 +53,7 @@ describe('React operator UI shell', () => {
     fireEvent.click(menuButton);
 
     expect(sidebar).toHaveClass('sidebar-open');
+    expect(document.body.style.overflow).toBe('hidden');
     expect(screen.getByRole('button', { name: 'Dismiss navigation overlay' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close navigation' })).toHaveAttribute('aria-expanded', 'true');
 
@@ -60,7 +61,30 @@ describe('React operator UI shell', () => {
 
     await waitFor(() => {
       expect(sidebar).not.toHaveClass('sidebar-open');
+      expect(document.body.style.overflow).toBe('');
       expect(screen.getByRole('button', { name: 'Open navigation' })).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
+  it('closes the mobile navigation overlay with Escape and returns focus to the menu button', async () => {
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+
+    const sidebar = screen.getByLabelText('Primary');
+    const menuButton = screen.getByRole('button', { name: 'Open navigation' });
+
+    fireEvent.click(menuButton);
+    expect(sidebar).toHaveClass('sidebar-open');
+    expect(document.body.style.overflow).toBe('hidden');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(sidebar).not.toHaveClass('sidebar-open');
+      expect(document.body.style.overflow).toBe('');
+      expect(menuButton).toHaveFocus();
+      expect(menuButton).toHaveAttribute('aria-expanded', 'false');
     });
   });
 

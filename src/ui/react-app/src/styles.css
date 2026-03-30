@@ -48,6 +48,11 @@
   --radius-md: 0.82rem;
   --radius-lg: 1rem;
   --radius-pill: 999px;
+  --motion-fast: 160ms;
+  --motion-base: 220ms;
+  --motion-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0.75, 0.3, 1);
+  --sticky-top: 5rem;
   font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -64,12 +69,17 @@ body,
   min-height: 100vh;
 }
 
+html {
+  scroll-padding-top: 6rem;
+}
+
 body {
   color: var(--text);
   background:
     radial-gradient(circle at top left, hsl(204 62% 91% / 0.8), transparent 26rem),
     linear-gradient(180deg, hsl(204 45% 98%) 0%, var(--bg) 100%);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 a {
@@ -107,6 +117,7 @@ textarea {
   color: var(--text-sidebar);
   border-right: 1px solid var(--bg-sidebar-border);
   backdrop-filter: blur(18px);
+  overscroll-behavior: contain;
 }
 
 .sidebar-backdrop {
@@ -274,10 +285,11 @@ textarea {
   font-weight: 530;
   letter-spacing: -0.01em;
   transition:
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease,
-    box-shadow 0.18s ease;
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 
 .nav-link:hover {
@@ -297,6 +309,10 @@ textarea {
   background: hsl(0 0% 100% / 0.88);
   border-color: var(--border);
   color: var(--text-sidebar);
+}
+
+.nav-link:active {
+  transform: translateY(0);
 }
 
 .nav-link:focus-visible,
@@ -413,10 +429,10 @@ textarea {
   color: var(--text-sidebar);
   border: 1px solid var(--border-subtle);
   transition:
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    color 0.18s ease,
-    transform 0.18s ease;
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 
 .progress-link span {
@@ -429,6 +445,10 @@ textarea {
   background: hsl(0 0% 100% / 0.8);
   border-color: var(--border-strong);
   transform: translateY(-1px);
+}
+
+.progress-link:active {
+  transform: translateY(0);
 }
 
 .content {
@@ -449,6 +469,9 @@ textarea {
   border-bottom: 1px solid var(--border-subtle);
   background: hsl(0 0% 100% / 0.72);
   backdrop-filter: blur(16px);
+  position: sticky;
+  top: 0;
+  z-index: 18;
 }
 
 .topbar-leading {
@@ -495,13 +518,21 @@ textarea {
   text-decoration: none;
   font-weight: 600;
   font-size: 0.88rem;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 
 .topbar-link:hover {
   background: hsl(0 0% 100% / 0.56);
   border-color: var(--border-subtle);
   color: var(--accent-deep);
+}
+
+.topbar-link:active {
+  transform: translateY(0);
 }
 
 .learn-more-link {
@@ -532,10 +563,12 @@ textarea {
   font-weight: 600;
   box-shadow: none;
   transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease,
-    transform 0.16s ease;
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard),
+    opacity var(--motion-fast) var(--ease-standard);
 }
 
 .docs-link:hover,
@@ -545,6 +578,41 @@ textarea {
   border-color: var(--border-strong);
   color: var(--text);
   transform: translateY(-1px);
+}
+
+.docs-link:active,
+.button:active,
+.button-link:active,
+.menu-button:active,
+.wizard-step:active,
+.toast:active {
+  transform: translateY(0);
+}
+
+.button:disabled,
+.button[disabled] {
+  cursor: not-allowed;
+  opacity: 0.68;
+  transform: none;
+  box-shadow: none;
+}
+
+.button[data-busy='true'] {
+  cursor: progress;
+}
+
+.button-label {
+  min-width: 0;
+}
+
+.button-spinner {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: button-spin var(--motion-slow) linear infinite;
 }
 
 .discovery-overview-grid,
@@ -630,13 +698,21 @@ textarea {
   border: 1px solid var(--border-subtle);
   background: hsl(0 0% 100% / 0.82);
   box-shadow: var(--shadow-soft);
-  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .discovery-selection-card:hover {
   border-color: var(--border-strong);
   background: hsl(0 0% 100% / 0.96);
   transform: translateY(-1px);
+}
+
+.discovery-selection-card:active {
+  transform: translateY(0);
 }
 
 .discovery-selection-card-active {
@@ -900,7 +976,11 @@ textarea {
   background: hsl(0 0% 100% / 0.86);
   color: var(--text);
   cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 
 .menu-button:hover {
@@ -968,6 +1048,7 @@ textarea {
   justify-content: flex-end;
   gap: 0.65rem;
   align-items: flex-start;
+  min-width: 0;
 }
 
 .section-support-actions,
@@ -985,6 +1066,19 @@ textarea {
 
 .section-support-page-header .section-support-actions {
   justify-content: flex-end;
+}
+
+.section-support-page-header.section-support-with-actions {
+  position: sticky;
+  top: var(--sticky-top);
+  z-index: 5;
+  align-self: start;
+  padding: 0.5rem 0.55rem;
+  border-radius: calc(var(--radius-md) + 0.08rem);
+  border: 1px solid var(--border-subtle);
+  background: hsl(0 0% 100% / 0.78);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(14px);
 }
 
 .page-header .button {
@@ -1049,6 +1143,16 @@ textarea {
   flex-wrap: wrap;
   gap: 0.65rem;
   align-items: center;
+}
+
+.button-row {
+  row-gap: 0.5rem;
+}
+
+.button-row > *,
+.section-support-actions > *,
+.section-support-links > * {
+  max-width: 100%;
 }
 
 .metric-success {
@@ -1129,6 +1233,7 @@ textarea {
   margin: 0;
   color: var(--text-muted);
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .runtime-detail-metric-grid {
@@ -1193,7 +1298,8 @@ textarea {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  align-items: center;
+  align-items: flex-start;
+  min-width: 0;
 }
 
 .runtime-path-card-header h3,
@@ -1298,6 +1404,7 @@ textarea {
   gap: 1rem;
   align-items: flex-start;
   border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
 }
 
 .card-header {
@@ -1306,6 +1413,7 @@ textarea {
   gap: 1rem;
   align-items: flex-start;
   border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
 }
 
 .card-header-copy {
@@ -1419,6 +1527,8 @@ textarea {
   justify-content: space-between;
   gap: 1rem;
   align-items: flex-start;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .list-row {
@@ -1613,6 +1723,7 @@ textarea {
   justify-content: space-between;
   gap: 1rem;
   align-items: flex-start;
+  flex-wrap: wrap;
 }
 
 .workflow-stage,
@@ -1736,6 +1847,17 @@ textarea {
   align-items: start;
 }
 
+.setup-flow-sidebar,
+.authoring-workflow-grid > :last-child,
+.outputs-workflow-grid > :last-child,
+.outputs-draft-layout > :last-child,
+.configuration-rules-layout > :last-child,
+.configuration-history-layout > :last-child {
+  position: sticky;
+  top: calc(var(--sticky-top) + 0.2rem);
+  align-self: start;
+}
+
 .outputs-empty-actions {
   margin-top: -0.15rem;
 }
@@ -1754,6 +1876,7 @@ textarea {
 
 .mono-text {
   font-family: "IBM Plex Mono", "SFMono-Regular", monospace;
+  overflow-wrap: anywhere;
 }
 
 .subsection-heading {
@@ -1965,10 +2088,10 @@ textarea {
   color: var(--text);
   caret-color: var(--accent);
   transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease,
-    box-shadow 0.16s ease;
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .text-area {
@@ -2023,11 +2146,14 @@ textarea {
 }
 
 .table-wrap {
-  overflow-x: auto;
+  overflow: auto;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
   background: var(--bg-panel);
   box-shadow: var(--shadow-soft);
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
 }
 
 .data-table {
@@ -2042,6 +2168,8 @@ textarea {
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--border-subtle);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .data-table th {
@@ -2088,6 +2216,12 @@ textarea {
   color: var(--text-soft);
   font-family: "IBM Plex Mono", "SFMono-Regular", monospace;
   font-size: 0.86rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.code-block code {
+  overflow-wrap: anywhere;
 }
 
 .wizard-steps {
@@ -2104,7 +2238,12 @@ textarea {
   background: hsl(0 0% 100% / 0.62);
   cursor: pointer;
   text-align: left;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .wizard-step:hover {
@@ -2221,7 +2360,11 @@ textarea {
   box-shadow: var(--shadow);
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 
 .toast:hover {
@@ -2255,6 +2398,12 @@ textarea {
 .toast-error {
   background: var(--error-soft);
   border-color: var(--error-border);
+}
+
+@keyframes button-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (max-width: 1100px) {
@@ -2313,6 +2462,17 @@ textarea {
     padding-left: 1rem;
     padding-right: 1rem;
   }
+
+  .section-support-page-header.section-support-with-actions,
+  .setup-flow-sidebar,
+  .authoring-workflow-grid > :last-child,
+  .outputs-workflow-grid > :last-child,
+  .outputs-draft-layout > :last-child,
+  .configuration-rules-layout > :last-child,
+  .configuration-history-layout > :last-child {
+    position: static;
+    top: auto;
+  }
 }
 
 @media (max-width: 720px) {
@@ -2333,14 +2493,29 @@ textarea {
   .topbar-leading {
     width: 100%;
     align-items: flex-start;
+    row-gap: 0.55rem;
   }
 
-  .topbar-status {
-    width: 100%;
-  }
-
+  .topbar-status,
   .topbar-actions {
     width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.15rem;
+    margin-right: -0.15rem;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .topbar-status::-webkit-scrollbar,
+  .topbar-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .topbar-chip,
+  .topbar-link {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 
   .page-header {
@@ -2350,6 +2525,39 @@ textarea {
 
   .section-support {
     justify-content: flex-start;
+  }
+
+  .section-support-page-header.section-support-with-actions {
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .button-row > .button,
+  .button-row > .button-link,
+  .section-support-actions > .button,
+  .section-support-actions > .button-link {
+    flex: 1 1 calc(50% - 0.5rem);
+  }
+
+  .setup-flow-main,
+  .authoring-workflow-grid > :first-child,
+  .outputs-workflow-grid > :first-child,
+  .outputs-draft-layout > :first-child,
+  .configuration-rules-layout > :first-child,
+  .configuration-history-layout > :first-child {
+    order: 2;
+  }
+
+  .setup-flow-sidebar,
+  .authoring-workflow-grid > :last-child,
+  .outputs-workflow-grid > :last-child,
+  .outputs-draft-layout > :last-child,
+  .configuration-rules-layout > :last-child,
+  .configuration-history-layout > :last-child {
+    order: 1;
   }
 
   .welcome-grid {
@@ -2418,5 +2626,55 @@ textarea {
   .runtime-event-side {
     justify-items: start;
     text-align: left;
+  }
+
+  .wizard-steps {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(170px, 1fr);
+    overflow-x: auto;
+    padding-bottom: 0.2rem;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .wizard-step {
+    min-height: 100%;
+    scroll-snap-align: start;
+  }
+
+  .setup-stage-card .workflow-action-row {
+    position: sticky;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 0.15rem);
+    z-index: 6;
+    margin: 0 -0.05rem -0.05rem;
+    padding: 0.9rem 0.05rem calc(0.05rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border-subtle);
+    background: linear-gradient(180deg, hsl(204 45% 98% / 0) 0%, hsl(204 45% 98% / 0.9) 24%, hsl(204 45% 98% / 0.98) 100%);
+    backdrop-filter: blur(14px);
+  }
+}
+
+@media (max-width: 520px) {
+  .button-row > .button,
+  .button-row > .button-link,
+  .section-support-actions > .button,
+  .section-support-actions > .button-link {
+    flex-basis: 100%;
+  }
+
+  .topbar-chip,
+  .topbar-link {
+    min-height: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

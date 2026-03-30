@@ -324,7 +324,7 @@ export function ReusePage(): JSX.Element {
                 ]}
                 actions={(
                   <>
-                    <Button tone="primary" disabled={applyMutation.isPending || !preview || !!preview.error} onClick={applyDraft}>
+                    <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
                       Apply reusable config
                     </Button>
                     <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-reuse-draft.yaml') : undefined}>

@@ -130,4 +130,13 @@ describe('shared UI components', () => {
     expect(authoringGuide?.querySelector('.workflow-guide-copy')).not.toBeNull();
     expect(emptyState?.querySelector('.empty-state-copy')).not.toBeNull();
   });
+
+  it('marks busy buttons with the shared loading affordance hooks', () => {
+    render(<Button busy tone="primary">Apply draft</Button>);
+
+    const button = screen.getByRole('button', { name: 'Apply draft' });
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button).toHaveAttribute('data-busy', 'true');
+    expect(button.querySelector('.button-spinner')).not.toBeNull();
+  });
 });

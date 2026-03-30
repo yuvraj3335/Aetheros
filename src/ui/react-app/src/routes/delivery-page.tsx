@@ -185,6 +185,7 @@ export function DeliveryPage(): JSX.Element {
         actions={(
           <div className="button-row">
             <Button
+              busy={pendingAction === 'pause'}
               tone="warning"
               disabled={pendingAction !== null || allTargets.length === 0}
               onClick={() => void handleAction('pause', allTargets, 'all delivery managers')}
@@ -192,12 +193,14 @@ export function DeliveryPage(): JSX.Element {
               Pause all
             </Button>
             <Button
+              busy={pendingAction === 'resume'}
               disabled={pendingAction !== null || allTargets.length === 0}
               onClick={() => void handleAction('resume', allTargets, 'all delivery managers')}
             >
               Resume all
             </Button>
             <Button
+              busy={pendingAction === 'flush'}
               tone="primary"
               disabled={pendingAction !== null || allTargets.length === 0}
               onClick={() => void handleAction('flush', allTargets, 'all delivery managers')}
@@ -263,12 +266,14 @@ export function DeliveryPage(): JSX.Element {
                 actions={(
                   <div className="button-row">
                     <Button
+                      busy={pendingAction === 'test'}
                       disabled={pendingAction !== null || channelTargets.length === 0}
                       onClick={() => void handleAction('test', channelTargets, `${channelName} channel delivery`)}
                     >
                       Test
                     </Button>
                     <Button
+                      busy={pendingAction === 'replay'}
                       disabled={pendingAction !== null || channelTargets.length === 0}
                       onClick={() => void handleAction('replay', channelTargets, `${channelName} channel delivery`)}
                     >
@@ -326,12 +331,14 @@ export function DeliveryPage(): JSX.Element {
                       render: (row) => (
                         <div className="button-row">
                           <Button
+                            busy={pendingAction === 'flush'}
                             disabled={pendingAction !== null}
                             onClick={() => void handleAction('flush', [row.payload], row.id)}
                           >
                             Flush
                           </Button>
                           <Button
+                            busy={pendingAction === 'test'}
                             disabled={pendingAction !== null}
                             onClick={() => void handleAction('test', [row.payload], row.id)}
                           >

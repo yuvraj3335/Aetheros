@@ -587,7 +587,7 @@ export function OutputsPage(): JSX.Element {
               </div>
 
               <div className="button-row workflow-action-row">
-                <Button tone="primary" disabled={applyMutation.isPending || configLoading || configUnavailable} onClick={applyDraft}>
+                <Button busy={applyMutation.isPending} tone="primary" disabled={configLoading || configUnavailable} onClick={applyDraft}>
                   Apply destination
                 </Button>
                 <Button disabled={!preview || !!preview.error || configLoading || configUnavailable} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.nextConfig, 'plugcore-output-draft.yaml') : undefined}>

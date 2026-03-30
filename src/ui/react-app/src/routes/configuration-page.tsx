@@ -588,10 +588,10 @@ export function ConfigurationPage(): JSX.Element {
             ]}
             actions={(
               <>
-                <Button disabled={validationBusy} onClick={() => void validateConfig()}>
+                <Button busy={validationBusy} onClick={() => void validateConfig()}>
                   {validationBusy ? 'Validating...' : 'Validate config'}
                 </Button>
-                <Button tone="primary" disabled={applyMutation.isPending} onClick={applyConfig}>
+                <Button busy={applyMutation.isPending} tone="primary" onClick={applyConfig}>
                   Apply config
                 </Button>
                 <Button disabled={!editorIsDirty || !configLoaded} onClick={resetConfigEditor}>
@@ -729,7 +729,7 @@ export function ConfigurationPage(): JSX.Element {
             ) : null}
 
             <div className="button-row">
-              <Button tone="primary" disabled={importBusy} onClick={translateImportConfig}>
+              <Button busy={importBusy} tone="primary" onClick={translateImportConfig}>
                 {importBusy ? 'Translating...' : 'Translate config'}
               </Button>
               <Button disabled={!importPreview} onClick={loadImportedConfigIntoEditor}>
@@ -956,7 +956,7 @@ export function ConfigurationPage(): JSX.Element {
               <Notice tone="warning">Update mode needs a Rule ID before PlugCore can send the request.</Notice>
             ) : null}
             <div className="button-row">
-              <Button tone="primary" disabled={createRuleMutation.isPending || updateRuleMutation.isPending || ruleUpdateRequiresId} onClick={submitRule}>
+              <Button busy={createRuleMutation.isPending || updateRuleMutation.isPending} tone="primary" disabled={ruleUpdateRequiresId} onClick={submitRule}>
                 {ruleDraft.mode === 'create' ? 'Create rule' : 'Update rule'}
               </Button>
             </div>
@@ -997,7 +997,7 @@ export function ConfigurationPage(): JSX.Element {
                 </SelectInput>
               </Field>
               <div className="button-row">
-                <Button disabled={!selectedRevisionId || historyBusy || historyUnavailable} onClick={previewSelectedRevision}>
+                <Button busy={historyBusy} disabled={!selectedRevisionId || historyUnavailable} onClick={previewSelectedRevision}>
                   {historyBusy ? 'Loading preview...' : 'View revision'}
                 </Button>
                 <Button onClick={() => {
@@ -1009,7 +1009,7 @@ export function ConfigurationPage(): JSX.Element {
                 }} disabled={!selectedRevisionId || historyBusy || historyUnavailable}>
                   View diff
                 </Button>
-                <Button tone="danger" disabled={rollbackMutation.isPending || !selectedRevisionId || historyUnavailable} onClick={rollbackSelectedRevision}>
+                <Button busy={rollbackMutation.isPending} tone="danger" disabled={!selectedRevisionId || historyUnavailable} onClick={rollbackSelectedRevision}>
                   Roll back
                 </Button>
               </div>

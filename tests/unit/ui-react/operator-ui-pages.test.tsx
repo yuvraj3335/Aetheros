@@ -174,6 +174,28 @@ describe('React operator UI pages', () => {
     });
   });
 
+  it('supports arrow-key navigation across setup wizard steps', async () => {
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    const firstStep = await screen.findByRole('button', { name: /Step 1 of 7: Basics/i });
+
+    firstStep.focus();
+    fireEvent.keyDown(firstStep, { key: 'ArrowRight' });
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Step 2 of 7: Local Outputs/i })).toHaveFocus();
+      expect(screen.getByLabelText('File path')).toBeInTheDocument();
+    });
+
+    fireEvent.keyDown(screen.getByRole('button', { name: /Step 2 of 7: Local Outputs/i }), { key: 'End' });
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Step 7 of 7: Review/i })).toHaveFocus();
+      expect(screen.getByRole('heading', { name: 'JSON Preview' })).toBeInTheDocument();
+    });
+  });
+
   it('blocks the setup wizard until the current config is available', async () => {
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/config' && method === 'GET'

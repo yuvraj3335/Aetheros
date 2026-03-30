@@ -194,12 +194,14 @@ export function SpilloverPage(): JSX.Element {
         actions={(
           <div className="button-row">
             <Button
+              busy={pendingAction === 'replay'}
               disabled={pendingAction !== null || replayTargets.length === 0}
               onClick={() => void handleAction('replay', replayTargets, 'all spillover-enabled managers')}
             >
               Replay all
             </Button>
             <Button
+              busy={pendingAction === 'purge'}
               tone="danger"
               disabled={pendingAction !== null || purgeTargets.length === 0}
               onClick={() => void handleAction('purge', purgeTargets, 'all spillover-enabled managers', { confirmAll: true, confirmPurge: true })}
@@ -387,12 +389,14 @@ export function SpilloverPage(): JSX.Element {
                     return (
                       <div className="button-row">
                         <Button
+                          busy={pendingAction === 'replay'}
                           disabled={canReplay}
                           onClick={() => target && void handleAction('replay', [target], row.destinationId ?? row.id ?? 'selected destination')}
                         >
                           Replay
                         </Button>
                         <Button
+                          busy={pendingAction === 'purge'}
                           tone="danger"
                           disabled={canPurge}
                           onClick={() => target && void handleAction('purge', [target], row.destinationId ?? row.id ?? 'selected destination', { confirmPurge: true })}

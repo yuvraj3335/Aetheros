@@ -329,19 +329,26 @@ export function TextArea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
 export function Button({
   children,
   tone = 'default',
+  busy = false,
   className,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   tone?: 'default' | 'primary' | 'success' | 'warning' | 'error' | 'danger' | 'ghost';
+  busy?: boolean;
 }): JSX.Element {
   const normalizedTone = tone === 'danger' ? 'error' : tone;
+  const isDisabled = props.disabled || busy;
   return (
     <button
       {...props}
+      aria-busy={busy || undefined}
       className={cn('button', normalizedTone !== 'default' && `button-${normalizedTone}`, className)}
+      data-busy={busy ? 'true' : undefined}
+      disabled={isDisabled}
       type={props.type ?? 'button'}
     >
-      {children}
+      {busy ? <span className="button-spinner" aria-hidden="true" /> : null}
+      <span className="button-label">{children}</span>
     </button>
   );
 }

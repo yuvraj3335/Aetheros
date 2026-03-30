@@ -350,7 +350,7 @@ export function ProcessingPage(): JSX.Element {
                 ]}
                 actions={(
                   <>
-                    <Button tone="primary" disabled={applyMutation.isPending || !preview || !!preview.error} onClick={applyDraft}>
+                    <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
                       Apply processing config
                     </Button>
                     <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-processing-draft.yaml') : undefined}>
@@ -477,7 +477,7 @@ export function ProcessingPage(): JSX.Element {
                   { label: 'Recent events', value: recentEventsQuery.data?.events.length ?? 0 },
                 ]}
                 actions={(
-                  <Button tone="primary" disabled={privacyMutation.isPending} onClick={() => privacyMutation.mutate()}>
+                  <Button busy={privacyMutation.isPending} tone="primary" onClick={() => privacyMutation.mutate()}>
                     {privacyMutation.isPending ? 'Running...' : 'Run privacy preview'}
                   </Button>
                 )}

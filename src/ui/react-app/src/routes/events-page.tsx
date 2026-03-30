@@ -164,7 +164,7 @@ export function EventsPage(): JSX.Element {
               >
                 {paused ? 'Resume Live' : 'Pause Live'}
               </Button>
-              <Button disabled={clearMutation.isPending} onClick={() => clearMutation.mutate()}>
+              <Button busy={clearMutation.isPending} onClick={() => clearMutation.mutate()}>
                 Clear Buffer
               </Button>
             </div>

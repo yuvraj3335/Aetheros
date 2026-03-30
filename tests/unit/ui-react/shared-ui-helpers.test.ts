@@ -107,4 +107,16 @@ describe('shared UI helpers', () => {
 
     expect(styles).toContain('.wizard-step:focus-visible');
   });
+
+  it('keeps narrow-screen topbar links scrollable and setup actions sticky', () => {
+    const styles = readFileSync(
+      path.resolve(process.cwd(), 'src/ui/react-app/src/styles.css'),
+      'utf8',
+    );
+
+    expect(styles).toContain('.topbar-status,\n  .topbar-actions');
+    expect(styles).toContain('overflow-x: auto;');
+    expect(styles).toContain('.setup-stage-card .workflow-action-row');
+    expect(styles).toContain('env(safe-area-inset-bottom, 0px)');
+  });
 });

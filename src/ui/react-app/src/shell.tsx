@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Badge } from './components/ui.js';
 import {
@@ -65,6 +65,9 @@ function getLiveUpdatesStatus(status: ReturnType<typeof useOperatorUiState>['liv
 export function AppShell(): JSX.Element {
   const { liveUpdates, sidebarOpen, setSidebarOpen } = useOperatorUiState();
   const location = useLocation();
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const restoreMenuFocusRef = useRef(false);
   const healthQuery = useHealthQuery();
   const configQuery = useConfigQuery();
   const pluginQuery = useLoggingPluginQuery();
@@ -92,10 +95,60 @@ export function AppShell(): JSX.Element {
       ? 'Logging status unavailable'
       : 'Logging status loading...';
   const liveUpdatesStatus = getLiveUpdatesStatus(liveUpdates.status);
+  const closeSidebar = (options?: { restoreFocus?: boolean }) => {
+    restoreMenuFocusRef.current = options?.restoreFocus ?? false;
+    setSidebarOpen(false);
+  };
+
+  const toggleSidebar = () => {
+    if (sidebarOpen) {
+      closeSidebar({ restoreFocus: false });
+      return;
+    }
+
+    restoreMenuFocusRef.current = false;
+    setSidebarOpen(true);
+  };
 
   useEffect(() => {
     setSidebarOpen(false);
   }, [location.pathname, setSidebarOpen]);
+
+  useEffect(() => {
+    if (!sidebarOpen) {
+      return undefined;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    const focusSidebar = window.requestAnimationFrame(() => {
+      const firstFocusable = sidebarRef.current?.querySelector<HTMLElement>('.nav-link, .progress-link, button, a[href]');
+      firstFocusable?.focus();
+    });
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') {
+        return;
+      }
+
+      event.preventDefault();
+      restoreMenuFocusRef.current = true;
+      setSidebarOpen(false);
+    };
+
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusSidebar);
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    if (!sidebarOpen && restoreMenuFocusRef.current) {
+      restoreMenuFocusRef.current = false;
+      menuButtonRef.current?.focus();
+    }
+  }, [sidebarOpen]);
 
   return (
     <div className="app-shell">
@@ -104,13 +157,14 @@ export function AppShell(): JSX.Element {
           aria-label="Dismiss navigation overlay"
           className="sidebar-backdrop"
           type="button"
-          onClick={() => setSidebarOpen(false)}
+          onClick={() => closeSidebar({ restoreFocus: true })}
         />
       ) : null}
       <aside
         id={sidebarId}
         className={sidebarOpen ? 'sidebar sidebar-open' : 'sidebar'}
         aria-label="Primary"
+        ref={sidebarRef}
       >
         <div className="sidebar-brand">
           <div className="sidebar-brand-row">
@@ -136,7 +190,7 @@ export function AppShell(): JSX.Element {
                     end={item.end}
                     to={item.to}
                     className={linkClass}
-                    onClick={() => setSidebarOpen(false)}
+                    onClick={() => closeSidebar()}
                   >
                     {item.label}
                   </NavLink>
@@ -178,7 +232,7 @@ export function AppShell(): JSX.Element {
                   <NavLink
                     key={milestone.id}
                     className="progress-link"
-                    onClick={() => setSidebarOpen(false)}
+                    onClick={() => closeSidebar()}
                     to={milestone.route}
                   >
                     <strong>{milestone.label}</strong>
@@ -211,7 +265,8 @@ export function AppShell(): JSX.Element {
               aria-controls={sidebarId}
               aria-expanded={sidebarOpen}
               aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
-              onClick={() => setSidebarOpen(!sidebarOpen)}
+              ref={menuButtonRef}
+              onClick={toggleSidebar}
             >
               ☰
             </button>
