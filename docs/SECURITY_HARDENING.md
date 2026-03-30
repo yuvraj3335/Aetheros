@@ -21,7 +21,7 @@ PlugCore supports:
 - `X-API-Key: <key>`
 - optional mTLS identity on the admin port
 
-If auth is configured, mutating endpoints require authentication. Read endpoints require authentication only when `admin.auth.requireAuthForReads` is true.
+If auth is configured, all mutating endpoints require authentication. Two non-mutating admin workflows also require authentication when admin auth is enabled: `POST /plugins/logging/preflight` and `POST /config/import`. Read endpoints require authentication only when `admin.auth.requireAuthForReads` is true.
 If both API keys and admin mTLS are configured, either a valid API key or a trusted client certificate can authenticate the request.
 
 Recommended config:
@@ -145,6 +145,7 @@ After hardening, verify:
 
 1. `GET /health` requires auth when `requireAuthForReads` is enabled.
 2. Mutating requests fail with `401` when auth is missing or wrong.
-3. When admin mTLS is the auth path, requests without a trusted client certificate and usable certificate common name fail with `401`.
-4. `/plugins/logging` shows healthy secret posture for destinations that need auth or TLS.
-5. `POST /plugins/logging/runtime/actions/test` succeeds for each critical remote destination.
+3. `POST /plugins/logging/preflight` and `POST /config/import` fail with `401` when admin auth is enabled and the request is unauthenticated.
+4. When admin mTLS is the auth path, requests without a trusted client certificate and usable certificate common name fail with `401`.
+5. `/plugins/logging` shows healthy secret posture for destinations that need auth or TLS.
+6. `POST /plugins/logging/runtime/actions/test` succeeds for each critical remote destination.

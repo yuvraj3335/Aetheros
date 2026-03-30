@@ -18,7 +18,7 @@ The proxy and admin surfaces are separate listeners in the same process. A degra
 - Readiness checks: `POST /plugins/logging/preflight`
 - Config history and rollback: `GET /plugins/logging/config/history`, `GET /plugins/logging/config/history/diff`, `POST /plugins/logging/config/history/:revisionId/rollback`
 
-For authenticated environments, send `Authorization: Bearer <key>` or `X-API-Key: <key>` to the admin API. Mutating endpoints always require auth when admin auth is enabled.
+For authenticated environments, send `Authorization: Bearer <key>` or `X-API-Key: <key>` to the admin API. Mutating endpoints always require auth when admin auth is enabled, and so do the non-mutating `POST /plugins/logging/preflight` and `POST /config/import` workflows.
 
 ## Runbook: Delivery Degradation And Recovery
 
@@ -51,7 +51,7 @@ Pausing does not stop request handling. Events continue to queue and then follow
 ### Diagnosis
 
 1. Inspect `lastError`, `consecutiveFailures`, `secretPosture`, `queueSize`, and `spillover` for the destination.
-2. Run a targeted readiness check to verify URL, auth, TLS, and spillover path posture.
+2. Run a readiness check to verify config validity, secret posture, spillover readiness, and optional destination connectivity.
 3. Run a targeted delivery test once connectivity and credentials look healthy.
 
 Example preflight request:
@@ -59,15 +59,12 @@ Example preflight request:
 ```json
 POST /plugins/logging/preflight
 {
-  "targets": [
-    {
-      "channel": "default",
-      "transport": "http",
-      "destinationId": "datadog-shared"
-    }
-  ]
+  "includeConnectivity": true,
+  "maxConnectivityChecks": 1
 }
 ```
+
+`/plugins/logging/preflight` does not accept per-destination `targets`. It inspects the active logging config and bounds remote probes with `includeConnectivity` and `maxConnectivityChecks`.
 
 Example delivery test request:
 

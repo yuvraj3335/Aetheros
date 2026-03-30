@@ -11,8 +11,8 @@
 |--------|-------|
 | Total slices | 43 |
 | Done | 42 |
-| In progress | 0 |
-| Pending | 1 |
+| In progress | 1 |
+| Pending | 0 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -60,7 +60,7 @@
 | R38 | modularize/diagnostics-learn | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R39 | ui/a11y-resilience | P8 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R40 | ops/dockerfile-k8s | P8 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R41 | docs/product-truth | P8 | pending | - | - | - | - | - |
+| R41 | docs/product-truth | P8 | in_progress | 2026-03-30 | - | 2 | 2 | pass |
 | R42 | ui-dark-redesign/tokens+shell | P9 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
 | R43 | ui-dark-redesign/components+density | P9 | done | 2026-03-30 | 2026-03-30 | 14 | 14 | pass |
 
@@ -3241,24 +3241,63 @@ _None_
 
 ### R41 — Product Truth / Docs
 
-**Status:** pending
-**Started:** -
+**Status:** in_progress
+**Started:** 2026-03-30
 **Completed:** -
 
 #### Findings
-_None yet_
+- **File:** `docs/SRE_RUNBOOKS.md`
+- **Function/Section:** `Runbook: Delivery Degradation And Recovery` preflight example
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The readiness-check example used a `targets` array payload that the shipped `POST /plugins/logging/preflight` route does not accept.
+- **Failure scenario:** An operator following the runbook would send an invalid request body during an outage and get a validation error instead of the intended readiness signal, slowing recovery.
+- **Recommended fix:** Replace the example with the supported `includeConnectivity` / `maxConnectivityChecks` payload and explicitly note that preflight scopes checks across the active config rather than per-target selectors.
 
-#### Fixes Applied
-_None yet_
+- **File:** `docs/SECURITY_HARDENING.md`
+- **Function/Section:** `Admin API Authentication`
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The hardening guidance implied auth enforcement was only split between mutating endpoints and read endpoints, but the code also authenticates the non-mutating `POST /plugins/logging/preflight` and `POST /config/import` operations whenever admin auth is enabled.
+- **Failure scenario:** Teams could leave admin auth enabled with `requireAuthForReads: false`, assume preflight or import remain unauthenticated utilities, and then hit unexpected `401` responses in operational workflows.
+- **Recommended fix:** Document the extra authenticated non-mutating operations and extend the verification checklist to cover them.
+
+#### Confirmed Bugs Fixed
+- **Location:** `docs/SRE_RUNBOOKS.md`, `Runbook: Delivery Degradation And Recovery`
+- **Failure scenario:** The runbook sent operators to an unsupported preflight request shape (`targets`) during delivery incidents.
+- **Root cause:** Documentation drift after the preflight API settled on config-wide controls (`includeConnectivity`, `maxConnectivityChecks`) instead of per-target request selectors.
+- **Code change:** Replaced the example payload with the supported request body and added a note that preflight does not accept per-destination `targets`.
+- **Why correct:** The updated runbook now matches `LoggingPreflightRequest` in `src/plugins/logging/preflight.ts`, which only accepts `config`, `includeConnectivity`, and `maxConnectivityChecks`.
+- **Compatibility:** Documentation-only change; no runtime behavior changed.
+
+- **Location:** `docs/SECURITY_HARDENING.md`, `Admin API Authentication` and `Verification Checklist`
+- **Failure scenario:** Operators could misclassify preflight/import as unauthenticated read paths and treat resulting `401` responses as runtime regressions.
+- **Root cause:** The docs summarized auth behavior as mutating-vs-read only, but `AUTHENTICATED_OPERATION_IDS` also includes `runPluginPreflight` and `importConfig`.
+- **Code change:** Clarified that `POST /plugins/logging/preflight` and `POST /config/import` require auth whenever admin auth is enabled, and expanded the verification checklist accordingly.
+- **Why correct:** The wording now reflects the actual gate in `src/admin/auth.ts`, where those operation IDs are authenticated regardless of `requireAuthForReads`.
+- **Compatibility:** Documentation-only change; no runtime behavior changed.
 
 #### Safe Cleanup Applied
-_None_
+- Verified `README.md` CLI examples against `src/cli/index.ts`, `src/cli/commands/start.ts`, `src/cli/commands/config.ts`, and `src/cli/commands/plugins.ts`; no corrections were needed.
+- Verified `docs/FAILURE_MODES.md` delivery, admin, UI-build-missing, and config-history claims against current admin routes and logging runtime behavior; no corrections were needed.
 
 #### Likely Issues Deferred
 _None_
 
 #### Validation
-_Pending_
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: FAIL (`npm test`)
+  - `tests/integration/admin-api.test.ts` -- `beforeAll` hook timed out after 10000ms
+  - `tests/integration/logging-remote.test.ts` -- `ships response events to a generic HTTP intake and exposes runtime delivery state` timed out
+  - `tests/integration/logging-v4.test.ts` -- `writes general and error events to file outputs` timed out waiting for expected log lines
+  - `tests/unit/admin/admin-api.test.ts` -- `returns health status` and `executes runtime actions for the logging plugin` timed out
+  - `tests/unit/admin/openapi.test.ts` -- 4 timeouts around generated OpenAPI/Swagger assertions
+  - `tests/unit/ui-react/operator-ui-shell.test.tsx` -- 3 UI shell timeouts
+  - `tests/unit/ui-react/operator-ui-pages.test.tsx` -- 6 page-render/fallback expectation failures or timeouts
+
+#### Follow-up Items
+- Re-run `npm test` after the current repo-wide admin/UI/integration instability is addressed, then close `R41` only if the validation gate passes with the shipped doc fixes still in place.
 
 ---
 
