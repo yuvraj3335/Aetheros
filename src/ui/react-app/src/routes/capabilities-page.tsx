@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
-import { Badge, Card, EmptyState, PageHeader } from '../components/ui.js';
+import { Badge, Button, Card, EmptyState, PageHeader } from '../components/ui.js';
 import { getCapabilityAnchorId, getCategoryAnchorId } from '../lib/capability-help.js';
 
 export function CapabilitiesPage(): JSX.Element {
   const capabilitiesQuery = useCapabilitiesQuery();
   const location = useLocation();
+  const catalogUnavailable = capabilitiesQuery.failureCount > 0 && !capabilitiesQuery.data;
+  const catalogLoading = !catalogUnavailable && capabilitiesQuery.isLoading && !capabilitiesQuery.data;
 
   useEffect(() => {
     if (!location.hash || !capabilitiesQuery.data) {
@@ -32,7 +34,19 @@ export function CapabilitiesPage(): JSX.Element {
       />
 
       {!capabilitiesQuery.data ? (
-        <EmptyState title={capabilitiesQuery.isLoading ? 'Loading capability catalog.' : 'Capability catalog unavailable.'} />
+        <>
+          <EmptyState
+            title={catalogLoading ? 'Loading capability catalog.' : 'Capability catalog unavailable.'}
+            message={catalogLoading
+              ? 'Collecting the current workflow catalog and capability descriptions.'
+              : 'PlugCore could not load the capability catalog. Check the admin API and retry.'}
+          />
+          {catalogUnavailable ? (
+            <div className="button-row">
+              <Button onClick={() => void capabilitiesQuery.refetch()}>Retry loading capabilities</Button>
+            </div>
+          ) : null}
+        </>
       ) : (
         <>
           <Card title={capabilitiesQuery.data.product.name} subtitle={capabilitiesQuery.data.product.tagline}>

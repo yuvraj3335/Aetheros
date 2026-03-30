@@ -4,7 +4,7 @@ import { api, recentEventsQueryOptions } from '../lib/api.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import { Button, Card, CodeBlock, EmptyState, Field, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import { Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 type ProcessingKind = 'enrichment-profile' | 'processor-template' | 'redaction-profile' | 'masking-profile';
 
@@ -62,7 +62,33 @@ function getProcessingDraftHelpId(kind: ProcessingKind): string {
   return 'enrichment-profiles';
 }
 
-function applyProcessingDraft(config: Record<string, unknown>, draft: ProcessingDraft) {
+function isProcessingDraftPristine(draft: ProcessingDraft): boolean {
+  return !draft.name.trim() && !draft.json.trim() && !draft.changeSummary.trim();
+}
+
+function applyProcessingDraft(
+  config: Record<string, unknown>,
+  draft: ProcessingDraft,
+): { config: Record<string, unknown>; error?: string } | null {
+  if (isProcessingDraftPristine(draft)) {
+    return null;
+  }
+
+  const name = draft.name.trim();
+  if (!name) {
+    return {
+      config,
+      error: 'Provide a profile or template name before previewing this processing config.',
+    };
+  }
+
+  if (!draft.json.trim()) {
+    return {
+      config,
+      error: 'Provide a processing JSON document before previewing or applying it.',
+    };
+  }
+
   const parsed = parseJsonText<Record<string, unknown>>(draft.json, 'Processing JSON');
   if (!parsed.ok) {
     return { config, error: parsed.error };
@@ -73,16 +99,16 @@ function applyProcessingDraft(config: Record<string, unknown>, draft: Processing
 
   if (draft.kind === 'enrichment-profile') {
     ((next.templates as Record<string, unknown>).enrichmentProfiles ??= {} as Record<string, unknown>);
-    (((next.templates as Record<string, unknown>).enrichmentProfiles) as Record<string, unknown>)[draft.name] = parsed.value;
+    (((next.templates as Record<string, unknown>).enrichmentProfiles) as Record<string, unknown>)[name] = parsed.value;
   } else if (draft.kind === 'processor-template') {
     ((next.templates as Record<string, unknown>).processors ??= {} as Record<string, unknown>);
-    (((next.templates as Record<string, unknown>).processors) as Record<string, unknown>)[draft.name] = parsed.value;
+    (((next.templates as Record<string, unknown>).processors) as Record<string, unknown>)[name] = parsed.value;
   } else if (draft.kind === 'redaction-profile') {
     ((next.templates as Record<string, unknown>).redactionProfiles ??= {} as Record<string, unknown>);
-    (((next.templates as Record<string, unknown>).redactionProfiles) as Record<string, unknown>)[draft.name] = parsed.value;
+    (((next.templates as Record<string, unknown>).redactionProfiles) as Record<string, unknown>)[name] = parsed.value;
   } else {
     ((next.templates as Record<string, unknown>).maskingProfiles ??= {} as Record<string, unknown>);
-    (((next.templates as Record<string, unknown>).maskingProfiles) as Record<string, unknown>)[draft.name] = parsed.value;
+    (((next.templates as Record<string, unknown>).maskingProfiles) as Record<string, unknown>)[name] = parsed.value;
   }
 
   return { config: next };
@@ -100,10 +126,19 @@ export function ProcessingPage(): JSX.Element {
 
   const config = pluginQuery.data?.config as Record<string, unknown> | undefined;
   const preview = useMemo(() => (config ? applyProcessingDraft(config, draft) : null), [config, draft]);
+  const setDraftValue = <Key extends keyof ProcessingDraft>(key: Key, value: ProcessingDraft[Key]) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
+  const setPrivacySampleValue = <Key extends keyof PrivacySampleDraft>(
+    key: Key,
+    value: PrivacySampleDraft[Key],
+  ) => {
+    setPrivacySample((current) => ({ ...current, [key]: value }));
+  };
 
   const applyDraft = async () => {
     if (!preview || preview.error) {
-      pushToast(preview?.error ?? 'Provide a valid processing JSON document first.', 'error');
+      pushToast(preview?.error ?? 'Fill in the processing draft before applying it.', 'error');
       return;
     }
     const response = await applyMutation.mutateAsync({
@@ -193,7 +228,10 @@ export function ProcessingPage(): JSX.Element {
           <Card {...withHelpId({ title: 'Create or update processing assets' }, 'enrichment-profiles')}>
             <div className="form-grid">
               <Field {...withHelpId({ label: 'Kind' }, getProcessingDraftHelpId(draft.kind))}>
-                <SelectInput value={draft.kind} onChange={(event) => setDraft((current) => ({ ...current, kind: event.currentTarget.value as ProcessingKind }))}>
+                <SelectInput
+                  value={draft.kind}
+                  onChange={(event) => setDraftValue('kind', event.currentTarget.value as ProcessingKind)}
+                >
                   <option value="enrichment-profile">Enrichment profile</option>
                   <option value="processor-template">Processor template</option>
                   <option value="redaction-profile">Redaction profile</option>
@@ -201,24 +239,30 @@ export function ProcessingPage(): JSX.Element {
                 </SelectInput>
               </Field>
               <Field {...withHelpId({ label: 'Name' }, getProcessingDraftHelpId(draft.kind))}>
-                <TextInput value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.currentTarget.value }))} />
+                <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
               </Field>
               <Field {...withHelpId({ label: 'Change summary' }, getProcessingDraftHelpId(draft.kind))}>
-                <TextInput value={draft.changeSummary} onChange={(event) => setDraft((current) => ({ ...current, changeSummary: event.currentTarget.value }))} />
+                <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
               </Field>
             </div>
             <Field {...withHelpId({ label: 'Template / profile JSON' }, getProcessingDraftHelpId(draft.kind))}>
-              <TextArea rows={14} value={draft.json} onChange={(event) => setDraft((current) => ({ ...current, json: event.currentTarget.value }))} placeholder='{"staticFields":{"team":"payments"}}' />
+              <TextArea
+                rows={14}
+                value={draft.json}
+                onChange={(event) => setDraftValue('json', event.currentTarget.value)}
+                placeholder='{"staticFields":{"team":"payments"}}'
+              />
             </Field>
             <div className="button-row">
-              <Button tone="primary" disabled={applyMutation.isPending} onClick={applyDraft}>
+              <Button tone="primary" disabled={applyMutation.isPending || !preview || !!preview.error} onClick={applyDraft}>
                 Apply processing config
               </Button>
               <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-processing-draft.yaml') : undefined}>
                 Export YAML
               </Button>
             </div>
-            {preview ? (
+            {preview?.error ? <Notice tone="danger">{preview.error}</Notice> : null}
+            {preview && !preview.error ? (
               <Card {...withHelpId({ title: 'Preview' }, getProcessingDraftHelpId(draft.kind))}>
                 <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
               </Card>
@@ -256,42 +300,48 @@ export function ProcessingPage(): JSX.Element {
               <>
                 <div className="form-grid">
                   <Field {...withHelpId({ label: 'Event type' }, 'privacy-preview')}>
-                    <SelectInput value={privacySample.eventType} onChange={(event) => setPrivacySample((current) => ({ ...current, eventType: event.currentTarget.value }))}>
+                    <SelectInput
+                      value={privacySample.eventType}
+                      onChange={(event) => setPrivacySampleValue('eventType', event.currentTarget.value)}
+                    >
                       <option value="http.request">http.request</option>
                       <option value="http.response">http.response</option>
                       <option value="http.error">http.error</option>
                     </SelectInput>
                   </Field>
                   <Field {...withHelpId({ label: 'Channel' }, 'privacy-preview')}>
-                    <SelectInput value={privacySample.channel} onChange={(event) => setPrivacySample((current) => ({ ...current, channel: event.currentTarget.value }))}>
+                    <SelectInput
+                      value={privacySample.channel}
+                      onChange={(event) => setPrivacySampleValue('channel', event.currentTarget.value)}
+                    >
                       <option value="http">default</option>
                       <option value="audit">audit</option>
                     </SelectInput>
                   </Field>
                   <Field {...withHelpId({ label: 'Method' }, 'privacy-preview')}>
-                    <TextInput value={privacySample.method} onChange={(event) => setPrivacySample((current) => ({ ...current, method: event.currentTarget.value }))} />
+                    <TextInput value={privacySample.method} onChange={(event) => setPrivacySampleValue('method', event.currentTarget.value)} />
                   </Field>
                   <Field {...withHelpId({ label: 'Path' }, 'privacy-preview')}>
-                    <TextInput value={privacySample.path} onChange={(event) => setPrivacySample((current) => ({ ...current, path: event.currentTarget.value }))} />
+                    <TextInput value={privacySample.path} onChange={(event) => setPrivacySampleValue('path', event.currentTarget.value)} />
                   </Field>
                 </div>
                 <div className="form-grid">
                   <Field {...withHelpId({ label: 'Request headers JSON' }, 'privacy-preview')}>
-                    <TextArea rows={4} value={privacySample.requestHeaders} onChange={(event) => setPrivacySample((current) => ({ ...current, requestHeaders: event.currentTarget.value }))} />
+                    <TextArea rows={4} value={privacySample.requestHeaders} onChange={(event) => setPrivacySampleValue('requestHeaders', event.currentTarget.value)} />
                   </Field>
                   <Field {...withHelpId({ label: 'Response headers JSON' }, 'privacy-preview')}>
-                    <TextArea rows={4} value={privacySample.responseHeaders} onChange={(event) => setPrivacySample((current) => ({ ...current, responseHeaders: event.currentTarget.value }))} />
+                    <TextArea rows={4} value={privacySample.responseHeaders} onChange={(event) => setPrivacySampleValue('responseHeaders', event.currentTarget.value)} />
                   </Field>
                   <Field {...withHelpId({ label: 'State JSON' }, 'privacy-preview')}>
-                    <TextArea rows={4} value={privacySample.state} onChange={(event) => setPrivacySample((current) => ({ ...current, state: event.currentTarget.value }))} />
+                    <TextArea rows={4} value={privacySample.state} onChange={(event) => setPrivacySampleValue('state', event.currentTarget.value)} />
                   </Field>
                 </div>
                 <div className="form-grid">
                   <Field {...withHelpId({ label: 'Request body' }, 'privacy-preview')}>
-                    <TextArea rows={5} value={privacySample.requestBody} onChange={(event) => setPrivacySample((current) => ({ ...current, requestBody: event.currentTarget.value }))} />
+                    <TextArea rows={5} value={privacySample.requestBody} onChange={(event) => setPrivacySampleValue('requestBody', event.currentTarget.value)} />
                   </Field>
                   <Field {...withHelpId({ label: 'Response body' }, 'privacy-preview')}>
-                    <TextArea rows={5} value={privacySample.responseBody} onChange={(event) => setPrivacySample((current) => ({ ...current, responseBody: event.currentTarget.value }))} />
+                    <TextArea rows={5} value={privacySample.responseBody} onChange={(event) => setPrivacySampleValue('responseBody', event.currentTarget.value)} />
                   </Field>
                 </div>
               </>

@@ -1,9 +1,11 @@
 import { useLoggingPluginQuery } from '../hooks/use-operator-data.js';
-import { Badge, Card, EmptyState, KeyFacts, PageHeader } from '../components/ui.js';
+import { Badge, Button, Card, EmptyState, HealthBadge, KeyFacts, PageHeader } from '../components/ui.js';
 
 export function ChannelsPage(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
   const channels = pluginQuery.data?.runtime?.channels;
+  const runtimeUnavailable = pluginQuery.failureCount > 0 && !channels;
+  const runtimeLoading = !runtimeUnavailable && pluginQuery.isLoading && !channels;
 
   return (
     <div className="page-layout">
@@ -19,7 +21,19 @@ export function ChannelsPage(): JSX.Element {
       />
 
       {!channels ? (
-        <EmptyState title={pluginQuery.isLoading ? 'Loading channel runtime.' : 'Channel runtime unavailable.'} />
+        <>
+          <EmptyState
+            title={runtimeLoading ? 'Loading channel runtime.' : 'Channel runtime unavailable.'}
+            message={runtimeLoading
+              ? 'Gathering sampling, privacy, and destination posture for both logging channels.'
+              : 'PlugCore could not load live channel posture. Check the admin API and retry.'}
+          />
+          {runtimeUnavailable ? (
+            <div className="button-row">
+              <Button onClick={() => void pluginQuery.refetch()}>Retry loading channels</Button>
+            </div>
+          ) : null}
+        </>
       ) : (
         <div className="card-grid">
           {(['default', 'audit'] as const).map((channelName) => {
@@ -37,9 +51,7 @@ export function ChannelsPage(): JSX.Element {
                 <div className="list-row-tags">
                   <Badge tone="info">{channel.preset}</Badge>
                   <Badge tone="default">{channel.schemaProfile}</Badge>
-                  <Badge tone={channel.remote.summary.overallHealth === 'healthy' ? 'success' : 'warning'}>
-                    {channel.remote.summary.overallHealth}
-                  </Badge>
+                  <HealthBadge value={channel.remote.summary.overallHealth} />
                 </div>
 
                 <KeyFacts

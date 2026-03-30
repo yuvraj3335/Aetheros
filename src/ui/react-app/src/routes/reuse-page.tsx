@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import { Button, Card, CodeBlock, EmptyState, Field, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import { Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 type ReuseKind =
   | 'remote-http-default'
@@ -31,7 +31,37 @@ function withHelpId<Props extends object>(props: Props, helpId?: string): Props 
   return (helpId ? { ...props, helpId } : props) as Props;
 }
 
-function applyReuseDraft(config: Record<string, unknown>, draft: ReuseDraft) {
+function isReuseDraftPristine(draft: ReuseDraft): boolean {
+  return !draft.name.trim() && !draft.json.trim() && !draft.changeSummary.trim();
+}
+
+function requiresReuseDraftName(kind: ReuseKind): boolean {
+  return kind !== 'remote-http-default' && kind !== 'remote-otlp-default';
+}
+
+function applyReuseDraft(
+  config: Record<string, unknown>,
+  draft: ReuseDraft,
+): { config: Record<string, unknown>; error?: string } | null {
+  if (isReuseDraftPristine(draft)) {
+    return null;
+  }
+
+  const name = draft.name.trim();
+  if (requiresReuseDraftName(draft.kind) && !name) {
+    return {
+      config,
+      error: 'Provide a name or sink type before previewing this reusable config.',
+    };
+  }
+
+  if (!draft.json.trim()) {
+    return {
+      config,
+      error: 'Provide a reusable config JSON document before previewing or applying it.',
+    };
+  }
+
   const parsed = parseJsonText<Record<string, unknown>>(draft.json, 'Reusable config JSON');
   if (!parsed.ok) {
     return { config, error: parsed.error };
@@ -48,19 +78,19 @@ function applyReuseDraft(config: Record<string, unknown>, draft: ReuseDraft) {
     (next.remoteDefaults as Record<string, unknown>).otlp = parsed.value;
   } else if (draft.kind === 'remote-sink-default') {
     ((next.remoteDefaults as Record<string, unknown>).sinks ??= {} as Record<string, unknown>);
-    (((next.remoteDefaults as Record<string, unknown>).sinks) as Record<string, unknown>)[draft.name] = parsed.value;
+    (((next.remoteDefaults as Record<string, unknown>).sinks) as Record<string, unknown>)[name] = parsed.value;
   } else if (draft.kind === 'template-http') {
     ((((next.templates as Record<string, unknown>).outputs) as Record<string, unknown>).http ??= {} as Record<string, unknown>);
-    (((((next.templates as Record<string, unknown>).outputs) as Record<string, unknown>).http) as Record<string, unknown>)[draft.name] = parsed.value;
+    (((((next.templates as Record<string, unknown>).outputs) as Record<string, unknown>).http) as Record<string, unknown>)[name] = parsed.value;
   } else if (draft.kind === 'template-otlp') {
     ((((next.templates as Record<string, unknown>).outputs) as Record<string, unknown>).otlp ??= {} as Record<string, unknown>);
-    (((((next.templates as Record<string, unknown>).outputs) as Record<string, unknown>).otlp) as Record<string, unknown>)[draft.name] = parsed.value;
+    (((((next.templates as Record<string, unknown>).outputs) as Record<string, unknown>).otlp) as Record<string, unknown>)[name] = parsed.value;
   } else if (draft.kind === 'template-sink') {
     ((((next.templates as Record<string, unknown>).outputs) as Record<string, unknown>).sinks ??= {} as Record<string, unknown>);
-    (((((next.templates as Record<string, unknown>).outputs) as Record<string, unknown>).sinks) as Record<string, unknown>)[draft.name] = parsed.value;
+    (((((next.templates as Record<string, unknown>).outputs) as Record<string, unknown>).sinks) as Record<string, unknown>)[name] = parsed.value;
   } else {
     ((next.templates as Record<string, unknown>).delivery ??= {} as Record<string, unknown>);
-    (((next.templates as Record<string, unknown>).delivery) as Record<string, unknown>)[draft.name] = parsed.value;
+    (((next.templates as Record<string, unknown>).delivery) as Record<string, unknown>)[name] = parsed.value;
   }
 
   return { config: next };
@@ -94,10 +124,13 @@ export function ReusePage(): JSX.Element {
 
   const config = pluginQuery.data?.config as Record<string, unknown> | undefined;
   const preview = useMemo(() => (config ? applyReuseDraft(config, draft) : null), [config, draft]);
+  const setDraftValue = <Key extends keyof ReuseDraft>(key: Key, value: ReuseDraft[Key]) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
 
   const applyDraft = async () => {
     if (!preview || preview.error) {
-      pushToast(preview?.error ?? 'Provide a valid reusable-config JSON document first.', 'error');
+      pushToast(preview?.error ?? 'Fill in the reusable config draft before applying it.', 'error');
       return;
     }
 
@@ -161,7 +194,10 @@ export function ReusePage(): JSX.Element {
           <Card {...withHelpId({ title: 'Create or update reusable config' }, 'templates-defaults')}>
             <div className="form-grid">
               <Field {...withHelpId({ label: 'Kind' }, 'templates-defaults')}>
-                <SelectInput value={draft.kind} onChange={(event) => setDraft((current) => ({ ...current, kind: event.currentTarget.value as ReuseKind }))}>
+                <SelectInput
+                  value={draft.kind}
+                  onChange={(event) => setDraftValue('kind', event.currentTarget.value as ReuseKind)}
+                >
                   <option value="remote-http-default">Remote default: HTTP</option>
                   <option value="remote-otlp-default">Remote default: OTLP</option>
                   <option value="remote-sink-default">Remote default: sink type</option>
@@ -177,18 +213,23 @@ export function ReusePage(): JSX.Element {
                   hint: 'Required for sink defaults and named templates.',
                 }, 'templates-defaults')}
               >
-                <TextInput value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.currentTarget.value }))} />
+                <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
               </Field>
               <Field {...withHelpId({ label: 'Change summary' }, 'templates-defaults')}>
-                <TextInput value={draft.changeSummary} onChange={(event) => setDraft((current) => ({ ...current, changeSummary: event.currentTarget.value }))} />
+                <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
               </Field>
             </div>
             <Field {...withHelpId({ label: 'Reusable config JSON' }, 'templates-defaults')}>
-              <TextArea rows={14} value={draft.json} onChange={(event) => setDraft((current) => ({ ...current, json: event.currentTarget.value }))} placeholder='{"headers":{"x-env":"prod"},"timeoutMs":2000}' />
+              <TextArea
+                rows={14}
+                value={draft.json}
+                onChange={(event) => setDraftValue('json', event.currentTarget.value)}
+                placeholder='{"headers":{"x-env":"prod"},"timeoutMs":2000}'
+              />
             </Field>
 
             <div className="button-row">
-              <Button tone="primary" disabled={applyMutation.isPending} onClick={applyDraft}>
+              <Button tone="primary" disabled={applyMutation.isPending || !preview || !!preview.error} onClick={applyDraft}>
                 Apply reusable config
               </Button>
               <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-reuse-draft.yaml') : undefined}>
@@ -196,7 +237,9 @@ export function ReusePage(): JSX.Element {
               </Button>
             </div>
 
-            {preview ? (
+            {preview?.error ? <Notice tone="danger">{preview.error}</Notice> : null}
+
+            {preview && !preview.error ? (
               <Card {...withHelpId({ title: 'Preview' }, 'templates-defaults')}>
                 <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
               </Card>

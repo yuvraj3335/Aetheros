@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R27
+> **Next recommended slice:** R28
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 26 |
+| Done | 27 |
 | In progress | 0 |
-| Pending | 5 |
+| Pending | 4 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -45,7 +45,7 @@
 | R24 | ui/events+simulator | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R25 | ui/configuration+outputs | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R26 | ui/delivery+metrics+spillover | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
-| R27 | ui/secondary pages | P6 | pending | - | - | - | - | - |
+| R27 | ui/secondary pages | P6 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
 | R28 | ui/shared components+libs | P6 | pending | - | - | - | - | - |
 | R29 | rules/engine+matchers | P7 | pending | - | - | - | - | - |
 | R30 | plugins/logging subsystem | P7 | pending | - | - | - | - | - |
@@ -1969,29 +1969,146 @@ _None_
 
 ### R27 -- UI Secondary Pages
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/ui/react-app/src/routes/capabilities-page.tsx`
+- **Function:** `CapabilitiesPage` (line 7)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The route used `isError` to decide whether the catalog was unavailable, which meant React Query retries kept the page pinned to a loading empty state after the first failed fetch.
+- **Failure scenario:** When `/capabilities` returned a 5xx, operators kept seeing "Loading capability catalog." instead of a retryable error state, so the page looked stalled rather than failed.
+- **Recommended fix:** Switch the empty-state decision to `failureCount > 0 && !data`, add explanatory copy, and surface a retry button.
+
+- **File:** `src/ui/react-app/src/routes/channels-page.tsx`
+- **Function:** `ChannelsPage` (line 4)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The route had the same retry-state problem as Capabilities and never surfaced an unavailable state until retries fully exhausted.
+- **Failure scenario:** When `/plugins/logging` failed, the Channels page stayed on "Loading channel runtime." and hid the only useful operator action, which is retrying the fetch.
+- **Recommended fix:** Promote first-failure-without-data to an unavailable state and render clear retry guidance.
+
+- **File:** `src/ui/react-app/src/routes/learn-page.tsx`
+- **Function:** `LearnPage` (line 41)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** API explorer filtering kept the previously selected endpoint detail panel mounted even when the current filter matched zero routes.
+- **Failure scenario:** Searching for a nonexistent endpoint left the list blank while stale request/response examples and a live "Try It" CTA remained visible for a route hidden by the current filter.
+- **Recommended fix:** Split the explorer into explicit loading, unavailable, no-results, and active-selection states so zero matches suppress stale endpoint details.
+
+- **File:** `src/ui/react-app/src/routes/learn-page.tsx`
+- **Function:** `LearnPage` draft editors (lines 72, 448)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The API request JSON editors read `event.currentTarget.value` inside functional state updaters.
+- **Failure scenario:** Editing path/query/header/body JSON in the API explorer could throw `Cannot read properties of null (reading 'value')` instead of updating the draft.
+- **Recommended fix:** Capture edited values before entering the state updater and route them through a stable setter helper.
+
+- **File:** `src/ui/react-app/src/routes/reuse-page.tsx`
+- **Function:** `applyReuseDraft` / `ReusePage` (lines 42, 119)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** A pristine or unnamed reusable-config draft still generated a preview object and could write empty-string keys into template/default maps.
+- **Failure scenario:** Simply visiting `/reuse` enabled Export/Apply before any valid input existed, and applying the draft could persist a `""` template key into the logging config.
+- **Recommended fix:** Treat pristine drafts as preview-less, require JSON plus a name when the selected kind is named, and disable actions until the preview is valid.
+
+- **File:** `src/ui/react-app/src/routes/reuse-page.tsx`
+- **Function:** `ReusePage` form handlers (line 127)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The reusable-config form read synthetic event values inside functional state updaters.
+- **Failure scenario:** Typing into the kind/name/summary/JSON fields could throw `Cannot read properties of null (reading 'value')` instead of updating the draft.
+- **Recommended fix:** Move field updates through a helper that receives the current value before the state updater runs.
+
+- **File:** `src/ui/react-app/src/routes/processing-page.tsx`
+- **Function:** `applyProcessingDraft` / `ProcessingPage` (lines 69, 117)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** A pristine or unnamed processing draft still generated a preview object and could create empty-string enrichment/profile keys.
+- **Failure scenario:** Simply opening `/processing` left Apply/Export enabled even though no valid profile/template existed, and applying that state could persist a blank-named processing asset.
+- **Recommended fix:** Return no preview for pristine drafts, require both a name and JSON payload, and keep actions disabled until validation passes.
+
+- **File:** `src/ui/react-app/src/routes/processing-page.tsx`
+- **Function:** `ProcessingPage` form handlers (lines 129, 132)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Both the processing draft form and the privacy sample editors read synthetic event values inside functional state updaters.
+- **Failure scenario:** Editing processing assets or privacy preview samples could throw `Cannot read properties of null (reading 'value')` and break the form interaction.
+- **Recommended fix:** Route draft/sample field edits through value-first setter helpers instead of reading from released events inside updater callbacks.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/ui/react-app/src/routes/capabilities-page.tsx:10`, `CapabilitiesPage`
+- **Failure scenario:** A failed `/capabilities` fetch kept the page in a loading-looking state with no retry guidance.
+- **Root cause:** The empty-state branch waited for `isError`, but React Query keeps `isLoading` true while retries are still active.
+- **Code change:** Switched to `failureCount > 0 && !data` for the unavailable state, added explanatory copy, and added a `Retry loading capabilities` button.
+- **Why correct:** Operators now see the page transition from loading to unavailable immediately after the first failed fetch instead of waiting for retries to finish.
+- **Compatibility:** Successful catalog loads are unchanged; only the failure presentation changed.
+
+- **Location:** `src/ui/react-app/src/routes/channels-page.tsx:7`, `ChannelsPage`
+- **Failure scenario:** A failed logging-plugin fetch left the Channels page stuck on a loading state and hid the retry path.
+- **Root cause:** The page mirrored the same `isError` gating problem as Capabilities.
+- **Code change:** Moved the unavailable state to `failureCount > 0 && !channels`, added operator-facing error copy, and exposed a retry button.
+- **Why correct:** The page now distinguishes "still loading" from "already failed" even while retries are ongoing.
+- **Compatibility:** Healthy runtime rendering is unchanged.
+
+- **Location:** `src/ui/react-app/src/routes/learn-page.tsx:176`, `LearnPage`
+- **Failure scenario:** Filtering to zero API matches left stale endpoint details and a live `Try It` CTA on screen.
+- **Root cause:** The component always fell back to the previously selected operation whenever the filtered list was empty.
+- **Code change:** Added explicit API explorer loading/unavailable/no-results branches and only render the detail card when a filtered operation is active.
+- **Why correct:** The explorer now matches the current filter state instead of showing controls for a route the list is no longer displaying.
+- **Compatibility:** Normal endpoint browsing and execution flows are unchanged when there are matches.
+
+- **Location:** `src/ui/react-app/src/routes/learn-page.tsx:72`, `LearnPage`
+- **Failure scenario:** Editing API explorer JSON inputs could throw on `event.currentTarget.value`.
+- **Root cause:** React released the synthetic event before the deferred state updater read from it.
+- **Code change:** Added a `setDraftValue` helper and now pass captured values into the updater instead of dereferencing the event inside it.
+- **Why correct:** The updater no longer depends on event lifetime, so request-editor typing is stable.
+- **Compatibility:** Field values and request execution semantics are unchanged.
+
+- **Location:** `src/ui/react-app/src/routes/reuse-page.tsx:42`, `applyReuseDraft`
+- **Failure scenario:** Blank reusable drafts generated invalid previews and could write empty-string keys into config templates/defaults.
+- **Root cause:** Empty JSON parsed as `undefined`, while blank names were still used as object keys and the page treated the resulting object as a valid preview.
+- **Code change:** Added pristine-draft detection, name-required validation, JSON-required validation, inline error notices, and disabled Apply/Export until the preview is valid.
+- **Why correct:** The page no longer manufactures config mutations from empty inputs and now validates before submit instead of after failure.
+- **Compatibility:** Valid reusable-config drafts still preview, export, and apply exactly as before.
+
+- **Location:** `src/ui/react-app/src/routes/reuse-page.tsx:127`, `ReusePage`
+- **Failure scenario:** Editing reusable-config fields could crash the form with `Cannot read properties of null (reading 'value')`.
+- **Root cause:** Functional state updaters dereferenced synthetic event objects after React released them.
+- **Code change:** Added `setDraftValue` and rewired the form handlers to pass plain values into the updater.
+- **Why correct:** Field updates no longer depend on synthetic event lifetime.
+- **Compatibility:** No API or payload behavior changed; only client-side form stability improved.
+
+- **Location:** `src/ui/react-app/src/routes/processing-page.tsx:69`, `applyProcessingDraft`
+- **Failure scenario:** Blank processing drafts generated invalid previews and could create empty-string processing asset keys.
+- **Root cause:** The route treated empty JSON/name input as a valid previewable draft.
+- **Code change:** Added pristine/name/JSON validation, inline notices, and disabled Apply/Export until the draft produces a valid preview.
+- **Why correct:** Operators now must supply a real profile/template payload before the UI offers a config mutation.
+- **Compatibility:** Valid processing drafts still preview, export, and apply the same way.
+
+- **Location:** `src/ui/react-app/src/routes/processing-page.tsx:129`, `ProcessingPage`
+- **Failure scenario:** Editing either processing draft fields or privacy sample fields could crash on `event.currentTarget.value`.
+- **Root cause:** The component used synthetic events inside deferred updater callbacks.
+- **Code change:** Added `setDraftValue` and `setPrivacySampleValue` helpers so the updaters receive stable values instead of stale event references.
+- **Why correct:** Both forms now update predictably across React’s event lifecycle.
+- **Compatibility:** Privacy preview payloads and processing draft semantics are unchanged.
 
 #### Safe Cleanup Applied
-_None yet_
+- Updated `src/ui/react-app/src/routes/channels-page.tsx` to use the shared `HealthBadge` component for channel delivery health so secondary pages match the rest of the runtime UI.
+- Added targeted regression coverage in `tests/unit/ui-react/operator-ui-pages.test.tsx` for capability/channel unavailable states, Learn API no-results handling, and Reuse/Processing draft validation.
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+- Consider expanding the Reuse page quick-delete surface to cover OTLP templates, sink templates, and remote sink defaults so delete coverage matches the create/update surface.
 
 ---
 

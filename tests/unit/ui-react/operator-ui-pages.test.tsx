@@ -110,6 +110,23 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('event-inspector')).toBeInTheDocument();
   });
 
+  it('shows a retryable unavailable state on the capabilities route when the catalog request fails', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/capabilities' && method === 'GET'
+        ? apiErrorResponse('capabilities unavailable')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/capabilities');
+
+    await screen.findByRole('heading', { name: 'Capabilities' });
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Capability catalog unavailable.' })).toBeInTheDocument();
+    });
+    expect(screen.getByText(/could not load the capability catalog/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry loading capabilities' })).toBeInTheDocument();
+  });
+
   it('renders the setup route', async () => {
     renderOperatorUiAt('/ui/setup');
     await screen.findByRole('heading', { name: 'Setup' });
@@ -223,6 +240,22 @@ describe('React operator UI pages', () => {
     expect(screen.getAllByText(/"status": "ok"/).length).toBeGreaterThan(0);
   });
 
+  it('shows a no-results state in the Learn API explorer instead of stale endpoint details', async () => {
+    renderOperatorUiAt('/ui/learn');
+
+    await screen.findByRole('heading', { name: 'Learn' });
+    expect((await screen.findAllByText('Open Swagger UI')).length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByPlaceholderText('health metrics events rules'), {
+      target: { value: 'no-such-endpoint' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'No matching endpoints' })).toBeInTheDocument();
+    });
+    expect(screen.getByText(/current filter hides every admin endpoint/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Try / })).not.toBeInTheDocument();
+  });
+
   it('applies a recipe from the recipes route', async () => {
     renderOperatorUiAt('/ui/recipes');
 
@@ -289,6 +322,23 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Channels' });
     await screen.findByText('Default channel');
     expect((await screen.findAllByText('Sampling')).length).toBeGreaterThan(0);
+  });
+
+  it('shows a retryable unavailable state on the channels route when runtime data cannot load', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/plugins/logging' && method === 'GET'
+        ? apiErrorResponse('plugin offline')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/channels');
+
+    await screen.findByRole('heading', { name: 'Channels' });
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Channel runtime unavailable.' })).toBeInTheDocument();
+    });
+    expect(screen.getByText(/could not load live channel posture/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry loading channels' })).toBeInTheDocument();
   });
 
   it('renders the outputs route', async () => {
@@ -595,11 +645,57 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Quick deletes')).toBeInTheDocument();
   });
 
+  it('keeps reusable-config apply actions disabled until the draft has a valid name and JSON body', async () => {
+    renderOperatorUiAt('/ui/reuse');
+
+    await screen.findByRole('heading', { name: 'Reusable Config' });
+    await screen.findByText('Create or update reusable config');
+    expect(screen.queryByRole('heading', { name: 'Preview' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Reusable config JSON'), {
+      target: { value: '{"headers":{"x-env":"prod"}}' },
+    });
+
+    expect(await screen.findByText(/provide a name or sink type before previewing this reusable config/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Name / type'), {
+      target: { value: 'datadog-shared' },
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Preview' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeEnabled();
+  });
+
   it('renders the processing route', async () => {
     renderOperatorUiAt('/ui/processing');
     await screen.findByRole('heading', { name: 'Processing' });
     await screen.findByText('Create or update processing assets');
     expect(screen.getByText('Privacy preview')).toBeInTheDocument();
+  });
+
+  it('keeps processing apply actions disabled until the draft has a valid name and JSON body', async () => {
+    renderOperatorUiAt('/ui/processing');
+
+    await screen.findByRole('heading', { name: 'Processing' });
+    await screen.findByText('Create or update processing assets');
+    expect(screen.queryByRole('heading', { name: 'Preview' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Template / profile JSON'), {
+      target: { value: '{"staticFields":{"team":"payments"}}' },
+    });
+
+    expect(await screen.findByText(/provide a profile or template name before previewing this processing config/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'payments-enrichment' },
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Preview' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeEnabled();
   });
 
   it('renders the configuration route', async () => {

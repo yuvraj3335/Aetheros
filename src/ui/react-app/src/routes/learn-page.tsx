@@ -69,6 +69,9 @@ export function LearnPage(): JSX.Element {
   });
   const [apiResult, setApiResult] = useState<LearnApiExecutionResult | null>(null);
   const [tutorialPreviewResults, setTutorialPreviewResults] = useState<Record<string, unknown>>({});
+  const setDraftValue = <Key extends keyof LearnApiDraft>(key: Key, value: LearnApiDraft[Key]) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
 
   const filteredHowToEntries = useMemo(
     () => filterLearnHowToEntries(howToEntries, howToSearch),
@@ -78,9 +81,9 @@ export function LearnPage(): JSX.Element {
     () => filterLearnApiOperations(operations, apiSearch),
     [apiSearch, operations],
   );
-  const selectedOperation = useMemo(
-    () => operations.find((operation) => operation.id === selectedOperationId) ?? filteredOperations[0] ?? null,
-    [filteredOperations, operations, selectedOperationId],
+  const activeOperation = useMemo(
+    () => filteredOperations.find((operation) => operation.id === selectedOperationId) ?? filteredOperations[0] ?? null,
+    [filteredOperations, selectedOperationId],
   );
 
   useEffect(() => {
@@ -104,13 +107,13 @@ export function LearnPage(): JSX.Element {
   }, [filteredOperations, selectedOperationId]);
 
   useEffect(() => {
-    if (!selectedOperation) {
+    if (!activeOperation) {
       return;
     }
 
-    setDraft(createLearnApiDraft(selectedOperation));
+    setDraft(createLearnApiDraft(activeOperation));
     setApiResult(null);
-  }, [selectedOperation?.id]);
+  }, [activeOperation?.id]);
 
   const tutorialPreviewMutation = useMutation({
     mutationFn: async (tutorial: LearnTutorial) => ({
@@ -135,11 +138,11 @@ export function LearnPage(): JSX.Element {
 
   const apiExecutionMutation = useMutation({
     mutationFn: async () => {
-      if (!selectedOperation) {
+      if (!activeOperation) {
         throw new Error('Choose an endpoint first');
       }
 
-      return executeLearnApiRequest(selectedOperation, draft);
+      return executeLearnApiRequest(activeOperation, draft);
     },
     onSuccess: (result) => {
       setApiResult(result);
@@ -151,14 +154,14 @@ export function LearnPage(): JSX.Element {
   });
 
   const runApiRequest = (): void => {
-    if (!selectedOperation) {
+    if (!activeOperation) {
       return;
     }
 
-    const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(selectedOperation.method);
+    const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(activeOperation.method);
     if (isMutating && typeof window !== 'undefined') {
       const confirmed = window.confirm(
-        `${selectedOperation.method} ${selectedOperation.path} can change the running PlugCore instance. Execute it anyway?`,
+        `${activeOperation.method} ${activeOperation.path} can change the running PlugCore instance. Execute it anyway?`,
       );
       if (!confirmed) {
         return;
@@ -170,6 +173,9 @@ export function LearnPage(): JSX.Element {
 
   const loading = capabilitiesQuery.isLoading || recipesQuery.isLoading || openApiQuery.isLoading;
   const hasError = capabilitiesQuery.isError || recipesQuery.isError || openApiQuery.isError;
+  const apiExplorerLoading = openApiQuery.isLoading && operations.length === 0;
+  const apiExplorerUnavailable = !openApiQuery.isLoading && operations.length === 0;
+  const apiFilterEmpty = operations.length > 0 && filteredOperations.length === 0;
 
   return (
     <div className="page-layout">
@@ -350,8 +356,38 @@ export function LearnPage(): JSX.Element {
           </p>
         </div>
 
-        {!selectedOperation ? (
-          <EmptyState title='No API endpoints available' message='OpenAPI metadata has not loaded yet.' />
+        {apiExplorerLoading ? (
+          <EmptyState
+            title='Loading API endpoints'
+            message='OpenAPI metadata is still loading from /api-docs/json.'
+          />
+        ) : apiExplorerUnavailable ? (
+          <EmptyState
+            title='No API endpoints available'
+            message='OpenAPI metadata is unavailable right now. Check the admin API contract endpoint and retry.'
+          />
+        ) : apiFilterEmpty ? (
+          <div className='docs-api-layout'>
+            <Card title='Endpoints' subtitle='Search all admin routes and pick one to inspect or execute.'>
+              <Field label='Filter endpoints'>
+                <TextInput
+                  placeholder='health metrics events rules'
+                  value={apiSearch}
+                  onChange={(event) => setApiSearch(event.currentTarget.value)}
+                />
+              </Field>
+              <EmptyState
+                title='No matching endpoints'
+                message='Clear the filter or try health, metrics, events, or rules.'
+              />
+            </Card>
+            <Card title='Search again' subtitle='The current filter hides every admin endpoint.'>
+              <EmptyState
+                title='No endpoint selected'
+                message='Update the filter to inspect a route or run a Try It request.'
+              />
+            </Card>
+          </div>
         ) : (
           <div className='docs-api-layout'>
             <Card title='Endpoints' subtitle='Search all admin routes and pick one to inspect or execute.'>
@@ -367,7 +403,7 @@ export function LearnPage(): JSX.Element {
                 {filteredOperations.map((operation) => (
                   <button
                     key={operation.id}
-                    className={operation.id === selectedOperation.id ? 'docs-api-item docs-api-item-active' : 'docs-api-item'}
+                    className={operation.id === activeOperation?.id ? 'docs-api-item docs-api-item-active' : 'docs-api-item'}
                     id={operation.anchorId}
                     onClick={() => setSelectedOperationId(operation.id)}
                     type='button'
@@ -386,8 +422,8 @@ export function LearnPage(): JSX.Element {
             </Card>
 
             <Card
-              title={selectedOperation.label}
-              subtitle={selectedOperation.description}
+              title={activeOperation?.label}
+              subtitle={activeOperation?.description}
               actions={(
                 <div className='button-row docs-action-row'>
                   <a className='button button-ghost' href='/api-docs'>
@@ -395,7 +431,7 @@ export function LearnPage(): JSX.Element {
                   </a>
                   <Button
                     tone='primary'
-                    aria-label={`Try ${selectedOperation.label}`}
+                    aria-label={`Try ${activeOperation?.label ?? 'selected endpoint'}`}
                     disabled={apiExecutionMutation.isPending}
                     onClick={runApiRequest}
                   >
@@ -405,8 +441,8 @@ export function LearnPage(): JSX.Element {
               )}
             >
               <div className='docs-chip-row'>
-                <Badge tone='info'>{selectedOperation.tag}</Badge>
-                {selectedOperation.requiresAuth ? <Badge tone='warning'>auth required</Badge> : <Badge tone='success'>read-safe</Badge>}
+                <Badge tone='info'>{activeOperation?.tag}</Badge>
+                {activeOperation?.requiresAuth ? <Badge tone='warning'>auth required</Badge> : <Badge tone='success'>read-safe</Badge>}
               </div>
 
               <div className='docs-code-grid'>
@@ -414,28 +450,28 @@ export function LearnPage(): JSX.Element {
                   <TextArea
                     rows={4}
                     value={draft.pathParamsText}
-                    onChange={(event) => setDraft((current) => ({ ...current, pathParamsText: event.currentTarget.value }))}
+                    onChange={(event) => setDraftValue('pathParamsText', event.currentTarget.value)}
                   />
                 </Field>
                 <Field label='Query params JSON'>
                   <TextArea
                     rows={4}
                     value={draft.queryText}
-                    onChange={(event) => setDraft((current) => ({ ...current, queryText: event.currentTarget.value }))}
+                    onChange={(event) => setDraftValue('queryText', event.currentTarget.value)}
                   />
                 </Field>
                 <Field label='Headers JSON'>
                   <TextArea
                     rows={4}
                     value={draft.headersText}
-                    onChange={(event) => setDraft((current) => ({ ...current, headersText: event.currentTarget.value }))}
+                    onChange={(event) => setDraftValue('headersText', event.currentTarget.value)}
                   />
                 </Field>
                 <Field label='Request body JSON'>
                   <TextArea
                     rows={8}
                     value={draft.bodyText}
-                    onChange={(event) => setDraft((current) => ({ ...current, bodyText: event.currentTarget.value }))}
+                    onChange={(event) => setDraftValue('bodyText', event.currentTarget.value)}
                   />
                 </Field>
               </div>
@@ -443,11 +479,11 @@ export function LearnPage(): JSX.Element {
               <div className='docs-code-grid'>
                 <div>
                   <p className='table-subtle'>Example request</p>
-                  <CodeBlock language='http' value={buildRequestPreview(selectedOperation.method, selectedOperation.path, draft)} />
+                  <CodeBlock language='http' value={buildRequestPreview(activeOperation?.method ?? 'GET', activeOperation?.path ?? '/', draft)} />
                 </div>
                 <div>
                   <p className='table-subtle'>Example response</p>
-                  <CodeBlock language='json' value={safeJsonStringify(selectedOperation.responseExample ?? { ok: true })} />
+                  <CodeBlock language='json' value={safeJsonStringify(activeOperation?.responseExample ?? { ok: true })} />
                 </div>
               </div>
 
