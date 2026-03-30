@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R31
+> **Next recommended slice:** None (all review slices complete)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 30 |
+| Done | 31 |
 | In progress | 0 |
-| Pending | 1 |
+| Pending | 0 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -49,7 +49,7 @@
 | R28 | ui/shared components+libs | P6 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R29 | rules/engine+matchers | P7 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R30 | plugins/logging subsystem | P7 | done | 2026-03-30 | 2026-03-30 | 7 | 5 | pass |
-| R31 | tests/coverage audit | P7 | pending | - | - | - | - | - |
+| R31 | tests/coverage audit | P7 | done | 2026-03-30 | 2026-03-30 | 7 | 7 | pass |
 
 ---
 
@@ -2386,26 +2386,152 @@ _None_
 
 ### R31 -- Test Coverage Audit
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `package.json`, `package-lock.json`
+- **Function:** coverage bootstrap (`npm test -- --coverage`)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Vitest coverage was configured in `vitest.config.ts`, but the workspace did not declare `@vitest/coverage-v8`, so the coverage baseline command failed before running any tests.
+- **Failure scenario:** R31 could not gather baseline coverage numbers, and any future CI or local coverage gate would fail immediately with `MISSING DEPENDENCY  Cannot find dependency '@vitest/coverage-v8'`.
+- **Recommended fix:** Add `@vitest/coverage-v8` to `devDependencies` and refresh the lockfile so the configured V8 coverage provider is available.
+
+- **File:** `src/ui/react-app/src/lib/ui-state.tsx`
+- **Function:** `OperatorUiStateProvider` auto-dismiss timer
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Toast auto-dismiss used `window.setTimeout()` without tracking or cancelling pending callbacks on dismiss or provider unmount.
+- **Failure scenario:** `npm test -- --coverage` finished the assertions but still exited non-zero because a queued toast callback fired after JSDOM teardown and crashed with `ReferenceError: window is not defined`.
+- **Recommended fix:** Track toast timers, clear them on dismiss and unmount, and use `globalThis` timers so the provider does not schedule post-unmount React updates.
+
+- **File:** `tests/unit/core/context-trace.test.ts`
+- **Function:** `Context trace extraction` malformed B3 regression coverage
+- **Category:** missing
+- **Confidence:** confirmed
+- **Description:** The earlier trace parser fix had no regression covering malformed single-header B3 values.
+- **Failure scenario:** A future change could re-accept incomplete B3 values and silently clobber request correlation without any test failure.
+- **Recommended fix:** Add a unit test that feeds a malformed `b3` header and asserts fallback to a later non-empty correlation header.
+
+- **File:** `tests/unit/core/context-trace.test.ts`
+- **Function:** `Context trace extraction` blank correlation-header regression coverage
+- **Category:** missing
+- **Confidence:** confirmed
+- **Description:** The earlier trace parser fix had no regression covering blank correlation headers being skipped in favor of later non-empty headers.
+- **Failure scenario:** Empty `x-request-id` values could replace a useful downstream correlation ID again without the suite catching it.
+- **Recommended fix:** Add a unit test that passes a blank `x-request-id` alongside a valid `x-correlation-id` and asserts the non-empty value wins.
+
+- **File:** `tests/integration/config-bootstrap.test.ts`
+- **Function:** `bootstrap server from config` runtime override coverage
+- **Category:** missing
+- **Confidence:** confirmed
+- **Description:** The R01 `fromConfigObject` bootstrap fix still lacked end-to-end coverage for proxy target overrides, buffered body limits, and rule replacement.
+- **Failure scenario:** A future regression could again drop runtime overrides during bootstrap while the test suite stayed green.
+- **Recommended fix:** Add an integration test that boots from a resolved config object and verifies override target routing, buffered-body 413 enforcement, and `getRules()` replacement through the public API.
+
+- **File:** `tests/unit/core/context.test.ts`
+- **Function:** `createContext` correlation header normalization coverage
+- **Category:** missing
+- **Confidence:** confirmed
+- **Description:** The earlier R02 header-normalization fix still lacked a regression test for array-valued `x-request-id` headers whose first entry is blank.
+- **Failure scenario:** Duplicate proxy/header normalization changes could reintroduce empty correlation IDs or incorrect logger bindings for array-valued headers without any failing test.
+- **Recommended fix:** Add a unit test that verifies blank array entries are skipped and the first non-empty correlation ID is bound into the request logger.
+
+- **File:** `tests/integration/proxy.test.ts`
+- **Function:** `should stream upstream response chunks when only logging response hooks are active`
+- **Category:** fragile
+- **Confidence:** confirmed
+- **Description:** The streaming assertion depended on `completionDelayMs >= 80`, which was too strict for normal scheduler jitter even when the proxy streamed correctly.
+- **Failure scenario:** The full suite failed with `expected 70 to be greater than or equal to 80` while the client still received `first-second` in the correct streamed order.
+- **Recommended fix:** Assert the behavioral contract instead of an exact wall-clock threshold: the first chunk must arrive before completion, and there must still be a meaningful post-first-byte delay.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `package.json`, `package-lock.json`, coverage bootstrap
+- **Failure scenario:** `npm test -- --coverage` aborted before running any tests because the configured V8 coverage provider package was missing.
+- **Root cause:** `vitest.config.ts` enabled `{ provider: 'v8' }`, but the repo did not declare `@vitest/coverage-v8` in `devDependencies`.
+- **Code change:** Added `@vitest/coverage-v8` to `devDependencies` and refreshed `package-lock.json`.
+- **Why correct:** The configured coverage provider is now resolvable, and the full baseline coverage command runs to completion.
+- **Compatibility:** No runtime behavior changed; this only repairs the test/coverage toolchain.
+
+- **Location:** `src/ui/react-app/src/lib/ui-state.tsx`, `OperatorUiStateProvider`
+- **Failure scenario:** Coverage/test runs ended with an unhandled post-teardown toast callback, causing `npm test -- --coverage` to exit non-zero even though all assertions passed.
+- **Root cause:** `pushToast()` created orphaned timeout callbacks that survived provider unmount and still called `setToasts()` after JSDOM teardown.
+- **Code change:** Tracked timeout handles in a ref, clear them on dismiss and provider unmount, and switched the timer calls to `globalThis.setTimeout` / `globalThis.clearTimeout`. Added direct regressions in `tests/unit/ui-react/ui-state.test.tsx`.
+- **Why correct:** The provider now preserves the same auto-dismiss UX while guaranteeing no toast callback survives unmount.
+- **Compatibility:** Toast behavior stays the same for operators; only the teardown safety changes.
+
+- **Location:** `tests/unit/core/context-trace.test.ts`, malformed B3 regression
+- **Failure scenario:** A future change could start accepting malformed B3 headers again and overwrite correlation fallback behavior without a red test.
+- **Root cause:** The trace parser fix from R02 only had regression coverage for malformed `traceparent`, not malformed `b3`.
+- **Code change:** Added a unit test that uses a malformed `b3` value and asserts fallback to `x-request-id`.
+- **Why correct:** The test exercises the exact failure mode that R02 fixed and protects the intended fallback semantics.
+- **Compatibility:** Test-only change; production behavior is unchanged.
+
+- **Location:** `tests/unit/core/context-trace.test.ts`, blank correlation-header regression
+- **Failure scenario:** Blank `x-request-id` headers could win over later valid correlation headers again without the suite detecting the regression.
+- **Root cause:** The R02 fix to skip blank header values had no direct assertion covering the generic correlation-header path.
+- **Code change:** Added a unit test that passes a blank `x-request-id` and valid `x-correlation-id` and asserts the non-empty value is selected.
+- **Why correct:** The test verifies the public `createContext()` outcome rather than internal parser state, which is the behavior we need to preserve.
+- **Compatibility:** Test-only change; production behavior is unchanged.
+
+- **Location:** `tests/integration/config-bootstrap.test.ts`, `fromConfigObject` runtime overrides
+- **Failure scenario:** Proxy target, request-buffering limits, or rule overrides could regress back to config-file defaults during bootstrap without any integration coverage catching it.
+- **Root cause:** R01 fixed the constructor path, but the suite still lacked a public-API regression that exercised the override behavior end-to-end.
+- **Code change:** Added an integration test that boots from `loadConfig()`, overrides proxy target/buffer settings/rules, confirms traffic goes to the override backend, and verifies oversized buffered requests still return `413`.
+- **Why correct:** The test covers the observable server behavior that broke in R01 instead of inspecting private state.
+- **Compatibility:** Test-only change; production behavior is unchanged.
+
+- **Location:** `tests/unit/core/context.test.ts`, array-valued correlation header regression
+- **Failure scenario:** Array-valued `x-request-id` headers with an empty first element could regress to empty or incorrect correlation bindings without a failing unit test.
+- **Root cause:** The R02 normalization fix had no assertion for the array-valued correlation-header path.
+- **Code change:** Added a unit test that feeds `[' ', 'ext-req-123']` and asserts both `ctx.request.correlationId` and the bound logger `correlationId`.
+- **Why correct:** The test exercises the exact public behavior produced by `getFirstNonEmptyHeaderValue()` and `createContext()`.
+- **Compatibility:** Test-only change; production behavior is unchanged.
+
+- **Location:** `tests/integration/proxy.test.ts`, streamed-response timing assertion
+- **Failure scenario:** The full suite intermittently failed even though the proxy streamed the response correctly, because the completion delay landed below the hardcoded `80ms` threshold.
+- **Root cause:** The test asserted a brittle exact delay instead of the observable streaming contract.
+- **Code change:** Replaced `completionDelayMs >= 80` with assertions that the first chunk arrives before completion and that completion still waits more than `20ms` after the first byte.
+- **Why correct:** The revised assertion still proves the proxy starts streaming before the delayed tail finishes, while tolerating normal scheduler variation.
+- **Compatibility:** Test-only change; production behavior is unchanged.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `tests/unit/core/hook-timeout.test.ts`
+- **Function:** `Plugin hook timeout enforcement` timing assertions (lines 71-107)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** These tests assert wall-clock elapsed time with `Date.now()` and broad `<500ms` thresholds against a `100ms` timeout.
+- **Rationale for deferral:** They pass today, but removing the real-time dependency cleanly would require a fake-timer or injectable-clock refactor across the timeout helper tests.
+
+- **File:** `tests/unit/admin/sse-route.test.ts`
+- **Function:** `readSseEvents` (lines 227-236)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** The helper uses a real clock deadline plus a per-iteration `Promise.race()` timeout, which can still flake on very slow CI or under debugger pauses.
+- **Rationale for deferral:** The helper is passing now; hardening it would be a broader test-harness cleanup rather than a slice-sized correctness fix.
+
+- **File:** `tests/unit/plugins/logging/http-delivery.test.ts`, `tests/unit/plugins/logging/otlp-delivery.test.ts`
+- **Function:** TLS/flush assertions around `fetchMock` wait loops (for example lines 259-263 and 206-210)
+- **Category:** fragile
+- **Confidence:** likely
+- **Description:** Several delivery tests pin exact `fetchMock` call counts (`toHaveBeenCalledTimes(1)`) rather than asserting the eventual transport behavior, which couples them to current retry/flush scheduling.
+- **Rationale for deferral:** The assertions are still green and currently useful, but loosening them safely would require a larger pass across the delivery test suite.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- coverage: PASS (`npm test -- --coverage`) -- 65 files, 806 tests, 78.25% statements, 67.43% branches, 82.70% functions, 78.36% lines
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`) -- 65 files, 806 tests
 
 #### Follow-up Items
-_None yet_
+- Top uncovered P1/P2 risk gap: `src/core/policy-resolution.ts` (67.50% lines). Scenario: request-scoped logging override merges, cached policy reuse, and audit/default response-body limit selection remain lightly covered. Skeleton test: `it('reuses a request-scoped logging policy cache while preserving override-specific trace header priority and response capture limits')`.
+- Top uncovered P1/P2 risk gap: `src/core/server.ts` (83.71% lines). Scenario: shutdown timeout cleanup, failed-startup plugin destruction, and post-close address handling still rely mostly on indirect coverage. Skeleton test: `it('logs destroy failures during failed startup cleanup and returns a null address after shutdown')`.
+- Top uncovered P1/P2 risk gap: `src/config/diagnostics.ts` (61.97% lines, 45.63% branches). Scenario: fuzzy-match thresholds and deep pointer traversal can still hide or over-suggest fixes for adjacent invalid values. Skeleton test: `it('suppresses distant suggestions while still resolving deep array/object pointers for nearby candidate values')`.
+- Top uncovered P1/P2 risk gap: `src/config/interop/otel.ts` (56.29% lines). Scenario: authenticator-extension warnings, legacy OTLP HTTP endpoint failures, and TLS/compression translation branches remain thinly covered. Skeleton test: `it('warns on authenticator extensions and rejects legacy OTLP exporters that lack an HTTP logs endpoint')`.
+- Top uncovered P1/P2 risk gap: `src/config/interop/fluentbit.ts` (54.72% lines). Scenario: classic Fluent Bit continuation lines, duplicate-key normalization, and unsupported list parsing still lack a focused fixture matrix. Skeleton test: `it('warns when classic Fluent Bit output blocks contain continued lines that cannot be represented faithfully')`.
+- Review-plan inventory drift remains: `review/REVIEW_PLAN.md` says 63 files in `tests/`, while the current repo contains 70 files under `tests/` (27,491 lines total).

@@ -1,7 +1,9 @@
 import {
   createContext,
+  useEffect,
   useContext,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
@@ -51,6 +53,14 @@ export function OperatorUiStateProvider({ children }: PropsWithChildren): JSX.El
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [eventFilters, setStoredEventFilters] = useState<EventFilterState>(DEFAULT_EVENT_FILTERS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const toastTimeouts = useRef(new Map<string, ReturnType<typeof globalThis.setTimeout>>());
+
+  useEffect(() => () => {
+    for (const timeout of toastTimeouts.current.values()) {
+      globalThis.clearTimeout(timeout);
+    }
+    toastTimeouts.current.clear();
+  }, []);
 
   const value = useMemo<OperatorUiUiContextValue>(() => ({
     sidebarOpen,
@@ -66,11 +76,18 @@ export function OperatorUiStateProvider({ children }: PropsWithChildren): JSX.El
     pushToast(message, tone = 'info') {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setToasts((current) => [...current, { id, tone, message }]);
-      window.setTimeout(() => {
+      const timeout = globalThis.setTimeout(() => {
+        toastTimeouts.current.delete(id);
         setToasts((current) => current.filter((toast) => toast.id !== id));
       }, 3500);
+      toastTimeouts.current.set(id, timeout);
     },
     dismissToast(id) {
+      const timeout = toastTimeouts.current.get(id);
+      if (timeout !== undefined) {
+        globalThis.clearTimeout(timeout);
+        toastTimeouts.current.delete(id);
+      }
       setToasts((current) => current.filter((toast) => toast.id !== id));
     },
   }), [eventFilters, sidebarOpen, toasts]);

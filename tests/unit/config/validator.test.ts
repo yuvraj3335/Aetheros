@@ -213,6 +213,25 @@ describe('validateConfig', () => {
     expect(result.valid).toBe(true);
     expect(result.errors).toEqual([]);
   });
+
+  it('ignores admin mTLS file validation when the admin server is disabled', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        enabled: false,
+        auth: {
+          mtls: {
+            certFile: './missing-admin-cert.pem',
+            keyFile: './missing-admin-key.pem',
+            caFile: './missing-admin-ca.pem',
+          },
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
 });
 
 describe('validatePluginConfig', () => {

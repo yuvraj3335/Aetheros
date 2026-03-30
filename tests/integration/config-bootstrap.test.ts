@@ -4,20 +4,31 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import pino from 'pino';
+import { loadConfig } from '../../src/config/loader.js';
 import { PlugCoreServer } from '../../src/core/server.js';
+import { PluginRegistry } from '../../src/plugins/registry.js';
+import { createNoopPlugin } from '../fixtures/noop-plugin.js';
 import { createTestBackend, type TestBackend } from '../fixtures/test-backend.js';
 
 function httpRequest(
   url: string,
   method = 'GET',
+  body?: string,
+  headers?: Record<string, string>,
 ): Promise<{ statusCode: number; headers: http.IncomingHttpHeaders; body: string }> {
   return new Promise((resolve, reject) => {
     const parsed = new URL(url);
+    const reqHeaders: Record<string, string> = { ...headers };
+    if (body) {
+      reqHeaders['content-type'] = 'application/json';
+      reqHeaders['content-length'] = Buffer.byteLength(body).toString();
+    }
     const req = http.request({
       hostname: parsed.hostname,
       port: parsed.port,
       path: parsed.pathname + parsed.search,
       method,
+      headers: reqHeaders,
     }, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (chunk) => chunks.push(chunk));
@@ -29,6 +40,9 @@ function httpRequest(
     });
 
     req.on('error', reject);
+    if (body) {
+      req.write(body);
+    }
     req.end();
   });
 }
@@ -151,6 +165,144 @@ server:
     }
   });
 
+  it('applies proxy overrides when bootstrapping from a config object', async () => {
+    const overrideBackend = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ status: 'override-object' }));
+    });
+    await new Promise<void>((resolve) => overrideBackend.listen(0, '127.0.0.1', () => resolve()));
+    const overrideAddress = overrideBackend.address();
+    if (!overrideAddress || typeof overrideAddress === 'string') {
+      throw new Error('Failed to start override backend');
+    }
+
+    const server = PlugCoreServer.fromConfigObject({
+      server: {
+        port: 0,
+        host: '127.0.0.1',
+        trustProxy: false,
+        bufferRequestBody: false,
+        maxRequestBodyBytes: 1048576,
+      },
+      proxy: {
+        target: backend.url,
+        timeout: 30000,
+        changeOrigin: true,
+        xfwd: true,
+      },
+      admin: {
+        port: 9090,
+        enabled: true,
+      },
+      plugins: {},
+      rules: [],
+    }, {
+      logger,
+      port: 0,
+      host: '127.0.0.1',
+      proxy: {
+        target: `http://127.0.0.1:${overrideAddress.port}`,
+      },
+    });
+
+    try {
+      await server.start();
+      const res = await httpRequest(`http://127.0.0.1:${server.address!.port}/health`);
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual({ status: 'override-object' });
+    } finally {
+      await server.stop().catch(() => undefined);
+      await new Promise<void>((resolve, reject) => {
+        overrideBackend.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  });
+
+  it('applies request buffering overrides when bootstrapping from a config object', async () => {
+    const server = PlugCoreServer.fromConfigObject({
+      server: {
+        port: 0,
+        host: '127.0.0.1',
+        trustProxy: false,
+        bufferRequestBody: false,
+        maxRequestBodyBytes: 1048576,
+      },
+      proxy: {
+        target: backend.url,
+        timeout: 30000,
+        changeOrigin: true,
+        xfwd: true,
+      },
+      admin: {
+        port: 9090,
+        enabled: true,
+      },
+      plugins: {},
+      rules: [],
+    }, {
+      logger,
+      port: 0,
+      host: '127.0.0.1',
+      bufferRequestBody: true,
+      maxRequestBodyBytes: 16,
+    });
+
+    await server.start();
+
+    try {
+      const res = await httpRequest(
+        `http://127.0.0.1:${server.address!.port}/echo`,
+        'POST',
+        '{"too":"large-payload"}',
+      );
+
+      expect(res.statusCode).toBe(413);
+      expect(JSON.parse(res.body)).toEqual({
+        error: 'Payload Too Large',
+        message: 'Buffered request body exceeded the configured limit of 16 bytes',
+      });
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('applies trustProxy overrides when bootstrapping from a config object', async () => {
+    let observedClientIp: string | undefined;
+    const registry = new PluginRegistry();
+    registry.register(createNoopPlugin('client-ip-capture', 50, {
+      async onRequest(ctx) {
+        observedClientIp = ctx.request.clientIp;
+      },
+    }));
+
+    const config = loadConfig();
+    config.proxy.target = backend.url;
+
+    const server = PlugCoreServer.fromConfigObject(config, {
+      logger,
+      registry,
+      port: 0,
+      host: '127.0.0.1',
+      trustProxy: true,
+    });
+
+    try {
+      await server.start();
+
+      const res = await httpRequest(
+        `http://127.0.0.1:${server.address!.port}/health`,
+        'GET',
+        undefined,
+        { 'x-forwarded-for': '203.0.113.9, 198.51.100.1' },
+      );
+
+      expect(res.statusCode).toBe(200);
+      expect(observedClientIp).toBe('203.0.113.9');
+    } finally {
+      await server.stop();
+    }
+  });
+
   it('applies config defaults when sections are omitted', () => {
     const configPath = writeConfig(`
 proxy:
@@ -199,6 +351,85 @@ proxy:
         },
       },
     });
+  });
+
+  it('applies fromConfigObject runtime overrides for proxy, buffering, and rules', async () => {
+    const overrideBackend = http.createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ status: 'override', url: req.url }));
+    });
+    await new Promise<void>((resolve) => overrideBackend.listen(0, '127.0.0.1', () => resolve()));
+    const overrideAddress = overrideBackend.address();
+    if (!overrideAddress || typeof overrideAddress === 'string') {
+      throw new Error('Failed to start override backend');
+    }
+
+    const config = loadConfig();
+    config.proxy.target = backend.url;
+    const overrideRules = [
+      {
+        id: 'override-rule',
+        plugin: 'logging' as const,
+        match: { path: '/never' },
+        enabled: false,
+      },
+    ];
+
+    const server = PlugCoreServer.fromConfigObject(config, {
+      logger,
+      port: 0,
+      host: '127.0.0.1',
+      bufferRequestBody: true,
+      maxRequestBodyBytes: 16,
+      proxy: {
+        target: `http://127.0.0.1:${overrideAddress.port}`,
+      },
+      rules: overrideRules,
+    });
+
+    try {
+      await server.start();
+
+      const overrideRes = await httpRequest(`http://127.0.0.1:${server.address!.port}/health`);
+      expect(overrideRes.statusCode).toBe(200);
+      expect(JSON.parse(overrideRes.body)).toEqual({ status: 'override', url: '/health' });
+
+      const oversizedRes = await new Promise<{ statusCode: number; body: string }>((resolve, reject) => {
+        const req = http.request({
+          hostname: '127.0.0.1',
+          port: server.address!.port,
+          path: '/echo',
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'content-length': String(Buffer.byteLength('{"too":"large-payload"}')),
+          },
+        }, (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk) => chunks.push(chunk));
+          res.on('end', () => resolve({
+            statusCode: res.statusCode ?? 0,
+            body: Buffer.concat(chunks).toString(),
+          }));
+        });
+
+        req.on('error', reject);
+        req.write('{"too":"large-payload"}');
+        req.end();
+      });
+
+      expect(oversizedRes.statusCode).toBe(413);
+      expect(JSON.parse(oversizedRes.body)).toEqual({
+        error: 'Payload Too Large',
+        message: 'Buffered request body exceeded the configured limit of 16 bytes',
+      });
+      expect(server.getRules()).toEqual(overrideRules);
+    } finally {
+      await server.stop().catch(() => undefined);
+      await new Promise<void>((resolve, reject) => {
+        overrideBackend.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
   });
 
   it('registers the configured logging plugin and applies its config on start', async () => {

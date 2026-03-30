@@ -77,6 +77,30 @@ describe('Context trace extraction', () => {
     expect(ctx.request.spanId).toBeUndefined();
   });
 
+  it('should ignore malformed B3 values and fall back to a later correlation header', () => {
+    const req = createMockReq({
+      b3: 'traceonly-',
+      'x-request-id': 'ext-req-id-456',
+    });
+    const ctx = createContext(req, createMockRes(), {});
+
+    expect(ctx.request.correlationId).toBe('ext-req-id-456');
+    expect(ctx.request.traceId).toBeUndefined();
+    expect(ctx.request.spanId).toBeUndefined();
+  });
+
+  it('should ignore blank correlation headers and keep a later non-empty value', () => {
+    const req = createMockReq({
+      'x-request-id': '   ',
+      'x-correlation-id': 'corr-789',
+    });
+    const ctx = createContext(req, createMockRes(), {});
+
+    expect(ctx.request.correlationId).toBe('corr-789');
+    expect(ctx.request.traceId).toBeUndefined();
+    expect(ctx.request.spanId).toBeUndefined();
+  });
+
   it('should fall back to x-request-id for correlationId when no trace headers present', () => {
     const req = createMockReq({
       'x-request-id': 'ext-req-id-123',

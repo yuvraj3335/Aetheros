@@ -25,6 +25,9 @@ async function canListenOnLoopback(): Promise<boolean> {
 
 export default defineConfig(async () => {
   const loopbackAvailable = await canListenOnLoopback();
+  const coverageEnabled = process.argv.some(
+    (arg) => arg === '--coverage' || arg.startsWith('--coverage.'),
+  );
 
   return {
     test: {
@@ -36,6 +39,7 @@ export default defineConfig(async () => {
         ['tests/unit/ui-react/**/*.test.tsx', 'jsdom'],
       ],
       setupFiles: ['tests/setup/react.ts'],
+      fileParallelism: !coverageEnabled,
       exclude: loopbackAvailable
         ? [...configDefaults.exclude]
         : [...configDefaults.exclude, ...LOOPBACK_BOUND_TESTS],

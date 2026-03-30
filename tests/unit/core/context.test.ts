@@ -182,6 +182,16 @@ describe('createContext', () => {
       expect(ctx.request.correlationId).toBe('corr-456');
     });
 
+    it('should skip blank x-request-id header array entries and use the first non-empty value', () => {
+      const req = createMockReq();
+      req.headers['x-request-id'] = [' ', 'ext-req-123'];
+      const res = createMockRes(req);
+      const ctx = createContext(req, res, { targetUrl: 'http://localhost:8080' });
+
+      expect(ctx.request.correlationId).toBe('ext-req-123');
+      expect(ctx.logger.bindings().correlationId).toBe('ext-req-123');
+    });
+
     it('should extract trace-id from traceparent header', () => {
       const req = createMockReq({ headers: { traceparent: '00-abcdef1234567890abcdef1234567890-1234567890abcdef-01' } });
       const res = createMockRes(req);

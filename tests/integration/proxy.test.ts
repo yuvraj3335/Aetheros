@@ -227,7 +227,8 @@ describe('Proxy integration tests', () => {
 
       expect(firstByteTiming.statusCode).toBe(200);
       expect(firstByteTiming.body).toBe('first-second');
-      expect(firstByteTiming.completionDelayMs).toBeGreaterThanOrEqual(80);
+      expect(firstByteTiming.firstChunkDelayMs).toBeLessThan(firstByteTiming.completionDelayMs);
+      expect(firstByteTiming.completionDelayMs).toBeGreaterThan(20);
     });
   });
 
