@@ -21,10 +21,11 @@
 <!-- Changed 2026-03-31: P74-T3 shipped the discovery/knowledge-surface alignment pass; P75-T1 is now the next product-layer refinement task on the same React/OpenAPI stack -->
 <!-- Changed 2026-03-31: P75-T1 shipped the interaction polish/responsive hardening pass; P75-T2 is now the next product-layer refinement task on the same React/OpenAPI stack -->
 <!-- Changed 2026-03-31: P75-T2 shipped the visual regression guardrails/doc refresh pass; P75 is now complete and P76 is the next follow-through phase on the same React/OpenAPI stack -->
+<!-- Changed 2026-03-31: P76-T1 shipped the product-truth docs/review-inventory reconciliation; P76-T2 is now the next review follow-through task on the same React/OpenAPI stack -->
 
-> **Version:** 2.3.7
+> **Version:** 2.3.8
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete, with P76–P79 queued on the same stack
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76 is in progress with P76-T1 done, and P76-T2–P79 remain queued on the same stack
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -325,7 +326,8 @@ The next UI, review carry-forward, and hardening work does **not** reopen archit
 - `P73-T3` is complete: the calmer system now covers the runtime analytics surfaces (Channels, Event Inspector, Delivery, Spillover, and Metrics) with denser KPI strips, lighter filter/guidance panels, quieter status treatments, and calmer tables on the same React + Query + SSE stack.
 - `P74-T1`, `P74-T2`, and `P74-T3` are complete: the same calmer system now covers setup/output workflows, configuration authoring surfaces across Configuration/Reuse/Processing, and the Recipes/Learn/Capabilities discovery pages without changing the underlying React + Query + SSE + Fastify stack.
 - `P75` is complete: interaction polish, responsive hardening, dedicated route-layout guardrails, and refreshed live README screenshots now protect the refined shell/dashboard/setup/runtime/configuration/discovery surfaces on the same React + Query + SSE + Fastify stack.
-- `P76` closes the remaining product-truth/docs drift and the validation instability that blocked the unfinished review docs slice from being closed in the review tracker.
+- `P76-T1` is complete: the shipped runbook/security docs now match the real logging preflight request and protected non-mutating admin operations, and the stale review-plan test inventory count is reconciled with the current repository.
+- `P76-T2` now carries the remaining validation instability that blocked the unfinished review docs slice from being closed in the review tracker.
 - `P77` carries forward the largest deferred runtime-truth and delivery/performance review items into the main roadmap so they do not stay buried in review notes.
 - A direct code audit also confirmed several non-UI-polish gaps that deserved their own seeded work: `src/plugins/logging.plugin.ts` still centralizes orchestration in one 853-line module, the admin server still relies on plain `app.close()` while the proxy server has explicit timeout-based teardown, `src/cli/commands/start.ts` still registers async shutdown handlers without a re-entrancy guard, the largest unit tests still live in multi-thousand-line files, and the repo still lacks a first-class browser E2E harness wired into package scripts.
 - `P78` addresses the lifecycle and backend modularity side of those findings: admin/proxy shutdown parity, CLI shutdown hardening, and logging-plugin orchestration extraction.

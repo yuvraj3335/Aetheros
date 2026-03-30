@@ -21,7 +21,7 @@ PlugCore supports:
 - `X-API-Key: <key>`
 - optional mTLS identity on the admin port
 
-If auth is configured, all mutating endpoints require authentication. Two non-mutating admin workflows also require authentication when admin auth is enabled: `POST /plugins/logging/preflight` and `POST /config/import`. Read endpoints require authentication only when `admin.auth.requireAuthForReads` is true.
+If auth is configured, PlugCore authenticates every mutating endpoint plus two protected non-mutating workflows: `POST /plugins/logging/preflight` and `POST /config/import`. Read endpoints, UI/SSE routes, and read-style preview/test POST workflows follow `admin.auth.requireAuthForReads` instead.
 If both API keys and admin mTLS are configured, either a valid API key or a trusted client certificate can authenticate the request.
 
 Recommended config:
@@ -137,7 +137,7 @@ Recommended practice:
 - Authentication is disabled by default when no admin auth config is provided. This is convenient for local development but not suitable for shared environments.
 - The shipped admin auth model is all-or-nothing admin access. There is no RBAC layer yet.
 - Admin TLS and outbound delivery TLS do not hot reload.
-- Read endpoints can remain unauthenticated unless `requireAuthForReads` is explicitly enabled.
+- Read endpoints and read-style preview/test workflows can remain unauthenticated unless `requireAuthForReads` is explicitly enabled; `POST /plugins/logging/preflight` and `POST /config/import` stay protected whenever admin auth is configured.
 
 ## Verification Checklist
 

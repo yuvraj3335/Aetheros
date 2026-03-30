@@ -673,7 +673,8 @@ Each slice performs a full cycle: deep inspect, audit, dry-run reasoning, bug id
 
 ### R31 -- Test Coverage Audit
 
-**Files:** 63 test files in `tests/` (~24,500 lines)
+<!-- Changed 2026-03-31: refreshed the R31 test-inventory counts to match the current repository after the post-review roadmap work expanded the suite. -->
+**Files:** 76 test files in `tests/` (~29,161 lines as of 2026-03-31)
 
 **Approach:**
 - Run `npm test -- --coverage` for baseline numbers

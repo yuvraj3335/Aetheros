@@ -18,7 +18,7 @@ The proxy and admin surfaces are separate listeners in the same process. A degra
 - Readiness checks: `POST /plugins/logging/preflight`
 - Config history and rollback: `GET /plugins/logging/config/history`, `GET /plugins/logging/config/history/diff`, `POST /plugins/logging/config/history/:revisionId/rollback`
 
-For authenticated environments, send `Authorization: Bearer <key>` or `X-API-Key: <key>` to the admin API. Mutating endpoints always require auth when admin auth is enabled, and so do the non-mutating `POST /plugins/logging/preflight` and `POST /config/import` workflows.
+For authenticated environments, send `Authorization: Bearer <key>` or `X-API-Key: <key>` to the admin API. Mutating endpoints always require auth when admin auth is enabled. PlugCore also requires auth for the non-mutating `POST /plugins/logging/preflight` and `POST /config/import` workflows whenever admin auth is enabled.
 
 ## Runbook: Delivery Degradation And Recovery
 
@@ -54,7 +54,7 @@ Pausing does not stop request handling. Events continue to queue and then follow
 2. Run a readiness check to verify config validity, secret posture, spillover readiness, and optional destination connectivity.
 3. Run a targeted delivery test once connectivity and credentials look healthy.
 
-Example preflight request:
+Example live-config preflight request:
 
 ```json
 POST /plugins/logging/preflight
@@ -64,7 +64,7 @@ POST /plugins/logging/preflight
 }
 ```
 
-`/plugins/logging/preflight` does not accept per-destination `targets`. It inspects the active logging config and bounds remote probes with `includeConnectivity` and `maxConnectivityChecks`.
+To preflight a draft before apply, include a `config` object containing the candidate logging config in the same request body. `/plugins/logging/preflight` does not accept per-destination `targets`; it evaluates the active logging config by default and bounds remote probes with `includeConnectivity` and `maxConnectivityChecks`.
 
 Example delivery test request:
 
