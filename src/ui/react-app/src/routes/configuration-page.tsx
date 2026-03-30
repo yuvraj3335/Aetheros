@@ -131,7 +131,10 @@ export function ConfigurationPage(): JSX.Element {
   const [exportBusy, setExportBusy] = useState(false);
   const [selectedRevisionId, setSelectedRevisionId] = useState('');
   const [historyPayload, setHistoryPayload] = useState<Record<string, unknown> | null>(null);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [ruleDraft, setRuleDraft] = useState<RuleDraft>(DEFAULT_RULE_DRAFT);
+  const [ruleTestId, setRuleTestId] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<ConfigValidationResponse | null>(null);
   const [validationBusy, setValidationBusy] = useState(false);
 
@@ -170,6 +173,17 @@ export function ConfigurationPage(): JSX.Element {
       cancelled = true;
     };
   }, [configLoaded, exportFormat, pushToast]);
+
+  const configLoading = pluginQuery.isLoading && !configLoaded;
+  const configUnavailable = pluginQuery.isError && !configLoaded;
+  const rulesLoading = rulesQuery.isLoading && !rulesQuery.data;
+  const rulesUnavailable = rulesQuery.isError && !rulesQuery.data;
+  const historyLoading = historyQuery.isLoading && !historyQuery.data;
+  const historyUnavailable = historyQuery.isError && !historyQuery.data;
+  const ruleUpdateRequiresId = ruleDraft.mode === 'update' && !ruleDraft.id.trim();
+  const setRuleDraftValue = <Key extends keyof RuleDraft>(key: Key, value: RuleDraft[Key]) => {
+    setRuleDraft((current) => ({ ...current, [key]: value }));
+  };
 
   const loadImportFile = async (file: File) => {
     const nextText = await file.text();
@@ -285,13 +299,36 @@ export function ConfigurationPage(): JSX.Element {
       pushToast('Choose a revision first.', 'error');
       return;
     }
-    const revision = await api.getConfigRevision(selectedRevisionId);
-    setHistoryPayload(revision as unknown as Record<string, unknown>);
+
+    setHistoryBusy(true);
+    setHistoryError(null);
+    setHistoryPayload(null);
+    try {
+      const revision = await api.getConfigRevision(selectedRevisionId);
+      setHistoryPayload(revision as unknown as Record<string, unknown>);
+    } catch (error) {
+      const message = getRequestErrorMessage(error, 'Failed to load config history preview');
+      setHistoryError(message);
+      pushToast(message, 'error');
+    } finally {
+      setHistoryBusy(false);
+    }
   };
 
   const previewDiff = async (from: string, to: string) => {
-    const diff = await api.getConfigDiff(from, to);
-    setHistoryPayload(diff as unknown as Record<string, unknown>);
+    setHistoryBusy(true);
+    setHistoryError(null);
+    setHistoryPayload(null);
+    try {
+      const diff = await api.getConfigDiff(from, to);
+      setHistoryPayload(diff as unknown as Record<string, unknown>);
+    } catch (error) {
+      const message = getRequestErrorMessage(error, 'Failed to load config diff');
+      setHistoryError(message);
+      pushToast(message, 'error');
+    } finally {
+      setHistoryBusy(false);
+    }
   };
 
   const rollbackSelectedRevision = async () => {
@@ -314,6 +351,11 @@ export function ConfigurationPage(): JSX.Element {
   };
 
   const submitRule = async () => {
+    if (ruleUpdateRequiresId) {
+      pushToast('Enter a Rule ID or start from Edit before updating a rule.', 'error');
+      return;
+    }
+
     const built = buildRulePayload(ruleDraft);
     if ('error' in built) {
       pushToast(built.error ?? 'Invalid rule payload', 'error');
@@ -347,6 +389,15 @@ export function ConfigurationPage(): JSX.Element {
           subtitle: 'All edits still apply through config-history so changes remain auditable.',
         }, 'config-history')}
       >
+        {configLoading ? <Notice tone="info">Loading the current logging config from the admin API.</Notice> : null}
+        {configUnavailable ? (
+          <Notice tone="danger">
+            PlugCore could not load the current logging config. Retry the admin API before exporting or applying changes from this page.
+            <div className="button-row">
+              <Button onClick={() => void pluginQuery.refetch()}>Retry loading config</Button>
+            </div>
+          </Notice>
+        ) : null}
         <Field {...withHelpId({ label: 'Change summary' }, 'config-history')}>
           <TextInput value={changeSummary} onChange={(event) => setChangeSummary(event.currentTarget.value)} placeholder="Describe what this change does" />
         </Field>
@@ -600,104 +651,138 @@ export function ConfigurationPage(): JSX.Element {
           subtitle: 'Create, update, test, and delete route-level logging rules.',
         }, 'rule-overrides')}
       >
-        <DataTable
-          columns={[
-            { key: 'id', header: 'Rule', render: (row) => row.id ?? '(generated)' },
-            { key: 'enabled', header: 'Enabled', render: (row) => <Badge tone={row.enabled === false ? 'warning' : 'success'}>{row.enabled === false ? 'disabled' : 'enabled'}</Badge> },
-            { key: 'match', header: 'Match', render: (row) => JSON.stringify(row.match) },
-            { key: 'matches', header: 'Matches', render: (row) => row.stats?.totalMatches ?? 0 },
-            { key: 'last', header: 'Last match', render: (row) => row.stats?.lastMatchAt ? formatRelativeTime(row.stats.lastMatchAt) : 'Never' },
-            {
-              key: 'actions',
-              header: 'Actions',
-              render: (row) => (
-                <div className="button-row">
-                  <Button onClick={() => setRuleDraft({
-                    mode: 'update',
-                    id: row.id ?? '',
-                    enabled: row.enabled !== false,
-                    path: Array.isArray(row.match?.path) ? row.match.path.join(',') : String(row.match?.path ?? ''),
-                    methods: row.match?.methods?.join(',') ?? '',
-                    clientIp: Array.isArray(row.match?.clientIp) ? row.match.clientIp.join(',') : String(row.match?.clientIp ?? ''),
-                    headersJson: JSON.stringify(row.match?.headers ?? {}, null, 2),
-                    configJson: JSON.stringify(row.config ?? {}, null, 2),
-                    deliveryJson: JSON.stringify(row.delivery ?? {}, null, 2),
-                  })}>
-                    Edit
-                  </Button>
-                  <Button onClick={async () => {
-                    const response = await testRuleMutation.mutateAsync({
-                      id: row.id,
-                      match: row.match,
-                      config: row.config,
-                      delivery: row.delivery,
-                      enabled: row.enabled,
-                    });
-                    if (response.ok) {
-                      setHistoryPayload(response.body as unknown as Record<string, unknown>);
-                    }
-                  }}>
-                    Test
-                  </Button>
-                  <Button tone="danger" onClick={async () => {
-                    if (!row.id) return;
-                    const response = await deleteRuleMutation.mutateAsync(row.id);
-                    if (response.ok) {
-                      pushToast('Rule deleted.', 'success');
-                    } else {
-                      pushToast(response.body && 'error' in response.body ? response.body.error : 'Delete failed', 'error');
-                    }
-                  }}>
-                    Delete
-                  </Button>
-                </div>
-              ),
-            },
-          ]}
-          rows={rulesQuery.data ?? []}
-          getRowKey={(row, index) => row.id ?? `rule-${index}`}
-          emptyMessage="No rules configured."
-        />
+        {rulesLoading ? <Notice tone="info">Loading the current rule list.</Notice> : null}
+        {rulesUnavailable ? (
+          <Notice tone="danger">
+            PlugCore could not load the current rules. Check the admin API and retry before making edits from this page.
+            <div className="button-row">
+              <Button onClick={() => void rulesQuery.refetch()}>Retry loading rules</Button>
+            </div>
+          </Notice>
+        ) : (
+          <DataTable
+            columns={[
+              { key: 'id', header: 'Rule', render: (row) => row.id ?? '(generated)' },
+              { key: 'enabled', header: 'Enabled', render: (row) => <Badge tone={row.enabled === false ? 'warning' : 'success'}>{row.enabled === false ? 'disabled' : 'enabled'}</Badge> },
+              { key: 'match', header: 'Match', render: (row) => JSON.stringify(row.match) },
+              { key: 'matches', header: 'Matches', render: (row) => row.stats?.totalMatches ?? 0 },
+              { key: 'last', header: 'Last match', render: (row) => row.stats?.lastMatchAt ? formatRelativeTime(row.stats.lastMatchAt) : 'Never' },
+              {
+                key: 'actions',
+                header: 'Actions',
+                render: (row) => {
+                  const nextRuleTestId = row.id ?? '(generated)';
+                  const testingRule = testRuleMutation.isPending && ruleTestId === nextRuleTestId;
+
+                  return (
+                    <div className="button-row">
+                      <Button onClick={() => setRuleDraft({
+                        mode: 'update',
+                        id: row.id ?? '',
+                        enabled: row.enabled !== false,
+                        path: Array.isArray(row.match?.path) ? row.match.path.join(',') : String(row.match?.path ?? ''),
+                        methods: row.match?.methods?.join(',') ?? '',
+                        clientIp: Array.isArray(row.match?.clientIp) ? row.match.clientIp.join(',') : String(row.match?.clientIp ?? ''),
+                        headersJson: JSON.stringify(row.match?.headers ?? {}, null, 2),
+                        configJson: JSON.stringify(row.config ?? {}, null, 2),
+                        deliveryJson: JSON.stringify(row.delivery ?? {}, null, 2),
+                      })}>
+                        Edit
+                      </Button>
+                      <Button
+                        disabled={testRuleMutation.isPending}
+                        onClick={async () => {
+                          setRuleTestId(nextRuleTestId);
+                          setHistoryError(null);
+                          const response = await testRuleMutation.mutateAsync({
+                            id: row.id,
+                            match: row.match,
+                            config: row.config,
+                            delivery: row.delivery,
+                            enabled: row.enabled,
+                          });
+                          if (response.ok) {
+                            setHistoryPayload(response.body as unknown as Record<string, unknown>);
+                          } else {
+                            setHistoryPayload(null);
+                            pushToast(response.body && 'error' in response.body ? response.body.error : 'Rule test failed', 'error');
+                          }
+                          setRuleTestId(null);
+                        }}
+                      >
+                        {testingRule ? 'Testing...' : 'Test'}
+                      </Button>
+                      <Button tone="danger" onClick={async () => {
+                        if (!row.id) return;
+                        const response = await deleteRuleMutation.mutateAsync(row.id);
+                        if (response.ok) {
+                          pushToast('Rule deleted.', 'success');
+                        } else {
+                          pushToast(response.body && 'error' in response.body ? response.body.error : 'Delete failed', 'error');
+                        }
+                      }}>
+                        Delete
+                      </Button>
+                    </div>
+                  );
+                },
+              },
+            ]}
+            rows={rulesQuery.data ?? []}
+            getRowKey={(row, index) => row.id ?? `rule-${index}`}
+            emptyMessage="No rules configured yet. Create a rule to tailor logging by route or client."
+          />
+        )}
 
         <div className="form-grid">
           <Field {...withHelpId({ label: 'Mode' }, 'rule-overrides')}>
-            <SelectInput value={ruleDraft.mode} onChange={(event) => setRuleDraft((current) => ({ ...current, mode: event.currentTarget.value as 'create' | 'update' }))}>
+            <SelectInput value={ruleDraft.mode} onChange={(event) => setRuleDraftValue('mode', event.currentTarget.value as 'create' | 'update')}>
               <option value="create">Create</option>
               <option value="update">Update</option>
             </SelectInput>
           </Field>
-          <Field {...withHelpId({ label: 'Rule ID' }, 'rule-overrides')}>
-            <TextInput value={ruleDraft.id} onChange={(event) => setRuleDraft((current) => ({ ...current, id: event.currentTarget.value }))} />
+          <Field
+            {...withHelpId({
+              label: 'Rule ID',
+              hint: ruleDraft.mode === 'update'
+                ? 'Use Edit from the table or enter the exact rule ID you want to update.'
+                : 'Optional. Leave blank to let PlugCore generate an ID for a new rule.',
+            }, 'rule-overrides')}
+          >
+            <TextInput value={ruleDraft.id} onChange={(event) => setRuleDraftValue('id', event.currentTarget.value)} />
           </Field>
           <Field {...withHelpId({ label: 'Enabled' }, 'rule-overrides')}>
-            <SelectInput value={ruleDraft.enabled ? 'true' : 'false'} onChange={(event) => setRuleDraft((current) => ({ ...current, enabled: event.currentTarget.value === 'true' }))}>
+            <SelectInput value={ruleDraft.enabled ? 'true' : 'false'} onChange={(event) => setRuleDraftValue('enabled', event.currentTarget.value === 'true')}>
               <option value="true">enabled</option>
               <option value="false">disabled</option>
             </SelectInput>
           </Field>
           <Field {...withHelpId({ label: 'Path' }, 'rule-overrides')}>
-            <TextInput value={ruleDraft.path} onChange={(event) => setRuleDraft((current) => ({ ...current, path: event.currentTarget.value }))} placeholder="/checkout" />
+            <TextInput value={ruleDraft.path} onChange={(event) => setRuleDraftValue('path', event.currentTarget.value)} placeholder="/checkout" />
           </Field>
           <Field {...withHelpId({ label: 'Methods' }, 'rule-overrides')}>
-            <TextInput value={ruleDraft.methods} onChange={(event) => setRuleDraft((current) => ({ ...current, methods: event.currentTarget.value }))} placeholder="GET, POST" />
+            <TextInput value={ruleDraft.methods} onChange={(event) => setRuleDraftValue('methods', event.currentTarget.value)} placeholder="GET, POST" />
           </Field>
           <Field {...withHelpId({ label: 'Client IP' }, 'rule-overrides')}>
-            <TextInput value={ruleDraft.clientIp} onChange={(event) => setRuleDraft((current) => ({ ...current, clientIp: event.currentTarget.value }))} placeholder="10.0.0.0/24" />
+            <TextInput value={ruleDraft.clientIp} onChange={(event) => setRuleDraftValue('clientIp', event.currentTarget.value)} placeholder="10.0.0.0/24" />
           </Field>
         </div>
         <div className="form-grid">
           <Field {...withHelpId({ label: 'Headers JSON' }, 'rule-overrides')}>
-            <TextArea rows={5} value={ruleDraft.headersJson} onChange={(event) => setRuleDraft((current) => ({ ...current, headersJson: event.currentTarget.value }))} />
+            <TextArea rows={5} value={ruleDraft.headersJson} onChange={(event) => setRuleDraftValue('headersJson', event.currentTarget.value)} />
           </Field>
           <Field {...withHelpId({ label: 'Config override JSON' }, 'rule-overrides')}>
-            <TextArea rows={5} value={ruleDraft.configJson} onChange={(event) => setRuleDraft((current) => ({ ...current, configJson: event.currentTarget.value }))} />
+            <TextArea rows={5} value={ruleDraft.configJson} onChange={(event) => setRuleDraftValue('configJson', event.currentTarget.value)} />
           </Field>
           <Field {...withHelpId({ label: 'Delivery JSON' }, 'rule-overrides')}>
-            <TextArea rows={5} value={ruleDraft.deliveryJson} onChange={(event) => setRuleDraft((current) => ({ ...current, deliveryJson: event.currentTarget.value }))} />
+            <TextArea rows={5} value={ruleDraft.deliveryJson} onChange={(event) => setRuleDraftValue('deliveryJson', event.currentTarget.value)} />
           </Field>
         </div>
+        {ruleUpdateRequiresId ? (
+          <Notice tone="warning">Update mode needs a Rule ID before PlugCore can send the request.</Notice>
+        ) : null}
         <div className="button-row">
-          <Button tone="primary" disabled={createRuleMutation.isPending || updateRuleMutation.isPending} onClick={submitRule}>
+          <Button tone="primary" disabled={createRuleMutation.isPending || updateRuleMutation.isPending || ruleUpdateRequiresId} onClick={submitRule}>
             {ruleDraft.mode === 'create' ? 'Create rule' : 'Update rule'}
           </Button>
         </div>
@@ -709,6 +794,15 @@ export function ConfigurationPage(): JSX.Element {
           subtitle: 'Inspect revisions, open sanitized snapshots and diffs, then roll back safely.',
         }, 'config-history')}
       >
+        {historyLoading ? <Notice tone="info">Loading config history.</Notice> : null}
+        {historyUnavailable ? (
+          <Notice tone="danger">
+            PlugCore could not load config history. Check the admin API and retry before previewing diffs or rolling back.
+            <div className="button-row">
+              <Button onClick={() => void historyQuery.refetch()}>Retry loading history</Button>
+            </div>
+          </Notice>
+        ) : null}
         <div className="form-grid">
           <Field {...withHelpId({ label: 'Selected revision' }, 'config-history')}>
             <SelectInput value={selectedRevisionId} onChange={(event) => setSelectedRevisionId(event.currentTarget.value)}>
@@ -722,7 +816,9 @@ export function ConfigurationPage(): JSX.Element {
           </Field>
         </div>
         <div className="button-row">
-          <Button onClick={previewSelectedRevision}>View revision</Button>
+          <Button disabled={!selectedRevisionId || historyBusy || historyUnavailable} onClick={previewSelectedRevision}>
+            {historyBusy ? 'Loading preview...' : 'View revision'}
+          </Button>
           <Button onClick={() => {
             const revisions = historyQuery.data?.revisions ?? [];
             const selected = revisions.find((revision) => revision.id === selectedRevisionId);
@@ -731,26 +827,36 @@ export function ConfigurationPage(): JSX.Element {
             } else {
               pushToast('Selected revision has no previous baseline for diff.', 'error');
             }
-          }}>
+          }} disabled={!selectedRevisionId || historyBusy || historyUnavailable}>
             View diff
           </Button>
-          <Button tone="danger" disabled={rollbackMutation.isPending} onClick={rollbackSelectedRevision}>
+          <Button tone="danger" disabled={rollbackMutation.isPending || !selectedRevisionId || historyUnavailable} onClick={rollbackSelectedRevision}>
             Roll back
           </Button>
         </div>
+        {historyBusy ? (
+          <Notice tone="info">Loading the selected revision preview.</Notice>
+        ) : null}
+        {historyError ? (
+          <Notice tone="danger">
+            {historyError}. Choose another revision or retry once the admin API responds again.
+          </Notice>
+        ) : null}
 
-        <DataTable
-          columns={[
-            { key: 'id', header: 'Revision', render: (row) => <span className="mono-text">{row.id}</span> },
-            { key: 'when', header: 'When', render: (row) => <span>{formatTime(row.createdAt)} · {formatRelativeTime(row.createdAt)}</span> },
-            { key: 'source', header: 'Source', render: (row) => row.source },
-            { key: 'summary', header: 'Summary', render: (row) => row.changeSummary || 'Updated configuration' },
-            { key: 'changes', header: 'Changes', render: (row) => row.diffSummary?.total ?? 0 },
-          ]}
-          rows={historyQuery.data?.revisions ?? []}
-          getRowKey={(row) => row.id}
-          emptyMessage="No config revisions recorded yet."
-        />
+        {!historyLoading && !historyUnavailable ? (
+          <DataTable
+            columns={[
+              { key: 'id', header: 'Revision', render: (row) => <span className="mono-text">{row.id}</span> },
+              { key: 'when', header: 'When', render: (row) => <span>{formatTime(row.createdAt)} · {formatRelativeTime(row.createdAt)}</span> },
+              { key: 'source', header: 'Source', render: (row) => row.source },
+              { key: 'summary', header: 'Summary', render: (row) => row.changeSummary || 'Updated configuration' },
+              { key: 'changes', header: 'Changes', render: (row) => row.diffSummary?.total ?? 0 },
+            ]}
+            rows={historyQuery.data?.revisions ?? []}
+            getRowKey={(row) => row.id}
+            emptyMessage="No config revisions recorded yet."
+          />
+        ) : null}
 
         {historyPayload ? (
           <Card {...withHelpId({ title: 'Selected history payload' }, 'config-history')}>

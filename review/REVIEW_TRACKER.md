@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R25
+> **Next recommended slice:** R26
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 24 |
+| Done | 25 |
 | In progress | 0 |
-| Pending | 7 |
+| Pending | 6 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -43,7 +43,7 @@
 | R22 | ui/shell+navigation | P6 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R23 | ui/dashboard+setup | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R24 | ui/events+simulator | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
-| R25 | ui/configuration+outputs | P6 | pending | - | - | - | - | - |
+| R25 | ui/configuration+outputs | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R26 | ui/delivery+metrics+spillover | P6 | pending | - | - | - | - | - |
 | R27 | ui/secondary pages | P6 | pending | - | - | - | - | - |
 | R28 | ui/shared components+libs | P6 | pending | - | - | - | - | - |
@@ -1733,29 +1733,121 @@ _None_
 
 ### R25 -- UI Configuration & Outputs
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/ui/react-app/src/routes/configuration-page.tsx`
+- **Location:** `previewSelectedRevision` / `previewDiff` and config-history card state (`297-342`, `797-842`)
+- **Category:** integration
+- **Current behavior:** Revision previews and diffs called the admin API without any local error handling or loading state, so failed requests left stale payloads on screen and produced no inline explanation.
+- **Expected behavior:** History preview actions should clear stale payloads, show progress while the request is in flight, and surface a recovery-oriented error when the admin API cannot return a revision or diff.
+- **Fix:** Added `historyBusy` / `historyError` state, wrapped revision and diff fetches in `try/catch`, cleared stale payloads before loading, disabled the preview buttons while busy, and rendered retry-oriented notices in the history card.
+- **Why:** Operators now get trustworthy history previews and clear failure copy instead of stale JSON that looks like a fresh result.
+
+- **File:** `src/ui/react-app/src/routes/configuration-page.tsx`
+- **Location:** Rule table actions (`680-710`)
+- **Category:** integration
+- **Current behavior:** The rule dry-run action only handled success responses. Failed `/rules/test` requests silently did nothing.
+- **Expected behavior:** Rule testing should show a clear failure message when the backend rejects or cannot execute the dry run.
+- **Fix:** Added explicit error handling for the test mutation, cleared stale payloads on failure, and surfaced the API error through the existing toast system.
+- **Why:** Rule debugging now fails loudly and helpfully instead of leaving operators guessing whether anything happened.
+
+- **File:** `src/ui/react-app/src/routes/configuration-page.tsx`
+- **Location:** Rule form state updates and submit guard (`184`, `353-362`, `736-785`)
+- **Category:** usability
+- **Current behavior:** Update mode allowed submit attempts without a Rule ID, and several form handlers read `event.currentTarget.value` inside deferred state updaters, which can collapse to `null` under React’s event lifecycle.
+- **Expected behavior:** Update mode should require an ID before enabling submit, and rule form edits should snapshot the typed value before the state updater runs.
+- **Fix:** Added `setRuleDraftValue()` so handlers capture field values eagerly, surfaced an inline warning when update mode has no ID, and disabled the submit button until an ID is present.
+- **Why:** This removes a real runtime footgun from the rule editor and makes the form stable under real operator input.
+
+- **File:** `src/ui/react-app/src/routes/outputs-page.tsx`
+- **Location:** Runtime state and destination table rendering (`207-317`)
+- **Category:** integration
+- **Current behavior:** When the logging plugin query was unavailable, the page collapsed into a generic loading/empty table state and the primary action stayed in a confusing loading-disabled state.
+- **Expected behavior:** The page should clearly distinguish loading, unavailable, and empty destination states, and it should offer a retry path when runtime data cannot load.
+- **Fix:** Added explicit `runtimeLoading` / `runtimeUnavailable` and `configLoading` / `configUnavailable` handling, replaced the misleading empty table with purpose-built empty states, and added retry buttons for runtime/config reloads.
+- **Why:** Operators now understand whether PlugCore has no remote outputs yet or whether the admin API is currently unavailable.
+
+- **File:** `src/ui/react-app/src/routes/outputs-page.tsx`
+- **Location:** Destination table metrics and draft form handlers (`219-292`, `323-416`)
+- **Category:** enterprise
+- **Current behavior:** Sent/dropped counts rendered as raw numbers, and the destination draft form used the same deferred event-reading pattern that can break under React’s synthetic event lifecycle.
+- **Expected behavior:** Delivery counts should use locale-aware formatting, and every field edit should remain stable regardless of when React runs the state updater.
+- **Fix:** Added `setDraftValue()` for all destination-form handlers and formatted sent/dropped plus queue counts with `formatNumber()`.
+- **Why:** The outputs page now reads like a production dashboard and remains reliable during live editing.
+
+- **File:** `src/ui/react-app/src/routes/outputs-page.tsx`
+- **Location:** `buildDraftConfig`, OTLP branch (`161-183`)
+- **Category:** integration
+- **Current behavior:** OTLP draft generation hard-coded `protocol: 'http/json'` whenever the protocol field was non-empty instead of honoring the selected value.
+- **Expected behavior:** The generated config should reflect the protocol selected in the form.
+- **Fix:** Switched the OTLP draft builder to persist `draft.otlpProtocol.trim() || undefined`.
+- **Why:** The previewed and applied config now stays aligned with the operator’s form selection instead of depending on an implicit hard-coded value.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/ui/react-app/src/routes/configuration-page.tsx:297-342`, `previewSelectedRevision` / `previewDiff`, plus config-history UI at `797-842`
+- **Failure scenario:** A failed revision preview or diff request left the previous JSON payload mounted on screen with no inline explanation, so operators could mistake stale history data for a fresh preview.
+- **Root cause:** The preview actions awaited raw `api.getConfigRevision()` / `api.getConfigDiff()` calls without any local `try/catch`, loading state, or stale-payload reset.
+- **Code change:** Added `historyBusy` / `historyError`, wrapped both history requests in `try/catch/finally`, cleared `historyPayload` before loading, disabled preview actions while busy, and rendered explicit error/loading notices in the card.
+- **Why correct:** The config-history panel now reflects the real request lifecycle instead of reusing stale state after an API failure.
+- **Compatibility:** Successful revision and diff previews still render the same payload JSON; only the previously broken failure path changes.
+
+- **Location:** `src/ui/react-app/src/routes/configuration-page.tsx:680-710`
+- **Failure scenario:** Clicking `Test` on a rule could fail server-side and leave the page unchanged, with no toast, no inline notice, and no indication that the dry run failed.
+- **Root cause:** The rule-test action only handled `response.ok` and ignored the safe-mutation error branch entirely.
+- **Code change:** Added explicit error handling for the test mutation, cleared stale history payloads on failure, and surfaced the API error text through a toast.
+- **Why correct:** Rule-test failures now become visible to the operator immediately, which matches the rest of the page’s mutation behavior.
+- **Compatibility:** Successful dry runs still populate the payload viewer exactly as before.
+
+- **Location:** `src/ui/react-app/src/routes/configuration-page.tsx:184`, `353-362`, `736-785`
+- **Failure scenario:** Switching the rule form to update mode could still submit an invalid request with an empty Rule ID, and several rule-form edits could throw because the synthetic event had already been cleared before the state updater read it.
+- **Root cause:** The form had no update-mode ID guard and used `event.currentTarget.value` inside deferred functional state updaters.
+- **Code change:** Added `setRuleDraftValue()` to capture form values before state updates run, surfaced an inline update-mode warning, and disabled the submit button until a Rule ID is present.
+- **Why correct:** The rule editor now only sends update requests that the backend can route, and field changes no longer depend on unstable event timing.
+- **Compatibility:** Create-mode behavior is unchanged apart from safer state updates and clearer guidance.
+
+- **Location:** `src/ui/react-app/src/routes/outputs-page.tsx:207-317`
+- **Failure scenario:** If the logging-plugin query failed, the Outputs page implied that runtime data was still loading or that there were simply no remote outputs configured, which hid real admin API outages.
+- **Root cause:** The page only had a generic empty-table fallback and no dedicated unavailable-state copy for missing runtime/config data.
+- **Code change:** Added explicit loading/unavailable state handling for both runtime and config fetches, replaced the misleading table fallback with targeted empty states, and wired retry buttons to `pluginQuery.refetch()`.
+- **Why correct:** The page now maps loading, unavailable, and truly-empty output states to different UI states, which keeps the operator’s mental model accurate.
+- **Compatibility:** Successful runtime rendering is unchanged once the query resolves.
+
+- **Location:** `src/ui/react-app/src/routes/outputs-page.tsx:219-292`, `323-416`
+- **Failure scenario:** Destination-form edits could fail for the same React event-lifecycle reason as the rule form, and raw delivery counters read like debug output rather than operator-facing telemetry.
+- **Root cause:** The draft form read `event.currentTarget.value` inside deferred state updaters and rendered metrics without the project’s number-formatting helper.
+- **Code change:** Added `setDraftValue()` to snapshot all field values before updating state and formatted queue/sent/dropped metrics with `formatNumber()`.
+- **Why correct:** The draft form is now stable under React input handling, and the destination table displays professional, locale-aware counts.
+- **Compatibility:** Existing field names and destination-preview behavior stay the same; only state handling and metric presentation improve.
+
+- **Location:** `src/ui/react-app/src/routes/outputs-page.tsx:161-183`
+- **Failure scenario:** OTLP previews would ignore the selected protocol value and always serialize `http/json`, which would become a real mismatch as soon as more than one protocol option is exposed.
+- **Root cause:** The OTLP draft builder hard-coded `'http/json'` instead of persisting the selected `draft.otlpProtocol`.
+- **Code change:** Replaced the hard-coded protocol assignment with `draft.otlpProtocol.trim() || undefined`.
+- **Why correct:** The generated config now faithfully mirrors the selected form value rather than relying on a hidden constant.
+- **Compatibility:** The current single-option UI still generates `http/json`; the fix only removes the future mismatch.
 
 #### Safe Cleanup Applied
-_None yet_
+- Added R25 regression coverage in `tests/unit/ui-react/operator-ui-pages.test.tsx` for outputs unavailable/apply flows, config apply success, update-mode validation, rule-test failures, and config-history preview failures.
+- Extended `tests/unit/ui-react/test-helpers.tsx` with reusable config-history and rule-mutation mock endpoints plus shared fixture helpers so the UI tests can exercise real mutation paths instead of unhandled 404s.
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `src/ui/react-app/src/routes/configuration-page.tsx`
+- **Location:** initial config hydration (`136-140`)
+- **Category:** usability
+- **Description:** The editor only hydrates from `pluginQuery.data.config` while `configText` is empty, so a successful apply, rollback, or background refetch can leave the editor showing stale unsaved JSON instead of the latest persisted config snapshot.
+- **Recommended fix:** Decide in a future slice whether the page should explicitly rehydrate after successful config mutations or track a dirty-state flag so persisted config and in-editor draft state cannot drift silently.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- targeted UI spec: PASS (`npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`)
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+- Decide whether the Configuration editor should rehydrate from successful apply/rollback results or preserve local draft edits behind an explicit dirty-state model.
 
 ---
 

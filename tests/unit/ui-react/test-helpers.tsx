@@ -648,6 +648,53 @@ export function createFirstRunOperatorUiFixtures(): FixtureResponses {
   return fixtures;
 }
 
+function appendConfigHistoryRevision(
+  fixtures: FixtureResponses,
+  nextConfig: typeof BASE_FIXTURE_RESPONSES.plugin.config,
+  options: {
+    actor?: string;
+    changeSummary?: string;
+    source?: string;
+    rollbackTargetId?: string | null;
+    createdAt?: string;
+  } = {},
+) {
+  const createdAt = options.createdAt ?? '2026-03-29T11:00:00.000Z';
+  const previousRevisionId = fixtures.configHistory.revisions[0]?.id ?? null;
+  const nextRevisionId = `logging-cfg-${fixtures.configHistory.totalRevisions + 1}`;
+
+  fixtures.config.plugins.logging.config = clone(nextConfig);
+  fixtures.plugin.config = clone(nextConfig);
+  fixtures.configHistory.currentRevisionId = nextRevisionId;
+  fixtures.configHistory.totalRevisions += 1;
+  fixtures.plugin.configHistory.currentRevisionId = nextRevisionId;
+  fixtures.plugin.configHistory.totalRevisions = fixtures.configHistory.totalRevisions;
+  fixtures.plugin.configHistory.lastUpdatedAt = createdAt;
+  fixtures.configHistory.revisions.unshift({
+    id: nextRevisionId,
+    sequence: fixtures.configHistory.totalRevisions,
+    createdAt,
+    source: options.source ?? 'operator-ui',
+    actor: options.actor ?? 'operator-ui',
+    changeSummary: options.changeSummary ?? 'Updated logging config',
+    baseRevisionId: previousRevisionId,
+    rollbackTargetId: options.rollbackTargetId ?? null,
+    isCurrent: true,
+    diffSummary: { total: 2, added: 1, removed: 0, changed: 1 },
+    samplePaths: ['outputs.http[0]'],
+  });
+  fixtures.configHistory.revisions = fixtures.configHistory.revisions.map((revision, index) => ({
+    ...revision,
+    isCurrent: index === 0,
+  }));
+
+  return clone(fixtures.configHistory.revisions[0]);
+}
+
+function syncRulesFixture(fixtures: FixtureResponses): void {
+  fixtures.config.rules = clone(fixtures.rules);
+}
+
 export function installOperatorUiMocks(
   fixtures: FixtureResponses = createOperatorUiFixtures(),
   overrideResponse?: MockFetchOverride,
@@ -751,6 +798,106 @@ export function installOperatorUiMocks(
     if (requestUrl.pathname === '/rules' && method === 'GET') {
       return jsonResponse(fixtures.rules);
     }
+    if (requestUrl.pathname === '/rules' && method === 'POST') {
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as {
+            id?: string;
+            plugin?: string;
+            enabled?: boolean;
+            match?: Record<string, unknown>;
+            config?: Record<string, unknown>;
+            delivery?: Record<string, unknown>;
+          }
+        : {};
+      const createdRule = {
+        id: body.id ?? `rule-${fixtures.rules.length + 1}`,
+        plugin: body.plugin ?? 'logging',
+        enabled: body.enabled ?? true,
+        match: body.match ?? {},
+        config: body.config ?? {},
+        delivery: body.delivery ?? {},
+        stats: {
+          totalMatches: 0,
+          lastMatchAt: '2026-03-29T11:05:00.000Z',
+        },
+        deliverySummary: {
+          outputs: [],
+        },
+      };
+
+      fixtures.rules = [createdRule, ...fixtures.rules];
+      syncRulesFixture(fixtures);
+      return jsonResponse(createdRule, 201);
+    }
+    if (requestUrl.pathname === '/rules/test' && method === 'POST') {
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as {
+            delivery?: {
+              outputs?: string[];
+            };
+            match?: Record<string, unknown>;
+          }
+        : {};
+
+      return jsonResponse({
+        matchedEvents: clone(fixtures.recentEvents.events),
+        totalTested: fixtures.recentEvents.events.length,
+        deliverySummary: {
+          outputs: Array.isArray(body.delivery?.outputs)
+            ? body.delivery.outputs.map((destinationId) => ({ destinationId }))
+            : [],
+        },
+        outputMatches: Array.isArray(body.delivery?.outputs)
+          ? body.delivery.outputs.map((destinationId) => ({
+              destinationId,
+              matched: true,
+            }))
+          : [],
+        requestMatch: body.match ?? {},
+      });
+    }
+    if (requestUrl.pathname.startsWith('/rules/') && method === 'PUT') {
+      const id = decodeURIComponent(requestUrl.pathname.split('/').at(-1) ?? '');
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as {
+            plugin?: string;
+            enabled?: boolean;
+            match?: Record<string, unknown>;
+            config?: Record<string, unknown>;
+            delivery?: Record<string, unknown>;
+          }
+        : {};
+      const index = fixtures.rules.findIndex((rule) => rule.id === id);
+
+      if (index === -1) {
+        return new Response(JSON.stringify({ error: `Rule "${id}" not found` }), {
+          status: 404,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      fixtures.rules[index] = {
+        ...fixtures.rules[index],
+        plugin: body.plugin ?? fixtures.rules[index].plugin,
+        enabled: body.enabled ?? fixtures.rules[index].enabled,
+        match: body.match ?? fixtures.rules[index].match,
+        config: body.config ?? fixtures.rules[index].config,
+        delivery: body.delivery ?? fixtures.rules[index].delivery,
+      };
+      syncRulesFixture(fixtures);
+      return jsonResponse(fixtures.rules[index]);
+    }
+    if (requestUrl.pathname.startsWith('/rules/') && method === 'DELETE') {
+      const id = decodeURIComponent(requestUrl.pathname.split('/').at(-1) ?? '');
+      fixtures.rules = fixtures.rules.filter((rule) => rule.id !== id);
+      syncRulesFixture(fixtures);
+      return jsonResponse({
+        ok: true,
+        id,
+      });
+    }
     if (requestUrl.pathname === '/capabilities' && method === 'GET') {
       return jsonResponse(fixtures.capabilities);
     }
@@ -762,6 +909,92 @@ export function installOperatorUiMocks(
     }
     if (requestUrl.pathname === '/plugins/logging/config/history' && method === 'GET') {
       return jsonResponse(fixtures.configHistory);
+    }
+    if (requestUrl.pathname === '/plugins/logging/config/history/apply' && method === 'POST') {
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as {
+            actor?: string;
+            changeSummary?: string;
+            config?: typeof fixtures.plugin.config;
+          }
+        : {};
+      const nextConfig = clone((body.config ?? fixtures.plugin.config) as typeof fixtures.plugin.config);
+      const revision = appendConfigHistoryRevision(fixtures, nextConfig, {
+        actor: body.actor,
+        changeSummary: body.changeSummary,
+      });
+
+      return jsonResponse({
+        ok: true,
+        name: 'logging',
+        config: nextConfig,
+        revision,
+        configHistory: {
+          currentRevisionId: fixtures.configHistory.currentRevisionId,
+          totalRevisions: fixtures.configHistory.totalRevisions,
+          lastUpdatedAt: fixtures.plugin.configHistory.lastUpdatedAt,
+          maxRevisions: fixtures.configHistory.maxRevisions,
+        },
+      });
+    }
+    if (requestUrl.pathname === '/plugins/logging/config/history/diff' && method === 'GET') {
+      const fromId = requestUrl.searchParams.get('from');
+      const toId = requestUrl.searchParams.get('to');
+      const from = fixtures.configHistory.revisions.find((revision) => revision.id === fromId) ?? fixtures.configHistory.revisions.at(1) ?? fixtures.configHistory.revisions[0];
+      const to = fixtures.configHistory.revisions.find((revision) => revision.id === toId) ?? fixtures.configHistory.revisions[0];
+
+      return jsonResponse({
+        from: clone(from),
+        to: clone(to),
+        summary: clone(to.diffSummary),
+        entries: [
+          {
+            path: 'outputs.http[0]',
+            kind: 'changed',
+            before: 'primary-http',
+            after: 'primary-http',
+          },
+        ],
+        truncated: false,
+        beforeConfig: clone(fixtures.plugin.config),
+        afterConfig: clone(fixtures.plugin.config),
+      });
+    }
+    if (requestUrl.pathname.startsWith('/plugins/logging/config/history/') && requestUrl.pathname.endsWith('/rollback') && method === 'POST') {
+      const revisionId = decodeURIComponent(requestUrl.pathname.split('/').at(-2) ?? '');
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as { actor?: string; changeSummary?: string }
+        : {};
+      const revision = appendConfigHistoryRevision(fixtures, fixtures.plugin.config, {
+        actor: body.actor,
+        changeSummary: body.changeSummary ?? `Rolled back to ${revisionId}`,
+        source: 'rollback',
+        rollbackTargetId: revisionId,
+        createdAt: '2026-03-29T11:10:00.000Z',
+      });
+
+      return jsonResponse({
+        ok: true,
+        name: 'logging',
+        config: clone(fixtures.plugin.config),
+        revision,
+        configHistory: {
+          currentRevisionId: fixtures.configHistory.currentRevisionId,
+          totalRevisions: fixtures.configHistory.totalRevisions,
+          lastUpdatedAt: fixtures.plugin.configHistory.lastUpdatedAt,
+          maxRevisions: fixtures.configHistory.maxRevisions,
+        },
+      });
+    }
+    if (requestUrl.pathname.startsWith('/plugins/logging/config/history/') && method === 'GET') {
+      const revisionId = decodeURIComponent(requestUrl.pathname.split('/').at(-1) ?? '');
+      const revision = fixtures.configHistory.revisions.find((entry) => entry.id === revisionId) ?? fixtures.configHistory.revisions[0];
+
+      return jsonResponse({
+        revision: clone(revision),
+        config: clone(fixtures.plugin.config),
+        redacted: true,
+      });
     }
     if (requestUrl.pathname === '/events/recent' && method === 'GET') {
       return jsonResponse(fixtures.recentEvents);
@@ -912,9 +1145,9 @@ export function getLatestEventSource(): MockEventSource {
   return latest;
 }
 
-function jsonResponse(value: unknown): Response {
+function jsonResponse(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(clone(value)), {
-    status: 200,
+    status,
     headers: {
       'content-type': 'application/json',
     },

@@ -298,6 +298,56 @@ describe('React operator UI pages', () => {
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
   });
 
+  it('shows a clear unavailable state on the outputs route when runtime data cannot load', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/plugins/logging' && method === 'GET'
+        ? apiErrorResponse('plugin offline')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/outputs');
+
+    await screen.findByRole('heading', { name: 'Outputs' });
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Destination runtime unavailable.' })).toBeInTheDocument();
+    }, { timeout: 5000 });
+    expect(screen.getByRole('button', { name: 'Retry loading destinations' })).toBeInTheDocument();
+    expect(screen.queryByText('No remote outputs configured.')).not.toBeInTheDocument();
+  });
+
+  it('applies a destination draft from the outputs route', async () => {
+    renderOperatorUiAt('/ui/outputs');
+
+    await screen.findByRole('heading', { name: 'Outputs' });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Add destination' })).toBeEnabled();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add destination' }));
+
+    fireEvent.change(screen.getByLabelText('Destination ID'), {
+      target: {
+        value: 'backup-http',
+      },
+    });
+    fireEvent.change(screen.getByLabelText('Destination URL'), {
+      target: {
+        value: 'https://backup.example.com/v1/input',
+      },
+    });
+
+    const previewCard = (await screen.findByRole('heading', { name: 'Preview' })).closest('section');
+    expect(previewCard).not.toBeNull();
+    expect(previewCard).toHaveTextContent(/backup-http/);
+    expect(previewCard).toHaveTextContent(/backup\.example\.com/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply destination' }));
+
+    expect(await screen.findByRole('button', { name: 'Destination applied.' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Add destination draft' })).not.toBeInTheDocument();
+    });
+  });
+
   it('renders the event inspector route', async () => {
     renderOperatorUiAt('/ui/events');
     await screen.findByRole('heading', { name: 'Event Inspector' });
@@ -505,5 +555,84 @@ describe('React operator UI pages', () => {
     expect(diagnosticGroup).not.toBeNull();
     expect(diagnosticGroup).toHaveTextContent(/error/i);
     expect(diagnosticGroup).toHaveTextContent(/warning/i);
+  });
+
+  it('applies logging config changes from the configuration route', async () => {
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+    fireEvent.change(screen.getByLabelText('Change summary'), {
+      target: {
+        value: 'Raise log level',
+      },
+    });
+    fireEvent.change(screen.getByLabelText('Logging config JSON'), {
+      target: {
+        value: JSON.stringify({
+          preset: 'service',
+          level: 'debug',
+          outputs: {
+            http: [],
+          },
+        }, null, 2),
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply config' }));
+
+    expect(await screen.findByRole('button', { name: 'Logging config applied.' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Raise log level')).toBeInTheDocument();
+    });
+  });
+
+  it('blocks update mode until a rule ID is present on the configuration route', async () => {
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+    fireEvent.change(screen.getByLabelText('Mode'), {
+      target: {
+        value: 'update',
+      },
+    });
+
+    expect(screen.getByText('Update mode needs a Rule ID before PlugCore can send the request.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Update rule' })).toBeDisabled();
+  });
+
+  it('surfaces rule test failures on the configuration route instead of failing silently', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/rules/test' && method === 'POST'
+        ? apiErrorResponse('rule test unavailable')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
+
+    expect(await screen.findByRole('button', { name: 'rule test unavailable' })).toBeInTheDocument();
+  });
+
+  it('shows config history preview failures inline on the configuration route', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/plugins/logging/config/history/logging-cfg-3' && method === 'GET'
+        ? apiErrorResponse('revision preview unavailable')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+    fireEvent.change(screen.getByLabelText('Selected revision'), {
+      target: {
+        value: 'logging-cfg-3',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'View revision' }));
+
+    expect(await screen.findByRole('button', { name: 'revision preview unavailable' })).toBeInTheDocument();
+    expect(await screen.findByText('revision preview unavailable. Choose another revision or retry once the admin API responds again.')).toBeInTheDocument();
   });
 });
