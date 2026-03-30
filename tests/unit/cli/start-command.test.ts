@@ -87,6 +87,7 @@ describe('start CLI command', () => {
   const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   const processOnSpy = vi.spyOn(process, 'on').mockReturnValue(process);
+  const processOffSpy = vi.spyOn(process, 'off').mockReturnValue(process);
 
   beforeEach(() => {
     existsSyncMock.mockReset();
@@ -104,6 +105,7 @@ describe('start CLI command', () => {
     errorSpy.mockClear();
     warnSpy.mockClear();
     processOnSpy.mockClear();
+    processOffSpy.mockClear();
     fromConfigObjectMock.mockImplementation((config: unknown) => createServerInstance(config as { admin?: { enabled?: boolean; port?: number } }));
     delete process.env.PLUGCORE_PROXY_TARGET;
     delete process.env.PLUGCORE_TARGET;
@@ -366,5 +368,44 @@ describe('start CLI command', () => {
     expect(firstLogWatcherStopMock).toHaveBeenCalledTimes(1);
     expect(errorSpy).toHaveBeenCalledWith('Failed to start: admin port in use');
     expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+
+  it('guards shutdown against repeated signals and removes listeners before stopping services', async () => {
+    existsSyncMock.mockReturnValue(false);
+    const adminStopDeferred = Promise.withResolvers<void>();
+    adminStopMock.mockReturnValue(adminStopDeferred.promise);
+    const server = createServerInstance({ admin: { enabled: true, port: 9090 } });
+    fromConfigObjectMock.mockReturnValue(server);
+
+    const exitSpy = vi
+      .spyOn(process, 'exit')
+      .mockImplementation(((code?: number) => code as never) as never);
+
+    const program = new Command();
+    registerRootStartAction(program);
+
+    await program.parseAsync(['node', 'plugcore', '--target', 'http://backend:8080']);
+
+    const sigintHandler = processOnSpy.mock.calls.find(([signal]) => signal === 'SIGINT')?.[1];
+    expect(sigintHandler).toBeTypeOf('function');
+
+    const firstSignal = (sigintHandler as () => Promise<void>)();
+    const secondSignal = (sigintHandler as () => Promise<void>)();
+
+    expect(firstLogWatcherStopMock).toHaveBeenCalledTimes(1);
+    expect(logSpy.mock.calls.filter(([message]) => message === '\nShutting down...')).toHaveLength(1);
+    expect(adminStopMock).toHaveBeenCalledTimes(1);
+    expect(server.stop).not.toHaveBeenCalled();
+    expect(processOffSpy).toHaveBeenCalledTimes(2);
+    expect(processOffSpy).toHaveBeenNthCalledWith(1, 'SIGINT', sigintHandler);
+    expect(processOffSpy).toHaveBeenNthCalledWith(2, 'SIGTERM', sigintHandler);
+
+    adminStopDeferred.resolve();
+    await firstSignal;
+    await secondSignal;
+
+    expect(server.stop).toHaveBeenCalledTimes(1);
+    expect(exitSpy).toHaveBeenCalledTimes(1);
+    expect(exitSpy).toHaveBeenCalledWith(0);
   });
 });

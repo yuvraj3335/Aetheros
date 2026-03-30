@@ -6,6 +6,7 @@ import { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js'
 import type { RuleMatchStats } from '../rules/engine.js';
 import { createAdminHttpsOptions, isAdminTlsEnabled, registerAdminSecurity } from './auth.js';
 import { asLoggingPluginRuntime, type IPluginCatalog } from './interfaces/plugins.js';
+import { AdminLifecycleTracker } from './lifecycle.js';
 import { registerAdminOpenApi } from './openapi.js';
 import { registerConfigRoutes } from './routes/config.js';
 import { registerEventRoutes } from './routes/events.js';
@@ -39,6 +40,8 @@ export class AdminServer {
   private readonly startTime = Date.now();
   private readonly tlsEnabled: boolean;
   private readonly plugins: IPluginCatalog;
+  private readonly lifecycleTracker = new AdminLifecycleTracker();
+  private stopPromise: Promise<void> | null = null;
 
   constructor(options: AdminServerOptions) {
     this.options = options;
@@ -54,6 +57,7 @@ export class AdminServer {
       },
       ...(httpsOptions ? { https: httpsOptions } : {}),
     });
+    this.lifecycleTracker.attach(this.app.server);
     this.configureValidationErrors();
     registerAdminSecurity(this.app, {
       getAdminConfig: () => this.options.config?.admin,
@@ -220,7 +224,9 @@ export class AdminServer {
     registerConfigRoutes(this.app, services.config);
     registerRulesRoutes(this.app, services.rules);
     registerUiRoutes(this.app, services.ui);
-    registerSseRoutes(this.app, services.sse);
+    registerSseRoutes(this.app, services.sse, {
+      registerLongLivedConnection: (close) => this.lifecycleTracker.registerLongLivedConnection(close),
+    });
   }
 
   async start(): Promise<void> {
@@ -231,8 +237,15 @@ export class AdminServer {
     this.options.logger?.info({ port, host, protocol: this.protocol }, 'Admin API server started');
   }
 
-  async stop(): Promise<void> {
-    await this.app.close();
+  async stop(timeoutMs = 30000): Promise<void> {
+    if (!this.stopPromise) {
+      this.stopPromise = this.stopWithTimeout(timeoutMs).catch((error) => {
+        this.stopPromise = null;
+        throw error;
+      });
+    }
+
+    await this.stopPromise;
   }
 
   get address(): { port: number; host: string } | null {
@@ -249,5 +262,35 @@ export class AdminServer {
 
   get protocol(): 'http' | 'https' {
     return this.tlsEnabled ? 'https' : 'http';
+  }
+
+  private async stopWithTimeout(timeoutMs: number): Promise<void> {
+    this.options.logger?.info('Admin API graceful shutdown initiated');
+    this.lifecycleTracker.closeLongLivedConnections();
+
+    const closeIdleConnections = () => {
+      this.lifecycleTracker.closeIdleConnections(this.app.server);
+    };
+
+    const timer = setTimeout(() => {
+      this.options.logger?.warn(
+        { remaining: this.lifecycleTracker.remainingConnections },
+        'Admin shutdown timeout reached, destroying remaining connections',
+      );
+      this.lifecycleTracker.destroyRemainingConnections(this.app.server);
+    }, timeoutMs);
+    timer.unref();
+
+    const idleConnectionSweep = setInterval(closeIdleConnections, 100);
+    idleConnectionSweep.unref();
+    closeIdleConnections();
+
+    try {
+      await this.app.close();
+      this.options.logger?.info('Admin API server stopped');
+    } finally {
+      clearInterval(idleConnectionSweep);
+      clearTimeout(timer);
+    }
   }
 }

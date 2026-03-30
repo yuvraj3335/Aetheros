@@ -10,7 +10,15 @@ const STREAM_HEADERS = {
   'x-accel-buffering': 'no',
 } as const;
 
-export function registerSseRoutes(app: FastifyInstance, sseService: SseService): void {
+interface SseRouteOptions {
+  registerLongLivedConnection?: (close: () => void) => () => void;
+}
+
+export function registerSseRoutes(
+  app: FastifyInstance,
+  sseService: SseService,
+  options: SseRouteOptions = {},
+): void {
   app.get('/sse', {
     schema: getAdminRouteSchema('getOperatorUiSse'),
   }, async (request, reply) => {
@@ -23,6 +31,7 @@ export function registerSseRoutes(app: FastifyInstance, sseService: SseService):
     let pumping = false;
     let updateTimer: NodeJS.Timeout | null = null;
     let keepAliveTimer: NodeJS.Timeout | null = null;
+    let unregisterLongLivedConnection: (() => void) | null = null;
 
     const writeEvent = (event: OperatorUiSseEventEnvelope): void => {
       if (closed) {
@@ -61,6 +70,10 @@ export function registerSseRoutes(app: FastifyInstance, sseService: SseService):
       closed = true;
       if (updateTimer) clearInterval(updateTimer);
       if (keepAliveTimer) clearInterval(keepAliveTimer);
+      if (unregisterLongLivedConnection) {
+        unregisterLongLivedConnection();
+        unregisterLongLivedConnection = null;
+      }
       session.close();
       try {
         reply.raw.end();
@@ -69,6 +82,7 @@ export function registerSseRoutes(app: FastifyInstance, sseService: SseService):
       }
     };
 
+    unregisterLongLivedConnection = options.registerLongLivedConnection?.(close) ?? null;
     request.raw.on('close', close);
     writeEvent(session.getReadyEvent());
     await pump();

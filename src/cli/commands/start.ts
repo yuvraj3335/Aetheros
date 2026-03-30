@@ -166,6 +166,59 @@ function printStartupBanner(options: {
   console.log('');
 }
 
+interface ShutdownHandlerOptions {
+  stopFirstLogWatcher: StopHandle;
+  server: { stop(): Promise<void> };
+  adminServer?: { stop(): Promise<void> };
+}
+
+function installShutdownHandlers(options: ShutdownHandlerOptions): void {
+  let shutdownPromise: Promise<void> | null = null;
+
+  const shutdown = async () => {
+    if (shutdownPromise) {
+      return shutdownPromise;
+    }
+
+    process.off('SIGINT', shutdown);
+    process.off('SIGTERM', shutdown);
+
+    shutdownPromise = (async () => {
+      options.stopFirstLogWatcher.stop();
+      console.log('\nShutting down...');
+
+      const shutdownErrors: string[] = [];
+
+      if (options.adminServer) {
+        try {
+          await options.adminServer.stop();
+        } catch (error) {
+          shutdownErrors.push(`admin: ${getErrorMessage(error)}`);
+        }
+      }
+
+      try {
+        await options.server.stop();
+      } catch (error) {
+        shutdownErrors.push(`proxy: ${getErrorMessage(error)}`);
+      }
+
+      if (shutdownErrors.length > 0) {
+        console.error(`Shutdown failed: ${shutdownErrors.join('; ')}`);
+        process.exit(1);
+        return;
+      }
+
+      process.exit(0);
+    })();
+
+    return shutdownPromise;
+  };
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
 async function runStartCommand(opts: StartCommandOptions): Promise<void> {
   let startedServer: { stop(): Promise<void> } | undefined;
   let serverStarted = false;
@@ -266,16 +319,11 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
         });
       }
 
-      const shutdown = async () => {
-        stopFirstLogWatcher.stop();
-        console.log('\nShutting down...');
-        await adminServer.stop();
-        await server.stop();
-        process.exit(0);
-      };
-
-      process.on('SIGINT', shutdown);
-      process.on('SIGTERM', shutdown);
+      installShutdownHandlers({
+        stopFirstLogWatcher,
+        adminServer,
+        server,
+      });
       return;
     }
 
@@ -287,15 +335,10 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
       uiAutoOpen: false,
     });
 
-    const shutdown = async () => {
-      stopFirstLogWatcher.stop();
-      console.log('\nShutting down...');
-      await server.stop();
-      process.exit(0);
-    };
-
-    process.on('SIGINT', shutdown);
-    process.on('SIGTERM', shutdown);
+    installShutdownHandlers({
+      stopFirstLogWatcher,
+      server,
+    });
   } catch (err) {
     stopFirstLogWatcher.stop();
 
