@@ -3,16 +3,16 @@
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R35 (Performance & Capacity)
+> **Next recommended slice:** R36 (OpenAPI / Implementation / UI Drift)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 43 |
-| Done | 36 |
+| Done | 37 |
 | In progress | 0 |
-| Pending | 7 |
+| Pending | 6 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -54,7 +54,7 @@
 | R32 | admin/security-authz | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R33 | core/proxy-ssrf | P8 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R34 | config/path-disk-smuggling | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
-| R35 | perf/capacity-backpressure | P8 | pending | - | - | - | - | - |
+| R35 | perf/capacity-backpressure | P8 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R36 | openapi/impl-ui-drift | P8 | pending | - | - | - | - | - |
 | R37 | modularize/delivery-files | P8 | pending | - | - | - | - | - |
 | R38 | modularize/diagnostics-learn | P8 | pending | - | - | - | - | - |
@@ -2712,24 +2712,64 @@ _None_
 
 ### R35 — Performance & Capacity
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/plugins/logging/http-delivery.ts`
+- **Function:** `HttpDeliverySink.reserveCapacity` (line 786)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** Under `overflow: 'drop-oldest'`, when the newest event still could not fit after evicting queued entries, the sink rejected it outright instead of falling through to spillover.
+- **Failure scenario:** A destination with spillover enabled, `queue.maxItems: 1`, and a small `queue.maxBytes` would spool the evicted oldest event but silently drop the oversized newest event even though disk spillover still had capacity.
+- **Recommended fix:** After evicting old entries, persist the newest entry directly to spillover when it still cannot fit in memory.
 
-#### Fixes Applied
-_None yet_
+- **File:** `src/plugins/logging/otlp-delivery.ts`
+- **Function:** `OtlpDeliverySink.reserveCapacity` (line 616)
+- **Category:** bug
+- **Confidence:** confirmed
+- **Description:** The OTLP sink had the same `drop-oldest` overflow hole as HTTP delivery, rejecting the newest event instead of using spillover once queue eviction still left the entry too large for the in-memory budget.
+- **Failure scenario:** During collector pressure, an oversized OTLP log record could cause the current queued backlog to be spooled while the newest event was lost, breaking fail-open durability guarantees even with spillover enabled.
+- **Recommended fix:** Mirror the HTTP fix so the OTLP sink spills the newest entry when `drop-oldest` cannot free enough room.
+
+#### Confirmed Bugs Fixed
+- **Location:** `src/plugins/logging/http-delivery.ts:795`, `HttpDeliverySink.reserveCapacity`
+- **Failure scenario:** With `drop-oldest` overflow and spillover enabled, the oldest queued HTTP event was preserved to disk but the oversized newest event was dropped once the queue was empty and still too small.
+- **Root cause:** The `drop-oldest` branch only tried queue eviction and then returned `rejected` instead of delegating the newest event to spillover.
+- **Code change:** Replaced the terminal `rejected` path with `persistEntryDirectly()` after eviction still leaves the entry too large for the queue.
+- **Why correct:** This preserves fail-open durability semantics: if the queue cannot hold the newest event but spillover can, the event is retained instead of lost.
+- **Compatibility:** Existing in-memory queue behavior is unchanged; only the previously lossy overflow edge now uses the already-supported spillover path.
+
+- **Location:** `src/plugins/logging/otlp-delivery.ts:625`, `OtlpDeliverySink.reserveCapacity`
+- **Failure scenario:** OTLP destinations under the same `drop-oldest` pressure pattern could lose the newest canonical event even though spillover remained available.
+- **Root cause:** The OTLP sink duplicated the HTTP branch structure and inherited the same reject-after-evict logic.
+- **Code change:** Switched the post-eviction fallback from `rejected` to `persistEntryDirectly()` for the newest OTLP entry.
+- **Why correct:** OTLP delivery now matches the intended bounded fail-open model and retains newest events whenever spillover capacity exists.
+- **Compatibility:** Only the overflow edge changes; normal queueing, retries, replay, and drop behavior for genuinely exhausted spillover stay the same.
 
 #### Safe Cleanup Applied
-_None_
+- Added targeted regression coverage in `tests/unit/plugins/logging/http-delivery.test.ts` and `tests/unit/plugins/logging/otlp-delivery.test.ts` for the `drop-oldest` plus spillover edge case.
 
 #### Likely Issues Deferred
-_None_
+- **File:** `src/plugins/logging/event-pipeline.ts`
+- **Function:** `emitEvent` (line 65)
+- **Category:** perf
+- **Confidence:** likely
+- **Description:** The hot path still allocates multiple intermediate objects per event: processor output, schema-shaped event, optional inspector snapshot, and per-transport payload wrappers. OTLP additionally serializes once to estimate event bytes and again for batch export.
+- **Failure scenario:** High-volume deployments will pay avoidable CPU and allocation overhead on every logged request, especially when OTLP delivery and inspector capture are both enabled.
+- **Recommended fix:** Treat this as a follow-up optimization slice, because correcting it safely will require coordinated changes across event shaping, inspector snapshots, and OTLP sizing logic.
 
 #### Validation
-_Pending_
+- Hot-path allocation profile documented: `emitEvent` always runs processor output -> schema shaping -> optional inspector snapshot -> sink/transport fan-out; HTTP serializes event payloads once before batch assembly, while OTLP still pays an extra per-event serialization for byte estimation before the final batch serialization.
+- Backpressure flow traced end-to-end: `emitEvent` awaits transport `enqueue()`; each sink runs `reserveCapacity()` -> queue / spillover / drop handling -> `requestFlush()` / `flushLoop()` -> `sendBatchWithRetry()` -> `persistOrDrop()` on terminal failure -> `replay()` drains spillover later. There is no cross-transport coordinated throttle, but each transport now preserves newest entries in the confirmed `drop-oldest` overflow edge.
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
+
+#### Follow-up Items
+- Revisit OTLP hot-path sizing so byte estimation does not require serializing each event twice before delivery.
+- Consider whether future performance work should introduce a shared backpressure signal above individual delivery managers when both HTTP and OTLP transports are saturated simultaneously.
 
 ---
 

@@ -620,7 +620,10 @@ class OtlpDeliverySink {
           if (!this.isQueueFull(entry.bytes)) {
             return 'queued';
           }
-          return 'rejected';
+          return await this.persistEntryDirectly(
+            entry,
+            'delivery queue overflow: unable to fit newest entry after spilling oldest entries',
+          );
         case 'drop-newest':
           return await this.persistEntryDirectly(entry, 'delivery queue overflow: dropped newest');
         case 'block':

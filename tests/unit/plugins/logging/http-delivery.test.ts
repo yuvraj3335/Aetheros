@@ -388,6 +388,52 @@ describe('logging HTTP delivery manager', () => {
     await manager.close();
   });
 
+  it('spills the newest HTTP event when drop-oldest still cannot fit it in memory', async () => {
+    const spilloverPath = createTempDir();
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        queue: {
+          maxItems: 1,
+          maxBytes: 64,
+          overflow: 'drop-oldest',
+        },
+        batch: {
+          maxItems: 1,
+          maxBytes: 1024,
+          flushIntervalMs: 60_000,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    await manager.control('pause', { destinationId: 'remote-main' });
+    await manager.enqueue({ msg: 'a' });
+    await manager.enqueue({ msg: 'event that is too large for the in-memory queue budget' });
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      acceptedEvents: 2,
+      droppedEvents: 0,
+      queueSize: 1,
+      spillover: expect.objectContaining({
+        storedItems: 1,
+        spooledEvents: 1,
+      }),
+    }));
+
+    await manager.close();
+  });
+
   it('waits up to blockTimeoutMs before failing open when overflow policy is block', async () => {
     const manager = new HttpDeliveryManager(
       [

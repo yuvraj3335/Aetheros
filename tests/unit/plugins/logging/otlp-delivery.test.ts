@@ -512,6 +512,59 @@ describe('logging OTLP delivery manager', () => {
     await manager.close();
   });
 
+  it('spills the newest OTLP event when drop-oldest still cannot fit it in memory', async () => {
+    const spilloverPath = createTempDir();
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'http://collector:4318/v1/logs',
+        },
+      ],
+      {
+        queue: {
+          maxItems: 1,
+          maxBytes: 1000,
+          overflow: 'drop-oldest',
+        },
+        batch: {
+          maxItems: 1,
+          maxBytes: 16384,
+          flushIntervalMs: 60_000,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    await manager.control('pause', { destinationId: 'otel-main' });
+    await manager.enqueue(createEvent({ requestId: 'req-first', correlationId: 'corr-first' }));
+    await manager.enqueue(createEvent({
+      requestId: 'req-large',
+      correlationId: 'corr-large',
+      message: 'event that is too large for the in-memory queue budget',
+      enrichments: {
+        details: 'x'.repeat(5000),
+      },
+    }));
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      acceptedEvents: 2,
+      droppedEvents: 0,
+      queueSize: 0,
+      spillover: expect.objectContaining({
+        storedItems: 2,
+        spooledEvents: 2,
+      }),
+    }));
+
+    await manager.close();
+  });
+
   it('filters non-matching events with routing selectors before enqueueing OTLP batches', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
 
