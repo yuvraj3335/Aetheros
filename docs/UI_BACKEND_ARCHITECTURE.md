@@ -26,10 +26,11 @@
 <!-- Changed 2026-03-31: P77-T1 shipped the logging runtime-truth follow-through; request-scoped logging overrides now stay within the existing compiled runtime topology, runtime health/OpenAPI/CLI surfaces report bounded request-path blocking truth, and P77-T2 is now the next queued follow-through task on the same React/OpenAPI stack -->
 <!-- Changed 2026-03-31: P77-T2 completed the OTLP delivery hot-path sizing follow-through; OTLP entries are now prepared once for queue sizing and batch assembly, and the shared-backpressure evaluation concluded the existing channel-level deliveryHealth summary remains the supported cross-transport pressure signal because HTTP/OTLP bounded-block waits already overlap within a channel. -->
 <!-- Changed 2026-03-31: P78 completed after extracting the remaining logging-plugin lifecycle, hook orchestration, runtime-control, and helper glue into focused sibling modules; P79 is now the only queued post-review hardening phase on the same React/OpenAPI stack. -->
+<!-- Changed 2026-03-31: P79-T1 completed by decomposing the admin API and logging plugin megasuites into focused helper-backed domain suites; P79 remains active on the same React/OpenAPI stack with browser E2E harness work next. -->
 
 > **Version:** 2.3.11
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, and P78 are complete, and P79 remains queued on the same stack
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, and P78 are complete, and P79 is active on the same stack with P79-T1 complete and P79-T2 next
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -336,7 +337,8 @@ The next UI, review carry-forward, and hardening work does **not** reopen archit
 - `P77-T2` is complete: OTLP queue sizing now prepares export entries once and estimates bytes without enqueue-time full-request stringification, and the shared-backpressure follow-through concluded that the existing channel-level `deliveryHealth` summary remains the supported cross-transport signal because HTTP and OTLP bounded-block waits already overlap within a channel.
 - A direct code audit also confirmed several non-UI-polish gaps that deserved their own seeded work: the admin server still relied on plain `app.close()` while the proxy server had explicit timeout-based teardown, `src/cli/commands/start.ts` still registered async shutdown handlers without a re-entrancy guard, the largest unit tests still lived in multi-thousand-line files, and the repo still lacked a first-class browser E2E harness wired into package scripts. `P78` closes the shutdown and logging-plugin modularity items; `P79` carries the remaining testability and browser-regression gaps.
 - `P78` is complete: the lifecycle and backend modularity follow-through now covers admin/proxy shutdown parity, CLI shutdown hardening, and logging-plugin orchestration extraction on the same React/OpenAPI/Fastify stack.
-- `P79` addresses the safety and maintainability side: decomposing test megafiles, adding a first-class Playwright E2E harness, and isolating admin-surface composition/lifecycle boundaries more clearly.
+- `P79-T1` is complete: the largest admin and logging-plugin unit megafiles were decomposed into focused helper-backed domain suites so failures localize more clearly without reducing behavioral coverage.
+- `P79-T2` and `P79-T3` remain: add a first-class Playwright E2E harness for critical operator flows and isolate admin-surface composition/lifecycle boundaries more clearly, all on the same React/OpenAPI/Fastify stack.
 
 These phases are explicitly **not** a third migration. Do not reopen the framework, routing, data-fetching, API-contract, or build-tool choices unless a new user directive changes scope.
 

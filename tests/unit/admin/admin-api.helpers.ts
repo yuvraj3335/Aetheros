@@ -1,0 +1,140 @@
+import { vi } from 'vitest';
+import { AdminServer, type AdminServerOptions } from '../../../src/admin/server.js';
+import type { PlugCoreConfig } from '../../../src/config/schema.js';
+import type { CapturedEvent } from '../../../src/plugins/logging/event-inspector.js';
+import type { Plugin } from '../../../src/plugins/plugin.interface.js';
+import { PluginRegistry } from '../../../src/plugins/registry.js';
+
+function cloneRules(
+  rules: PlugCoreConfig['rules'],
+): PlugCoreConfig['rules'] {
+  return rules.map((rule) => structuredClone(rule));
+}
+
+export function createMockPlugin(name: string, priority = 90): Plugin {
+  return {
+    metadata: {
+      name,
+      version: '1.0.0',
+      description: `${name} plugin`,
+      priority,
+    },
+    onInit: vi.fn().mockResolvedValue(undefined),
+    onDestroy: vi.fn().mockResolvedValue(undefined),
+    getRuntimeState: vi.fn(() => ({ mode: 'ok' })),
+    controlRuntime: vi.fn(async (action, payload) => ({ ok: true, action, payload })),
+  };
+}
+
+export function createBaseConfig(): PlugCoreConfig {
+  return {
+    server: { port: 3000, host: '0.0.0.0', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
+    proxy: { target: 'http://localhost:8080', timeout: 30000, changeOrigin: true, xfwd: true },
+    admin: { port: 9090, enabled: true },
+    plugins: {
+      logging: { enabled: true, priority: 90, config: { preset: 'service' } },
+    },
+    rules: [],
+  };
+}
+
+export function createCapturedEvent(
+  overrides: Partial<CapturedEvent> & Pick<CapturedEvent, 'eventType' | 'method' | 'path'>,
+): CapturedEvent {
+  return {
+    seq: overrides.seq ?? 1,
+    capturedAt: overrides.capturedAt ?? '2026-03-29T00:00:00.000Z',
+    channel: overrides.channel ?? 'http',
+    eventType: overrides.eventType,
+    level: overrides.level ?? 'info',
+    method: overrides.method,
+    path: overrides.path,
+    statusCode: overrides.statusCode,
+    durationMs: overrides.durationMs,
+    event: overrides.event ?? {
+      'http.response.status_code': overrides.statusCode ?? 200,
+    },
+  };
+}
+
+export interface AdminApiHarness {
+  registry: PluginRegistry;
+  plugin: Plugin;
+  admin: AdminServer;
+  config: PlugCoreConfig;
+  proxyUpdateSpy: ReturnType<typeof vi.fn<(proxyConfig: Partial<PlugCoreConfig['proxy']>) => void>>;
+  adminLogger: {
+    info: ReturnType<typeof vi.fn>;
+    warn: ReturnType<typeof vi.fn>;
+  };
+  get updatedRules(): PlugCoreConfig['rules'];
+  set updatedRules(rules: PlugCoreConfig['rules']);
+  createAdminServer(overrides?: Partial<AdminServerOptions>): AdminServer;
+  restartAdmin(overrides?: Partial<AdminServerOptions>): Promise<AdminServer>;
+  cleanup(): Promise<void>;
+}
+
+export async function createAdminApiHarness(): Promise<AdminApiHarness> {
+  const registry = new PluginRegistry();
+  const plugin = createMockPlugin('logging');
+  registry.register(plugin);
+  await registry.updateConfig('logging', { preset: 'service' });
+
+  const config = createBaseConfig();
+  const proxyUpdateSpy = vi.fn<(proxyConfig: Partial<PlugCoreConfig['proxy']>) => void>();
+  const adminLogger = {
+    info: vi.fn(),
+    warn: vi.fn(),
+  };
+
+  const state = {
+    admin: null as AdminServer | null,
+    updatedRules: [] as PlugCoreConfig['rules'],
+  };
+
+  function createAdminServer(overrides: Partial<AdminServerOptions> = {}): AdminServer {
+    return new AdminServer({
+      registry,
+      config,
+      logger: adminLogger as never,
+      ruleEngineUpdater: (rules) => {
+        state.updatedRules = cloneRules(rules);
+      },
+      rulesGetter: () => cloneRules(state.updatedRules),
+      proxyConfigUpdater: proxyUpdateSpy,
+      ...overrides,
+    });
+  }
+
+  state.admin = createAdminServer();
+
+  return {
+    registry,
+    plugin,
+    config,
+    proxyUpdateSpy,
+    adminLogger,
+    get admin() {
+      return state.admin as AdminServer;
+    },
+    set admin(admin) {
+      state.admin = admin;
+    },
+    get updatedRules() {
+      return cloneRules(state.updatedRules);
+    },
+    set updatedRules(rules) {
+      state.updatedRules = cloneRules(rules);
+    },
+    createAdminServer,
+    async restartAdmin(overrides = {}) {
+      await state.admin?.stop().catch(() => undefined);
+      state.admin = createAdminServer(overrides);
+      return state.admin;
+    },
+    async cleanup() {
+      await state.admin?.stop().catch(() => undefined);
+      state.admin = null;
+    },
+  };
+}
