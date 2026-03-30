@@ -12,10 +12,11 @@
 <!-- Changed 2026-03-30: promoted the remaining unfinished review-tracker carry-forward work into seeded P76-P77 tasks for docs/product truth, validation stability, runtime truth, and delivery/perf follow-through -->
 <!-- Changed 2026-03-30: added post-review P78-P79 hardening phases after a direct code audit confirmed remaining shutdown, modularity, test-megafile, and browser-E2E gaps -->
 <!-- Changed 2026-03-30: P71 shipped the operator-UI trust/state hardening pass; P72 is now the next product-layer refinement phase on the same React/OpenAPI stack -->
+<!-- Changed 2026-03-30: P72 shipped the calmer shared visual-system reset; P73 is now the next product-layer refinement phase on the same React/OpenAPI stack -->
 
-> **Version:** 2.3.1
+> **Version:** 2.3.2
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P71 complete, with P72–P79 queued on the same stack
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P72 complete, with P73–P79 queued on the same stack
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -310,8 +311,8 @@ The next UI, review carry-forward, and hardening work does **not** reopen archit
 
 - A live browser audit of every top-level route confirmed the main product-layer issues are heavy shell chrome, bulky onboarding/forms, sparse runtime pages, monolithic authoring surfaces, and at least one concrete UI-trust bug on Configuration (unsupported export preview request spam with duplicate toasts). The roadmap refinement work should stay anchored to those observed surfaces.
 - `P71` is complete: the shipped React UI now hydrates Setup from the live config, keeps Configuration drafts aligned with persisted apply/rollback/refetch results, suppresses unsupported OTel export-preview request/toast spam, and resyncs `/config` state more reliably after SSE reconnects.
-- `P72` simplifies the shared visual system with calmer colors, lighter surfaces, flatter hierarchy, better typography, subtler dividers, quieter badges/help affordances, and reduced visual noise.
-- `P73` then applies that system in order to shell/navigation, dashboard/first-run, and runtime analytics surfaces without changing the underlying data-flow architecture.
+- `P72` is complete: the shared visual system now uses calmer light surfaces, subtler dividers, quieter pills/help affordances, flatter shared cards and empty states, softer form chrome, and clearer typography/spacing while staying on the same React + shared CSS stack.
+- `P73` now applies that calmer system in order to shell/navigation, dashboard/first-run, and runtime analytics surfaces without changing the underlying data-flow architecture.
 - `P74` extends the same system across setup/output workflows, configuration authoring surfaces, and discovery/knowledge pages.
 - `P75` finishes interaction polish, responsive hardening, regression guardrails, and documentation refresh.
 - `P76` closes the remaining product-truth/docs drift and the validation instability that blocked the unfinished review docs slice from being closed in the review tracker.

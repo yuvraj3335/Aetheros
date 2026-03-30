@@ -27,14 +27,14 @@ describe('React operator UI shell', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Recipes' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Learn' })).toBeInTheDocument();
-    expect(screen.getByText(/\/ui-legacy/i)).toBeInTheDocument();
-    expect(screen.getByText('Setup Progress')).toBeInTheDocument();
+    expect(screen.getByText(/\/ui-legacy/i).closest('.sidebar-panel')).not.toBeNull();
+    expect(screen.getByText('Setup Progress').closest('.sidebar-panel')).not.toBeNull();
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     await screen.findByText('Quick paths');
     await waitFor(() => {
       expect(screen.getByRole('progressbar', { name: /Setup progress 100% complete/i })).toBeInTheDocument();
-      expect(screen.getByText('Logging active')).toBeInTheDocument();
+      expect(screen.getByText('Logging active')).toHaveClass('topbar-chip');
     });
   });
 

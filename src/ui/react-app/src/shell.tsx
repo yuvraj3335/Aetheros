@@ -107,9 +107,11 @@ export function AppShell(): JSX.Element {
         aria-label="Primary"
       >
         <div className="sidebar-brand">
-          <div>
+          <div className="sidebar-brand-copy">
             <p className="eyebrow">PlugCore</p>
-            <h1>Operator UI</h1>
+            <div className="sidebar-brand-heading">
+              <h1>Operator UI</h1>
+            </div>
           </div>
           <p className="sidebar-tagline">
             Drop-in observability sidecar with live delivery, privacy, and event visibility.
@@ -140,7 +142,7 @@ export function AppShell(): JSX.Element {
         </nav>
 
         <div className="sidebar-foot">
-          <div className="sidebar-progress">
+          <div className="sidebar-progress sidebar-panel">
             <div className="sidebar-progress-header">
               <div>
                 <p className="sidebar-status-label">Setup Progress</p>
@@ -181,7 +183,7 @@ export function AppShell(): JSX.Element {
             )}
           </div>
 
-          <div className="sidebar-callout">
+          <div className="sidebar-callout sidebar-panel">
             <p className="sidebar-callout-title">Compatibility Alias</p>
             <p>
               `/ui-legacy` now points to the React app too, so older links still land on the migrated interface.
@@ -204,9 +206,9 @@ export function AppShell(): JSX.Element {
           </button>
 
           <div aria-live="polite" className="topbar-status">
-            <span>{healthStatus}</span>
-            <span>{loggingStatus}</span>
-            {liveUpdatesStatus ? <span>{liveUpdatesStatus}</span> : null}
+            <span className="topbar-chip">{healthStatus}</span>
+            <span className="topbar-chip">{loggingStatus}</span>
+            {liveUpdatesStatus ? <span className="topbar-chip">{liveUpdatesStatus}</span> : null}
           </div>
 
           <div className="topbar-actions">

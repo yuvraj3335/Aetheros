@@ -94,8 +94,10 @@ export function PageHeader({
     <div className="page-header">
       <div className="page-header-copy">
         {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-        <h1>{title}</h1>
-        {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
+        <div className="page-header-heading">
+          <h1>{title}</h1>
+          {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
+        </div>
         {description ? <div className="page-description">{description}</div> : null}
       </div>
       <SectionSupport helpId={helpId} actions={actions} />
@@ -122,7 +124,7 @@ export function Card({
     <section className={cn('card', tone && tone !== 'default' && `card-${tone}`)}>
       {title || actions ? (
         <header className="card-header">
-          <div>
+          <div className="card-header-copy">
             {title ? <h2>{title}</h2> : null}
             {subtitle ? <p className="table-subtle">{subtitle}</p> : null}
           </div>
@@ -147,8 +149,10 @@ export function MetricCard({
 }): JSX.Element {
   return (
     <article className="metric-card">
-      <p className="metric-label">{label}</p>
-      <div className={cn('metric-value', tone && tone !== 'default' && `metric-${tone}`)}>{value}</div>
+      <div className="metric-card-copy">
+        <p className="metric-label">{label}</p>
+        <div className={cn('metric-value', tone && tone !== 'default' && `metric-${tone}`)}>{value}</div>
+      </div>
       {detail ? <p className="metric-detail">{detail}</p> : null}
     </article>
   );
@@ -170,8 +174,10 @@ export function EmptyState({
   const body = message ?? description ?? '';
   return (
     <div className="empty-state">
-      <h3>{title}</h3>
-      <p>{body}</p>
+      <div className="empty-state-copy">
+        <h3>{title}</h3>
+        <p>{body}</p>
+      </div>
     </div>
   );
 }
@@ -284,7 +290,7 @@ export function Field({
         )}
         {helpId ? <CapabilityHelpButton capabilityId={helpId} label={label} /> : null}
       </div>
-      {control}
+      <div className="field-control">{control}</div>
       {hint ? <span id={hintId} className="field-hint">{hint}</span> : null}
     </div>
   );
@@ -386,7 +392,7 @@ function SectionSupport({
   }
 
   return (
-    <div className="section-support">
+    <div className={cn('section-support', actions && 'section-support-with-actions', helpId && 'section-support-with-links')}>
       {actions ? <div className="section-support-actions">{actions}</div> : null}
       {helpId ? (
         <div className="section-support-links">
@@ -440,7 +446,7 @@ function CapabilityHelpButton({
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
-        ?
+        i
       </button>
       {open ? (
         <div id={panelId} className="help-popover" role="note">
