@@ -23,7 +23,7 @@ import {
   useMetricsQuery,
   useRulesQuery,
 } from '../hooks/use-operator-data.js';
-import { recentEventsQueryOptions } from '../lib/api.js';
+import { asConfigSnapshot, recentEventsQueryOptions } from '../lib/api.js';
 import { formatNumber, formatRelativeTime, formatUptimeMs, safeJsonStringify } from '../lib/format.js';
 import { buildSetupProgress } from '../lib/setup-progress.js';
 
@@ -98,8 +98,8 @@ function formatEventSummary(event: CapturedEvent | undefined): string {
   return `${method} ${event.path}${status} (${event.eventType})`;
 }
 
-function getLatestSuccessfulEvent(events: CapturedEvent[]): CapturedEvent | undefined {
-  return events.find((event) => event.eventType === 'http.response');
+function getLatestReachabilityEvent(events: CapturedEvent[]): CapturedEvent | undefined {
+  return events.find((event) => event.eventType === 'http.response' || event.eventType === 'http.error');
 }
 
 export function DashboardPage(): JSX.Element {
@@ -120,14 +120,26 @@ export function DashboardPage(): JSX.Element {
   const remoteDestinations = countDestinations(runtime);
   const recentEvents = recentEventsQuery.data?.events ?? [];
   const latestEvent = recentEvents[0];
-  const latestSuccessfulEvent = useMemo(() => getLatestSuccessfulEvent(recentEvents), [recentEvents]);
-  const proxyTarget = configQuery.data && 'proxy' in configQuery.data ? configQuery.data.proxy.target : undefined;
+  const latestReachabilityEvent = useMemo(() => getLatestReachabilityEvent(recentEvents), [recentEvents]);
+  const configSnapshot = useMemo(() => asConfigSnapshot(configQuery.data), [configQuery.data]);
+  const proxyTarget = configSnapshot?.proxy.target;
   const setupProgress = buildSetupProgress({
-    config: configQuery.data,
+    config: configSnapshot,
     rules: rulesQuery.data,
     capabilities: capabilitiesQuery.data,
   });
-  const welcomeEligible = pluginQuery.data?.enabled === true
+  const recentEventsUnavailable = recentEventsQuery.isError && !recentEventsQuery.data;
+  const recentEventsLoading = recentEventsQuery.isPending && !recentEventsQuery.data;
+  const setupGuidanceLoading = (!configSnapshot && configQuery.isPending)
+    || (!rulesQuery.data && rulesQuery.isPending)
+    || (!capabilitiesQuery.data && capabilitiesQuery.isPending);
+  const setupGuidanceUnavailable = [
+    (configQuery.isError || (configQuery.data && !configSnapshot)) ? 'current config' : null,
+    rulesQuery.isError && !rulesQuery.data ? 'rules' : null,
+    capabilitiesQuery.isError && !capabilitiesQuery.data ? 'capability catalog' : null,
+  ].filter((value): value is string => Boolean(value));
+  const welcomeEligible = Boolean(configSnapshot)
+    && pluginQuery.data?.enabled === true
     && runtime?.deliveryHealth?.overallHealth === 'unconfigured'
     && remoteDestinations === 0
     && isDefaultLocalOnlyConfig(config);
@@ -149,10 +161,61 @@ export function DashboardPage(): JSX.Element {
 
   const showWelcome = welcomeEligible && dismissalLoaded && !welcomeDismissed;
   const latestTrafficSummary = formatEventSummary(latestEvent);
-  const reachabilitySummary = latestSuccessfulEvent
-    ? `Confirmed through live traffic: ${formatEventSummary(latestSuccessfulEvent)}.`
-    : latestEvent?.eventType === 'http.error'
-      ? `PlugCore captured traffic, but the upstream target has not returned a successful response yet. Latest event: ${latestTrafficSummary}.`
+  const adminApiStatus = healthQuery.data?.status ?? (healthQuery.isError ? 'Unavailable' : 'Loading');
+  const upstreamConfirmed = latestReachabilityEvent?.eventType === 'http.response';
+  const loggingPluginStatus = pluginQuery.data
+    ? pluginQuery.data.enabled
+      ? 'Active'
+      : 'Disabled'
+    : pluginQuery.isError
+      ? 'Unavailable'
+      : 'Loading';
+  const rulesMetricValue = rulesQuery.data
+    ? formatNumber(rulesQuery.data.length)
+    : rulesQuery.isError
+      ? 'Unavailable'
+      : 'Loading';
+  const rulesMetricDetail = rulesQuery.data
+    ? `${formatNumber(rulesQuery.data.reduce((sum, rule) => sum + (rule.stats?.totalMatches ?? 0), 0))} total matches`
+    : rulesQuery.isError
+      ? 'Rule counts unavailable while the admin API reconnects.'
+      : 'Loading rule match totals';
+  const deliveryHealthValue = runtime?.deliveryHealth
+    ? <HealthBadge value={runtime.deliveryHealth.overallHealth} />
+    : pluginQuery.isError
+      ? 'Unavailable'
+      : 'Loading';
+  const deliveryHealthDetail = runtime?.deliveryHealth
+    ? `${formatNumber(remoteDestinations)} remote destinations`
+    : pluginQuery.isError
+      ? 'Remote delivery status unavailable while runtime data reloads.'
+      : 'Loading delivery health';
+  const inspectorMetricValue = runtime?.inspector
+    ? `${formatNumber(runtime.inspector.currentCount)} / ${formatNumber(runtime.inspector.bufferSize)}`
+    : pluginQuery.isError
+      ? 'Unavailable'
+      : 'Loading';
+  const inspectorMetricDetail = runtime?.inspector
+    ? `${formatNumber(runtime.inspector.totalCaptured)} captured overall`
+    : pluginQuery.isError
+      ? 'Inspector stats unavailable while runtime data reloads.'
+      : 'Loading inspector stats';
+  const alertsMetricValue = alertsSummary
+    ? formatNumber(alertsSummary.activeAlerts)
+    : alertsQuery.isError
+      ? 'Unavailable'
+      : 'Loading';
+  const alertsMetricDetail = alertsSummary
+    ? `${alertsSummary.status} posture, ${alertsSummary.noisy ? 'alerts are noisy' : 'not noisy'}`
+    : alertsQuery.isError
+      ? 'Alert posture unavailable while metrics alerts reload.'
+      : 'Waiting for metrics alerts';
+  const reachabilitySummary = recentEventsUnavailable
+    ? 'PlugCore could not load the recent-event preview. Check the admin API and retry.'
+    : upstreamConfirmed
+    ? `Confirmed through live traffic: ${formatEventSummary(latestReachabilityEvent)}.`
+    : latestReachabilityEvent?.eventType === 'http.error'
+      ? `PlugCore captured traffic, but the upstream target has not returned a successful response yet. Latest event: ${formatEventSummary(latestReachabilityEvent)}.`
       : proxyTarget
         ? `Send any request through PlugCore to confirm ${proxyTarget}.`
         : 'Send any request through PlugCore to confirm the upstream target.';
@@ -201,8 +264,8 @@ export function DashboardPage(): JSX.Element {
               <article className="welcome-step-card">
                 <div className="welcome-step-header">
                   <strong>1. Confirm the upstream target</strong>
-                  <Badge tone={latestSuccessfulEvent ? 'success' : latestEvent?.eventType === 'http.error' ? 'warning' : 'info'}>
-                    {latestSuccessfulEvent ? 'Confirmed' : latestEvent?.eventType === 'http.error' ? 'Waiting' : 'Pending'}
+                  <Badge tone={upstreamConfirmed ? 'success' : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error' ? 'warning' : 'info'}>
+                    {upstreamConfirmed ? 'Confirmed' : recentEventsUnavailable ? 'Unavailable' : latestReachabilityEvent?.eventType === 'http.error' ? 'Waiting' : recentEventsLoading ? 'Loading' : 'Pending'}
                   </Badge>
                 </div>
                 <p className="muted-copy">
@@ -214,13 +277,17 @@ export function DashboardPage(): JSX.Element {
               <article className="welcome-step-card">
                 <div className="welcome-step-header">
                   <strong>2. Watch your first log</strong>
-                  <Badge tone={latestEvent ? 'success' : 'info'}>
-                    {latestEvent ? 'Live' : 'Waiting'}
+                  <Badge tone={latestEvent ? 'success' : recentEventsUnavailable ? 'warning' : 'info'}>
+                    {latestEvent ? 'Live' : recentEventsUnavailable ? 'Unavailable' : recentEventsLoading ? 'Loading' : 'Waiting'}
                   </Badge>
                 </div>
                 <p className="muted-copy">
-                  {latestEvent
+                  {recentEventsUnavailable
+                    ? 'PlugCore could not load the recent-event buffer, so the first-log preview is temporarily unavailable.'
+                    : latestEvent
                     ? `Your live preview updates from the same recent-event buffer that powers the Event Inspector. Latest event: ${latestTrafficSummary}.`
+                    : recentEventsLoading
+                      ? 'Loading the recent-event buffer so the first captured event can appear here.'
                     : 'Once traffic reaches PlugCore, the first captured event will appear here automatically.'}
                 </p>
                 <div className="button-row">
@@ -243,14 +310,27 @@ export function DashboardPage(): JSX.Element {
 
             <Card
               title="Your first log"
-              subtitle={latestEvent ? `${formatRelativeTime(latestEvent.capturedAt)} · live preview` : 'Waiting for the first captured event'}
+              subtitle={recentEventsUnavailable
+                ? 'Recent event preview unavailable'
+                : latestEvent
+                  ? `${formatRelativeTime(latestEvent.capturedAt)} · live preview`
+                  : recentEventsLoading
+                    ? 'Loading the recent-event buffer'
+                    : 'Waiting for the first captured event'}
             >
-              {latestEvent ? (
+              {recentEventsUnavailable ? (
+                <EmptyState
+                  title="Recent events unavailable"
+                  message="PlugCore could not load the recent-event buffer. Check the admin API or inspector status, then retry."
+                />
+              ) : latestEvent ? (
                 <CodeBlock language="json" value={safeJsonStringify(latestEvent)} />
               ) : (
                 <EmptyState
-                  title="No live events yet"
-                  message="Send a request through PlugCore and this panel will fill with the first captured canonical event."
+                  title={recentEventsLoading ? 'Loading recent events' : 'No live events yet'}
+                  message={recentEventsLoading
+                    ? 'Connecting to the recent-event buffer so this panel can show the first captured canonical event.'
+                    : 'Send a request through PlugCore and this panel will fill with the first captured canonical event.'}
                 />
               )}
             </Card>
@@ -274,43 +354,48 @@ export function DashboardPage(): JSX.Element {
       <MetricGrid>
         <MetricCard
           label="Admin API"
-          value={healthQuery.data?.status ?? 'Loading'}
-          detail={healthQuery.data ? `${healthQuery.data.plugins} plugin(s), up ${formatUptimeMs(healthQuery.data.uptime)}` : 'Connecting'}
+          value={adminApiStatus}
+          detail={healthQuery.data ? `${healthQuery.data.plugins} plugin(s), up ${formatUptimeMs(healthQuery.data.uptime)}` : healthQuery.isError ? 'Check the admin API connection and retry.' : 'Connecting'}
           tone={healthQuery.data?.status === 'ok' ? 'success' : 'default'}
         />
         <MetricCard
           label="Logging Plugin"
-          value={pluginQuery.data?.enabled ? 'Active' : 'Disabled'}
-          detail={pluginQuery.data?.version ? `v${pluginQuery.data.version}` : 'Waiting for plugin detail'}
-          tone={pluginQuery.data?.enabled ? 'success' : 'warning'}
+          value={loggingPluginStatus}
+          detail={pluginQuery.data?.version ? `v${pluginQuery.data.version}` : pluginQuery.isError ? 'Runtime detail unavailable while the admin API reconnects.' : 'Waiting for plugin detail'}
+          tone={pluginQuery.data?.enabled ? 'success' : pluginQuery.isError ? 'warning' : 'default'}
         />
         <MetricCard
           label="Delivery Health"
-          value={<HealthBadge value={runtime?.deliveryHealth?.overallHealth} />}
-          detail={`${formatNumber(remoteDestinations)} remote destinations`}
+          value={deliveryHealthValue}
+          detail={deliveryHealthDetail}
         />
         <MetricCard
           label="Rules"
-          value={formatNumber(rulesQuery.data?.length)}
-          detail={`${formatNumber(rulesQuery.data?.reduce((sum, rule) => sum + (rule.stats?.totalMatches ?? 0), 0))} total matches`}
+          value={rulesMetricValue}
+          detail={rulesMetricDetail}
         />
         <MetricCard
           label="Event Buffer"
-          value={runtime?.inspector ? `${formatNumber(runtime.inspector.currentCount)} / ${formatNumber(runtime.inspector.bufferSize)}` : 'Not loaded'}
-          detail={runtime?.inspector ? `${formatNumber(runtime.inspector.totalCaptured)} captured overall` : 'Inspector stats unavailable'}
+          value={inspectorMetricValue}
+          detail={inspectorMetricDetail}
         />
         <MetricCard
           label="Alerts"
-          value={formatNumber(alertsSummary?.activeAlerts)}
-          detail={alertsSummary ? `${alertsSummary.status} posture, ${alertsSummary.noisy} noisy` : 'Waiting for metrics alerts'}
-          tone={alertsSummary?.status === 'critical' ? 'error' : alertsSummary?.status === 'warning' ? 'warning' : 'default'}
+          value={alertsMetricValue}
+          detail={alertsMetricDetail}
+          tone={alertsSummary?.status === 'critical' ? 'error' : alertsSummary?.status === 'warning' ? 'warning' : alertsQuery.isError ? 'warning' : 'default'}
         />
       </MetricGrid>
 
       <div className="dashboard-grid">
         <Card title="Channel posture" subtitle="Default and audit runtime policy at a glance.">
           {!runtime?.channels ? (
-            <EmptyState title="No channel runtime available yet." />
+            <EmptyState
+              title={pluginQuery.isError ? 'Channel posture unavailable' : 'Loading channel posture'}
+              message={pluginQuery.isError
+                ? 'PlugCore could not load default and audit channel runtime details. Check the admin API and retry.'
+                : 'Fetching the default and audit channel runtime so you can confirm the live delivery posture.'}
+            />
           ) : (
             <div className="stack-list">
               {(['default', 'audit'] as const).map((channelName) => {
@@ -339,7 +424,12 @@ export function DashboardPage(): JSX.Element {
 
         <Card title="Capability catalog" subtitle="What PlugCore exposes through the operator surface today." helpId="guided-setup">
           {!capabilitiesQuery.data ? (
-            <EmptyState title="Loading capability catalog." />
+            <EmptyState
+              title={capabilitiesQuery.isError ? 'Capability catalog unavailable' : 'Loading capability catalog'}
+              message={capabilitiesQuery.isError
+                ? 'PlugCore could not load the capability catalog. Inline help links will return once the admin API responds again.'
+                : 'Pulling the current guided workflows and help content from the admin API.'}
+            />
           ) : (
             <div className="stack-list">
               {capabilitiesQuery.data.categories.map((category) => (
@@ -360,7 +450,16 @@ export function DashboardPage(): JSX.Element {
           subtitle="The single highest-impact step based on the current config state."
           helpId={setupProgress.recommendation?.capabilityId ?? 'guided-setup'}
         >
-          {setupProgress.recommendation ? (
+          {setupGuidanceLoading ? (
+            <EmptyState
+              title="Loading setup guidance"
+              message="Pulling the current config, rules, and capability catalog to calculate the next recommended step."
+            />
+          ) : setupGuidanceUnavailable.length > 0 ? (
+            <Notice tone="warning">
+              PlugCore could not load {setupGuidanceUnavailable.join(', ')}. Setup guidance will return once the admin API responds again.
+            </Notice>
+          ) : setupProgress.recommendation ? (
             <div className="stack-list">
               <div className="list-row">
                 <div>

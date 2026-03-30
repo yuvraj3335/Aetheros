@@ -542,6 +542,10 @@ const BASE_FIXTURE_RESPONSES = {
 };
 
 type FixtureResponses = typeof BASE_FIXTURE_RESPONSES;
+type MockFetchOverride = (
+  requestUrl: URL,
+  method: string,
+) => Response | Promise<Response> | null | undefined;
 
 export class MockEventSource {
   static instances: MockEventSource[] = [];
@@ -644,13 +648,21 @@ export function createFirstRunOperatorUiFixtures(): FixtureResponses {
   return fixtures;
 }
 
-export function installOperatorUiMocks(fixtures: FixtureResponses = createOperatorUiFixtures()): void {
+export function installOperatorUiMocks(
+  fixtures: FixtureResponses = createOperatorUiFixtures(),
+  overrideResponse?: MockFetchOverride,
+): void {
   MockEventSource.instances.length = 0;
 
   vi.stubGlobal('EventSource', MockEventSource as unknown as typeof EventSource);
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const requestUrl = new URL(String(input), 'http://localhost');
     const method = init?.method ?? 'GET';
+    const override = overrideResponse ? await overrideResponse(requestUrl, method) : null;
+
+    if (override) {
+      return override;
+    }
 
     if (requestUrl.pathname === '/health' && method === 'GET') {
       return jsonResponse(fixtures.health);

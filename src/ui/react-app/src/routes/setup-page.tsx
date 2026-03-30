@@ -142,6 +142,17 @@ function createDefaultDraft(): SetupDraft {
   return { ...DEFAULT_DRAFT };
 }
 
+function setDraftValue<TKey extends keyof SetupDraft>(
+  setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
+  key: TKey,
+  value: SetupDraft[TKey],
+): void {
+  setDraft((current) => ({
+    ...current,
+    [key]: value,
+  } as SetupDraft));
+}
+
 function resolveWelcomeSetupPath(search: string): WelcomeSetupPath | null {
   const value = new URLSearchParams(search).get(WELCOME_QUERY_PARAM);
   if (value === 'datadog' || value === 'elastic' || value === 'loki' || value === 'otlp' || value === 'local') {
@@ -245,14 +256,18 @@ export function SetupPage(): JSX.Element {
   const queryClient = useQueryClient();
   const { pushToast } = useOperatorUiState();
   const configQuery = useQuery(configQueryOptions());
-
-  const previewConfig = useMemo(() => buildSetupConfig(draft, getLoggingConfig(asConfigSnapshot(configQuery.data))), [configQuery.data, draft]);
+  const configSnapshot = useMemo(() => asConfigSnapshot(configQuery.data), [configQuery.data]);
+  const previewConfig = useMemo(() => buildSetupConfig(draft, getLoggingConfig(configSnapshot)), [configSnapshot, draft]);
 
   useEffect(() => {
     setDraft(welcomePath ? buildWelcomeDraft(welcomePath) : createDefaultDraft());
     setStep(welcomePath ? getWelcomeSetupStep(welcomePath) : 0);
     setPreflightResult(null);
   }, [welcomePath]);
+
+  useEffect(() => {
+    setPreflightResult(null);
+  }, [draft]);
 
   const applyMutation = useMutation({
     mutationFn: async () => {
@@ -288,9 +303,43 @@ export function SetupPage(): JSX.Element {
       pushToast('Preflight checks completed', 'success');
     },
     onError: (error) => {
+      setPreflightResult(null);
       pushToast(error instanceof Error ? error.message : 'Preflight failed', 'error');
     },
   });
+
+  if (!configSnapshot) {
+    return (
+      <div className="page-stack">
+        <PageHeader
+          {...withHelpId({
+            title: 'Setup',
+            subtitle: 'Guided logging setup with smart defaults, config preview, preflight checks, and one-click apply.',
+          }, 'guided-setup')}
+        />
+
+        {welcomePath ? (
+          <Notice tone="info">{describeWelcomePath(welcomePath)}</Notice>
+        ) : null}
+
+        <Card title={configQuery.isError || configQuery.data ? 'Current config unavailable' : 'Loading current config'}>
+          <Notice tone={configQuery.isError || configQuery.data ? 'danger' : 'info'}>
+            {configQuery.isError || configQuery.data
+              ? 'PlugCore could not load the current logging config. The guided setup waits for the live config so it can build a safe merged preview instead of overwriting settings with defaults.'
+              : 'Loading the current logging config so the guided setup can merge your changes onto the live settings without overwriting them.'}
+          </Notice>
+
+          {configQuery.isError ? (
+            <div className="button-row">
+              <Button tone="primary" onClick={() => void configQuery.refetch()}>
+                Retry loading config
+              </Button>
+            </div>
+          ) : null}
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="page-stack">
@@ -310,6 +359,8 @@ export function SetupPage(): JSX.Element {
           {STEPS.map((label, index) => (
             <button
               key={label}
+              aria-current={index === step ? 'step' : undefined}
+              aria-label={`Step ${index + 1} of ${STEPS.length}: ${label}`}
               className={index === step ? 'wizard-step wizard-step-active' : index < step ? 'wizard-step wizard-step-complete' : 'wizard-step'}
               onClick={() => setStep(index)}
               type="button"
@@ -372,7 +423,7 @@ function renderBasicsStep(
           hint: "Controls PlugCore's default local outputs and capture posture.",
         }, 'guided-setup')}
       >
-        <SelectInput value={draft.preset} onChange={(event) => setDraft((current) => ({ ...current, preset: event.currentTarget.value }))}>
+        <SelectInput value={draft.preset} onChange={(event) => setDraftValue(setDraft, 'preset', event.currentTarget.value)}>
           <option value="service">Service</option>
           <option value="dev">Development</option>
           <option value="high-volume">High Volume</option>
@@ -380,7 +431,7 @@ function renderBasicsStep(
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Log level' }, 'log-levels')}>
-        <SelectInput value={draft.level} onChange={(event) => setDraft((current) => ({ ...current, level: event.currentTarget.value }))}>
+        <SelectInput value={draft.level} onChange={(event) => setDraftValue(setDraft, 'level', event.currentTarget.value)}>
           <option value="debug">debug</option>
           <option value="info">info</option>
           <option value="warn">warn</option>
@@ -388,23 +439,23 @@ function renderBasicsStep(
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Schema profile' }, 'schema-profiles')}>
-        <SelectInput value={draft.schemaProfile} onChange={(event) => setDraft((current) => ({ ...current, schemaProfile: event.currentTarget.value }))}>
+        <SelectInput value={draft.schemaProfile} onChange={(event) => setDraftValue(setDraft, 'schemaProfile', event.currentTarget.value)}>
           <option value="plugcore">plugcore</option>
           <option value="ecs">ecs</option>
           <option value="otel-flat">otel-flat</option>
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Success rate' }, 'sampling')}>
-        <TextInput value={draft.successRate} onChange={(event) => setDraft((current) => ({ ...current, successRate: event.currentTarget.value }))} />
+        <TextInput value={draft.successRate} onChange={(event) => setDraftValue(setDraft, 'successRate', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Error rate' }, 'sampling')}>
-        <TextInput value={draft.errorRate} onChange={(event) => setDraft((current) => ({ ...current, errorRate: event.currentTarget.value }))} />
+        <TextInput value={draft.errorRate} onChange={(event) => setDraftValue(setDraft, 'errorRate', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Slow request rate' }, 'sampling')}>
-        <TextInput value={draft.slowRate} onChange={(event) => setDraft((current) => ({ ...current, slowRate: event.currentTarget.value }))} />
+        <TextInput value={draft.slowRate} onChange={(event) => setDraftValue(setDraft, 'slowRate', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Slow threshold (ms)' }, 'sampling')}>
-        <TextInput value={draft.slowThresholdMs} onChange={(event) => setDraft((current) => ({ ...current, slowThresholdMs: event.currentTarget.value }))} />
+        <TextInput value={draft.slowThresholdMs} onChange={(event) => setDraftValue(setDraft, 'slowThresholdMs', event.currentTarget.value)} />
       </Field>
     </div>
   );
@@ -417,34 +468,34 @@ function renderLocalStep(
   return (
     <div className="form-grid">
       <Field {...withHelpId({ label: 'Stdout enabled' }, 'stdout')}>
-        <SelectInput value={draft.stdoutEnabled ? 'yes' : 'no'} onChange={(event) => setDraft((current) => ({ ...current, stdoutEnabled: event.currentTarget.value === 'yes' }))}>
+        <SelectInput value={draft.stdoutEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'stdoutEnabled', event.currentTarget.value === 'yes')}>
           <option value="yes">yes</option>
           <option value="no">no</option>
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Stdout format' }, 'stdout')}>
-        <SelectInput value={draft.stdoutFormat} onChange={(event) => setDraft((current) => ({ ...current, stdoutFormat: event.currentTarget.value }))}>
+        <SelectInput value={draft.stdoutFormat} onChange={(event) => setDraftValue(setDraft, 'stdoutFormat', event.currentTarget.value)}>
           <option value="json">json</option>
           <option value="pretty">pretty</option>
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'File logging enabled' }, 'file-outputs')}>
-        <SelectInput value={draft.fileEnabled ? 'yes' : 'no'} onChange={(event) => setDraft((current) => ({ ...current, fileEnabled: event.currentTarget.value === 'yes' }))}>
+        <SelectInput value={draft.fileEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'fileEnabled', event.currentTarget.value === 'yes')}>
           <option value="no">no</option>
           <option value="yes">yes</option>
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'File path' }, 'file-outputs')}>
-        <TextInput value={draft.filePath} onChange={(event) => setDraft((current) => ({ ...current, filePath: event.currentTarget.value }))} />
+        <TextInput value={draft.filePath} onChange={(event) => setDraftValue(setDraft, 'filePath', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Rotation frequency' }, 'file-outputs')}>
-        <SelectInput value={draft.fileFrequency} onChange={(event) => setDraft((current) => ({ ...current, fileFrequency: event.currentTarget.value }))}>
+        <SelectInput value={draft.fileFrequency} onChange={(event) => setDraftValue(setDraft, 'fileFrequency', event.currentTarget.value)}>
           <option value="daily">daily</option>
           <option value="hourly">hourly</option>
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Max files' }, 'file-outputs')}>
-        <TextInput value={draft.fileMaxFiles} onChange={(event) => setDraft((current) => ({ ...current, fileMaxFiles: event.currentTarget.value }))} />
+        <TextInput value={draft.fileMaxFiles} onChange={(event) => setDraftValue(setDraft, 'fileMaxFiles', event.currentTarget.value)} />
       </Field>
     </div>
   );
@@ -457,7 +508,7 @@ function renderRemoteStep(
   return (
     <div className="form-grid">
       <Field {...withHelpId({ label: 'Destination type' }, 'destination-workflows')}>
-        <SelectInput value={draft.destinationType} onChange={(event) => setDraft((current) => ({ ...current, destinationType: event.currentTarget.value as SetupDraft['destinationType'] }))}>
+        <SelectInput value={draft.destinationType} onChange={(event) => setDraftValue(setDraft, 'destinationType', event.currentTarget.value as SetupDraft['destinationType'])}>
           <option value="none">None</option>
           <option value="http">HTTP</option>
           <option value="otlp">OTLP</option>
@@ -465,10 +516,10 @@ function renderRemoteStep(
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Destination id' }, 'destination-workflows')}>
-        <TextInput value={draft.destinationId} onChange={(event) => setDraft((current) => ({ ...current, destinationId: event.currentTarget.value }))} />
+        <TextInput value={draft.destinationId} onChange={(event) => setDraftValue(setDraft, 'destinationId', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Destination URL' }, 'destination-workflows')}>
-        <TextInput value={draft.destinationUrl} onChange={(event) => setDraft((current) => ({ ...current, destinationUrl: event.currentTarget.value }))} />
+        <TextInput value={draft.destinationUrl} onChange={(event) => setDraftValue(setDraft, 'destinationUrl', event.currentTarget.value)} />
       </Field>
       <Field
         {...withHelpId({
@@ -476,13 +527,13 @@ function renderRemoteStep(
           hint: 'Use Datadog, Elastic, Loki, buffered-http, or a compatible runtime profile.',
         }, 'destination-workflows')}
       >
-        <TextInput value={draft.destinationProfile} onChange={(event) => setDraft((current) => ({ ...current, destinationProfile: event.currentTarget.value }))} />
+        <TextInput value={draft.destinationProfile} onChange={(event) => setDraftValue(setDraft, 'destinationProfile', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Reusable template' }, 'templates-defaults')}>
-        <TextInput value={draft.destinationTemplate} onChange={(event) => setDraft((current) => ({ ...current, destinationTemplate: event.currentTarget.value }))} />
+        <TextInput value={draft.destinationTemplate} onChange={(event) => setDraftValue(setDraft, 'destinationTemplate', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Auth type' }, 'transport-auth')}>
-        <SelectInput value={draft.authType} onChange={(event) => setDraft((current) => ({ ...current, authType: event.currentTarget.value as SetupDraft['authType'] }))}>
+        <SelectInput value={draft.authType} onChange={(event) => setDraftValue(setDraft, 'authType', event.currentTarget.value as SetupDraft['authType'])}>
           <option value="none">none</option>
           <option value="bearer">bearer</option>
           <option value="basic">basic</option>
@@ -491,40 +542,40 @@ function renderRemoteStep(
       </Field>
       {draft.authType === 'bearer' ? (
         <Field {...withHelpId({ label: 'Token env var' }, 'transport-auth')}>
-          <TextInput value={draft.authTokenEnv} onChange={(event) => setDraft((current) => ({ ...current, authTokenEnv: event.currentTarget.value }))} />
+          <TextInput value={draft.authTokenEnv} onChange={(event) => setDraftValue(setDraft, 'authTokenEnv', event.currentTarget.value)} />
         </Field>
       ) : null}
       {draft.authType === 'basic' ? (
         <>
           <Field {...withHelpId({ label: 'Username env var' }, 'transport-auth')}>
-            <TextInput value={draft.authUsernameEnv} onChange={(event) => setDraft((current) => ({ ...current, authUsernameEnv: event.currentTarget.value }))} />
+            <TextInput value={draft.authUsernameEnv} onChange={(event) => setDraftValue(setDraft, 'authUsernameEnv', event.currentTarget.value)} />
           </Field>
           <Field {...withHelpId({ label: 'Password env var' }, 'transport-auth')}>
-            <TextInput value={draft.authPasswordEnv} onChange={(event) => setDraft((current) => ({ ...current, authPasswordEnv: event.currentTarget.value }))} />
+            <TextInput value={draft.authPasswordEnv} onChange={(event) => setDraftValue(setDraft, 'authPasswordEnv', event.currentTarget.value)} />
           </Field>
         </>
       ) : null}
       {draft.authType === 'header' ? (
         <>
           <Field {...withHelpId({ label: 'Header name' }, 'transport-auth')}>
-            <TextInput value={draft.authHeader} onChange={(event) => setDraft((current) => ({ ...current, authHeader: event.currentTarget.value }))} />
+            <TextInput value={draft.authHeader} onChange={(event) => setDraftValue(setDraft, 'authHeader', event.currentTarget.value)} />
           </Field>
           <Field {...withHelpId({ label: 'Header value env var' }, 'transport-auth')}>
-            <TextInput value={draft.authValueEnv} onChange={(event) => setDraft((current) => ({ ...current, authValueEnv: event.currentTarget.value }))} />
+            <TextInput value={draft.authValueEnv} onChange={(event) => setDraftValue(setDraft, 'authValueEnv', event.currentTarget.value)} />
           </Field>
         </>
       ) : null}
       <Field {...withHelpId({ label: 'Routing channels' }, 'channel-routing')}>
-        <TextInput value={draft.routingChannels} onChange={(event) => setDraft((current) => ({ ...current, routingChannels: event.currentTarget.value }))} />
+        <TextInput value={draft.routingChannels} onChange={(event) => setDraftValue(setDraft, 'routingChannels', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Routing events' }, 'event-routing')}>
-        <TextInput value={draft.routingEvents} onChange={(event) => setDraft((current) => ({ ...current, routingEvents: event.currentTarget.value }))} />
+        <TextInput value={draft.routingEvents} onChange={(event) => setDraftValue(setDraft, 'routingEvents', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Routing levels' }, 'level-routing')}>
-        <TextInput value={draft.routingLevels} onChange={(event) => setDraft((current) => ({ ...current, routingLevels: event.currentTarget.value }))} />
+        <TextInput value={draft.routingLevels} onChange={(event) => setDraftValue(setDraft, 'routingLevels', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Routing outcomes' }, 'outcome-routing')}>
-        <TextInput value={draft.routingOutcomes} onChange={(event) => setDraft((current) => ({ ...current, routingOutcomes: event.currentTarget.value }))} />
+        <TextInput value={draft.routingOutcomes} onChange={(event) => setDraftValue(setDraft, 'routingOutcomes', event.currentTarget.value)} />
       </Field>
     </div>
   );
@@ -537,10 +588,10 @@ function renderDeliveryStep(
   return (
     <div className="form-grid">
       <Field {...withHelpId({ label: 'Queue max items' }, 'delivery-config')}>
-        <TextInput value={draft.queueMaxItems} onChange={(event) => setDraft((current) => ({ ...current, queueMaxItems: event.currentTarget.value }))} />
+        <TextInput value={draft.queueMaxItems} onChange={(event) => setDraftValue(setDraft, 'queueMaxItems', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Queue overflow' }, 'delivery-config')}>
-        <SelectInput value={draft.queueOverflow} onChange={(event) => setDraft((current) => ({ ...current, queueOverflow: event.currentTarget.value }))}>
+        <SelectInput value={draft.queueOverflow} onChange={(event) => setDraftValue(setDraft, 'queueOverflow', event.currentTarget.value)}>
           <option value="">runtime default</option>
           <option value="drop-oldest">drop-oldest</option>
           <option value="drop-newest">drop-newest</option>
@@ -548,25 +599,25 @@ function renderDeliveryStep(
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Batch max items' }, 'delivery-config')}>
-        <TextInput value={draft.batchMaxItems} onChange={(event) => setDraft((current) => ({ ...current, batchMaxItems: event.currentTarget.value }))} />
+        <TextInput value={draft.batchMaxItems} onChange={(event) => setDraftValue(setDraft, 'batchMaxItems', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Batch flush interval (ms)' }, 'delivery-config')}>
-        <TextInput value={draft.batchFlushMs} onChange={(event) => setDraft((current) => ({ ...current, batchFlushMs: event.currentTarget.value }))} />
+        <TextInput value={draft.batchFlushMs} onChange={(event) => setDraftValue(setDraft, 'batchFlushMs', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Disk spillover enabled' }, 'spillover')}>
-        <SelectInput value={draft.spilloverEnabled ? 'yes' : 'no'} onChange={(event) => setDraft((current) => ({ ...current, spilloverEnabled: event.currentTarget.value === 'yes' }))}>
+        <SelectInput value={draft.spilloverEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'spilloverEnabled', event.currentTarget.value === 'yes')}>
           <option value="no">no</option>
           <option value="yes">yes</option>
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Spillover path' }, 'spillover')}>
-        <TextInput value={draft.spilloverPath} onChange={(event) => setDraft((current) => ({ ...current, spilloverPath: event.currentTarget.value }))} />
+        <TextInput value={draft.spilloverPath} onChange={(event) => setDraftValue(setDraft, 'spilloverPath', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Spillover max items' }, 'spillover')}>
-        <TextInput value={draft.spilloverMaxItems} onChange={(event) => setDraft((current) => ({ ...current, spilloverMaxItems: event.currentTarget.value }))} />
+        <TextInput value={draft.spilloverMaxItems} onChange={(event) => setDraftValue(setDraft, 'spilloverMaxItems', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Spillover max bytes' }, 'spillover')}>
-        <TextInput value={draft.spilloverMaxBytes} onChange={(event) => setDraft((current) => ({ ...current, spilloverMaxBytes: event.currentTarget.value }))} />
+        <TextInput value={draft.spilloverMaxBytes} onChange={(event) => setDraftValue(setDraft, 'spilloverMaxBytes', event.currentTarget.value)} />
       </Field>
     </div>
   );
@@ -579,35 +630,35 @@ function renderPrivacyStep(
   return (
     <div className="form-grid">
       <Field {...withHelpId({ label: 'Reusable redaction profile' }, 'redaction')}>
-        <TextInput value={draft.redactionTemplate} onChange={(event) => setDraft((current) => ({ ...current, redactionTemplate: event.currentTarget.value }))} />
+        <TextInput value={draft.redactionTemplate} onChange={(event) => setDraftValue(setDraft, 'redactionTemplate', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Built-in redaction profile' }, 'redaction')}>
-        <SelectInput value={draft.redactionProfile} onChange={(event) => setDraft((current) => ({ ...current, redactionProfile: event.currentTarget.value }))}>
+        <SelectInput value={draft.redactionProfile} onChange={(event) => setDraftValue(setDraft, 'redactionProfile', event.currentTarget.value)}>
           <option value="">none</option>
           <option value="default">default</option>
           <option value="strict">strict</option>
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Headers to redact' }, 'redaction')}>
-        <TextInput value={draft.redactionHeaders} onChange={(event) => setDraft((current) => ({ ...current, redactionHeaders: event.currentTarget.value }))} />
+        <TextInput value={draft.redactionHeaders} onChange={(event) => setDraftValue(setDraft, 'redactionHeaders', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Query params to redact' }, 'redaction')}>
-        <TextInput value={draft.redactionQuery} onChange={(event) => setDraft((current) => ({ ...current, redactionQuery: event.currentTarget.value }))} />
+        <TextInput value={draft.redactionQuery} onChange={(event) => setDraftValue(setDraft, 'redactionQuery', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Masking enabled' }, 'masking')}>
-        <SelectInput value={draft.maskingEnabled ? 'yes' : 'no'} onChange={(event) => setDraft((current) => ({ ...current, maskingEnabled: event.currentTarget.value === 'yes' }))}>
+        <SelectInput value={draft.maskingEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'maskingEnabled', event.currentTarget.value === 'yes')}>
           <option value="no">no</option>
           <option value="yes">yes</option>
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Reusable masking profile' }, 'masking')}>
-        <TextInput value={draft.maskingTemplate} onChange={(event) => setDraft((current) => ({ ...current, maskingTemplate: event.currentTarget.value }))} />
+        <TextInput value={draft.maskingTemplate} onChange={(event) => setDraftValue(setDraft, 'maskingTemplate', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Mask builtin patterns' }, 'masking')}>
-        <TextInput value={draft.maskingPatterns} onChange={(event) => setDraft((current) => ({ ...current, maskingPatterns: event.currentTarget.value }))} />
+        <TextInput value={draft.maskingPatterns} onChange={(event) => setDraftValue(setDraft, 'maskingPatterns', event.currentTarget.value)} />
       </Field>
       <Field {...withHelpId({ label: 'Mask fields' }, 'masking')}>
-        <TextInput value={draft.maskingFields} onChange={(event) => setDraft((current) => ({ ...current, maskingFields: event.currentTarget.value }))} />
+        <TextInput value={draft.maskingFields} onChange={(event) => setDraftValue(setDraft, 'maskingFields', event.currentTarget.value)} />
       </Field>
     </div>
   );
@@ -620,13 +671,13 @@ function renderAuditStep(
   return (
     <div className="form-grid">
       <Field {...withHelpId({ label: 'Audit channel enabled' }, 'audit-channel')}>
-        <SelectInput value={draft.auditEnabled ? 'yes' : 'no'} onChange={(event) => setDraft((current) => ({ ...current, auditEnabled: event.currentTarget.value === 'yes' }))}>
+        <SelectInput value={draft.auditEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'auditEnabled', event.currentTarget.value === 'yes')}>
           <option value="no">no</option>
           <option value="yes">yes</option>
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Audit preset' }, 'audit-channel')}>
-        <SelectInput value={draft.auditPreset} onChange={(event) => setDraft((current) => ({ ...current, auditPreset: event.currentTarget.value }))}>
+        <SelectInput value={draft.auditPreset} onChange={(event) => setDraftValue(setDraft, 'auditPreset', event.currentTarget.value)}>
           <option value="compliance">compliance</option>
           <option value="service">service</option>
           <option value="high-volume">high-volume</option>
@@ -634,13 +685,13 @@ function renderAuditStep(
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Capture response bodies' }, 'audit-channel')}>
-        <SelectInput value={draft.auditCaptureResponse ? 'yes' : 'no'} onChange={(event) => setDraft((current) => ({ ...current, auditCaptureResponse: event.currentTarget.value === 'yes' }))}>
+        <SelectInput value={draft.auditCaptureResponse ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'auditCaptureResponse', event.currentTarget.value === 'yes')}>
           <option value="no">no</option>
           <option value="yes">yes</option>
         </SelectInput>
       </Field>
       <Field {...withHelpId({ label: 'Capture error details' }, 'audit-channel')}>
-        <SelectInput value={draft.auditCaptureErrors ? 'yes' : 'no'} onChange={(event) => setDraft((current) => ({ ...current, auditCaptureErrors: event.currentTarget.value === 'yes' }))}>
+        <SelectInput value={draft.auditCaptureErrors ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'auditCaptureErrors', event.currentTarget.value === 'yes')}>
           <option value="yes">yes</option>
           <option value="no">no</option>
         </SelectInput>
@@ -663,7 +714,7 @@ function renderReviewStep(
           hint: 'Stored with the config revision for audit and rollback context.',
         }, 'config-history')}
       >
-        <TextInput value={draft.changeSummary} onChange={(event) => setDraft((current) => ({ ...current, changeSummary: event.currentTarget.value }))} />
+        <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue(setDraft, 'changeSummary', event.currentTarget.value)} />
       </Field>
 
       <Card {...withHelpId({ title: 'JSON Preview' }, 'guided-setup')}>
@@ -772,15 +823,17 @@ function buildSetupConfig(draft: SetupDraft, baseConfig: LoggingConfig | null): 
   if (draft.auditEnabled) {
     config.audit = {
       ...(config.audit ?? {}),
+      enabled: true,
       preset: draft.auditPreset as LoggingConfig['preset'],
       capture: {
         ...(config.audit?.capture ?? {}),
         response: {
           ...(config.audit?.capture?.response ?? {}),
-          enabled: draft.auditCaptureResponse,
+          enabled: true,
+          body: draft.auditCaptureResponse,
         },
-        errors: {
-          ...(config.audit?.capture?.errors ?? {}),
+        error: {
+          ...(config.audit?.capture?.error ?? {}),
           enabled: draft.auditCaptureErrors,
         },
       },

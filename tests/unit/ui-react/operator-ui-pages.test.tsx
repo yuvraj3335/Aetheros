@@ -10,6 +10,15 @@ import {
   resetOperatorUiTestState,
 } from './test-helpers.js';
 
+function apiErrorResponse(message: string, status = 503): Response {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: {
+      'content-type': 'application/json',
+    },
+  });
+}
+
 describe('React operator UI pages', () => {
   beforeEach(() => {
     installOperatorUiMocks();
@@ -43,6 +52,30 @@ describe('React operator UI pages', () => {
     expect(screen.getByRole('link', { name: /Send to Datadog/i })).toHaveAttribute('href', '/ui/setup?welcome=datadog');
     expect(screen.getByText(/Target:/)).toHaveTextContent('http://127.0.0.1:8080');
     expect(screen.getByRole('heading', { name: 'Your first log' })).toBeInTheDocument();
+  });
+
+  it('keeps the welcome upstream check in a warning state when the newest traffic is still failing', async () => {
+    const fixtures = createFirstRunOperatorUiFixtures();
+    fixtures.recentEvents.events = [
+      {
+        ...fixtures.recentEvents.events[1],
+        seq: 104,
+        capturedAt: '2026-03-29T10:28:00.000Z',
+      },
+      fixtures.recentEvents.events[0],
+      fixtures.recentEvents.events[2],
+    ];
+
+    installOperatorUiMocks(fixtures);
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Get Started' });
+
+    const upstreamStep = screen.getByText('1. Confirm the upstream target').closest('article');
+    expect(upstreamStep).not.toBeNull();
+    expect(within(upstreamStep as HTMLElement).getByText('Waiting')).toBeInTheDocument();
+    expect(within(upstreamStep as HTMLElement).getByText(/has not returned a successful response yet/i)).toBeInTheDocument();
+    expect(within(upstreamStep as HTMLElement).queryByText('Confirmed')).not.toBeInTheDocument();
   });
 
   it('dismisses the first-run welcome and keeps it hidden after rerender', async () => {
@@ -79,15 +112,32 @@ describe('React operator UI pages', () => {
   it('renders the setup route', async () => {
     renderOperatorUiAt('/ui/setup');
     await screen.findByRole('heading', { name: 'Setup' });
-    expect(screen.getByText('Wizard Progress')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Wizard Progress' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
     expect(screen.getByLabelText('File path')).toBeInTheDocument();
+  });
+
+  it('blocks the setup wizard until the current config is available', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/config' && method === 'GET'
+        ? apiErrorResponse('config unavailable')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    expect(await screen.findByRole('heading', { name: 'Current config unavailable' }, { timeout: 4_000 })).toBeInTheDocument();
+    expect(screen.getByText(/guided setup waits for the live config/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry loading config' })).toBeInTheDocument();
+    expect(screen.queryByText('Wizard Progress')).not.toBeInTheDocument();
   });
 
   it('renders contextual help for setup fields with learn-more links', async () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: 'Wizard Progress' });
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Help for File path' }));
@@ -100,6 +150,28 @@ describe('React operator UI pages', () => {
       'href',
       '/ui/capabilities#capability-file-outputs',
     );
+  });
+
+  it('writes audit preview fields the runtime actually uses', async () => {
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    fireEvent.click(screen.getByRole('button', { name: /Audit/i }));
+
+    fireEvent.change(screen.getByLabelText('Audit channel enabled'), { target: { value: 'yes' } });
+    fireEvent.change(screen.getByLabelText('Capture response bodies'), { target: { value: 'yes' } });
+    fireEvent.change(screen.getByLabelText('Capture error details'), { target: { value: 'no' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+
+    const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
+    expect(jsonPreview).not.toBeNull();
+    expect(jsonPreview).toHaveTextContent(/"audit"/);
+    expect(jsonPreview).toHaveTextContent(/"enabled": true/);
+    expect(jsonPreview).toHaveTextContent(/"response": \{\s*"enabled": true,\s*"body": true/s);
+    expect(jsonPreview).toHaveTextContent(/"error": \{\s*"enabled": false/s);
+    expect(jsonPreview).not.toHaveTextContent(/"errors"/);
   });
 
   it('renders the recipes route with scenario cards and a preview panel', async () => {
@@ -171,6 +243,44 @@ describe('React operator UI pages', () => {
     expect(screen.getByDisplayValue('datadog')).toBeInTheDocument();
     expect(screen.getByDisplayValue('dd-api-key')).toBeInTheDocument();
     expect(screen.getByDisplayValue('DD_API_KEY')).toBeInTheDocument();
+  });
+
+  it('shows operator-friendly dashboard fallback states when logging runtime requests fail', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/plugins/logging' && method === 'GET'
+        ? apiErrorResponse('plugin offline')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+    expect(await screen.findByRole('heading', { name: 'Channel posture' })).toBeInTheDocument();
+    expect(await screen.findByText('Channel posture unavailable')).toBeInTheDocument();
+
+    const loggingMetric = screen.getByText('Logging Plugin').closest('article');
+    expect(loggingMetric).not.toBeNull();
+    expect(within(loggingMetric as HTMLElement).getByText('Unavailable')).toBeInTheDocument();
+    expect(within(loggingMetric as HTMLElement).getByText(/runtime detail unavailable/i)).toBeInTheDocument();
+    expect(screen.getByText('Channel posture unavailable')).toBeInTheDocument();
+  });
+
+  it('shows a clear recent-event error state in the first-run welcome when the buffer request fails', async () => {
+    installOperatorUiMocks(createFirstRunOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/events/recent' && method === 'GET'
+        ? apiErrorResponse('recent events unavailable')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Get Started' });
+
+    expect(await screen.findByText('Recent events unavailable')).toBeInTheDocument();
+    expect(screen.getAllByText(/could not load the recent-event buffer/i).length).toBeGreaterThan(0);
+    const firstLogStep = screen.getByText('2. Watch your first log').closest('article');
+    expect(firstLogStep).not.toBeNull();
+    expect(within(firstLogStep as HTMLElement).getByText('Unavailable')).toBeInTheDocument();
   });
 
   it('renders the channels route', async () => {

@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R23
+> **Next recommended slice:** R24
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 22 |
+| Done | 23 |
 | In progress | 0 |
-| Pending | 9 |
+| Pending | 8 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -41,7 +41,7 @@
 | R20 | cli/commands | P5 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R21 | cli/utils+entry | P5 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
 | R22 | ui/shell+navigation | P6 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R23 | ui/dashboard+setup | P6 | pending | - | - | - | - | - |
+| R23 | ui/dashboard+setup | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R24 | ui/events+simulator | P6 | pending | - | - | - | - | - |
 | R25 | ui/configuration+outputs | P6 | pending | - | - | - | - | - |
 | R26 | ui/delivery+metrics+spillover | P6 | pending | - | - | - | - | - |
@@ -1497,29 +1497,120 @@ _None_
 
 ### R23 -- UI Dashboard & Setup
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/ui/react-app/src/routes/dashboard-page.tsx`
+- **Location:** `DashboardPage`, reachability helper plus first-run welcome status (`101-103`, `163-221`, `264-275`)
+- **Category:** hierarchy
+- **Current behavior:** The "Confirm the upstream target" step treated any older `http.response` in the recent-event buffer as proof that the upstream was healthy, even when newer traffic was failing with `http.error`.
+- **Expected behavior:** The most prominent onboarding status should reflect the newest reachability signal so the welcome flow stays truthful.
+- **Fix:** Replaced the historical-success check with a latest reachability event probe that prefers the newest `http.response` or `http.error`, then drove the badge and explanatory copy from that event.
+- **Why:** First-time operators now see whether PlugCore is actually reaching the upstream right now, which reduces false confidence during setup.
+
+- **File:** `src/ui/react-app/src/routes/dashboard-page.tsx`
+- **Location:** `DashboardPage`, metric cards, channel posture, capability catalog, and first-log preview (`164-214`, `321-335`, `354-460`)
+- **Category:** integration
+- **Current behavior:** Failed admin queries collapsed into misleading disabled, empty, or endless loading states such as `Logging Plugin: Disabled`, `No live events yet`, or `Loading capability catalog`.
+- **Expected behavior:** Loading, empty, and failed async states should be distinct, with operator-facing copy that explains what failed and how to recover.
+- **Fix:** Added explicit unavailable/loading handling for the logging plugin, delivery health, rules, event buffer, alerts, channel posture, capability catalog, and recent-event preview.
+- **Why:** Enterprise operators can now tell the difference between a real zero-state and an API outage, which makes the dashboard trustworthy during failures.
+
+- **File:** `src/ui/react-app/src/routes/dashboard-page.tsx`
+- **Location:** `DashboardPage`, "What's Next" recommendation card (`133-140`, `448-488`)
+- **Category:** usability
+- **Current behavior:** The recommendation card could calculate a next step while config, rules, or capabilities were still loading or unavailable, which produced advice from incomplete data.
+- **Expected behavior:** Setup guidance should wait until its required inputs are loaded and should clearly say when it cannot calculate a recommendation.
+- **Fix:** Added loading and unavailable gates around the recommendation card so it only renders guidance after config, rules, and capabilities are all present.
+- **Why:** Operators now get actionable next steps instead of advice that can point them in the wrong direction during startup or outages.
+
+- **File:** `src/ui/react-app/src/routes/setup-page.tsx`
+- **Location:** `SetupPage`, config query gate and preflight state management (`258-342`)
+- **Category:** integration
+- **Current behavior:** The wizard could render and build previews from static defaults before a usable `/config` snapshot existed, and successful preflight output remained visible after the draft changed.
+- **Expected behavior:** Guided setup should wait for the live config snapshot before building a merged preview, and preflight results should clear as soon as the operator edits the draft.
+- **Fix:** Gated the page on `asConfigSnapshot(configQuery.data)`, added a loading/unavailable card with retry, and reset preflight state on draft changes and preflight failures.
+- **Why:** This prevents operators from reviewing or applying a preview that does not reflect the actual live config.
+
+- **File:** `src/ui/react-app/src/routes/setup-page.tsx`
+- **Location:** `buildSetupConfig`, audit mapping plus audit step controls (`667-699`, `823-840`)
+- **Category:** integration
+- **Current behavior:** Enabling audit did not set `audit.enabled`, and the response-body/error toggles wrote fields that the runtime does not read.
+- **Expected behavior:** The setup preview and exported YAML should use the same audit fields the runtime actually honors.
+- **Fix:** Updated the generated config to set `audit.enabled`, `capture.response.body`, and `capture.error.enabled`.
+- **Why:** The audit step now produces a preview and applied config that matches the operator's selections instead of silently discarding them.
+
+- **File:** `src/ui/react-app/src/routes/setup-page.tsx`
+- **Location:** `setDraftValue`, wizard step buttons, and form field handlers (`145-154`, `357-372`, form field `onChange` handlers)
+- **Category:** usability
+- **Current behavior:** The stepper did not expose the current step to assistive tech, and several field handlers read `event.currentTarget.value` inside deferred state updaters, which could collapse into `null` and break input edits.
+- **Expected behavior:** Step navigation should announce the current step, and field changes should remain stable regardless of React event timing.
+- **Fix:** Added `aria-current` plus explicit step labels to the wizard buttons and introduced `setDraftValue()` so field values are captured before the state update runs.
+- **Why:** The guided setup flow is now more accessible and more reliable during real operator input.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/ui/react-app/src/routes/dashboard-page.tsx:101`, `getLatestReachabilityEvent`, plus welcome messaging at `163-221` and `264-275`
+- **Failure scenario:** One earlier success event followed by newer `http.error` traffic still marked the upstream as confirmed in the first-run welcome flow.
+- **Root cause:** The reachability step used the latest successful event instead of the latest reachability event, so newer failures were masked by older responses.
+- **Code change:** Replaced the helper with `getLatestReachabilityEvent()` and derived the welcome badge/message from the newest `http.response` or `http.error`.
+- **Why correct:** The welcome flow now reflects the freshest signal in the event buffer, which is the only status that matters when confirming upstream connectivity.
+- **Compatibility:** Existing success behavior remains unchanged when the most recent reachability event is a successful response.
+
+- **Location:** `src/ui/react-app/src/routes/dashboard-page.tsx:164-214`, metric state resolution, plus empty states at `321-335` and `390-460`
+- **Failure scenario:** Dashboard cards and previews represented failed admin queries as disabled, empty, or still loading, which misled operators during outages.
+- **Root cause:** Several UI surfaces only checked for truthy data and had no distinct error-state copy for failed React Query requests.
+- **Code change:** Added explicit `Unavailable` values and recovery-oriented copy for failed health, plugin, rules, alerts, capability, runtime, and recent-events queries.
+- **Why correct:** Loading, empty, and unavailable states now map to the actual query lifecycle instead of collapsing into the wrong UX state.
+- **Compatibility:** Normal success rendering is unchanged once the queries resolve.
+
+- **Location:** `src/ui/react-app/src/routes/dashboard-page.tsx:133-140`, `448-488`
+- **Failure scenario:** The dashboard could recommend setup work that was already complete or impossible to determine because required query inputs were still missing.
+- **Root cause:** The recommendation card always rendered `buildSetupProgress()` output even when config, rules, or capabilities had not loaded successfully.
+- **Code change:** Added explicit loading and unavailable guards around the recommendation card so it only renders advice from complete input data.
+- **Why correct:** The dashboard no longer invents recommendations from partial state, which keeps the primary call-to-action trustworthy.
+- **Compatibility:** Existing recommendation logic still runs unchanged once all dependencies are available.
+
+- **Location:** `src/ui/react-app/src/routes/setup-page.tsx:258-342`
+- **Failure scenario:** The setup wizard could show a merged preview derived from defaults before `/config` had loaded, and stale preflight results lingered after operators edited the draft.
+- **Root cause:** The page treated any `/config` response as good enough and left the last successful preflight payload mounted until another success replaced it.
+- **Code change:** Gated the wizard on `asConfigSnapshot(configQuery.data)`, added a retryable unavailable state, and clear `preflightResult` on draft changes plus mutation errors.
+- **Why correct:** Operators now edit against a known live config snapshot and only see preflight output that matches the current draft.
+- **Compatibility:** The setup flow still opens normally once config data is available; only the previously unsafe partial states are blocked.
+
+- **Location:** `src/ui/react-app/src/routes/setup-page.tsx:823-840`, `buildSetupConfig`
+- **Failure scenario:** Audit setup changes looked correct in the UI but did not enable the audit channel or write the runtime-used response/error capture fields.
+- **Root cause:** The wizard mapped audit fields to incomplete or incorrect keys, including a non-runtime `capture.errors.enabled` shape.
+- **Code change:** Now writes `audit.enabled = true`, `capture.response.body`, and `capture.error.enabled` when audit is enabled.
+- **Why correct:** The generated preview now matches the config structure used by the logging runtime and persisted YAML.
+- **Compatibility:** Existing non-audit configurations are unchanged; only the audit-enabled path is corrected.
+
+- **Location:** `src/ui/react-app/src/routes/setup-page.tsx:145-154`, plus field handlers throughout the form and stepper markup at `357-372`
+- **Failure scenario:** Editing some fields could throw because `event.currentTarget` was read inside a deferred state updater after the synthetic event had been cleared, and assistive tech had no programmatic current-step signal.
+- **Root cause:** Form handlers captured the React event too late, and the step buttons lacked step-specific ARIA annotations.
+- **Code change:** Added `setDraftValue()` to snapshot values before the state update and annotated step buttons with `aria-current="step"` and explicit step labels.
+- **Why correct:** Input updates are now stable under React's event lifecycle, and the stepper exposes the navigation state to keyboard and screen-reader users.
+- **Compatibility:** The form behavior and layout stay the same for mouse users; the change only hardens event handling and accessibility metadata.
 
 #### Safe Cleanup Applied
-_None yet_
+- Added dashboard and setup regression coverage in `tests/unit/ui-react/operator-ui-pages.test.tsx` for recent-event failures, plugin runtime failures, config-gated setup rendering, audit-field mapping, and the first-run reachability edge case.
+- Extended `tests/unit/ui-react/test-helpers.tsx` so individual page tests can override admin API responses and simulate targeted failure paths without mutating shared fixtures.
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `src/ui/react-app/src/routes/setup-page.tsx`
+- **Location:** setup draft initialization
+- **Category:** usability
+- **Description:** The guided setup draft still starts from static defaults or welcome presets instead of hydrating from the current live config snapshot, so some controls can visually disagree with existing settings until the wizard gains full config-to-form hydration.
+- **Recommended fix:** Add explicit current-config draft hydration in a later slice so the form mirrors already-enabled outputs, delivery settings, and audit state before the operator makes edits.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 
