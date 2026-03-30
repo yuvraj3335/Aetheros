@@ -52,6 +52,7 @@ describe('React operator UI pages', () => {
     expect(within(recommendationCard as HTMLElement).getByRole('link', { name: 'Open recommended workflow' })).toHaveAttribute('href', '/ui/outputs');
     expect(screen.getByRole('link', { name: /Send to Datadog/i })).toHaveAttribute('href', '/ui/setup?welcome=datadog');
     expect(screen.getByText(/Target:/)).toHaveTextContent('http://127.0.0.1:8080');
+    expect(screen.getByRole('heading', { name: 'Pick where logs go next' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your first log' })).toBeInTheDocument();
   });
 
@@ -402,7 +403,9 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup?welcome=datadog');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    expect(await screen.findByText(/Datadog path loaded/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Datadog path loaded' })).toBeInTheDocument();
+    expect(screen.getByText(/remote-destination step is prefilled with the Datadog profile/i)).toBeInTheDocument();
+    expect(screen.getByText('Step 3 of 7')).toBeInTheDocument();
     expect(screen.getByLabelText('Destination type')).toHaveValue('http');
     expect(screen.getByLabelText('Destination URL')).toHaveValue('https://http-intake.logs.datadoghq.com/api/v2/logs');
     expect(screen.getByDisplayValue('datadog')).toBeInTheDocument();

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { LoggingConfig } from '../../../../shared/api-types.js';
 import {
+  Badge,
   Button,
   Card,
   CodeBlock,
@@ -247,6 +248,23 @@ function describeWelcomePath(path: WelcomeSetupPath): string {
   return 'Local-only path loaded. The wizard stays on the local JSON logging defaults with no remote destination selected yet.';
 }
 
+function getWelcomePathLabel(path: WelcomeSetupPath): string {
+  if (path === 'datadog') {
+    return 'Datadog';
+  }
+  if (path === 'elastic') {
+    return 'Elastic';
+  }
+  if (path === 'loki') {
+    return 'Loki';
+  }
+  if (path === 'otlp') {
+    return 'OTLP Collector';
+  }
+
+  return 'Local-only';
+}
+
 export function SetupPage(): JSX.Element {
   const location = useLocation();
   const welcomePath = useMemo(() => resolveWelcomeSetupPath(location.search), [location.search]);
@@ -354,17 +372,19 @@ export function SetupPage(): JSX.Element {
 
   if (!configSnapshot) {
     return (
-      <div className="page-stack">
+      <div className="page-layout">
         <PageHeader
           {...withHelpId({
             title: 'Setup',
             subtitle: 'Guided logging setup with smart defaults, config preview, preflight checks, and one-click apply.',
+            description: (
+              <p>
+                Guided setup hydrates the live logging config before preview, preflight, or apply so your
+                changes merge safely instead of overwriting the running sidecar with defaults.
+              </p>
+            ),
           }, 'guided-setup')}
         />
-
-        {welcomePath ? (
-          <Notice tone="info">{describeWelcomePath(welcomePath)}</Notice>
-        ) : null}
 
         <Card title={configQuery.isError || configQuery.data ? 'Current config unavailable' : 'Loading current config'}>
           <Notice tone={configQuery.isError || configQuery.data ? 'danger' : 'info'}>
@@ -385,75 +405,120 @@ export function SetupPage(): JSX.Element {
     );
   }
 
+  const welcomeStepIndex = welcomePath ? getWelcomeSetupStep(welcomePath) : null;
+
   return (
-    <div className="page-stack">
+    <div className="page-layout">
       <PageHeader
         {...withHelpId({
           title: 'Setup',
           subtitle: 'Guided logging setup with smart defaults, config preview, preflight checks, and one-click apply.',
+          description: (
+            <p>
+              Guided setup always starts from the current live logging config, so previews, preflight checks,
+              and applies keep existing delivery, privacy, and output settings intact unless you change them here.
+            </p>
+          ),
         }, 'guided-setup')}
       />
 
-      {welcomePath ? (
-        <Notice tone="info">{describeWelcomePath(welcomePath)}</Notice>
-      ) : null}
+      <div className="setup-flow-layout">
+        <div className="setup-flow-sidebar">
+          <section className="setup-context-panel">
+            <div className="setup-context-header">
+              <div className="setup-context-copy">
+                <p className="eyebrow">{welcomePath ? 'First-run path' : 'Guided setup'}</p>
+                <h2>{welcomePath ? `${getWelcomePathLabel(welcomePath)} path loaded` : 'Safe merged preview'}</h2>
+                <p className="muted-copy">
+                  {welcomePath
+                    ? describeWelcomePath(welcomePath)
+                    : 'Every step starts from the live logging config. Previews, preflight checks, and applies merge onto what PlugCore is already running instead of replacing it with static defaults.'}
+                </p>
+              </div>
+              <div className="setup-context-badges">
+                <Badge tone="info">Step {step + 1} of {STEPS.length}</Badge>
+                <Badge tone={welcomePath ? 'success' : 'muted'}>
+                  {welcomePath && welcomeStepIndex !== null ? STEPS[welcomeStepIndex] : 'Live config aware'}
+                </Badge>
+              </div>
+            </div>
 
-      <Card {...withHelpId({ title: 'Wizard Progress' }, 'guided-setup')}>
-        <div className="wizard-steps">
-          {STEPS.map((label, index) => (
-            <button
-              key={label}
-              aria-current={index === step ? 'step' : undefined}
-              aria-label={`Step ${index + 1} of ${STEPS.length}: ${label}`}
-              className={index === step ? 'wizard-step wizard-step-active' : index < step ? 'wizard-step wizard-step-complete' : 'wizard-step'}
-              ref={(node) => {
-                stepButtonRefs.current[index] = node;
-              }}
-              onClick={() => setStep(index)}
-              type="button"
-            >
-              <span>{index + 1}</span>
-              <strong>{label}</strong>
-            </button>
-          ))}
+            <div className="setup-context-facts">
+              <div className="setup-context-fact">
+                <span>Current focus</span>
+                <strong>{STEPS[step]}</strong>
+              </div>
+              <div className="setup-context-fact">
+                <span>Live merge model</span>
+                <strong>Preserve existing outputs and policy</strong>
+              </div>
+              <div className="setup-context-fact">
+                <span>{welcomePath ? 'Loaded path' : 'Workflow'}</span>
+                <strong>{welcomePath ? getWelcomePathLabel(welcomePath) : 'Guided logging setup'}</strong>
+              </div>
+            </div>
+          </section>
+
+          <Card {...withHelpId({ title: 'Wizard Progress' }, 'guided-setup')}>
+            <div className="wizard-steps">
+              {STEPS.map((label, index) => (
+                <button
+                  key={label}
+                  aria-current={index === step ? 'step' : undefined}
+                  aria-label={`Step ${index + 1} of ${STEPS.length}: ${label}`}
+                  className={index === step ? 'wizard-step wizard-step-active' : index < step ? 'wizard-step wizard-step-complete' : 'wizard-step'}
+                  ref={(node) => {
+                    stepButtonRefs.current[index] = node;
+                  }}
+                  onClick={() => setStep(index)}
+                  type="button"
+                >
+                  <span>{index + 1}</span>
+                  <strong>{label}</strong>
+                </button>
+              ))}
+            </div>
+          </Card>
         </div>
-      </Card>
 
-      <Card {...withHelpId({ title: STEPS[step] }, STEP_CARD_HELP_IDS[step])}>
-        {step === 0 ? renderBasicsStep(draft, setDraft) : null}
-        {step === 1 ? renderLocalStep(draft, setDraft) : null}
-        {step === 2 ? renderRemoteStep(draft, setDraft) : null}
-        {step === 3 ? renderDeliveryStep(draft, setDraft) : null}
-        {step === 4 ? renderPrivacyStep(draft, setDraft) : null}
-        {step === 5 ? renderAuditStep(draft, setDraft) : null}
-        {step === 6 ? renderReviewStep(draft, setDraft, previewConfig, preflightResult) : null}
+        <div className="setup-flow-main">
+          <Card {...withHelpId({ title: STEPS[step] }, STEP_CARD_HELP_IDS[step])}>
+            {step === 0 ? renderBasicsStep(draft, setDraft) : null}
+            {step === 1 ? renderLocalStep(draft, setDraft) : null}
+            {step === 2 ? renderRemoteStep(draft, setDraft) : null}
+            {step === 3 ? renderDeliveryStep(draft, setDraft) : null}
+            {step === 4 ? renderPrivacyStep(draft, setDraft) : null}
+            {step === 5 ? renderAuditStep(draft, setDraft) : null}
+            {step === 6 ? renderReviewStep(draft, setDraft, previewConfig, preflightResult) : null}
 
-        <div className="button-row">
-          {step > 0 ? <Button onClick={() => setStep(step - 1)}>Back</Button> : null}
-          {step < STEPS.length - 1 ? (
-            <Button tone="primary" onClick={() => setStep(step + 1)}>
-              Next
-            </Button>
-          ) : (
-            <>
-              <Button onClick={() => preflightMutation.mutate()} disabled={preflightMutation.isPending}>
-                Run Preflight
-              </Button>
-              <Button
-                onClick={() => {
-                  const yaml = toYaml({ plugins: { logging: previewConfig } });
-                  downloadTextFile('plugcore-logging-config.yaml', yaml);
-                }}
-              >
-                Export YAML
-              </Button>
-              <Button tone="primary" onClick={() => applyMutation.mutate()} disabled={applyMutation.isPending}>
-                Apply Setup
-              </Button>
-            </>
-          )}
+            <div className="button-row">
+              {step > 0 ? <Button onClick={() => setStep(step - 1)}>Back</Button> : null}
+              {step < STEPS.length - 1 ? (
+                <Button tone="primary" onClick={() => setStep(step + 1)}>
+                  Next
+                </Button>
+              ) : (
+                <>
+                  <Button onClick={() => preflightMutation.mutate()} disabled={preflightMutation.isPending}>
+                    Run Preflight
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      const yaml = toYaml({ plugins: { logging: previewConfig } });
+                      downloadTextFile('plugcore-logging-config.yaml', yaml);
+                    }}
+                  >
+                    Export YAML
+                  </Button>
+                  <Button tone="primary" onClick={() => applyMutation.mutate()} disabled={applyMutation.isPending}>
+                    Apply Setup
+                  </Button>
+                </>
+              )}
+            </div>
+          </Card>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

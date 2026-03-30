@@ -57,6 +57,15 @@ const FIRST_RUN_PATHS = [
   },
 ] as const;
 
+const DASHBOARD_QUICK_PATHS = [
+  { to: '/setup', label: 'Setup wizard' },
+  { to: '/events', label: 'Event Inspector' },
+  { to: '/outputs', label: 'Outputs' },
+  { to: '/processing', label: 'Processing' },
+  { to: '/metrics', label: 'Metrics & Alerts' },
+  { to: '/configuration', label: 'Configuration' },
+] as const;
+
 function countDestinations(runtime: NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime'] | undefined): number {
   if (!runtime?.channels) {
     return 0;
@@ -102,6 +111,12 @@ function getLatestReachabilityEvent(events: CapturedEvent[]): CapturedEvent | un
   return events.find((event) => event.eventType === 'http.response' || event.eventType === 'http.error');
 }
 
+function countCapabilities(
+  categories: NonNullable<ReturnType<typeof useCapabilitiesQuery>['data']>['categories'] | undefined,
+): number {
+  return categories?.reduce((total, category) => total + category.capabilities.length, 0) ?? 0;
+}
+
 export function DashboardPage(): JSX.Element {
   const healthQuery = useHealthQuery();
   const configQuery = useConfigQuery();
@@ -128,6 +143,9 @@ export function DashboardPage(): JSX.Element {
     rules: rulesQuery.data,
     capabilities: capabilitiesQuery.data,
   });
+  const capabilityHighlights = capabilitiesQuery.data?.categories.slice(0, 4) ?? [];
+  const totalCapabilities = countCapabilities(capabilitiesQuery.data?.categories);
+  const recentTransitions = metricsQuery.data?.recentTransitions.slice(-6).reverse() ?? [];
   const recentEventsUnavailable = recentEventsQuery.isError && !recentEventsQuery.data;
   const recentEventsLoading = recentEventsQuery.isPending && !recentEventsQuery.data;
   const setupGuidanceLoading = (!configSnapshot && configQuery.isPending)
@@ -238,8 +256,8 @@ export function DashboardPage(): JSX.Element {
         helpId="guided-setup"
         description={(
           <p>
-            Delivery posture, event visibility, and the next operator moves all live in one place. This
-            React dashboard now reads the same admin-backed runtime data the old UI used.
+            Start with the live delivery posture, keep the first captured event in view, and move into the
+            next operator workflow without losing runtime context.
           </p>
         )}
       />
@@ -249,75 +267,86 @@ export function DashboardPage(): JSX.Element {
       ) : null}
 
       {showWelcome ? (
-        <Card
-          tone="info"
-          title="Get Started"
-          subtitle="PlugCore is running with the zero-config local defaults. Confirm the upstream target, watch the first live event arrive, and choose where the logs should go next."
-          actions={(
-            <Button aria-label="Dismiss welcome" tone="ghost" onClick={dismissWelcome}>
-              Dismiss
-            </Button>
-          )}
-        >
-          <div className="welcome-grid">
-            <div className="welcome-column">
-              <article className="welcome-step-card">
-                <div className="welcome-step-header">
-                  <strong>1. Confirm the upstream target</strong>
+        <section className="dashboard-first-run">
+          <div className="dashboard-first-run-hero">
+            <div className="dashboard-first-run-main">
+              <div className="dashboard-first-run-header">
+                <div className="dashboard-first-run-copy">
+                  <p className="eyebrow">First Run</p>
+                  <div className="dashboard-first-run-heading">
+                    <h2>Get Started</h2>
+                    <p className="muted-copy">
+                      PlugCore is still on the zero-config local defaults. Confirm the upstream target, watch
+                      the first live event arrive, and then choose the delivery path you want to ship next.
+                    </p>
+                  </div>
+                </div>
+                <div className="dashboard-first-run-actions">
+                  <Badge tone={upstreamConfirmed ? 'success' : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error' ? 'warning' : 'info'}>
+                    {upstreamConfirmed ? 'Upstream confirmed' : recentEventsUnavailable ? 'Preview unavailable' : latestReachabilityEvent?.eventType === 'http.error' ? 'Traffic waiting' : recentEventsLoading ? 'Loading traffic' : 'Waiting for traffic'}
+                  </Badge>
+                  <Button aria-label="Dismiss welcome" tone="ghost" onClick={dismissWelcome}>
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
+
+              <div className="dashboard-first-run-steps">
+                <article className="dashboard-check-item">
+                  <div className="dashboard-check-copy">
+                    <strong>1. Confirm the upstream target</strong>
+                    <p className="muted-copy">
+                      {proxyTarget ? `Target: ${proxyTarget}. ` : 'Target: waiting for the config query to resolve. '}
+                      {reachabilitySummary}
+                    </p>
+                  </div>
                   <Badge tone={upstreamConfirmed ? 'success' : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error' ? 'warning' : 'info'}>
                     {upstreamConfirmed ? 'Confirmed' : recentEventsUnavailable ? 'Unavailable' : latestReachabilityEvent?.eventType === 'http.error' ? 'Waiting' : recentEventsLoading ? 'Loading' : 'Pending'}
                   </Badge>
-                </div>
-                <p className="muted-copy">
-                  {proxyTarget ? `Target: ${proxyTarget}` : 'The current proxy target will appear here once the config query resolves.'}
-                </p>
-                <p className="muted-copy">{reachabilitySummary}</p>
-              </article>
+                </article>
 
-              <article className="welcome-step-card">
-                <div className="welcome-step-header">
-                  <strong>2. Watch your first log</strong>
-                  <Badge tone={latestEvent ? 'success' : recentEventsUnavailable ? 'warning' : 'info'}>
-                    {latestEvent ? 'Live' : recentEventsUnavailable ? 'Unavailable' : recentEventsLoading ? 'Loading' : 'Waiting'}
-                  </Badge>
-                </div>
-                <p className="muted-copy">
-                  {recentEventsUnavailable
-                    ? 'PlugCore could not load the recent-event buffer, so the first-log preview is temporarily unavailable.'
-                    : latestEvent
-                    ? `Your live preview updates from the same recent-event buffer that powers the Event Inspector. Latest event: ${latestTrafficSummary}.`
-                    : recentEventsLoading
-                      ? 'Loading the recent-event buffer so the first captured event can appear here.'
-                    : 'Once traffic reaches PlugCore, the first captured event will appear here automatically.'}
-                </p>
-                <div className="button-row">
-                  <Link className="panel-link welcome-inline-link" to="/events">
-                    Open Event Inspector
-                  </Link>
-                </div>
-              </article>
-
-              <article className="welcome-step-card">
-                <div className="welcome-step-header">
-                  <strong>3. Pick where logs go next</strong>
-                  <Badge tone="info">One-click paths</Badge>
-                </div>
-                <p className="muted-copy">
-                  These shortcuts open the existing setup wizard with partner-specific defaults so you can review, tweak, and apply without starting from a blank form.
-                </p>
-              </article>
+                <article className="dashboard-check-item">
+                  <div className="dashboard-check-copy">
+                    <strong>2. Watch your first log</strong>
+                    <p className="muted-copy">
+                      {recentEventsUnavailable
+                        ? 'PlugCore could not load the recent-event buffer, so the first-log preview is temporarily unavailable.'
+                        : latestEvent
+                        ? `Your live preview updates from the same recent-event buffer that powers the Event Inspector. Latest event: ${latestTrafficSummary}.`
+                        : recentEventsLoading
+                          ? 'Loading the recent-event buffer so the first captured event can appear here.'
+                          : 'Once traffic reaches PlugCore, the first captured event will appear here automatically.'}
+                    </p>
+                  </div>
+                  <div className="dashboard-check-actions">
+                    <Badge tone={latestEvent ? 'success' : recentEventsUnavailable ? 'warning' : 'info'}>
+                      {latestEvent ? 'Live' : recentEventsUnavailable ? 'Unavailable' : recentEventsLoading ? 'Loading' : 'Waiting'}
+                    </Badge>
+                    <Link className="panel-link dashboard-inline-link" to="/events">
+                      Open Event Inspector
+                    </Link>
+                  </div>
+                </article>
+              </div>
             </div>
 
-            <Card
-              title="Your first log"
-              subtitle={recentEventsUnavailable
-                ? 'Recent event preview unavailable'
-                : latestEvent
-                  ? `${formatRelativeTime(latestEvent.capturedAt)} · live preview`
-                  : recentEventsLoading
-                    ? 'Loading the recent-event buffer'
-                    : 'Waiting for the first captured event'}
-            >
+            <section className="dashboard-first-log-panel" aria-labelledby="dashboard-first-log-title">
+              <div className="dashboard-first-log-header">
+                <div className="dashboard-first-log-copy">
+                  <p className="eyebrow">Live preview</p>
+                  <h2 id="dashboard-first-log-title">Your first log</h2>
+                  <p className="muted-copy">
+                    {recentEventsUnavailable
+                      ? 'Recent event preview unavailable'
+                      : latestEvent
+                      ? `${formatRelativeTime(latestEvent.capturedAt)} · live preview`
+                      : recentEventsLoading
+                        ? 'Loading the recent-event buffer'
+                        : 'Waiting for the first captured event'}
+                  </p>
+                </div>
+              </div>
+
               {recentEventsUnavailable ? (
                 <EmptyState
                   title="Recent events unavailable"
@@ -333,22 +362,33 @@ export function DashboardPage(): JSX.Element {
                     : 'Send a request through PlugCore and this panel will fill with the first captured canonical event.'}
                 />
               )}
-            </Card>
+            </section>
           </div>
 
-          <div className="welcome-path-grid">
-            {FIRST_RUN_PATHS.map((path) => (
-              <Link
-                key={path.id}
-                className="welcome-path-card"
-                to={{ pathname: '/setup', search: `?welcome=${path.id}` }}
-              >
-                <strong>{path.label}</strong>
-                <p>{path.summary}</p>
-              </Link>
-            ))}
+          <div className="dashboard-first-run-paths">
+            <div className="dashboard-first-run-paths-copy">
+              <p className="eyebrow">Choose A Delivery Path</p>
+              <h3>Pick where logs go next</h3>
+              <p className="muted-copy">
+                These shortcuts open the existing setup wizard with partner-specific defaults so you can review,
+                tweak, and apply without starting from a blank form.
+              </p>
+            </div>
+
+            <div className="welcome-path-grid">
+              {FIRST_RUN_PATHS.map((path) => (
+                <Link
+                  key={path.id}
+                  className="welcome-path-card"
+                  to={{ pathname: '/setup', search: `?welcome=${path.id}` }}
+                >
+                  <strong>{path.label}</strong>
+                  <p>{path.summary}</p>
+                </Link>
+              ))}
+            </div>
           </div>
-        </Card>
+        </section>
       ) : null}
 
       <MetricGrid>
@@ -387,141 +427,164 @@ export function DashboardPage(): JSX.Element {
         />
       </MetricGrid>
 
-      <div className="dashboard-grid">
-        <Card title="Channel posture" subtitle="Default and audit runtime policy at a glance.">
-          {!runtime?.channels ? (
-            <EmptyState
-              title={pluginQuery.isError ? 'Channel posture unavailable' : 'Loading channel posture'}
-              message={pluginQuery.isError
-                ? 'PlugCore could not load default and audit channel runtime details. Check the admin API and retry.'
-                : 'Fetching the default and audit channel runtime so you can confirm the live delivery posture.'}
-            />
-          ) : (
-            <div className="stack-list">
-              {(['default', 'audit'] as const).map((channelName) => {
-                const channel = runtime.channels[channelName];
-                if (!channel) {
-                  return null;
-                }
-                return (
-                  <div key={channelName} className="list-row">
+      <div className="dashboard-focus-grid">
+        <div className="dashboard-focus-main">
+          <Card
+            title="What's Next"
+            subtitle="The single highest-impact step based on the current config state."
+            helpId={setupProgress.recommendation?.capabilityId ?? 'guided-setup'}
+          >
+            {setupGuidanceLoading ? (
+              <EmptyState
+                title="Loading setup guidance"
+                message="Pulling the current config, rules, and capability catalog to calculate the next recommended step."
+              />
+            ) : setupGuidanceUnavailable.length > 0 ? (
+              <Notice tone="warning">
+                PlugCore could not load {setupGuidanceUnavailable.join(', ')}. Setup guidance will return once the admin API responds again.
+              </Notice>
+            ) : setupProgress.recommendation ? (
+              <div className="dashboard-guidance-stack">
+                <div className="dashboard-guidance-primary">
+                  <div>
+                    <strong>{setupProgress.recommendation.title}</strong>
+                    <p className="muted-copy">{setupProgress.recommendation.message}</p>
+                  </div>
+                  <Badge tone="info">{setupProgress.percentComplete}% complete</Badge>
+                </div>
+                <p className="muted-copy">{setupProgress.recommendation.summary}</p>
+                {setupProgress.recommendation.whyItMatters ? (
+                  <Notice tone="info">{setupProgress.recommendation.whyItMatters}</Notice>
+                ) : null}
+                {setupProgress.recommendation.example ? (
+                  <p className="muted-copy">{setupProgress.recommendation.example}</p>
+                ) : null}
+                {setupProgress.incompleteMilestones.slice(1, 3).length > 0 ? (
+                  <div className="dashboard-follow-up-list">
+                    {setupProgress.incompleteMilestones.slice(1, 3).map((milestone) => (
+                      <div key={milestone.id} className="dashboard-follow-up-item">
+                        <strong>{milestone.label}</strong>
+                        <p className="muted-copy">{milestone.summary}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="button-row">
+                  <Link className="panel-link" to={setupProgress.recommendation.route}>
+                    Open recommended workflow
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <Notice tone="info">
+                Core onboarding steps are complete. Use PlugCore’s runtime pages to keep tuning delivery, privacy, and rule-driven behavior.
+              </Notice>
+            )}
+          </Card>
+
+          {recentTransitions.length > 0 ? (
+            <Card title="Recent health transitions" subtitle="Latest destination health changes from the delivery plane.">
+              <div className="stack-list">
+                {recentTransitions.map((transition) => (
+                  <div key={`${transition.timestamp}-${transition.destinationId}-${transition.to}`} className="list-row">
                     <div>
-                      <strong>{channelName === 'default' ? 'Default channel' : 'Audit channel'}</strong>
+                      <strong>{transition.destinationId}</strong>
                       <p className="muted-copy">
-                        {channel.preset} preset · {channel.schemaProfile} schema · {channel.level} level
+                        {transition.channel} / {transition.transport} · {formatRelativeTime(transition.timestamp)}
                       </p>
                     </div>
                     <div className="list-row-tags">
-                      <Badge tone="info">{channel.local.enabled ? channel.local.mode : 'local disabled'}</Badge>
-                      <HealthBadge value={channel.remote.summary.overallHealth} />
+                      <Badge tone="default">{transition.from}</Badge>
+                      <Badge tone={transition.to === 'healthy' ? 'success' : transition.to === 'degraded' ? 'warning' : 'danger'}>
+                        {transition.to}
+                      </Badge>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+                ))}
+              </div>
+            </Card>
+          ) : null}
+        </div>
 
-        <Card title="Capability catalog" subtitle="What PlugCore exposes through the operator surface today." helpId="guided-setup">
-          {!capabilitiesQuery.data ? (
-            <EmptyState
-              title={capabilitiesQuery.isError ? 'Capability catalog unavailable' : 'Loading capability catalog'}
-              message={capabilitiesQuery.isError
-                ? 'PlugCore could not load the capability catalog. Inline help links will return once the admin API responds again.'
-                : 'Pulling the current guided workflows and help content from the admin API.'}
-            />
-          ) : (
-            <div className="stack-list">
-              {capabilitiesQuery.data.categories.map((category) => (
-                <div key={category.id} className="list-row">
-                  <div>
-                    <strong>{category.name}</strong>
-                    <p className="muted-copy">{category.description}</p>
-                  </div>
-                  <Badge tone="info">{category.capabilities.length} capabilities</Badge>
-                </div>
+        <div className="dashboard-focus-side">
+          <Card title="Quick paths" subtitle="Jump straight into the workflow you need." helpId="guided-setup">
+            <div className="dashboard-quick-links">
+              {DASHBOARD_QUICK_PATHS.map((link) => (
+                <Link key={link.to} className="panel-link" to={link.to}>
+                  {link.label}
+                </Link>
               ))}
             </div>
-          )}
-        </Card>
+          </Card>
 
-        <Card
-          title="What's Next"
-          subtitle="The single highest-impact step based on the current config state."
-          helpId={setupProgress.recommendation?.capabilityId ?? 'guided-setup'}
-        >
-          {setupGuidanceLoading ? (
-            <EmptyState
-              title="Loading setup guidance"
-              message="Pulling the current config, rules, and capability catalog to calculate the next recommended step."
-            />
-          ) : setupGuidanceUnavailable.length > 0 ? (
-            <Notice tone="warning">
-              PlugCore could not load {setupGuidanceUnavailable.join(', ')}. Setup guidance will return once the admin API responds again.
-            </Notice>
-          ) : setupProgress.recommendation ? (
-            <div className="stack-list">
-              <div className="list-row">
-                <div>
-                  <strong>{setupProgress.recommendation.title}</strong>
-                  <p className="muted-copy">{setupProgress.recommendation.message}</p>
-                </div>
-                <Badge tone="info">{setupProgress.percentComplete}% complete</Badge>
+          <Card title="Channel posture" subtitle="Default and audit runtime policy at a glance.">
+            {!runtime?.channels ? (
+              <EmptyState
+                title={pluginQuery.isError ? 'Channel posture unavailable' : 'Loading channel posture'}
+                message={pluginQuery.isError
+                  ? 'PlugCore could not load default and audit channel runtime details. Check the admin API and retry.'
+                  : 'Fetching the default and audit channel runtime so you can confirm the live delivery posture.'}
+              />
+            ) : (
+              <div className="stack-list">
+                {(['default', 'audit'] as const).map((channelName) => {
+                  const channel = runtime.channels[channelName];
+                  if (!channel) {
+                    return null;
+                  }
+                  return (
+                    <div key={channelName} className="list-row">
+                      <div>
+                        <strong>{channelName === 'default' ? 'Default channel' : 'Audit channel'}</strong>
+                        <p className="muted-copy">
+                          {channel.preset} preset · {channel.schemaProfile} schema · {channel.level} level
+                        </p>
+                      </div>
+                      <div className="list-row-tags">
+                        <Badge tone="info">{channel.local.enabled ? channel.local.mode : 'local disabled'}</Badge>
+                        <HealthBadge value={channel.remote.summary.overallHealth} />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-              <p className="muted-copy">{setupProgress.recommendation.summary}</p>
-              {setupProgress.recommendation.whyItMatters ? (
-                <Notice tone="info">{setupProgress.recommendation.whyItMatters}</Notice>
-              ) : null}
-              {setupProgress.recommendation.example ? (
-                <p className="muted-copy">{setupProgress.recommendation.example}</p>
-              ) : null}
-              <div className="button-row">
-                <Link className="panel-link" to={setupProgress.recommendation.route}>
-                  Open recommended workflow
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <Notice tone="info">
-              Core onboarding steps are complete. Use PlugCore’s runtime pages to keep tuning delivery, privacy, and rule-driven behavior.
-            </Notice>
-          )}
-        </Card>
+            )}
+          </Card>
 
-        <Card title="Quick paths" subtitle="Jump straight into the workflow you need." helpId="guided-setup">
-          <div className="link-grid">
-            <Link className="panel-link" to="/setup">Setup wizard</Link>
-            <Link className="panel-link" to="/events">Event Inspector</Link>
-            <Link className="panel-link" to="/outputs">Outputs</Link>
-            <Link className="panel-link" to="/processing">Processing</Link>
-            <Link className="panel-link" to="/metrics">Metrics & Alerts</Link>
-            <Link className="panel-link" to="/configuration">Configuration</Link>
-          </div>
-        </Card>
-      </div>
-
-      {metricsQuery.data?.recentTransitions?.length ? (
-        <Card title="Recent health transitions" subtitle="Latest destination health changes from the delivery plane.">
-          <div className="stack-list">
-            {metricsQuery.data.recentTransitions.slice(-6).reverse().map((transition) => (
-              <div key={`${transition.timestamp}-${transition.destinationId}-${transition.to}`} className="list-row">
-                <div>
-                  <strong>{transition.destinationId}</strong>
+          <Card title="Capability catalog" subtitle="What PlugCore exposes through the operator surface today." helpId="guided-setup">
+            {!capabilitiesQuery.data ? (
+              <EmptyState
+                title={capabilitiesQuery.isError ? 'Capability catalog unavailable' : 'Loading capability catalog'}
+                message={capabilitiesQuery.isError
+                  ? 'PlugCore could not load the capability catalog. Inline help links will return once the admin API responds again.'
+                  : 'Pulling the current guided workflows and help content from the admin API.'}
+              />
+            ) : (
+              <div className="dashboard-capability-stack">
+                <div className="dashboard-capability-summary">
                   <p className="muted-copy">
-                    {transition.channel} / {transition.transport} · {formatRelativeTime(transition.timestamp)}
+                    {formatNumber(capabilitiesQuery.data.categories.length)} categories · {formatNumber(totalCapabilities)} capabilities
                   </p>
+                  <Link className="panel-link dashboard-inline-link" to="/capabilities">
+                    Open full catalog
+                  </Link>
                 </div>
-                <div className="list-row-tags">
-                  <Badge tone="default">{transition.from}</Badge>
-                  <Badge tone={transition.to === 'healthy' ? 'success' : transition.to === 'degraded' ? 'warning' : 'danger'}>
-                    {transition.to}
-                  </Badge>
+                <div className="stack-list">
+                  {capabilityHighlights.map((category) => (
+                    <div key={category.id} className="list-row">
+                      <div>
+                        <strong>{category.name}</strong>
+                        <p className="muted-copy">{category.description}</p>
+                      </div>
+                      <Badge tone="info">{category.capabilities.length} capabilities</Badge>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
-        </Card>
-      ) : null}
+            )}
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

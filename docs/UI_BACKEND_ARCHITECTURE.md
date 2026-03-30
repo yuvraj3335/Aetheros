@@ -14,10 +14,11 @@
 <!-- Changed 2026-03-30: P71 shipped the operator-UI trust/state hardening pass; P72 is now the next product-layer refinement phase on the same React/OpenAPI stack -->
 <!-- Changed 2026-03-30: P72 shipped the calmer shared visual-system reset; P73 is now the next product-layer refinement phase on the same React/OpenAPI stack -->
 <!-- Changed 2026-03-30: P73-T1 shipped the shell/navigation/page-header density reset; P73-T2 is now the next product-layer refinement task on the same React/OpenAPI stack -->
+<!-- Changed 2026-03-30: P73-T2 shipped the dashboard/first-run flattening pass; P73-T3 is now the next product-layer refinement task on the same React/OpenAPI stack -->
 
-> **Version:** 2.3.3
+> **Version:** 2.3.4
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P73-T1 complete, with P73-T2–P79 queued on the same stack
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P73-T2 complete, with P73-T3–P79 queued on the same stack
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -314,7 +315,8 @@ The next UI, review carry-forward, and hardening work does **not** reopen archit
 - `P71` is complete: the shipped React UI now hydrates Setup from the live config, keeps Configuration drafts aligned with persisted apply/rollback/refetch results, suppresses unsupported OTel export-preview request/toast spam, and resyncs `/config` state more reliably after SSE reconnects.
 - `P72` is complete: the shared visual system now uses calmer light surfaces, subtler dividers, quieter pills/help affordances, flatter shared cards and empty states, softer form chrome, and clearer typography/spacing while staying on the same React + shared CSS stack.
 - `P73-T1` is complete: the calmer system now covers the global shell, topbar, sidebar, setup-progress rail, and shared page-header pattern without changing the underlying data-flow architecture.
-- `P73-T2` and `P73-T3` now continue that calmer system through dashboard/first-run and runtime analytics surfaces on the same React + Query + SSE stack.
+- `P73-T2` is complete: the dashboard and first-run setup surfaces now use flatter onboarding hierarchy, a dedicated first-log preview, calmer partner-path navigation, and a richer live-config-aware setup context panel without changing the underlying data-flow architecture.
+- `P73-T3` now continues that calmer system through the runtime analytics surfaces on the same React + Query + SSE stack.
 - `P74` extends the same system across setup/output workflows, configuration authoring surfaces, and discovery/knowledge pages.
 - `P75` finishes interaction polish, responsive hardening, regression guardrails, and documentation refresh.
 - `P76` closes the remaining product-truth/docs drift and the validation instability that blocked the unfinished review docs slice from being closed in the review tracker.
