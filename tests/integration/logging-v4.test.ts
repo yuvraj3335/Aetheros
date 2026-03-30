@@ -157,9 +157,9 @@ describe('logging plugin v4 integration', () => {
         plugin: 'logging',
         match: { path: '/echo/{*rest}' },
         config: {
-          preset: 'dev',
-          outputs: {
-            stdout: { format: 'json' },
+          level: 'debug',
+          capture: {
+            request: { enabled: true },
           },
         },
       },
@@ -189,7 +189,7 @@ describe('logging plugin v4 integration', () => {
     expect(debugResponseLog).toBeDefined();
   });
 
-  it('keeps local logs when a matching rule switches to the dev preset defaults', async () => {
+  it('keeps local logs when a matching rule enables request capture without changing runtime topology', async () => {
     const logs: Record<string, unknown>[] = [];
     const logger = createCapturingLogger(logs);
     const registry = new PluginRegistry();
@@ -206,7 +206,9 @@ describe('logging plugin v4 integration', () => {
           plugin: 'logging',
           match: { path: '/echo/dev-fallback' },
           config: {
-            preset: 'dev',
+            capture: {
+              request: { enabled: true },
+            },
           },
         },
       ],
@@ -278,7 +280,6 @@ describe('logging plugin v4 integration', () => {
           plugin: 'logging',
           match: { path: '/echo/profiled' },
           config: {
-            preset: 'dev',
             enrichment: {
               profiles: ['serviceShared'],
               staticFields: {

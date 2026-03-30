@@ -1147,7 +1147,8 @@ describe('remote logging delivery integration', () => {
           overallHealth: 'degraded',
           pressurePolicy: expect.objectContaining({
             overflow: 'block',
-            requestPathBehavior: 'never-block',
+            requestPathBehavior: 'bounded-block',
+            blockTimeoutMs: 250,
             queueFullBehavior: 'flush-then-drop',
           }),
           transports: expect.objectContaining({

@@ -23,10 +23,11 @@
 <!-- Changed 2026-03-31: P75-T2 shipped the visual regression guardrails/doc refresh pass; P75 is now complete and P76 is the next follow-through phase on the same React/OpenAPI stack -->
 <!-- Changed 2026-03-31: P76-T1 shipped the product-truth docs/review-inventory reconciliation; P76-T2 is now the next review follow-through task on the same React/OpenAPI stack -->
 <!-- Changed 2026-03-31: P76-T2 completed after the previously failing focused suites plus full lint/build/test passed cleanly; P77 is now the next queued follow-through phase on the same React/OpenAPI stack -->
+<!-- Changed 2026-03-31: P77-T1 shipped the logging runtime-truth follow-through; request-scoped logging overrides now stay within the existing compiled runtime topology, runtime health/OpenAPI/CLI surfaces report bounded request-path blocking truth, and P77-T2 is now the next queued follow-through task on the same React/OpenAPI stack -->
 
 > **Version:** 2.3.9
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76 is complete, and P77–P79 remain queued on the same stack
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76 and P77-T1 are complete, and P77-T2 plus P78–P79 remain queued on the same stack
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -329,7 +330,8 @@ The next UI, review carry-forward, and hardening work does **not** reopen archit
 - `P75` is complete: interaction polish, responsive hardening, dedicated route-layout guardrails, and refreshed live README screenshots now protect the refined shell/dashboard/setup/runtime/configuration/discovery surfaces on the same React + Query + SSE + Fastify stack.
 - `P76-T1` is complete: the shipped runbook/security docs now match the real logging preflight request and protected non-mutating admin operations, and the stale review-plan test inventory count is reconciled with the current repository.
 - `P76-T2` is complete: the previously failing focused suites plus the full lint/build/test stack now pass cleanly on the shipped React/OpenAPI/Fastify implementation, so the review-blocking stability follow-through is closed without changing the architecture direction.
-- `P77` carries forward the largest deferred runtime-truth and delivery/performance review items into the main roadmap so they do not stay buried in review notes.
+- `P77-T1` is complete: request-scoped logging rule config and preview flows now reject runtime-managed output/delivery topology changes that would diverge from the long-lived compiled channel runtime, route-specific targeting continues to flow through `rule.delivery.outputs`, and runtime health plus the OpenAPI/CLI contract now report `bounded-block` with optional `blockTimeoutMs` when `overflow: "block"` can briefly block the request path.
+- `P77-T2` remains queued to carry the remaining delivery/performance review items forward without reopening the current React + Query + SSE + Fastify architecture.
 - A direct code audit also confirmed several non-UI-polish gaps that deserved their own seeded work: `src/plugins/logging.plugin.ts` still centralizes orchestration in one 853-line module, the admin server still relies on plain `app.close()` while the proxy server has explicit timeout-based teardown, `src/cli/commands/start.ts` still registers async shutdown handlers without a re-entrancy guard, the largest unit tests still live in multi-thousand-line files, and the repo still lacks a first-class browser E2E harness wired into package scripts.
 - `P78` addresses the lifecycle and backend modularity side of those findings: admin/proxy shutdown parity, CLI shutdown hardening, and logging-plugin orchestration extraction.
 - `P79` addresses the safety and maintainability side: decomposing test megafiles, adding a first-class Playwright E2E harness, and isolating admin-surface composition/lifecycle boundaries more clearly.

@@ -225,6 +225,30 @@ describe('admin OpenAPI integration', () => {
     });
   });
 
+  it('documents bounded request-path blocking in the delivery pressure-policy contract', async () => {
+    const res = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      components: {
+        schemas: {
+          DeliveryPressurePolicyRuntimeState: {
+            properties: expect.objectContaining({
+              requestPathBehavior: {
+                type: 'string',
+                enum: ['never-block', 'bounded-block'],
+              },
+              blockTimeoutMs: {
+                type: 'integer',
+                minimum: 0,
+              },
+            }),
+          },
+        },
+      },
+    });
+  });
+
   it('documents default JSON error responses for read routes and 503 HTML fallbacks for UI entrypoints', async () => {
     const res = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });
 

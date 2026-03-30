@@ -148,6 +148,19 @@ const LEGACY_FIELDS = new Set([
   'redactHeaders',
   'staticFields',
 ]);
+const REQUEST_SCOPED_RUNTIME_MANAGED_FIELDS = [
+  'outputs',
+  'delivery',
+  'remoteDefaults',
+  'templates',
+] as const;
+
+type RequestScopedRuntimeManagedField = (typeof REQUEST_SCOPED_RUNTIME_MANAGED_FIELDS)[number];
+
+export interface RequestScopedLoggingOverrideRejection {
+  path: string;
+  message: string;
+}
 
 const PRESET_DEFAULTS: Record<LoggingPreset, LoggingConfig> = {
   dev: {
@@ -448,6 +461,116 @@ function getRedactionDefaults(profile: RedactionProfile): Pick<ResolvedRedaction
     headers: DEFAULT_REDACT_HEADERS,
     queryParams: [],
     bodyFields: [],
+  };
+}
+
+function joinOverridePath(basePath: string, segment: string): string {
+  if (basePath.length === 0) {
+    return segment;
+  }
+
+  return `${basePath}/${segment}`;
+}
+
+function buildRequestScopedOverrideMessage(
+  field: RequestScopedRuntimeManagedField,
+  channel: 'default' | 'audit',
+): string {
+  const channelLabel = channel === 'audit' ? 'audit logging' : 'logging';
+  const configLabel = channel === 'audit' ? 'base audit logging config' : 'base logging config';
+
+  switch (field) {
+    case 'outputs':
+      return channel === 'audit'
+        ? 'request-scoped audit logging overrides cannot change outputs. Use rule.delivery.outputs with channel "audit" to target existing audit destinations/templates, or update the base audit logging config for output topology changes.'
+        : 'request-scoped logging overrides cannot change outputs. Use rule.delivery.outputs to target existing destinations/templates, or update the base logging config for output topology changes.';
+    case 'delivery':
+      return `request-scoped ${channelLabel} overrides cannot change delivery queue, batch, retry, spillover, or threshold settings. Update the ${configLabel} instead.`;
+    case 'remoteDefaults':
+      return `request-scoped ${channelLabel} overrides cannot redefine reusable remote defaults. Update the ${configLabel} instead.`;
+    case 'templates':
+      return `request-scoped ${channelLabel} overrides cannot redefine reusable templates. Update the ${configLabel} instead.`;
+  }
+}
+
+function collectRequestScopedOverrideRejections(
+  target: Record<string, unknown>,
+  basePath: string,
+  channel: 'default' | 'audit',
+  rejected: RequestScopedLoggingOverrideRejection[],
+): void {
+  for (const field of REQUEST_SCOPED_RUNTIME_MANAGED_FIELDS) {
+    if (field in target) {
+      rejected.push({
+        path: joinOverridePath(basePath, field),
+        message: buildRequestScopedOverrideMessage(field, channel),
+      });
+    }
+  }
+}
+
+export function inspectRequestScopedLoggingConfigOverride(
+  config: LoggingConfig | undefined,
+  basePath = '',
+): RequestScopedLoggingOverrideRejection[] {
+  if (!isPlainObject(config)) {
+    return [];
+  }
+
+  const rejected: RequestScopedLoggingOverrideRejection[] = [];
+  collectRequestScopedOverrideRejections(config, basePath, 'default', rejected);
+
+  if (isPlainObject(config.audit)) {
+    collectRequestScopedOverrideRejections(
+      config.audit,
+      joinOverridePath(basePath, 'audit'),
+      'audit',
+      rejected,
+    );
+  }
+
+  return rejected;
+}
+
+function deleteRequestScopedRuntimeManagedFields(target: Record<string, unknown>): void {
+  for (const field of REQUEST_SCOPED_RUNTIME_MANAGED_FIELDS) {
+    delete target[field];
+  }
+}
+
+export function sanitizeRequestScopedLoggingConfigOverride(config: LoggingConfig | undefined): {
+  sanitized: LoggingConfig | undefined;
+  rejected: RequestScopedLoggingOverrideRejection[];
+} {
+  if (!isPlainObject(config)) {
+    return {
+      sanitized: config,
+      rejected: [],
+    };
+  }
+
+  const sanitized = cloneValue(config);
+  const rejected = inspectRequestScopedLoggingConfigOverride(sanitized);
+
+  if (rejected.length === 0) {
+    return {
+      sanitized,
+      rejected,
+    };
+  }
+
+  deleteRequestScopedRuntimeManagedFields(sanitized);
+
+  if (isPlainObject(sanitized.audit)) {
+    deleteRequestScopedRuntimeManagedFields(sanitized.audit);
+    if (Object.keys(sanitized.audit).length === 0) {
+      delete sanitized.audit;
+    }
+  }
+
+  return {
+    sanitized,
+    rejected,
   };
 }
 

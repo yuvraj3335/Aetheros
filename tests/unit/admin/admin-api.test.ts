@@ -2331,6 +2331,48 @@ service:
     expect(res.statusCode).toBe(400);
   });
 
+  it('POST /rules/test rejects unsupported runtime-managed request overrides', async () => {
+    const res = await admin.fastify.inject({
+      method: 'POST',
+      url: '/rules/test',
+      payload: {
+        match: { path: '/api/**' },
+        config: {
+          outputs: {
+            http: [
+              { id: 'per-request-http', url: 'https://logs.example.com/route-only' },
+            ],
+          },
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      error: expect.stringContaining('/rules/0/config/outputs'),
+    });
+    expect(res.json().error).toContain('rule.delivery.outputs');
+  });
+
+  it('POST /rules/test rejects request-scoped presets that would change runtime topology', async () => {
+    const res = await admin.fastify.inject({
+      method: 'POST',
+      url: '/rules/test',
+      payload: {
+        match: { path: '/api/**' },
+        config: {
+          preset: 'dev',
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      error: expect.stringContaining('/rules/0/config'),
+    });
+    expect(res.json().error).toContain('default local logger mode would change from shared-request-logger to dedicated');
+  });
+
   it('POST /rules/test returns empty when inspector has no events', async () => {
     (plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ events: [] });
 

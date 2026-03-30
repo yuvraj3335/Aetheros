@@ -3,7 +3,7 @@ import type { PlugContext } from '../../core/context.js';
 import { createMasker, type Masker } from './masking.js';
 import { HttpDeliveryManager } from './http-delivery.js';
 import { OtlpDeliveryManager } from './otlp-delivery.js';
-import { DEFAULT_PLUGCORE_SERVICE_VERSION } from './shared.js';
+import { DEFAULT_PLUGCORE_SERVICE_VERSION, cloneValue, isPlainObject } from './shared.js';
 import { buildTransportConfig, type OutputConfig } from './transports.js';
 import {
   compileLoggingProcessors,
@@ -19,8 +19,14 @@ import type { SamplingCounters } from './runtime-state.js';
 import type {
   ChannelRuntime,
   LoggingRuntimeChannelName,
+  RuntimePolicy,
   RuntimeChannelPolicy,
 } from './types.js';
+
+export interface RequestScopedRuntimeTopologyDifference {
+  channel: LoggingRuntimeChannelName;
+  reason: string;
+}
 
 export function createEmptyChannelRuntime(): ChannelRuntime {
   return {
@@ -53,6 +59,23 @@ export function createDedicatedLogger(outputs: OutputConfig, channelLabel: strin
       { cause: error },
     );
   }
+}
+
+export function findRequestScopedRuntimeTopologyDifferences(
+  basePolicy: RuntimePolicy,
+  effectivePolicy: RuntimePolicy,
+): RequestScopedRuntimeTopologyDifference[] {
+  return [
+    ...findChannelRuntimeTopologyDifferences('default', basePolicy, effectivePolicy),
+    ...findChannelRuntimeTopologyDifferences('audit', basePolicy.audit, effectivePolicy.audit),
+  ];
+}
+
+export function formatRequestScopedRuntimeTopologyError(
+  differences: RequestScopedRuntimeTopologyDifference[],
+): string {
+  const summary = differences.map((difference) => `${difference.channel} ${difference.reason}`).join('; ');
+  return `Request-scoped logging overrides cannot change runtime-compiled outputs or delivery settings: ${summary}. Apply those changes to the base logging config instead, or use rule.delivery.outputs to target existing destinations/templates per request.`;
 }
 
 export function createHttpDeliveryDiagnosticEvent(
@@ -186,4 +209,95 @@ export function emptySamplingCounters(): SamplingCounters {
     droppedByErrorRate: 0,
     droppedBySlowRate: 0,
   };
+}
+
+function findChannelRuntimeTopologyDifferences(
+  channel: LoggingRuntimeChannelName,
+  basePolicy: RuntimeChannelPolicy,
+  effectivePolicy: RuntimeChannelPolicy,
+): RequestScopedRuntimeTopologyDifference[] {
+  const differences: RequestScopedRuntimeTopologyDifference[] = [];
+  const baseMode = resolveChannelRuntimeMode(basePolicy);
+  const effectiveMode = resolveChannelRuntimeMode(effectivePolicy);
+
+  if (baseMode !== effectiveMode) {
+    differences.push({
+      channel,
+      reason: `local logger mode would change from ${baseMode} to ${effectiveMode}`,
+    });
+  } else if (
+    baseMode === 'dedicated'
+    && !valuesEqual(describeDedicatedLocalOutputs(basePolicy.outputs), describeDedicatedLocalOutputs(effectivePolicy.outputs))
+  ) {
+    differences.push({
+      channel,
+      reason: 'dedicated local output settings would differ from the long-lived channel runtime',
+    });
+  }
+
+  if (!valuesEqual(basePolicy.delivery, effectivePolicy.delivery)) {
+    differences.push({
+      channel,
+      reason: 'delivery queue/batch/retry/spillover settings would differ from the long-lived channel runtime',
+    });
+  }
+
+  if (!valuesEqual(basePolicy.outputs.http ?? [], effectivePolicy.outputs.http ?? [])) {
+    differences.push({
+      channel,
+      reason: 'HTTP destination configuration would differ from the long-lived channel runtime',
+    });
+  }
+
+  if (!valuesEqual(basePolicy.outputs.otlp ?? [], effectivePolicy.outputs.otlp ?? [])) {
+    differences.push({
+      channel,
+      reason: 'OTLP destination configuration would differ from the long-lived channel runtime',
+    });
+  }
+
+  if (!valuesEqual(basePolicy.outputs.sinks ?? [], effectivePolicy.outputs.sinks ?? [])) {
+    differences.push({
+      channel,
+      reason: 'sink destination configuration would differ from the long-lived channel runtime',
+    });
+  }
+
+  return differences;
+}
+
+function describeDedicatedLocalOutputs(outputs: OutputConfig): Pick<OutputConfig, 'stdout' | 'file' | 'errorFile'> {
+  return {
+    stdout: outputs.stdout ? cloneValue(outputs.stdout) : undefined,
+    file: outputs.file ? cloneValue(outputs.file) : undefined,
+    errorFile: outputs.errorFile ? cloneValue(outputs.errorFile) : undefined,
+  };
+}
+
+function valuesEqual(left: unknown, right: unknown): boolean {
+  return JSON.stringify(normalizeComparisonValue(left)) === JSON.stringify(normalizeComparisonValue(right));
+}
+
+function normalizeComparisonValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((entry) => normalizeComparisonValue(entry));
+  }
+
+  if (isPlainObject(value)) {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, normalizeComparisonValue(value[key])]),
+    );
+  }
+
+  return value;
+}
+
+function resolveChannelRuntimeMode(policy: RuntimeChannelPolicy): 'dedicated' | 'shared-request-logger' | 'disabled' {
+  if (!policy.localOutputsEnabled) {
+    return 'disabled';
+  }
+
+  return requiresDedicatedLogger(policy.outputs) ? 'dedicated' : 'shared-request-logger';
 }

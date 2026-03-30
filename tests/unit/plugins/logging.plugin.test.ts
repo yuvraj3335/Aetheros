@@ -300,7 +300,7 @@ describe('logging plugin v4', () => {
     );
   });
 
-  it('falls back to the request logger when per-request local outputs need a dedicated transport', async () => {
+  it('rejects request-scoped output overrides that would change runtime topology', async () => {
     const plugin = createLoggingPlugin();
     await plugin.onInit?.({});
 
@@ -313,12 +313,26 @@ describe('logging plugin v4', () => {
       },
     });
 
-    await plugin.onResponse?.(ctx);
+    await expect(plugin.onResponse?.(ctx)).rejects.toThrow(
+      'Request-scoped logging overrides cannot change runtime-compiled outputs or delivery settings',
+    );
+    expect(logger.info).not.toHaveBeenCalled();
 
-    expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({
-      eventType: 'http.response',
-      path: '/orders',
-    }));
+    await plugin.onDestroy?.();
+  });
+
+  it('rejects request-scoped presets that would switch the local logger mode', async () => {
+    const plugin = createLoggingPlugin();
+    await plugin.onInit?.({});
+
+    const { ctx } = createMockContext();
+    ctx.state.set('_pluginConfig.logging', {
+      preset: 'dev',
+    });
+
+    await expect(plugin.onResponse?.(ctx)).rejects.toThrow(
+      'default local logger mode would change from shared-request-logger to dedicated',
+    );
 
     await plugin.onDestroy?.();
   });
@@ -2090,7 +2104,8 @@ describe('logging plugin v4', () => {
           totalQueueSize: 1,
           pressurePolicy: expect.objectContaining({
             overflow: 'block',
-            requestPathBehavior: 'never-block',
+            requestPathBehavior: 'bounded-block',
+            blockTimeoutMs: 250,
             queueFullBehavior: 'flush-then-drop',
           }),
           transports: expect.objectContaining({
@@ -2115,6 +2130,8 @@ describe('logging plugin v4', () => {
       pressure: 'saturated',
       pressurePolicy: expect.objectContaining({
         overflow: 'block',
+        requestPathBehavior: 'bounded-block',
+        blockTimeoutMs: 250,
         queueFullBehavior: 'flush-then-drop',
       }),
     }));

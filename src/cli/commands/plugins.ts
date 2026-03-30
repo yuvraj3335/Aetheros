@@ -29,6 +29,7 @@ interface LoggingDeliveryChannelSummary {
   pressurePolicy: {
     overflow: string;
     requestPathBehavior: string;
+    blockTimeoutMs?: number;
     queueFullBehavior: string;
   };
   totalDestinations: number;
@@ -131,7 +132,7 @@ function printLoggingRuntimeSummary(runtime: LoggingRuntimeSummary): void {
       + `dropped:${channel.droppedEvents} | filtered:${channel.filteredEvents}`,
     );
     console.log(
-      `  policy: request-path=${channel.pressurePolicy.requestPathBehavior}, `
+      `  policy: request-path=${formatRequestPathBehavior(channel.pressurePolicy)}, `
       + `queue-full=${channel.pressurePolicy.queueFullBehavior}, `
       + `configured-overflow=${channel.pressurePolicy.overflow}`,
     );
@@ -156,6 +157,19 @@ function printLoggingRuntimeSummary(runtime: LoggingRuntimeSummary): void {
       );
     }
   }
+}
+
+function formatRequestPathBehavior(
+  pressurePolicy: LoggingDeliveryChannelSummary['pressurePolicy'],
+): string {
+  if (
+    pressurePolicy.requestPathBehavior === 'bounded-block'
+    && typeof pressurePolicy.blockTimeoutMs === 'number'
+  ) {
+    return `${pressurePolicy.requestPathBehavior} (${pressurePolicy.blockTimeoutMs}ms)`;
+  }
+
+  return pressurePolicy.requestPathBehavior;
 }
 
 function printPluginRuntime(plugin: PluginInfo, jsonOnly: boolean | undefined): void {

@@ -143,7 +143,8 @@ describe('plugins CLI command', () => {
                 filteredEvents: 4,
                 pressurePolicy: {
                   overflow: 'block',
-                  requestPathBehavior: 'never-block',
+                  requestPathBehavior: 'bounded-block',
+                  blockTimeoutMs: 250,
                   queueFullBehavior: 'flush-then-drop',
                 },
                 transports: {
@@ -239,7 +240,7 @@ describe('plugins CLI command', () => {
       'Channel default: degraded | pressure:elevated | destinations:2 | queued:3 | spooled:0 | sent:12 | dropped:2 | filtered:4',
     );
     expect(logSpy).toHaveBeenCalledWith(
-      '  policy: request-path=never-block, queue-full=flush-then-drop, configured-overflow=block',
+      '  policy: request-path=bounded-block (250ms), queue-full=flush-then-drop, configured-overflow=block',
     );
     expect(logSpy).toHaveBeenCalledWith(
       '  http: degraded | pressure:elevated | destinations:1 | queued:3 | spooled:0 | sent:12 | dropped:2 | filtered:0',
@@ -388,7 +389,8 @@ describe('plugins CLI command', () => {
                 filteredEvents: 0,
                 pressurePolicy: {
                   overflow: 'block',
-                  requestPathBehavior: 'never-block',
+                  requestPathBehavior: 'bounded-block',
+                  blockTimeoutMs: 250,
                   queueFullBehavior: 'flush-then-drop',
                 },
                 transports: {

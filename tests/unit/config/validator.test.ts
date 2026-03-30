@@ -986,6 +986,76 @@ describe('validateRules', () => {
     expect(result.errors[0]?.path).toContain('/rules/0');
   });
 
+  it('rejects request-scoped logging overrides that mutate runtime-managed delivery topology', () => {
+    const result = validateRules([
+      {
+        plugin: 'logging',
+        match: { path: '/orders', methods: ['POST'] },
+        config: {
+          outputs: {
+            http: [
+              { id: 'per-request-http', url: 'https://logs.example.com/route-only' },
+            ],
+          },
+          delivery: {
+            queue: {
+              overflow: 'block',
+            },
+          },
+          audit: {
+            templates: {
+              outputs: {
+                http: {
+                  'route-template': {
+                    url: 'https://logs.example.com/audit-template',
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    ]);
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        path: '/rules/0/config/outputs',
+        message: expect.stringContaining('rule.delivery.outputs'),
+      }),
+      expect.objectContaining({
+        path: '/rules/0/config/delivery',
+        message: expect.stringContaining('cannot change delivery'),
+      }),
+      expect.objectContaining({
+        path: '/rules/0/config/audit/templates',
+        message: expect.stringContaining('cannot redefine reusable templates'),
+      }),
+    ]));
+  });
+
+  it('rejects request-scoped presets that would require a different compiled runtime topology', () => {
+    const result = validateRules([
+      {
+        plugin: 'logging',
+        match: { path: '/orders', methods: ['POST'] },
+        config: {
+          preset: 'dev',
+        },
+      },
+    ], {
+      preset: 'service',
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        path: '/rules/0/config',
+        message: expect.stringContaining('default local logger mode would change from shared-request-logger to dedicated'),
+      }),
+    ]));
+  });
+
   it('surfaces invalid logging defaults as a rules-scoped validation error', () => {
     const result = validateRules([
       {

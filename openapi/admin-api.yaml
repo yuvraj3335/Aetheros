@@ -1846,7 +1846,10 @@ components:
           enum: [drop-oldest, drop-newest, block]
         requestPathBehavior:
           type: string
-          const: never-block
+          enum: [never-block, bounded-block]
+        blockTimeoutMs:
+          type: integer
+          minimum: 0
         queueFullBehavior:
           type: string
           enum: [drop-oldest, drop-newest, flush-then-drop, spill-then-drop]
@@ -2495,6 +2498,7 @@ components:
           $ref: '#/components/schemas/RuleMatch'
         config:
           $ref: '#/components/schemas/FreeformObject'
+          description: Request-scoped logging policy overrides for matching or preview flows. Runtime-managed delivery topology fields (`outputs`, `delivery`, `remoteDefaults`, `templates`, and their audit-channel equivalents) are not supported here, and overrides that would require a different compiled local/delivery runtime topology are rejected. Use `delivery.outputs` for route-specific targeting and update the base logging config for runtime-managed delivery changes.
         delivery:
           $ref: '#/components/schemas/RuleDeliveryConfig'
         enabled:
@@ -2512,6 +2516,7 @@ components:
           $ref: '#/components/schemas/RuleMatch'
         config:
           $ref: '#/components/schemas/FreeformObject'
+          description: Request-scoped logging policy overrides. Runtime-managed delivery topology fields (`outputs`, `delivery`, `remoteDefaults`, `templates`, and their audit-channel equivalents) are not supported here, and overrides that would require a different compiled local/delivery runtime topology are rejected. Use `delivery.outputs` for route-specific targeting and update the base logging config for runtime-managed delivery changes.
         delivery:
           $ref: '#/components/schemas/RuleDeliveryConfig'
         enabled:
@@ -2527,6 +2532,7 @@ components:
           $ref: '#/components/schemas/RuleMatch'
         config:
           $ref: '#/components/schemas/FreeformObject'
+          description: Request-scoped logging policy overrides. Runtime-managed delivery topology fields (`outputs`, `delivery`, `remoteDefaults`, `templates`, and their audit-channel equivalents) are not supported here, and overrides that would require a different compiled local/delivery runtime topology are rejected. Use `delivery.outputs` for route-specific targeting and update the base logging config for runtime-managed delivery changes.
         delivery:
           $ref: '#/components/schemas/RuleDeliveryConfig'
         enabled:

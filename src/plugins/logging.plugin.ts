@@ -33,6 +33,8 @@ import {
   createEmptyChannelRuntime,
   closeChannelRuntime,
   emptySamplingCounters,
+  findRequestScopedRuntimeTopologyDifferences,
+  formatRequestScopedRuntimeTopologyError,
   resolveChannelLogger,
   resolveChannelMasker,
   resolveChannelProcessors,
@@ -49,9 +51,11 @@ import {
   type RuleDeliveryChannelTargeting,
 } from './logging/rule-delivery-intent.js';
 import {
+  inspectRequestScopedLoggingConfigOverride,
   assertSafeLogFieldName,
   mergeLoggingConfig,
   normalizeConfig,
+  sanitizeRequestScopedLoggingConfigOverride,
   sanitizeLoggingConfigView,
   shouldBufferRequestBody,
   validateLoggingConfig,
@@ -127,7 +131,9 @@ export {
   unregisterLoggingVendorProfile,
   resetLoggingVendorProfileRegistry,
   mergeLoggingConfig,
+  inspectRequestScopedLoggingConfigOverride,
   normalizeConfig,
+  sanitizeRequestScopedLoggingConfigOverride,
   shouldBufferRequestBody,
   validateLoggingConfig,
 };
@@ -276,7 +282,12 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       ? (() => {
         const nextConfig = mergeLoggingConfig(storedConfig, perRequest);
         validateLoggingConfig(nextConfig);
-        return normalizeConfig(nextConfig);
+        const nextPolicy = normalizeConfig(nextConfig);
+        const runtimeDifferences = findRequestScopedRuntimeTopologyDifferences(policy, nextPolicy);
+        if (runtimeDifferences.length > 0) {
+          throw new Error(formatRequestScopedRuntimeTopologyError(runtimeDifferences));
+        }
+        return nextPolicy;
       })()
       : policy;
     const auditEnabledOverride = ctx.state.get('_logging.audit.enabled');

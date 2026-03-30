@@ -2,7 +2,17 @@ import { Ajv } from 'ajv';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mergeLoggingConfig, validateLoggingConfig } from '../plugins/logging.plugin.js';
+import {
+  inspectRequestScopedLoggingConfigOverride,
+  mergeLoggingConfig,
+  normalizeConfig,
+  sanitizeRequestScopedLoggingConfigOverride,
+  validateLoggingConfig,
+} from '../plugins/logging.plugin.js';
+import {
+  findRequestScopedRuntimeTopologyDifferences,
+  formatRequestScopedRuntimeTopologyError,
+} from '../plugins/logging/channel-runtime.js';
 import { validateRuleDeliveryIntent } from '../plugins/logging/rule-delivery-intent.js';
 import { resolveConfiguredSecretMaterial } from '../plugins/logging/transport-security.js';
 import { compilePathMatcher } from '../rules/matchers.js';
@@ -334,13 +344,33 @@ function validateRulePluginConfigs(config: unknown): ValidationError[] {
       `/rules/${index}/delivery`,
     ));
 
+    const sanitizedRuleConfig = sanitizeRequestScopedLoggingConfigOverride(
+      ruleConfig as Record<string, unknown>,
+    );
+    errors.push(...inspectRequestScopedLoggingConfigOverride(
+      ruleConfig as Record<string, unknown>,
+      `/rules/${index}/config`,
+    ));
+
     const mergedLoggingConfig = mergeLoggingConfig(
       (loggingBaseConfig ?? {}) as Record<string, unknown>,
-      ruleConfig as Record<string, unknown>,
+      sanitizedRuleConfig.sanitized ?? {},
     );
     const validation = validatePluginConfig('logging', mergedLoggingConfig);
     if (!validation.valid) {
       errors.push(...prefixValidationErrors(`/rules/${index}`, validation.errors));
+      continue;
+    }
+
+    const runtimeDifferences = findRequestScopedRuntimeTopologyDifferences(
+      normalizeConfig((loggingBaseConfig ?? {}) as Record<string, unknown>),
+      normalizeConfig(mergedLoggingConfig as Record<string, unknown>),
+    );
+    if (runtimeDifferences.length > 0) {
+      errors.push({
+        path: `/rules/${index}/config`,
+        message: formatRequestScopedRuntimeTopologyError(runtimeDifferences),
+      });
     }
   }
 

@@ -218,6 +218,11 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
         enabled: typeof request.enabled === 'boolean' ? request.enabled : true,
       };
 
+      const validation = validateRules([ruleDraft], getRuleValidationBaseConfig());
+      if (!validation.valid) {
+        throw new AdminServiceError(400, formatValidationMessage(validation.errors));
+      }
+
       let deliverySummary;
       try {
         deliverySummary = describeRuleDeliveryIntent(ruleDraft, getRuleValidationBaseConfig());

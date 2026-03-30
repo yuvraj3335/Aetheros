@@ -8,10 +8,12 @@ import type { OverflowPolicy } from './transports.js';
 export type DeliverySummaryHealth = 'healthy' | 'retrying' | 'degraded' | 'paused' | 'unconfigured' | 'disabled';
 export type DeliveryPressureLevel = 'idle' | 'nominal' | 'elevated' | 'saturated';
 export type QueueFullBehavior = 'drop-oldest' | 'drop-newest' | 'flush-then-drop' | 'spill-then-drop';
+export type RequestPathBehavior = 'never-block' | 'bounded-block';
 
 export interface DeliveryPressurePolicyRuntimeState {
   overflow: OverflowPolicy;
-  requestPathBehavior: 'never-block';
+  requestPathBehavior: RequestPathBehavior;
+  blockTimeoutMs?: number;
   queueFullBehavior: QueueFullBehavior;
   queueDepthPct?: {
     warning: number;
@@ -455,7 +457,12 @@ function maxPressure(pressures: DeliveryPressureLevel[]): DeliveryPressureLevel 
 function createPressurePolicy(delivery: ResolvedDeliveryConfig): DeliveryPressurePolicyRuntimeState {
   return {
     overflow: delivery.queue.overflow,
-    requestPathBehavior: 'never-block',
+    requestPathBehavior: delivery.queue.overflow === 'block'
+      ? 'bounded-block'
+      : 'never-block',
+    ...(delivery.queue.overflow === 'block'
+      ? { blockTimeoutMs: delivery.queue.blockTimeoutMs }
+      : {}),
     queueFullBehavior: delivery.spillover.enabled
       ? 'spill-then-drop'
       : delivery.queue.overflow === 'block'

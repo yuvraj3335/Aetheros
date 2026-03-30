@@ -1045,6 +1045,46 @@ describe('admin API integration', () => {
     ]);
   });
 
+  it('rejects runtime-managed request-scoped logging overrides when creating rules', async () => {
+    const createRes = await httpJsonRequest(adminBaseUrl, '/rules', 'POST', {
+      plugin: 'logging',
+      match: { path: '/api/**' },
+      config: {
+        outputs: {
+          http: [
+            {
+              id: 'per-request-http',
+              url: 'https://logs.example.com/route-only',
+            },
+          ],
+        },
+      },
+    });
+
+    expect(createRes.statusCode).toBe(400);
+    expect(createRes.body.error).toContain('/config/outputs');
+    expect(createRes.body.error).toContain('rule.delivery.outputs');
+  });
+
+  it('rejects request-scoped presets that would require a different logging runtime topology', async () => {
+    const configRes = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config', 'PUT', {
+      preset: 'service',
+    });
+    expect(configRes.statusCode).toBe(200);
+
+    const createRes = await httpJsonRequest(adminBaseUrl, '/rules', 'POST', {
+      plugin: 'logging',
+      match: { path: '/api/**' },
+      config: {
+        preset: 'dev',
+      },
+    });
+
+    expect(createRes.statusCode).toBe(400);
+    expect(createRes.body.error).toContain('/config');
+    expect(createRes.body.error).toContain('default local logger mode would change from shared-request-logger to dedicated');
+  });
+
   it('creates rules with guided delivery intent and returns resolved delivery summaries', async () => {
     const configRes = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config', 'PUT', {
       preset: 'service',
@@ -1697,6 +1737,11 @@ describe('admin API integration', () => {
   });
 
   it('creates a rule through POST /rules and verifies in listing', async () => {
+    const configRes = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config', 'PUT', {
+      preset: 'service',
+    });
+    expect(configRes.statusCode).toBe(200);
+
     const createRes = await httpJsonRequest(adminBaseUrl, '/rules', 'POST', {
       id: 'test-setup-rule',
       plugin: 'logging',

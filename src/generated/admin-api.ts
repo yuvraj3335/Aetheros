@@ -882,8 +882,9 @@ export interface components {
         DeliveryPressurePolicyRuntimeState: {
             /** @enum {string} */
             overflow: "drop-oldest" | "drop-newest" | "block";
-            /** @constant */
-            requestPathBehavior: "never-block";
+            /** @enum {string} */
+            requestPathBehavior: "never-block" | "bounded-block";
+            blockTimeoutMs?: number;
             /** @enum {string} */
             queueFullBehavior: "drop-oldest" | "drop-newest" | "flush-then-drop" | "spill-then-drop";
             queueDepthPct?: {
@@ -1143,6 +1144,7 @@ export interface components {
         RuleTestRequest: {
             id?: string;
             match?: components["schemas"]["RuleMatch"];
+            /** @description Request-scoped logging policy overrides for matching or preview flows. Runtime-managed delivery topology fields (`outputs`, `delivery`, `remoteDefaults`, `templates`, and their audit-channel equivalents) are not supported here, and overrides that would require a different compiled local/delivery runtime topology are rejected. Use `delivery.outputs` for route-specific targeting and update the base logging config for runtime-managed delivery changes. */
             config?: components["schemas"]["FreeformObject"];
             delivery?: components["schemas"]["RuleDeliveryConfig"];
             enabled?: boolean;
@@ -1152,6 +1154,7 @@ export interface components {
             /** @constant */
             plugin?: "logging";
             match?: components["schemas"]["RuleMatch"];
+            /** @description Request-scoped logging policy overrides. Runtime-managed delivery topology fields (`outputs`, `delivery`, `remoteDefaults`, `templates`, and their audit-channel equivalents) are not supported here, and overrides that would require a different compiled local/delivery runtime topology are rejected. Use `delivery.outputs` for route-specific targeting and update the base logging config for runtime-managed delivery changes. */
             config?: components["schemas"]["FreeformObject"];
             delivery?: components["schemas"]["RuleDeliveryConfig"];
             enabled?: boolean;
@@ -1160,6 +1163,7 @@ export interface components {
             /** @constant */
             plugin?: "logging";
             match?: components["schemas"]["RuleMatch"];
+            /** @description Request-scoped logging policy overrides. Runtime-managed delivery topology fields (`outputs`, `delivery`, `remoteDefaults`, `templates`, and their audit-channel equivalents) are not supported here, and overrides that would require a different compiled local/delivery runtime topology are rejected. Use `delivery.outputs` for route-specific targeting and update the base logging config for runtime-managed delivery changes. */
             config?: components["schemas"]["FreeformObject"];
             delivery?: components["schemas"]["RuleDeliveryConfig"];
             enabled?: boolean;
