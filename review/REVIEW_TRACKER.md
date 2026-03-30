@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R28
+> **Next recommended slice:** R29
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 27 |
+| Done | 28 |
 | In progress | 0 |
-| Pending | 4 |
+| Pending | 3 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -46,7 +46,7 @@
 | R25 | ui/configuration+outputs | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R26 | ui/delivery+metrics+spillover | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R27 | ui/secondary pages | P6 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
-| R28 | ui/shared components+libs | P6 | pending | - | - | - | - | - |
+| R28 | ui/shared components+libs | P6 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
 | R29 | rules/engine+matchers | P7 | pending | - | - | - | - | - |
 | R30 | plugins/logging subsystem | P7 | pending | - | - | - | - | - |
 | R31 | tests/coverage audit | P7 | pending | - | - | - | - | - |
@@ -2114,29 +2114,89 @@ _None_
 
 ### R28 -- UI Shared Components, Hooks & Libraries
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/ui/react-app/src/lib/format.ts`
+- **Location:** `formatBytes` (line 25)
+- **Category:** enterprise
+- **Confidence:** confirmed
+- **Current behavior:** Missing, invalid, or negative byte counts rendered as `0 B`, which looked identical to a real zero-byte queue or spillover state.
+- **Expected behavior:** Only the literal numeric value `0` should render as `0 B`; missing or invalid values should stay visibly unavailable.
+- **Fix:** Return `'-'` for non-numeric, `NaN`, or negative byte counts and keep `0 B` for true zero values.
+- **Why:** Operators can now distinguish empty backlogs from unavailable telemetry instead of reading unknown data as healthy zero usage.
+
+- **File:** `src/ui/react-app/src/lib/format.ts`
+- **Location:** `downloadTextFile` (line 158)
+- **Category:** usability
+- **Confidence:** confirmed
+- **Current behavior:** The helper clicked a detached anchor and revoked the blob URL immediately, which can interrupt downloads before the browser starts the save flow.
+- **Expected behavior:** Export downloads should remain available until the browser has had a chance to consume the blob URL.
+- **Fix:** Append a hidden anchor to the document, trigger the click, then remove the element and revoke the blob URL on a zero-delay timeout.
+- **Why:** Shared export actions now behave more reliably across browsers instead of creating flaky “nothing downloaded” moments.
+
+- **File:** `src/ui/react-app/src/lib/learn.ts`
+- **Location:** `executeLearnApiRequest` (line 687)
+- **Category:** integration
+- **Confidence:** confirmed
+- **Current behavior:** The Learn API explorer tried to `JSON.parse()` every `application/json` response body and crashed when the server returned malformed JSON with a JSON content-type.
+- **Expected behavior:** Even malformed API payloads should still surface as raw response text alongside the HTTP status so operators can debug what came back.
+- **Fix:** Route response formatting through a safe helper that preserves raw text when JSON parsing fails.
+- **Why:** The API explorer stays useful during backend failures instead of turning malformed responses into another UI error.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/ui/react-app/src/lib/format.ts:25`, `formatBytes`
+- **Failure scenario:** Spillover, queue, or backlog views could show `0 B` when the underlying value was missing or invalid, making unknown data look like an empty and healthy state.
+- **Root cause:** The formatter collapsed all non-positive values into the same `0 B` presentation.
+- **Code change:** Split invalid and negative inputs from true zero so only `0` renders as `0 B` and all unknown values render as `-`.
+- **Why correct:** Existing pages already use `-` for unavailable numeric telemetry, so the byte formatter now matches the rest of the operator UI and preserves the distinction between zero and unknown.
+- **Compatibility:** Legitimate zero-byte counters still render exactly as before; only previously misleading invalid values change.
+
+- **Location:** `src/ui/react-app/src/lib/format.ts:158`, `downloadTextFile`
+- **Failure scenario:** Config exports or setup downloads could silently fail in browsers that drop blob URLs when they are revoked immediately after a synthetic click.
+- **Root cause:** The helper never attached the anchor to the document and revoked the object URL synchronously.
+- **Code change:** Added a hidden DOM anchor plus deferred cleanup so the click happens first and URL revocation/removal happen on the next tick.
+- **Why correct:** Browsers now get a stable click target and a still-live blob URL during navigation, which is the safe pattern for programmatic downloads.
+- **Compatibility:** Call sites and filenames are unchanged; the helper only becomes more resilient.
+
+- **Location:** `src/ui/react-app/src/lib/learn.ts:687`, `executeLearnApiRequest`
+- **Failure scenario:** A malformed JSON response from an admin endpoint caused the Learn API explorer to throw before it could render the HTTP status or body.
+- **Root cause:** The response formatter unconditionally parsed any `application/json` payload with `JSON.parse()`.
+- **Code change:** Added `formatLearnApiResponseBody()` to preserve raw response text when JSON parsing fails while still pretty-printing valid JSON and handling empty bodies.
+- **Why correct:** Operators still see the actual response bytes and status code when the backend misbehaves, which keeps the explorer useful for debugging rather than masking the failure.
+- **Compatibility:** Valid JSON responses still render prettified JSON; only malformed payloads change from throwing to displaying raw text.
 
 #### Safe Cleanup Applied
-_None yet_
+_None_
 
 #### Likely Issues Deferred
-_None yet_
+- **File:** `src/ui/react-app/src/components/ui.tsx`
+- **Location:** `CapabilityHelpButton` (around line 401)
+- **Category:** visual
+- **Confidence:** likely
+- **Current behavior:** Help affordances appear only after the capability catalog query resolves, so some page-header and field-label layouts can shift after first paint.
+- **Expected behavior:** Shared help slots should reserve consistent space while metadata loads.
+- **Fix:** Introduce a fixed-width loading placeholder or reserved affordance slot for help actions.
+- **Why:** This would remove small but noticeable layout jumps from high-traffic operator pages.
+
+- **File:** `src/ui/react-app/src/components/ui.tsx`
+- **Location:** `Field` / `withFieldMetadata` (around lines 231 and 455)
+- **Category:** accessibility
+- **Confidence:** likely
+- **Current behavior:** Composite children receive generated `id` props even when they may not forward those props to a real labelable control.
+- **Expected behavior:** Shared fields should only emit `htmlFor` links when the rendered child is guaranteed to expose a labelable control.
+- **Fix:** Tighten the child contract or gate `htmlFor` usage to known host inputs and selects.
+- **Why:** This would protect label-click focus and screen-reader associations as more custom inputs are introduced.
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 

@@ -718,9 +718,7 @@ export async function executeLearnApiRequest(
   const contentType = response.headers.get('content-type') ?? '';
   const responseHeaders = Object.fromEntries(response.headers.entries());
   const rawText = await response.text();
-  const bodyText = contentType.includes('application/json') && rawText
-    ? stringifyEditableJson(JSON.parse(rawText))
-    : rawText || '(empty response)';
+  const bodyText = formatLearnApiResponseBody(rawText, contentType);
 
   return {
     method: operation.method,
@@ -731,6 +729,22 @@ export async function executeLearnApiRequest(
     bodyText,
     responseHeaders,
   };
+}
+
+function formatLearnApiResponseBody(rawText: string, contentType: string): string {
+  if (!rawText) {
+    return '(empty response)';
+  }
+
+  if (!contentType.includes('application/json')) {
+    return rawText;
+  }
+
+  try {
+    return stringifyEditableJson(JSON.parse(rawText));
+  } catch {
+    return rawText;
+  }
 }
 
 export function getPageLearnContext(

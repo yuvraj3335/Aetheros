@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { executeLearnApiRequest, type LearnApiDraft, type LearnApiOperation } from '../../../src/ui/react-app/src/lib/learn.js';
+import { downloadTextFile, formatBytes } from '../../../src/ui/react-app/src/lib/format.js';
+
+const BASE_DRAFT: LearnApiDraft = {
+  pathParamsText: '',
+  queryText: '',
+  headersText: '',
+  bodyText: '',
+};
+
+const BASE_OPERATION: LearnApiOperation = {
+  id: 'getHealth',
+  anchorId: 'api-getHealth',
+  tag: 'General',
+  method: 'GET',
+  path: '/health',
+  label: 'GET /health',
+  description: 'Fetch the current admin health payload.',
+  requiresAuth: false,
+  pathParamsExample: {},
+  queryExample: {},
+  requestBodyExample: undefined,
+  responseExample: undefined,
+};
+
+describe('shared UI helpers', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  it('renders unknown byte values as unavailable instead of zero', () => {
+    expect(formatBytes(undefined)).toBe('-');
+    expect(formatBytes(Number.NaN)).toBe('-');
+    expect(formatBytes(-1)).toBe('-');
+    expect(formatBytes(0)).toBe('0 B');
+    expect(formatBytes(1536)).toBe('1.5 KB');
+  });
+
+  it('waits until after the download click to clean up the blob URL', () => {
+    vi.useFakeTimers();
+
+    const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:plugcore-download');
+    const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    downloadTextFile('plugcore-logging-config.yaml', 'preset: service');
+
+    const anchor = document.body.querySelector('a');
+    expect(anchor).not.toBeNull();
+    expect((anchor as HTMLAnchorElement).download).toBe('plugcore-logging-config.yaml');
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(createObjectUrl).toHaveBeenCalledTimes(1);
+    expect(revokeObjectUrl).not.toHaveBeenCalled();
+
+    vi.runAllTimers();
+
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:plugcore-download');
+    expect(document.body.querySelector('a')).toBeNull();
+  });
+
+  it('keeps raw response text in the Learn API explorer when a JSON response is malformed', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => (
+      new Response('{"status":', {
+        status: 502,
+        headers: {
+          'content-type': 'application/json',
+        },
+      })
+    )) as typeof fetch);
+
+    const result = await executeLearnApiRequest(BASE_OPERATION, BASE_DRAFT);
+
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe(502);
+    expect(result.bodyText).toBe('{"status":');
+  });
+});

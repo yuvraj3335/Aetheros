@@ -23,7 +23,10 @@ export function formatPercent(value: number | null | undefined): string {
 }
 
 export function formatBytes(value: number | null | undefined): string {
-  if (typeof value !== 'number' || Number.isNaN(value) || value <= 0) {
+  if (typeof value !== 'number' || Number.isNaN(value) || value < 0) {
+    return '-';
+  }
+  if (value === 0) {
     return '0 B';
   }
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -158,6 +161,11 @@ export function downloadTextFile(filename: string, contents: string, mime = 'tex
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
+  anchor.style.display = 'none';
+  document.body.append(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => {
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }, 0);
 }
