@@ -1,0 +1,126 @@
+import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import type { Logger } from 'pino';
+import type { AdminConfig } from '../config/schema.js';
+import { createAdminHttpsOptions, isAdminTlsEnabled, registerAdminSecurity } from './auth.js';
+import type { AdminLifecycleTracker } from './lifecycle.js';
+import { registerAdminOpenApi } from './openapi.js';
+import { registerOperatorUiStatic } from './ui-static.js';
+
+export interface CreateAdminAppOptions {
+  getAdminConfig: () => AdminConfig | undefined;
+  logger?: Logger;
+  lifecycleTracker: AdminLifecycleTracker;
+}
+
+export interface AdminAppRuntime {
+  app: FastifyInstance;
+  tlsEnabled: boolean;
+}
+
+export function createAdminApp(options: CreateAdminAppOptions): AdminAppRuntime {
+  const httpsOptions = createAdminHttpsOptions(options.getAdminConfig());
+  const tlsEnabled = isAdminTlsEnabled(options.getAdminConfig());
+  const app = Fastify({
+    logger: false,
+    ajv: {
+      customOptions: {
+        removeAdditional: false,
+      },
+    },
+    ...(httpsOptions ? { https: httpsOptions } : {}),
+  });
+
+  options.lifecycleTracker.attach(app.server);
+  configureAdminValidationErrors(app);
+  registerAdminSecurity(app, {
+    getAdminConfig: options.getAdminConfig,
+    logger: options.logger,
+  });
+  registerAdminOpenApi(app);
+  registerOperatorUiStatic(app);
+
+  return {
+    app,
+    tlsEnabled,
+  };
+}
+
+function configureAdminValidationErrors(app: FastifyInstance): void {
+  app.setErrorHandler((error, _request, reply) => {
+    const fastifyError = error as FastifyError & {
+      validation?: Array<{
+        instancePath?: string;
+        message?: string;
+        keyword?: string;
+        params?: { missingProperty?: string };
+      }>;
+      validationContext?: 'body' | 'headers' | 'params' | 'querystring';
+    };
+
+    if (Array.isArray(fastifyError.validation)) {
+      const message = fastifyError.validation
+        .map((issue) => {
+          const params = issue.params as {
+            additionalProperty?: string;
+            missingProperty?: string;
+            pattern?: string;
+            type?: string;
+          } | undefined;
+          const rawField = params?.additionalProperty
+            ?? params?.missingProperty
+            ?? (issue.instancePath && issue.instancePath !== '/'
+              ? issue.instancePath.slice(1).replaceAll('/', '.')
+              : 'request');
+          const contextLabel = fastifyError.validationContext === 'querystring'
+            ? 'Query parameter'
+            : fastifyError.validationContext === 'params'
+              ? 'Route parameter'
+              : fastifyError.validationContext === 'headers'
+                ? 'Request header'
+                : rawField === 'request'
+                  ? 'Request body'
+                  : 'Request body field';
+
+          if (fastifyError.validationContext === 'querystring') {
+            if (issue.keyword === 'additionalProperties' && params?.additionalProperty) {
+              return `Query parameter "${params.additionalProperty}" is not supported`;
+            }
+
+            if (issue.keyword === 'pattern' && params?.pattern === '^[0-9]+$' && rawField !== 'request') {
+              return `Query parameter "${rawField}" must be an integer`;
+            }
+
+            if (issue.keyword === 'required' && params?.missingProperty) {
+              return `Query parameter "${params.missingProperty}" is required`;
+            }
+          }
+
+          if (issue.keyword === 'const' && rawField !== 'request' && 'allowedValue' in (params ?? {})) {
+            return `${contextLabel} "${rawField}" must be ${JSON.stringify((params as { allowedValue: unknown }).allowedValue)}`;
+          }
+
+          if (issue.keyword === 'required' && params?.missingProperty) {
+            return `${contextLabel} "${params.missingProperty}" is required`;
+          }
+
+          if (issue.keyword === 'type' && rawField !== 'request' && params?.type) {
+            return `${contextLabel} "${rawField}" must be a ${params.type}`;
+          }
+
+          if (rawField === 'request') {
+            return `${contextLabel} ${issue.message ?? 'is invalid'}`;
+          }
+
+          return `${contextLabel} "${rawField}" ${issue.message ?? 'is invalid'}`;
+        })
+        .join('; ');
+
+      reply.status(400).send({
+        error: message,
+      });
+      return;
+    }
+
+    reply.send(error);
+  });
+}

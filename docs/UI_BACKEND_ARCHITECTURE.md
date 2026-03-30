@@ -28,10 +28,11 @@
 <!-- Changed 2026-03-31: P78 completed after extracting the remaining logging-plugin lifecycle, hook orchestration, runtime-control, and helper glue into focused sibling modules; P79 is now the only queued post-review hardening phase on the same React/OpenAPI stack. -->
 <!-- Changed 2026-03-31: P79-T1 completed by decomposing the admin API and logging plugin megasuites into focused helper-backed domain suites; P79 remains active on the same React/OpenAPI stack with browser E2E harness work next. -->
 <!-- Changed 2026-03-31: P79-T2 completed by adding a first-class Playwright harness around the real Fastify-served React UI and in-process PlugCore/Admin stack; P79 remains active on the same React/OpenAPI stack with only P79-T3 next. -->
+<!-- Changed 2026-03-31: P79-T3 completed by isolating Fastify app setup, admin bootstrap/service assembly, route composition, and shutdown orchestration out of src/admin/server.ts; P79 is now complete and all seeded roadmap work through P79 is done on the same React/OpenAPI stack. -->
 
-> **Version:** 2.3.12
+> **Version:** 2.3.13
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, and P78 are complete, and P79 is active on the same stack with P79-T1 and P79-T2 complete and only P79-T3 next
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete, and all seeded roadmap work through P79 now stays on the same React/OpenAPI/Fastify stack
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -340,9 +341,9 @@ The next UI, review carry-forward, and hardening work does **not** reopen archit
 - `P78` is complete: the lifecycle and backend modularity follow-through now covers admin/proxy shutdown parity, CLI shutdown hardening, and logging-plugin orchestration extraction on the same React/OpenAPI/Fastify stack.
 - `P79-T1` is complete: the largest admin and logging-plugin unit megafiles were decomposed into focused helper-backed domain suites so failures localize more clearly without reducing behavioral coverage.
 - `P79-T2` is complete: the repo now ships a first-class Playwright harness, wired into package scripts and README guidance, that boots the real PlugCore/Admin stack in-process and covers dashboard first-run guidance, guided setup apply, config-history rollback, and SSE/React Query live updates through the Fastify-served `/ui` path.
-- `P79-T3` remains: isolate admin-surface composition/lifecycle boundaries more clearly, still on the same React/OpenAPI/Fastify stack.
+- `P79-T3` is complete: admin app construction now isolates Fastify transport/auth/OpenAPI/static setup, runtime bootstrap/service assembly, route composition, and shutdown orchestration into focused modules while preserving one Fastify process, the same admin contracts, and the same bounded SSE/keep-alive teardown behavior.
 
-These phases are explicitly **not** a third migration. Do not reopen the framework, routing, data-fetching, API-contract, or build-tool choices unless a new user directive changes scope.
+These phases are explicitly **not** a third migration. Do not reopen the framework, routing, data-fetching, API-contract, or build-tool choices unless a new user directive changes scope. With `P79` complete, there is no remaining seeded architecture/testability hardening task on this stack until the roadmap is extended again by user direction.
 
 ---
 
