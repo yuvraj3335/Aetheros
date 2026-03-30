@@ -19,6 +19,10 @@ export interface ValidationResult {
   errors: ValidationError[];
 }
 
+export interface ValidationOptions {
+  resolveSecretReferences?: boolean;
+}
+
 let ajvInstance: Ajv | null = null;
 
 const BUILTIN_PLUGIN_SCHEMAS = {
@@ -77,7 +81,42 @@ function validateProxyTarget(target: unknown): ValidationError[] {
   return [];
 }
 
-export function validateConfig(config: unknown): ValidationResult {
+interface ValidatedSecretSelection {
+  configured: boolean;
+}
+
+function validateSecretSelection(
+  selection: {
+    inline?: string;
+    env?: string;
+    file?: string;
+  },
+  label: string,
+  field: string,
+  options: ValidationOptions = {},
+): ValidatedSecretSelection {
+  if (options.resolveSecretReferences !== false) {
+    const resolved = resolveConfiguredSecretMaterial(selection, label, field, true);
+    return {
+      configured: resolved.configured,
+    };
+  }
+
+  const inlineConfigured = typeof selection.inline === 'string' && selection.inline.trim().length > 0;
+  const envConfigured = typeof selection.env === 'string' && selection.env.trim().length > 0;
+  const fileConfigured = typeof selection.file === 'string' && selection.file.trim().length > 0;
+  const configuredCount = [inlineConfigured, envConfigured, fileConfigured].filter(Boolean).length;
+
+  if (configuredCount > 1) {
+    throw new Error(`${label}, ${label}Env, and ${label}File are mutually exclusive`);
+  }
+
+  return {
+    configured: configuredCount === 1,
+  };
+}
+
+export function validateConfig(config: unknown, options: ValidationOptions = {}): ValidationResult {
   const ajv = getAjv();
   const validate = ajv.getSchema('plugcore-config');
 
@@ -118,7 +157,7 @@ export function validateConfig(config: unknown): ValidationResult {
     return { valid: false, errors: matcherErrors };
   }
 
-  const adminAuthErrors = validateAdminAuthConfig(config);
+  const adminAuthErrors = validateAdminAuthConfig(config, options);
   if (adminAuthErrors.length > 0) {
     return { valid: false, errors: adminAuthErrors };
   }
@@ -390,7 +429,7 @@ function validateRuleClientIps(clientIpValue: unknown, basePath: string): Valida
   return errors;
 }
 
-function validateAdminAuthConfig(config: unknown): ValidationError[] {
+function validateAdminAuthConfig(config: unknown, options: ValidationOptions = {}): ValidationError[] {
   if (!config || typeof config !== 'object') {
     return [];
   }
@@ -454,7 +493,7 @@ function validateAdminAuthConfig(config: unknown): ValidationError[] {
     }
 
     try {
-      const selection = resolveConfiguredSecretMaterial(
+      const selection = validateSecretSelection(
         {
           inline: typeof keyRecord.value === 'string' ? keyRecord.value : undefined,
           env: typeof keyRecord.valueEnv === 'string' ? keyRecord.valueEnv : undefined,
@@ -462,7 +501,7 @@ function validateAdminAuthConfig(config: unknown): ValidationError[] {
         },
         `admin.auth.apiKeys[${index}].value`,
         'value',
-        true,
+        options,
       );
 
       if (!selection.configured) {
@@ -482,7 +521,7 @@ function validateAdminAuthConfig(config: unknown): ValidationError[] {
   const hasApiKeys = apiKeys.length > 0;
   const hasMtls = authRecord.mtls !== undefined;
   if (hasMtls) {
-    errors.push(...validateAdminMtlsConfig(authRecord.mtls as AdminMtlsConfig, '/admin/auth/mtls'));
+    errors.push(...validateAdminMtlsConfig(authRecord.mtls as AdminMtlsConfig, '/admin/auth/mtls', options));
   }
 
   if (authRecord.requireAuthForReads === true && !hasApiKeys && !hasMtls) {
@@ -495,12 +534,16 @@ function validateAdminAuthConfig(config: unknown): ValidationError[] {
   return errors;
 }
 
-function validateAdminMtlsConfig(config: AdminMtlsConfig, basePath: string): ValidationError[] {
+function validateAdminMtlsConfig(
+  config: AdminMtlsConfig,
+  basePath: string,
+  options: ValidationOptions = {},
+): ValidationError[] {
   const errors: ValidationError[] = [];
 
   for (const field of ['cert', 'key', 'ca'] as const) {
     try {
-      const selection = resolveConfiguredSecretMaterial(
+      const selection = validateSecretSelection(
         {
           inline: config[field],
           env: config[`${field}Env`],
@@ -508,7 +551,7 @@ function validateAdminMtlsConfig(config: AdminMtlsConfig, basePath: string): Val
         },
         `admin.auth.mtls.${field}`,
         field,
-        true,
+        options,
       );
 
       if (!selection.configured) {
@@ -526,7 +569,7 @@ function validateAdminMtlsConfig(config: AdminMtlsConfig, basePath: string): Val
   }
 
   try {
-    resolveConfiguredSecretMaterial(
+    validateSecretSelection(
       {
         inline: config.passphrase,
         env: config.passphraseEnv,
@@ -534,7 +577,7 @@ function validateAdminMtlsConfig(config: AdminMtlsConfig, basePath: string): Val
       },
       'admin.auth.mtls.passphrase',
       'passphrase',
-      true,
+      options,
     );
   } catch (error) {
     errors.push({

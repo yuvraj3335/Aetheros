@@ -1,4 +1,9 @@
-import { validateConfig, validatePluginConfig, type ValidationError } from './validator.js';
+import {
+  validateConfig,
+  validatePluginConfig,
+  type ValidationError,
+  type ValidationOptions,
+} from './validator.js';
 import { listLoggingVendorProfileTypes } from '../plugins/logging/vendor-profiles.js';
 
 export type ConfigValidationScope = 'bootstrap' | 'logging';
@@ -106,8 +111,9 @@ const HUMAN_FIELD_NAMES: Record<string, string> = {
 export function getConfigDiagnostics(
   scope: ConfigValidationScope,
   config: Record<string, unknown>,
+  options: ValidationOptions = {},
 ): ConfigValidationDiagnostics {
-  const errors = collectValidationErrors(scope, config);
+  const errors = collectValidationErrors(scope, config, options);
   const warnings = collectWarnings(scope, config);
   const diagnostics = [
     ...errors.map((error) => toDiagnostic(scope, config, error)),
@@ -134,9 +140,10 @@ export function getConfigDiagnostics(
 function collectValidationErrors(
   scope: ConfigValidationScope,
   config: Record<string, unknown>,
+  options: ValidationOptions = {},
 ): ValidationError[] {
   const directValidation = scope === 'bootstrap'
-    ? validateConfig(config)
+    ? validateConfig(config, options)
     : validatePluginConfig('logging', config);
   const directErrors = filterValidationNoise(directValidation.errors);
 

@@ -232,6 +232,30 @@ describe('validateConfig', () => {
     expect(result.valid).toBe(true);
     expect(result.errors).toEqual([]);
   });
+
+  it('keeps startup validation strict for unreadable admin API key files', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        auth: {
+          apiKeys: [
+            {
+              name: 'primary',
+              valueFile: './missing-admin-key.txt',
+            },
+          ],
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        path: '/admin/auth/apiKeys/0',
+        message: expect.stringContaining('could not be read'),
+      }),
+    ]));
+  });
 });
 
 describe('validatePluginConfig', () => {
@@ -1134,6 +1158,29 @@ describe('getConfigDiagnostics', () => {
         suggestion: 'Choose either value, valueEnv, or valueFile, and remove the others.',
       }),
     ]));
+  });
+
+  it('does not read admin secret files during draft diagnostics when secret resolution is disabled', () => {
+    const diagnostics = getConfigDiagnostics('bootstrap', {
+      proxy: {
+        target: 'http://localhost:8080',
+      },
+      admin: {
+        auth: {
+          apiKeys: [
+            {
+              name: 'primary',
+              valueFile: './missing-admin-key.txt',
+            },
+          ],
+        },
+      },
+    }, {
+      resolveSecretReferences: false,
+    });
+
+    expect(diagnostics.valid).toBe(true);
+    expect(diagnostics.summary.errorCount).toBe(0);
   });
 
   it('surfaces conflicting rule delivery selectors instead of filtering them away', () => {

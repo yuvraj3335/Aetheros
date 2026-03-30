@@ -3,16 +3,16 @@
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R34 (Path/Disk & Config Apply Smuggling)
+> **Next recommended slice:** R35 (Performance & Capacity)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 43 |
-| Done | 35 |
+| Done | 36 |
 | In progress | 0 |
-| Pending | 8 |
+| Pending | 7 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -53,7 +53,7 @@
 | R31 | tests/coverage audit | P7 | done | 2026-03-30 | 2026-03-30 | 7 | 7 | pass |
 | R32 | admin/security-authz | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R33 | core/proxy-ssrf | P8 | done | 2026-03-30 | 2026-03-30 | 3 | 3 | pass |
-| R34 | config/path-disk-smuggling | P8 | pending | - | - | - | - | - |
+| R34 | config/path-disk-smuggling | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R35 | perf/capacity-backpressure | P8 | pending | - | - | - | - | - |
 | R36 | openapi/impl-ui-drift | P8 | pending | - | - | - | - | - |
 | R37 | modularize/delivery-files | P8 | pending | - | - | - | - | - |
@@ -2672,15 +2672,26 @@ _None_
 
 ### R34 — Security: Path/Disk & Config Apply Smuggling
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/config/validator.ts`
+- **Function:** `validateAdminAuthConfig` / `validateAdminMtlsConfig` (lines 432, 537)
+- **Category:** dos
+- **Confidence:** confirmed
+- **Description:** Bootstrap draft validation dereferenced `valueEnv` / `valueFile` and mTLS `*Env` / `*File` secret sources while handling `/config/validate`, so a remote draft could trigger synchronous environment lookups and filesystem reads during request processing.
+- **Attack scenario:** An unauthenticated caller could POST a bootstrap draft whose admin auth used `valueFile` or `certFile` pointing at a FIFO, device, or large file and stall the admin process in `fs.readFileSync`, or probe whether specific environment variables / files exist by observing validation success versus failure.
+- **Recommended fix:** Keep startup validation strict, but add a diagnostics-only mode that validates secret-source structure without dereferencing environment variables or file paths during remote draft validation.
 
-#### Fixes Applied
-_None yet_
+#### Confirmed Issues Fixed
+- **Location:** `src/config/validator.ts:88`, `validateSecretSelection`; `src/config/validator.ts:432`, `validateAdminAuthConfig`; `src/config/validator.ts:537`, `validateAdminMtlsConfig`; `src/config/diagnostics.ts:111`, `getConfigDiagnostics`; `src/admin/services/config.ts:279`, `validateConfigDraft`
+- **Attack scenario:** Remote `/config/validate` requests could force local env/file resolution for admin API keys and mTLS material, enabling file-existence probing and potential request-handler stalls on special files.
+- **Root cause:** Draft diagnostics reused the same strict secret-material resolver as bootstrap startup validation, so request-time validation performed side-effecting env/file reads instead of treating secret references as opaque configuration selections.
+- **Code change:** Added `ValidationOptions.resolveSecretReferences`; introduced `validateSecretSelection()` to enforce exactly-one-source checks without dereferencing secrets when that option is `false`; threaded the option through `getConfigDiagnostics()`; and updated the admin config service to call diagnostics with `resolveSecretReferences: false`.
+- **Why correct:** Startup and CLI validation still use the existing strict path, while remote admin draft validation now stays fail-closed on structure without touching local disk or environment state.
+- **Compatibility:** Draft diagnostics no longer report missing env vars or unreadable secret files at request time; those checks still happen during real bootstrap validation and startup.
 
 #### Safe Cleanup Applied
 _None_
@@ -2689,7 +2700,13 @@ _None_
 _None_
 
 #### Validation
-_Pending_
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
+- audit notes: `js-yaml@4.1.1` remains on the safe `load()` path for YAML parsing, admin request bodies are schema-backed via `getAdminRouteSchema(...)`, and Fastify still enforces `onProtoPoisoning: 'error'` / `onConstructorPoisoning: 'error'`.
+
+#### Follow-up Items
+_None_
 
 ---
 

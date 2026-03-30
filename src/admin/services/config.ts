@@ -277,7 +277,9 @@ export function createConfigService(ctx: ConfigServiceContext): ConfigService {
     },
 
     validateConfigDraft(request: RuntimeConfigValidation): ConfigValidationResponse {
-      return getConfigDiagnostics(request.scope, request.config);
+      return getConfigDiagnostics(request.scope, request.config, {
+        resolveSecretReferences: false,
+      });
     },
   };
 }
