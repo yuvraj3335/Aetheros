@@ -2,16 +2,16 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **Last updated:** 2026-03-30
-> **Next recommended slice:** R26
+> **Next recommended slice:** R27
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
 | Total slices | 31 |
-| Done | 25 |
+| Done | 26 |
 | In progress | 0 |
-| Pending | 6 |
+| Pending | 5 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -44,7 +44,7 @@
 | R23 | ui/dashboard+setup | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R24 | ui/events+simulator | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R25 | ui/configuration+outputs | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
-| R26 | ui/delivery+metrics+spillover | P6 | pending | - | - | - | - | - |
+| R26 | ui/delivery+metrics+spillover | P6 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R27 | ui/secondary pages | P6 | pending | - | - | - | - | - |
 | R28 | ui/shared components+libs | P6 | pending | - | - | - | - | - |
 | R29 | rules/engine+matchers | P7 | pending | - | - | - | - | - |
@@ -1853,29 +1853,117 @@ _None_
 
 ### R26 -- UI Delivery, Metrics & Spillover
 
-**Status:** pending
-**Started:** -
-**Completed:** -
+**Status:** done
+**Started:** 2026-03-30
+**Completed:** 2026-03-30
 
 #### Findings
-_None yet_
+- **File:** `src/ui/react-app/src/routes/delivery-page.tsx`
+- **Location:** runtime action batching and header/channel controls (`31-80`, `95-205`)
+- **Category:** integration
+- **Current behavior:** `Pause all`, `Resume all`, `Flush`, and the per-channel `Test` / `Replay` buttons posted bare runtime actions without `transport` or `sinkId`, which the logging runtime control API rejects.
+- **Expected behavior:** Bulk controls should fan out into valid transport-backed or sink-backed runtime action calls and refresh the runtime view once the batch completes.
+- **Fix:** Added channel-target collection plus batched runtime-action execution so the page now issues one valid API request per HTTP manager, OTLP manager, or sink instance, aggregates partial failures, and refetches the runtime after successful or partial batches.
+- **Why:** Operators can now use the page-level and channel-level controls that the UI advertises instead of hitting silent contract failures at the first click.
+
+- **File:** `src/ui/react-app/src/routes/delivery-page.tsx`
+- **Location:** delivery runtime fallback and table metrics (`120-247`)
+- **Category:** enterprise
+- **Current behavior:** Delivery runtime outages collapsed into a generic empty state with no recovery action, and queue / sent / dropped counters rendered as raw values.
+- **Expected behavior:** The page should distinguish loading from runtime outages, offer a retry path, and present delivery counters with operator-friendly formatting.
+- **Fix:** Added explicit loading and unavailable copy with a retry button, and formatted queue depth plus sent/dropped counters with `formatNumber()`.
+- **Why:** The page now reads like a production operations surface instead of a debug table, and operators can recover quickly when the admin API is unavailable.
+
+- **File:** `src/ui/react-app/src/routes/spillover-page.tsx`
+- **Location:** spillover action targeting and row-action guards (`56-175`, `229-289`)
+- **Category:** integration
+- **Current behavior:** `Replay all` / `Purge all` sent invalid bare runtime actions, sink-backed row actions used `transport: "sinks"` instead of `sinkId`, and replay/purge buttons stayed enabled even when spillover was disabled for that destination.
+- **Expected behavior:** Spillover controls should send valid per-manager or per-destination payloads, target sink rows by `sinkId`, and disable destructive actions when the destination cannot replay or purge.
+- **Fix:** Added spillover target builders for manager-wide and per-row actions, switched sink targeting to `sinkId`, required confirmation flags for purge, and disabled row actions when spillover is unavailable.
+- **Why:** Replay and purge controls now match the real admin API contract and avoid inviting operators into actions the backend will reject.
+
+- **File:** `src/ui/react-app/src/routes/spillover-page.tsx`
+- **Location:** spillover summary and destination table (`190-289`)
+- **Category:** enterprise
+- **Current behavior:** Spillover counts and byte totals rendered as raw numbers, while backlog status and channel/transport labels were plain text with weak visual hierarchy.
+- **Expected behavior:** Backlog posture should be easy to scan with consistent formatting, status badges, and human-readable byte counts.
+- **Fix:** Added `SpillBadge` / `Badge` treatments for status, channel, and transport fields, surfaced the aggregate backlog badge in the summary card, and formatted item/byte counts with `formatNumber()` and `formatBytes()`.
+- **Why:** Operators can now spot backlogged destinations and disk-spool size at a glance during a delivery incident.
+
+- **File:** `src/ui/react-app/src/routes/metrics-page.tsx`
+- **Location:** top-level metrics query state (`16-43`)
+- **Category:** integration
+- **Current behavior:** Initial load and failed `/metrics/json` fetches both collapsed into a misleading "metrics unavailable / not published yet" empty state with no retry path.
+- **Expected behavior:** The page should differentiate loading from an actual telemetry outage and provide a recovery action when the metrics endpoint cannot load.
+- **Fix:** Added first-failure unavailable detection, loading-specific copy, and a retry button for the metrics query.
+- **Why:** Operators now understand whether PlugCore is still loading telemetry or whether the metrics endpoint itself needs attention.
+
+- **File:** `src/ui/react-app/src/routes/metrics-page.tsx`
+- **Location:** alert posture card and notice state (`58-89`, `125-139`)
+- **Category:** integration
+- **Current behavior:** When `/metrics/alerts` failed, the page showed a lingering loading notice or a vague `unknown` / `0 active` threshold posture instead of an actionable outage state.
+- **Expected behavior:** Metrics should remain visible while alert posture failures are called out explicitly, with retry guidance and unambiguous unavailable copy.
+- **Fix:** Added first-failure alert-unavailable handling, a warning notice with retry action, and an explicit unavailable state in the Threshold Posture card while preserving the rest of the metrics snapshot.
+- **Why:** Partial backend outages are now visible without hiding the good telemetry that operators still need during troubleshooting.
 
 #### Confirmed Bugs Fixed
-_None yet_
+- **Location:** `src/ui/react-app/src/routes/delivery-page.tsx:31-80`, `95-205`
+- **Failure scenario:** Clicking the page-level or channel-level delivery controls sent runtime-action requests without `transport` or `sinkId`, so the logging runtime API rejected the request before any delivery manager work could happen.
+- **Root cause:** The UI treated "all" and "channel" actions as a single runtime call even though the backend contract requires each request to target a concrete transport manager or sink instance.
+- **Code change:** Batched bulk delivery actions across the available HTTP, OTLP, and sink managers, aggregated the responses, and refetched runtime data after successful or partial batches.
+- **Why correct:** Every request now conforms to the same payload contract the backend enforces, so bulk controls execute the work operators expect instead of failing at the API boundary.
+- **Compatibility:** Row-level actions still target a single destination manager as before; only the previously broken bulk and channel controls changed behavior.
+
+- **Location:** `src/ui/react-app/src/routes/delivery-page.tsx:120-247`
+- **Failure scenario:** A failed logging-runtime fetch looked like an empty delivery surface, and raw counters made the page read like unformatted telemetry instead of an operator dashboard.
+- **Root cause:** The page only had a generic empty-state fallback and rendered queue/sent/dropped numbers directly from the runtime payload.
+- **Code change:** Added loading vs unavailable empty states with a retry button and formatted queue and counter values through the shared number formatter.
+- **Why correct:** The UI now maps loading, outage, and steady-state runtime data to distinct states while keeping telemetry presentation consistent with the rest of the operator dashboard.
+- **Compatibility:** Successful delivery rendering still shows the same destinations and actions; only the presentation and outage handling changed.
+
+- **Location:** `src/ui/react-app/src/routes/spillover-page.tsx:56-175`, `229-289`
+- **Failure scenario:** Bulk replay/purge controls and sink-backed row controls sent invalid payloads, so spillover recovery actions failed before the runtime could reach the intended manager.
+- **Root cause:** The UI omitted the required manager selector for bulk actions and used `transport: "sinks"` where the backend requires a `sinkId`.
+- **Code change:** Added destination-level and manager-level spillover target builders, switched sink targeting to `sinkId`, added the required purge confirmations, and disabled actions when spillover is unavailable.
+- **Why correct:** The page now targets the same concrete runtime scopes the backend understands for HTTP, OTLP, and sink-backed spillover operations.
+- **Compatibility:** Existing replay and purge actions still use the same runtime endpoint; the only change is that the payloads are now valid for bulk and sink-backed flows.
+
+- **Location:** `src/ui/react-app/src/routes/spillover-page.tsx:190-289`
+- **Failure scenario:** During a backlog event, operators had to parse raw byte counts and plain text status labels to understand spool posture, and disabled destinations still looked actionable.
+- **Root cause:** The page skipped the shared status/formatting components even though the rest of the UI already uses them for operational telemetry.
+- **Code change:** Applied shared badges plus human-readable count/byte formatting and tightened row-action enablement so disabled spillover destinations no longer invite unusable actions.
+- **Why correct:** The page now presents recovery posture in the same concise visual language as the rest of the operator UI.
+- **Compatibility:** No runtime data shape changed; only the page rendering and action guards were updated.
+
+- **Location:** `src/ui/react-app/src/routes/metrics-page.tsx:16-43`
+- **Failure scenario:** A failed metrics fetch kept the page in a misleading "unavailable / not published yet" state with no recovery button, even though the real issue was an admin API outage.
+- **Root cause:** The page collapsed the initial query lifecycle into a single `!metrics` branch and did not differentiate first-failure retries from a healthy loading state.
+- **Code change:** Added loading and first-failure unavailable state handling plus an explicit retry action for the metrics query.
+- **Why correct:** Operators now see an actionable failure state as soon as the endpoint starts failing instead of a vague empty page.
+- **Compatibility:** Successful metrics rendering is unchanged once the query resolves.
+
+- **Location:** `src/ui/react-app/src/routes/metrics-page.tsx:58-89`, `125-139`
+- **Failure scenario:** If the alert query failed while metrics still loaded, the page implied that alert posture was still loading or unknown rather than explicitly unavailable, which masked a partial backend outage.
+- **Root cause:** The page treated missing alerts as a benign absence instead of a separate failure mode from the metrics snapshot.
+- **Code change:** Added first-failure alert outage handling, a warning notice with retry action, and an explicit unavailable state for the threshold posture card.
+- **Why correct:** Metrics and alerting now fail independently in the UI, which matches the actual API surface and keeps partial outages visible.
+- **Compatibility:** Successful alert guidance and recommendation rendering is unchanged.
 
 #### Safe Cleanup Applied
-_None yet_
+- Added R26 regression coverage in `tests/unit/ui-react/operator-ui-pages.test.tsx` for delivery bulk control payloads, delivery runtime outages, spillover sink targeting, metrics outages, and alert-query outages.
+- Added runtime-action contract validation to `tests/unit/ui-react/test-helpers.tsx` so UI tests now fail when pages post invalid `transport` / `sinkId` / purge-confirmation payloads.
 
 #### Likely Issues Deferred
-_None yet_
+_None_
 
 #### Validation
-- lint: -
-- build: -
-- test: -
+- targeted UI spec: PASS (`npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`)
+- lint: PASS (`npm run lint`)
+- build: PASS (`npm run build`)
+- test: PASS (`npm test`)
 
 #### Follow-up Items
-_None yet_
+_None_
 
 ---
 

@@ -451,6 +451,49 @@ describe('React operator UI pages', () => {
     expect(screen.getByRole('button', { name: 'Pause all' })).toBeInTheDocument();
   });
 
+  it('fans out delivery bulk actions to valid transport and sink payloads', async () => {
+    const actionBodies: Record<string, unknown>[] = [];
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/plugins/logging/runtime/actions/pause' && method === 'POST' && typeof init?.body === 'string') {
+        actionBodies.push(JSON.parse(init.body) as Record<string, unknown>);
+      }
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/delivery');
+
+    await screen.findByRole('heading', { name: 'Delivery & Controls' });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Pause all' })).toBeEnabled();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pause all' }));
+
+    await waitFor(() => {
+      expect(actionBodies).toHaveLength(3);
+    });
+    expect(actionBodies).toEqual(expect.arrayContaining([
+      { channel: 'default', transport: 'http' },
+      { channel: 'default', transport: 'otlp' },
+      { channel: 'default', sinkId: 'buffered-sink' },
+    ]));
+  });
+
+  it('shows a clear unavailable state on the delivery route when runtime data cannot load', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/plugins/logging' && method === 'GET'
+        ? apiErrorResponse('plugin offline')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/delivery');
+
+    await screen.findByRole('heading', { name: 'Delivery & Controls' });
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Delivery runtime unavailable.' })).toBeInTheDocument();
+    }, { timeout: 5000 });
+    expect(screen.getByRole('button', { name: 'Retry loading delivery' })).toBeInTheDocument();
+  });
+
   it('renders the spillover route', async () => {
     renderOperatorUiAt('/ui/spillover');
     await screen.findByRole('heading', { name: 'Spillover Ops' });
@@ -470,11 +513,79 @@ describe('React operator UI pages', () => {
     expect(await screen.findByText('Destination posture')).toBeInTheDocument();
   });
 
+  it('targets spillover sink actions with sink ids instead of invalid sink transport payloads', async () => {
+    const fixtures = createOperatorUiFixtures();
+    const actionBodies: Record<string, unknown>[] = [];
+    fixtures.plugin.runtime.spilloverOperations.destinations.push({
+      id: 'buffered-destination',
+      destinationId: 'buffered-destination',
+      channel: 'default',
+      transport: 'sinks',
+      sinkId: 'buffered-sink',
+      spilloverEnabled: true,
+      spilloverItems: 3,
+      spilloverBytes: 1024,
+      status: 'backlogged',
+    });
+
+    installOperatorUiMocks(fixtures, (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/plugins/logging/runtime/actions/replay' && method === 'POST' && typeof init?.body === 'string') {
+        actionBodies.push(JSON.parse(init.body) as Record<string, unknown>);
+      }
+      return null;
+    });
+    renderOperatorUiAt('/ui/spillover');
+
+    await screen.findByRole('heading', { name: 'Spillover Ops' });
+    const sinkRowCell = (await screen.findAllByText('buffered-destination')).find((node) => node.closest('tr'));
+    expect(sinkRowCell).not.toBeUndefined();
+    const sinkRow = sinkRowCell?.closest('tr');
+    expect(sinkRow).not.toBeNull();
+
+    fireEvent.click(within(sinkRow as HTMLElement).getByRole('button', { name: 'Replay' }));
+
+    await waitFor(() => {
+      expect(actionBodies).toEqual(expect.arrayContaining([
+        { channel: 'default', sinkId: 'buffered-sink', destinationId: 'buffered-destination' },
+      ]));
+    });
+  });
+
   it('renders the metrics route', async () => {
     renderOperatorUiAt('/ui/metrics');
     await screen.findByRole('heading', { name: 'Metrics & Alerts' });
     await screen.findByText('Per-Destination Telemetry');
     expect(screen.getByText('Queue depth warning')).toBeInTheDocument();
+  });
+
+  it('shows a retryable metrics unavailable state when telemetry cannot load', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/metrics/json' && method === 'GET'
+        ? apiErrorResponse('metrics unavailable')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/metrics');
+
+    await screen.findByRole('heading', { name: 'Metrics & Alerts' });
+    expect(await screen.findByRole('heading', { name: 'Metrics unavailable.' })).toBeInTheDocument();
+    expect(screen.getByText(/could not load delivery telemetry/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry loading metrics' })).toBeInTheDocument();
+  });
+
+  it('surfaces alert posture outages separately from the metrics snapshot', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/metrics/alerts' && method === 'GET'
+        ? apiErrorResponse('alerts unavailable')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/metrics');
+
+    await screen.findByRole('heading', { name: 'Metrics & Alerts' });
+    expect(await screen.findByText(/could not load alert posture or recommendations/i)).toBeInTheDocument();
+    expect(screen.getByText('Alert posture unavailable')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry loading alerts' })).toBeInTheDocument();
   });
 
   it('renders the reusable config route', async () => {

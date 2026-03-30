@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Card, DataTable, EmptyState, HealthBadge, PageHeader, PressureBadge, ThresholdBadge } from '../components/ui.js';
+import { Badge, Button, Card, DataTable, EmptyState, HealthBadge, Notice, PageHeader, PressureBadge, ThresholdBadge } from '../components/ui.js';
 import { alertsQueryOptions, metricsQueryOptions } from '../lib/api.js';
 import { formatNumber, formatPercent, formatTime } from '../lib/format.js';
 
@@ -18,12 +18,26 @@ export function MetricsPage(): JSX.Element {
   const alertsQuery = useQuery(alertsQueryOptions());
   const metrics = metricsQuery.data;
   const alerts = alertsQuery.data;
+  const metricsUnavailable = metricsQuery.failureCount > 0 && !metrics;
+  const metricsLoading = !metricsUnavailable && metricsQuery.isPending && !metrics;
+  const alertsUnavailable = alertsQuery.failureCount > 0 && !alerts;
+  const alertsLoading = !alertsUnavailable && alertsQuery.isPending && !alerts;
 
   if (!metrics) {
     return (
       <div className="page-stack">
         <PageHeader title="Metrics & Alerts" subtitle="Machine-readable delivery telemetry and operator alert posture." />
-        <EmptyState title="Metrics unavailable" message="PlugCore has not published delivery telemetry yet." />
+        <EmptyState
+          title={metricsLoading ? 'Loading delivery metrics.' : 'Metrics unavailable.'}
+          message={metricsLoading
+            ? 'PlugCore is loading delivery telemetry and threshold posture for the current runtime.'
+            : 'PlugCore could not load delivery telemetry. Check the admin API and retry.'}
+        />
+        {metricsUnavailable ? (
+          <div className="button-row">
+            <Button onClick={() => void metricsQuery.refetch()}>Retry loading metrics</Button>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -41,6 +55,19 @@ export function MetricsPage(): JSX.Element {
         subtitle="Scrape endpoints, threshold posture, destination telemetry, and alerting guidance."
       />
 
+      {alertsUnavailable ? (
+        <Notice tone="warning">
+          PlugCore could not load alert posture or recommendations. Delivery metrics are current, but threshold guidance is temporarily unavailable.
+          <div className="button-row">
+            <Button onClick={() => void alertsQuery.refetch()}>Retry loading alerts</Button>
+          </div>
+        </Notice>
+      ) : alertsLoading ? (
+        <Notice tone="info">
+          PlugCore is loading alert posture and recommendations for the current metrics snapshot.
+        </Notice>
+      ) : null}
+
       <div className="section-grid">
         <Card title="Overall Health">
           <div className="metric-inline">
@@ -49,10 +76,17 @@ export function MetricsPage(): JSX.Element {
           </div>
         </Card>
         <Card title="Threshold Posture">
-          <div className="metric-inline">
-            <ThresholdBadge status={alerts?.summary.status} />
-            <span>{alerts?.summary.activeAlerts ?? 0} active alert(s)</span>
-          </div>
+          {alerts ? (
+            <div className="metric-inline">
+              <ThresholdBadge status={alerts.summary.status} />
+              <span>{formatNumber(alerts.summary.activeAlerts)} active alert(s)</span>
+            </div>
+          ) : (
+            <div className="metric-inline">
+              <Badge tone="warning">Unavailable</Badge>
+              <span>Alert posture unavailable</span>
+            </div>
+          )}
         </Card>
         <Card title="Sent">
           <span>{formatNumber(totalSent)} events</span>
@@ -99,7 +133,7 @@ export function MetricsPage(): JSX.Element {
             <Badge tone={alerts.summary.noisy ? 'warning' : 'success'}>
               {alerts.summary.noisy ? 'Noisy transitions detected' : 'Quiet posture'}
             </Badge>
-            <Badge tone="info">{alerts.summary.activeAlerts} active</Badge>
+            <Badge tone="info">{formatNumber(alerts.summary.activeAlerts)} active</Badge>
           </div>
         </Card>
       ) : null}

@@ -545,6 +545,7 @@ type FixtureResponses = typeof BASE_FIXTURE_RESPONSES;
 type MockFetchOverride = (
   requestUrl: URL,
   method: string,
+  init?: RequestInit,
 ) => Response | Promise<Response> | null | undefined;
 
 export class MockEventSource {
@@ -705,7 +706,7 @@ export function installOperatorUiMocks(
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const requestUrl = new URL(String(input), 'http://localhost');
     const method = init?.method ?? 'GET';
-    const override = overrideResponse ? await overrideResponse(requestUrl, method) : null;
+    const override = overrideResponse ? await overrideResponse(requestUrl, method, init) : null;
 
     if (override) {
       return override;
@@ -794,6 +795,88 @@ export function installOperatorUiMocks(
     }
     if (requestUrl.pathname === '/plugins/logging' && method === 'GET') {
       return jsonResponse(fixtures.plugin);
+    }
+    if (requestUrl.pathname.startsWith('/plugins/logging/runtime/actions/') && method === 'POST') {
+      const action = decodeURIComponent(requestUrl.pathname.split('/').at(-1) ?? '');
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as {
+            channel?: string;
+            transport?: string;
+            sinkId?: string;
+            destinationId?: string;
+            confirmPurge?: boolean;
+            confirmAll?: boolean;
+          }
+        : {};
+      const channel = body.channel ?? 'default';
+
+      if (channel !== 'default' && channel !== 'audit') {
+        return new Response(JSON.stringify({ error: 'Logging runtime controls require channel "default" or "audit"' }), {
+          status: 400,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      if (body.transport !== undefined && body.transport !== 'http' && body.transport !== 'otlp') {
+        return new Response(JSON.stringify({ error: 'Logging runtime controls require transport "http" or "otlp" when provided' }), {
+          status: 400,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      if (!body.transport && !body.sinkId) {
+        return new Response(JSON.stringify({ error: 'Logging runtime controls require either transport or sinkId' }), {
+          status: 400,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      if (action === 'purge' && !body.destinationId && !body.confirmAll) {
+        return new Response(JSON.stringify({ error: 'Spillover purge across multiple destinations requires confirmAll=true or a specific destinationId.' }), {
+          status: 400,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      if (action === 'purge' && !body.confirmPurge) {
+        return new Response(JSON.stringify({ error: 'Spillover purge is destructive. Re-run the action with confirmPurge=true after reviewing the targeted backlog.' }), {
+          status: 400,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      return jsonResponse({
+        ok: true,
+        action,
+        channel,
+        transport: body.transport,
+        sinkId: body.sinkId,
+        destinationId: body.destinationId,
+        result: {
+          action,
+          destinations: [
+            {
+              id: body.destinationId ?? body.sinkId ?? body.transport ?? 'all',
+              action,
+              ok: true,
+              changed: true,
+              message: `${action} completed`,
+              runtime: {},
+            },
+          ],
+        },
+        runtime: clone(fixtures.plugin.runtime),
+      });
     }
     if (requestUrl.pathname === '/rules' && method === 'GET') {
       return jsonResponse(fixtures.rules);
