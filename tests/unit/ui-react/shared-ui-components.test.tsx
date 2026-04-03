@@ -399,6 +399,7 @@ describe('shared UI components', () => {
     const authoringSidebarRailRule = extractStyleRule('authoring-sidebar-rail');
     const workflowFormGridRule = extractStyleRule('workflow-form-grid');
     const configurationInteropGridRule = extractStyleRule('configuration-interop-grid');
+    const outputsWorkflowGridRule = extractStyleRule('outputs-workflow-grid');
     const authoringPreviewPanelRule = extractStyleRule('authoring-preview-panel');
     const authoringStatStripRule = extractStyleRule('authoring-stat-strip');
     const discoveryFocusCardRule = extractStyleRule('discovery-focus-card');
@@ -429,7 +430,8 @@ describe('shared UI components', () => {
     expect(authoringSidebarRailRule).toContain('padding: 1rem var(--route-content-inline)');
     expect(authoringSidebarRailRule).toContain('border: 0');
     expect(workflowFormGridRule).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
-    expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1.48fr) minmax(240px, 0.52fr)');
+    expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(outputsWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(authoringPreviewPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(authoringStatStripRule).toContain('grid-template-columns');
     expect(discoveryFocusCardRule).toContain('border: 1px solid var(--border-subtle)');
@@ -465,11 +467,20 @@ describe('shared UI components', () => {
     const pageShellRule = extractSelectorRule('.page-shell');
     const topbarRule = extractSelectorRule('.topbar');
     const pageHeaderRule = extractSelectorRule('.page-header');
+    const discoveryPrimaryLayoutRule = extractSelectorRule('.discovery-primary-layout');
+    const learnSecondaryLayoutRule = extractSelectorRule('.learn-secondary-layout');
     const discoveryFocusCardRule = extractSelectorRule('.discovery-focus-card');
     const workflowGuideRule = extractSelectorRule('.workflow-guide-card');
+    const authoringWorkflowGridRule = extractSelectorRule('.authoring-workflow-grid');
     const authoringHeaderRule = extractSelectorRule('.authoring-workspace-card .card-header');
     const authoringBodyRule = extractSelectorRule('.authoring-workspace-card .card-body');
     const authoringSidebarRailRule = extractSelectorRule('.authoring-sidebar-rail');
+    const outputsWorkflowGridRule = extractSelectorRule('.outputs-workflow-grid');
+    const configurationInteropGridRule = extractSelectorRule('.configuration-interop-grid');
+    const recipeSelectionRowRule = extractSelectorRule('.recipe-selection-row');
+    const docsSearchRowRule = extractSelectorRule('.docs-search-row');
+    const docsApiItemHeadingRule = extractSelectorRule('.docs-api-item-heading');
+    const fieldLabelRowRule = extractSelectorRule('.field-label-row');
     const recipeSelectionActiveRule = extractSelectorRule('.recipe-selection-row-active');
     const docsApiItemActiveRule = extractSelectorRule('.docs-api-item-active');
     const capabilityFocusRule = extractSelectorRule('.capability-focus');
@@ -482,15 +493,29 @@ describe('shared UI components', () => {
     expect(rootRule).toContain('--space-6: 3rem');
     expect(rootRule).toContain('--shell-inline-padding: var(--space-4)');
     expect(rootRule).toContain('--route-content-inline: var(--space-2)');
+    expect(rootRule).toContain('--support-rail-min: 18rem');
+    expect(rootRule).toContain('--support-rail-max: 21.5rem');
+    expect(rootRule).toContain('--alignment-meta-width: 10.5rem');
+    expect(rootRule).toContain('--alignment-action-width: 13rem');
 
     expect(pageShellRule).toContain('padding: 1.5rem var(--shell-inline-padding) 1.5rem');
     expect(topbarRule).toContain('padding: 1rem var(--shell-inline-padding)');
     expect(pageHeaderRule).toContain('padding-inline: var(--route-content-inline)');
+    expect(discoveryPrimaryLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(learnSecondaryLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(discoveryFocusCardRule).toContain('padding: 1rem var(--route-content-inline)');
     expect(workflowGuideRule).toContain('padding: 1rem var(--route-content-inline)');
+    expect(authoringWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(authoringHeaderRule).toContain('padding-inline: var(--route-content-inline)');
     expect(authoringBodyRule).toContain('padding-inline: var(--route-content-inline)');
     expect(authoringSidebarRailRule).toContain('padding: 1rem var(--route-content-inline)');
+    expect(outputsWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(recipeSelectionRowRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(11.5rem, var(--alignment-action-width))');
+    expect(docsSearchRowRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(10rem, var(--alignment-action-width))');
+    expect(docsApiItemHeadingRule).toContain('grid-template-columns: minmax(4.75rem, 5.5rem) minmax(0, 1fr)');
+    expect(fieldLabelRowRule).toContain('grid-template-columns: minmax(0, 1fr) auto');
+    expect(fieldLabelRowRule).toContain('column-gap: 0.5rem');
 
     expect(recipeSelectionActiveRule).not.toContain('padding-left');
     expect(docsApiItemActiveRule).not.toContain('padding-left');

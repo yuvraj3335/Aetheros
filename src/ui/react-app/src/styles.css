@@ -61,6 +61,10 @@
   --sidebar-width: 216px;
   --shell-inline-padding: var(--space-4);
   --route-content-inline: var(--space-2);
+  --support-rail-min: 18rem;
+  --support-rail-max: 21.5rem;
+  --alignment-meta-width: 10.5rem;
+  --alignment-action-width: 13rem;
   --font-family-sans: "Public Sans", "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif;
   --font-family-mono: "IBM Plex Mono", "SFMono-Regular", "SF Mono", "Roboto Mono", monospace;
   --type-page-title: clamp(2.35rem, 2.02rem + 0.95vw, 3.05rem);
@@ -628,7 +632,7 @@ textarea {
 }
 
 .discovery-primary-layout {
-  grid-template-columns: minmax(0, 1.58fr) minmax(210px, 0.22fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max));
 }
 
 .recipe-workspace-layout {
@@ -757,7 +761,7 @@ textarea {
 .learn-secondary-layout {
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(0, 1.12fr) minmax(280px, 0.88fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max));
   align-items: start;
 }
 
@@ -868,7 +872,9 @@ textarea {
 
 .recipe-selection-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11.5rem, var(--alignment-action-width));
   gap: 1rem;
+  align-items: start;
   padding: 1rem 0;
   border-top: 1px solid var(--border-subtle);
   transition:
@@ -886,6 +892,16 @@ textarea {
 .recipe-selection-row-active {
   border-color: var(--accent-border);
   box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.recipe-selection-row > .button-row {
+  align-content: start;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.recipe-selection-row > .button-row > * {
+  width: 100%;
 }
 
 .recipe-selection-heading,
@@ -908,7 +924,7 @@ textarea {
 
 .discovery-capability-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(8.5rem, var(--alignment-meta-width));
   gap: 1rem;
   align-items: start;
   padding: 1rem 0;
@@ -932,8 +948,9 @@ textarea {
 .discovery-capability-meta {
   display: grid;
   gap: 0.5rem;
-  justify-items: end;
+  justify-items: start;
   align-content: start;
+  min-width: 0;
 }
 
 .discovery-inline-code {
@@ -1016,15 +1033,26 @@ textarea {
 }
 
 .docs-search-row {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, var(--alignment-action-width));
   gap: 1rem;
+  align-items: start;
   padding: 1rem 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .docs-search-row:last-child {
   border-bottom: none;
+}
+
+.docs-search-row .docs-action-row {
+  align-content: start;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.docs-search-row .docs-action-row > * {
+  width: 100%;
 }
 
 .docs-api-item {
@@ -1059,10 +1087,10 @@ textarea {
 }
 
 .docs-api-item-heading {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(4.75rem, 5.5rem) minmax(0, 1fr);
   gap: 0.5rem;
-  align-items: center;
-  flex-wrap: wrap;
+  align-items: start;
 }
 
 .button {
@@ -2436,7 +2464,7 @@ textarea {
 .configuration-history-layout,
 .configuration-rules-layout,
 .outputs-draft-layout {
-  grid-template-columns: minmax(0, 1.56fr) minmax(240px, 0.44fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max));
   align-items: start;
 }
 
@@ -2448,7 +2476,7 @@ textarea {
 }
 
 .configuration-interop-grid {
-  grid-template-columns: minmax(0, 1.48fr) minmax(240px, 0.52fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max));
   align-items: start;
 }
 
@@ -2719,7 +2747,7 @@ textarea {
 }
 
 .outputs-workflow-grid {
-  grid-template-columns: minmax(0, 1.62fr) minmax(240px, 0.38fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max));
   align-items: start;
 }
 
@@ -2865,10 +2893,11 @@ textarea {
 }
 
 .field-label-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.5rem;
+  row-gap: 0.5rem;
+  align-items: start;
 }
 
 .field-label {
@@ -3623,7 +3652,13 @@ textarea {
     align-items: stretch;
   }
 
+  .recipe-selection-row,
   .discovery-capability-row {
+    grid-template-columns: 1fr;
+  }
+
+  .docs-search-row,
+  .docs-api-item-heading {
     grid-template-columns: 1fr;
   }
 
@@ -3639,6 +3674,11 @@ textarea {
 
   .discovery-capability-meta {
     justify-items: start;
+  }
+
+  .recipe-selection-row > .button-row,
+  .docs-search-row .docs-action-row {
+    justify-content: flex-start;
   }
 
   .discovery-map-links-stack {

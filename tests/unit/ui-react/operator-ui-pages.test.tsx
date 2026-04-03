@@ -555,12 +555,16 @@ describe('React operator UI pages', () => {
   });
 
   it('renders the outputs route', async () => {
-    renderOperatorUiAt('/ui/outputs');
+    const { container } = renderOperatorUiAt('/ui/outputs');
     await screen.findByRole('heading', { name: 'Outputs' });
     expect(await screen.findByRole('heading', { name: 'Destinations are configured. Set channel policy next' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Channel policy' })).toHaveAttribute('href', '/ui/channels');
     expect(screen.queryByRole('heading', { name: 'Add destination draft' })).not.toBeInTheDocument();
     expect(screen.getByText('Current destinations')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'Add a destination' })).toHaveLength(1);
+    const outputsGuide = screen.getByRole('heading', { name: 'Add a destination' }).closest('.authoring-guide-card');
+    expect(outputsGuide).not.toBeNull();
+    expect(container.querySelector('.outputs-workflow-grid')).toContainElement(outputsGuide);
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
     const destinationId = (await screen.findAllByText('primary-http')).find((node) => node.classList.contains('mono-text'));
     expect(destinationId).toBeDefined();

@@ -145,6 +145,7 @@ describe('React operator UI visual guardrails', () => {
       selectors: [
         '.page-header',
         '.learn-api-workspace',
+        '.learn-secondary-layout',
       ],
     },
     {

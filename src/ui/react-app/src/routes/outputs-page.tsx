@@ -268,6 +268,43 @@ export function OutputsPage(): JSX.Element {
     }
   };
 
+  const destinationGuide = (
+    <AuthoringGuide
+      className="authoring-sidebar-rail authoring-support-rail"
+      eyebrow="Authoring"
+      title="Add a destination"
+      summary="Start from the transport you need, then keep auth and routing as small as possible."
+      collapsible
+      defaultOpen={false}
+      openLabel="Show authoring guide"
+      closeLabel="Hide authoring guide"
+      facts={[
+        { label: 'Selected draft', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
+        {
+          label: 'Preview state',
+          value: preview?.error ? 'fix local draft errors first' : preview ? 'merged config ready to review' : 'waiting for live config',
+        },
+        { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
+      ]}
+      actions={(
+        <>
+          <Button tone={showForm && draft.type === 'http' ? 'primary' : 'default'} onClick={() => openDraft('http')}>Start HTTP draft</Button>
+          <Button tone={showForm && draft.type === 'otlp' ? 'primary' : 'default'} onClick={() => openDraft('otlp')}>Start OTLP draft</Button>
+          <Button tone={showForm && draft.type === 'sinks' ? 'primary' : 'default'} onClick={() => openDraft('sinks')}>Start sink draft</Button>
+        </>
+      )}
+    >
+      <Notice tone="info">
+        Opening a draft never patches the runtime directly. It previews a full merged logging config and applies through config history once you confirm it.
+      </Notice>
+      <p className="muted-copy">
+        {showForm
+          ? 'Keep the table for live truth and this panel for authoring. That split makes sparse setups feel intentional instead of empty, and busy setups easier to scan.'
+          : 'Keep the current-destination view as the live truth, then open one draft only when you are ready to change routing.'}
+      </p>
+    </AuthoringGuide>
+  );
+
   return (
     <div className="page-layout">
       <PageHeader
@@ -574,76 +611,8 @@ export function OutputsPage(): JSX.Element {
             />
           )}
         </Card>
-        {showForm ? (
-          <AuthoringGuide
-            className="authoring-sidebar-rail authoring-support-rail"
-            eyebrow="Authoring"
-            title="Add a destination"
-            summary="Start from the transport you need, then keep auth and routing as small as possible."
-            collapsible
-            defaultOpen={false}
-            openLabel="Show authoring guide"
-            closeLabel="Hide authoring guide"
-            facts={[
-              { label: 'Selected draft', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
-              {
-                label: 'Preview state',
-                value: preview?.error ? 'fix local draft errors first' : preview ? 'merged config ready to review' : 'waiting for live config',
-              },
-              { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
-            ]}
-            actions={(
-              <>
-                <Button tone={showForm && draft.type === 'http' ? 'primary' : 'default'} onClick={() => openDraft('http')}>Start HTTP draft</Button>
-                <Button tone={showForm && draft.type === 'otlp' ? 'primary' : 'default'} onClick={() => openDraft('otlp')}>Start OTLP draft</Button>
-                <Button tone={showForm && draft.type === 'sinks' ? 'primary' : 'default'} onClick={() => openDraft('sinks')}>Start sink draft</Button>
-              </>
-            )}
-          >
-            <Notice tone="info">
-              Opening a draft never patches the runtime directly. It previews a full merged logging config and applies through config history once you confirm it.
-            </Notice>
-            <p className="muted-copy">
-              Keep the table for live truth and this panel for authoring. That split makes sparse setups feel intentional instead of empty, and busy setups easier to scan.
-            </p>
-          </AuthoringGuide>
-        ) : null}
+        {destinationGuide}
       </div>
-
-      {!showForm ? (
-        <AuthoringGuide
-          className="authoring-sidebar-rail authoring-support-rail"
-          eyebrow="Authoring"
-          title="Add a destination"
-          summary="Start from the transport you need, then keep auth and routing as small as possible."
-          collapsible
-          defaultOpen={false}
-          openLabel="Show authoring guide"
-          closeLabel="Hide authoring guide"
-          facts={[
-            { label: 'Selected draft', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
-            {
-              label: 'Preview state',
-              value: preview?.error ? 'fix local draft errors first' : preview ? 'merged config ready to review' : 'waiting for live config',
-            },
-            { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
-          ]}
-          actions={(
-            <>
-              <Button onClick={() => openDraft('http')}>Start HTTP draft</Button>
-              <Button onClick={() => openDraft('otlp')}>Start OTLP draft</Button>
-              <Button onClick={() => openDraft('sinks')}>Start sink draft</Button>
-            </>
-          )}
-        >
-          <Notice tone="info">
-            Opening a draft never patches the runtime directly. It previews a full merged logging config and applies through config history once you confirm it.
-          </Notice>
-          <p className="muted-copy">
-            Keep the current-destination view as the live truth, then open one draft only when you are ready to change routing.
-          </p>
-        </AuthoringGuide>
-      ) : null}
 
       <AuthoringStatStrip
         stats={[
