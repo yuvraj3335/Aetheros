@@ -659,13 +659,16 @@ textarea {
   padding-bottom: 1rem;
 }
 
+/* Container discipline: only dominant workspaces, evidence tables/code, and live
+   input surfaces keep enclosing frames. Discovery and support scaffolding should
+   rely on spacing plus dividers instead of generic bordered boxes. */
 .discovery-focus-card {
   display: grid;
   gap: 1rem;
-  padding: 1rem var(--route-content-inline);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-subtle);
-  background: hsl(0 0% 100% / 0.82);
+  padding: 0 var(--route-content-inline);
+  border-radius: 0;
+  border: 0;
+  background: transparent;
   box-shadow: none;
 }
 
@@ -796,8 +799,19 @@ textarea {
   align-content: start;
 }
 
+/* Enclosed frames are reserved for live input and evidence surfaces that benefit
+   from a stronger operator focus while the rest of the route stays open. */
 .simulator-input-card {
   min-width: 0;
+  padding: 1rem var(--route-content-inline);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: hsl(0 0% 100% / 0.9);
+}
+
+.simulator-input-card .card-header,
+.simulator-input-card .card-body {
+  padding-inline: 0;
 }
 
 .simulator-input-card-primary .card-body,
@@ -1211,8 +1225,8 @@ textarea {
 }
 
 .workflow-handoff-surface {
-  padding-inline: var(--route-content-inline);
-  background: linear-gradient(90deg, hsl(204 76% 98% / 0.92), hsl(0 0% 100% / 0.72));
+  padding-inline: 0;
+  background: transparent;
 }
 
 .workflow-handoff-heading h2,
@@ -1455,22 +1469,26 @@ textarea {
 }
 
 .runtime-surface-card {
-  background: var(--bg-panel);
-  border-color: var(--border);
+  background: transparent;
+  border: 0;
   box-shadow: none;
 }
 
 .runtime-workspace-card {
-  border-color: var(--border-subtle);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   box-shadow: none;
 }
 
 .runtime-workspace-card .card-header {
   border-bottom: 0;
-  padding-bottom: 0.5rem;
+  padding-inline: var(--route-content-inline);
+  padding-bottom: 1rem;
 }
 
 .runtime-workspace-card .card-body {
+  padding-inline: var(--route-content-inline);
   gap: 1rem;
 }
 
@@ -1962,25 +1980,25 @@ textarea {
 }
 
 .card {
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-panel);
+  overflow: visible;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
   box-shadow: none;
 }
 
 .card-warning {
-  border-color: var(--warning-border);
+  border-top: 1px solid var(--warning-border);
   background: linear-gradient(180deg, var(--bg-panel) 0%, hsl(34 82% 38% / 0.04) 100%);
 }
 
 .card-error {
-  border-color: var(--error-border);
+  border-top: 1px solid var(--error-border);
   background: linear-gradient(180deg, var(--bg-panel) 0%, hsl(5 63% 46% / 0.04) 100%);
 }
 
 .card-info {
-  border-color: var(--accent-border);
+  border-top: 1px solid var(--accent-border);
   background: linear-gradient(180deg, var(--bg-panel) 0%, hsl(204 66% 47% / 0.04) 100%);
 }
 
@@ -1995,7 +2013,7 @@ textarea {
 
 .card-header,
 .card-body {
-  padding: 1rem 1rem;
+  padding: 0;
 }
 
 .panel-header {
@@ -2030,6 +2048,14 @@ textarea {
 .card-body {
   display: grid;
   gap: 1rem;
+}
+
+.card-with-header .card-header {
+  padding-bottom: 1rem;
+}
+
+.card-with-header .card-body {
+  padding-top: 1rem;
 }
 
 .empty-state {
@@ -2190,8 +2216,8 @@ textarea {
 
 .welcome-step-card,
 .welcome-path-card {
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  border: 0;
   background: transparent;
 }
 
@@ -2274,10 +2300,11 @@ textarea {
 .dashboard-first-log-panel {
   display: grid;
   gap: 1rem;
-  padding: 1rem 1rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-panel);
+  padding: 1rem 0 0;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  background: transparent;
 }
 
 .dashboard-first-run-paths {
@@ -2300,9 +2327,15 @@ textarea {
 }
 
 .welcome-step-card {
-  padding: 1rem;
+  padding: 1rem 0;
   display: grid;
   gap: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dashboard-first-run-steps > .welcome-step-card:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .welcome-step-header {
@@ -2315,10 +2348,10 @@ textarea {
 .welcome-path-card {
   display: grid;
   gap: 0.5rem;
-  padding: 1rem 1rem;
+  padding: 1rem 0;
   color: inherit;
   text-decoration: none;
-  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+  transition: color 0.18s ease, transform 0.18s ease;
 }
 
 .dashboard-first-run-paths .welcome-path-card {
@@ -2350,9 +2383,9 @@ textarea {
 }
 
 .welcome-path-card:hover {
-  transform: translateY(-1px);
-  border-color: var(--border-strong);
-  background: var(--bg-panel);
+  transform: none;
+  background: transparent;
+  color: var(--accent-deep);
 }
 
 .welcome-inline-link {
@@ -2391,13 +2424,17 @@ textarea {
 }
 
 .setup-context-panel {
-  padding: 1rem 1rem;
+  padding: 1rem 0 0;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  background: transparent;
 }
 
 .workflow-rail-card,
 .setup-stage-card {
-  background: var(--bg-panel);
-  border-color: var(--border);
+  background: transparent;
+  border: 0;
   box-shadow: none;
 }
 
@@ -2835,18 +2872,20 @@ textarea {
 
 .panel-link {
   display: block;
-  padding: 1rem;
-  border-radius: var(--radius-md);
+  padding: 1rem 0;
+  border-radius: 0;
   text-decoration: none;
   background: transparent;
-  border: 1px solid var(--border-subtle);
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
   color: var(--text);
   font-weight: 600;
 }
 
 .panel-link:hover {
-  background: var(--surface-hover);
+  background: transparent;
   border-color: var(--border-strong);
+  color: var(--accent-deep);
 }
 
 .feature-card {
@@ -3232,34 +3271,40 @@ textarea {
 .wizard-step {
   display: grid;
   gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: hsl(0 0% 100% / 0.62);
+  padding: 1rem 0;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  background: transparent;
   cursor: pointer;
   text-align: left;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard),
-    transform var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard);
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.wizard-steps > .wizard-step:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .wizard-step:hover {
-  background: hsl(0 0% 100% / 0.9);
+  background: transparent;
   border-color: var(--border-strong);
-  transform: translateY(-1px);
+  color: var(--accent-deep);
+  transform: none;
 }
 
 .wizard-step-active {
   border-color: var(--accent-border);
-  background: hsl(204 66% 47% / 0.08);
+  box-shadow: inset 2px 0 0 var(--accent);
+  color: var(--accent-deep);
 }
 
 .wizard-step-complete {
-  border-color: var(--success-border);
-  background: hsl(145 63% 42% / 0.08);
+  color: var(--text-soft);
 }
 
 .feature-card {

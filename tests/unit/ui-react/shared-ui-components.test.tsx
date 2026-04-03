@@ -391,9 +391,14 @@ describe('shared UI components', () => {
   });
 
   it('guards anti-pattern-remediating shared CSS rules used by multiple routes', () => {
+    const cardRule = extractStyleRule('card');
+    const cardHeaderRule = extractSelectorRule('.card-with-header .card-header');
+    const cardBodyRule = extractSelectorRule('.card-with-header .card-body');
     const metricRule = extractStyleRule('metric-card');
     const runtimePanelRule = extractStyleRule('runtime-detail-panel');
     const runtimePathRule = extractStyleRule('runtime-path-card');
+    const runtimeWorkspaceCardRule = extractStyleRule('runtime-workspace-card');
+    const dashboardFirstLogPanelRule = extractStyleRule('dashboard-first-log-panel');
     const nestedCardRule = extractStyleRule('nested-card');
     const authoringWorkspaceCardRule = extractStyleRule('authoring-workspace-card');
     const authoringSidebarRailRule = extractStyleRule('authoring-sidebar-rail');
@@ -405,6 +410,12 @@ describe('shared UI components', () => {
     const discoveryFocusCardRule = extractStyleRule('discovery-focus-card');
     const discoverySurfaceCardRule = extractStyleRule('discovery-surface-card');
     const discoveryStatStripRule = extractStyleRule('discovery-stat-strip');
+    const simulatorInputCardRule = extractStyleRule('simulator-input-card');
+    const workflowHandoffSurfaceRule = extractStyleRule('workflow-handoff-surface');
+    const setupContextPanelRule = extractStyleRule('setup-context-panel');
+    const panelLinkRule = extractStyleRule('panel-link');
+    const wizardStepRule = extractStyleRule('wizard-step');
+    const welcomePathCardRule = extractSelectorRule('.welcome-path-card');
     const sidebarGroupLabelRule = extractStyleRule('sidebar-group-label');
     const navLinkMetaRule = extractStyleRule('nav-link-meta');
     const topbarKickerRule = extractStyleRule('topbar-kicker');
@@ -419,11 +430,19 @@ describe('shared UI components', () => {
     const codeBlockReviewRule = extractStyleRule('code-block-review');
     const inlineCodeRule = extractStyleRule('inline-code');
 
+    expect(cardRule).toContain('border: 0');
+    expect(cardRule).toContain('background: transparent');
+    expect(cardHeaderRule).toContain('padding-bottom: 1rem');
+    expect(cardBodyRule).toContain('padding-top: 1rem');
     expect(metricRule).toContain('border: 0');
     expect(metricRule).toContain('background: transparent');
     expect(runtimePanelRule).toContain('border: 0');
     expect(runtimePanelRule).toContain('padding: 0');
     expect(runtimePathRule).toContain('background: transparent');
+    expect(runtimeWorkspaceCardRule).toContain('background: transparent');
+    expect(runtimeWorkspaceCardRule).toContain('border: 0');
+    expect(dashboardFirstLogPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
+    expect(dashboardFirstLogPanelRule).toContain('background: transparent');
     expect(nestedCardRule).toContain('background: transparent');
     expect(authoringWorkspaceCardRule).toContain('border: 0');
     expect(authoringWorkspaceCardRule).toContain('background: transparent');
@@ -434,11 +453,22 @@ describe('shared UI components', () => {
     expect(outputsWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(authoringPreviewPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(authoringStatStripRule).toContain('grid-template-columns');
-    expect(discoveryFocusCardRule).toContain('border: 1px solid var(--border-subtle)');
-    expect(discoveryFocusCardRule).toContain('background: hsl(0 0% 100% / 0.82)');
+    expect(discoveryFocusCardRule).toContain('border: 0');
+    expect(discoveryFocusCardRule).toContain('background: transparent');
     expect(discoverySurfaceCardRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(discoverySurfaceCardRule).toContain('background: transparent');
     expect(discoveryStatStripRule).toContain('border-bottom: 1px solid var(--border-subtle)');
+    expect(simulatorInputCardRule).toContain('border: 1px solid var(--border-subtle)');
+    expect(simulatorInputCardRule).toContain('background: hsl(0 0% 100% / 0.9)');
+    expect(workflowHandoffSurfaceRule).toContain('background: transparent');
+    expect(setupContextPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
+    expect(setupContextPanelRule).toContain('background: transparent');
+    expect(panelLinkRule).toContain('border-bottom: 1px solid var(--border-subtle)');
+    expect(panelLinkRule).toContain('border-radius: 0');
+    expect(wizardStepRule).toContain('border-top: 1px solid var(--border-subtle)');
+    expect(wizardStepRule).toContain('background: transparent');
+    expect(welcomePathCardRule).toContain('border: 0');
+    expect(welcomePathCardRule).toContain('background: transparent');
     expect(sidebarGroupLabelRule).toContain('text-transform: none');
     expect(navLinkMetaRule).toContain('font-size: var(--type-secondary-label)');
     expect(navLinkMetaRule).toContain('text-transform: uppercase');
@@ -503,7 +533,7 @@ describe('shared UI components', () => {
     expect(pageHeaderRule).toContain('padding-inline: var(--route-content-inline)');
     expect(discoveryPrimaryLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(learnSecondaryLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(discoveryFocusCardRule).toContain('padding: 1rem var(--route-content-inline)');
+    expect(discoveryFocusCardRule).toContain('padding: 0 var(--route-content-inline)');
     expect(workflowGuideRule).toContain('padding: 1rem var(--route-content-inline)');
     expect(authoringWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(authoringHeaderRule).toContain('padding-inline: var(--route-content-inline)');

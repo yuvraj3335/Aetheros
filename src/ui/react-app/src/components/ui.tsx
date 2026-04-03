@@ -133,9 +133,11 @@ export function Card({
   helpId?: string;
   className?: string;
 }): JSX.Element {
+  const hasHeader = Boolean(title || actions);
+
   return (
-    <section className={cn('card', tone && tone !== 'default' && `card-${tone}`, className)}>
-      {title || actions ? (
+    <section className={cn('card', hasHeader && 'card-with-header', tone && tone !== 'default' && `card-${tone}`, className)}>
+      {hasHeader ? (
         <header className="card-header">
           <div className="card-header-copy">
             {title ? <h2>{title}</h2> : null}
