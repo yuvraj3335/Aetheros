@@ -232,12 +232,14 @@ export function EmptyState({
 export function CodeBlock({
   value,
   language,
+  className,
 }: {
   value: string;
   language?: string;
+  className?: string;
 }): JSX.Element {
   return (
-    <pre className="code-block" data-language={language}>
+    <pre className={cn('code-block', className)} data-language={language}>
       <code>{value}</code>
     </pre>
   );

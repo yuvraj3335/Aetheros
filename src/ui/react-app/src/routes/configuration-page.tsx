@@ -736,7 +736,7 @@ export function ConfigurationPage(): JSX.Element {
                   }, 'config-interop')}
                 >
                   {importPreview ? (
-                    <CodeBlock language="json" value={JSON.stringify(importPreview.config, null, 2)} />
+                    <CodeBlock className="code-block-review" language="json" value={JSON.stringify(importPreview.config, null, 2)} />
                   ) : (
                     <Notice tone="info">Translate a source config to preview the PlugCore logging draft here.</Notice>
                   )}
@@ -814,7 +814,7 @@ export function ConfigurationPage(): JSX.Element {
             {exportBusy ? (
               <Notice tone="info">Refreshing export preview...</Notice>
             ) : exportPreview ? (
-              <CodeBlock language={exportFormat === 'json' ? 'json' : 'yaml'} value={exportPreview.content} />
+              <CodeBlock className="code-block-review" language={exportFormat === 'json' ? 'json' : 'yaml'} value={exportPreview.content} />
             ) : exportError ? (
               <Notice tone={exportFormat === 'otel' && !otelExportSupported ? 'info' : 'warning'}>
                 {exportError}
@@ -1067,7 +1067,16 @@ export function ConfigurationPage(): JSX.Element {
               <DataTable
                 columns={[
                   { key: 'id', header: 'Revision', render: (row) => <span className="mono-text">{row.id}</span> },
-                  { key: 'when', header: 'When', render: (row) => <span>{formatTime(row.createdAt)} · {formatRelativeTime(row.createdAt)}</span> },
+                  {
+                    key: 'when',
+                    header: 'When',
+                    render: (row) => (
+                      <div className="table-value-stack">
+                        <span className="timestamp-text">{formatTime(row.createdAt)}</span>
+                        <span className="table-subtle">{formatRelativeTime(row.createdAt)}</span>
+                      </div>
+                    ),
+                  },
                   { key: 'source', header: 'Source', render: (row) => row.source },
                   { key: 'summary', header: 'Summary', render: (row) => row.changeSummary || 'Updated configuration' },
                   { key: 'changes', header: 'Changes', render: (row) => row.diffSummary?.total ?? 0 },
@@ -1102,7 +1111,7 @@ export function ConfigurationPage(): JSX.Element {
                 {historyError}. Choose another revision or retry once the admin API responds again.
               </Notice>
             ) : historyPayload ? (
-              <CodeBlock language="json" value={JSON.stringify(historyPayload, null, 2)} />
+              <CodeBlock className="code-block-review" language="json" value={JSON.stringify(historyPayload, null, 2)} />
             ) : (
               <Notice tone="info">Choose a revision and load a snapshot or diff to review it here.</Notice>
             )}

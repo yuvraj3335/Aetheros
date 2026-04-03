@@ -562,6 +562,8 @@ describe('React operator UI pages', () => {
     expect(screen.queryByRole('heading', { name: 'Add destination draft' })).not.toBeInTheDocument();
     expect(screen.getByText('Current destinations')).toBeInTheDocument();
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
+    const destinationId = (await screen.findAllByText('primary-http')).find((node) => node.classList.contains('mono-text'));
+    expect(destinationId).toBeDefined();
   });
 
   it('shows a clear unavailable state on the outputs route when runtime data cannot load', async () => {
@@ -639,6 +641,7 @@ describe('React operator UI pages', () => {
     expandDisclosure('Show merged config preview', previewCard as HTMLElement);
     expect(previewCard).toHaveTextContent(/backup-http/);
     expect(previewCard).toHaveTextContent(/backup\.example\.com/);
+    expect(previewCard?.querySelector('.code-block-review')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply destination' }));
 
@@ -661,6 +664,19 @@ describe('React operator UI pages', () => {
     fireEvent.change(screen.getByPlaceholderText('status 500 checkout auth'), { target: { value: 'timeout' } });
     expect(await screen.findByRole('button', { name: /#102/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /#103/i })).not.toBeInTheDocument();
+  });
+
+  it('renders split timestamp and metadata hooks on expanded event rows', async () => {
+    renderOperatorUiAt('/ui/events');
+
+    await screen.findByRole('heading', { name: 'Event Inspector' });
+    const eventButton = await screen.findByRole('button', { name: /#103/i });
+    fireEvent.click(eventButton);
+
+    const eventRow = eventButton.closest('.runtime-event-card');
+    expect(eventRow?.querySelector('.timestamp-text')).not.toBeNull();
+    expect(eventRow?.querySelector('.meta-cluster-label')).not.toBeNull();
+    expect(eventRow?.querySelector('.code-block-runtime')).not.toBeNull();
   });
 
   it('renders the payload simulator route', async () => {
@@ -770,6 +786,7 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Retrying Or Degraded')).toBeInTheDocument();
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Pause all' })).toBeInTheDocument();
+    expect(document.querySelector('.table-metric-stack')).not.toBeNull();
   });
 
   it('fans out delivery bulk actions to valid transport and sink payloads', async () => {
@@ -881,6 +898,8 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Destinations Needing Attention')).toBeInTheDocument();
     expect(screen.getByText('Scrape Endpoints')).toBeInTheDocument();
     expect(screen.getByText('Queue depth warning')).toBeInTheDocument();
+    expect(document.querySelector('.timestamp-text')).not.toBeNull();
+    expect(document.querySelector('.inline-code')).not.toBeNull();
   });
 
   it('shows a retryable metrics unavailable state when telemetry cannot load', async () => {
@@ -1043,6 +1062,7 @@ describe('React operator UI pages', () => {
       },
     });
     expect(await within(exportSection as HTMLElement).findByText(/"preset": "service"/)).toBeInTheDocument();
+    expect(exportSection?.querySelector('.code-block-review')).not.toBeNull();
   });
 
   it('does not request unsupported OTel export previews when the current config has no exportable outputs', async () => {
@@ -1353,5 +1373,25 @@ describe('React operator UI pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'View revision' }));
 
     expect(await screen.findByText('revision preview unavailable. Choose another revision or retry once the admin API responds again.')).toBeInTheDocument();
+  });
+
+  it('renders history timestamps and preview code surfaces with the shared dense-content hooks', async () => {
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+    await waitFor(() => {
+      expect(document.querySelector('.configuration-history-card .timestamp-text')).not.toBeNull();
+    });
+
+    fireEvent.change(screen.getByLabelText('Selected revision'), {
+      target: {
+        value: 'logging-cfg-3',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'View revision' }));
+
+    await waitFor(() => {
+      expect(document.querySelector('.code-block-review')).not.toBeNull();
+    });
   });
 });

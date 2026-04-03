@@ -296,12 +296,30 @@ export function DeliveryPage(): JSX.Element {
                   <DataTable
                     className="runtime-table runtime-table-inline"
                     columns={[
-                      { key: 'id', label: 'Destination', render: (row) => row.id },
+                      {
+                        key: 'id',
+                        label: 'Destination',
+                        render: (row) => (
+                          <div className="table-value-stack">
+                            <span className="mono-text">{row.id}</span>
+                            <span className="table-subtle">{row.payload.channel} channel</span>
+                          </div>
+                        ),
+                      },
                       { key: 'type', label: 'Type', render: (row) => <Badge tone="info">{row.type}</Badge> },
                       { key: 'health', label: 'Health', render: (row) => <HealthBadge value={row.health} /> },
-                      { key: 'queue', label: 'Queue', render: (row) => row.queue },
-                      { key: 'sent', label: 'Sent', render: (row) => formatNumber(row.sent) },
-                      { key: 'dropped', label: 'Dropped', render: (row) => formatNumber(row.dropped) },
+                      {
+                        key: 'queue',
+                        label: 'Queue',
+                        render: (row) => (
+                          <div className="table-metric-stack">
+                            <span className="table-primary">{row.queue}</span>
+                            <span className="table-subtle">live capacity</span>
+                          </div>
+                        ),
+                      },
+                      { key: 'sent', label: 'Sent', render: (row) => <span className="table-primary">{formatNumber(row.sent)}</span> },
+                      { key: 'dropped', label: 'Dropped', render: (row) => <span className="table-primary">{formatNumber(row.dropped)}</span> },
                       {
                         key: 'actions',
                         label: 'Actions',

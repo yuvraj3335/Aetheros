@@ -92,9 +92,18 @@ export function MetricsPage(): JSX.Element {
                   key: 'destination',
                   header: 'Destination',
                   render: (row) => (
-                    <div>
+                    <div className="table-value-stack">
                       <div className="mono-text">{row.destinationId}</div>
-                      <div className="table-subtle">{row.channel} / {row.transport}</div>
+                      <div className="meta-cluster">
+                        <span className="meta-cluster-item">
+                          <span className="meta-cluster-label">Channel</span>
+                          <span className="meta-cluster-value">{row.channel}</span>
+                        </span>
+                        <span className="meta-cluster-item">
+                          <span className="meta-cluster-label">Transport</span>
+                          <span className="meta-cluster-value">{row.transport}</span>
+                        </span>
+                      </div>
                     </div>
                   ),
                 },
@@ -112,33 +121,30 @@ export function MetricsPage(): JSX.Element {
                   key: 'queue',
                   header: 'Queue',
                   render: (row) => (
-                    <span>
-                      {formatNumber(row.metrics.plugcore_delivery_queue_depth)}
-                      <br />
-                      <span className="table-subtle">{formatPercent(row.metrics.plugcore_delivery_queue_utilization_pct)}</span>
-                    </span>
+                    <div className="table-metric-stack">
+                      <span className="table-primary">{formatNumber(row.metrics.plugcore_delivery_queue_depth)}</span>
+                      <span className="table-subtle">{formatPercent(row.metrics.plugcore_delivery_queue_utilization_pct)} utilized</span>
+                    </div>
                   ),
                 },
                 {
                   key: 'spillover',
                   header: 'Spillover',
                   render: (row) => (
-                    <span>
-                      {formatNumber(row.metrics.plugcore_delivery_spillover_depth)}
-                      <br />
-                      <span className="table-subtle">{formatPercent(row.metrics.plugcore_delivery_spillover_utilization_pct)}</span>
-                    </span>
+                    <div className="table-metric-stack">
+                      <span className="table-primary">{formatNumber(row.metrics.plugcore_delivery_spillover_depth)}</span>
+                      <span className="table-subtle">{formatPercent(row.metrics.plugcore_delivery_spillover_utilization_pct)} utilized</span>
+                    </div>
                   ),
                 },
                 {
                   key: 'delivery',
                   header: 'Delivery',
                   render: (row) => (
-                    <span>
-                      {formatNumber(row.metrics.plugcore_delivery_sent_events_total)} sent
-                      <br />
+                    <div className="table-metric-stack">
+                      <span className="table-primary">{formatNumber(row.metrics.plugcore_delivery_sent_events_total)} sent</span>
                       <span className="table-subtle">{formatNumber(row.metrics.plugcore_delivery_dropped_events_total)} dropped</span>
-                    </span>
+                    </div>
                   ),
                 },
                 {
@@ -189,7 +195,7 @@ export function MetricsPage(): JSX.Element {
                             </Badge>
                           </div>
                           <p className="runtime-summary-note">{recommendation.description}</p>
-                          <code className="mono-text">{recommendation.promqlExample}</code>
+                          <code className="inline-code">{recommendation.promqlExample}</code>
                         </article>
                       ))}
                     </div>
@@ -216,7 +222,7 @@ export function MetricsPage(): JSX.Element {
                 <DataTable
                   className="runtime-table runtime-table-inline"
                   columns={[
-                    { key: 'time', header: 'Time', render: (row) => formatTime(row.timestamp) },
+                    { key: 'time', header: 'Time', render: (row) => <span className="timestamp-text">{formatTime(row.timestamp)}</span> },
                     { key: 'channel', header: 'Channel', render: (row) => row.channel },
                     { key: 'transport', header: 'Transport', render: (row) => row.transport },
                     { key: 'destination', header: 'Destination', render: (row) => <span className="mono-text">{row.destinationId}</span> },
@@ -243,21 +249,21 @@ export function MetricsPage(): JSX.Element {
                     <strong>Prometheus</strong>
                     <p>Scrape-ready metrics in Prometheus exposition format.</p>
                   </div>
-                  <code className="mono-text">GET /metrics</code>
+                  <code className="inline-code">GET /metrics</code>
                 </div>
                 <div className="runtime-endpoint-row">
                   <div>
                     <strong>Structured JSON</strong>
                     <p>Typed delivery telemetry with per-destination counters and health posture.</p>
                   </div>
-                  <code className="mono-text">GET /metrics/json</code>
+                  <code className="inline-code">GET /metrics/json</code>
                 </div>
                 <div className="runtime-endpoint-row">
                   <div>
                     <strong>Health Transitions</strong>
                     <p>Recent health-state transitions for queues, destinations, and recovery flows.</p>
                   </div>
-                  <code className="mono-text">GET /metrics/transitions</code>
+                  <code className="inline-code">GET /metrics/transitions</code>
                 </div>
               </div>
             </section>

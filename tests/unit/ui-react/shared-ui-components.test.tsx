@@ -9,6 +9,7 @@ import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../../../s
 import {
   Button,
   Card,
+  CodeBlock,
   DataTable,
   DisclosureSection,
   EmptyState,
@@ -241,6 +242,7 @@ function SharedPrimitiveHarness(): JSX.Element {
           actions={<Button tone="primary">Apply draft</Button>}
         />
       </div>
+      <CodeBlock className="code-block-review" language="json" value={'{"ready":true}'} />
       <EmptyState title="No spillover backlog" message="Everything is flowing normally right now." />
     </div>
   );
@@ -379,6 +381,15 @@ describe('shared UI components', () => {
     expect(badges[4].querySelector('.status-dot-info')).not.toBeNull();
   });
 
+  it('lets shared code blocks opt into review variants while keeping language metadata attached', () => {
+    const { container } = render(<CodeBlock className="code-block-review" language="yaml" value={'outputs:\n  http: []'} />);
+
+    const codeBlock = container.querySelector('.code-block.code-block-review');
+    expect(codeBlock).not.toBeNull();
+    expect(codeBlock).toHaveAttribute('data-language', 'yaml');
+    expect(codeBlock?.querySelector('code')?.textContent).toContain('outputs:');
+  });
+
   it('guards anti-pattern-remediating shared CSS rules used by multiple routes', () => {
     const metricRule = extractStyleRule('metric-card');
     const runtimePanelRule = extractStyleRule('runtime-detail-panel');
@@ -402,6 +413,10 @@ describe('shared UI components', () => {
     const statusDotRule = extractStyleRule('status-dot');
     const emptyStateRule = extractStyleRule('empty-state');
     const emptyStateStatusRule = extractStyleRule('empty-state-status');
+    const tableValueStackRule = extractStyleRule('table-value-stack');
+    const timestampTextRule = extractStyleRule('timestamp-text');
+    const codeBlockReviewRule = extractStyleRule('code-block-review');
+    const inlineCodeRule = extractStyleRule('inline-code');
 
     expect(metricRule).toContain('border: 0');
     expect(metricRule).toContain('background: transparent');
@@ -437,6 +452,12 @@ describe('shared UI components', () => {
     expect(emptyStateRule).toContain('box-shadow: none');
     expect(emptyStateStatusRule).toContain('text-transform: uppercase');
     expect(emptyStateStatusRule).toContain('font-size: var(--type-secondary-label)');
+    expect(tableValueStackRule).toContain('display: grid');
+    expect(timestampTextRule).toContain('font-family: var(--font-family-mono)');
+    expect(timestampTextRule).toContain('font-size: var(--type-secondary-label)');
+    expect(codeBlockReviewRule).toContain('border-color: var(--accent-border)');
+    expect(inlineCodeRule).toContain('font-family: var(--font-family-mono)');
+    expect(inlineCodeRule).toContain('font-size: var(--type-secondary-label)');
   });
 
   it('guards the shared cross-page alignment grid CSS rules', () => {

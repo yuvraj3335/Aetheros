@@ -267,16 +267,29 @@ export function EventsPage(): JSX.Element {
                           <Badge tone="info">{entry.method}</Badge>
                           <span className="mono-text">{entry.path}</span>
                         </div>
-                        <p className="runtime-event-meta">
-                          {formatTime(entry.capturedAt)} • {entry.level} • status {entry.statusCode ?? '-'}
-                        </p>
+                        <div className="meta-cluster runtime-event-meta">
+                          <span className="meta-cluster-item">
+                            <span className="meta-cluster-label">Captured</span>
+                            <span className="timestamp-text">{formatTime(entry.capturedAt)}</span>
+                          </span>
+                          <span className="meta-cluster-item">
+                            <span className="meta-cluster-label">Level</span>
+                            <span className="meta-cluster-value">{entry.level}</span>
+                          </span>
+                          <span className="meta-cluster-item">
+                            <span className="meta-cluster-label">Status</span>
+                            <span className="meta-cluster-value">{entry.statusCode ?? '-'}</span>
+                          </span>
+                        </div>
                       </div>
                       <div className="runtime-event-side">
-                        <strong>{entry.durationMs === null || entry.durationMs === undefined ? '-' : formatMs(entry.durationMs)}</strong>
+                        <strong className="table-primary">
+                          {entry.durationMs === null || entry.durationMs === undefined ? '-' : formatMs(entry.durationMs)}
+                        </strong>
                         <span className="table-subtle">{openRows[entry.seq] ? 'Hide payload' : 'Show payload'}</span>
                       </div>
                     </button>
-                    {openRows[entry.seq] ? <CodeBlock language="json" value={safeJsonStringify(entry.event)} /> : null}
+                    {openRows[entry.seq] ? <CodeBlock className="code-block-runtime" language="json" value={safeJsonStringify(entry.event)} /> : null}
                   </article>
                 ))}
               </div>
@@ -401,11 +414,18 @@ export function EventsPage(): JSX.Element {
                     <article key={entry.path} className="runtime-path-card">
                       <div className="runtime-path-card-header">
                         <h3 className="mono-text">{entry.path}</h3>
-                        <span>{formatNumber(entry.count)} match(es)</span>
+                        <span className="table-primary">{formatNumber(entry.count)} match(es)</span>
                       </div>
-                      <p className="table-subtle">
-                        {formatNumber(entry.errorCount)} failure event(s), max latency {entry.maxMs === null ? '-' : formatMs(entry.maxMs)}
-                      </p>
+                      <div className="meta-cluster">
+                        <span className="meta-cluster-item">
+                          <span className="meta-cluster-label">Failures</span>
+                          <span className="meta-cluster-value">{formatNumber(entry.errorCount)}</span>
+                        </span>
+                        <span className="meta-cluster-item">
+                          <span className="meta-cluster-label">Max latency</span>
+                          <span className="meta-cluster-value">{entry.maxMs === null ? '-' : formatMs(entry.maxMs)}</span>
+                        </span>
+                      </div>
                     </article>
                   ))}
                 </div>

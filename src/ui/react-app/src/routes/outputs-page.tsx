@@ -490,7 +490,7 @@ export function OutputsPage(): JSX.Element {
               )}
             >
               {preview && !preview.error ? (
-                <CodeBlock language="json" value={JSON.stringify(preview.nextConfig, null, 2)} />
+                <CodeBlock className="code-block-review" language="json" value={JSON.stringify(preview.nextConfig, null, 2)} />
               ) : (
                 <Notice tone="info">Fill in the destination details to generate the merged config preview here before you apply it.</Notice>
               )}
@@ -537,19 +537,37 @@ export function OutputsPage(): JSX.Element {
           ) : (
             <DataTable
               columns={[
-                { key: 'id', header: 'ID', render: (row) => row.id },
+                {
+                  key: 'id',
+                  header: 'ID',
+                  render: (row) => (
+                    <div className="table-value-stack">
+                      <span className="mono-text">{row.id}</span>
+                      <span className="table-subtle">{row.kind}</span>
+                    </div>
+                  ),
+                },
                 { key: 'channel', header: 'Channel', render: (row) => <Badge tone="info">{row.channel}</Badge> },
-                { key: 'kind', header: 'Kind', render: (row) => row.kind },
-                { key: 'url', header: 'URL / Endpoint', render: (row) => row.url },
-                { key: 'profile', header: 'Profile', render: (row) => row.profile },
+                { key: 'kind', header: 'Kind', render: (row) => <span className="table-primary">{row.kind}</span> },
+                {
+                  key: 'url',
+                  header: 'URL / Endpoint',
+                  render: (row) => <span className="mono-text">{row.url}</span>,
+                },
+                { key: 'profile', header: 'Profile', render: (row) => <span className="table-primary">{row.profile}</span> },
                 { key: 'health', header: 'Health', render: (row) => <HealthBadge value={row.health} /> },
                 {
                   key: 'queue',
                   header: 'Queue',
-                  render: (row) => `${formatNumber(row.queueSize)} / ${formatNumber(row.queueCapacity)}`,
+                  render: (row) => (
+                    <div className="table-metric-stack">
+                      <span className="table-primary">{formatNumber(row.queueSize)} / {formatNumber(row.queueCapacity)}</span>
+                      <span className="table-subtle">queued now / capacity</span>
+                    </div>
+                  ),
                 },
-                { key: 'sent', header: 'Sent', render: (row) => formatNumber(row.sent) },
-                { key: 'dropped', header: 'Dropped', render: (row) => formatNumber(row.dropped) },
+                { key: 'sent', header: 'Sent', render: (row) => <span className="table-primary">{formatNumber(row.sent)}</span> },
+                { key: 'dropped', header: 'Dropped', render: (row) => <span className="table-primary">{formatNumber(row.dropped)}</span> },
               ]}
               rows={outputs}
               getRowKey={(row) => `${row.channel}-${row.kind}-${row.id}`}

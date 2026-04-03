@@ -14,6 +14,18 @@ interface ChannelComparisonSection {
   rows: ChannelComparisonRow[];
 }
 
+function renderComparisonCell(value: ReactNode): JSX.Element {
+  if (typeof value === 'string' || typeof value === 'number') {
+    return (
+      <div className="table-value-stack runtime-compare-cell">
+        <span className="table-primary">{value}</span>
+      </div>
+    );
+  }
+
+  return <div className="runtime-compare-cell">{value}</div>;
+}
+
 export function ChannelsPage(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
   const channels = pluginQuery.data?.runtime?.channels;
@@ -203,8 +215,8 @@ export function ChannelsPage(): JSX.Element {
                       <div className="runtime-compare-label">
                         <span>{row.label}</span>
                       </div>
-                      <div className="runtime-compare-value">{row.defaultValue}</div>
-                      <div className="runtime-compare-value">{row.auditValue}</div>
+                      <div className="runtime-compare-value">{renderComparisonCell(row.defaultValue)}</div>
+                      <div className="runtime-compare-value">{renderComparisonCell(row.auditValue)}</div>
                     </div>
                   ))}
                 </section>

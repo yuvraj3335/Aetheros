@@ -1264,7 +1264,7 @@ function renderReviewStep(
               <p className="muted-copy">The exact merged logging config payload that the setup apply path sends to the admin API.</p>
             </div>
           </div>
-          <CodeBlock language="json" value={safeJsonStringify(config)} />
+          <CodeBlock className="code-block-review" language="json" value={safeJsonStringify(config)} />
         </section>
 
         <section className="authoring-preview-panel">
@@ -1274,7 +1274,7 @@ function renderReviewStep(
               <p className="muted-copy">A shareable export of the same merged setup config.</p>
             </div>
           </div>
-          <CodeBlock language="yaml" value={toYaml({ plugins: { logging: config } })} />
+          <CodeBlock className="code-block-review" language="yaml" value={toYaml({ plugins: { logging: config } })} />
         </section>
 
         {preflightResult ? (
@@ -1285,7 +1285,7 @@ function renderReviewStep(
                 <p className="muted-copy">Latest readiness results for the current merged setup draft.</p>
               </div>
             </div>
-            <CodeBlock language="json" value={safeJsonStringify(preflightResult)} />
+            <CodeBlock className="code-block-review" language="json" value={safeJsonStringify(preflightResult)} />
           </section>
         ) : null}
       </SetupFieldSection>
