@@ -193,7 +193,12 @@ export function ReusePage(): JSX.Element {
       />
 
       {!config ? (
-        <EmptyState title={pluginQuery.isLoading ? 'Loading reusable config.' : 'Logging config unavailable.'} message="PlugCore has not exposed a logging config snapshot yet." />
+        <EmptyState
+          actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading reusable config</Button> : undefined}
+          title={pluginQuery.isLoading ? 'Loading reusable config.' : 'Logging config unavailable.'}
+          message="PlugCore has not exposed a logging config snapshot yet."
+          tone={pluginQuery.isLoading ? 'loading' : 'error'}
+        />
       ) : (
         <>
           <Card {...withHelpId({ title: 'Create or update reusable config', className: 'reuse-draft-card authoring-workspace-card authoring-primary-workspace' }, 'templates-defaults')}>

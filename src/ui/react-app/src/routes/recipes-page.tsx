@@ -117,8 +117,10 @@ export function RecipesPage(): JSX.Element {
 
       {recipes.length === 0 ? (
         <EmptyState
+          actions={!recipesQuery.isLoading ? <Button onClick={() => void recipesQuery.refetch()}>Retry loading recipes</Button> : undefined}
           title={recipesQuery.isLoading ? 'Loading recipes.' : 'Recipes unavailable.'}
           message="PlugCore has not exposed the built-in recipe catalog yet."
+          tone={recipesQuery.isLoading ? 'loading' : 'error'}
         />
       ) : (
         <>

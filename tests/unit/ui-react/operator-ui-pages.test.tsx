@@ -20,6 +20,8 @@ function apiErrorResponse(message: string, status = 503): Response {
   });
 }
 
+const ASYNC_RETRY_TIMEOUT_MS = 4_000;
+
 function expandDisclosure(name: string | RegExp, scope?: HTMLElement): void {
   const queries = scope ? within(scope) : screen;
   const button = queries.queryByRole('button', { name });
@@ -433,6 +435,20 @@ describe('React operator UI pages', () => {
     expect(screen.queryByRole('button', { name: /^Try / })).not.toBeInTheDocument();
   });
 
+  it('shows a retryable unavailable state in the Learn API explorer when the OpenAPI contract cannot load', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/api-docs/json' && method === 'GET'
+        ? apiErrorResponse('openapi unavailable')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/learn');
+
+    await screen.findByRole('heading', { name: 'Learn' });
+    expect(await screen.findByRole('heading', { name: 'No API endpoints available' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry loading API endpoints' })).toBeInTheDocument();
+  });
+
   it('applies a recipe from the recipes route', async () => {
     renderOperatorUiAt('/ui/recipes');
 
@@ -713,6 +729,20 @@ describe('React operator UI pages', () => {
     expect(screen.queryByRole('button', { name: 'Recent events cleared' })).not.toBeInTheDocument();
   });
 
+  it('shows retry actions inline when the event inspector cannot load the recent-event buffer', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/events/recent' && method === 'GET'
+        ? apiErrorResponse('recent events unavailable')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/events');
+
+    await screen.findByRole('heading', { name: 'Event Inspector' });
+    expect(await screen.findByRole('heading', { name: 'Recent events unavailable' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(await screen.findAllByRole('button', { name: 'Retry loading events' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).not.toHaveLength(0);
+  });
+
   it('renders the delivery route', async () => {
     renderOperatorUiAt('/ui/delivery');
     await screen.findByRole('heading', { name: 'Delivery & Controls' });
@@ -858,8 +888,8 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/metrics');
 
     await screen.findByRole('heading', { name: 'Metrics & Alerts' });
-    expect(await screen.findByText(/could not load alert posture or recommendations/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Alert posture unavailable' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Alert posture unavailable' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(screen.getByText(/could not load threshold guidance for this metrics snapshot/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry loading alerts' })).toBeInTheDocument();
   });
 
@@ -894,6 +924,20 @@ describe('React operator UI pages', () => {
     expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeEnabled();
   });
 
+  it('shows a retryable unavailable state on the reusable-config route when the live config cannot load', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/plugins/logging' && method === 'GET'
+        ? apiErrorResponse('plugin offline')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/reuse');
+
+    await screen.findByRole('heading', { name: 'Reusable Config' });
+    expect(await screen.findByRole('heading', { name: 'Logging config unavailable.' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry loading reusable config' })).toBeInTheDocument();
+  });
+
   it('renders the processing route', async () => {
     renderOperatorUiAt('/ui/processing');
     await screen.findByRole('heading', { name: 'Processing' });
@@ -924,6 +968,20 @@ describe('React operator UI pages', () => {
 
     expect(await screen.findByRole('heading', { name: 'Preview' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeEnabled();
+  });
+
+  it('shows a retryable unavailable state on the processing route when the live config cannot load', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/plugins/logging' && method === 'GET'
+        ? apiErrorResponse('plugin offline')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/processing');
+
+    await screen.findByRole('heading', { name: 'Processing' });
+    expect(await screen.findByRole('heading', { name: 'Logging config unavailable.' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry loading processing config' })).toBeInTheDocument();
   });
 
   it('renders the configuration route', async () => {

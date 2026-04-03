@@ -219,11 +219,14 @@ export function LearnPage(): JSX.Element {
             <EmptyState
               title="Loading API endpoints"
               message="OpenAPI metadata is still loading from /api-docs/json."
+              tone="loading"
             />
           ) : apiExplorerUnavailable ? (
             <EmptyState
+              actions={<Button onClick={() => void openApiQuery.refetch()}>Retry loading API endpoints</Button>}
               title="No API endpoints available"
               message="OpenAPI metadata is unavailable right now. Check the admin API contract endpoint and retry."
+              tone="error"
             />
           ) : apiFilterEmpty ? (
             <div className="docs-api-layout discovery-api-layout">
@@ -460,7 +463,7 @@ export function LearnPage(): JSX.Element {
         </div>
 
         {loading ? (
-          <EmptyState title="Loading tutorials" message="Recipe and capability metadata are still loading." />
+          <EmptyState title="Loading tutorials" message="Recipe and capability metadata are still loading." tone="loading" />
         ) : (
           <div className="docs-tutorial-grid discovery-card-grid">
             {tutorials.map((tutorial) => {

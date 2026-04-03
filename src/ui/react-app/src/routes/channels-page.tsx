@@ -157,16 +157,13 @@ export function ChannelsPage(): JSX.Element {
       {!channels ? (
         <>
           <EmptyState
+            actions={runtimeUnavailable ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading channels</Button> : undefined}
             title={runtimeLoading ? 'Loading channel runtime.' : 'Channel runtime unavailable.'}
             message={runtimeLoading
               ? 'Gathering sampling, privacy, and destination posture for both logging channels.'
               : 'PlugCore could not load live channel posture. Check the admin API and retry.'}
+            tone={runtimeLoading ? 'loading' : 'error'}
           />
-          {runtimeUnavailable ? (
-            <div className="button-row">
-              <Button onClick={() => void pluginQuery.refetch()}>Retry loading channels</Button>
-            </div>
-          ) : null}
         </>
       ) : (
         <>

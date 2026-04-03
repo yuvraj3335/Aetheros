@@ -10,6 +10,7 @@ import {
   Card,
   CodeBlock,
   DisclosureSection,
+  EmptyState,
   Field,
   KeyValueList,
   Notice,
@@ -634,21 +635,18 @@ export function SetupPage(): JSX.Element {
           }, 'guided-setup')}
         />
 
-        <Card title={configQuery.isError || configQuery.data ? 'Current config unavailable' : 'Loading current config'}>
-          <Notice tone={configQuery.isError || configQuery.data ? 'danger' : 'info'}>
-            {configQuery.isError || configQuery.data
-              ? 'PlugCore could not load the current logging config. The guided setup waits for the live config so it can build a safe merged preview instead of overwriting settings with defaults.'
-              : 'Loading the current logging config so the guided setup can merge your changes onto the live settings without overwriting them.'}
-          </Notice>
-
-          {configQuery.isError ? (
-            <div className="button-row">
-              <Button tone="primary" onClick={() => void configQuery.refetch()}>
-                Retry loading config
-              </Button>
-            </div>
-          ) : null}
-        </Card>
+        <EmptyState
+          actions={configQuery.isError ? (
+            <Button tone="primary" onClick={() => void configQuery.refetch()}>
+              Retry loading config
+            </Button>
+          ) : undefined}
+          title={configQuery.isError || configQuery.data ? 'Current config unavailable' : 'Loading current config'}
+          message={configQuery.isError || configQuery.data
+            ? 'PlugCore could not load the current logging config. The guided setup waits for the live config so it can build a safe merged preview instead of overwriting settings with defaults.'
+            : 'Loading the current logging config so the guided setup can merge your changes onto the live settings without overwriting them.'}
+          tone={configQuery.isError || configQuery.data ? 'error' : 'loading'}
+        />
       </div>
     );
   }

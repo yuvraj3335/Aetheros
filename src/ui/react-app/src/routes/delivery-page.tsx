@@ -214,16 +214,13 @@ export function DeliveryPage(): JSX.Element {
       {!channels ? (
         <>
           <EmptyState
+            actions={runtimeUnavailable ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading delivery</Button> : undefined}
             title={runtimeLoading ? 'Loading delivery runtime.' : 'Delivery runtime unavailable.'}
             message={runtimeLoading
               ? 'Gathering destination health, queue depth, and runtime controls for each delivery manager.'
               : 'PlugCore could not load delivery runtime data. Check the admin API and retry.'}
+            tone={runtimeLoading ? 'loading' : 'error'}
           />
-          {runtimeUnavailable ? (
-            <div className="button-row">
-              <Button onClick={() => void pluginQuery.refetch()}>Retry loading delivery</Button>
-            </div>
-          ) : null}
         </>
       ) : (
         <>

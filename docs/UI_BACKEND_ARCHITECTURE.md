@@ -38,10 +38,11 @@
 <!-- Changed 2026-04-03: completed P90-T2 across all 15 routes plus the shell by enforcing one shared shell/content inset grid; P90 is now complete and P91 is the active deep-layout follow-up on the same React/OpenAPI/Fastify stack. -->
 <!-- Changed 2026-04-03: completed P91-T2 across the operator UI by progressively disclosing secondary content; P91 is now complete and P92 is the active deep-layout follow-up on the same React/OpenAPI/Fastify stack. -->
 <!-- Changed 2026-04-03: completed P92-T1 across all 15 routes plus the shell by normalizing spacing onto the shared 8px scale, validating D8 with Playwright CLI before/after screenshots, and advancing the active P92 slice to P92-T2 on the same React/OpenAPI/Fastify stack. -->
+<!-- Changed 2026-04-03: completed P92-T2 across all 15 routes plus the shell by consolidating calm edge-state primitives, refreshing the comprehensive Playwright CLI audit under output/playwright/p92-t2/, closing P92, and advancing the active deep-layout follow-up to P93-T1 on the same React/OpenAPI/Fastify stack. -->
 
 > **Version:** 2.4.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80, P89, P90, and P91 are complete**; **P92 is the active task group with `P92-T1` complete and `P92-T2` next**; and **P93 (Information Architecture) is seeded** to follow P92 and must complete before P81. See Section 11 for the enterprise design quality standards and Sections 11.7–11.9 for the active P92–P93 deep-architecture work.
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80, P89, P90, P91, and P92 are complete**; and **P93 (Information Architecture) is now the active task group**, beginning with `P93-T1`, and must complete before P81. See Section 11 for the enterprise design quality standards and Sections 11.7–11.9 for the completed P92 evidence plus the active P93 deep-architecture work.
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, design quality standards, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 

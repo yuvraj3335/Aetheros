@@ -207,9 +207,18 @@ export function EventsPage(): JSX.Element {
             </div>
             {filteredEvents.length === 0 ? (
               recentEventsUnavailable ? (
-                <EmptyState title="Recent events unavailable" message="PlugCore could not load the live event buffer. Retry once the admin API reconnects." />
+                <EmptyState
+                  actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>}
+                  title="Recent events unavailable"
+                  message="PlugCore could not load the live event buffer. Retry once the admin API reconnects."
+                  tone="error"
+                />
               ) : recentEventsLoading ? (
-                <EmptyState title="Loading recent events" message="PlugCore is fetching the current event buffer and preparing live updates." />
+                <EmptyState
+                  title="Loading recent events"
+                  message="PlugCore is fetching the current event buffer and preparing live updates."
+                  tone="loading"
+                />
               ) : (
                 <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
               )
@@ -373,9 +382,18 @@ export function EventsPage(): JSX.Element {
                   ))}
                 </div>
               ) : recentEventsUnavailable ? (
-                <EmptyState title="Recent events unavailable" message="PlugCore could not load the live event buffer. Retry once the admin API reconnects." />
+                <EmptyState
+                  actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>}
+                  title="Recent events unavailable"
+                  message="PlugCore could not load the live event buffer. Retry once the admin API reconnects."
+                  tone="error"
+                />
               ) : recentEventsLoading ? (
-                <EmptyState title="Loading recent events" message="PlugCore is fetching the current event buffer for the inspector." />
+                <EmptyState
+                  title="Loading recent events"
+                  message="PlugCore is fetching the current event buffer for the inspector."
+                  tone="loading"
+                />
               ) : (
                 <EmptyState title="No matching paths" message="Relax the filters or let more traffic pass through PlugCore." />
               )}

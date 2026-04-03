@@ -280,10 +280,12 @@ export function DashboardPage(): JSX.Element {
       >
         {!runtime?.channels ? (
           <EmptyState
+            actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading channel posture</Button> : undefined}
             title={pluginQuery.isError ? 'Channel posture unavailable' : 'Loading channel posture'}
             message={pluginQuery.isError
               ? 'PlugCore could not load default and audit channel runtime details. Check the admin API and retry.'
               : 'Fetching the default and audit channel runtime so you can confirm the live delivery posture.'}
+            tone={pluginQuery.isError ? 'error' : 'loading'}
           />
         ) : (
           <div className="stack-list">
@@ -322,10 +324,12 @@ export function DashboardPage(): JSX.Element {
       >
         {!capabilitiesQuery.data ? (
           <EmptyState
+            actions={capabilitiesQuery.isError ? <Button onClick={() => void capabilitiesQuery.refetch()}>Retry loading capability catalog</Button> : undefined}
             title={capabilitiesQuery.isError ? 'Capability catalog unavailable' : 'Loading capability catalog'}
             message={capabilitiesQuery.isError
               ? 'PlugCore could not load the capability catalog. Inline help links will return once the admin API responds again.'
               : 'Pulling the current guided workflows and help content from the admin API.'}
+            tone={capabilitiesQuery.isError ? 'error' : 'loading'}
           />
         ) : (
           <div className="dashboard-capability-stack">
@@ -358,6 +362,7 @@ export function DashboardPage(): JSX.Element {
     <EmptyState
       title="Loading setup guidance"
       message="Pulling the current config, rules, and capability catalog to calculate the next recommended step."
+      tone="loading"
     />
   ) : setupGuidanceUnavailable.length > 0 ? (
     <Notice tone="warning">
@@ -511,8 +516,10 @@ export function DashboardPage(): JSX.Element {
 
                   {recentEventsUnavailable ? (
                     <EmptyState
+                      actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading preview</Button>}
                       title="Recent events unavailable"
                       message="PlugCore could not load the recent-event buffer. Check the admin API or inspector status, then retry."
+                      tone="error"
                     />
                   ) : latestEvent ? (
                     <CodeBlock language="json" value={safeJsonStringify(latestEvent)} />
@@ -522,6 +529,7 @@ export function DashboardPage(): JSX.Element {
                       message={recentEventsLoading
                         ? 'Connecting to the recent-event buffer so this panel can show the first captured canonical event.'
                         : 'Send a request through PlugCore and this panel will fill with the first captured canonical event.'}
+                      tone={recentEventsLoading ? 'loading' : 'default'}
                     />
                   )}
                 </section>

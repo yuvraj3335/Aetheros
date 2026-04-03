@@ -46,16 +46,13 @@ export function CapabilitiesPage(): JSX.Element {
       {!capabilitiesQuery.data ? (
         <>
           <EmptyState
+            actions={catalogUnavailable ? <Button onClick={() => void capabilitiesQuery.refetch()}>Retry loading capabilities</Button> : undefined}
             title={catalogLoading ? 'Loading capability catalog.' : 'Capability catalog unavailable.'}
             message={catalogLoading
               ? 'Collecting the current workflow catalog and capability descriptions.'
               : 'PlugCore could not load the capability catalog. Check the admin API and retry.'}
+            tone={catalogLoading ? 'loading' : 'error'}
           />
-          {catalogUnavailable ? (
-            <div className="button-row">
-              <Button onClick={() => void capabilitiesQuery.refetch()}>Retry loading capabilities</Button>
-            </div>
-          ) : null}
         </>
       ) : (
         <>

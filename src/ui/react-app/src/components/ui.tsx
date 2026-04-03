@@ -187,18 +187,44 @@ export function EmptyState({
   title,
   message,
   description,
+  tone = 'default',
+  actions,
+  className,
 }: {
   title: string;
   message?: string;
   description?: string;
+  tone?: 'default' | 'loading' | 'error';
+  actions?: ReactNode;
+  className?: string;
 }): JSX.Element {
   const body = message ?? description ?? '';
+  const statusLabel = tone === 'loading'
+    ? 'Loading'
+    : tone === 'error'
+      ? 'Attention needed'
+      : null;
   return (
-    <div className="empty-state">
+    <div
+      aria-live={tone === 'loading' ? 'polite' : undefined}
+      className={cn('empty-state', tone !== 'default' && `empty-state-${tone}`, className)}
+      role={tone === 'error' ? 'alert' : undefined}
+    >
+      {statusLabel ? (
+        <div className={cn('empty-state-status', tone !== 'default' && `empty-state-status-${tone}`)}>
+          {tone === 'loading' ? (
+            <span className="empty-state-spinner" aria-hidden="true" />
+          ) : (
+            <span className="status-dot status-dot-error" aria-hidden="true" />
+          )}
+          <span>{statusLabel}</span>
+        </div>
+      ) : null}
       <div className="empty-state-copy">
         <h3>{title}</h3>
         <p>{body}</p>
       </div>
+      {actions ? <div className="empty-state-actions">{actions}</div> : null}
     </div>
   );
 }

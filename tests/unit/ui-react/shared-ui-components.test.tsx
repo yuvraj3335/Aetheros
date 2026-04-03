@@ -329,6 +329,23 @@ describe('shared UI components', () => {
     expect(button.querySelector('.button-spinner')).not.toBeNull();
   });
 
+  it('renders shared edge-state variants without decorative chrome and keeps retry actions attached to the state copy', () => {
+    render(
+      <EmptyState
+        title="Loading channel runtime."
+        message="Gathering sampling, privacy, and destination posture for both logging channels."
+        tone="loading"
+        actions={<Button>Retry loading channels</Button>}
+      />,
+    );
+
+    const emptyState = screen.getByRole('heading', { name: 'Loading channel runtime.' }).closest('.empty-state');
+    expect(emptyState?.querySelector('.empty-state-status-loading')).not.toBeNull();
+    expect(emptyState?.querySelector('.empty-state-spinner')).not.toBeNull();
+    expect(emptyState?.querySelector('.empty-state-actions')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry loading channels' })).toBeInTheDocument();
+  });
+
   it('toggles disclosure primitives while keeping guide actions available', () => {
     render(<CollapsibleHarness />);
 
@@ -380,6 +397,8 @@ describe('shared UI components', () => {
     const topbarStatusItemRule = extractStyleRule('topbar-status-item');
     const badgeRule = extractStyleRule('badge');
     const statusDotRule = extractStyleRule('status-dot');
+    const emptyStateRule = extractStyleRule('empty-state');
+    const emptyStateStatusRule = extractStyleRule('empty-state-status');
 
     expect(metricRule).toContain('border: 0');
     expect(metricRule).toContain('background: transparent');
@@ -406,6 +425,10 @@ describe('shared UI components', () => {
     expect(badgeRule).toContain('border: 0');
     expect(statusDotRule).toContain('display: inline-block');
     expect(statusDotRule).toContain('background: currentColor');
+    expect(emptyStateRule).toContain('border: 0');
+    expect(emptyStateRule).toContain('box-shadow: none');
+    expect(emptyStateStatusRule).toContain('text-transform: uppercase');
+    expect(emptyStateStatusRule).toContain('font-size: var(--type-secondary-label)');
   });
 
   it('guards the shared cross-page alignment grid CSS rules', () => {

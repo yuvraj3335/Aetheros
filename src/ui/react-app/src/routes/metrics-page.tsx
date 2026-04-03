@@ -8,7 +8,6 @@ import {
   HealthBadge,
   MetricCard,
   MetricGrid,
-  Notice,
   PageHeader,
   PressureBadge,
   ThresholdBadge,
@@ -45,16 +44,13 @@ export function MetricsPage(): JSX.Element {
           subtitle="Machine-readable delivery telemetry and operator alert posture."
         />
         <EmptyState
+          actions={metricsUnavailable ? <Button onClick={() => void metricsQuery.refetch()}>Retry loading metrics</Button> : undefined}
           title={metricsLoading ? 'Loading delivery metrics.' : 'Metrics unavailable.'}
           message={metricsLoading
             ? 'PlugCore is loading delivery telemetry and threshold posture for the current runtime.'
             : 'PlugCore could not load delivery telemetry. Check the admin API and retry.'}
+          tone={metricsLoading ? 'loading' : 'error'}
         />
-        {metricsUnavailable ? (
-          <div className="button-row">
-            <Button onClick={() => void metricsQuery.refetch()}>Retry loading metrics</Button>
-          </div>
-        ) : null}
       </div>
     );
   }
@@ -79,19 +75,6 @@ export function MetricsPage(): JSX.Element {
           </p>
         )}
       />
-
-      {alertsUnavailable ? (
-        <Notice tone="warning">
-          PlugCore could not load alert posture or recommendations. Delivery metrics are current, but threshold guidance is temporarily unavailable.
-          <div className="button-row">
-            <Button onClick={() => void alertsQuery.refetch()}>Retry loading alerts</Button>
-          </div>
-        </Notice>
-      ) : alertsLoading ? (
-        <Notice tone="info">
-          PlugCore is loading alert posture and recommendations for the current metrics snapshot.
-        </Notice>
-      ) : null}
 
       <Card
         title="Telemetry workspace"
@@ -181,7 +164,13 @@ export function MetricsPage(): JSX.Element {
                   <p className="table-subtle">Operator-facing interpretation of the current metrics posture.</p>
                 </div>
               </div>
-              {alerts ? (
+              {alertsLoading ? (
+                <EmptyState
+                  title="Loading alert posture"
+                  message="PlugCore is loading alert posture and recommendations for the current metrics snapshot."
+                  tone="loading"
+                />
+              ) : alerts ? (
                 <>
                   <div className="runtime-pill-row">
                     <ThresholdBadge status={alerts.summary.status} />
@@ -213,8 +202,10 @@ export function MetricsPage(): JSX.Element {
                 </>
               ) : (
                 <EmptyState
+                  actions={<Button onClick={() => void alertsQuery.refetch()}>Retry loading alerts</Button>}
                   title="Alert posture unavailable"
                   message="PlugCore could not load threshold guidance for this metrics snapshot."
+                  tone="error"
                 />
               )}
             </section>

@@ -224,7 +224,12 @@ export function ProcessingPage(): JSX.Element {
       />
 
       {!config ? (
-        <EmptyState title={pluginQuery.isLoading ? 'Loading processing config.' : 'Logging config unavailable.'} message="PlugCore has not exposed the current logging config yet." />
+        <EmptyState
+          actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading processing config</Button> : undefined}
+          title={pluginQuery.isLoading ? 'Loading processing config.' : 'Logging config unavailable.'}
+          message="PlugCore has not exposed the current logging config yet."
+          tone={pluginQuery.isLoading ? 'loading' : 'error'}
+        />
       ) : (
         <>
           <Card {...withHelpId({ title: 'Create or update processing assets', className: 'processing-draft-card authoring-workspace-card authoring-primary-workspace' }, 'enrichment-profiles')}>

@@ -498,28 +498,27 @@ export function OutputsPage(): JSX.Element {
           {!pluginQuery.data?.runtime?.channels ? (
             <>
               <EmptyState
+                actions={runtimeUnavailable ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading destinations</Button> : undefined}
                 title={runtimeLoading ? 'Loading destination runtime.' : 'Destination runtime unavailable.'}
                 message={runtimeLoading
                   ? 'Gathering health, queue depth, and delivery counts for your remote destinations.'
                   : 'PlugCore could not load current destination health. Check the admin API and retry.'}
+                tone={runtimeLoading ? 'loading' : 'error'}
               />
-              {runtimeUnavailable ? (
-                <div className="button-row">
-                  <Button onClick={() => void pluginQuery.refetch()}>Retry loading destinations</Button>
-                </div>
-              ) : null}
             </>
           ) : outputs.length === 0 ? (
             <div className="page-stack">
               <EmptyState
+                actions={(
+                  <>
+                    <Button tone="primary" onClick={() => openDraft('http')}>Add HTTP destination</Button>
+                    <Button onClick={() => openDraft('otlp')}>Add OTLP destination</Button>
+                    <Button onClick={() => openDraft('sinks')}>Add sink destination</Button>
+                  </>
+                )}
                 title="No remote outputs configured."
                 message="Add an HTTP, OTLP, or sink destination to start shipping logs out of process."
               />
-              <div className="button-row outputs-empty-actions">
-                <Button tone="primary" onClick={() => openDraft('http')}>Add HTTP destination</Button>
-                <Button onClick={() => openDraft('otlp')}>Add OTLP destination</Button>
-                <Button onClick={() => openDraft('sinks')}>Add sink destination</Button>
-              </div>
             </div>
           ) : (
             <DataTable
