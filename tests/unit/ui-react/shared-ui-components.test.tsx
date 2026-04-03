@@ -146,6 +146,26 @@ function extractSelectorRule(selectorText: string): string {
   return matches.join('\n');
 }
 
+const APPROVED_REM_SPACING_VALUES = new Set(['0.5rem', '1rem', '1.5rem', '2rem', '3rem']);
+const APPROVED_SPACING_VARS = new Set(['var(--route-content-inline)', 'var(--shell-inline-padding)']);
+
+function collectExactSpacingDeclarations(css: string): Array<{ selector: string; property: string; value: string }> {
+  const declarations: Array<{ selector: string; property: string; value: string }> = [];
+  const pattern = /^\s*(margin(?:-(?:top|right|bottom|left|inline|block|inline-start|inline-end|block-start|block-end))?|padding(?:-(?:top|right|bottom|left|inline|block|inline-start|inline-end|block-start|block-end))?|gap|row-gap|column-gap):\s*([^;]+);/gm;
+
+  for (const rule of parseCssRules(css)) {
+    for (const match of rule.body.matchAll(pattern)) {
+      declarations.push({
+        selector: rule.selector,
+        property: match[1],
+        value: match[2].trim(),
+      });
+    }
+  }
+
+  return declarations;
+}
+
 function ToastHarness(): JSX.Element {
   const { pushToast } = useOperatorUiState();
 
@@ -369,7 +389,7 @@ describe('shared UI components', () => {
     expect(nestedCardRule).toContain('background: transparent');
     expect(authoringWorkspaceCardRule).toContain('border: 0');
     expect(authoringWorkspaceCardRule).toContain('background: transparent');
-    expect(authoringSidebarRailRule).toContain('padding: 0.95rem var(--route-content-inline)');
+    expect(authoringSidebarRailRule).toContain('padding: 1rem var(--route-content-inline)');
     expect(authoringSidebarRailRule).toContain('border: 0');
     expect(workflowFormGridRule).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
     expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1.48fr) minmax(240px, 0.52fr)');
@@ -403,23 +423,74 @@ describe('shared UI components', () => {
     const capabilityFocusRule = extractSelectorRule('.capability-focus');
     const kvRowRule = extractSelectorRule('.kv-row');
 
-    expect(rootRule).toContain('--shell-inline-padding: 1.65rem');
-    expect(rootRule).toContain('--route-content-inline: 1.08rem');
+    expect(rootRule).toContain('--space-1: 0.5rem');
+    expect(rootRule).toContain('--space-2: 1rem');
+    expect(rootRule).toContain('--space-3: 1.5rem');
+    expect(rootRule).toContain('--space-4: 2rem');
+    expect(rootRule).toContain('--space-6: 3rem');
+    expect(rootRule).toContain('--shell-inline-padding: var(--space-4)');
+    expect(rootRule).toContain('--route-content-inline: var(--space-2)');
 
-    expect(pageShellRule).toContain('padding: 1.45rem var(--shell-inline-padding) 1.75rem');
-    expect(topbarRule).toContain('padding: 0.76rem var(--shell-inline-padding)');
+    expect(pageShellRule).toContain('padding: 1.5rem var(--shell-inline-padding) 1.5rem');
+    expect(topbarRule).toContain('padding: 1rem var(--shell-inline-padding)');
     expect(pageHeaderRule).toContain('padding-inline: var(--route-content-inline)');
-    expect(discoveryFocusCardRule).toContain('padding: 1.05rem var(--route-content-inline)');
-    expect(workflowGuideRule).toContain('padding: 0.95rem var(--route-content-inline)');
+    expect(discoveryFocusCardRule).toContain('padding: 1rem var(--route-content-inline)');
+    expect(workflowGuideRule).toContain('padding: 1rem var(--route-content-inline)');
     expect(authoringHeaderRule).toContain('padding-inline: var(--route-content-inline)');
     expect(authoringBodyRule).toContain('padding-inline: var(--route-content-inline)');
-    expect(authoringSidebarRailRule).toContain('padding: 0.95rem var(--route-content-inline)');
+    expect(authoringSidebarRailRule).toContain('padding: 1rem var(--route-content-inline)');
 
     expect(recipeSelectionActiveRule).not.toContain('padding-left');
     expect(docsApiItemActiveRule).not.toContain('padding-left');
     expect(capabilityFocusRule).toContain('padding: 1rem 0');
     expect(capabilityFocusRule).toContain('box-shadow: inset 2px 0 0 var(--accent)');
     expect(kvRowRule).toContain('grid-template-columns: minmax(0, 160px) 1fr');
+  });
+
+  it('keeps margin, padding, and gap declarations on the shared 8px spacing scale', () => {
+    const unexpectedSpacing = collectExactSpacingDeclarations(sharedStyles)
+      .map((declaration) => {
+        const remTokens = declaration.value.match(/-?\d*\.?\d+rem/g) ?? [];
+        const pxTokens = declaration.value.match(/-?\d*\.?\d+px/g) ?? [];
+        const variableTokens = declaration.value.match(/var\(--[^)]+\)/g) ?? [];
+        const negativeRemTokens = remTokens.filter((token) => token.startsWith('-'));
+        const nonScaleRemTokens = remTokens.filter((token) => !APPROVED_REM_SPACING_VALUES.has(token));
+        const unexpectedPxTokens = pxTokens.filter((token) => (
+          token !== '0px'
+          && (
+          !(token === '-1px' && declaration.selector === '.sr-only' && declaration.property === 'margin')
+          )
+        ));
+        const unexpectedVars = variableTokens.filter((token) => !APPROVED_SPACING_VARS.has(token));
+
+        if (
+          negativeRemTokens.length === 0
+          && nonScaleRemTokens.length === 0
+          && unexpectedPxTokens.length === 0
+          && unexpectedVars.length === 0
+        ) {
+          return null;
+        }
+
+        return {
+          ...declaration,
+          negativeRemTokens,
+          nonScaleRemTokens,
+          unexpectedPxTokens,
+          unexpectedVars,
+        };
+      })
+      .filter((declaration): declaration is {
+        selector: string;
+        property: string;
+        value: string;
+        negativeRemTokens: string[];
+        nonScaleRemTokens: string[];
+        unexpectedPxTokens: string[];
+        unexpectedVars: string[];
+      } => declaration !== null);
+
+    expect(unexpectedSpacing).toEqual([]);
   });
 
   it('guards the shared four-level typography scale across shell and content primitives', () => {
