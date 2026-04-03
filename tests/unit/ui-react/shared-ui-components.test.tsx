@@ -325,7 +325,7 @@ describe('shared UI components', () => {
     expect(nestedCardRule).toContain('background: transparent');
     expect(authoringWorkspaceCardRule).toContain('border: 0');
     expect(authoringWorkspaceCardRule).toContain('background: transparent');
-    expect(authoringSidebarRailRule).toContain('padding: 0');
+    expect(authoringSidebarRailRule).toContain('padding: 0.95rem var(--route-content-inline)');
     expect(authoringSidebarRailRule).toContain('border: 0');
     expect(workflowFormGridRule).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
     expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1.48fr) minmax(240px, 0.52fr)');
@@ -342,6 +342,40 @@ describe('shared UI components', () => {
     expect(badgeRule).toContain('border: 0');
     expect(statusDotRule).toContain('display: inline-block');
     expect(statusDotRule).toContain('background: currentColor');
+  });
+
+  it('guards the shared cross-page alignment grid CSS rules', () => {
+    const rootRule = extractSelectorRule(':root');
+    const pageShellRule = extractSelectorRule('.page-shell');
+    const topbarRule = extractSelectorRule('.topbar');
+    const pageHeaderRule = extractSelectorRule('.page-header');
+    const discoveryFocusCardRule = extractSelectorRule('.discovery-focus-card');
+    const workflowGuideRule = extractSelectorRule('.workflow-guide-card');
+    const authoringHeaderRule = extractSelectorRule('.authoring-workspace-card .card-header');
+    const authoringBodyRule = extractSelectorRule('.authoring-workspace-card .card-body');
+    const authoringSidebarRailRule = extractSelectorRule('.authoring-sidebar-rail');
+    const recipeSelectionActiveRule = extractSelectorRule('.recipe-selection-row-active');
+    const docsApiItemActiveRule = extractSelectorRule('.docs-api-item-active');
+    const capabilityFocusRule = extractSelectorRule('.capability-focus');
+    const kvRowRule = extractSelectorRule('.kv-row');
+
+    expect(rootRule).toContain('--shell-inline-padding: 1.65rem');
+    expect(rootRule).toContain('--route-content-inline: 1.08rem');
+
+    expect(pageShellRule).toContain('padding: 1.45rem var(--shell-inline-padding) 1.75rem');
+    expect(topbarRule).toContain('padding: 0.76rem var(--shell-inline-padding)');
+    expect(pageHeaderRule).toContain('padding-inline: var(--route-content-inline)');
+    expect(discoveryFocusCardRule).toContain('padding: 1.05rem var(--route-content-inline)');
+    expect(workflowGuideRule).toContain('padding: 0.95rem var(--route-content-inline)');
+    expect(authoringHeaderRule).toContain('padding-inline: var(--route-content-inline)');
+    expect(authoringBodyRule).toContain('padding-inline: var(--route-content-inline)');
+    expect(authoringSidebarRailRule).toContain('padding: 0.95rem var(--route-content-inline)');
+
+    expect(recipeSelectionActiveRule).not.toContain('padding-left');
+    expect(docsApiItemActiveRule).not.toContain('padding-left');
+    expect(capabilityFocusRule).toContain('padding: 1rem 0');
+    expect(capabilityFocusRule).toContain('box-shadow: inset 2px 0 0 var(--accent)');
+    expect(kvRowRule).toContain('grid-template-columns: minmax(0, 160px) 1fr');
   });
 
   it('guards the shared four-level typography scale across shell and content primitives', () => {

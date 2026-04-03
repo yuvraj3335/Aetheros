@@ -81,6 +81,87 @@ describe('React operator UI visual guardrails', () => {
 
   it.each([
     {
+      pathname: '/ui/',
+      heading: 'Dashboard',
+      selectors: [
+        '.page-header',
+        '.dashboard-primary-workspace',
+      ],
+    },
+    {
+      pathname: '/ui/setup',
+      heading: 'Setup',
+      selectors: [
+        '.page-header',
+        '.setup-flow-layout',
+      ],
+    },
+    {
+      pathname: '/ui/configuration',
+      heading: 'Configuration',
+      selectors: [
+        '.page-header',
+        '.authoring-workflow-grid',
+      ],
+    },
+    {
+      pathname: '/ui/channels',
+      heading: 'Channels',
+      selectors: [
+        '.page-header',
+        '.runtime-workspace-card.runtime-comparison-card',
+      ],
+    },
+    {
+      pathname: '/ui/outputs',
+      heading: 'Outputs',
+      selectors: [
+        '.page-header',
+        '.outputs-workflow-grid',
+      ],
+    },
+    {
+      pathname: '/ui/capabilities',
+      heading: 'Capabilities',
+      selectors: [
+        '.page-header',
+        '.discovery-primary-layout',
+      ],
+    },
+    {
+      pathname: '/ui/recipes',
+      heading: 'Recipes',
+      selectors: [
+        '.page-header',
+        '.recipe-library-workspace',
+      ],
+    },
+    {
+      pathname: '/ui/learn',
+      heading: 'Learn',
+      selectors: [
+        '.page-header',
+        '.learn-api-workspace',
+      ],
+    },
+    {
+      pathname: '/ui/events',
+      heading: 'Event Inspector',
+      selectors: [
+        '.page-header',
+        '.runtime-inspector-workspace',
+      ],
+    },
+  ])('keeps route $pathname on the shared alignment-grid wrappers', async ({ pathname, heading, selectors }) => {
+    const { container } = renderOperatorUiAt(pathname);
+
+    await screen.findByRole('heading', { name: heading });
+
+    await expectGuardrails(container, selectors);
+  });
+
+  it.each([
+    {
       pathname: '/ui/channels',
       heading: 'Channels',
       selectors: [

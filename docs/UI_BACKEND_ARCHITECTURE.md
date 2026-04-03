@@ -35,10 +35,11 @@
 <!-- Changed 2026-04-03: completed P80-T4 across Capabilities, Recipes, Learn, and the shell; P80 is now complete and P89 is the active deep-layout follow-up on the same React/OpenAPI/Fastify stack. -->
 <!-- Changed 2026-04-03: completed P89-T3 across Capabilities, Recipes, Learn, Event Inspector, Payload Simulator, and the shell; P89 is now complete and P90 is the active deep-layout follow-up on the same React/OpenAPI/Fastify stack. -->
 <!-- Changed 2026-04-03: seeded P93 (Information Architecture and Navigation Rationalization) after full codebase and screenshot walkthrough confirmed P89–P92 visual architecture work leaves IA problems intact: navigation labels require product knowledge, Learn page serves 4 competing tools causing cross-page tutorial duplication, and there is no clear user journey from install to first log delivery. P93 must complete before P81 (auth integration) because P93 renames routes. Added Section 11.9. -->
+<!-- Changed 2026-04-03: completed P90-T2 across all 15 routes plus the shell by enforcing one shared shell/content inset grid; P90 is now complete and P91 is the active deep-layout follow-up on the same React/OpenAPI/Fastify stack. -->
 
 > **Version:** 2.4.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80 and P89 are complete**; **P90 is the active task group**; P91–P92 follow; and **P93 (Information Architecture) is seeded** to follow P92 and must complete before P81. See Section 11 for the enterprise design quality standards and Sections 11.7–11.9 for the active P90–P93 deep-architecture work.
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80, P89, and P90 are complete**; **P91 is the active task group**; P92 follows; and **P93 (Information Architecture) is seeded** to follow P92 and must complete before P81. See Section 11 for the enterprise design quality standards and Sections 11.7–11.9 for the active P91–P93 deep-architecture work.
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, design quality standards, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
