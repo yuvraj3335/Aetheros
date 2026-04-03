@@ -1319,6 +1319,44 @@ textarea {
   gap: 1.1rem;
 }
 
+.runtime-primary-workspace .card-body,
+.dashboard-primary-workspace .card-body {
+  gap: 1rem;
+}
+
+.runtime-primary-layout,
+.dashboard-primary-layout {
+  display: grid;
+  gap: 1rem 1.15rem;
+  align-items: start;
+}
+
+.runtime-primary-layout {
+  grid-template-columns: minmax(0, 1.18fr) minmax(280px, 0.82fr);
+}
+
+.runtime-primary-layout-metrics {
+  grid-template-columns: minmax(0, 1.22fr) minmax(280px, 0.78fr);
+}
+
+.dashboard-primary-layout {
+  grid-template-columns: minmax(0, 1.24fr) minmax(260px, 0.76fr);
+}
+
+.runtime-primary-main,
+.runtime-primary-rail,
+.dashboard-primary-main,
+.dashboard-primary-rail {
+  min-width: 0;
+}
+
+.runtime-primary-rail,
+.dashboard-primary-rail {
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+}
+
 .runtime-channel-grid,
 .runtime-section-stack,
 .runtime-event-layout,
@@ -1580,6 +1618,11 @@ textarea {
   grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
   gap: 1.15rem;
   align-items: start;
+}
+
+.dashboard-status-strip {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.9rem 1rem;
 }
 
 .dashboard-command-card .card-body,
@@ -2935,6 +2978,8 @@ textarea {
   }
 
   .dashboard-command-layout,
+  .dashboard-primary-layout,
+  .runtime-primary-layout,
   .runtime-inspector-workspace,
   .runtime-metrics-workspace,
   .runtime-metrics-overview,
@@ -3034,6 +3079,7 @@ textarea {
 
   .dashboard-focus-grid,
   .dashboard-command-layout,
+  .dashboard-primary-layout,
   .dashboard-first-run-hero,
   .discovery-lead-layout,
   .discovery-workspace-layout,
@@ -3045,6 +3091,7 @@ textarea {
   .workflow-stage-grid,
   .outputs-draft-layout,
   .outputs-workflow-grid,
+  .runtime-primary-layout,
   .runtime-event-layout,
   .runtime-metrics-layout {
     grid-template-columns: 1fr;

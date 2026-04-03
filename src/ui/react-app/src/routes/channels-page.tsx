@@ -194,7 +194,7 @@ export function ChannelsPage(): JSX.Element {
           </MetricGrid>
 
           <Card
-            className="runtime-workspace-card runtime-comparison-card"
+            className="runtime-workspace-card runtime-comparison-card runtime-primary-workspace"
             title="Channel comparison"
             subtitle="Default and audit share one scannable matrix so policy, privacy, and delivery posture stay readable at a glance."
           >

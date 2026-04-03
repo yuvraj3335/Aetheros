@@ -255,7 +255,7 @@ export function DeliveryPage(): JSX.Element {
           </MetricGrid>
 
           <Card
-            className="runtime-workspace-card runtime-delivery-card"
+            className="runtime-workspace-card runtime-delivery-card runtime-primary-workspace"
             title="Channel delivery managers"
             subtitle="Bulk actions stay in the page header while per-channel health, queue posture, and diagnostics share one continuous workspace."
           >

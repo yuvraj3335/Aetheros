@@ -93,125 +93,13 @@ export function MetricsPage(): JSX.Element {
         </Notice>
       ) : null}
 
-      <MetricGrid className="runtime-summary-grid">
-        <MetricCard
-          className="runtime-summary-card"
-          label="Overall Health"
-          value={(
-            <div className="metric-inline">
-              <HealthBadge health={metrics.overallHealth} />
-              <PressureBadge pressure={metrics.overallPressure} />
-            </div>
-          )}
-          detail="Admin metrics and the runtime delivery health tracker are currently aligned"
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Threshold Posture"
-          value={alerts
-            ? <ThresholdBadge status={alerts.summary.status} />
-            : <Badge tone="warning">Unavailable</Badge>}
-          detail={alerts
-            ? `${formatNumber(alerts.summary.activeAlerts)} active alert(s) in the current posture`
-            : 'Alert posture unavailable'}
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Sent"
-          value={formatNumber(totalSent)}
-          detail="Channel-level delivery counter total"
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Dropped"
-          value={formatNumber(totalDropped)}
-          detail="Events shed under the current pressure posture"
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Queue Depth"
-          value={formatNumber(totalQueue)}
-          detail={`${formatNumber(totalSpill)} spillover item(s) also staged`}
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Destinations Needing Attention"
-          value={formatNumber(troubledDestinations)}
-          detail={`${formatNumber(recentTransitions.length)} recent transition(s) in view`}
-        />
-      </MetricGrid>
-
       <Card
         title="Telemetry workspace"
-        subtitle="Machine-readable endpoints, alert posture, per-destination counters, and recent runtime movement stay aligned in one operator surface."
-        className="runtime-workspace-card runtime-metrics-card"
+        subtitle="Per-destination telemetry stays primary while alert guidance, transitions, and scrape endpoints remain available in a subordinate rail."
+        className="runtime-workspace-card runtime-metrics-card runtime-primary-workspace"
       >
-        <div className="runtime-metrics-overview">
-          <section className="runtime-support-section">
-            <div className="runtime-section-head">
-              <div className="runtime-section-copy">
-                <h3>Scrape Endpoints</h3>
-                <p className="table-subtle">Every runtime surface here maps back to one of these machine-readable endpoints.</p>
-              </div>
-            </div>
-            <div className="runtime-endpoint-list">
-              <div className="runtime-endpoint-row">
-                <div>
-                  <strong>Prometheus</strong>
-                  <p>Scrape-ready metrics in Prometheus exposition format.</p>
-                </div>
-                <code className="mono-text">GET /metrics</code>
-              </div>
-              <div className="runtime-endpoint-row">
-                <div>
-                  <strong>Structured JSON</strong>
-                  <p>Typed delivery telemetry with per-destination counters and health posture.</p>
-                </div>
-                <code className="mono-text">GET /metrics/json</code>
-              </div>
-              <div className="runtime-endpoint-row">
-                <div>
-                  <strong>Health Transitions</strong>
-                  <p>Recent health-state transitions for queues, destinations, and recovery flows.</p>
-                </div>
-                <code className="mono-text">GET /metrics/transitions</code>
-              </div>
-            </div>
-          </section>
-
-          <section className="runtime-support-section">
-            <div className="runtime-section-head">
-              <div className="runtime-section-copy">
-                <h3>Alert Guidance</h3>
-                <p className="table-subtle">Operator-facing interpretation of the current metrics posture.</p>
-              </div>
-            </div>
-            {alerts ? (
-              <>
-                <div className="runtime-pill-row">
-                  <ThresholdBadge status={alerts.summary.status} />
-                  <Badge tone={alerts.summary.noisy ? 'warning' : 'success'}>
-                    {alerts.summary.noisy ? 'Noisy transitions detected' : 'Quiet posture'}
-                  </Badge>
-                  <Badge tone="info">{formatNumber(alerts.summary.activeAlerts)} active</Badge>
-                </div>
-                <ul className="runtime-guidance-list">
-                  {alerts.summary.guidance.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <EmptyState
-                title="Alert posture unavailable"
-                message="PlugCore could not load threshold guidance for this metrics snapshot."
-              />
-            )}
-          </section>
-        </div>
-
-        <div className="runtime-metrics-workspace">
-          <section className="runtime-support-section runtime-metrics-main">
+        <div className="runtime-primary-layout runtime-primary-layout-metrics">
+          <section className="runtime-primary-main runtime-support-section">
             <div className="runtime-section-head">
               <div className="runtime-section-copy">
                 <h3>Per-Destination Telemetry</h3>
@@ -285,7 +173,52 @@ export function MetricsPage(): JSX.Element {
             />
           </section>
 
-          <div className="runtime-metrics-rail">
+          <aside className="runtime-primary-rail">
+            <section className="runtime-support-section">
+              <div className="runtime-section-head">
+                <div className="runtime-section-copy">
+                  <h3>Alert guidance</h3>
+                  <p className="table-subtle">Operator-facing interpretation of the current metrics posture.</p>
+                </div>
+              </div>
+              {alerts ? (
+                <>
+                  <div className="runtime-pill-row">
+                    <ThresholdBadge status={alerts.summary.status} />
+                    <Badge tone={alerts.summary.noisy ? 'warning' : 'success'}>
+                      {alerts.summary.noisy ? 'Noisy transitions detected' : 'Quiet posture'}
+                    </Badge>
+                  </div>
+                  <ul className="runtime-guidance-list">
+                    {alerts.summary.guidance.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                  {alerts.recommendations?.length ? (
+                    <div className="runtime-recommendation-list">
+                      {alerts.recommendations.map((recommendation) => (
+                        <article key={recommendation.name} className="runtime-recommendation-card">
+                          <div className="runtime-path-card-header">
+                            <h3>{recommendation.name}</h3>
+                            <Badge tone={recommendation.severity === 'critical' ? 'error' : 'warning'}>
+                              {recommendation.severity}
+                            </Badge>
+                          </div>
+                          <p className="runtime-summary-note">{recommendation.description}</p>
+                          <code className="mono-text">{recommendation.promqlExample}</code>
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <EmptyState
+                  title="Alert posture unavailable"
+                  message="PlugCore could not load threshold guidance for this metrics snapshot."
+                />
+              )}
+            </section>
+
             <section className="runtime-support-section">
               <div className="runtime-section-head">
                 <div className="runtime-section-copy">
@@ -314,35 +247,85 @@ export function MetricsPage(): JSX.Element {
             <section className="runtime-support-section">
               <div className="runtime-section-head">
                 <div className="runtime-section-copy">
-                  <h3>Alert Rule Recommendations</h3>
-                  <p className="table-subtle">Suggested rules derived from the current runtime telemetry.</p>
+                  <h3>Scrape Endpoints</h3>
+                  <p className="table-subtle">Every runtime surface here maps back to one of these machine-readable endpoints.</p>
                 </div>
               </div>
-              {alerts?.recommendations?.length ? (
-                <div className="runtime-recommendation-list">
-                  {alerts.recommendations.map((recommendation) => (
-                    <article key={recommendation.name} className="runtime-recommendation-card">
-                      <div className="runtime-path-card-header">
-                        <h3>{recommendation.name}</h3>
-                        <Badge tone={recommendation.severity === 'critical' ? 'error' : 'warning'}>
-                          {recommendation.severity}
-                        </Badge>
-                      </div>
-                      <p className="runtime-summary-note">{recommendation.description}</p>
-                      <code className="mono-text">{recommendation.promqlExample}</code>
-                    </article>
-                  ))}
+              <div className="runtime-endpoint-list">
+                <div className="runtime-endpoint-row">
+                  <div>
+                    <strong>Prometheus</strong>
+                    <p>Scrape-ready metrics in Prometheus exposition format.</p>
+                  </div>
+                  <code className="mono-text">GET /metrics</code>
                 </div>
-              ) : (
-                <EmptyState
-                  title="No recommended alert rules"
-                  message="PlugCore does not have extra alert-rule suggestions for the current posture."
-                />
-              )}
+                <div className="runtime-endpoint-row">
+                  <div>
+                    <strong>Structured JSON</strong>
+                    <p>Typed delivery telemetry with per-destination counters and health posture.</p>
+                  </div>
+                  <code className="mono-text">GET /metrics/json</code>
+                </div>
+                <div className="runtime-endpoint-row">
+                  <div>
+                    <strong>Health Transitions</strong>
+                    <p>Recent health-state transitions for queues, destinations, and recovery flows.</p>
+                  </div>
+                  <code className="mono-text">GET /metrics/transitions</code>
+                </div>
+              </div>
             </section>
-          </div>
+          </aside>
         </div>
       </Card>
+
+      <MetricGrid className="runtime-summary-grid">
+        <MetricCard
+          className="runtime-summary-card"
+          label="Overall Health"
+          value={(
+            <div className="metric-inline">
+              <HealthBadge health={metrics.overallHealth} />
+              <PressureBadge pressure={metrics.overallPressure} />
+            </div>
+          )}
+          detail="Admin metrics and the runtime delivery health tracker are currently aligned"
+        />
+        <MetricCard
+          className="runtime-summary-card"
+          label="Threshold Posture"
+          value={alerts
+            ? <ThresholdBadge status={alerts.summary.status} />
+            : <Badge tone="warning">Unavailable</Badge>}
+          detail={alerts
+            ? `${formatNumber(alerts.summary.activeAlerts)} active alert(s) in the current posture`
+            : 'Alert posture unavailable'}
+        />
+        <MetricCard
+          className="runtime-summary-card"
+          label="Sent"
+          value={formatNumber(totalSent)}
+          detail="Channel-level delivery counter total"
+        />
+        <MetricCard
+          className="runtime-summary-card"
+          label="Dropped"
+          value={formatNumber(totalDropped)}
+          detail="Events shed under the current pressure posture"
+        />
+        <MetricCard
+          className="runtime-summary-card"
+          label="Queue Depth"
+          value={formatNumber(totalQueue)}
+          detail={`${formatNumber(totalSpill)} spillover item(s) also staged`}
+        />
+        <MetricCard
+          className="runtime-summary-card"
+          label="Destinations Needing Attention"
+          value={formatNumber(troubledDestinations)}
+          detail={`${formatNumber(recentTransitions.length)} recent transition(s) in view`}
+        />
+      </MetricGrid>
     </div>
   );
 }

@@ -52,12 +52,13 @@ describe('React operator UI visual guardrails', () => {
     await screen.findByRole('heading', { name: 'Dashboard' });
 
     await expectGuardrails(container, [
-      '.dashboard-first-run',
+      '.dashboard-primary-workspace',
+      '.dashboard-primary-layout',
       '.dashboard-first-run-hero',
       '.dashboard-first-log-panel',
       '.dashboard-first-run-paths',
-      '.dashboard-command-layout',
-      '.dashboard-support-card',
+      '.dashboard-primary-rail',
+      '.dashboard-status-strip',
     ]);
   });
 
@@ -84,7 +85,7 @@ describe('React operator UI visual guardrails', () => {
       selectors: [
         '.runtime-analytics-page',
         '.runtime-summary-grid',
-        '.runtime-workspace-card.runtime-comparison-card',
+        '.runtime-workspace-card.runtime-comparison-card.runtime-primary-workspace',
         '.runtime-compare-shell',
       ],
     },
@@ -105,7 +106,7 @@ describe('React operator UI visual guardrails', () => {
       selectors: [
         '.runtime-analytics-page',
         '.runtime-summary-grid',
-        '.runtime-workspace-card.runtime-delivery-card',
+        '.runtime-workspace-card.runtime-delivery-card.runtime-primary-workspace',
         '.runtime-channel-sections',
         '.runtime-table-inline',
       ],
@@ -116,8 +117,9 @@ describe('React operator UI visual guardrails', () => {
       selectors: [
         '.runtime-analytics-page',
         '.runtime-summary-grid',
-        '.runtime-workspace-card.runtime-spillover-card',
-        '.runtime-recovery-overview',
+        '.runtime-workspace-card.runtime-spillover-card.runtime-primary-workspace',
+        '.runtime-primary-layout.runtime-primary-layout-spillover',
+        '.runtime-primary-rail',
       ],
     },
     {
@@ -126,8 +128,10 @@ describe('React operator UI visual guardrails', () => {
       selectors: [
         '.runtime-analytics-page',
         '.runtime-summary-grid',
-        '.runtime-workspace-card.runtime-metrics-card',
-        '.runtime-metrics-workspace',
+        '.runtime-workspace-card.runtime-metrics-card.runtime-primary-workspace',
+        '.runtime-primary-layout.runtime-primary-layout-metrics',
+        '.runtime-primary-main',
+        '.runtime-primary-rail',
         '.runtime-endpoint-list',
       ],
     },
