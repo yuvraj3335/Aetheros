@@ -495,15 +495,9 @@ export function ConfigurationPage(): JSX.Element {
     <div className="page-layout">
       <PageHeader
         {...withHelpId({
+          eyebrow: 'Build',
           title: 'Configuration',
-          subtitle: 'Edit the active logging config, manage rules, and inspect config history, diffs, and rollbacks.',
-          description: (
-            <p>
-              The editor, rule controls, import/export tools, and history preview all stay on the same admin-backed
-              config-history path, but the workspace is split into calmer sections so you can review one authoring task
-              at a time.
-            </p>
-          ),
+          subtitle: 'Edit the live logging config, validate changes, and review history without leaving the config path.',
         }, 'config-history')}
       />
 

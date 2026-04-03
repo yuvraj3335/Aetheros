@@ -33,15 +33,10 @@ export function CapabilitiesPage(): JSX.Element {
   return (
     <div className="page-layout discovery-page">
       <PageHeader
-        eyebrow="Discovery"
+        eyebrow="Reference"
         title="Capabilities"
+        subtitle="See which PlugCore workflow or surface owns the job you need next."
         helpId="guided-setup"
-        description={(
-          <p>
-            PlugCore&apos;s capability catalog is still the fastest way to understand which workflow,
-            runtime view, or privacy surface owns the job you need to do next.
-          </p>
-        )}
       />
 
       {!capabilitiesQuery.data ? (

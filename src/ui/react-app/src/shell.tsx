@@ -20,19 +20,19 @@ function linkClass({ isActive }: { isActive: boolean }): string {
 
 function getTopbarHealthStatus(uptime: number | null | undefined): string {
   if (typeof uptime === 'number') {
-    return `Up ${formatUptime(uptime)}`;
+    return `Admin up ${formatUptime(uptime)}`;
   }
 
-  return 'Admin status loading...';
+  return 'Admin loading';
 }
 
 function getLiveUpdatesStatus(status: ReturnType<typeof useOperatorUiState>['liveUpdates']['status']): string | null {
   if (status === 'reconnecting') {
-    return 'Live updates reconnecting. Polling continues.';
+    return 'Live updates reconnecting';
   }
 
   if (status === 'unsupported') {
-    return 'Live updates unavailable in this browser.';
+    return 'Live updates unavailable';
   }
 
   return null;
@@ -61,15 +61,15 @@ export function AppShell(): JSX.Element {
   const healthStatus = healthQuery.data
     ? getTopbarHealthStatus(healthQuery.data.uptime)
     : healthQuery.isError
-      ? 'Admin API unavailable'
+      ? 'Admin unavailable'
       : getTopbarHealthStatus(undefined);
   const loggingStatus = pluginQuery.data
     ? pluginQuery.data.enabled
       ? 'Logging active'
       : 'Logging disabled'
     : pluginQuery.isError
-      ? 'Logging status unavailable'
-      : 'Logging status loading...';
+      ? 'Logging unavailable'
+      : 'Logging loading';
   const liveUpdatesStatus = getLiveUpdatesStatus(liveUpdates.status);
   const setupProgressLabel = setupProgress.completedCount >= setupProgress.totalCount
     ? 'Complete'
@@ -148,13 +148,12 @@ export function AppShell(): JSX.Element {
         <div className="sidebar-brand">
           <div className="sidebar-brand-row">
             <p className="eyebrow">PlugCore</p>
-            <span className="sidebar-brand-badge">/ui</span>
           </div>
           <div className="sidebar-brand-copy">
             <h1>Operator UI</h1>
           </div>
           <p className="sidebar-tagline">
-            Install, verify, and ship logs from one workspace.
+            Observe traffic, shape logs, and ship them from one workspace.
           </p>
         </div>
 
@@ -199,31 +198,25 @@ export function AppShell(): JSX.Element {
             </button>
 
             <div aria-live="polite" className="topbar-status">
-              <span className="topbar-status-item">{healthStatus}</span>
-              <span aria-hidden="true" className="topbar-status-separator">/</span>
-              <span className="topbar-status-item">{loggingStatus}</span>
-              {liveUpdatesStatus ? (
-                <>
-                  <span aria-hidden="true" className="topbar-status-separator">/</span>
+              <span className="topbar-kicker">Runtime</span>
+              <div className="topbar-status-list">
+                <span className="topbar-status-item">{healthStatus}</span>
+                <span className="topbar-status-item">{loggingStatus}</span>
+                {liveUpdatesStatus ? (
                   <span className="topbar-status-item topbar-status-item-muted">{liveUpdatesStatus}</span>
-                </>
-              ) : null}
+                ) : null}
+              </div>
             </div>
           </div>
 
           <div className="topbar-actions">
             {learnContext ? (
-              <>
-                <Link className="topbar-link topbar-link-context" to={learnContext.tutorialTo}>
-                  Guide: {learnContext.tutorialLabel}
-                </Link>
-                <Link className="topbar-link" to={learnContext.apiTo}>
-                  {learnContext.apiLabel}
-                </Link>
-              </>
+              <Link className="topbar-link topbar-link-context" title={learnContext.tutorialLabel} to={learnContext.tutorialTo}>
+                Open guide
+              </Link>
             ) : null}
-            <a className="topbar-link" href="/api-docs">
-              API Docs
+            <a className="topbar-link topbar-link-utility" href="/api-docs">
+              API docs
             </a>
           </div>
         </header>

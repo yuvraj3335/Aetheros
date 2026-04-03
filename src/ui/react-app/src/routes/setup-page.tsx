@@ -624,14 +624,9 @@ export function SetupPage(): JSX.Element {
       <div className="page-layout">
         <PageHeader
           {...withHelpId({
+            eyebrow: 'Start Here',
             title: 'Setup',
-            subtitle: 'Guided logging setup with smart defaults, config preview, preflight checks, and one-click apply.',
-            description: (
-              <p>
-                Guided setup hydrates the live logging config before preview, preflight, or apply so your
-                changes merge safely instead of overwriting the running sidecar with defaults.
-              </p>
-            ),
+            subtitle: 'Build a safe logging draft from the live config, preview it, and apply when ready.',
           }, 'guided-setup')}
         />
 
@@ -655,14 +650,9 @@ export function SetupPage(): JSX.Element {
     <div className="page-layout">
       <PageHeader
         {...withHelpId({
+          eyebrow: 'Start Here',
           title: 'Setup',
-          subtitle: 'Guided logging setup with smart defaults, config preview, preflight checks, and one-click apply.',
-          description: (
-            <p>
-              Guided setup always starts from the current live logging config, so previews, preflight checks,
-              and applies keep existing delivery, privacy, and output settings intact unless you change them here.
-            </p>
-          ),
+          subtitle: 'Build a safe logging draft from the live config, preview it, and apply when ready.',
         }, 'guided-setup')}
       />
 

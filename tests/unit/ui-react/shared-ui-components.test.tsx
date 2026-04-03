@@ -395,7 +395,9 @@ describe('shared UI components', () => {
     const discoveryStatStripRule = extractStyleRule('discovery-stat-strip');
     const sidebarGroupLabelRule = extractStyleRule('sidebar-group-label');
     const navLinkMetaRule = extractStyleRule('nav-link-meta');
+    const topbarKickerRule = extractStyleRule('topbar-kicker');
     const topbarStatusItemRule = extractStyleRule('topbar-status-item');
+    const pageHeaderActionsRule = extractSelectorRule('.section-support-page-header.section-support-with-actions');
     const badgeRule = extractStyleRule('badge');
     const statusDotRule = extractStyleRule('status-dot');
     const emptyStateRule = extractStyleRule('empty-state');
@@ -423,7 +425,10 @@ describe('shared UI components', () => {
     expect(sidebarGroupLabelRule).toContain('text-transform: none');
     expect(navLinkMetaRule).toContain('font-size: var(--type-secondary-label)');
     expect(navLinkMetaRule).toContain('text-transform: uppercase');
+    expect(topbarKickerRule).toContain('text-transform: uppercase');
     expect(topbarStatusItemRule).toContain('display: inline-flex');
+    expect(pageHeaderActionsRule).toContain('position: static');
+    expect(pageHeaderActionsRule).toContain('background: transparent');
     expect(badgeRule).toContain('background: transparent');
     expect(badgeRule).toContain('border: 0');
     expect(statusDotRule).toContain('display: inline-block');

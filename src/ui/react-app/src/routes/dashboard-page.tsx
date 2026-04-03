@@ -410,15 +410,10 @@ export function DashboardPage(): JSX.Element {
   return (
     <div className="page-layout dashboard-page">
       <PageHeader
-        eyebrow="Runtime Overview"
+        eyebrow="Start Here"
         title="Dashboard"
+        subtitle="Check live posture, confirm first evidence, and move to the next operator workflow."
         helpId="guided-setup"
-        description={(
-          <p>
-            Start with the live delivery posture, keep the first captured event in view, and move into the
-            next operator workflow without losing runtime context.
-          </p>
-        )}
       />
 
       {healthQuery.isError ? (

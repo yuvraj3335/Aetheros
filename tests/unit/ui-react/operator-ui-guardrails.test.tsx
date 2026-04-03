@@ -41,6 +41,8 @@ describe('React operator UI visual guardrails', () => {
       '.sidebar-nav-section[data-nav-group="start"]',
       '.sidebar-nav-section[data-nav-group="reference"]',
       '.nav-link-meta',
+      '.topbar-kicker',
+      '.topbar-status-list',
       '.topbar-status-item',
     ]);
   });

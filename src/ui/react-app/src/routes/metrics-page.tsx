@@ -39,7 +39,7 @@ export function MetricsPage(): JSX.Element {
     return (
       <div className="page-stack runtime-analytics-page">
         <PageHeader
-          eyebrow="Observability"
+          eyebrow="Inspect"
           title="Metrics & Alerts"
           subtitle="Machine-readable delivery telemetry and operator alert posture."
         />
@@ -66,14 +66,9 @@ export function MetricsPage(): JSX.Element {
   return (
     <div className="page-stack runtime-analytics-page">
       <PageHeader
-        eyebrow="Observability"
+        eyebrow="Inspect"
         title="Metrics & Alerts"
-        description={(
-          <p>
-            Scrape endpoints, threshold posture, destination telemetry, and recent health transitions stay
-            grouped here so operators can validate the live runtime without jumping between tools.
-          </p>
-        )}
+        subtitle="Review live telemetry, scrape posture, and recent delivery changes in one place."
       />
 
       <Card

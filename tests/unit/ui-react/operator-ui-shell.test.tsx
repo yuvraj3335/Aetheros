@@ -24,7 +24,7 @@ describe('React operator UI shell', () => {
     renderOperatorUiAt('/ui/');
 
     expect(screen.getByRole('heading', { name: 'Operator UI' })).toBeInTheDocument();
-    expect(screen.getByText('Start Here')).toBeInTheDocument();
+    expect(screen.getAllByText('Start Here')[0]).toBeInTheDocument();
     expect(screen.getByText('Inspect')).toBeInTheDocument();
     expect(screen.getByText('Ship')).toBeInTheDocument();
     expect(screen.getByText('Build')).toBeInTheDocument();
@@ -97,8 +97,8 @@ describe('React operator UI shell', () => {
     renderOperatorUiAt('/ui/events');
 
     await screen.findByRole('heading', { name: 'Event Inspector' });
-    expect(await screen.findByRole('link', { name: /Guide: Local Dev/i })).toHaveAttribute('href', '/ui/learn#tutorial-local-dev');
-    expect(await screen.findByRole('link', { name: 'API reference' })).toHaveAttribute('href', '/ui/learn#api-getRecentEvents');
+    expect(await screen.findByRole('link', { name: 'Open guide' })).toHaveAttribute('href', '/ui/learn#tutorial-local-dev');
+    expect(await screen.findByRole('link', { name: 'API docs' })).toHaveAttribute('href', '/api-docs');
   });
 
   it('shows incomplete setup progress on the setup nav destination', async () => {
@@ -196,14 +196,14 @@ describe('React operator UI shell', () => {
       source.emit('error', { message: 'connection lost' });
     });
     await waitFor(() => {
-      expect(screen.getByText('Live updates reconnecting. Polling continues.')).toBeInTheDocument();
+      expect(screen.getByText('Live updates reconnecting')).toBeInTheDocument();
     });
 
     act(() => {
       source.emit('open', {});
     });
     await waitFor(() => {
-      expect(screen.queryByText('Live updates reconnecting. Polling continues.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Live updates reconnecting')).not.toBeInTheDocument();
     });
     await waitFor(() => {
       const reconnectPaths = fetchSpy.mock.calls
@@ -234,8 +234,8 @@ describe('React operator UI shell', () => {
     await screen.findByRole('heading', { name: 'Dashboard' });
 
     await waitFor(() => {
-      expect(screen.getByText('Admin API unavailable')).toBeInTheDocument();
-      expect(screen.getByText('Logging status unavailable')).toBeInTheDocument();
+      expect(screen.getByText('Admin unavailable')).toBeInTheDocument();
+      expect(screen.getByText('Logging unavailable')).toBeInTheDocument();
     }, { timeout: 4_000 });
     expect(screen.queryByText('Logging disabled')).not.toBeInTheDocument();
   });
