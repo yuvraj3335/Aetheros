@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthoringGuide, AuthoringStatStrip } from '../components/authoring.js';
-import { Button, EmptyState, PageHeader } from '../components/ui.js';
+import { Button, DisclosureSection, EmptyState, PageHeader } from '../components/ui.js';
 import { getCapabilityAnchorId, getCategoryAnchorId } from '../lib/capability-help.js';
 import type { CapabilitiesResponse } from '../types/api.js';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
@@ -71,17 +71,27 @@ export function CapabilitiesPage(): JSX.Element {
               </div>
               <div className="capabilities-catalog-intro">
                 <p className="muted-copy">{capabilitiesQuery.data.product.description}</p>
-                <div className="discovery-map-links capabilities-map-links">
-                  {categories.map((category) => (
-                    <Link
-                      key={category.id}
-                      className="learn-more-link"
-                      to={{ pathname: '/capabilities', hash: `#${getCategoryAnchorId(category.id)}` }}
-                    >
-                      {category.name}
-                    </Link>
-                  ))}
-                </div>
+                <DisclosureSection
+                  className="capabilities-map-disclosure"
+                  defaultOpen={false}
+                  meta={`${categories.length} categories`}
+                  openLabel="Show category map"
+                  closeLabel="Hide category map"
+                  summary="Jump to a category only when you need to skim the catalog non-linearly."
+                  title="Category map"
+                >
+                  <div className="discovery-map-links capabilities-map-links">
+                    {categories.map((category) => (
+                      <Link
+                        key={category.id}
+                        className="learn-more-link"
+                        to={{ pathname: '/capabilities', hash: `#${getCategoryAnchorId(category.id)}` }}
+                      >
+                        {category.name}
+                      </Link>
+                    ))}
+                  </div>
+                </DisclosureSection>
               </div>
               <section className="discovery-catalog-stack capabilities-catalog-stack">
                 {categories.map((category) => (
@@ -143,6 +153,10 @@ export function CapabilitiesPage(): JSX.Element {
               eyebrow="Navigator"
               title="Jump into the owning workflow"
               summary="Use the catalog as the source of truth, then move into Setup, Recipes, or Learn once you know which surface owns the capability."
+              collapsible
+              defaultOpen={false}
+              openLabel="Show workflow links"
+              closeLabel="Hide workflow links"
               facts={[
                 { label: 'Categories', value: categories.length },
                 { label: 'Capabilities', value: totalCapabilities },

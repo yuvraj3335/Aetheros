@@ -9,6 +9,7 @@ import {
   Button,
   Card,
   CodeBlock,
+  DisclosureSection,
   Field,
   KeyValueList,
   Notice,
@@ -451,18 +452,21 @@ function SetupStepRail({
   welcomePath: WelcomeSetupPath | null;
 }): JSX.Element {
   return (
-    <section className="setup-step-rail">
-      <div className="setup-step-rail-head">
-        <div className="workflow-stage-copy">
-          <p className="eyebrow">Step {step + 1} of {STEPS.length}</p>
-          <h3>{guide.title}</h3>
-        </div>
+    <DisclosureSection
+      className="setup-step-rail"
+      defaultOpen={false}
+      eyebrow={`Step ${step + 1} of ${STEPS.length}`}
+      meta={(
         <div className="workflow-stage-pills">
           <Badge tone="info">{STEPS[step]}</Badge>
           {welcomePath ? <Badge tone="success">{getWelcomePathLabel(welcomePath)}</Badge> : <Badge tone="muted">Live-config merge</Badge>}
         </div>
-      </div>
-
+      )}
+      openLabel="Show checklist"
+      closeLabel="Hide checklist"
+      summary="Use the current-step checklist without leaving the active form."
+      title={guide.title}
+    >
       <div className="setup-step-facts">
         <p className="eyebrow">What To Verify</p>
         <KeyValueList entries={guide.facts} />
@@ -472,7 +476,7 @@ function SetupStepRail({
           <li key={bullet}>{bullet}</li>
         ))}
       </ul>
-    </section>
+    </DisclosureSection>
   );
 }
 
@@ -710,19 +714,17 @@ export function SetupPage(): JSX.Element {
         </div>
 
         <div className="setup-flow-sidebar">
-          <section className="setup-context-panel workflow-rail-card authoring-rail-card">
-            <div className="workflow-rail-header">
-              <div className="setup-context-copy">
-                <p className="eyebrow">{welcomePath ? 'First-run path' : 'Guided setup'}</p>
-                <h2>{welcomePath ? `${getWelcomePathLabel(welcomePath)} path loaded` : 'Safe merged workflow'}</h2>
-                <p className="muted-copy">
-                  {welcomePath
-                    ? describeWelcomePath(welcomePath)
-                    : 'Each step starts from the live logging config so previews, preflight checks, and applies preserve the rest of the running sidecar unless you change it here.'}
-                </p>
-              </div>
-            </div>
-
+          <DisclosureSection
+            className="setup-context-panel workflow-rail-card authoring-rail-card"
+            defaultOpen={false}
+            eyebrow={welcomePath ? 'First-run path' : 'Guided setup'}
+            openLabel="Show setup context"
+            closeLabel="Hide setup context"
+            summary={welcomePath
+              ? describeWelcomePath(welcomePath)
+              : 'Each step starts from the live logging config so previews, preflight checks, and applies preserve the rest of the running sidecar unless you change it here.'}
+            title={welcomePath ? `${getWelcomePathLabel(welcomePath)} path loaded` : 'Safe merged workflow'}
+          >
             <KeyValueList
               entries={[
                 { label: 'Current step', value: STEPS[step] },
@@ -737,7 +739,7 @@ export function SetupPage(): JSX.Element {
                 },
               ]}
             />
-          </section>
+          </DisclosureSection>
 
           <Card
             {...withHelpId({
@@ -827,6 +829,10 @@ function renderBasicsStep(
       <SetupFieldSection
         title="Sampling posture"
         summary="Keep these defaults readable so operators understand what gets through before route-level overrides exist."
+        collapsible
+        defaultOpen={false}
+        openLabel="Show sampling posture"
+        closeLabel="Hide sampling posture"
       >
         <Field {...withHelpId({ label: 'Success rate' }, 'sampling')}>
           <TextInput value={draft.successRate} onChange={(event) => setDraftValue(setDraft, 'successRate', event.currentTarget.value)} />
@@ -872,6 +878,10 @@ function renderLocalStep(
       <SetupFieldSection
         title="Rolling file fallback"
         summary="Use local files when the team needs a second breadcrumb trail beyond stdout or remote delivery."
+        collapsible
+        defaultOpen={draft.fileEnabled}
+        openLabel="Show file fallback"
+        closeLabel="Hide file fallback"
       >
         <Field {...withHelpId({ label: 'File logging enabled' }, 'file-outputs')}>
           <SelectInput value={draft.fileEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'fileEnabled', event.currentTarget.value === 'yes')}>
@@ -936,6 +946,10 @@ function renderRemoteStep(
       <SetupFieldSection
         title="Authentication"
         summary="Only expand the credential shape you need so the transport intent stays readable to the next operator."
+        collapsible
+        defaultOpen={draft.authType !== 'none'}
+        openLabel="Show authentication"
+        closeLabel="Hide authentication"
       >
         <Field {...withHelpId({ label: 'Auth type' }, 'transport-auth')}>
           <SelectInput value={draft.authType} onChange={(event) => setDraftValue(setDraft, 'authType', event.currentTarget.value as SetupDraft['authType'])}>
@@ -975,6 +989,15 @@ function renderRemoteStep(
       <SetupFieldSection
         title="Routing filters"
         summary="Add filters only when this destination should diverge from the default channel or event mix."
+        collapsible
+        defaultOpen={[
+          draft.routingChannels,
+          draft.routingEvents,
+          draft.routingLevels,
+          draft.routingOutcomes,
+        ].some((value) => value.trim().length > 0)}
+        openLabel="Show routing filters"
+        closeLabel="Hide routing filters"
       >
         <Field {...withHelpId({ label: 'Routing channels' }, 'channel-routing')}>
           <TextInput value={draft.routingChannels} onChange={(event) => setDraftValue(setDraft, 'routingChannels', event.currentTarget.value)} />
@@ -1025,6 +1048,14 @@ function renderDeliveryStep(
       <SetupFieldSection
         title="Disk spillover"
         summary="Treat spillover like a longer-outage recovery tool, not just one more transport flag."
+        collapsible
+        defaultOpen={draft.spilloverEnabled || [
+          draft.spilloverPath,
+          draft.spilloverMaxItems,
+          draft.spilloverMaxBytes,
+        ].some((value) => value.trim().length > 0)}
+        openLabel="Show disk spillover"
+        closeLabel="Hide disk spillover"
       >
         <Field {...withHelpId({ label: 'Disk spillover enabled' }, 'spillover')}>
           <SelectInput value={draft.spilloverEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'spilloverEnabled', event.currentTarget.value === 'yes')}>
@@ -1077,6 +1108,14 @@ function renderPrivacyStep(
       <SetupFieldSection
         title="Masking"
         summary="Mask fields when operators still need structure, but the values themselves should not survive in plaintext."
+        collapsible
+        defaultOpen={draft.maskingEnabled || [
+          draft.maskingTemplate,
+          draft.maskingPatterns,
+          draft.maskingFields,
+        ].some((value) => value.trim().length > 0)}
+        openLabel="Show masking"
+        closeLabel="Hide masking"
       >
         <Field {...withHelpId({ label: 'Masking enabled' }, 'masking')}>
           <SelectInput value={draft.maskingEnabled ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'maskingEnabled', event.currentTarget.value === 'yes')}>
@@ -1127,6 +1166,10 @@ function renderAuditStep(
       <SetupFieldSection
         title="Capture posture"
         summary="Keep the sensitive parts of audit capture visible so response bodies and error details never feel accidental."
+        collapsible
+        defaultOpen={draft.auditCaptureResponse || !draft.auditCaptureErrors}
+        openLabel="Show capture posture"
+        closeLabel="Hide capture posture"
       >
         <Field {...withHelpId({ label: 'Capture response bodies' }, 'audit-channel')}>
           <SelectInput value={draft.auditCaptureResponse ? 'yes' : 'no'} onChange={(event) => setDraftValue(setDraft, 'auditCaptureResponse', event.currentTarget.value === 'yes')}>

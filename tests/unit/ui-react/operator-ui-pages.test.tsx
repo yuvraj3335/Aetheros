@@ -20,6 +20,14 @@ function apiErrorResponse(message: string, status = 503): Response {
   });
 }
 
+function expandDisclosure(name: string | RegExp, scope?: HTMLElement): void {
+  const queries = scope ? within(scope) : screen;
+  const button = queries.queryByRole('button', { name });
+  if (button && button.getAttribute('aria-expanded') === 'false') {
+    fireEvent.click(button);
+  }
+}
+
 describe('React operator UI pages', () => {
   beforeEach(() => {
     installOperatorUiMocks();
@@ -47,6 +55,7 @@ describe('React operator UI pages', () => {
     expect(await screen.findByRole('heading', { name: 'Get Started' })).toBeInTheDocument();
     const recommendationCard = screen.getByRole('heading', { name: "What's Next" }).closest('section');
     expect(recommendationCard).not.toBeNull();
+    expandDisclosure('Show next step', recommendationCard as HTMLElement);
     expect(within(recommendationCard as HTMLElement).getByText('Remote destinations')).toBeInTheDocument();
     expect(within(recommendationCard as HTMLElement).getByText('You have no remote destinations yet. Set one up to ship logs to your monitoring stack.')).toBeInTheDocument();
     expect(within(recommendationCard as HTMLElement).getByRole('link', { name: 'Open recommended workflow' })).toHaveAttribute('href', '/ui/outputs');
@@ -136,6 +145,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Setup' });
     expect(await screen.findByRole('heading', { name: 'Wizard Progress' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
+    expandDisclosure('Show file fallback');
     expect(screen.getByLabelText('File path')).toBeInTheDocument();
   });
 
@@ -185,8 +195,9 @@ describe('React operator UI pages', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Step 2 of 7: Local Outputs/i })).toHaveFocus();
-      expect(screen.getByLabelText('File path')).toBeInTheDocument();
     });
+    expandDisclosure('Show file fallback');
+    expect(screen.getByLabelText('File path')).toBeInTheDocument();
 
     fireEvent.keyDown(screen.getByRole('button', { name: /Step 2 of 7: Local Outputs/i }), { key: 'End' });
 
@@ -218,6 +229,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Setup' });
     await screen.findByRole('heading', { name: 'Wizard Progress' });
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
+    expandDisclosure('Show file fallback');
 
     fireEvent.click(screen.getByRole('button', { name: 'Help for File path' }));
 
@@ -237,6 +249,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Setup' });
     await screen.findByRole('heading', { name: 'Wizard Progress' });
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
+    expandDisclosure('Show file fallback');
 
     const helpButton = screen.getByRole('button', { name: 'Help for File path' });
     fireEvent.click(helpButton);
@@ -257,6 +270,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Setup' });
     await screen.findByRole('heading', { name: 'Wizard Progress' });
     fireEvent.click(screen.getByRole('button', { name: /Audit/i }));
+    expandDisclosure('Show capture posture');
 
     fireEvent.change(screen.getByLabelText('Audit channel enabled'), { target: { value: 'yes' } });
     fireEvent.change(screen.getByLabelText('Capture response bodies'), { target: { value: 'yes' } });
@@ -383,6 +397,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/learn');
 
     await screen.findByRole('heading', { name: 'Learn' });
+    expandDisclosure('Show question index');
     fireEvent.change(screen.getByPlaceholderText('datadog audit recent events simulate'), {
       target: { value: 'audit' },
     });
@@ -453,6 +468,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/');
 
     await screen.findByRole('heading', { name: 'Dashboard' });
+    expandDisclosure('Show channel posture');
     expect(await screen.findByRole('heading', { name: 'Channel posture' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Channel posture unavailable' }, { timeout: 4_000 })).toBeInTheDocument();
     expect(await screen.findByText(/default and audit channel runtime details/i, {}, { timeout: 4_000 })).toBeInTheDocument();
@@ -584,8 +600,9 @@ describe('React operator UI pages', () => {
       },
     });
 
-    const previewCard = (await screen.findByRole('heading', { name: 'Review the merged config' })).closest('aside');
+    const previewCard = (await screen.findByRole('heading', { name: 'Review the merged config' })).closest('.authoring-guide-card');
     expect(previewCard).not.toBeNull();
+    expandDisclosure('Show merged config preview', previewCard as HTMLElement);
     expect(previewCard).toHaveTextContent(/backup-http/);
     expect(previewCard).toHaveTextContent(/backup\.example\.com/);
 
@@ -604,6 +621,7 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Search & Filters')).toBeInTheDocument();
     expect(screen.getByText('Signal Slices')).toBeInTheDocument();
     await screen.findByRole('button', { name: /#103/i });
+    expandDisclosure('Show search and filters');
     fireEvent.change(screen.getByPlaceholderText('status 500 checkout auth'), { target: { value: 'timeout' } });
     expect(await screen.findByRole('button', { name: /#102/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /#103/i })).not.toBeInTheDocument();
@@ -864,6 +882,7 @@ describe('React operator UI pages', () => {
       target: { value: '{"headers":{"x-env":"prod"}}' },
     });
 
+    expandDisclosure('Show merged config preview');
     expect(await screen.findByText(/provide a name or sink type before previewing this reusable config/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeDisabled();
 
@@ -895,6 +914,7 @@ describe('React operator UI pages', () => {
       target: { value: '{"staticFields":{"team":"payments"}}' },
     });
 
+    expandDisclosure('Show processing preview');
     expect(await screen.findByText(/provide a profile or template name before previewing this processing config/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeDisabled();
 
@@ -938,6 +958,7 @@ describe('React operator UI pages', () => {
 
     const exportSection = screen.getByRole('heading', { name: 'Export preview' }).closest('section');
     expect(exportSection).not.toBeNull();
+    expandDisclosure('Show export details', exportSection as HTMLElement);
     fireEvent.change(within(exportSection as HTMLElement).getByRole('combobox'), {
       target: {
         value: 'json',

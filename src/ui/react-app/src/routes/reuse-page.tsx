@@ -3,7 +3,7 @@ import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../compone
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import { Badge, Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import { Badge, Button, Card, CodeBlock, DisclosureSection, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 type ReuseKind =
   | 'remote-http-default'
@@ -251,6 +251,10 @@ export function ReusePage(): JSX.Element {
                 eyebrow="Preview"
                 title="Review the merged config"
                 summary="The preview shows the full logging config after this reusable definition is merged into the live runtime snapshot."
+                collapsible
+                defaultOpen={false}
+                openLabel="Show merged config preview"
+                closeLabel="Hide merged config preview"
                 facts={[
                   { label: 'Apply readiness', value: preview?.error ? 'Fix draft issues first' : preview ? 'Preview available' : 'Waiting for JSON' },
                   { label: 'Live base config', value: 'Loaded from /plugins/logging' },
@@ -271,7 +275,9 @@ export function ReusePage(): JSX.Element {
               </AuthoringGuide>
             </div>
 
-            {preview && !preview.error ? (
+            {preview?.error ? (
+              <Notice tone="danger">{preview.error}</Notice>
+            ) : preview ? (
               <section className="authoring-preview-panel">
                 <div className="authoring-preview-panel-head">
                   <div>
@@ -315,33 +321,36 @@ export function ReusePage(): JSX.Element {
               />
 
               <div className="authoring-preview-stack">
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Remote defaults</h3>
-                      <p className="muted-copy">Live shared defaults resolved by outputs before explicit per-destination overrides.</p>
-                    </div>
-                  </div>
+                <DisclosureSection
+                  className="authoring-preview-panel"
+                  defaultOpen={false}
+                  openLabel="Show remote defaults"
+                  closeLabel="Hide remote defaults"
+                  summary="Live shared defaults resolved by outputs before explicit per-destination overrides."
+                  title="Remote defaults"
+                >
                   <CodeBlock language="json" value={JSON.stringify(remoteDefaults, null, 2)} />
-                </section>
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Output templates</h3>
-                      <p className="muted-copy">Named HTTP, OTLP, and sink templates currently available to workflow authors.</p>
-                    </div>
-                  </div>
+                </DisclosureSection>
+                <DisclosureSection
+                  className="authoring-preview-panel"
+                  defaultOpen={false}
+                  openLabel="Show output templates"
+                  closeLabel="Hide output templates"
+                  summary="Named HTTP, OTLP, and sink templates currently available to workflow authors."
+                  title="Output templates"
+                >
                   <CodeBlock language="json" value={JSON.stringify(templateOutputs, null, 2)} />
-                </section>
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Delivery templates</h3>
-                      <p className="muted-copy">Shared delivery defaults used to keep queue, retry, and spillover posture consistent.</p>
-                    </div>
-                  </div>
+                </DisclosureSection>
+                <DisclosureSection
+                  className="authoring-preview-panel"
+                  defaultOpen={false}
+                  openLabel="Show delivery templates"
+                  closeLabel="Hide delivery templates"
+                  summary="Shared delivery defaults used to keep queue, retry, and spillover posture consistent."
+                  title="Delivery templates"
+                >
                   <CodeBlock language="json" value={JSON.stringify(deliveryTemplates, null, 2)} />
-                </section>
+                </DisclosureSection>
               </div>
             </Card>
 
@@ -350,6 +359,10 @@ export function ReusePage(): JSX.Element {
               title="Draft reusable config"
               summary="Build one reusable definition at a time, preview the merged logging config, then commit it through the same config-history path used by the rest of the authoring UI."
               className="authoring-sidebar-rail authoring-support-rail"
+              collapsible
+              defaultOpen={false}
+              openLabel="Show reusable-config guide"
+              closeLabel="Hide reusable-config guide"
               facts={[
                 { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
                 { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },

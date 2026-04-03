@@ -362,6 +362,10 @@ export function OutputsPage(): JSX.Element {
                 <AuthoringSection
                   title="OTLP transport details"
                   summary="Keep the OTLP protocol and resource metadata together so collector-specific tweaks stay readable."
+                  collapsible
+                  defaultOpen={false}
+                  openLabel="Show OTLP details"
+                  closeLabel="Hide OTLP details"
                 >
                   <Field {...withHelpId({ label: 'Protocol' }, 'destination-workflows')}>
                     <SelectInput value={draft.otlpProtocol} onChange={(event) => setDraftValue('otlpProtocol', event.currentTarget.value)}>
@@ -393,6 +397,10 @@ export function OutputsPage(): JSX.Element {
                   ? 'Sink drafts keep their nested config JSON visible because that is where the concrete transport details live.'
                   : 'Auth stays optional here. If you need it, keep it in the logging transport-auth shape so the server-side validator stays authoritative.'}
                 layout="stack"
+                collapsible
+                defaultOpen={Boolean(draft.authJson.trim() || draft.sinkConfigJson.trim())}
+                openLabel={draft.type === 'sinks' ? 'Show sink config and auth' : 'Show auth and credentials'}
+                closeLabel={draft.type === 'sinks' ? 'Hide sink config and auth' : 'Hide auth and credentials'}
               >
                 <Field
                   {...withHelpId({
@@ -413,6 +421,15 @@ export function OutputsPage(): JSX.Element {
               <AuthoringSection
                 title="Routing filters"
                 summary="Only add filters if this destination should diverge from the default channel or event mix."
+                collapsible
+                defaultOpen={Boolean(
+                  draft.routingChannels.trim()
+                  || draft.routingEvents.trim()
+                  || draft.routingLevels.trim()
+                  || draft.routingOutcomes.trim(),
+                )}
+                openLabel="Show routing filters"
+                closeLabel="Hide routing filters"
               >
                 <Field {...withHelpId({ label: 'Channels (comma-separated)' }, 'destination-workflows')}>
                   <TextInput value={draft.routingChannels} onChange={(event) => setDraftValue('routingChannels', event.currentTarget.value)} placeholder="default,audit" />
@@ -437,6 +454,10 @@ export function OutputsPage(): JSX.Element {
               eyebrow="Preview"
               title="Review the merged config"
               summary="PlugCore builds the full logging config with this draft merged in before it writes anything to config history."
+              collapsible
+              defaultOpen={false}
+              openLabel="Show merged config preview"
+              closeLabel="Hide merged config preview"
               facts={[
                 { label: 'Selected transport', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
                 { label: 'Preview state', value: preview?.error ? 'Fix draft issues first' : preview ? 'Preview available' : 'Waiting for config' },
@@ -528,6 +549,10 @@ export function OutputsPage(): JSX.Element {
             eyebrow="Authoring"
             title="Add a destination"
             summary="Start from the transport you need, then keep auth and routing as small as possible."
+            collapsible
+            defaultOpen={false}
+            openLabel="Show authoring guide"
+            closeLabel="Hide authoring guide"
             facts={[
               { label: 'Selected draft', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
               {
@@ -560,6 +585,10 @@ export function OutputsPage(): JSX.Element {
           eyebrow="Authoring"
           title="Add a destination"
           summary="Start from the transport you need, then keep auth and routing as small as possible."
+          collapsible
+          defaultOpen={false}
+          openLabel="Show authoring guide"
+          closeLabel="Hide authoring guide"
           facts={[
             { label: 'Selected draft', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
             {

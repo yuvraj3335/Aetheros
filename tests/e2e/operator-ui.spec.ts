@@ -46,6 +46,7 @@ test.describe('operator UI browser flows', () => {
 
     await page.getByRole('textbox', { name: 'Destination URL' }).fill(app.intakeUrl);
     await page.getByRole('textbox', { name: 'Profile or sink type' }).fill('generic');
+    await page.getByRole('button', { name: 'Show authentication' }).click();
     await page.getByRole('combobox', { name: 'Auth type' }).selectOption('none');
 
     for (let count = 0; count < 4; count += 1) {

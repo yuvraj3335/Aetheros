@@ -247,6 +247,10 @@ export function RecipesPage(): JSX.Element {
               title={selectedRecipe?.name ?? 'Choose a scenario'}
               summary={selectedRecipe?.description ?? 'Select a recipe to review its full bundle, change summary, and export/apply path.'}
               className="recipe-guide-rail"
+              collapsible
+              defaultOpen={false}
+              openLabel="Show selected recipe details"
+              closeLabel="Hide selected recipe details"
               facts={[
                 { label: 'Recipes', value: recipes.length },
                 { label: 'Mode', value: customizeMode ? 'Customized preview' : 'Stock preview' },

@@ -163,6 +163,8 @@ export function ConfigurationPage(): JSX.Element {
   const [ruleTestId, setRuleTestId] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<ConfigValidationResponse | null>(null);
   const [validationBusy, setValidationBusy] = useState(false);
+  const [validationReviewOpen, setValidationReviewOpen] = useState(false);
+  const [historyPreviewOpen, setHistoryPreviewOpen] = useState(false);
 
   const configLoaded = pluginQuery.data?.config;
   const currentRevisionId = pluginQuery.data?.configHistory.currentRevisionId ?? null;
@@ -233,6 +235,18 @@ export function ConfigurationPage(): JSX.Element {
     };
   }, [currentConfigTextFromQuery, currentRevisionId, exportFormat, otelExportSupported, pushToast]);
 
+  useEffect(() => {
+    if (validationResult) {
+      setValidationReviewOpen(true);
+    }
+  }, [validationResult]);
+
+  useEffect(() => {
+    if (historyBusy || historyError || historyPayload) {
+      setHistoryPreviewOpen(true);
+    }
+  }, [historyBusy, historyError, historyPayload]);
+
   const configLoading = pluginQuery.isLoading && !configLoaded;
   const configUnavailable = pluginQuery.isError && !configLoaded;
   const rulesLoading = rulesQuery.isLoading && !rulesQuery.data;
@@ -240,6 +254,8 @@ export function ConfigurationPage(): JSX.Element {
   const historyLoading = historyQuery.isLoading && !historyQuery.data;
   const historyUnavailable = historyQuery.isError && !historyQuery.data;
   const ruleUpdateRequiresId = ruleDraft.mode === 'update' && !ruleDraft.id.trim();
+  const validationReviewExpanded = validationReviewOpen || Boolean(validationResult);
+  const historyPreviewExpanded = historyPreviewOpen || historyBusy || Boolean(historyError) || Boolean(historyPayload);
   const setRuleDraftValue = <Key extends keyof RuleDraft>(key: Key, value: RuleDraft[Key]) => {
     setRuleDraft((current) => ({ ...current, [key]: value }));
   };
@@ -534,6 +550,11 @@ export function ConfigurationPage(): JSX.Element {
               title="Validation review"
               summary="Run validation before apply so PlugCore can group the highest-signal config errors and warnings for you."
               layout="stack"
+              collapsible
+              open={validationReviewExpanded}
+              onOpenChange={setValidationReviewOpen}
+              openLabel="Show validation review"
+              closeLabel="Hide validation review"
             >
               {validationResult ? (
                 validationResult.summary.totalCount > 0 ? (
@@ -581,6 +602,10 @@ export function ConfigurationPage(): JSX.Element {
             eyebrow="Apply Path"
             title="Review the authoring posture"
             summary="The editor works against the live logging config snapshot, validation stays server-backed, and apply still posts the full merged config through the config-history endpoint."
+            collapsible
+            defaultOpen={editorIsDirty || validationBusy || Boolean(validationResult)}
+            openLabel="Show authoring posture"
+            closeLabel="Hide authoring posture"
             facts={[
               { label: 'Revision', value: currentRevisionId ?? 'No stored revision yet' },
               { label: 'Draft status', value: validationStatus },
@@ -758,6 +783,10 @@ export function ConfigurationPage(): JSX.Element {
               eyebrow="Export"
               title="Render the current config"
               summary="Choose the format you want to share. Export preview always reflects the current live logging config snapshot rather than any unsaved editor draft."
+              collapsible
+              defaultOpen={false}
+              openLabel="Show export details"
+              closeLabel="Hide export details"
               facts={[
                 { label: 'Preview state', value: exportStatus },
                 { label: 'OTel export', value: otelExportSupported ? 'Supported by current outputs' : 'Needs OTLP or supported HTTP partner output' },
@@ -956,6 +985,14 @@ export function ConfigurationPage(): JSX.Element {
             <AuthoringSection
               title="JSON overrides"
               summary="Keep headers, config overrides, and delivery overrides together so route-level divergence is still readable before you send the request."
+              collapsible
+              defaultOpen={Boolean(
+                ruleDraft.headersJson.trim()
+                || ruleDraft.configJson.trim()
+                || ruleDraft.deliveryJson.trim(),
+              )}
+              openLabel="Show JSON overrides"
+              closeLabel="Hide JSON overrides"
             >
               <Field {...withHelpId({ label: 'Headers JSON' }, 'rule-overrides')}>
                 <TextArea rows={5} value={ruleDraft.headersJson} onChange={(event) => setRuleDraftValue('headersJson', event.currentTarget.value)} />
@@ -1053,6 +1090,11 @@ export function ConfigurationPage(): JSX.Element {
             eyebrow="Preview"
             title="Selected history payload"
             summary="History previews stay sanitized. Use them to inspect stored snapshots and diffs without accidentally treating the editor draft as the source of truth."
+            collapsible
+            open={historyPreviewExpanded}
+            onOpenChange={setHistoryPreviewOpen}
+            openLabel="Show history payload"
+            closeLabel="Hide history payload"
             facts={[
               { label: 'Selected revision', value: selectedRevisionId || 'Choose a revision first' },
               { label: 'Current revision', value: currentRevisionId ?? 'Unavailable' },

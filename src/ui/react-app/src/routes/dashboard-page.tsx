@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   CodeBlock,
+  DisclosureSection,
   EmptyState,
   HealthBadge,
   MetricCard,
@@ -250,13 +251,15 @@ export function DashboardPage(): JSX.Element {
 
   const dashboardSupportRail = (
     <>
-      <section className="runtime-support-section dashboard-compact-section">
-        <div className="runtime-section-head">
-          <div className="runtime-section-copy">
-            <h3>Quick paths</h3>
-            <p className="table-subtle">Jump straight into the operator workflow you need.</p>
-          </div>
-        </div>
+      <DisclosureSection
+        className="runtime-support-section dashboard-compact-section"
+        defaultOpen={false}
+        meta={`${DASHBOARD_QUICK_PATHS.length} routes`}
+        openLabel="Show quick paths"
+        closeLabel="Hide quick paths"
+        summary="Jump straight into the operator workflow you need."
+        title="Quick paths"
+      >
         <div className="dashboard-quick-links">
           {DASHBOARD_QUICK_PATHS.map((link) => (
             <Link key={link.to} className="panel-link" to={link.to}>
@@ -264,15 +267,17 @@ export function DashboardPage(): JSX.Element {
             </Link>
           ))}
         </div>
-      </section>
+      </DisclosureSection>
 
-      <section className="runtime-support-section dashboard-compact-section">
-        <div className="runtime-section-head">
-          <div className="runtime-section-copy">
-            <h3>Channel posture</h3>
-            <p className="table-subtle">Default and audit runtime policy at a glance.</p>
-          </div>
-        </div>
+      <DisclosureSection
+        className="runtime-support-section dashboard-compact-section"
+        defaultOpen={false}
+        meta={runtime?.channels ? '2 channels' : pluginQuery.isError ? 'Unavailable' : 'Loading'}
+        openLabel="Show channel posture"
+        closeLabel="Hide channel posture"
+        summary="Default and audit runtime policy at a glance."
+        title="Channel posture"
+      >
         {!runtime?.channels ? (
           <EmptyState
             title={pluginQuery.isError ? 'Channel posture unavailable' : 'Loading channel posture'}
@@ -304,15 +309,17 @@ export function DashboardPage(): JSX.Element {
             })}
           </div>
         )}
-      </section>
+      </DisclosureSection>
 
-      <section className="runtime-support-section dashboard-compact-section">
-        <div className="runtime-section-head">
-          <div className="runtime-section-copy">
-            <h3>Capability catalog</h3>
-            <p className="table-subtle">What PlugCore exposes through the operator surface today.</p>
-          </div>
-        </div>
+      <DisclosureSection
+        className="runtime-support-section dashboard-compact-section"
+        defaultOpen={false}
+        meta={capabilitiesQuery.data ? `${formatNumber(totalCapabilities)} capabilities` : capabilitiesQuery.isError ? 'Unavailable' : 'Loading'}
+        openLabel="Show capability catalog"
+        closeLabel="Hide capability catalog"
+        summary="What PlugCore exposes through the operator surface today."
+        title="Capability catalog"
+      >
         {!capabilitiesQuery.data ? (
           <EmptyState
             title={capabilitiesQuery.isError ? 'Capability catalog unavailable' : 'Loading capability catalog'}
@@ -343,7 +350,7 @@ export function DashboardPage(): JSX.Element {
             </div>
           </div>
         )}
-      </section>
+      </DisclosureSection>
     </>
   );
 
@@ -546,15 +553,17 @@ export function DashboardPage(): JSX.Element {
             </div>
 
             <aside className="dashboard-primary-rail">
-              <section className="runtime-support-section dashboard-compact-section">
-                <div className="runtime-section-head">
-                  <div className="runtime-section-copy">
-                    <h3>What&apos;s Next</h3>
-                    <p className="table-subtle">The single highest-impact operator step after the first log appears.</p>
-                  </div>
-                </div>
+              <DisclosureSection
+                className="runtime-support-section dashboard-compact-section"
+                defaultOpen={false}
+                meta={setupProgress.recommendation ? `${setupProgress.percentComplete}% complete` : 'Ready'}
+                openLabel="Show next step"
+                closeLabel="Hide next step"
+                summary="The single highest-impact operator step after the first log appears."
+                title="What&apos;s Next"
+              >
                 {recommendationContent}
-              </section>
+              </DisclosureSection>
               {dashboardSupportRail}
             </aside>
           </div>

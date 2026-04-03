@@ -393,6 +393,87 @@ export function SectionGrid({ children }: { children: ReactNode }): JSX.Element 
   return <div className="section-grid">{children}</div>;
 }
 
+export function DisclosureSection({
+  eyebrow,
+  title,
+  summary,
+  meta,
+  defaultOpen = false,
+  open,
+  onOpenChange,
+  openLabel = 'Show details',
+  closeLabel = 'Hide details',
+  helpId,
+  className,
+  panelClassName,
+  children,
+}: {
+  eyebrow?: ReactNode;
+  title: ReactNode;
+  summary?: ReactNode;
+  meta?: ReactNode;
+  defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (nextOpen: boolean) => void;
+  openLabel?: string;
+  closeLabel?: string;
+  helpId?: string;
+  className?: string;
+  panelClassName?: string;
+  children: ReactNode;
+}): JSX.Element {
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const panelId = useId();
+  const controlled = typeof open === 'boolean';
+  const expanded = controlled ? open : internalOpen;
+  const toggleLabel = expanded ? closeLabel : openLabel;
+
+  const toggle = () => {
+    const nextOpen = !expanded;
+    if (!controlled) {
+      setInternalOpen(nextOpen);
+    }
+    onOpenChange?.(nextOpen);
+  };
+
+  return (
+    <section className={cn('disclosure-section', expanded && 'disclosure-section-open', className)}>
+      <div className="disclosure-header">
+        <div className="disclosure-copy">
+          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+          <h3>{title}</h3>
+          {summary ? <p className="muted-copy disclosure-summary">{summary}</p> : null}
+        </div>
+        <div className="disclosure-header-side">
+          {meta ? <div className="disclosure-meta">{meta}</div> : null}
+          <div className="disclosure-header-actions">
+            {helpId ? (
+              <div className="section-support-links">
+                <LearnMoreLink capabilityId={helpId} />
+                <CapabilityHelpButton capabilityId={helpId} />
+              </div>
+            ) : null}
+            <button
+              aria-controls={panelId}
+              aria-expanded={expanded}
+              className={cn('disclosure-toggle', expanded && 'disclosure-toggle-open')}
+              onClick={toggle}
+              type="button"
+            >
+              <span className="disclosure-toggle-label">{toggleLabel}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      {expanded ? (
+        <div id={panelId} className={cn('disclosure-panel', panelClassName)}>
+          {children}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export function KeyValueList({
   entries,
 }: {

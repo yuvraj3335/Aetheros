@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '../lib/format.js';
-import { KeyValueList } from './ui.js';
+import { DisclosureSection, KeyValueList } from './ui.js';
 
 export function AuthoringSection({
   title,
@@ -8,13 +8,46 @@ export function AuthoringSection({
   children,
   layout = 'grid',
   className,
+  collapsible = false,
+  defaultOpen = false,
+  open,
+  onOpenChange,
+  openLabel,
+  closeLabel,
+  meta,
 }: {
   title: string;
   summary: string;
   children: ReactNode;
   layout?: 'grid' | 'stack';
   className?: string;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (nextOpen: boolean) => void;
+  openLabel?: string;
+  closeLabel?: string;
+  meta?: ReactNode;
 }): JSX.Element {
+  if (collapsible) {
+    return (
+      <DisclosureSection
+        className={cn('workflow-section', className)}
+        closeLabel={closeLabel}
+        defaultOpen={defaultOpen}
+        meta={meta}
+        onOpenChange={onOpenChange}
+        open={open}
+        openLabel={openLabel}
+        panelClassName={layout === 'grid' ? 'workflow-form-grid workflow-section-fields' : 'page-stack workflow-section-fields'}
+        summary={summary}
+        title={title}
+      >
+        {children}
+      </DisclosureSection>
+    );
+  }
+
   return (
     <section className={cn('workflow-section', className)}>
       <div className="workflow-section-header">
@@ -38,6 +71,13 @@ export function AuthoringGuide({
   actions,
   children,
   className,
+  collapsible = false,
+  defaultOpen = false,
+  open,
+  onOpenChange,
+  openLabel,
+  closeLabel,
+  meta,
 }: {
   eyebrow?: string;
   title: string;
@@ -46,7 +86,37 @@ export function AuthoringGuide({
   actions?: ReactNode;
   children?: ReactNode;
   className?: string;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (nextOpen: boolean) => void;
+  openLabel?: string;
+  closeLabel?: string;
+  meta?: ReactNode;
 }): JSX.Element {
+  if (collapsible) {
+    return (
+      <div className={cn('workflow-guide-card', 'authoring-guide-card', className)}>
+        <DisclosureSection
+          closeLabel={closeLabel}
+          defaultOpen={defaultOpen}
+          eyebrow={eyebrow}
+          meta={meta}
+          onOpenChange={onOpenChange}
+          open={open}
+          openLabel={openLabel}
+          panelClassName="page-stack authoring-guide-panel"
+          summary={summary}
+          title={title}
+        >
+          {facts?.length ? <KeyValueList entries={facts} /> : null}
+          {children}
+        </DisclosureSection>
+        {actions ? <div className="button-row workflow-action-row">{actions}</div> : null}
+      </div>
+    );
+  }
+
   return (
     <aside className={cn('workflow-guide-card', 'authoring-guide-card', className)}>
       <div className="workflow-guide-copy">

@@ -5,7 +5,7 @@ import { api, recentEventsQueryOptions } from '../lib/api.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import { Badge, Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import { Badge, Button, Card, CodeBlock, DisclosureSection, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 type ProcessingKind = 'enrichment-profile' | 'processor-template' | 'redaction-profile' | 'masking-profile';
 
@@ -274,6 +274,10 @@ export function ProcessingPage(): JSX.Element {
                 eyebrow="Preview"
                 title="Review the merged processing config"
                 summary="The preview shows the full logging config after the current enrichment or privacy asset is merged into the live runtime snapshot."
+                collapsible
+                defaultOpen={false}
+                openLabel="Show processing preview"
+                closeLabel="Hide processing preview"
                 facts={[
                   { label: 'Apply readiness', value: preview?.error ? 'Fix draft issues first' : preview ? 'Preview available' : 'Waiting for JSON' },
                   { label: 'Live base config', value: 'Loaded from /plugins/logging' },
@@ -294,7 +298,9 @@ export function ProcessingPage(): JSX.Element {
               </AuthoringGuide>
             </div>
 
-            {preview && !preview.error ? (
+            {preview?.error ? (
+              <Notice tone="danger">{preview.error}</Notice>
+            ) : preview ? (
               <section className="authoring-preview-panel">
                 <div className="authoring-preview-panel-head">
                   <div>
@@ -338,36 +344,39 @@ export function ProcessingPage(): JSX.Element {
               />
 
               <div className="authoring-preview-stack">
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Enrichment profiles</h3>
-                      <p className="muted-copy">Shared context and static-field assets currently available to the runtime.</p>
-                    </div>
-                  </div>
+                <DisclosureSection
+                  className="authoring-preview-panel"
+                  defaultOpen={false}
+                  openLabel="Show enrichment profiles"
+                  closeLabel="Hide enrichment profiles"
+                  summary="Shared context and static-field assets currently available to the runtime."
+                  title="Enrichment profiles"
+                >
                   <CodeBlock language="json" value={JSON.stringify(enrichmentProfiles ?? {}, null, 2)} />
-                </section>
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Processor templates</h3>
-                      <p className="muted-copy">Reusable processor chains the runtime can resolve into the effective enrichment pipeline.</p>
-                    </div>
-                  </div>
+                </DisclosureSection>
+                <DisclosureSection
+                  className="authoring-preview-panel"
+                  defaultOpen={false}
+                  openLabel="Show processor templates"
+                  closeLabel="Hide processor templates"
+                  summary="Reusable processor chains the runtime can resolve into the effective enrichment pipeline."
+                  title="Processor templates"
+                >
                   <CodeBlock language="json" value={JSON.stringify(processorTemplates ?? {}, null, 2)} />
-                </section>
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Privacy profiles</h3>
-                      <p className="muted-copy">Redaction and masking assets that protect data before it leaves the sidecar.</p>
-                    </div>
-                  </div>
+                </DisclosureSection>
+                <DisclosureSection
+                  className="authoring-preview-panel"
+                  defaultOpen={false}
+                  openLabel="Show privacy profiles"
+                  closeLabel="Hide privacy profiles"
+                  summary="Redaction and masking assets that protect data before it leaves the sidecar."
+                  title="Privacy profiles"
+                >
                   <CodeBlock language="json" value={JSON.stringify({
                     redactionProfiles: redactionProfiles ?? {},
                     maskingProfiles: maskingProfiles ?? {},
                   }, null, 2)} />
-                </section>
+                </DisclosureSection>
               </div>
             </Card>
 
@@ -376,6 +385,10 @@ export function ProcessingPage(): JSX.Element {
               title="Draft processing assets"
               summary="Build one reusable processing asset at a time, preview the merged logging config, then commit it through config history once it looks right."
               className="authoring-sidebar-rail authoring-support-rail"
+              collapsible
+              defaultOpen={false}
+              openLabel="Show processing guide"
+              closeLabel="Hide processing guide"
               facts={[
                 { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
                 { label: 'Asset name', value: draft.name.trim() || 'Not set yet' },
@@ -463,6 +476,10 @@ export function ProcessingPage(): JSX.Element {
                     <AuthoringSection
                       title="Headers and state"
                       summary="Keep request headers, response headers, and state in one place so you can quickly see which sources redaction and masking will inspect."
+                      collapsible
+                      defaultOpen={false}
+                      openLabel="Show headers and state"
+                      closeLabel="Hide headers and state"
                     >
                       <Field {...withHelpId({ label: 'Request headers JSON' }, 'privacy-preview')}>
                         <TextArea rows={4} value={privacySample.requestHeaders} onChange={(event) => setPrivacySampleValue('requestHeaders', event.currentTarget.value)} />
@@ -478,6 +495,10 @@ export function ProcessingPage(): JSX.Element {
                     <AuthoringSection
                       title="Bodies"
                       summary="Keep the request and response payloads readable so the before/after preview makes it obvious which values were redacted or masked."
+                      collapsible
+                      defaultOpen={false}
+                      openLabel="Show bodies"
+                      closeLabel="Hide bodies"
                     >
                       <Field {...withHelpId({ label: 'Request body' }, 'privacy-preview')}>
                         <TextArea rows={5} value={privacySample.requestBody} onChange={(event) => setPrivacySampleValue('requestBody', event.currentTarget.value)} />
@@ -495,6 +516,10 @@ export function ProcessingPage(): JSX.Element {
                 eyebrow="Preview"
                 title="Run the privacy pipeline"
                 summary="This preview never mutates runtime state. It resolves the effective privacy config, applies it to a recent or sample event, and shows the before/after diff."
+                collapsible
+                defaultOpen={false}
+                openLabel="Show privacy preview controls"
+                closeLabel="Hide privacy preview controls"
                 facts={[
                   { label: 'Source mode', value: privacySource === 'recent' ? 'Recent event buffer' : 'Guided sample' },
                   { label: 'Override config', value: preview && !preview.error ? 'Uses current draft preview' : 'Uses persisted config' },

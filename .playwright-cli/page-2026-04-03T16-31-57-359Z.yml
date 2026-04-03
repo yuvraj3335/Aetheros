@@ -1,0 +1,739 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - generic [ref=e8]: /ui
+      - heading "Operator UI" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+    - navigation [ref=e12]:
+      - generic [ref=e13]:
+        - paragraph [ref=e14]: Overview
+        - generic [ref=e15]:
+          - link "Dashboard" [ref=e16] [cursor=pointer]:
+            - /url: /ui
+          - link "Capabilities" [ref=e17] [cursor=pointer]:
+            - /url: /ui/capabilities
+          - link "Setup" [ref=e18] [cursor=pointer]:
+            - /url: /ui/setup
+          - link "Recipes" [ref=e19] [cursor=pointer]:
+            - /url: /ui/recipes
+          - link "Learn" [ref=e20] [cursor=pointer]:
+            - /url: /ui/learn
+      - generic [ref=e21]:
+        - paragraph [ref=e22]: Runtime
+        - generic [ref=e23]:
+          - link "Channels" [ref=e24] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Outputs" [ref=e25] [cursor=pointer]:
+            - /url: /ui/outputs
+          - link "Event Inspector" [ref=e26] [cursor=pointer]:
+            - /url: /ui/events
+          - link "Payload Simulator" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+          - link "Delivery & Controls" [ref=e28] [cursor=pointer]:
+            - /url: /ui/delivery
+          - link "Spillover Ops" [ref=e29] [cursor=pointer]:
+            - /url: /ui/spillover
+          - link "Metrics & Alerts" [ref=e30] [cursor=pointer]:
+            - /url: /ui/metrics
+      - generic [ref=e31]:
+        - paragraph [ref=e32]: Configure
+        - generic [ref=e33]:
+          - link "Reusable Config" [ref=e34] [cursor=pointer]:
+            - /url: /ui/reuse
+          - link "Processing" [ref=e35] [cursor=pointer]:
+            - /url: /ui/processing
+          - link "Configuration" [ref=e36] [cursor=pointer]:
+            - /url: /ui/configuration
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - generic [ref=e39]: "Setup: 1/5"
+        - link "Setup wizard" [ref=e40] [cursor=pointer]:
+          - /url: /ui/setup
+      - paragraph [ref=e41]:
+        - generic [ref=e42]: Compatibility Alias
+        - text: "`/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI."
+  - main [ref=e43]:
+    - generic [ref=e44]:
+      - generic [ref=e46]:
+        - generic [ref=e47]: Up 9m 10s
+        - generic [ref=e48]: /
+        - generic [ref=e49]: Logging active
+      - generic [ref=e50]:
+        - 'link "Guide: Local Dev" [ref=e51] [cursor=pointer]':
+          - /url: /ui/learn#tutorial-local-dev
+        - link "API reference" [ref=e52] [cursor=pointer]:
+          - /url: /ui/learn#api-getCapabilities
+        - link "API Docs" [ref=e53] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e55]:
+      - generic [ref=e56]:
+        - generic [ref=e57]:
+          - paragraph [ref=e59]: Operator Guides
+          - generic [ref=e60]:
+            - heading "Learn" [level=1] [ref=e62]
+            - paragraph [ref=e64]: PlugCore's tutorials, admin API reference, and workflow routing live here. Everything on this page is generated from the shipped recipe library, capability catalog, and OpenAPI-backed admin contract exposed by the running sidecar.
+        - generic [ref=e66]:
+          - link "Learn more" [ref=e67] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-guided-setup
+          - button "Help for Guided Setup" [ref=e69] [cursor=pointer]: i
+      - generic [ref=e71]:
+        - generic [ref=e72]:
+          - generic [ref=e73]:
+            - paragraph [ref=e74]: Admin API
+            - heading "Interactive API explorer" [level=2] [ref=e75]
+            - paragraph [ref=e76]:
+              - text: The endpoint list, descriptions, and example payloads come from the live OpenAPI document at
+              - code [ref=e77]: /api-docs/json
+              - text: .
+          - generic [ref=e78]:
+            - generic [ref=e79]: 38 visible
+            - generic [ref=e80]: 38 endpoints
+        - generic [ref=e81]:
+          - generic [ref=e82]:
+            - generic [ref=e83]:
+              - generic [ref=e84]:
+                - heading "Endpoints" [level=2] [ref=e85]
+                - paragraph [ref=e86]: Search all admin routes and pick one to inspect or execute.
+              - generic [ref=e89]: 38 visible
+            - generic [ref=e90]:
+              - generic [ref=e91]:
+                - generic [ref=e93]: Filter endpoints
+                - textbox "Filter endpoints" [ref=e95]:
+                  - /placeholder: health metrics events rules
+              - generic [ref=e96]:
+                - button "GET /config Current bootstrap config snapshot or an unavailable message. Config" [ref=e97] [cursor=pointer]:
+                  - generic [ref=e98]:
+                    - generic [ref=e99]: GET
+                    - generic [ref=e100]: /config
+                  - paragraph [ref=e101]: Current bootstrap config snapshot or an unavailable message.
+                  - paragraph [ref=e102]: Config
+                - 'button "GET /config/export/{format} Current PlugCore logging config rendered in the requested export format. Config" [ref=e103] [cursor=pointer]':
+                  - generic [ref=e104]:
+                    - generic [ref=e105]: GET
+                    - generic [ref=e106]: "/config/export/{format}"
+                  - paragraph [ref=e107]: Current PlugCore logging config rendered in the requested export format.
+                  - paragraph [ref=e108]: Config
+                - button "POST /config/import Imported config translated into a PlugCore logging-config draft. Config" [ref=e109] [cursor=pointer]:
+                  - generic [ref=e110]:
+                    - generic [ref=e111]: POST
+                    - generic [ref=e112]: /config/import
+                  - paragraph [ref=e113]: Imported config translated into a PlugCore logging-config draft.
+                  - paragraph [ref=e114]: Config
+                - button "POST /config/validate Human-readable validation diagnostics for a bootstrap or logging config draft. Config" [ref=e115] [cursor=pointer]:
+                  - generic [ref=e116]:
+                    - generic [ref=e117]: POST
+                    - generic [ref=e118]: /config/validate
+                  - paragraph [ref=e119]: Human-readable validation diagnostics for a bootstrap or logging config draft.
+                  - paragraph [ref=e120]: Config
+                - button "PUT /config Updated runtime config snapshot. Config" [ref=e121] [cursor=pointer]:
+                  - generic [ref=e122]:
+                    - generic [ref=e123]: PUT
+                    - generic [ref=e124]: /config
+                  - paragraph [ref=e125]: Updated runtime config snapshot.
+                  - paragraph [ref=e126]: Config
+                - button "GET /events/aggregate Aggregated inspector event summary. Events" [ref=e127] [cursor=pointer]:
+                  - generic [ref=e128]:
+                    - generic [ref=e129]: GET
+                    - generic [ref=e130]: /events/aggregate
+                  - paragraph [ref=e131]: Aggregated inspector event summary.
+                  - paragraph [ref=e132]: Events
+                - button "GET /events/recent Recent inspector events. Events" [ref=e133] [cursor=pointer]:
+                  - generic [ref=e134]:
+                    - generic [ref=e135]: GET
+                    - generic [ref=e136]: /events/recent
+                  - paragraph [ref=e137]: Recent inspector events.
+                  - paragraph [ref=e138]: Events
+                - button "POST /events/privacy-preview Privacy preview result. Events" [ref=e139] [cursor=pointer]:
+                  - generic [ref=e140]:
+                    - generic [ref=e141]: POST
+                    - generic [ref=e142]: /events/privacy-preview
+                  - paragraph [ref=e143]: Privacy preview result.
+                  - paragraph [ref=e144]: Events
+                - button "POST /events/simulate Event simulation preview. Events" [ref=e145] [cursor=pointer]:
+                  - generic [ref=e146]:
+                    - generic [ref=e147]: POST
+                    - generic [ref=e148]: /events/simulate
+                  - paragraph [ref=e149]: Event simulation preview.
+                  - paragraph [ref=e150]: Events
+                - button "DELETE /events Inspector buffer cleared. Events" [ref=e151] [cursor=pointer]:
+                  - generic [ref=e152]:
+                    - generic [ref=e153]: DELETE
+                    - generic [ref=e154]: /events
+                  - paragraph [ref=e155]: Inspector buffer cleared.
+                  - paragraph [ref=e156]: Events
+                - button "GET /health Current admin API health summary. Health" [ref=e157] [cursor=pointer]:
+                  - generic [ref=e158]:
+                    - generic [ref=e159]: GET
+                    - generic [ref=e160]: /health
+                  - paragraph [ref=e161]: Current admin API health summary.
+                  - paragraph [ref=e162]: Health
+                - button "GET /metrics Prometheus metrics export. Metrics" [ref=e163] [cursor=pointer]:
+                  - generic [ref=e164]:
+                    - generic [ref=e165]: GET
+                    - generic [ref=e166]: /metrics
+                  - paragraph [ref=e167]: Prometheus metrics export.
+                  - paragraph [ref=e168]: Metrics
+                - button "GET /metrics/alerts Active threshold posture and alert recommendations. Metrics" [ref=e169] [cursor=pointer]:
+                  - generic [ref=e170]:
+                    - generic [ref=e171]: GET
+                    - generic [ref=e172]: /metrics/alerts
+                  - paragraph [ref=e173]: Active threshold posture and alert recommendations.
+                  - paragraph [ref=e174]: Metrics
+                - button "GET /metrics/json Structured metrics export. Metrics" [ref=e175] [cursor=pointer]:
+                  - generic [ref=e176]:
+                    - generic [ref=e177]: GET
+                    - generic [ref=e178]: /metrics/json
+                  - paragraph [ref=e179]: Structured metrics export.
+                  - paragraph [ref=e180]: Metrics
+                - button "GET /metrics/transitions Recent destination health transitions. Metrics" [ref=e181] [cursor=pointer]:
+                  - generic [ref=e182]:
+                    - generic [ref=e183]: GET
+                    - generic [ref=e184]: /metrics/transitions
+                  - paragraph [ref=e185]: Recent destination health transitions.
+                  - paragraph [ref=e186]: Metrics
+                - button "GET /plugins Registered plugins. Plugins" [ref=e187] [cursor=pointer]:
+                  - generic [ref=e188]:
+                    - generic [ref=e189]: GET
+                    - generic [ref=e190]: /plugins
+                  - paragraph [ref=e191]: Registered plugins.
+                  - paragraph [ref=e192]: Plugins
+                - 'button "GET /plugins/{name} Plugin detail response. Plugins" [ref=e193] [cursor=pointer]':
+                  - generic [ref=e194]:
+                    - generic [ref=e195]: GET
+                    - generic [ref=e196]: "/plugins/{name}"
+                  - paragraph [ref=e197]: Plugin detail response.
+                  - paragraph [ref=e198]: Plugins
+                - 'button "GET /plugins/{name}/config/history Redacted plugin config revision history. Plugins" [ref=e199] [cursor=pointer]':
+                  - generic [ref=e200]:
+                    - generic [ref=e201]: GET
+                    - generic [ref=e202]: "/plugins/{name}/config/history"
+                  - paragraph [ref=e203]: Redacted plugin config revision history.
+                  - paragraph [ref=e204]: Plugins
+                - 'button "GET /plugins/{name}/config/history/{revisionId} Single redacted plugin revision. Plugins" [ref=e205] [cursor=pointer]':
+                  - generic [ref=e206]:
+                    - generic [ref=e207]: GET
+                    - generic [ref=e208]: "/plugins/{name}/config/history/{revisionId}"
+                  - paragraph [ref=e209]: Single redacted plugin revision.
+                  - paragraph [ref=e210]: Plugins
+                - 'button "GET /plugins/{name}/config/history/diff Diff between two redacted plugin revisions. Plugins" [ref=e211] [cursor=pointer]':
+                  - generic [ref=e212]:
+                    - generic [ref=e213]: GET
+                    - generic [ref=e214]: "/plugins/{name}/config/history/diff"
+                  - paragraph [ref=e215]: Diff between two redacted plugin revisions.
+                  - paragraph [ref=e216]: Plugins
+                - 'button "POST /plugins/{name}/config/history/{revisionId}/rollback Rolled back plugin config. Plugins" [ref=e217] [cursor=pointer]':
+                  - generic [ref=e218]:
+                    - generic [ref=e219]: POST
+                    - generic [ref=e220]: "/plugins/{name}/config/history/{revisionId}/rollback"
+                  - paragraph [ref=e221]: Rolled back plugin config.
+                  - paragraph [ref=e222]: Plugins
+                - 'button "POST /plugins/{name}/config/history/apply Applied plugin config revision. Plugins" [ref=e223] [cursor=pointer]':
+                  - generic [ref=e224]:
+                    - generic [ref=e225]: POST
+                    - generic [ref=e226]: "/plugins/{name}/config/history/apply"
+                  - paragraph [ref=e227]: Applied plugin config revision.
+                  - paragraph [ref=e228]: Plugins
+                - 'button "POST /plugins/{name}/disable Plugin disabled. Plugins" [ref=e229] [cursor=pointer]':
+                  - generic [ref=e230]:
+                    - generic [ref=e231]: POST
+                    - generic [ref=e232]: "/plugins/{name}/disable"
+                  - paragraph [ref=e233]: Plugin disabled.
+                  - paragraph [ref=e234]: Plugins
+                - 'button "POST /plugins/{name}/enable Plugin enabled. Plugins" [ref=e235] [cursor=pointer]':
+                  - generic [ref=e236]:
+                    - generic [ref=e237]: POST
+                    - generic [ref=e238]: "/plugins/{name}/enable"
+                  - paragraph [ref=e239]: Plugin enabled.
+                  - paragraph [ref=e240]: Plugins
+                - 'button "POST /plugins/{name}/preflight Preflight result payload. Plugins" [ref=e241] [cursor=pointer]':
+                  - generic [ref=e242]:
+                    - generic [ref=e243]: POST
+                    - generic [ref=e244]: "/plugins/{name}/preflight"
+                  - paragraph [ref=e245]: Preflight result payload.
+                  - paragraph [ref=e246]: Plugins
+                - 'button "POST /plugins/{name}/runtime/actions/{action} Runtime action result payload. Plugins" [ref=e247] [cursor=pointer]':
+                  - generic [ref=e248]:
+                    - generic [ref=e249]: POST
+                    - generic [ref=e250]: "/plugins/{name}/runtime/actions/{action}"
+                  - paragraph [ref=e251]: Runtime action result payload.
+                  - paragraph [ref=e252]: Plugins
+                - 'button "PUT /plugins/{name}/config Updated plugin config and revision metadata. Plugins" [ref=e253] [cursor=pointer]':
+                  - generic [ref=e254]:
+                    - generic [ref=e255]: PUT
+                    - generic [ref=e256]: "/plugins/{name}/config"
+                  - paragraph [ref=e257]: Updated plugin config and revision metadata.
+                  - paragraph [ref=e258]: Plugins
+                - button "GET /recipes Built-in config recipes for common PlugCore scenarios. Recipes" [ref=e259] [cursor=pointer]:
+                  - generic [ref=e260]:
+                    - generic [ref=e261]: GET
+                    - generic [ref=e262]: /recipes
+                  - paragraph [ref=e263]: Built-in config recipes for common PlugCore scenarios.
+                  - paragraph [ref=e264]: Recipes
+                - button "POST /recipes/apply Applied recipe config and recorded a new logging revision. Recipes" [ref=e265] [cursor=pointer]:
+                  - generic [ref=e266]:
+                    - generic [ref=e267]: POST
+                    - generic [ref=e268]: /recipes/apply
+                  - paragraph [ref=e269]: Applied recipe config and recorded a new logging revision.
+                  - paragraph [ref=e270]: Recipes
+                - button "GET /rules Current rule list. Rules" [ref=e271] [cursor=pointer]:
+                  - generic [ref=e272]:
+                    - generic [ref=e273]: GET
+                    - generic [ref=e274]: /rules
+                  - paragraph [ref=e275]: Current rule list.
+                  - paragraph [ref=e276]: Rules
+                - button "POST /rules Created rule. Rules" [ref=e277] [cursor=pointer]:
+                  - generic [ref=e278]:
+                    - generic [ref=e279]: POST
+                    - generic [ref=e280]: /rules
+                  - paragraph [ref=e281]: Created rule.
+                  - paragraph [ref=e282]: Rules
+                - button "POST /rules/test Rule dry-run result. Rules" [ref=e283] [cursor=pointer]:
+                  - generic [ref=e284]:
+                    - generic [ref=e285]: POST
+                    - generic [ref=e286]: /rules/test
+                  - paragraph [ref=e287]: Rule dry-run result.
+                  - paragraph [ref=e288]: Rules
+                - 'button "PUT /rules/{id} Updated rule. Rules" [ref=e289] [cursor=pointer]':
+                  - generic [ref=e290]:
+                    - generic [ref=e291]: PUT
+                    - generic [ref=e292]: "/rules/{id}"
+                  - paragraph [ref=e293]: Updated rule.
+                  - paragraph [ref=e294]: Rules
+                - 'button "DELETE /rules/{id} Deleted rule. Rules" [ref=e295] [cursor=pointer]':
+                  - generic [ref=e296]:
+                    - generic [ref=e297]: DELETE
+                    - generic [ref=e298]: "/rules/{id}"
+                  - paragraph [ref=e299]: Deleted rule.
+                  - paragraph [ref=e300]: Rules
+                - button "GET /sse Server-sent event stream for realtime operator UI updates. SSE" [ref=e301] [cursor=pointer]:
+                  - generic [ref=e302]:
+                    - generic [ref=e303]: GET
+                    - generic [ref=e304]: /sse
+                  - paragraph [ref=e305]: Server-sent event stream for realtime operator UI updates.
+                  - paragraph [ref=e306]: SSE
+                - button "GET /capabilities Capability catalog. UI" [ref=e307] [cursor=pointer]:
+                  - generic [ref=e308]:
+                    - generic [ref=e309]: GET
+                    - generic [ref=e310]: /capabilities
+                  - paragraph [ref=e311]: Capability catalog.
+                  - paragraph [ref=e312]: UI
+                - button "GET /ui React/Vite operator UI HTML entrypoint. UI" [ref=e313] [cursor=pointer]:
+                  - generic [ref=e314]:
+                    - generic [ref=e315]: GET
+                    - generic [ref=e316]: /ui
+                  - paragraph [ref=e317]: React/Vite operator UI HTML entrypoint.
+                  - paragraph [ref=e318]: UI
+                - button "GET /ui-legacy Compatibility alias for the React/Vite operator UI entrypoint. UI" [ref=e319] [cursor=pointer]:
+                  - generic [ref=e320]:
+                    - generic [ref=e321]: GET
+                    - generic [ref=e322]: /ui-legacy
+                  - paragraph [ref=e323]: Compatibility alias for the React/Vite operator UI entrypoint.
+                  - paragraph [ref=e324]: UI
+          - generic [ref=e325]:
+            - generic [ref=e326]:
+              - generic [ref=e327]:
+                - heading "GET /config" [level=2] [ref=e328]
+                - paragraph [ref=e329]: Current bootstrap config snapshot or an unavailable message.
+              - generic [ref=e332]:
+                - link "Open Swagger UI" [ref=e333] [cursor=pointer]:
+                  - /url: /api-docs
+                - button "Try GET /config" [ref=e334] [cursor=pointer]:
+                  - generic [ref=e335]: Try It
+            - generic [ref=e336]:
+              - generic [ref=e337]:
+                - generic [ref=e338]: Config
+                - generic [ref=e339]: read-safe
+              - generic [ref=e340]:
+                - generic [ref=e341]:
+                  - generic [ref=e343]: Path params JSON
+                  - textbox "Path params JSON" [ref=e345]
+                - generic [ref=e346]:
+                  - generic [ref=e348]: Query params JSON
+                  - textbox "Query params JSON" [ref=e350]
+                - generic [ref=e351]:
+                  - generic [ref=e353]: Headers JSON
+                  - textbox "Headers JSON" [ref=e355]
+                - generic [ref=e356]:
+                  - generic [ref=e358]: Request body JSON
+                  - textbox "Request body JSON" [ref=e360]
+              - generic [ref=e361]:
+                - generic [ref=e362]:
+                  - paragraph [ref=e363]: Example request
+                  - code [ref=e365]: GET /config
+                - generic [ref=e366]:
+                  - paragraph [ref=e367]: Example response
+                  - code [ref=e369]: "{ \"server\": \"[truncated]\", \"proxy\": \"[truncated]\", \"admin\": \"[truncated]\", \"plugins\": { \"exampleKey\": \"[truncated]\" }, \"rules\": [ \"[truncated]\" ] }"
+      - generic [ref=e370]:
+        - generic [ref=e372]:
+          - generic [ref=e373]:
+            - paragraph [ref=e374]: Operator questions
+            - heading "What are you trying to do?" [level=3] [ref=e375]
+            - paragraph [ref=e376]: Search the common "How do I...?" index and jump straight to the right workflow or API surface.
+          - generic [ref=e377]:
+            - generic [ref=e378]: 36 results
+            - button "Show question index" [ref=e380] [cursor=pointer]:
+              - generic [ref=e381]: Show question index
+        - generic [ref=e383]:
+          - generic [ref=e384]:
+            - paragraph [ref=e385]: Live sources
+            - heading "Generated from the running sidecar" [level=3] [ref=e386]
+            - paragraph [ref=e387]: This page is assembled from the shipped recipe library, capability catalog, and OpenAPI contract exposed by the current PlugCore instance.
+          - button "Show source details" [ref=e390] [cursor=pointer]:
+            - generic [ref=e391]: Show source details
+      - generic [ref=e392]:
+        - generic [ref=e393]:
+          - generic [ref=e394]:
+            - paragraph [ref=e395]: Tutorials
+            - heading "Five-minute guided paths" [level=2] [ref=e396]
+          - paragraph [ref=e397]: Each tutorial starts from a shipped recipe, includes copy-paste env and YAML examples, and reuses PlugCore's simulator for the expected-output preview.
+        - generic [ref=e398]:
+          - generic [ref=e399]:
+            - generic [ref=e400]:
+              - generic [ref=e401]:
+                - heading "Local Dev" [level=2] [ref=e402]
+                - paragraph [ref=e403]: Pretty stdout, full request and response capture, and zero sampling so you can see every log while iterating locally.
+              - generic [ref=e404]:
+                - generic [ref=e406]:
+                  - link "Open Setup wizard" [ref=e407] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=local
+                  - link "Capability reference" [ref=e408] [cursor=pointer]:
+                    - /url: /ui/capabilities#capability-guided-setup
+                - generic [ref=e409]:
+                  - link "Learn more" [ref=e410] [cursor=pointer]:
+                    - /url: /ui/capabilities#capability-guided-setup
+                  - button "Help for Guided Setup" [ref=e412] [cursor=pointer]: i
+            - generic [ref=e414]:
+              - generic [ref=e415]:
+                - generic [ref=e416]: Human-readable pretty logs on stdout
+                - generic [ref=e417]: Full request and response capture for debugging
+                - generic [ref=e418]: No sampling so every response is visible
+              - list [ref=e419]:
+                - listitem [ref=e420]:
+                  - generic [ref=e421]:
+                    - strong [ref=e422]: Start from Local Dev
+                    - paragraph [ref=e423]: Pretty stdout, full request and response capture, and zero sampling so you can see every log while iterating locally.
+                  - link "Open Setup wizard" [ref=e424] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=local
+                - listitem [ref=e425]:
+                  - generic [ref=e426]:
+                    - strong [ref=e427]: Set the environment
+                    - paragraph [ref=e428]: Set the upstream target and any required secret placeholders before you apply this recipe.
+                  - link "Open the guided workflow" [ref=e429] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=local
+                - listitem [ref=e430]:
+                  - generic [ref=e431]:
+                    - strong [ref=e432]: Copy the YAML escape hatch
+                    - paragraph [ref=e433]: The same recipe can be pasted into a bootstrap config if you want to start from YAML instead of the UI.
+                  - link "Open Configuration" [ref=e434] [cursor=pointer]:
+                    - /url: /ui/configuration
+                - listitem [ref=e435]:
+                  - generic [ref=e436]:
+                    - strong [ref=e437]: Preview the expected output
+                    - paragraph [ref=e438]: Walk through PlugCore’s main logging decisions with a staged setup wizard, live preview, preflight checks, and one-click apply.
+                  - link "Open Payload Simulator" [ref=e439] [cursor=pointer]:
+                    - /url: /ui/simulator
+                - listitem [ref=e440]:
+                  - generic [ref=e441]:
+                    - strong [ref=e442]: Verify live behavior
+                    - paragraph [ref=e443]: Guided setup keeps the five-minute promise by turning the core logging decisions into a short, validated workflow instead of a blank config editor.
+                  - link "Open Event Inspector" [ref=e444] [cursor=pointer]:
+                    - /url: /ui/events
+              - generic [ref=e445]:
+                - generic [ref=e446]:
+                  - paragraph [ref=e447]: Env-var example
+                  - code [ref=e449]: export PLUGCORE_TARGET="http://localhost:8080" npx plugcore --target "$PLUGCORE_TARGET"
+                - generic [ref=e450]:
+                  - paragraph [ref=e451]: YAML example
+                  - code [ref=e453]: "plugins: logging: enabled: true priority: 90 config: preset: dev level: debug schemaProfile: plugcore outputs: stdout: enabled: true format: pretty capture: request: enabled: true headers: true body: true response: enabled: true headers: true body: true error: enabled: true includeStack: true body: maxSize: 65536 excludeContentTypes: - image/ - application/octet-stream sampling: successRate: 1 errorRate: 1 slowRequests: thresholdMs: 1500 rate: 1 level: warn redaction: profile: default service: name: local-dev-service version: 1.0.0 environment: development"
+              - generic [ref=e454]:
+                - generic [ref=e455]:
+                  - strong [ref=e456]: Expected-output preview
+                  - paragraph [ref=e457]: Canonical event preview
+                - button "Preview Local Dev expected output" [ref=e458] [cursor=pointer]:
+                  - generic [ref=e459]: Preview expected output
+              - generic [ref=e461]:
+                - heading "Preview not generated yet" [level=3] [ref=e462]
+                - paragraph [ref=e463]: Run the preview to inspect the shaped event or destination payload for this recipe.
+          - generic [ref=e464]:
+            - generic [ref=e465]:
+              - generic [ref=e466]:
+                - heading "Send to Datadog" [level=2] [ref=e467]
+                - paragraph [ref=e468]: Ship ECS-shaped logs to Datadog over HTTP with an env-backed API key, production-friendly sampling, and local JSON visibility.
+              - generic [ref=e469]:
+                - generic [ref=e471]:
+                  - link "Open Datadog path" [ref=e472] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=datadog
+                  - link "Capability reference" [ref=e473] [cursor=pointer]:
+                    - /url: /ui/capabilities#capability-http-destinations
+                - generic [ref=e474]:
+                  - link "Learn more" [ref=e475] [cursor=pointer]:
+                    - /url: /ui/capabilities#capability-http-destinations
+                  - button "Help for HTTP Destinations" [ref=e477] [cursor=pointer]: i
+            - generic [ref=e479]:
+              - generic [ref=e480]:
+                - generic [ref=e481]: Datadog HTTP delivery with DD_API_KEY wiring
+                - generic [ref=e482]: ECS schema for Datadog-friendly fields
+                - generic [ref=e483]: Sensible production sampling for success traffic
+              - list [ref=e484]:
+                - listitem [ref=e485]:
+                  - generic [ref=e486]:
+                    - strong [ref=e487]: Start from Send to Datadog
+                    - paragraph [ref=e488]: Ship ECS-shaped logs to Datadog over HTTP with an env-backed API key, production-friendly sampling, and local JSON visibility.
+                  - link "Open Datadog path" [ref=e489] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=datadog
+                - listitem [ref=e490]:
+                  - generic [ref=e491]:
+                    - strong [ref=e492]: Set the environment
+                    - paragraph [ref=e493]: Set the upstream target and any required secret placeholders before you apply this recipe.
+                  - link "Open the guided workflow" [ref=e494] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=datadog
+                - listitem [ref=e495]:
+                  - generic [ref=e496]:
+                    - strong [ref=e497]: Copy the YAML escape hatch
+                    - paragraph [ref=e498]: The same recipe can be pasted into a bootstrap config if you want to start from YAML instead of the UI.
+                  - link "Open Configuration" [ref=e499] [cursor=pointer]:
+                    - /url: /ui/configuration
+                - listitem [ref=e500]:
+                  - generic [ref=e501]:
+                    - strong [ref=e502]: Preview the expected output
+                    - paragraph [ref=e503]: Deliver log batches to any HTTP endpoint with configurable format, compression, and partner profiles.
+                  - link "Open Payload Simulator" [ref=e504] [cursor=pointer]:
+                    - /url: /ui/simulator
+                - listitem [ref=e505]:
+                  - generic [ref=e506]:
+                    - strong [ref=e507]: Verify live behavior
+                    - paragraph [ref=e508]: HTTP destinations are the most flexible way to ship logs into managed observability platforms and custom collectors from the same delivery plane.
+                  - link "Open Delivery & Controls" [ref=e509] [cursor=pointer]:
+                    - /url: /ui/delivery
+              - generic [ref=e510]:
+                - generic [ref=e511]:
+                  - paragraph [ref=e512]: Env-var example
+                  - code [ref=e514]: export PLUGCORE_TARGET="http://localhost:8080" export DD_API_KEY="set-me" npx plugcore --target "$PLUGCORE_TARGET"
+                - generic [ref=e515]:
+                  - paragraph [ref=e516]: YAML example
+                  - code [ref=e518]: "plugins: logging: enabled: true priority: 90 config: preset: service level: info schemaProfile: ecs outputs: stdout: enabled: true format: json http: - id: datadog-main profile: datadog url: https://http-intake.logs.datadoghq.com/api/v2/logs compression: gzip datadog: apiKeyEnv: DD_API_KEY source: plugcore tags: - team:platform - env:production profileConfig: service: orders-api environment: production tags: - team:platform - env:production routing: channels: - http events: - http.response - http.error outcomes: - success - failure sampling: successRate: 0.25 errorRate: 1 slowRequests: thresholdMs: 3000 rate: 1 level: warn redaction: profile: strict service: name: orders-api version: 1.0.0 environment: production"
+              - generic [ref=e519]:
+                - generic [ref=e520]:
+                  - strong [ref=e521]: Expected-output preview
+                  - paragraph [ref=e522]: "HTTP output: datadog-main (datadog)"
+                - button "Preview Send to Datadog expected output" [ref=e523] [cursor=pointer]:
+                  - generic [ref=e524]: Preview expected output
+              - generic [ref=e526]:
+                - heading "Preview not generated yet" [level=3] [ref=e527]
+                - paragraph [ref=e528]: Run the preview to inspect the shaped event or destination payload for this recipe.
+          - generic [ref=e529]:
+            - generic [ref=e530]:
+              - generic [ref=e531]:
+                - heading "Send to Elastic" [level=2] [ref=e532]
+                - paragraph [ref=e533]: Send bulk ECS logs to Elasticsearch with data-stream defaults, gzip compression, and env-backed basic auth placeholders.
+              - generic [ref=e534]:
+                - generic [ref=e536]:
+                  - link "Open Elastic path" [ref=e537] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=elastic
+                  - link "Capability reference" [ref=e538] [cursor=pointer]:
+                    - /url: /ui/capabilities#capability-http-destinations
+                - generic [ref=e539]:
+                  - link "Learn more" [ref=e540] [cursor=pointer]:
+                    - /url: /ui/capabilities#capability-http-destinations
+                  - button "Help for HTTP Destinations" [ref=e542] [cursor=pointer]: i
+            - generic [ref=e544]:
+              - generic [ref=e545]:
+                - generic [ref=e546]: Elastic bulk ingest with data-stream defaults
+                - generic [ref=e547]: ECS-compatible event shaping
+                - generic [ref=e548]: Environment-variable basic auth wiring
+              - list [ref=e549]:
+                - listitem [ref=e550]:
+                  - generic [ref=e551]:
+                    - strong [ref=e552]: Start from Send to Elastic
+                    - paragraph [ref=e553]: Send bulk ECS logs to Elasticsearch with data-stream defaults, gzip compression, and env-backed basic auth placeholders.
+                  - link "Open Elastic path" [ref=e554] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=elastic
+                - listitem [ref=e555]:
+                  - generic [ref=e556]:
+                    - strong [ref=e557]: Set the environment
+                    - paragraph [ref=e558]: PlugCore needs ELASTIC_PASSWORD, ELASTIC_USERNAME before you apply this recipe.
+                  - link "Open the guided workflow" [ref=e559] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=elastic
+                - listitem [ref=e560]:
+                  - generic [ref=e561]:
+                    - strong [ref=e562]: Copy the YAML escape hatch
+                    - paragraph [ref=e563]: The same recipe can be pasted into a bootstrap config if you want to start from YAML instead of the UI.
+                  - link "Open Configuration" [ref=e564] [cursor=pointer]:
+                    - /url: /ui/configuration
+                - listitem [ref=e565]:
+                  - generic [ref=e566]:
+                    - strong [ref=e567]: Preview the expected output
+                    - paragraph [ref=e568]: Deliver log batches to any HTTP endpoint with configurable format, compression, and partner profiles.
+                  - link "Open Payload Simulator" [ref=e569] [cursor=pointer]:
+                    - /url: /ui/simulator
+                - listitem [ref=e570]:
+                  - generic [ref=e571]:
+                    - strong [ref=e572]: Verify live behavior
+                    - paragraph [ref=e573]: HTTP destinations are the most flexible way to ship logs into managed observability platforms and custom collectors from the same delivery plane.
+                  - link "Open Outputs" [ref=e574] [cursor=pointer]:
+                    - /url: /ui/outputs
+              - generic [ref=e575]:
+                - generic [ref=e576]:
+                  - paragraph [ref=e577]: Env-var example
+                  - code [ref=e579]: export PLUGCORE_TARGET="http://localhost:8080" export ELASTIC_PASSWORD="change-me" export ELASTIC_USERNAME="elastic" npx plugcore --target "$PLUGCORE_TARGET"
+                - generic [ref=e580]:
+                  - paragraph [ref=e581]: YAML example
+                  - code [ref=e583]: "plugins: logging: enabled: true priority: 90 config: preset: service level: info schemaProfile: ecs outputs: stdout: enabled: true format: json http: - id: elastic-main profile: elastic url: https://elastic.example.com/_bulk compression: gzip auth: type: basic usernameEnv: ELASTIC_USERNAME passwordEnv: ELASTIC_PASSWORD profileConfig: dataStream: type: logs dataset: plugcore.http namespace: production pipeline: plugcore-http routing: channels: - http events: - http.response - http.error sampling: successRate: 0.5 errorRate: 1 slowRequests: thresholdMs: 3000 rate: 1 level: warn redaction: profile: strict service: name: orders-api version: 1.0.0 environment: production"
+              - generic [ref=e584]:
+                - generic [ref=e585]:
+                  - strong [ref=e586]: Expected-output preview
+                  - paragraph [ref=e587]: "HTTP output: elastic-main (elastic)"
+                - button "Preview Send to Elastic expected output" [ref=e588] [cursor=pointer]:
+                  - generic [ref=e589]: Preview expected output
+              - generic [ref=e591]:
+                - heading "Preview not generated yet" [level=3] [ref=e592]
+                - paragraph [ref=e593]: Run the preview to inspect the shaped event or destination payload for this recipe.
+          - generic [ref=e594]:
+            - generic [ref=e595]:
+              - generic [ref=e596]:
+                - heading "Send to OTLP Collector" [level=2] [ref=e597]
+                - paragraph [ref=e598]: Forward logs to an OTLP/HTTP collector with gzip compression, resource attributes, and bearer-token env wiring.
+              - generic [ref=e599]:
+                - generic [ref=e601]:
+                  - link "Open OTLP path" [ref=e602] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=otlp
+                  - link "Capability reference" [ref=e603] [cursor=pointer]:
+                    - /url: /ui/capabilities#capability-destination-workflows
+                - generic [ref=e604]:
+                  - link "Learn more" [ref=e605] [cursor=pointer]:
+                    - /url: /ui/capabilities#capability-destination-workflows
+                  - button "Help for Destination Workflows" [ref=e607] [cursor=pointer]: i
+            - generic [ref=e609]:
+              - generic [ref=e610]:
+                - generic [ref=e611]: OTLP/HTTP delivery with collector-friendly defaults
+                - generic [ref=e612]: Resource attributes and scope metadata for downstream pipelines
+                - generic [ref=e613]: OTLP_TOKEN bearer auth placeholder for secured collectors
+              - list [ref=e614]:
+                - listitem [ref=e615]:
+                  - generic [ref=e616]:
+                    - strong [ref=e617]: Start from Send to OTLP Collector
+                    - paragraph [ref=e618]: Forward logs to an OTLP/HTTP collector with gzip compression, resource attributes, and bearer-token env wiring.
+                  - link "Open OTLP path" [ref=e619] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=otlp
+                - listitem [ref=e620]:
+                  - generic [ref=e621]:
+                    - strong [ref=e622]: Set the environment
+                    - paragraph [ref=e623]: Set the upstream target and any required secret placeholders before you apply this recipe.
+                  - link "Open the guided workflow" [ref=e624] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=otlp
+                - listitem [ref=e625]:
+                  - generic [ref=e626]:
+                    - strong [ref=e627]: Copy the YAML escape hatch
+                    - paragraph [ref=e628]: The same recipe can be pasted into a bootstrap config if you want to start from YAML instead of the UI.
+                  - link "Open Configuration" [ref=e629] [cursor=pointer]:
+                    - /url: /ui/configuration
+                - listitem [ref=e630]:
+                  - generic [ref=e631]:
+                    - strong [ref=e632]: Preview the expected output
+                    - paragraph [ref=e633]: Add HTTP, OTLP, or sink destinations through the Setup and Outputs pages with guided forms, previews, and server-side validation.
+                  - link "Open Payload Simulator" [ref=e634] [cursor=pointer]:
+                    - /url: /ui/simulator
+                - listitem [ref=e635]:
+                  - generic [ref=e636]:
+                    - strong [ref=e637]: Verify live behavior
+                    - paragraph [ref=e638]: Destination workflows keep auth, routing, partner profiles, and validation on the safe path so operators do not need to hand-author every remote output.
+                  - link "Open Delivery & Controls" [ref=e639] [cursor=pointer]:
+                    - /url: /ui/delivery
+              - generic [ref=e640]:
+                - generic [ref=e641]:
+                  - paragraph [ref=e642]: Env-var example
+                  - code [ref=e644]: export PLUGCORE_TARGET="http://localhost:8080" export OTLP_TOKEN="set-me" npx plugcore --target "$PLUGCORE_TARGET"
+                - generic [ref=e645]:
+                  - paragraph [ref=e646]: YAML example
+                  - code [ref=e648]: "plugins: logging: enabled: true priority: 90 config: preset: service level: info schemaProfile: otel-flat outputs: stdout: enabled: true format: json otlp: - id: otlp-collector url: https://otel-collector.internal:4318/v1/logs protocol: http/json compression: gzip auth: type: bearer tokenEnv: OTLP_TOKEN resourceAttributes: service.name: orders-api deployment.environment: production service.namespace: payments scopeName: plugcore.logging scopeVersion: 1.0.0 routing: channels: - http events: - http.response - http.error sampling: successRate: 0.35 errorRate: 1 slowRequests: thresholdMs: 3000 rate: 1 level: warn redaction: profile: strict service: name: orders-api version: 1.0.0 environment: production"
+              - generic [ref=e649]:
+                - generic [ref=e650]:
+                  - strong [ref=e651]: Expected-output preview
+                  - paragraph [ref=e652]: "OTLP output: otlp-collector"
+                - button "Preview Send to OTLP Collector expected output" [ref=e653] [cursor=pointer]:
+                  - generic [ref=e654]: Preview expected output
+              - generic [ref=e656]:
+                - heading "Preview not generated yet" [level=3] [ref=e657]
+                - paragraph [ref=e658]: Run the preview to inspect the shaped event or destination payload for this recipe.
+          - generic [ref=e659]:
+            - generic [ref=e660]:
+              - generic [ref=e661]:
+                - heading "Compliance Audit" [level=2] [ref=e662]
+                - paragraph [ref=e663]: Enable the audit channel with stricter redaction and dedicated rolling files for operators who need a durable local audit trail.
+              - generic [ref=e664]:
+                - generic [ref=e666]:
+                  - link "Open Recipes" [ref=e667] [cursor=pointer]:
+                    - /url: /ui/recipes
+                  - link "Capability reference" [ref=e668] [cursor=pointer]:
+                    - /url: /ui/capabilities#capability-redaction
+                - generic [ref=e669]:
+                  - link "Learn more" [ref=e670] [cursor=pointer]:
+                    - /url: /ui/capabilities#capability-redaction
+                  - button "Help for Redaction" [ref=e672] [cursor=pointer]: i
+            - generic [ref=e674]:
+              - generic [ref=e675]:
+                - generic [ref=e676]: Dedicated audit channel with request, response, and error coverage
+                - generic [ref=e677]: Strict redaction tuned for compliance-sensitive fields
+                - generic [ref=e678]: Rolling local file output for both standard and audit logs
+              - list [ref=e679]:
+                - listitem [ref=e680]:
+                  - generic [ref=e681]:
+                    - strong [ref=e682]: Start from Compliance Audit
+                    - paragraph [ref=e683]: Enable the audit channel with stricter redaction and dedicated rolling files for operators who need a durable local audit trail.
+                  - link "Open Recipes" [ref=e684] [cursor=pointer]:
+                    - /url: /ui/recipes
+                - listitem [ref=e685]:
+                  - generic [ref=e686]:
+                    - strong [ref=e687]: Set the environment
+                    - paragraph [ref=e688]: Set the upstream target and any required secret placeholders before you apply this recipe.
+                  - link "Open the guided workflow" [ref=e689] [cursor=pointer]:
+                    - /url: /ui/recipes
+                - listitem [ref=e690]:
+                  - generic [ref=e691]:
+                    - strong [ref=e692]: Copy the YAML escape hatch
+                    - paragraph [ref=e693]: The same recipe can be pasted into a bootstrap config if you want to start from YAML instead of the UI.
+                  - link "Open Configuration" [ref=e694] [cursor=pointer]:
+                    - /url: /ui/configuration
+                - listitem [ref=e695]:
+                  - generic [ref=e696]:
+                    - strong [ref=e697]: Preview the expected output
+                    - paragraph [ref=e698]: Remove or replace sensitive headers, query parameters, and body fields before logging.
+                  - link "Open Payload Simulator" [ref=e699] [cursor=pointer]:
+                    - /url: /ui/simulator
+                - listitem [ref=e700]:
+                  - generic [ref=e701]:
+                    - strong [ref=e702]: Verify live behavior
+                    - paragraph [ref=e703]: Redaction protects sensitive fields before they ever enter the event buffer, local outputs, or remote destinations.
+                  - link "Open Processing" [ref=e704] [cursor=pointer]:
+                    - /url: /ui/processing
+              - generic [ref=e705]:
+                - generic [ref=e706]:
+                  - paragraph [ref=e707]: Env-var example
+                  - code [ref=e709]: export PLUGCORE_TARGET="http://localhost:8080" npx plugcore --target "$PLUGCORE_TARGET"
+                - generic [ref=e710]:
+                  - paragraph [ref=e711]: YAML example
+                  - code [ref=e713]: "plugins: logging: enabled: true priority: 90 config: preset: service level: info outputs: stdout: enabled: false format: json file: enabled: true path: ./logs/service.log frequency: daily maxFiles: 14 redaction: profile: strict audit: enabled: true preset: compliance include: request: true response: true error: true outputs: file: enabled: true path: ./logs/compliance-audit.log frequency: daily maxFiles: 30 capture: request: enabled: true headers: true body: false response: enabled: true headers: true body: false error: enabled: true includeStack: true redaction: profile: strict headers: - authorization - cookie - set-cookie - x-api-key - x-session-id queryParams: - token - secret - password - ssn bodyFields: - password - ssn - cardNumber - creditCard service: name: orders-api version: 1.0.0 environment: production"
+              - generic [ref=e714]:
+                - generic [ref=e715]:
+                  - strong [ref=e716]: Expected-output preview
+                  - paragraph [ref=e717]: Canonical event preview
+                - button "Preview Compliance Audit expected output" [ref=e718] [cursor=pointer]:
+                  - generic [ref=e719]: Preview expected output
+              - generic [ref=e721]:
+                - heading "Preview not generated yet" [level=3] [ref=e722]
+                - paragraph [ref=e723]: Run the preview to inspect the shaped event or destination payload for this recipe.
+      - generic [ref=e724]:
+        - generic [ref=e725]:
+          - term [ref=e726]: Guided tutorials
+          - definition [ref=e727]: "5"
+          - paragraph [ref=e728]: Scenario paths generated from the shipped recipe library and linked back into Setup, Outputs, runtime pages, and the simulator.
+        - generic [ref=e729]:
+          - term [ref=e730]: How-to prompts
+          - definition [ref=e731]: "36"
+          - paragraph [ref=e732]: Searchable operator questions mapped to the right workflow or API entry point.
+        - generic [ref=e733]:
+          - term [ref=e734]: Live API endpoints
+          - definition [ref=e735]: "38"
+          - paragraph [ref=e736]: Endpoint descriptions, examples, and Try It flows come from the running OpenAPI document at /api-docs/json.

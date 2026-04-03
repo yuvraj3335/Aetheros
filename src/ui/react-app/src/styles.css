@@ -2430,6 +2430,103 @@ textarea {
   margin-top: 0.25rem;
 }
 
+.disclosure-section {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.disclosure-header,
+.disclosure-header-side,
+.disclosure-header-actions,
+.disclosure-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.disclosure-header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.disclosure-copy {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.disclosure-copy h3 {
+  margin: 0;
+}
+
+.disclosure-summary {
+  margin: 0;
+}
+
+.disclosure-header-side {
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.disclosure-header-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.disclosure-meta {
+  color: var(--text-muted);
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.disclosure-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.1rem;
+  padding: 0.42rem 0.78rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.disclosure-toggle:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+}
+
+.disclosure-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.disclosure-toggle-open {
+  border-color: var(--border);
+  background: var(--bg-subtle);
+}
+
+.disclosure-panel {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.authoring-guide-panel .kv-list {
+  margin: 0;
+}
+
 .workflow-section {
   display: grid;
   gap: 0.85rem;

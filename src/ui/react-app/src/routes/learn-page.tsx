@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthoringGuide, AuthoringStatStrip } from '../components/authoring.js';
-import { Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, TextArea, TextInput } from '../components/ui.js';
+import { Button, Card, CodeBlock, DisclosureSection, EmptyState, Field, Notice, PageHeader, TextArea, TextInput } from '../components/ui.js';
 import { useCapabilitiesQuery, useOpenApiQuery, useRecipesQuery } from '../hooks/use-operator-data.js';
 import { api } from '../lib/api.js';
 import {
@@ -62,6 +62,7 @@ export function LearnPage(): JSX.Element {
   const [howToSearch, setHowToSearch] = useState('');
   const [apiSearch, setApiSearch] = useState('');
   const [selectedOperationId, setSelectedOperationId] = useState('');
+  const [questionPanelOpen, setQuestionPanelOpen] = useState(false);
   const [draft, setDraft] = useState<LearnApiDraft>({
     pathParamsText: '',
     queryText: '',
@@ -374,15 +375,17 @@ export function LearnPage(): JSX.Element {
       </section>
 
       <div className="learn-secondary-layout learn-support-rail">
-        <section className="discovery-focus-card learn-search-panel">
-          <div className="discovery-section-heading">
-            <div>
-              <p className="eyebrow">Operator questions</p>
-              <h2>What are you trying to do?</h2>
-              <p className="muted-copy">Search the common "How do I...?" index and jump straight to the right workflow or API surface.</p>
-            </div>
-            <span className="discovery-inline-meta">{filteredHowToEntries.length} results</span>
-          </div>
+        <DisclosureSection
+          className="discovery-focus-card learn-search-panel"
+          eyebrow="Operator questions"
+          meta={`${filteredHowToEntries.length} results`}
+          open={questionPanelOpen || howToSearch.trim().length > 0}
+          onOpenChange={setQuestionPanelOpen}
+          openLabel="Show question index"
+          closeLabel="Hide question index"
+          summary='Search the common "How do I...?" index and jump straight to the right workflow or API surface.'
+          title="What are you trying to do?"
+        >
 
           <Field label="Search the index">
             <TextInput
@@ -419,13 +422,17 @@ export function LearnPage(): JSX.Element {
               ))}
             </div>
           )}
-        </section>
+        </DisclosureSection>
 
         <AuthoringGuide
           eyebrow="Live sources"
           title="Generated from the running sidecar"
           summary="This page is assembled from the shipped recipe library, capability catalog, and OpenAPI contract exposed by the current PlugCore instance."
           className="learn-guide-rail"
+          collapsible
+          defaultOpen={false}
+          openLabel="Show source details"
+          closeLabel="Hide source details"
           facts={[
             { label: 'Recipes', value: recipesQuery.data?.recipes.length ?? 0 },
             { label: 'Capabilities', value: capabilitiesQuery.data?.categories.length ?? 0 },

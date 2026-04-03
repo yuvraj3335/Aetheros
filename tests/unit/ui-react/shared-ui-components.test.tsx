@@ -10,6 +10,7 @@ import {
   Button,
   Card,
   DataTable,
+  DisclosureSection,
   EmptyState,
   Field,
   Badge,
@@ -225,6 +226,36 @@ function SharedPrimitiveHarness(): JSX.Element {
   );
 }
 
+function CollapsibleHarness(): JSX.Element {
+  return (
+    <div className="authoring-workflow-grid">
+      <DisclosureSection
+        defaultOpen={false}
+        openLabel="Show runtime details"
+        closeLabel="Hide runtime details"
+        summary="Secondary runtime detail stays one click away."
+        title="Runtime details"
+      >
+        <p>Expanded runtime content</p>
+      </DisclosureSection>
+      <AuthoringGuide
+        className="authoring-sidebar-rail authoring-support-rail"
+        collapsible
+        defaultOpen={false}
+        eyebrow="Guide"
+        title="Preview posture"
+        summary="Details collapse, but primary actions remain available."
+        facts={[
+          { label: 'Preview', value: 'Ready' },
+        ]}
+        actions={<Button tone="primary">Apply draft</Button>}
+      >
+        <Badge tone="success">Preview ready</Badge>
+      </AuthoringGuide>
+    </div>
+  );
+}
+
 describe('shared UI components', () => {
   afterEach(() => {
     cleanup();
@@ -276,6 +307,19 @@ describe('shared UI components', () => {
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(button).toHaveAttribute('data-busy', 'true');
     expect(button.querySelector('.button-spinner')).not.toBeNull();
+  });
+
+  it('toggles disclosure primitives while keeping guide actions available', () => {
+    render(<CollapsibleHarness />);
+
+    expect(screen.queryByText('Expanded runtime content')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show runtime details' }));
+    expect(screen.getByText('Expanded runtime content')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Apply draft' })).toBeInTheDocument();
+    expect(screen.queryByText('Preview ready')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show details' }));
+    expect(screen.getByText('Preview ready')).toBeInTheDocument();
   });
 
   it('renders status badges as a dot-indicator plus compact text', () => {

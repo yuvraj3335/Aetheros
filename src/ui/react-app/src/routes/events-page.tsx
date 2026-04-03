@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   CodeBlock,
+  DisclosureSection,
   EmptyState,
   Field,
   MetricCard,
@@ -55,6 +56,7 @@ export function EventsPage(): JSX.Element {
   const [openRows, setOpenRows] = useState<Record<number, boolean>>({});
   const [paused, setPaused] = useState(false);
   const [pausedSnapshot, setPausedSnapshot] = useState<CapturedEvent[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const search = useDeferredValue(eventFilters.search);
   const recentEventsQuery = useQuery(recentEventsQueryOptions());
@@ -135,6 +137,7 @@ export function EventsPage(): JSX.Element {
     : (recentEventsQuery.data?.stats?.currentCount ?? sourceEvents.length);
   const topStatusClass = summary.statusClasses[0];
   const topPath = summary.topPaths[0];
+  const filtersExpanded = filtersOpen || paused || activeFilterCount > 0;
 
   return (
     <div className="page-stack runtime-analytics-page">
@@ -244,13 +247,16 @@ export function EventsPage(): JSX.Element {
           </section>
 
           <aside className="runtime-inspector-sidebar runtime-inspector-sidebar-rail">
-            <section className="runtime-support-section">
-              <div className="runtime-section-head">
-                <div className="runtime-section-copy">
-                  <h3>Search & Filters</h3>
-                  <p className="table-subtle">Case-insensitive search across metadata and shaped payload fields.</p>
-                </div>
-              </div>
+            <DisclosureSection
+              className="runtime-support-section"
+              meta={activeFilterCount > 0 ? `${formatNumber(activeFilterCount)} active` : paused ? 'Paused' : 'Idle'}
+              open={filtersExpanded}
+              onOpenChange={setFiltersOpen}
+              openLabel="Show search and filters"
+              closeLabel="Hide search and filters"
+              summary="Case-insensitive search across metadata and shaped payload fields."
+              title="Search & Filters"
+            >
               <div className="runtime-filter-header">
                 <div className="runtime-pill-row">
                   <Badge tone={paused ? 'warning' : 'success'}>{paused ? 'Paused snapshot' : 'Live feed'}</Badge>
@@ -324,30 +330,34 @@ export function EventsPage(): JSX.Element {
               <div className="button-row">
                 <Button onClick={resetEventFilters}>Reset Filters</Button>
               </div>
-            </section>
+            </DisclosureSection>
 
-            <section className="runtime-support-section">
-              <div className="runtime-section-head">
-                <div className="runtime-section-copy">
-                  <h3>Signal Slices</h3>
-                  <p className="table-subtle">Quick counts from the current matched slice.</p>
-                </div>
-              </div>
+            <DisclosureSection
+              className="runtime-support-section"
+              defaultOpen={false}
+              meta={`${formatNumber(summary.totalMatches)} matches`}
+              openLabel="Show signal slices"
+              closeLabel="Hide signal slices"
+              summary="Quick counts from the current matched slice."
+              title="Signal Slices"
+            >
               <div className="runtime-signal-stack">
                 <SignalGroup title="Failure classes" items={summary.statusClasses.slice(0, 4)} emptyMessage="No matched failure classes yet." />
                 <SignalGroup title="Channels" items={summary.channels} emptyMessage="No matched channels yet." />
                 <SignalGroup title="Event types" items={summary.eventTypes.slice(0, 4)} emptyMessage="No matched event types yet." />
                 <SignalGroup title="Levels" items={summary.levels} emptyMessage="No matched levels yet." />
               </div>
-            </section>
+            </DisclosureSection>
 
-            <section className="runtime-support-section">
-              <div className="runtime-section-head">
-                <div className="runtime-section-copy">
-                  <h3>Top Paths</h3>
-                  <p className="table-subtle">The busiest matched request paths, ordered by event volume.</p>
-                </div>
-              </div>
+            <DisclosureSection
+              className="runtime-support-section"
+              defaultOpen={false}
+              meta={topPath ? topPath.path : 'No matches'}
+              openLabel="Show top paths"
+              closeLabel="Hide top paths"
+              summary="The busiest matched request paths, ordered by event volume."
+              title="Top Paths"
+            >
               {summary.topPaths.length ? (
                 <div className="runtime-top-path-list">
                   {summary.topPaths.map((entry) => (
@@ -369,7 +379,7 @@ export function EventsPage(): JSX.Element {
               ) : (
                 <EmptyState title="No matching paths" message="Relax the filters or let more traffic pass through PlugCore." />
               )}
-            </section>
+            </DisclosureSection>
           </aside>
         </div>
       </Card>
