@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { LoggingPluginDetailResponse } from '../../../../shared/api-types.js';
+import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { formatNumber } from '../lib/format.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseCommaList, parseJsonText } from '../lib/logging-config.js';
@@ -12,9 +13,6 @@ import {
   EmptyState,
   Field,
   HealthBadge,
-  KeyValueList,
-  MetricCard,
-  MetricGrid,
   Notice,
   PageHeader,
   SelectInput,
@@ -213,32 +211,6 @@ function buildDraftConfig(
   return { nextConfig };
 }
 
-function OutputsFieldSection({
-  title,
-  summary,
-  children,
-  layout = 'grid',
-}: {
-  title: string;
-  summary: string;
-  children: React.ReactNode;
-  layout?: 'grid' | 'stack';
-}): JSX.Element {
-  return (
-    <section className="workflow-section">
-      <div className="workflow-section-header">
-        <div className="workflow-section-copy">
-          <h3>{title}</h3>
-          <p className="muted-copy">{summary}</p>
-        </div>
-      </div>
-      <div className={layout === 'grid' ? 'form-grid workflow-section-fields' : 'page-stack'}>
-        {children}
-      </div>
-    </section>
-  );
-}
-
 export function OutputsPage(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
   const applyMutation = useApplyLoggingConfigMutation();
@@ -313,38 +285,41 @@ export function OutputsPage(): JSX.Element {
         }, 'destination-workflows')}
       />
 
-      <MetricGrid className="runtime-summary-grid">
-        <MetricCard
-          className="runtime-summary-card"
-          label="Destinations"
-          value={formatNumber(totalDestinations)}
-          detail="Live HTTP, OTLP, and sink-backed runtime rows across both channels"
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Healthy now"
-          value={formatNumber(healthyDestinations)}
-          detail={totalDestinations > 0 ? 'Destinations currently reporting healthy runtime posture' : 'Add a destination to start building remote posture'}
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Needs attention"
-          value={formatNumber(destinationsNeedingAttention)}
-          detail="Rows currently degraded, retrying, paused, or otherwise non-healthy"
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Channels covered"
-          value={formatNumber(channelsRepresented)}
-          detail={channelsRepresented > 0 ? 'Default and audit stay visible in one runtime view' : 'No channel-specific delivery rows yet'}
-        />
-      </MetricGrid>
+      <AuthoringStatStrip
+        stats={[
+          {
+            label: 'Destinations',
+            value: formatNumber(totalDestinations),
+            detail: 'Live HTTP, OTLP, and sink-backed runtime rows across both channels',
+          },
+          {
+            label: 'Healthy now',
+            value: formatNumber(healthyDestinations),
+            detail: totalDestinations > 0
+              ? 'Destinations currently reporting healthy runtime posture'
+              : 'Add a destination to start building remote posture',
+          },
+          {
+            label: 'Needs attention',
+            value: formatNumber(destinationsNeedingAttention),
+            detail: 'Rows currently degraded, retrying, paused, or otherwise non-healthy',
+          },
+          {
+            label: 'Channels covered',
+            value: formatNumber(channelsRepresented),
+            detail: channelsRepresented > 0
+              ? 'Default and audit stay visible in one runtime view'
+              : 'No channel-specific delivery rows yet',
+          },
+        ]}
+      />
 
       <div className="outputs-workflow-grid">
         <Card
           {...withHelpId({
             title: 'Current destinations',
             subtitle: 'The runtime table below mirrors the live destination managers exposed by the logging plugin.',
+            className: 'authoring-workspace-card',
           }, 'destination-workflows')}
         >
           {!pluginQuery.data?.runtime?.channels ? (
@@ -396,37 +371,34 @@ export function OutputsPage(): JSX.Element {
           )}
         </Card>
 
-        <Card
-          {...withHelpId({
-            title: 'Add a destination',
-            subtitle: 'Start from the transport you need, then keep auth and routing as small as possible.',
-            className: 'workflow-rail-card',
-          }, 'destination-workflows')}
-        >
-          <div className="page-stack">
-            <Notice tone="info">
-              Opening a draft never patches the runtime directly. It previews a full merged logging config and applies through config history once you confirm it.
-            </Notice>
-
-            <div className="button-row">
+        <AuthoringGuide
+          className="authoring-sidebar-rail"
+          eyebrow="Authoring"
+          title="Add a destination"
+          summary="Start from the transport you need, then keep auth and routing as small as possible."
+          facts={[
+            { label: 'Selected draft', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
+            {
+              label: 'Preview state',
+              value: preview?.error ? 'fix local draft errors first' : preview ? 'merged config ready to review' : 'waiting for live config',
+            },
+            { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
+          ]}
+          actions={(
+            <>
               <Button tone={showForm && draft.type === 'http' ? 'primary' : 'default'} onClick={() => openDraft('http')}>Start HTTP draft</Button>
               <Button tone={showForm && draft.type === 'otlp' ? 'primary' : 'default'} onClick={() => openDraft('otlp')}>Start OTLP draft</Button>
               <Button tone={showForm && draft.type === 'sinks' ? 'primary' : 'default'} onClick={() => openDraft('sinks')}>Start sink draft</Button>
-            </div>
-
-            <KeyValueList
-              entries={[
-                { label: 'Selected draft', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
-                { label: 'Preview state', value: preview?.error ? 'fix local draft errors first' : preview ? 'merged config ready to review' : 'waiting for live config' },
-                { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
-              ]}
-            />
-
-            <p className="muted-copy">
-              Keep the table for live truth and this panel for authoring. That split makes sparse setups feel intentional instead of empty, and busy setups easier to scan.
-            </p>
-          </div>
-        </Card>
+            </>
+          )}
+        >
+          <Notice tone="info">
+            Opening a draft never patches the runtime directly. It previews a full merged logging config and applies through config history once you confirm it.
+          </Notice>
+          <p className="muted-copy">
+            Keep the table for live truth and this panel for authoring. That split makes sparse setups feel intentional instead of empty, and busy setups easier to scan.
+          </p>
+        </AuthoringGuide>
       </div>
 
       {showForm ? (
@@ -434,6 +406,7 @@ export function OutputsPage(): JSX.Element {
           {...withHelpId({
             title: 'Add destination draft',
             subtitle: 'Break the destination into smaller sections, then preview the merged logging config before apply.',
+            className: 'authoring-workspace-card',
           }, 'destination-workflows')}
         >
           {configLoading ? (
@@ -451,7 +424,7 @@ export function OutputsPage(): JSX.Element {
 
           <div className="outputs-draft-layout">
             <div className="workflow-section-stack">
-              <OutputsFieldSection
+              <AuthoringSection
                 title="Destination basics"
                 summary="Start with the transport, endpoint, and template so operators can see the topology before the details."
               >
@@ -488,10 +461,10 @@ export function OutputsPage(): JSX.Element {
                     </Field>
                   </>
                 ) : null}
-              </OutputsFieldSection>
+              </AuthoringSection>
 
               {draft.type === 'otlp' ? (
-                <OutputsFieldSection
+                <AuthoringSection
                   title="OTLP transport details"
                   summary="Keep the OTLP protocol and resource metadata together so collector-specific tweaks stay readable."
                 >
@@ -516,10 +489,10 @@ export function OutputsPage(): JSX.Element {
                   <Field {...withHelpId({ label: 'OTLP resource attributes JSON' }, 'destination-workflows')}>
                     <TextArea value={draft.otlpResourceAttributes} rows={5} onChange={(event) => setDraftValue('otlpResourceAttributes', event.currentTarget.value)} placeholder='{"service.name":"orders-api","deployment.environment":"prod"}' />
                   </Field>
-                </OutputsFieldSection>
+                </AuthoringSection>
               ) : null}
 
-              <OutputsFieldSection
+              <AuthoringSection
                 title={draft.type === 'sinks' ? 'Sink config and auth' : 'Auth and credentials'}
                 summary={draft.type === 'sinks'
                   ? 'Sink drafts keep their nested config JSON visible because that is where the concrete transport details live.'
@@ -540,9 +513,9 @@ export function OutputsPage(): JSX.Element {
                     <TextArea value={draft.sinkConfigJson} rows={6} onChange={(event) => setDraftValue('sinkConfigJson', event.currentTarget.value)} placeholder='{"url":"https://logs.example","auth":{"type":"bearer","tokenEnv":"LOG_TOKEN"}}' />
                   </Field>
                 ) : null}
-              </OutputsFieldSection>
+              </AuthoringSection>
 
-              <OutputsFieldSection
+              <AuthoringSection
                 title="Routing filters"
                 summary="Only add filters if this destination should diverge from the default channel or event mix."
               >
@@ -558,49 +531,51 @@ export function OutputsPage(): JSX.Element {
                 <Field {...withHelpId({ label: 'Routing outcomes' }, 'outcome-routing')}>
                   <TextInput value={draft.routingOutcomes} onChange={(event) => setDraftValue('routingOutcomes', event.currentTarget.value)} placeholder="success, failure" />
                 </Field>
-              </OutputsFieldSection>
+              </AuthoringSection>
 
-              <OutputsFieldSection
+              <AuthoringSection
                 title="Revision context"
                 summary="A short change summary keeps the resulting config revision understandable when someone reviews history later."
               >
                 <Field {...withHelpId({ label: 'Change summary' }, 'destination-workflows')}>
                   <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} placeholder="Explain what this destination adds" />
                 </Field>
-              </OutputsFieldSection>
+              </AuthoringSection>
             </div>
 
-            <aside className="workflow-guide-card outputs-guide-card">
-              <div className="workflow-guide-copy">
-                <p className="eyebrow">Apply Path</p>
-                <h3>Preview the merged config</h3>
-                <p className="muted-copy">
-                  The draft preview uses the live logging config as its base, then the apply action posts that full merged config through the standard config-history endpoint.
-                </p>
-                <KeyValueList
-                  entries={[
-                    { label: 'Transport', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
-                    { label: 'Preview', value: preview?.error ? 'draft needs fixes' : preview ? 'ready to export or apply' : 'waiting for config' },
-                    { label: 'Runtime base', value: pluginQuery.data?.config ? 'live logging config loaded' : 'loading current config' },
-                  ]}
-                />
-              </div>
-
-              <div className="button-row workflow-action-row">
-                <Button busy={applyMutation.isPending} tone="primary" disabled={configLoading || configUnavailable} onClick={applyDraft}>
-                  Apply destination
-                </Button>
-                <Button disabled={!preview || !!preview.error || configLoading || configUnavailable} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.nextConfig, 'plugcore-output-draft.yaml') : undefined}>
-                  Export YAML
-                </Button>
-              </div>
-            </aside>
+            <AuthoringGuide
+              className="authoring-sidebar-rail"
+              eyebrow="Apply Path"
+              title="Preview the merged config"
+              summary="The draft preview uses the live logging config as its base, then the apply action posts that full merged config through the standard config-history endpoint."
+              facts={[
+                { label: 'Transport', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
+                { label: 'Preview', value: preview?.error ? 'draft needs fixes' : preview ? 'ready to export or apply' : 'waiting for config' },
+                { label: 'Runtime base', value: pluginQuery.data?.config ? 'live logging config loaded' : 'loading current config' },
+              ]}
+              actions={(
+                <>
+                  <Button busy={applyMutation.isPending} tone="primary" disabled={configLoading || configUnavailable} onClick={applyDraft}>
+                    Apply destination
+                  </Button>
+                  <Button disabled={!preview || !!preview.error || configLoading || configUnavailable} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.nextConfig, 'plugcore-output-draft.yaml') : undefined}>
+                    Export YAML
+                  </Button>
+                </>
+              )}
+            />
           </div>
 
           {preview ? (
-            <Card {...withHelpId({ title: 'Preview' }, 'destination-workflows')}>
+            <section className="authoring-preview-panel">
+              <div className="authoring-preview-panel-head">
+                <div>
+                  <h3>Preview</h3>
+                  <p className="table-subtle">Review the merged logging config before you export YAML or apply the destination.</p>
+                </div>
+              </div>
               <pre className="code-block"><code>{JSON.stringify(preview.nextConfig, null, 2)}</code></pre>
-            </Card>
+            </section>
           ) : null}
         </Card>
       ) : null}

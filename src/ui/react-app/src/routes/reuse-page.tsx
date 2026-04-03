@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AuthoringGuide, AuthoringSection } from '../components/authoring.js';
+import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
@@ -201,43 +201,57 @@ export function ReusePage(): JSX.Element {
               {...withHelpId({
                 title: 'Reusable library',
                 subtitle: 'Review the live defaults and templates first, then open a focused draft when you need to change one.',
-                className: 'authoring-surface-card',
+                className: 'authoring-surface-card reuse-library-card authoring-workspace-card',
               }, 'templates-defaults')}
             >
-              <div className="authoring-summary-grid">
-                <div className="workflow-guide-card">
-                  <div className="workflow-guide-copy">
-                    <p className="eyebrow">Remote defaults</p>
-                    <h3>{countEntries(remoteDefaults)}</h3>
-                    <p className="muted-copy">Shared HTTP, OTLP, and sink defaults the runtime can fan out into concrete outputs.</p>
-                  </div>
-                </div>
-                <div className="workflow-guide-card">
-                  <div className="workflow-guide-copy">
-                    <p className="eyebrow">Output templates</p>
-                    <h3>{outputTemplateCount}</h3>
-                    <p className="muted-copy">Named output building blocks currently available to guided destination workflows.</p>
-                  </div>
-                </div>
-                <div className="workflow-guide-card">
-                  <div className="workflow-guide-copy">
-                    <p className="eyebrow">Delivery templates</p>
-                    <h3>{countEntries(deliveryTemplates)}</h3>
-                    <p className="muted-copy">Shared queue, retry, and spillover defaults operators can apply consistently.</p>
-                  </div>
-                </div>
-              </div>
+              <AuthoringStatStrip
+                stats={[
+                  {
+                    label: 'Remote defaults',
+                    value: countEntries(remoteDefaults),
+                    detail: 'Shared HTTP, OTLP, and sink defaults the runtime can fan out into concrete outputs.',
+                  },
+                  {
+                    label: 'Output templates',
+                    value: outputTemplateCount,
+                    detail: 'Named output building blocks currently available to guided destination workflows.',
+                  },
+                  {
+                    label: 'Delivery templates',
+                    value: countEntries(deliveryTemplates),
+                    detail: 'Shared queue, retry, and spillover defaults operators can apply consistently.',
+                  },
+                ]}
+              />
 
-              <div className="authoring-summary-grid">
-                <Card {...withHelpId({ title: 'Remote defaults', className: 'authoring-summary-card' }, 'templates-defaults')}>
+              <div className="authoring-preview-stack">
+                <section className="authoring-preview-panel">
+                  <div className="authoring-preview-panel-head">
+                    <div>
+                      <h3>Remote defaults</h3>
+                      <p className="muted-copy">Live shared defaults resolved by outputs before explicit per-destination overrides.</p>
+                    </div>
+                  </div>
                   <CodeBlock language="json" value={JSON.stringify(remoteDefaults, null, 2)} />
-                </Card>
-                <Card {...withHelpId({ title: 'Output templates', className: 'authoring-summary-card' }, 'templates-defaults')}>
+                </section>
+                <section className="authoring-preview-panel">
+                  <div className="authoring-preview-panel-head">
+                    <div>
+                      <h3>Output templates</h3>
+                      <p className="muted-copy">Named HTTP, OTLP, and sink templates currently available to workflow authors.</p>
+                    </div>
+                  </div>
                   <CodeBlock language="json" value={JSON.stringify(templateOutputs, null, 2)} />
-                </Card>
-                <Card {...withHelpId({ title: 'Delivery templates', className: 'authoring-summary-card' }, 'templates-defaults')}>
+                </section>
+                <section className="authoring-preview-panel">
+                  <div className="authoring-preview-panel-head">
+                    <div>
+                      <h3>Delivery templates</h3>
+                      <p className="muted-copy">Shared delivery defaults used to keep queue, retry, and spillover posture consistent.</p>
+                    </div>
+                  </div>
                   <CodeBlock language="json" value={JSON.stringify(deliveryTemplates, null, 2)} />
-                </Card>
+                </section>
               </div>
             </Card>
 
@@ -245,6 +259,7 @@ export function ReusePage(): JSX.Element {
               eyebrow="Apply Path"
               title="Draft reusable config"
               summary="Build one reusable definition at a time, preview the merged logging config, then commit it through the same config-history path used by the rest of the authoring UI."
+              className="authoring-sidebar-rail"
               facts={[
                 { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
                 { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },
@@ -263,7 +278,7 @@ export function ReusePage(): JSX.Element {
             </AuthoringGuide>
           </div>
 
-          <Card {...withHelpId({ title: 'Create or update reusable config' }, 'templates-defaults')}>
+          <Card {...withHelpId({ title: 'Create or update reusable config', className: 'reuse-draft-card authoring-workspace-card' }, 'templates-defaults')}>
             <div className="authoring-workflow-grid">
               <div className="authoring-section-stack">
                 <AuthoringSection
@@ -314,6 +329,7 @@ export function ReusePage(): JSX.Element {
               </div>
 
               <AuthoringGuide
+                className="authoring-sidebar-rail"
                 eyebrow="Preview"
                 title="Review the merged config"
                 summary="The preview shows the full logging config after this reusable definition is merged into the live runtime snapshot."
@@ -338,9 +354,15 @@ export function ReusePage(): JSX.Element {
             </div>
 
             {preview && !preview.error ? (
-              <Card {...withHelpId({ title: 'Preview', className: 'authoring-summary-card' }, 'templates-defaults')}>
+              <section className="authoring-preview-panel">
+                <div className="authoring-preview-panel-head">
+                  <div>
+                    <h3>Preview</h3>
+                    <p className="table-subtle">Review the merged config that will be applied through config history.</p>
+                  </div>
+                </div>
                 <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
-              </Card>
+              </section>
             ) : (
               <Notice tone="info">Fill in the reusable definition to generate a merged config preview here before you apply it.</Notice>
             )}
@@ -350,6 +372,7 @@ export function ReusePage(): JSX.Element {
             {...withHelpId({
               title: 'Quick deletes',
               subtitle: 'Remove a reusable definition by name from the current config.',
+              className: 'reuse-delete-card authoring-workspace-card',
             }, 'templates-defaults')}
           >
             <div className="stack-list">

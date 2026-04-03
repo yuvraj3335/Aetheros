@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AuthoringGuide, AuthoringSection } from '../../../src/ui/react-app/src/components/authoring.js';
+import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../../../src/ui/react-app/src/components/authoring.js';
 import {
   Button,
   Card,
@@ -13,8 +13,6 @@ import {
   EmptyState,
   Field,
   Badge,
-  MetricCard,
-  MetricGrid,
   PageHeader,
   TextInput,
   ToastViewport,
@@ -161,9 +159,15 @@ function SharedPrimitiveHarness(): JSX.Element {
         subtitle="Key signals stay grouped under the same shared card header structure."
         actions={<Button tone="ghost">Secondary action</Button>}
       >
-        <MetricGrid>
-          <MetricCard label="Destinations" value="3" detail="2 healthy, 1 degraded" />
-        </MetricGrid>
+        <AuthoringStatStrip
+          stats={[
+            {
+              label: 'Destinations',
+              value: '3',
+              detail: '2 healthy, 1 degraded',
+            },
+          ]}
+        />
         <Field label="Destination URL" hint="Use HTTPS when possible.">
           <TextInput placeholder="https://logs.example.com/v1/input" />
         </Field>
@@ -193,6 +197,7 @@ function SharedPrimitiveHarness(): JSX.Element {
           </Field>
         </AuthoringSection>
         <AuthoringGuide
+          className="authoring-sidebar-rail"
           eyebrow="Apply Path"
           title="Preview before apply"
           summary="Guidance rails keep the status and actions aligned across authoring routes."
@@ -234,6 +239,7 @@ describe('shared UI components', () => {
     const emptyState = screen.getByRole('heading', { name: 'No spillover backlog' }).closest('.empty-state');
     const authoringSection = screen.getByRole('heading', { name: 'Draft details' }).closest('.workflow-section');
     const authoringGuide = screen.getByRole('heading', { name: 'Preview before apply' }).closest('.authoring-guide-card');
+    const authoringStatStrip = container.querySelector('.authoring-stat-strip');
 
     expect(pageHeader?.querySelector('.page-header-heading')).not.toBeNull();
     expect(pageHeader?.querySelector('.page-header-main')).not.toBeNull();
@@ -243,8 +249,10 @@ describe('shared UI components', () => {
     expect(fieldControl?.querySelector('.text-input')).not.toBeNull();
     expect(tableWrap).not.toBeNull();
     expect(screen.getByRole('columnheader', { name: 'Destination' })).toBeInTheDocument();
+    expect(authoringStatStrip).not.toBeNull();
     expect(authoringSection).not.toBeNull();
     expect(authoringGuide?.querySelector('.workflow-guide-copy')).not.toBeNull();
+    expect(authoringGuide).toHaveClass('authoring-sidebar-rail');
     expect(emptyState?.querySelector('.empty-state-copy')).not.toBeNull();
   });
 
@@ -282,6 +290,10 @@ describe('shared UI components', () => {
     const runtimePanelRule = extractStyleRule('runtime-detail-panel');
     const runtimePathRule = extractStyleRule('runtime-path-card');
     const nestedCardRule = extractStyleRule('nested-card');
+    const authoringWorkspaceCardRule = extractStyleRule('authoring-workspace-card');
+    const authoringSidebarRailRule = extractStyleRule('authoring-sidebar-rail');
+    const authoringPreviewPanelRule = extractStyleRule('authoring-preview-panel');
+    const authoringStatStripRule = extractStyleRule('authoring-stat-strip');
     const badgeRule = extractStyleRule('badge');
     const statusDotRule = extractStyleRule('status-dot');
 
@@ -291,6 +303,12 @@ describe('shared UI components', () => {
     expect(runtimePanelRule).toContain('padding: 0');
     expect(runtimePathRule).toContain('background: transparent');
     expect(nestedCardRule).toContain('background: transparent');
+    expect(authoringWorkspaceCardRule).toContain('border: 0');
+    expect(authoringWorkspaceCardRule).toContain('background: transparent');
+    expect(authoringSidebarRailRule).toContain('padding: 0');
+    expect(authoringSidebarRailRule).toContain('border: 0');
+    expect(authoringPreviewPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
+    expect(authoringStatStripRule).toContain('grid-template-columns');
     expect(badgeRule).toContain('background: transparent');
     expect(badgeRule).toContain('border: 0');
     expect(statusDotRule).toContain('display: inline-block');

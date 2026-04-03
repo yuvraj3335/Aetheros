@@ -144,13 +144,55 @@ describe('React operator UI visual guardrails', () => {
     await screen.findByRole('heading', { name: 'Configuration' });
 
     await expectGuardrails(container, [
-      '.authoring-surface-card',
       '.authoring-workflow-grid',
       '.authoring-section-stack',
-      '.authoring-guide-card',
+      '.authoring-workspace-card',
+      '.authoring-sidebar-rail',
       '.configuration-interop-grid',
-      '.authoring-summary-card',
+      '.configuration-rules-layout',
+      '.configuration-history-layout',
     ]);
+  });
+
+  it.each([
+    {
+      pathname: '/ui/outputs',
+      heading: 'Outputs',
+      selectors: [
+        '.authoring-stat-strip',
+        '.outputs-workflow-grid',
+        '.authoring-workspace-card',
+        '.authoring-sidebar-rail',
+      ],
+    },
+    {
+      pathname: '/ui/reuse',
+      heading: 'Reusable Config',
+      selectors: [
+        '.authoring-workflow-grid',
+        '.authoring-stat-strip',
+        '.authoring-preview-stack',
+        '.authoring-sidebar-rail',
+        '.authoring-workspace-card',
+      ],
+    },
+    {
+      pathname: '/ui/processing',
+      heading: 'Processing',
+      selectors: [
+        '.authoring-workflow-grid',
+        '.authoring-stat-strip',
+        '.authoring-preview-stack',
+        '.authoring-sidebar-rail',
+        '.authoring-workspace-card',
+      ],
+    },
+  ])('keeps authoring route $pathname on the premium guided-surface system', async ({ pathname, heading, selectors }) => {
+    const { container } = renderOperatorUiAt(pathname);
+
+    await screen.findByRole('heading', { name: heading });
+
+    await expectGuardrails(container, selectors);
   });
 
   it.each([

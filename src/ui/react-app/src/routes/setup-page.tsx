@@ -3,6 +3,7 @@ import { dump as toYaml } from 'js-yaml';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { LoggingConfig } from '../../../../shared/api-types.js';
+import { AuthoringSection } from '../components/authoring.js';
 import {
   Badge,
   Button,
@@ -438,31 +439,7 @@ function buildStepGuide(
   };
 }
 
-function SetupFieldSection({
-  title,
-  summary,
-  children,
-  layout = 'grid',
-}: {
-  title: string;
-  summary: string;
-  children: React.ReactNode;
-  layout?: 'grid' | 'stack';
-}): JSX.Element {
-  return (
-    <section className="workflow-section">
-      <div className="workflow-section-header">
-        <div className="workflow-section-copy">
-          <h3>{title}</h3>
-          <p className="muted-copy">{summary}</p>
-        </div>
-      </div>
-      <div className={layout === 'grid' ? 'form-grid workflow-section-fields' : 'page-stack'}>
-        {children}
-      </div>
-    </section>
-  );
-}
+const SetupFieldSection = AuthoringSection;
 
 function SetupStepGuide({
   step,
@@ -491,17 +468,17 @@ function SetupStepGuide({
         </div>
       </div>
 
-      <aside className="workflow-guide-card">
-        <div className="workflow-guide-copy">
+      <div className="workflow-guide-card authoring-sidebar-rail">
+        <div className="setup-step-facts">
           <p className="eyebrow">What To Verify</p>
           <KeyValueList entries={guide.facts} />
         </div>
-        <ul className="compact-list workflow-guide-list">
+        <ul className="compact-list setup-step-checklist">
           {guide.bullets.map((bullet) => (
             <li key={bullet}>{bullet}</li>
           ))}
         </ul>
-      </aside>
+      </div>
     </div>
   );
 }
@@ -696,7 +673,7 @@ export function SetupPage(): JSX.Element {
             {...withHelpId({
               title: STEPS[step],
               subtitle: STEP_SUMMARIES[step],
-              className: 'setup-stage-card',
+              className: 'setup-stage-card authoring-workspace-card',
             }, STEP_CARD_HELP_IDS[step])}
           >
             <SetupStepGuide
@@ -743,7 +720,7 @@ export function SetupPage(): JSX.Element {
         </div>
 
         <div className="setup-flow-sidebar">
-          <section className="setup-context-panel workflow-rail-card">
+          <section className="setup-context-panel workflow-rail-card authoring-rail-card">
             <div className="workflow-rail-header">
               <div className="setup-context-copy">
                 <p className="eyebrow">{welcomePath ? 'First-run path' : 'Guided setup'}</p>
@@ -776,7 +753,7 @@ export function SetupPage(): JSX.Element {
             {...withHelpId({
               title: 'Wizard Progress',
               subtitle: STEP_SUMMARIES[step],
-              className: 'workflow-rail-card',
+              className: 'authoring-rail-card',
             }, 'guided-setup')}
           >
             <div className="wizard-steps">
@@ -1207,18 +1184,36 @@ function renderReviewStep(
         summary="These previews come directly from the merged config the apply mutation sends to the admin API."
         layout="stack"
       >
-        <Card {...withHelpId({ title: 'JSON Preview' }, 'guided-setup')}>
+        <section className="authoring-preview-panel">
+          <div className="authoring-preview-panel-head">
+            <div>
+              <h3>JSON Preview</h3>
+              <p className="muted-copy">The exact merged logging config payload that the setup apply path sends to the admin API.</p>
+            </div>
+          </div>
           <CodeBlock language="json" value={safeJsonStringify(config)} />
-        </Card>
+        </section>
 
-        <Card {...withHelpId({ title: 'YAML Preview' }, 'guided-setup')}>
+        <section className="authoring-preview-panel">
+          <div className="authoring-preview-panel-head">
+            <div>
+              <h3>YAML Preview</h3>
+              <p className="muted-copy">A shareable export of the same merged setup config.</p>
+            </div>
+          </div>
           <CodeBlock language="yaml" value={toYaml({ plugins: { logging: config } })} />
-        </Card>
+        </section>
 
         {preflightResult ? (
-          <Card {...withHelpId({ title: 'Preflight Result' }, 'guided-setup')}>
+          <section className="authoring-preview-panel">
+            <div className="authoring-preview-panel-head">
+              <div>
+                <h3>Preflight Result</h3>
+                <p className="muted-copy">Latest readiness results for the current merged setup draft.</p>
+              </div>
+            </div>
             <CodeBlock language="json" value={safeJsonStringify(preflightResult)} />
-          </Card>
+          </section>
         ) : null}
       </SetupFieldSection>
     </div>

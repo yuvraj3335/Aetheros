@@ -7,14 +7,16 @@ export function AuthoringSection({
   summary,
   children,
   layout = 'grid',
+  className,
 }: {
   title: string;
   summary: string;
   children: ReactNode;
   layout?: 'grid' | 'stack';
+  className?: string;
 }): JSX.Element {
   return (
-    <section className="workflow-section">
+    <section className={cn('workflow-section', className)}>
       <div className="workflow-section-header">
         <div className="workflow-section-copy">
           <h3>{title}</h3>
@@ -56,5 +58,25 @@ export function AuthoringGuide({
       {children}
       {actions ? <div className="button-row workflow-action-row">{actions}</div> : null}
     </aside>
+  );
+}
+
+export function AuthoringStatStrip({
+  stats,
+  className,
+}: {
+  stats: Array<{ label: string; value: ReactNode; detail?: ReactNode }>;
+  className?: string;
+}): JSX.Element {
+  return (
+    <dl className={cn('authoring-stat-strip', className)}>
+      {stats.map((stat) => (
+        <div key={stat.label} className="authoring-stat">
+          <dt>{stat.label}</dt>
+          <dd>{stat.value}</dd>
+          {stat.detail ? <p className="muted-copy">{stat.detail}</p> : null}
+        </div>
+      ))}
+    </dl>
   );
 }

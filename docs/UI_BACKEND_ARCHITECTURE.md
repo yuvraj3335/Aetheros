@@ -31,10 +31,11 @@
 <!-- Changed 2026-03-31: P79-T3 completed by isolating Fastify app setup, admin bootstrap/service assembly, route composition, and shutdown orchestration out of src/admin/server.ts; P79 is now complete and all seeded roadmap work through P79 is done on the same React/OpenAPI stack. -->
 <!-- Changed 2026-04-03: added Section 11 (UI Design Quality Standards and Direction) after user review confirmed functional completeness but persistent visual immaturity. P80 is now the active phase on the same React/OpenAPI/Fastify stack. -->
 <!-- Changed 2026-04-03: completed P80-T2 across Dashboard and the runtime routes, and advanced the active P80 slice to P80-T3 without changing the shipped React/OpenAPI/Fastify architecture. -->
+<!-- Changed 2026-04-03: completed P80-T3 across Setup, Outputs, Configuration, Reuse, and Processing, and advanced the active P80 slice to P80-T4 without changing the shipped React/OpenAPI/Fastify architecture. -->
 
 > **Version:** 2.4.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete. **P80 (UI Design Maturity and Premium Polish) remains the active phase on the same React/OpenAPI/Fastify stack; `P80-T1` and `P80-T2` are complete, and `P80-T3` is next.** See Section 11 for the enterprise design quality standards and direction that govern all P80 work.
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete. **P80 (UI Design Maturity and Premium Polish) remains the active phase on the same React/OpenAPI/Fastify stack; `P80-T1`, `P80-T2`, and `P80-T3` are complete, and `P80-T4` is next.** See Section 11 for the enterprise design quality standards and direction that govern all P80 work.
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, design quality standards, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -516,7 +517,7 @@ These patterns must be eliminated wherever they exist and must not appear in new
 
 P80 consists of four tasks. Each task requires live browser review of target routes against the seven acceptance criteria in Section 11.3 before it can be marked done.
 
-`P80-T1` and `P80-T2` are complete as of 2026-04-03. `P80-T3` is the active implementation slice.
+`P80-T1`, `P80-T2`, and `P80-T3` are complete as of 2026-04-03. `P80-T4` is the active implementation slice.
 
 | Task | Routes | Focus |
 |------|--------|-------|

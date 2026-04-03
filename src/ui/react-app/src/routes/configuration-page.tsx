@@ -495,7 +495,7 @@ export function ConfigurationPage(): JSX.Element {
         {...withHelpId({
           title: 'Logging config editor',
           subtitle: 'All edits still apply through config-history so changes remain auditable.',
-          className: 'authoring-surface-card',
+          className: 'authoring-surface-card configuration-editor-card authoring-workspace-card',
         }, 'config-history')}
       >
         {configLoading ? <Notice tone="info">Loading the current logging config from the admin API.</Notice> : null}
@@ -577,6 +577,7 @@ export function ConfigurationPage(): JSX.Element {
           </div>
 
           <AuthoringGuide
+            className="authoring-sidebar-rail"
             eyebrow="Apply Path"
             title="Review the authoring posture"
             summary="The editor works against the live logging config snapshot, validation stays server-backed, and apply still posts the full merged config through the config-history endpoint."
@@ -588,11 +589,11 @@ export function ConfigurationPage(): JSX.Element {
             ]}
             actions={(
               <>
-                <Button busy={validationBusy} onClick={() => void validateConfig()}>
-                  {validationBusy ? 'Validating...' : 'Validate config'}
-                </Button>
                 <Button busy={applyMutation.isPending} tone="primary" onClick={applyConfig}>
                   Apply config
+                </Button>
+                <Button busy={validationBusy} onClick={() => void validateConfig()}>
+                  {validationBusy ? 'Validating...' : 'Validate config'}
                 </Button>
                 <Button disabled={!editorIsDirty || !configLoaded} onClick={resetConfigEditor}>
                   Reset to saved config
@@ -614,10 +615,17 @@ export function ConfigurationPage(): JSX.Element {
         {...withHelpId({
           title: 'Import / Export',
           subtitle: 'Translate OTel Collector or Fluent Bit outputs into a PlugCore draft, then export the current config in a reusable format.',
+          className: 'configuration-interop-card authoring-workspace-card',
         }, 'config-interop')}
       >
         <div className="configuration-interop-grid">
-          <Card {...withHelpId({ title: 'Import preview', className: 'authoring-summary-card' }, 'config-interop')}>
+          <section className="authoring-section-stack">
+            <div className="authoring-preview-panel-head">
+              <div>
+                <h2>Import preview</h2>
+                <p className="muted-copy">Translate external config into a PlugCore draft before you load it into the live editor.</p>
+              </div>
+            </div>
             <AuthoringSection
               title="Source details"
               summary="Drop a file, paste config text, translate it, and load the resulting PlugCore draft into the editor once it looks right."
@@ -736,10 +744,17 @@ export function ConfigurationPage(): JSX.Element {
                 Load into editor
               </Button>
             </div>
-          </Card>
+          </section>
 
-          <Card {...withHelpId({ title: 'Export preview', className: 'authoring-summary-card' }, 'config-interop')}>
+          <section className="authoring-section-stack">
+            <div className="authoring-preview-panel-head">
+              <div>
+                <h2>Export preview</h2>
+                <p className="muted-copy">Render the persisted config into a shareable format without mixing in unsaved editor state.</p>
+              </div>
+            </div>
             <AuthoringGuide
+              className="authoring-sidebar-rail"
               eyebrow="Export"
               title="Render the current config"
               summary="Choose the format you want to share. Export preview always reflects the current live logging config snapshot rather than any unsaved editor draft."
@@ -795,7 +810,7 @@ export function ConfigurationPage(): JSX.Element {
                 </ul>
               </Notice>
             ) : null}
-          </Card>
+          </section>
         </div>
       </Card>
 
@@ -803,6 +818,7 @@ export function ConfigurationPage(): JSX.Element {
         {...withHelpId({
           title: 'Rules',
           subtitle: 'Create, update, test, and delete route-level logging rules.',
+          className: 'configuration-rules-card authoring-workspace-card',
         }, 'rule-overrides')}
       >
         {rulesLoading ? <Notice tone="info">Loading the current rule list.</Notice> : null}
@@ -968,6 +984,7 @@ export function ConfigurationPage(): JSX.Element {
         {...withHelpId({
           title: 'Config history',
           subtitle: 'Inspect revisions, open sanitized snapshots and diffs, then roll back safely.',
+          className: 'configuration-history-card authoring-workspace-card',
         }, 'config-history')}
       >
         {historyLoading ? <Notice tone="info">Loading config history.</Notice> : null}
@@ -1032,6 +1049,7 @@ export function ConfigurationPage(): JSX.Element {
           </div>
 
           <AuthoringGuide
+            className="authoring-sidebar-rail"
             eyebrow="Preview"
             title="Selected history payload"
             summary="History previews stay sanitized. Use them to inspect stored snapshots and diffs without accidentally treating the editor draft as the source of truth."

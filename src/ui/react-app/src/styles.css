@@ -1980,7 +1980,9 @@ textarea {
 .workflow-guide-copy,
 .workflow-section-copy,
 .authoring-preview-grid,
+.authoring-preview-stack,
 .authoring-section-stack,
+.authoring-stat-strip,
 .authoring-summary-grid,
 .authoring-surface-grid,
 .authoring-workflow-grid,
@@ -2036,12 +2038,80 @@ textarea {
   box-shadow: none;
 }
 
+.authoring-workspace-card,
+.authoring-rail-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.authoring-workspace-card .card-header,
+.authoring-rail-card .card-header {
+  padding: 0 0 0.9rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.authoring-workspace-card .card-body,
+.authoring-rail-card .card-body {
+  padding: 0;
+  gap: 1.1rem;
+}
+
 .authoring-guide-card .kv-list {
   margin: 0;
 }
 
 .authoring-guide-card .workflow-action-row {
   margin-top: 0.15rem;
+}
+
+.authoring-sidebar-rail {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.authoring-sidebar-rail.workflow-guide-card {
+  border-top: 0;
+}
+
+.authoring-sidebar-rail .workflow-action-row {
+  margin-top: 0.35rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.authoring-stat-strip {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  margin: 0;
+}
+
+.authoring-stat {
+  display: grid;
+  gap: 0.32rem;
+}
+
+.authoring-stat dt {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.authoring-stat dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.38rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.authoring-stat .muted-copy {
+  margin: 0;
 }
 
 .authoring-summary-card,
@@ -2091,6 +2161,33 @@ textarea {
 
 .workflow-action-row {
   padding-top: 0.25rem;
+}
+
+.authoring-preview-panel {
+  display: grid;
+  gap: 0.8rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.authoring-preview-panel:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.authoring-preview-panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.authoring-preview-panel-head h3 {
+  margin: 0;
+}
+
+.authoring-preview-panel-head p {
+  margin: 0.28rem 0 0;
 }
 
 .outputs-workflow-grid {
