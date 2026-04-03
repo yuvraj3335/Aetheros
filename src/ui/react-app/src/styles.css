@@ -61,16 +61,18 @@
   --sidebar-width: 216px;
   --shell-inline-padding: var(--space-4);
   --route-content-inline: var(--space-2);
-  --type-page-title: clamp(2rem, 1.55rem + 1vw, 2.5rem);
-  --type-section-title: clamp(1.08rem, 1.02rem + 0.18vw, 1.18rem);
-  --type-primary-value: clamp(1.4rem, 1.28rem + 0.32vw, 1.56rem);
-  --type-secondary-label: 0.72rem;
-  --type-supporting: 1rem;
-  --weight-page-title: 640;
-  --weight-section-title: 620;
-  --weight-primary-value: 650;
+  --font-family-sans: "Public Sans", "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --font-family-mono: "IBM Plex Mono", "SFMono-Regular", "SF Mono", "Roboto Mono", monospace;
+  --type-page-title: clamp(2.35rem, 2.02rem + 0.95vw, 3.05rem);
+  --type-section-title: clamp(1.16rem, 1.08rem + 0.34vw, 1.42rem);
+  --type-primary-value: clamp(1.56rem, 1.4rem + 0.48vw, 1.94rem);
+  --type-secondary-label: 0.68rem;
+  --type-supporting: 0.97rem;
+  --weight-page-title: 700;
+  --weight-section-title: 600;
+  --weight-primary-value: 700;
   --weight-secondary-label: 700;
-  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  font-family: var(--font-family-sans);
   color: var(--text);
   background: var(--bg);
 }
@@ -96,6 +98,8 @@ body {
     radial-gradient(circle at top left, hsl(204 62% 91% / 0.8), transparent 26rem),
     linear-gradient(180deg, hsl(204 45% 98%) 0%, var(--bg) 100%);
   -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+  font-kerning: normal;
   text-rendering: optimizeLegibility;
 }
 
@@ -167,9 +171,10 @@ textarea {
 .sidebar-brand-copy h1 {
   margin: 0;
   font-size: var(--type-section-title);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
   font-weight: var(--weight-section-title);
+  text-wrap: balance;
 }
 
 .sidebar-brand-badge {
@@ -196,7 +201,7 @@ textarea {
 .empty-state h3,
 .feature-card h3 {
   margin: 0;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
 }
 
 .brand h1,
@@ -204,6 +209,7 @@ textarea {
 .page-header h1 {
   line-height: 1.05;
   font-weight: var(--weight-page-title);
+  text-wrap: balance;
 }
 
 .page-header h1 {
@@ -213,8 +219,9 @@ textarea {
 .page-shell h2,
 .page-shell h3 {
   font-size: var(--type-section-title);
-  line-height: 1.2;
+  line-height: 1.16;
   font-weight: var(--weight-section-title);
+  text-wrap: balance;
 }
 
 .panel-header h2,
@@ -222,8 +229,9 @@ textarea {
 .empty-state h3,
 .feature-card h3 {
   font-size: var(--type-section-title);
-  line-height: 1.2;
+  line-height: 1.18;
   font-weight: var(--weight-section-title);
+  text-wrap: balance;
 }
 
 .brand-kicker,
@@ -253,7 +261,7 @@ textarea {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--type-supporting);
-  line-height: 1.55;
+  line-height: 1.62;
 }
 
 .brand-copy {
@@ -264,8 +272,8 @@ textarea {
   margin: 0;
   color: var(--text-sidebar-muted);
   max-width: 13rem;
-  font-size: 0.9rem;
-  line-height: 1.5;
+  font-size: 0.84rem;
+  line-height: 1.62;
 }
 
 .nav {
@@ -297,8 +305,8 @@ textarea {
   margin: 0;
   color: var(--text-sidebar-muted);
   text-transform: none;
-  letter-spacing: 0.08em;
-  font-size: 0.72rem;
+  letter-spacing: 0.11em;
+  font-size: var(--type-secondary-label);
   font-weight: var(--weight-secondary-label);
 }
 
@@ -313,9 +321,10 @@ textarea {
   border-left: 2px solid transparent;
   text-decoration: none;
   color: var(--text-sidebar-muted);
+  font-size: 0.93rem;
   font-weight: 600;
   line-height: 1.25;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
@@ -332,7 +341,7 @@ textarea {
   color: var(--text-sidebar-muted);
   font-size: var(--type-secondary-label);
   font-weight: var(--weight-secondary-label);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -429,10 +438,11 @@ textarea {
 .topbar-context-copy {
   margin: 0;
   color: var(--text);
-  font-size: 0.94rem;
+  font-size: 0.92rem;
   font-weight: 600;
-  line-height: 1.35;
-  max-width: 18rem;
+  line-height: 1.42;
+  letter-spacing: -0.012em;
+  max-width: 20rem;
 }
 
 .topbar-kicker {
@@ -487,7 +497,7 @@ textarea {
   color: var(--text-muted);
   text-decoration: none;
   font-weight: 560;
-  font-size: 0.94rem;
+  font-size: 0.92rem;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
@@ -1186,7 +1196,7 @@ textarea {
   max-width: 46rem;
   color: var(--text-soft);
   font-size: var(--type-supporting);
-  line-height: 1.55;
+  line-height: 1.62;
 }
 
 .workflow-handoff-actions {
@@ -1235,18 +1245,29 @@ textarea {
 }
 
 .page-description {
-  font-size: 0.94rem;
-  color: var(--text-muted);
-  line-height: 1.6;
-  max-width: 44rem;
+  color: var(--text-soft);
+  font-size: var(--type-supporting);
+  line-height: 1.68;
+  max-width: 46rem;
+  text-wrap: pretty;
+}
+
+.page-description > * {
+  margin: 0;
+}
+
+.page-description code {
+  font-family: var(--font-family-mono);
+  font-size: 0.88em;
 }
 
 .page-subtitle {
   margin: 0;
   color: var(--text-soft);
   font-size: var(--type-supporting);
-  line-height: 1.5;
+  line-height: 1.62;
   max-width: 44rem;
+  text-wrap: pretty;
 }
 
 .section-support {
@@ -1333,12 +1354,13 @@ textarea {
 .metric-label {
   color: var(--text-muted);
   letter-spacing: 0.08em;
+  line-height: 1.35;
 }
 
 .metric-value {
   font-size: var(--type-primary-value);
   font-weight: var(--weight-primary-value);
-  line-height: 1;
+  line-height: 0.96;
   letter-spacing: -0.03em;
   color: var(--text);
 }
@@ -2228,6 +2250,17 @@ textarea {
   margin: 0;
 }
 
+.welcome-path-card strong,
+.discovery-capability-header strong,
+.docs-search-question strong,
+.docs-step-item strong {
+  display: block;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.38;
+}
+
 .welcome-path-card:hover {
   transform: translateY(-1px);
   border-color: var(--border-strong);
@@ -2246,11 +2279,20 @@ textarea {
   flex-wrap: wrap;
 }
 
-.muted-copy,
+.muted-copy {
+  margin: 0.5rem 0 0;
+  color: var(--text-soft);
+  font-size: var(--type-supporting);
+  line-height: 1.62;
+  text-wrap: pretty;
+}
+
 .table-subtle {
   margin: 0.5rem 0 0;
   color: var(--text-muted);
-  font-size: var(--type-supporting);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   line-height: 1.5;
 }
 
@@ -2767,7 +2809,7 @@ textarea {
   color: var(--text-muted);
   font-size: var(--type-secondary-label);
   font-weight: var(--weight-secondary-label);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -2865,6 +2907,7 @@ textarea {
 .field-hint {
   color: var(--text-muted);
   font-size: var(--type-supporting);
+  line-height: 1.55;
 }
 
 .import-dropzone {
@@ -3001,7 +3044,7 @@ textarea {
   font-size: var(--type-secondary-label);
   font-weight: var(--weight-secondary-label);
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
 }
 
 .data-table tbody tr:hover td {
@@ -3022,10 +3065,13 @@ textarea {
 
 .kv-row dt {
   color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
 }
 
 .kv-row dd {
   margin: 0;
+  line-height: 1.5;
 }
 
 .code-block {
@@ -3036,8 +3082,9 @@ textarea {
   border: 1px solid var(--border-subtle);
   background: var(--surface-code);
   color: var(--text-soft);
-  font-family: "IBM Plex Mono", "SFMono-Regular", monospace;
-  font-size: var(--type-supporting);
+  font-family: var(--font-family-mono);
+  font-size: 0.9rem;
+  line-height: 1.58;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }

@@ -535,14 +535,20 @@ describe('shared UI components', () => {
     const compareLabelRule = extractSelectorRule('.runtime-compare-label');
     const fieldLabelRule = extractSelectorRule('.field-label');
     const badgeRule = extractSelectorRule('.badge');
+    const pageDescriptionRule = extractSelectorRule('.page-description');
+    const pageSubtitleRule = extractSelectorRule('.page-subtitle');
     const supportingRule = extractSelectorRule('.muted-copy');
     const topbarStatusRule = extractSelectorRule('.topbar-status');
+    const codeBlockRule = extractSelectorRule('.code-block');
 
+    expect(rootRule).toContain('--font-family-sans:');
+    expect(rootRule).toContain('--font-family-mono:');
     expect(rootRule).toContain('--type-page-title:');
     expect(rootRule).toContain('--type-section-title:');
     expect(rootRule).toContain('--type-primary-value:');
     expect(rootRule).toContain('--type-secondary-label:');
     expect(rootRule).toContain('--type-supporting:');
+    expect(rootRule).toContain('font-family: var(--font-family-sans)');
 
     expect(pageTitleRule).toContain('font-size: var(--type-page-title)');
     expect(pageTitleRule).toContain('font-weight: var(--weight-page-title)');
@@ -560,7 +566,11 @@ describe('shared UI components', () => {
     expect(fieldLabelRule).toContain('text-transform: uppercase');
     expect(badgeRule).toContain('font-size: var(--type-secondary-label)');
 
+    expect(pageDescriptionRule).toContain('font-size: var(--type-supporting)');
+    expect(pageDescriptionRule).toContain('text-wrap: pretty');
+    expect(pageSubtitleRule).toContain('font-size: var(--type-supporting)');
     expect(supportingRule).toContain('font-size: var(--type-supporting)');
     expect(topbarStatusRule).toContain('font-size: var(--type-supporting)');
+    expect(codeBlockRule).toContain('font-family: var(--font-family-mono)');
   });
 });
