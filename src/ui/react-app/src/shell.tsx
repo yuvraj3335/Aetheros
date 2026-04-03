@@ -11,7 +11,7 @@ import {
 import { formatUptime } from './lib/format.js';
 import { buildLearnTutorials, getPageLearnContext } from './lib/learn.js';
 import { buildSetupProgress } from './lib/setup-progress.js';
-import { OPERATOR_NAV_GROUPS, OPERATOR_NAV_ITEMS } from './navigation-model.js';
+import { getOperatorRouteDefinition, OPERATOR_NAV_GROUPS, OPERATOR_NAV_ITEMS } from './navigation-model.js';
 import { useOperatorUiState } from './lib/ui-state.js';
 
 function linkClass({ isActive }: { isActive: boolean }): string {
@@ -57,6 +57,7 @@ export function AppShell(): JSX.Element {
   });
   const tutorials = buildLearnTutorials(recipesQuery.data, capabilitiesQuery.data);
   const learnContext = getPageLearnContext(location.pathname, tutorials);
+  const activeRoute = getOperatorRouteDefinition(location.pathname);
   const sidebarId = 'operator-primary-sidebar';
   const healthStatus = healthQuery.data
     ? getTopbarHealthStatus(healthQuery.data.uptime)
@@ -206,6 +207,13 @@ export function AppShell(): JSX.Element {
                   <span className="topbar-status-item topbar-status-item-muted">{liveUpdatesStatus}</span>
                 ) : null}
               </div>
+            </div>
+
+            <div className="topbar-context">
+              <span className="topbar-kicker">Current job</span>
+              <p className="topbar-context-copy">
+                {activeRoute?.purpose ?? 'Navigate the operator workspace'}
+              </p>
             </div>
           </div>
 

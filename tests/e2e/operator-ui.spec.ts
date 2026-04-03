@@ -56,6 +56,8 @@ test.describe('operator UI browser flows', () => {
     await expect(page.getByText('This review still applies through the same config-history workflow')).toBeVisible();
     await page.getByRole('button', { name: 'Apply Setup' }).click();
     await expect(page.getByText('Guided setup applied successfully')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Send one request through PlugCore now' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open Live events' })).toBeVisible();
 
     const proxyResponse = await app.requestProxy('/echo?status=201', { method: 'GET' });
     expect(proxyResponse.status).toBe(201);

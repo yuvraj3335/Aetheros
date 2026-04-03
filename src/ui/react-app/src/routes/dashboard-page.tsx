@@ -5,6 +5,7 @@ import type { CapturedEvent, LoggingConfig } from '../../../../shared/api-types.
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   CodeBlock,
   DisclosureSection,
@@ -14,6 +15,7 @@ import {
   MetricGrid,
   Notice,
   PageHeader,
+  WorkflowHandoff,
 } from '../components/ui.js';
 import {
   useAlertsQuery,
@@ -359,7 +361,27 @@ export function DashboardPage(): JSX.Element {
     </>
   );
 
-  const recommendationContent = setupGuidanceLoading ? (
+  const recommendationContent = showWelcome ? (
+    <div className="dashboard-guidance-stack">
+      <div className="dashboard-guidance-primary">
+        <div>
+          <strong>Guided setup</strong>
+          <p className="muted-copy">
+            Open Setup to choose a delivery path, review the merged draft, and apply without leaving the first-run story.
+          </p>
+        </div>
+        <Badge tone="info">Primary path</Badge>
+      </div>
+      <p className="muted-copy">
+        The partner shortcuts below are optional. The setup wizard is the main handoff once the first event appears.
+      </p>
+      <div className="button-row">
+        <ButtonLink to="/setup" tone="primary">
+          Open Setup
+        </ButtonLink>
+      </div>
+    </div>
+  ) : setupGuidanceLoading ? (
     <EmptyState
       title="Loading setup guidance"
       message="Pulling the current config, rules, and capability catalog to calculate the next recommended step."
@@ -532,9 +554,31 @@ export function DashboardPage(): JSX.Element {
               </div>
 
               <section className="dashboard-first-run-paths">
+                <WorkflowHandoff
+                  className="dashboard-first-run-handoff"
+                  eyebrow="Next move"
+                  title="Open Setup to choose where logs go next"
+                  titleLevel="h3"
+                  summary="The guided setup keeps destination choice, review, and apply in one place before you leave the first-run flow."
+                  actions={(
+                    <>
+                      <ButtonLink to="/setup" tone="primary">
+                        Open Setup
+                      </ButtonLink>
+                      <ButtonLink to="/events">
+                        {`Open ${getOperatorRouteLabel('/events')}`}
+                      </ButtonLink>
+                    </>
+                  )}
+                >
+                  <p className="muted-copy">
+                    Need a quicker starting point? Use one of the optional presets below to open the same wizard with partner defaults already loaded.
+                  </p>
+                </WorkflowHandoff>
+
                 <div className="dashboard-first-run-paths-copy">
-                  <p className="eyebrow">Choose A Delivery Path</p>
-                  <h3>Pick where logs go next</h3>
+                  <p className="eyebrow">Optional presets</p>
+                  <h3>Start Setup with a prefilled partner path</h3>
                   <p className="muted-copy">
                     These shortcuts open the existing setup wizard with partner-specific defaults so you can review,
                     tweak, and apply without starting from a blank form.

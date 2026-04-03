@@ -58,12 +58,13 @@ describe('React operator UI pages', () => {
     const recommendationCard = screen.getByRole('heading', { name: "What's Next" }).closest('section');
     expect(recommendationCard).not.toBeNull();
     expandDisclosure('Show next step', recommendationCard as HTMLElement);
-    expect(within(recommendationCard as HTMLElement).getByText('Remote destinations')).toBeInTheDocument();
-    expect(within(recommendationCard as HTMLElement).getByText('You have no remote destinations yet. Set one up to ship logs to your monitoring stack.')).toBeInTheDocument();
-    expect(within(recommendationCard as HTMLElement).getByRole('link', { name: 'Open recommended workflow' })).toHaveAttribute('href', '/ui/outputs');
+    expect(within(recommendationCard as HTMLElement).getByText('Guided setup')).toBeInTheDocument();
+    expect(within(recommendationCard as HTMLElement).getByText(/choose a delivery path, review the merged draft, and apply/i)).toBeInTheDocument();
+    expect(within(recommendationCard as HTMLElement).getByRole('link', { name: 'Open Setup' })).toHaveAttribute('href', '/ui/setup');
     expect(screen.getByRole('link', { name: /Send to Datadog/i })).toHaveAttribute('href', '/ui/setup?welcome=datadog');
     expect(screen.getByText(/Target:/)).toHaveTextContent('http://127.0.0.1:8080');
-    expect(screen.getByRole('heading', { name: 'Pick where logs go next' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Open Setup to choose where logs go next' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Start Setup with a prefilled partner path' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your first log' })).toBeInTheDocument();
   });
 
@@ -207,6 +208,20 @@ describe('React operator UI pages', () => {
       expect(screen.getByRole('button', { name: /Step 7 of 7: Review/i })).toHaveFocus();
       expect(screen.getByRole('heading', { name: 'JSON Preview' })).toBeInTheDocument();
     });
+  });
+
+  it('keeps a persistent next-step handoff after the setup draft is applied', async () => {
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Setup' }));
+
+    expect(await screen.findByRole('button', { name: 'Guided setup applied successfully' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Send one request through PlugCore now' })).toBeInTheDocument();
+    expect(screen.getByText('curl -i http://127.0.0.1:3000/')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Live events' })).toHaveAttribute('href', '/ui/events');
   });
 
   it('blocks the setup wizard until the current config is available', async () => {
@@ -542,6 +557,9 @@ describe('React operator UI pages', () => {
   it('renders the outputs route', async () => {
     renderOperatorUiAt('/ui/outputs');
     await screen.findByRole('heading', { name: 'Outputs' });
+    expect(await screen.findByRole('heading', { name: 'Destinations are configured. Set channel policy next' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Channel policy' })).toHaveAttribute('href', '/ui/channels');
+    expect(screen.queryByRole('heading', { name: 'Add destination draft' })).not.toBeInTheDocument();
     expect(screen.getByText('Current destinations')).toBeInTheDocument();
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
   });
@@ -633,6 +651,8 @@ describe('React operator UI pages', () => {
   it('renders the event inspector route', async () => {
     renderOperatorUiAt('/ui/events');
     await screen.findByRole('heading', { name: 'Event Inspector' });
+    expect(await screen.findByRole('heading', { name: 'Traffic is flowing. Review destinations next' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Destinations' })).toHaveAttribute('href', '/ui/outputs');
     expect(screen.getByRole('heading', { name: 'Matched Events' })).toBeInTheDocument();
     expect(screen.getByText('Search & Filters')).toBeInTheDocument();
     expect(screen.getByText('Signal Slices')).toBeInTheDocument();

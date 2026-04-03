@@ -2,11 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dump as toYaml } from 'js-yaml';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import type { LoggingConfig } from '../../../../shared/api-types.js';
+import type { ConfigResponse, LoggingConfig } from '../../../../shared/api-types.js';
 import { AuthoringSection } from '../components/authoring.js';
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   CodeBlock,
   DisclosureSection,
@@ -17,6 +18,7 @@ import {
   PageHeader,
   SelectInput,
   TextInput,
+  WorkflowHandoff,
 } from '../components/ui.js';
 import {
   applyLoggingConfig,
@@ -278,6 +280,20 @@ function getWelcomePathLabel(path: WelcomeSetupPath): string {
   return 'Local-only';
 }
 
+function normalizeProbeHost(host: string | undefined): string {
+  if (!host || host === '0.0.0.0' || host === '::') {
+    return '127.0.0.1';
+  }
+
+  return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+}
+
+function buildProxyProbeCommand(configSnapshot: ConfigResponse | null): string {
+  const host = normalizeProbeHost(configSnapshot?.server?.host);
+  const port = typeof configSnapshot?.server?.port === 'number' ? configSnapshot.server.port : 3000;
+  return `curl -i http://${host}:${port}/`;
+}
+
 function describeDestinationChoice(draft: SetupDraft): string {
   if (draft.destinationType === 'none') {
     return 'No remote destination selected';
@@ -490,6 +506,7 @@ export function SetupPage(): JSX.Element {
   const [hydrationSignature, setHydrationSignature] = useState(() => serializeSetupDraftForSync(createDefaultDraft()));
   const [hydrationSourceKey, setHydrationSourceKey] = useState<string | null>(null);
   const [preflightResult, setPreflightResult] = useState<Record<string, unknown> | null>(null);
+  const [showApplyHandoff, setShowApplyHandoff] = useState(false);
   const stepButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const hasMountedStepRef = useRef(false);
   const queryClient = useQueryClient();
@@ -511,16 +528,21 @@ export function SetupPage(): JSX.Element {
     () => buildStepGuide(step, draft, preflightResult),
     [draft, preflightResult, step],
   );
+  const proxyProbeCommand = useMemo(() => buildProxyProbeCommand(configSnapshot), [configSnapshot]);
 
   useEffect(() => {
     setStep(welcomePath ? getWelcomeSetupStep(welcomePath) : 0);
     setPreflightResult(null);
     setHydrationSourceKey(null);
+    setShowApplyHandoff(false);
   }, [welcomePath]);
 
   useEffect(() => {
     setPreflightResult(null);
-  }, [draft]);
+    if (draftDirty) {
+      setShowApplyHandoff(false);
+    }
+  }, [draft, draftDirty]);
 
   useEffect(() => {
     const nextHydrationSourceKey = `${welcomePath ?? 'default'}:${liveLoggingConfigKey}`;
@@ -589,6 +611,7 @@ export function SetupPage(): JSX.Element {
     },
     onSuccess: async () => {
       setHydrationSignature(draftSyncSignature);
+      setShowApplyHandoff(true);
       pushToast('Guided setup applied successfully', 'success');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.plugin }),
@@ -655,6 +678,30 @@ export function SetupPage(): JSX.Element {
           subtitle: 'Build a safe logging draft from the live config, preview it, and apply when ready.',
         }, 'guided-setup')}
       />
+
+      {showApplyHandoff ? (
+        <WorkflowHandoff
+          className="workflow-handoff-surface"
+          eyebrow="Setup applied"
+          title="Send one request through PlugCore now"
+          summary={welcomePath
+            ? `The ${getWelcomePathLabel(welcomePath)} setup path is now live. Run a quick request through the proxy, then confirm the captured payload in Live events.`
+            : 'The guided setup draft is now live. Run a quick request through the proxy, then confirm the captured payload in Live events.'}
+          detail="Any response status still proves PlugCore saw the request. The goal here is to generate one fresh event you can inspect end to end."
+          actions={(
+            <>
+              <ButtonLink to="/events" tone="primary">
+                Open Live events
+              </ButtonLink>
+              <ButtonLink to="/">
+                Open Dashboard
+              </ButtonLink>
+            </>
+          )}
+        >
+          <CodeBlock language="bash" value={proxyProbeCommand} />
+        </WorkflowHandoff>
+      ) : null}
 
       <div className="setup-flow-layout">
         <div className="setup-flow-main">

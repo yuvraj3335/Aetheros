@@ -4,6 +4,7 @@ import type { CapturedEvent } from '../../../../shared/api-types.js';
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   CodeBlock,
   DisclosureSection,
@@ -15,6 +16,7 @@ import {
   PageHeader,
   SelectInput,
   TextInput,
+  WorkflowHandoff,
 } from '../components/ui.js';
 import { clearRecentEvents, OPERATOR_QUERY_KEYS, recentEventsQueryOptions } from '../lib/api.js';
 import { formatMs, formatNumber, formatTime, safeJsonStringify } from '../lib/format.js';
@@ -138,6 +140,10 @@ export function EventsPage(): JSX.Element {
   const topStatusClass = summary.statusClasses[0];
   const topPath = summary.topPaths[0];
   const filtersExpanded = filtersOpen || paused || activeFilterCount > 0;
+  const hasTraffic = sourceEvents.length > 0;
+  const nextStepDetail = activeFilterCount > 0
+    ? `${formatNumber(summary.totalMatches)} matched event(s) out of ${formatNumber(sourceEvents.length)} buffered event(s) in the current slice.`
+    : `${formatNumber(bufferCount)} event(s) are currently buffered for inspection.`;
 
   return (
     <div className="page-stack runtime-analytics-page">
@@ -190,6 +196,28 @@ export function EventsPage(): JSX.Element {
         <Notice tone="info">
           PlugCore is loading the current event buffer and wiring up the live feed for the inspector.
         </Notice>
+      ) : null}
+
+      {hasTraffic ? (
+        <WorkflowHandoff
+          className="workflow-handoff-surface"
+          eyebrow="Next move"
+          title="Traffic is flowing. Review destinations next"
+          summary="You have live evidence that PlugCore is capturing and shaping requests. Open Destinations to choose or verify where that traffic ships out of process."
+          detail={topPath
+            ? `${nextStepDetail} ${topPath.path} is the busiest matched path right now.`
+            : nextStepDetail}
+          actions={(
+            <>
+              <ButtonLink to="/outputs" tone="primary">
+                Open Destinations
+              </ButtonLink>
+              <ButtonLink to="/delivery">
+                Open Delivery
+              </ButtonLink>
+            </>
+          )}
+        />
       ) : null}
 
       <Card

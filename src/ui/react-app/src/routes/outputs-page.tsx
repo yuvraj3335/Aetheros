@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { LoggingPluginDetailResponse } from '../../../../shared/api-types.js';
 import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
@@ -8,6 +8,7 @@ import { useOperatorUiState } from '../lib/ui-state.js';
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   CodeBlock,
   DataTable,
@@ -19,6 +20,7 @@ import {
   SelectInput,
   TextArea,
   TextInput,
+  WorkflowHandoff,
 } from '../components/ui.js';
 
 type AddDestinationType = 'http' | 'otlp' | 'sinks';
@@ -218,7 +220,6 @@ export function OutputsPage(): JSX.Element {
   const { pushToast } = useOperatorUiState();
   const [draft, setDraft] = useState<AddDestinationDraft>(createInitialDraft());
   const [showForm, setShowForm] = useState(false);
-  const autoOpenedDraftRef = useRef(false);
 
   const outputs = useMemo(() => collectOutputs(pluginQuery.data), [pluginQuery.data]);
   const preview = useMemo(() => {
@@ -245,15 +246,6 @@ export function OutputsPage(): JSX.Element {
       setDraft((current) => ({ ...current, type }));
     }
   };
-
-  useEffect(() => {
-    if (autoOpenedDraftRef.current || outputs.length === 0) {
-      return;
-    }
-
-    setShowForm(true);
-    autoOpenedDraftRef.current = true;
-  }, [outputs.length]);
 
   const applyDraft = async () => {
     if (!pluginQuery.data?.config || !preview || preview.error) {
@@ -295,6 +287,28 @@ export function OutputsPage(): JSX.Element {
           ),
         }, 'destination-workflows')}
       />
+
+      {outputs.length > 0 && !showForm ? (
+        <WorkflowHandoff
+          className="workflow-handoff-surface"
+          eyebrow="Next move"
+          title="Destinations are configured. Set channel policy next"
+          summary="Use Channel policy to decide how default and audit traffic should flow across these destinations before you tune delivery controls."
+          detail={destinationsNeedingAttention > 0
+            ? `${formatNumber(totalDestinations)} destination(s) are configured across ${formatNumber(channelsRepresented)} channel(s), and ${formatNumber(destinationsNeedingAttention)} currently need attention in the live table below.`
+            : `${formatNumber(totalDestinations)} destination(s) are configured across ${formatNumber(channelsRepresented)} channel(s), and the live table below shows their current health and queue posture.`}
+          actions={(
+            <>
+              <ButtonLink to="/channels" tone="primary">
+                Open Channel policy
+              </ButtonLink>
+              <ButtonLink to="/delivery">
+                Open Delivery
+              </ButtonLink>
+            </>
+          )}
+        />
+      ) : null}
 
       {showForm ? (
         <Card

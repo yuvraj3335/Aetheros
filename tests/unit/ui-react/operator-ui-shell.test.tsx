@@ -41,6 +41,7 @@ describe('React operator UI shell', () => {
       expect(setupLink).toHaveAttribute('href', '/ui/setup');
       expect(within(setupLink).getByText('Complete')).toHaveClass('nav-link-meta');
       expect(screen.getByText('Logging active')).toHaveClass('topbar-status-item');
+      expect(screen.getByText('Confirm first evidence')).toBeInTheDocument();
     });
   });
 
@@ -97,6 +98,7 @@ describe('React operator UI shell', () => {
     renderOperatorUiAt('/ui/events');
 
     await screen.findByRole('heading', { name: 'Event Inspector' });
+    expect(await screen.findByText('Verify captured traffic')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Open guide' })).toHaveAttribute('href', '/ui/learn#tutorial-local-dev');
     expect(await screen.findByRole('link', { name: 'API docs' })).toHaveAttribute('href', '/api-docs');
   });

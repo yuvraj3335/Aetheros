@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, type LinkProps } from 'react-router-dom';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
 import { buildCapabilityLearnMoreTo, findCapabilityHelp } from '../lib/capability-help.js';
 import { cn, formatMs, formatNumber, formatPercent } from '../lib/format.js';
@@ -384,6 +384,25 @@ export function Button({
   );
 }
 
+export function ButtonLink({
+  children,
+  tone = 'default',
+  className,
+  ...props
+}: LinkProps & {
+  tone?: 'default' | 'primary' | 'success' | 'warning' | 'error' | 'danger' | 'ghost';
+}): JSX.Element {
+  const normalizedTone = tone === 'danger' ? 'error' : tone;
+  return (
+    <Link
+      {...props}
+      className={cn('button-link', normalizedTone !== 'default' && `button-${normalizedTone}`, className)}
+    >
+      {children}
+    </Link>
+  );
+}
+
 export function Notice({
   tone = 'info',
   children,
@@ -417,6 +436,43 @@ export function LearnMoreLink({
 
 export function SectionGrid({ children }: { children: ReactNode }): JSX.Element {
   return <div className="section-grid">{children}</div>;
+}
+
+export function WorkflowHandoff({
+  eyebrow,
+  title,
+  summary,
+  detail,
+  actions,
+  className,
+  titleLevel = 'h2',
+  children,
+}: {
+  eyebrow?: ReactNode;
+  title: ReactNode;
+  summary: ReactNode;
+  detail?: ReactNode;
+  actions?: ReactNode;
+  className?: string;
+  titleLevel?: 'h2' | 'h3';
+  children?: ReactNode;
+}): JSX.Element {
+  const TitleTag = titleLevel;
+
+  return (
+    <section className={cn('workflow-handoff', className)}>
+      <div className="workflow-handoff-copy">
+        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+        <div className="workflow-handoff-heading">
+          <TitleTag>{title}</TitleTag>
+          <p className="muted-copy">{summary}</p>
+        </div>
+        {detail ? <div className="workflow-handoff-detail">{detail}</div> : null}
+      </div>
+      {actions ? <div className="workflow-handoff-actions button-row">{actions}</div> : null}
+      {children ? <div className="workflow-handoff-evidence">{children}</div> : null}
+    </section>
+  );
 }
 
 export function DisclosureSection({
