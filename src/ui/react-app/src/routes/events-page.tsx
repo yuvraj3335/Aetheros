@@ -224,184 +224,190 @@ export function EventsPage(): JSX.Element {
         />
       </MetricGrid>
 
-      <div className="runtime-event-layout">
-        <Card
-          {...withHelpId({
-            title: 'Search & Filters',
-            subtitle: 'Case-insensitive search across metadata and shaped payload fields.',
-            className: 'runtime-surface-card',
-          }, 'event-inspector')}
-        >
-          <div className="runtime-filter-header">
-            <div className="runtime-pill-row">
-              <Badge tone={paused ? 'warning' : 'success'}>{paused ? 'Paused snapshot' : 'Live feed'}</Badge>
-              <Badge tone="default">{formatNumber(sourceEvents.length)} source events</Badge>
-              <Badge tone="info">{activeFilterCount > 0 ? `${formatNumber(activeFilterCount)} filters active` : 'No filters active'}</Badge>
-            </div>
-            <p className="runtime-summary-note">
-              Search stays client-side against the canonical event payload PlugCore actually emitted, so operators can verify shaped output without leaving the live runtime surface.
-            </p>
-          </div>
-          <div className="filter-grid">
-            <Field
-              {...withHelpId({
-                label: 'Search',
-                hint: isPending ? 'Updating…' : 'Case-insensitive search across metadata and event payload',
-              }, 'event-inspector')}
-            >
-              <TextInput
-                placeholder="status 500 checkout auth"
-                value={eventFilters.search}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  startTransition(() => setEventFilters({ search: value }));
-                }}
-              />
-            </Field>
-            <Field {...withHelpId({ label: 'Channel' }, 'event-inspector')}>
-              <SelectInput value={eventFilters.channel} onChange={(event) => setEventFilters({ channel: event.currentTarget.value })}>
-                <option value="">All channels</option>
-                {channels.map((value) => <option key={value} value={value}>{value}</option>)}
-              </SelectInput>
-            </Field>
-            <Field {...withHelpId({ label: 'Event type' }, 'event-inspector')}>
-              <SelectInput value={eventFilters.eventType} onChange={(event) => setEventFilters({ eventType: event.currentTarget.value })}>
-                <option value="">All events</option>
-                {eventTypes.map((value) => <option key={value} value={value}>{value}</option>)}
-              </SelectInput>
-            </Field>
-            <Field {...withHelpId({ label: 'Level' }, 'event-inspector')}>
-              <SelectInput value={eventFilters.level} onChange={(event) => setEventFilters({ level: event.currentTarget.value })}>
-                <option value="">All levels</option>
-                {levels.map((value) => <option key={value} value={value}>{value}</option>)}
-              </SelectInput>
-            </Field>
-            <Field {...withHelpId({ label: 'Method' }, 'event-inspector')}>
-              <SelectInput value={eventFilters.method} onChange={(event) => setEventFilters({ method: event.currentTarget.value })}>
-                <option value="">All methods</option>
-                {methods.map((value) => <option key={value} value={value}>{value}</option>)}
-              </SelectInput>
-            </Field>
-            <Field {...withHelpId({ label: 'Path contains' }, 'event-inspector')}>
-              <TextInput value={eventFilters.path} onChange={(event) => setEventFilters({ path: event.currentTarget.value })} />
-            </Field>
-            <Field {...withHelpId({ label: 'Min status' }, 'event-inspector')}>
-              <TextInput
-                inputMode="numeric"
-                placeholder="400"
-                value={eventFilters.statusMin}
-                onChange={(event) => setEventFilters({ statusMin: event.currentTarget.value })}
-              />
-            </Field>
-            <Field {...withHelpId({ label: 'Max status' }, 'event-inspector')}>
-              <TextInput
-                inputMode="numeric"
-                placeholder="599"
-                value={eventFilters.statusMax}
-                onChange={(event) => setEventFilters({ statusMax: event.currentTarget.value })}
-              />
-            </Field>
-          </div>
-          <div className="button-row">
-            <Button onClick={resetEventFilters}>Reset Filters</Button>
-          </div>
-        </Card>
+      <Card
+        {...withHelpId({
+          className: 'runtime-workspace-card runtime-inspector-card',
+        }, 'event-inspector')}
+      >
+        <div className="runtime-inspector-workspace">
+          <div className="runtime-inspector-sidebar">
+            <section className="runtime-support-section">
+              <div className="runtime-section-head">
+                <div className="runtime-section-copy">
+                  <h3>Search & Filters</h3>
+                  <p className="table-subtle">Case-insensitive search across metadata and shaped payload fields.</p>
+                </div>
+              </div>
+              <div className="runtime-filter-header">
+                <div className="runtime-pill-row">
+                  <Badge tone={paused ? 'warning' : 'success'}>{paused ? 'Paused snapshot' : 'Live feed'}</Badge>
+                  <Badge tone="default">{formatNumber(sourceEvents.length)} source events</Badge>
+                  <Badge tone="info">{activeFilterCount > 0 ? `${formatNumber(activeFilterCount)} filters active` : 'No filters active'}</Badge>
+                </div>
+                <p className="runtime-summary-note">
+                  Search stays client-side against the canonical event payload PlugCore actually emitted, so operators can verify shaped output without leaving the live runtime surface.
+                </p>
+              </div>
+              <div className="filter-grid">
+                <Field
+                  {...withHelpId({
+                    label: 'Search',
+                    hint: isPending ? 'Updating…' : 'Case-insensitive search across metadata and event payload',
+                  }, 'event-inspector')}
+                >
+                  <TextInput
+                    placeholder="status 500 checkout auth"
+                    value={eventFilters.search}
+                    onChange={(event) => {
+                      const value = event.currentTarget.value;
+                      startTransition(() => setEventFilters({ search: value }));
+                    }}
+                  />
+                </Field>
+                <Field {...withHelpId({ label: 'Channel' }, 'event-inspector')}>
+                  <SelectInput value={eventFilters.channel} onChange={(event) => setEventFilters({ channel: event.currentTarget.value })}>
+                    <option value="">All channels</option>
+                    {channels.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </SelectInput>
+                </Field>
+                <Field {...withHelpId({ label: 'Event type' }, 'event-inspector')}>
+                  <SelectInput value={eventFilters.eventType} onChange={(event) => setEventFilters({ eventType: event.currentTarget.value })}>
+                    <option value="">All events</option>
+                    {eventTypes.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </SelectInput>
+                </Field>
+                <Field {...withHelpId({ label: 'Level' }, 'event-inspector')}>
+                  <SelectInput value={eventFilters.level} onChange={(event) => setEventFilters({ level: event.currentTarget.value })}>
+                    <option value="">All levels</option>
+                    {levels.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </SelectInput>
+                </Field>
+                <Field {...withHelpId({ label: 'Method' }, 'event-inspector')}>
+                  <SelectInput value={eventFilters.method} onChange={(event) => setEventFilters({ method: event.currentTarget.value })}>
+                    <option value="">All methods</option>
+                    {methods.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </SelectInput>
+                </Field>
+                <Field {...withHelpId({ label: 'Path contains' }, 'event-inspector')}>
+                  <TextInput value={eventFilters.path} onChange={(event) => setEventFilters({ path: event.currentTarget.value })} />
+                </Field>
+                <Field {...withHelpId({ label: 'Min status' }, 'event-inspector')}>
+                  <TextInput
+                    inputMode="numeric"
+                    placeholder="400"
+                    value={eventFilters.statusMin}
+                    onChange={(event) => setEventFilters({ statusMin: event.currentTarget.value })}
+                  />
+                </Field>
+                <Field {...withHelpId({ label: 'Max status' }, 'event-inspector')}>
+                  <TextInput
+                    inputMode="numeric"
+                    placeholder="599"
+                    value={eventFilters.statusMax}
+                    onChange={(event) => setEventFilters({ statusMax: event.currentTarget.value })}
+                  />
+                </Field>
+              </div>
+              <div className="button-row">
+                <Button onClick={resetEventFilters}>Reset Filters</Button>
+              </div>
+            </section>
 
-        <Card
-          {...withHelpId({
-            title: 'Signal Slices',
-            subtitle: 'Quick counts from the current matched slice.',
-            className: 'runtime-surface-card',
-          }, 'event-inspector')}
-        >
-          <div className="runtime-signal-stack">
-            <SignalGroup title="Failure classes" items={summary.statusClasses.slice(0, 4)} emptyMessage="No matched failure classes yet." />
-            <SignalGroup title="Channels" items={summary.channels} emptyMessage="No matched channels yet." />
-            <SignalGroup title="Event types" items={summary.eventTypes.slice(0, 4)} emptyMessage="No matched event types yet." />
-            <SignalGroup title="Levels" items={summary.levels} emptyMessage="No matched levels yet." />
-          </div>
-        </Card>
-      </div>
+            <section className="runtime-support-section">
+              <div className="runtime-section-head">
+                <div className="runtime-section-copy">
+                  <h3>Signal Slices</h3>
+                  <p className="table-subtle">Quick counts from the current matched slice.</p>
+                </div>
+              </div>
+              <div className="runtime-signal-stack">
+                <SignalGroup title="Failure classes" items={summary.statusClasses.slice(0, 4)} emptyMessage="No matched failure classes yet." />
+                <SignalGroup title="Channels" items={summary.channels} emptyMessage="No matched channels yet." />
+                <SignalGroup title="Event types" items={summary.eventTypes.slice(0, 4)} emptyMessage="No matched event types yet." />
+                <SignalGroup title="Levels" items={summary.levels} emptyMessage="No matched levels yet." />
+              </div>
+            </section>
 
-      <div className="runtime-event-layout">
-        <Card
-          {...withHelpId({
-            title: 'Top Paths',
-            subtitle: 'The busiest matched request paths, ordered by event volume.',
-            className: 'runtime-surface-card',
-          }, 'event-inspector')}
-        >
-          {summary.topPaths.length ? (
-            <div className="runtime-top-path-list">
-              {summary.topPaths.map((entry) => (
-                <article key={entry.path} className="runtime-path-card">
-                  <div className="runtime-path-card-header">
-                    <h3 className="mono-text">{entry.path}</h3>
-                    <span>{formatNumber(entry.count)} match(es)</span>
-                  </div>
-                  <p className="table-subtle">
-                    {formatNumber(entry.errorCount)} failure event(s), max latency {entry.maxMs === null ? '-' : formatMs(entry.maxMs)}
-                  </p>
-                </article>
-              ))}
-            </div>
-          ) : recentEventsUnavailable ? (
-            <EmptyState title="Recent events unavailable" message="PlugCore could not load the live event buffer. Retry once the admin API reconnects." />
-          ) : recentEventsLoading ? (
-            <EmptyState title="Loading recent events" message="PlugCore is fetching the current event buffer for the inspector." />
-          ) : (
-            <EmptyState title="No matching paths" message="Relax the filters or let more traffic pass through PlugCore." />
-          )}
-        </Card>
-
-        <Card
-          {...withHelpId({
-            title: 'Matched Events',
-            subtitle: `${formatNumber(filteredEvents.length)} event(s) ready for inspection.`,
-            className: 'runtime-surface-card',
-          }, 'event-inspector')}
-        >
-          {filteredEvents.length === 0 ? (
-            recentEventsUnavailable ? (
-              <EmptyState title="Recent events unavailable" message="PlugCore could not load the live event buffer. Retry once the admin API reconnects." />
-            ) : recentEventsLoading ? (
-              <EmptyState title="Loading recent events" message="PlugCore is fetching the current event buffer and preparing live updates." />
-            ) : (
-              <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
-            )
-          ) : (
-            <div className="runtime-event-list">
-              {filteredEvents.map((entry) => (
-                <article key={entry.seq} className="runtime-event-card">
-                  <button
-                    aria-expanded={Boolean(openRows[entry.seq])}
-                    className="event-row runtime-event-row"
-                    type="button"
-                    onClick={() => setOpenRows((current) => ({ ...current, [entry.seq]: !current[entry.seq] }))}
-                  >
-                    <div className="runtime-event-main">
-                      <div className="runtime-pill-row">
-                        <span className="mono-text">#{entry.seq}</span>
-                        <Badge tone="default">{entry.eventType}</Badge>
-                        <Badge tone="info">{entry.method}</Badge>
-                        <span className="mono-text">{entry.path}</span>
+            <section className="runtime-support-section">
+              <div className="runtime-section-head">
+                <div className="runtime-section-copy">
+                  <h3>Top Paths</h3>
+                  <p className="table-subtle">The busiest matched request paths, ordered by event volume.</p>
+                </div>
+              </div>
+              {summary.topPaths.length ? (
+                <div className="runtime-top-path-list">
+                  {summary.topPaths.map((entry) => (
+                    <article key={entry.path} className="runtime-path-card">
+                      <div className="runtime-path-card-header">
+                        <h3 className="mono-text">{entry.path}</h3>
+                        <span>{formatNumber(entry.count)} match(es)</span>
                       </div>
-                      <p className="runtime-event-meta">
-                        {formatTime(entry.capturedAt)} • {entry.level} • status {entry.statusCode ?? '-'}
+                      <p className="table-subtle">
+                        {formatNumber(entry.errorCount)} failure event(s), max latency {entry.maxMs === null ? '-' : formatMs(entry.maxMs)}
                       </p>
-                    </div>
-                    <div className="runtime-event-side">
-                      <strong>{entry.durationMs === null || entry.durationMs === undefined ? '-' : formatMs(entry.durationMs)}</strong>
-                      <span className="table-subtle">{openRows[entry.seq] ? 'Hide payload' : 'Show payload'}</span>
-                    </div>
-                  </button>
-                  {openRows[entry.seq] ? <CodeBlock language="json" value={safeJsonStringify(entry.event)} /> : null}
-                </article>
-              ))}
+                    </article>
+                  ))}
+                </div>
+              ) : recentEventsUnavailable ? (
+                <EmptyState title="Recent events unavailable" message="PlugCore could not load the live event buffer. Retry once the admin API reconnects." />
+              ) : recentEventsLoading ? (
+                <EmptyState title="Loading recent events" message="PlugCore is fetching the current event buffer for the inspector." />
+              ) : (
+                <EmptyState title="No matching paths" message="Relax the filters or let more traffic pass through PlugCore." />
+              )}
+            </section>
+          </div>
+
+          <section className="runtime-inspector-main">
+            <div className="runtime-section-head">
+              <div className="runtime-section-copy">
+                <h3>Matched Events</h3>
+                <p className="table-subtle">{formatNumber(filteredEvents.length)} event(s) ready for inspection.</p>
+              </div>
             </div>
-          )}
-        </Card>
-      </div>
+            {filteredEvents.length === 0 ? (
+              recentEventsUnavailable ? (
+                <EmptyState title="Recent events unavailable" message="PlugCore could not load the live event buffer. Retry once the admin API reconnects." />
+              ) : recentEventsLoading ? (
+                <EmptyState title="Loading recent events" message="PlugCore is fetching the current event buffer and preparing live updates." />
+              ) : (
+                <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
+              )
+            ) : (
+              <div className="runtime-event-list">
+                {filteredEvents.map((entry) => (
+                  <article key={entry.seq} className="runtime-event-card">
+                    <button
+                      aria-expanded={Boolean(openRows[entry.seq])}
+                      className="event-row runtime-event-row"
+                      type="button"
+                      onClick={() => setOpenRows((current) => ({ ...current, [entry.seq]: !current[entry.seq] }))}
+                    >
+                      <div className="runtime-event-main">
+                        <div className="runtime-pill-row">
+                          <span className="mono-text">#{entry.seq}</span>
+                          <Badge tone="default">{entry.eventType}</Badge>
+                          <Badge tone="info">{entry.method}</Badge>
+                          <span className="mono-text">{entry.path}</span>
+                        </div>
+                        <p className="runtime-event-meta">
+                          {formatTime(entry.capturedAt)} • {entry.level} • status {entry.statusCode ?? '-'}
+                        </p>
+                      </div>
+                      <div className="runtime-event-side">
+                        <strong>{entry.durationMs === null || entry.durationMs === undefined ? '-' : formatMs(entry.durationMs)}</strong>
+                        <span className="table-subtle">{openRows[entry.seq] ? 'Hide payload' : 'Show payload'}</span>
+                      </div>
+                    </button>
+                    {openRows[entry.seq] ? <CodeBlock language="json" value={safeJsonStringify(entry.event)} /> : null}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </Card>
     </div>
   );
 }

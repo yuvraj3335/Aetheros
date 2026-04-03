@@ -1,6 +1,18 @@
+import type { ReactNode } from 'react';
 import { useLoggingPluginQuery } from '../hooks/use-operator-data.js';
-import { Badge, Button, Card, EmptyState, HealthBadge, KeyFacts, MetricCard, MetricGrid, PageHeader } from '../components/ui.js';
+import { Badge, Button, Card, EmptyState, HealthBadge, MetricCard, MetricGrid, PageHeader } from '../components/ui.js';
 import { formatNumber } from '../lib/format.js';
+
+interface ChannelComparisonRow {
+  label: string;
+  defaultValue: ReactNode;
+  auditValue: ReactNode;
+}
+
+interface ChannelComparisonSection {
+  title: string;
+  rows: ChannelComparisonRow[];
+}
 
 export function ChannelsPage(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
@@ -24,6 +36,110 @@ export function ChannelsPage(): JSX.Element {
     entry.channel.remote.summary.overallHealth !== 'healthy'
   ));
   const primaryHealth = nonHealthyChannels[0]?.channel.remote.summary.overallHealth ?? 'healthy';
+  const defaultChannel = channels?.default;
+  const auditChannel = channels?.audit;
+  const comparisonSections: ChannelComparisonSection[] = !defaultChannel || !auditChannel ? [] : [
+    {
+      title: 'Overview',
+      rows: [
+        {
+          label: 'Status',
+          defaultValue: <HealthBadge value={defaultChannel.remote.summary.overallHealth} />,
+          auditValue: <HealthBadge value={auditChannel.remote.summary.overallHealth} />,
+        },
+        {
+          label: 'Level',
+          defaultValue: defaultChannel.level,
+          auditValue: auditChannel.level,
+        },
+        {
+          label: 'Local mode',
+          defaultValue: defaultChannel.local.enabled ? defaultChannel.local.mode : 'disabled',
+          auditValue: auditChannel.local.enabled ? auditChannel.local.mode : 'disabled',
+        },
+        {
+          label: 'Destinations',
+          defaultValue: `${formatNumber(defaultChannel.remote.summary.totalDestinations)} configured`,
+          auditValue: `${formatNumber(auditChannel.remote.summary.totalDestinations)} configured`,
+        },
+      ],
+    },
+    {
+      title: 'Sampling',
+      rows: [
+        {
+          label: 'Success rate',
+          defaultValue: `${defaultChannel.sampling.policy.successRate}%`,
+          auditValue: `${auditChannel.sampling.policy.successRate}%`,
+        },
+        {
+          label: 'Error rate',
+          defaultValue: `${defaultChannel.sampling.policy.errorRate}%`,
+          auditValue: `${auditChannel.sampling.policy.errorRate}%`,
+        },
+        {
+          label: 'Slow rate',
+          defaultValue: `${defaultChannel.sampling.policy.slowRequests.rate}%`,
+          auditValue: `${auditChannel.sampling.policy.slowRequests.rate}%`,
+        },
+        {
+          label: 'Slow threshold',
+          defaultValue: `${defaultChannel.sampling.policy.slowRequests.thresholdMs / 1000} s`,
+          auditValue: `${auditChannel.sampling.policy.slowRequests.thresholdMs / 1000} s`,
+        },
+      ],
+    },
+    {
+      title: 'Privacy',
+      rows: [
+        {
+          label: 'Redaction profile',
+          defaultValue: defaultChannel.privacy.redaction.template ?? defaultChannel.privacy.redaction.profile ?? '-',
+          auditValue: auditChannel.privacy.redaction.template ?? auditChannel.privacy.redaction.profile ?? '-',
+        },
+        {
+          label: 'Masking profile',
+          defaultValue: defaultChannel.privacy.masking.template ?? (defaultChannel.privacy.masking.enabled ? 'inline masking' : 'disabled'),
+          auditValue: auditChannel.privacy.masking.template ?? (auditChannel.privacy.masking.enabled ? 'inline masking' : 'disabled'),
+        },
+        {
+          label: 'Header rules',
+          defaultValue: formatNumber(defaultChannel.privacy.redaction.headers.length),
+          auditValue: formatNumber(auditChannel.privacy.redaction.headers.length),
+        },
+        {
+          label: 'Body field rules',
+          defaultValue: formatNumber(defaultChannel.privacy.redaction.bodyFields.length),
+          auditValue: formatNumber(auditChannel.privacy.redaction.bodyFields.length),
+        },
+      ],
+    },
+    {
+      title: 'Remote mix',
+      rows: [
+        {
+          label: 'HTTP destinations',
+          defaultValue: formatNumber(defaultChannel.remote.http.destinations.length),
+          auditValue: formatNumber(auditChannel.remote.http.destinations.length),
+        },
+        {
+          label: 'OTLP destinations',
+          defaultValue: formatNumber(defaultChannel.remote.otlp.destinations.length),
+          auditValue: formatNumber(auditChannel.remote.otlp.destinations.length),
+        },
+        {
+          label: 'Sink groups',
+          defaultValue: formatNumber(defaultChannel.remote.sinks.length),
+          auditValue: formatNumber(auditChannel.remote.sinks.length),
+        },
+        {
+          label: 'Degraded destinations',
+          defaultValue: formatNumber(defaultChannel.remote.summary.degradedDestinations),
+          auditValue: formatNumber(auditChannel.remote.summary.degradedDestinations),
+        },
+      ],
+    },
+  ];
 
   return (
     <div className="page-stack runtime-analytics-page">
@@ -77,88 +193,50 @@ export function ChannelsPage(): JSX.Element {
             />
           </MetricGrid>
 
-          <div className="runtime-channel-grid">
-            {channelEntries.map(({ channelName, channel }) => (
-              <Card
-                key={channelName}
-                className="runtime-surface-card runtime-channel-card"
-                title={channelName === 'default' ? 'Default channel' : 'Audit channel'}
-                subtitle={channelName === 'default'
-                  ? 'Primary request/response logging path.'
-                  : 'Compliance and high-signal audit channel.'}
-              >
-                <div className="runtime-channel-overview">
+          <Card
+            className="runtime-workspace-card runtime-comparison-card"
+            title="Channel comparison"
+            subtitle="Default and audit share one scannable matrix so policy, privacy, and delivery posture stay readable at a glance."
+          >
+            <div className="runtime-compare-shell">
+              <div className="runtime-compare-header">
+                <div className="runtime-compare-spacer" />
+                <div className="runtime-compare-column-header">
+                  <p className="eyebrow">Primary</p>
+                  <h3>Default channel</h3>
                   <div className="runtime-pill-row">
-                    <Badge tone="info">{channel.preset}</Badge>
-                    <Badge tone="default">{channel.schemaProfile}</Badge>
-                    <HealthBadge value={channel.remote.summary.overallHealth} />
-                  </div>
-                  <p className="runtime-summary-note">
-                    {channelName === 'audit' && !channel.enabled
-                      ? 'Audit delivery targets stay visible here even while the audit channel is disabled, so operators can understand the dormant policy and destination mix.'
-                      : 'Capture, privacy, and delivery posture stay grouped here so operators can verify the runtime policy without cross-referencing multiple routes.'}
-                  </p>
-                </div>
-
-                <MetricGrid className="runtime-detail-metric-grid">
-                  <MetricCard
-                    className="runtime-detail-metric"
-                    label="Level"
-                    value={channel.level}
-                    detail="Effective channel log level"
-                  />
-                  <MetricCard
-                    className="runtime-detail-metric"
-                    label="Local Mode"
-                    value={channel.local.enabled ? channel.local.mode : 'disabled'}
-                    detail="How local emission is wired at runtime"
-                  />
-                  <MetricCard
-                    className="runtime-detail-metric"
-                    label="Destinations"
-                    value={formatNumber(channel.remote.summary.totalDestinations)}
-                    detail={`${formatNumber(channel.remote.summary.degradedDestinations)} degraded`}
-                  />
-                </MetricGrid>
-
-                <div className="runtime-detail-grid">
-                  <div className="runtime-detail-panel">
-                    <h3 className="subsection-heading">Sampling</h3>
-                    <KeyFacts
-                      facts={[
-                        { label: 'Success rate', value: channel.sampling.policy.successRate, kind: 'percent' },
-                        { label: 'Error rate', value: channel.sampling.policy.errorRate, kind: 'percent' },
-                        { label: 'Slow rate', value: channel.sampling.policy.slowRequests.rate, kind: 'percent' },
-                        { label: 'Slow threshold', value: channel.sampling.policy.slowRequests.thresholdMs, kind: 'duration' },
-                      ]}
-                    />
-                  </div>
-                  <div className="runtime-detail-panel">
-                    <h3 className="subsection-heading">Privacy</h3>
-                    <KeyFacts
-                      facts={[
-                        { label: 'Redaction profile', value: channel.privacy.redaction.template ?? channel.privacy.redaction.profile ?? '-' },
-                        { label: 'Masking profile', value: channel.privacy.masking.template ?? (channel.privacy.masking.enabled ? 'inline masking' : 'disabled') },
-                        { label: 'Header rules', value: channel.privacy.redaction.headers.length, kind: 'number' },
-                        { label: 'Body field rules', value: channel.privacy.redaction.bodyFields.length, kind: 'number' },
-                      ]}
-                    />
-                  </div>
-                  <div className="runtime-detail-panel">
-                    <h3 className="subsection-heading">Remote Mix</h3>
-                    <KeyFacts
-                      facts={[
-                        { label: 'HTTP destinations', value: channel.remote.http.destinations.length, kind: 'number' },
-                        { label: 'OTLP destinations', value: channel.remote.otlp.destinations.length, kind: 'number' },
-                        { label: 'Sink groups', value: channel.remote.sinks.length, kind: 'number' },
-                        { label: 'Overall health', value: channel.remote.summary.overallHealth },
-                      ]}
-                    />
+                    <Badge tone="info">{defaultChannel?.preset}</Badge>
+                    <Badge tone="default">{defaultChannel?.schemaProfile}</Badge>
+                    <HealthBadge value={defaultChannel?.remote.summary.overallHealth} />
                   </div>
                 </div>
-              </Card>
-            ))}
-          </div>
+                <div className="runtime-compare-column-header">
+                  <p className="eyebrow">Audit</p>
+                  <h3>Audit channel</h3>
+                  <div className="runtime-pill-row">
+                    <Badge tone="info">{auditChannel?.preset}</Badge>
+                    <Badge tone="default">{auditChannel?.schemaProfile}</Badge>
+                    <HealthBadge value={auditChannel?.remote.summary.overallHealth} />
+                  </div>
+                </div>
+              </div>
+
+              {comparisonSections.map((section) => (
+                <section key={section.title} className="runtime-compare-group">
+                  <div className="runtime-compare-group-title">{section.title}</div>
+                  {section.rows.map((row) => (
+                    <div key={`${section.title}-${row.label}`} className="runtime-compare-row">
+                      <div className="runtime-compare-label">
+                        <span>{row.label}</span>
+                      </div>
+                      <div className="runtime-compare-value">{row.defaultValue}</div>
+                      <div className="runtime-compare-value">{row.auditValue}</div>
+                    </div>
+                  ))}
+                </section>
+              ))}
+            </div>
+          </Card>
         </>
       )}
     </div>

@@ -43,7 +43,7 @@ describe('React operator UI visual guardrails', () => {
     ]);
   });
 
-  it('keeps the first-run dashboard hero, quick paths, and focus-grid layout hooks', async () => {
+  it('keeps the first-run dashboard hero and quieter operator rail layout hooks', async () => {
     installOperatorUiMocks(createFirstRunOperatorUiFixtures());
 
     const { container } = renderOperatorUiAt('/ui/');
@@ -55,8 +55,8 @@ describe('React operator UI visual guardrails', () => {
       '.dashboard-first-run-hero',
       '.dashboard-first-log-panel',
       '.dashboard-first-run-paths',
-      '.dashboard-focus-grid',
-      '.dashboard-quick-links',
+      '.dashboard-command-layout',
+      '.dashboard-support-card',
     ]);
   });
 
@@ -83,8 +83,8 @@ describe('React operator UI visual guardrails', () => {
       selectors: [
         '.runtime-analytics-page',
         '.runtime-summary-grid',
-        '.runtime-channel-grid',
-        '.runtime-surface-card.runtime-channel-card',
+        '.runtime-workspace-card.runtime-comparison-card',
+        '.runtime-compare-shell',
       ],
     },
     {
@@ -93,7 +93,8 @@ describe('React operator UI visual guardrails', () => {
       selectors: [
         '.runtime-analytics-page',
         '.runtime-summary-grid',
-        '.runtime-event-layout',
+        '.runtime-workspace-card.runtime-inspector-card',
+        '.runtime-inspector-workspace',
         '.runtime-event-list',
       ],
     },
@@ -103,8 +104,19 @@ describe('React operator UI visual guardrails', () => {
       selectors: [
         '.runtime-analytics-page',
         '.runtime-summary-grid',
-        '.runtime-section-stack',
-        '.runtime-surface-card.runtime-table-card',
+        '.runtime-workspace-card.runtime-delivery-card',
+        '.runtime-channel-sections',
+        '.runtime-table-inline',
+      ],
+    },
+    {
+      pathname: '/ui/spillover',
+      heading: 'Spillover Ops',
+      selectors: [
+        '.runtime-analytics-page',
+        '.runtime-summary-grid',
+        '.runtime-workspace-card.runtime-spillover-card',
+        '.runtime-recovery-overview',
       ],
     },
     {
@@ -113,8 +125,9 @@ describe('React operator UI visual guardrails', () => {
       selectors: [
         '.runtime-analytics-page',
         '.runtime-summary-grid',
-        '.runtime-metrics-layout',
-        '.runtime-surface-card.runtime-table-card',
+        '.runtime-workspace-card.runtime-metrics-card',
+        '.runtime-metrics-workspace',
+        '.runtime-endpoint-list',
       ],
     },
   ])('keeps runtime analytics route $pathname on the shared redesigned surface system', async ({ pathname, heading, selectors }) => {

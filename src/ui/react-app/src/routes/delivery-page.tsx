@@ -254,107 +254,115 @@ export function DeliveryPage(): JSX.Element {
             />
           </MetricGrid>
 
-          <div className="runtime-section-stack">
-            {channelRows.map(({ channelName, channel, channelTargets, rows }) => (
-              <Card
-                key={channelName}
-                className="runtime-surface-card runtime-table-card"
-                title={channelName === 'default' ? 'Default channel' : 'Audit channel'}
-                subtitle={channelName === 'default'
-                  ? 'Primary delivery posture for request and response traffic.'
-                  : 'Audit delivery posture stays visible even when the audit channel is disabled.'}
-                actions={(
-                  <div className="button-row">
-                    <Button
-                      busy={pendingAction === 'test'}
-                      disabled={pendingAction !== null || channelTargets.length === 0}
-                      onClick={() => void handleAction('test', channelTargets, `${channelName} channel delivery`)}
-                    >
-                      Test
-                    </Button>
-                    <Button
-                      busy={pendingAction === 'replay'}
-                      disabled={pendingAction !== null || channelTargets.length === 0}
-                      onClick={() => void handleAction('replay', channelTargets, `${channelName} channel delivery`)}
-                    >
-                      Replay
-                    </Button>
+          <Card
+            className="runtime-workspace-card runtime-delivery-card"
+            title="Channel delivery managers"
+            subtitle="Bulk actions stay in the page header while per-channel health, queue posture, and diagnostics share one continuous workspace."
+          >
+            <div className="runtime-channel-sections">
+              {channelRows.map(({ channelName, channel, channelTargets, rows }) => (
+                <section key={channelName} className="runtime-support-section">
+                  <div className="runtime-section-head">
+                    <div className="runtime-section-copy">
+                      <h3>{channelName === 'default' ? 'Default channel' : 'Audit channel'}</h3>
+                      <p className="table-subtle">
+                        {channelName === 'default'
+                          ? 'Primary delivery posture for request and response traffic.'
+                          : 'Audit delivery posture stays visible even when the audit channel is disabled.'}
+                      </p>
+                    </div>
+                    <div className="button-row">
+                      <Button
+                        busy={pendingAction === 'test'}
+                        disabled={pendingAction !== null || channelTargets.length === 0}
+                        onClick={() => void handleAction('test', channelTargets, `${channelName} channel delivery`)}
+                      >
+                        Test
+                      </Button>
+                      <Button
+                        busy={pendingAction === 'replay'}
+                        disabled={pendingAction !== null || channelTargets.length === 0}
+                        onClick={() => void handleAction('replay', channelTargets, `${channelName} channel delivery`)}
+                      >
+                        Replay
+                      </Button>
+                    </div>
                   </div>
-                )}
-              >
-                <div className="runtime-channel-overview">
-                  <div className="runtime-pill-row">
-                    <HealthBadge value={channel.remote.summary.overallHealth} />
-                    <Badge tone="default">{formatNumber(channel.remote.summary.totalDestinations)} destinations</Badge>
-                    <Badge tone="info">{formatNumber(channel.remote.summary.degradedDestinations)} degraded</Badge>
+
+                  <div className="runtime-channel-overview">
+                    <div className="runtime-pill-row">
+                      <HealthBadge value={channel.remote.summary.overallHealth} />
+                      <Badge tone="default">{formatNumber(channel.remote.summary.totalDestinations)} destinations</Badge>
+                      <Badge tone="info">{formatNumber(channel.remote.summary.degradedDestinations)} degraded</Badge>
+                    </div>
+                    <p className="runtime-summary-note">
+                      {channelName === 'audit' && !channel.enabled
+                        ? 'Audit outputs remain listed here so operators can inspect dormant routing and run diagnostics before turning the channel on.'
+                        : 'Per-destination health and queue posture stay in one dense table instead of splitting the runtime story across multiple cards.'}
+                    </p>
                   </div>
-                  <p className="runtime-summary-note">
-                    {channelName === 'audit' && !channel.enabled
-                      ? 'Audit outputs remain listed here so operators can inspect dormant routing and run diagnostics before turning the channel on.'
-                      : 'Bulk actions stay grouped above, while per-destination health and queue posture remain visible in one dense table.'}
-                  </p>
-                </div>
 
-                <MetricGrid className="runtime-detail-metric-grid">
-                  <MetricCard
-                    className="runtime-detail-metric"
-                    label="Overall Health"
-                    value={<HealthBadge value={channel.remote.summary.overallHealth} />}
-                    detail={`${formatNumber(channel.remote.summary.degradedDestinations)} degraded manager${channel.remote.summary.degradedDestinations === 1 ? '' : 's'}`}
-                  />
-                  <MetricCard
-                    className="runtime-detail-metric"
-                    label="Queued"
-                    value={formatNumber(rows.reduce((sum, row) => sum + row.queueSize, 0))}
-                    detail="Items waiting in memory right now"
-                  />
-                  <MetricCard
-                    className="runtime-detail-metric"
-                    label="Dropped"
-                    value={formatNumber(rows.reduce((sum, row) => sum + row.dropped, 0))}
-                    detail="Events already discarded for this channel"
-                  />
-                </MetricGrid>
+                  <MetricGrid className="runtime-detail-metric-grid">
+                    <MetricCard
+                      className="runtime-detail-metric"
+                      label="Overall Health"
+                      value={<HealthBadge value={channel.remote.summary.overallHealth} />}
+                      detail={`${formatNumber(channel.remote.summary.degradedDestinations)} degraded manager${channel.remote.summary.degradedDestinations === 1 ? '' : 's'}`}
+                    />
+                    <MetricCard
+                      className="runtime-detail-metric"
+                      label="Queued"
+                      value={formatNumber(rows.reduce((sum, row) => sum + row.queueSize, 0))}
+                      detail="Items waiting in memory right now"
+                    />
+                    <MetricCard
+                      className="runtime-detail-metric"
+                      label="Dropped"
+                      value={formatNumber(rows.reduce((sum, row) => sum + row.dropped, 0))}
+                      detail="Events already discarded for this channel"
+                    />
+                  </MetricGrid>
 
-                <DataTable
-                  className="runtime-table"
-                  columns={[
-                    { key: 'id', label: 'Destination', render: (row) => row.id },
-                    { key: 'type', label: 'Type', render: (row) => <Badge tone="info">{row.type}</Badge> },
-                    { key: 'health', label: 'Health', render: (row) => <HealthBadge value={row.health} /> },
-                    { key: 'queue', label: 'Queue', render: (row) => row.queue },
-                    { key: 'sent', label: 'Sent', render: (row) => formatNumber(row.sent) },
-                    { key: 'dropped', label: 'Dropped', render: (row) => formatNumber(row.dropped) },
-                    {
-                      key: 'actions',
-                      label: 'Actions',
-                      render: (row) => (
-                        <div className="button-row">
-                          <Button
-                            busy={pendingAction === 'flush'}
-                            disabled={pendingAction !== null}
-                            onClick={() => void handleAction('flush', [row.payload], row.id)}
-                          >
-                            Flush
-                          </Button>
-                          <Button
-                            busy={pendingAction === 'test'}
-                            disabled={pendingAction !== null}
-                            onClick={() => void handleAction('test', [row.payload], row.id)}
-                          >
-                            Test
-                          </Button>
-                        </div>
-                      ),
-                    },
-                  ]}
-                  rows={rows}
-                  getRowKey={(row) => `${channelName}-${row.type}-${row.id}`}
-                  emptyMessage="No remote destinations on this channel."
-                />
-              </Card>
-            ))}
-          </div>
+                  <DataTable
+                    className="runtime-table runtime-table-inline"
+                    columns={[
+                      { key: 'id', label: 'Destination', render: (row) => row.id },
+                      { key: 'type', label: 'Type', render: (row) => <Badge tone="info">{row.type}</Badge> },
+                      { key: 'health', label: 'Health', render: (row) => <HealthBadge value={row.health} /> },
+                      { key: 'queue', label: 'Queue', render: (row) => row.queue },
+                      { key: 'sent', label: 'Sent', render: (row) => formatNumber(row.sent) },
+                      { key: 'dropped', label: 'Dropped', render: (row) => formatNumber(row.dropped) },
+                      {
+                        key: 'actions',
+                        label: 'Actions',
+                        render: (row) => (
+                          <div className="button-row">
+                            <Button
+                              busy={pendingAction === 'flush'}
+                              disabled={pendingAction !== null}
+                              onClick={() => void handleAction('flush', [row.payload], row.id)}
+                            >
+                              Flush
+                            </Button>
+                            <Button
+                              busy={pendingAction === 'test'}
+                              disabled={pendingAction !== null}
+                              onClick={() => void handleAction('test', [row.payload], row.id)}
+                            >
+                              Test
+                            </Button>
+                          </div>
+                        ),
+                      },
+                    ]}
+                    rows={rows}
+                    getRowKey={(row) => `${channelName}-${row.type}-${row.id}`}
+                    emptyMessage="No remote destinations on this channel."
+                  />
+                </section>
+              ))}
+            </div>
+          </Card>
         </>
       )}
     </div>
