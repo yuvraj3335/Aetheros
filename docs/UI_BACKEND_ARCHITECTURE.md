@@ -32,10 +32,11 @@
 <!-- Changed 2026-04-03: added Section 11 (UI Design Quality Standards and Direction) after user review confirmed functional completeness but persistent visual immaturity. P80 is now the active phase on the same React/OpenAPI/Fastify stack. -->
 <!-- Changed 2026-04-03: completed P80-T2 across Dashboard and the runtime routes, and advanced the active P80 slice to P80-T3 without changing the shipped React/OpenAPI/Fastify architecture. -->
 <!-- Changed 2026-04-03: completed P80-T3 across Setup, Outputs, Configuration, Reuse, and Processing, and advanced the active P80 slice to P80-T4 without changing the shipped React/OpenAPI/Fastify architecture. -->
+<!-- Changed 2026-04-03: completed P80-T4 across Capabilities, Recipes, Learn, and the shell; P80 is now complete and P89 is the active deep-layout follow-up on the same React/OpenAPI/Fastify stack. -->
 
 > **Version:** 2.4.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete. **P80 (UI Design Maturity and Premium Polish) remains the active phase on the same React/OpenAPI/Fastify stack; `P80-T1`, `P80-T2`, and `P80-T3` are complete, and `P80-T4` is next.** See Section 11 for the enterprise design quality standards and direction that govern all P80 work.
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80 is complete**; and **P89 is now the active deep-layout phase on the same React/OpenAPI/Fastify stack.** See Section 11 for the enterprise design quality standards, the completed P80 CSS-level pass, and the active P89–P92 structural follow-up work.
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, design quality standards, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -437,14 +438,17 @@ Migration phase status (check PROGRESS_TRACKER.md for current state):
 - P68: UI Framework Migration (done)
 - P69: Enterprise Operability Documentation (done)
 - P70–P79: Post-V2 operator experience refinement, review carry-forward, and hardening (all done)
-- P80: UI Design Maturity and Premium Polish (active — see Section 11)
+- P80: UI Design Maturity and Premium Polish (done — see Section 11)
+- P89–P92: Deep UI architecture rework (active — see Sections 11.7–11.8)
 
 The enterprise architecture phases (P64–P69) must complete before P44–P50 (DX-First
 Extension) begins. P44–P50 features will be built with React from the start.
 
-For P80 work: every implementation task requires live browser review against the seven
-acceptance criteria in Section 11.3 of this document before it can be marked done.
-Passing functional regressions is necessary but not sufficient.
+For all design-quality work in P80 and P89–P92: every implementation task requires live
+browser review against the seven acceptance criteria in Section 11.3 of this document
+before it can be marked done. For P89–P92, Section 11.7 depth measurements and
+Playwright CLI before/after screenshot evidence are also mandatory. Passing functional
+regressions is necessary but not sufficient.
 ```
 
 ---
@@ -513,11 +517,11 @@ These patterns must be eliminated wherever they exist and must not appear in new
 | Controls | Crisp, minimal, well-proportioned. Production software register. | Over-rounded, colorful, gradient-filled, or heavily bordered |
 | Stats | Flat label-value rows or minimal KPI strips with typographic contrast. | Grid of individually bordered cards per metric |
 
-### 11.6 P80 Implementation Phases
+### 11.6 P80 Implementation Phases (CSS-Level Polish)
 
-P80 consists of four tasks. Each task requires live browser review of target routes against the seven acceptance criteria in Section 11.3 before it can be marked done.
+P80 consists of four tasks focused on CSS-level pattern elimination (box chrome, badge styling, stat card borders). Each task requires live browser review of target routes against the seven acceptance criteria in Section 11.3 before it can be marked done.
 
-`P80-T1`, `P80-T2`, and `P80-T3` are complete as of 2026-04-03. `P80-T4` is the active implementation slice.
+`P80-T1` through `P80-T4` are complete as of 2026-04-03. `P89` is the active implementation phase.
 
 | Task | Routes | Focus |
 |------|--------|-------|
@@ -525,3 +529,38 @@ P80 consists of four tasks. Each task requires live browser review of target rou
 | P80-T2 | Dashboard, Channels, Event Inspector, Delivery & Controls, Spillover Ops, Metrics & Alerts | Premium redesign of highest-frequency runtime surfaces |
 | P80-T3 | Setup, Outputs, Configuration, Reuse, Processing | Premium redesign of form-heavy workflow surfaces — eliminate nested section chrome and form overboxing |
 | P80-T4 | Capabilities, Recipes, Learn, global shell | Discovery surfaces, shell refinement, global typographic scale, cross-page alignment hardening — final enterprise quality pass |
+
+### 11.7 Supplementary Depth Criteria (P89–P92)
+
+<!-- Changed 2026-04-03: added after P80-T1/T2/T3 proved that the CSS-level acceptance criteria in Section 11.3 are necessary but not sufficient. Agents claimed "passed criteria 1-7" while the UI still had ~15 competing dashboard sections, duplicated content blocks, broken two-column layouts, and pervasive alignment inconsistency. These supplementary criteria require specific measurements to prevent pass-by-assertion. -->
+<!-- Changed 2026-04-03: expanded scope to all 16 routes and added mandatory Playwright CLI screenshot workflow as the primary measurement tool. -->
+
+P80's CSS-level work addressed surface patterns but not the underlying layout architecture, information density, typographic grid, or spatial composition. P89–P92 perform the structural JSX/component rework needed to meet the enterprise bar across **all 16 operator UI routes**: Dashboard, Capabilities, Setup, Recipes, Learn, Channels, Outputs, Event Inspector, Payload Simulator, Delivery & Controls, Spillover Ops, Metrics & Alerts, Reusable Config, Processing, Configuration, and the global shell (sidebar + topbar).
+
+In addition to the seven acceptance criteria in Section 11.3, all P89–P92 tasks must satisfy these measurable depth criteria:
+
+| # | Criterion | Measurement | Pass Threshold |
+|---|-----------|-------------|----------------|
+| D1 | **Section count** | Count of top-level content sections visible on initial viewport (1440px, no scroll) | ≤5 per page. Dashboard ≤5. No page may exceed 7 under any state. |
+| D2 | **Dominant workspace proportion** | Percentage of main-content viewport area occupied by the primary workspace | ≥60% on every page. If a second panel exists, it must be ≤30%. |
+| D3 | **Content duplication** | Number of content blocks that present the same information in different locations on the same page | Zero. No information may appear in two places on the same viewport. |
+| D4 | **Typographic level count** | Number of visually distinct font-size/weight combinations used for content text (excluding navigation and footer) | Exactly 4 primary levels across all routes. A 5th muted level for supporting text is acceptable. |
+| D5 | **Alignment grid compliance** | For each page: do all section headings share the same left edge? Do all form labels share the same left edge? Do all input/value elements share the same left edge? | Yes to all three questions on every page. |
+| D6 | **Cross-page spatial consistency** | When navigating between any two pages, does the content left-margin, section heading position, and primary content area start at the same horizontal position? | Yes for all page transitions. |
+| D7 | **Sidebar chrome** | Number of bordered card/panel elements in the sidebar | Zero. Sidebar navigation uses text items only, no bordered containers. |
+| D8 | **Spacing scale adherence** | All spacing values (margin, padding, gap) between content elements follow a defined scale | All spacing values are multiples of the base unit (8px). No ad-hoc values. |
+
+**Reporting requirement:** When marking a P89–P92 task done, the agent must report specific measurements for each relevant depth criterion — not generic "passed criteria 1-7" statements. Example: "Dashboard has 4 top-level sections (D1 pass), dominant workspace occupies ~65% of viewport (D2 pass), zero duplicated content blocks (D3 pass)."
+
+**Playwright CLI requirement (mandatory):** Every P89–P92 task MUST use `playwright-cli` to take screenshots of all affected routes BEFORE making changes (baseline documentation) and AFTER changes (measurement verification). The agent must derive D1–D8 measurements from those screenshots. A task MUST NOT be marked done without Playwright CLI screenshot evidence. Read the skill at `/Users/yuvrajmuley/.codex/skills/playwright/SKILL.md` before starting any P89–P92 task.
+
+### 11.8 P89–P92 Implementation Phases (Deep UI Architecture Rework)
+
+P89–P92 address the structural layout architecture and composition problems that P80's CSS-level work could not fix. These phases require JSX/component changes, not just style tweaks. **All 16 routes are in scope for every phase.**
+
+| Phase | Tasks | Routes in Scope | Focus |
+|-------|-------|-----------------|-------|
+| P89 | 3 tasks | **T1:** Dashboard, Channels, Delivery & Controls, Spillover Ops, Metrics & Alerts. **T2:** Setup, Outputs, Configuration, Reusable Config, Processing. **T3:** Capabilities, Recipes, Learn, Event Inspector, Payload Simulator, global shell. | **Layout architecture reset** — reduce runtime surfaces to ≤5 sections, fix authoring two-column duplication, reset discovery/shell/sidebar layout |
+| P90 | 2 tasks | All 16 routes | **Typographic/alignment grid** — strict four-level type scale, cross-page alignment grid enforcement across all routes |
+| P91 | 2 tasks | **T1:** All 16 routes. **T2:** Dashboard, Setup, Configuration, Outputs, Reuse, Processing, Event Inspector, Channels, Capabilities, Recipes, Learn. | **Content composition** — dominant workspace enforcement on every route, progressive disclosure for secondary content |
+| P92 | 2 tasks | All 16 routes | **Spacing + final audit** — spacing scale normalization, edge state refinement, comprehensive Playwright CLI screenshot audit at 1440px and 768px for every route |

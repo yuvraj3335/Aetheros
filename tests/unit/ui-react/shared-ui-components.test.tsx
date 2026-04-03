@@ -294,6 +294,11 @@ describe('shared UI components', () => {
     const authoringSidebarRailRule = extractStyleRule('authoring-sidebar-rail');
     const authoringPreviewPanelRule = extractStyleRule('authoring-preview-panel');
     const authoringStatStripRule = extractStyleRule('authoring-stat-strip');
+    const discoveryFocusCardRule = extractStyleRule('discovery-focus-card');
+    const discoverySurfaceCardRule = extractStyleRule('discovery-surface-card');
+    const discoveryStatStripRule = extractStyleRule('discovery-stat-strip');
+    const sidebarProgressBlockRule = extractStyleRule('sidebar-progress-block');
+    const topbarStatusItemRule = extractStyleRule('topbar-status-item');
     const badgeRule = extractStyleRule('badge');
     const statusDotRule = extractStyleRule('status-dot');
 
@@ -309,6 +314,13 @@ describe('shared UI components', () => {
     expect(authoringSidebarRailRule).toContain('border: 0');
     expect(authoringPreviewPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(authoringStatStripRule).toContain('grid-template-columns');
+    expect(discoveryFocusCardRule).toContain('border: 1px solid var(--border-subtle)');
+    expect(discoveryFocusCardRule).toContain('background: hsl(0 0% 100% / 0.82)');
+    expect(discoverySurfaceCardRule).toContain('border-top: 1px solid var(--border-subtle)');
+    expect(discoverySurfaceCardRule).toContain('background: transparent');
+    expect(discoveryStatStripRule).toContain('border-bottom: 1px solid var(--border-subtle)');
+    expect(sidebarProgressBlockRule).toContain('border-top: 1px solid var(--border-subtle)');
+    expect(topbarStatusItemRule).toContain('display: inline-flex');
     expect(badgeRule).toContain('background: transparent');
     expect(badgeRule).toContain('border: 0');
     expect(statusDotRule).toContain('display: inline-block');

@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Badge } from './components/ui.js';
 import {
   useCapabilitiesQuery,
   useConfigQuery,
@@ -81,6 +80,7 @@ export function AppShell(): JSX.Element {
   });
   const tutorials = buildLearnTutorials(recipesQuery.data, capabilitiesQuery.data);
   const learnContext = getPageLearnContext(location.pathname, tutorials);
+  const nextMilestone = setupProgress.incompleteMilestones[0] ?? null;
   const sidebarId = 'operator-primary-sidebar';
   const healthStatus = healthQuery.data
     ? getTopbarHealthStatus(healthQuery.data.uptime)
@@ -201,20 +201,20 @@ export function AppShell(): JSX.Element {
         </nav>
 
         <div className="sidebar-foot">
-          <div className="sidebar-progress sidebar-panel">
+          <section className="sidebar-progress-block" aria-labelledby="sidebar-progress-title">
             <div className="sidebar-progress-header">
               <div className="sidebar-progress-summary">
                 <div className="sidebar-progress-label-row">
-                  <p className="sidebar-status-label">Setup Progress</p>
-                  <span className="sidebar-progress-percent">{setupProgress.percentComplete}%</span>
+                  <p id="sidebar-progress-title" className="sidebar-status-label">Setup Progress</p>
+                  <span className="sidebar-progress-fact">
+                    {setupProgress.completedCount}/{setupProgress.totalCount}
+                  </span>
                 </div>
                 <p className="sidebar-progress-copy">
                   {setupProgress.completedCount} of {setupProgress.totalCount} onboarding milestones are configured.
                 </p>
               </div>
-              <Badge tone={setupProgress.percentComplete === 100 ? 'success' : 'info'}>
-                {setupProgress.completedCount}/{setupProgress.totalCount}
-              </Badge>
+              <span className="sidebar-progress-percent">{setupProgress.percentComplete}%</span>
             </div>
             <div
               aria-label={`Setup progress ${setupProgress.percentComplete}% complete`}
@@ -226,33 +226,43 @@ export function AppShell(): JSX.Element {
             >
               <span className="progress-fill" style={{ width: `${setupProgress.percentComplete}%` }} />
             </div>
-            {setupProgress.incompleteMilestones.length > 0 ? (
-              <div className="stack-list progress-list">
-                {setupProgress.incompleteMilestones.map((milestone) => (
-                  <NavLink
-                    key={milestone.id}
-                    className="progress-link"
-                    onClick={() => closeSidebar()}
-                    to={milestone.route}
-                  >
-                    <strong>{milestone.label}</strong>
-                    <span>{milestone.summary}</span>
-                  </NavLink>
-                ))}
+            {nextMilestone ? (
+              <div className="sidebar-progress-links">
+                <NavLink
+                  className="progress-link progress-link-primary"
+                  onClick={() => closeSidebar()}
+                  to={nextMilestone.route}
+                >
+                  <strong>{nextMilestone.label}</strong>
+                  <span>{nextMilestone.summary}</span>
+                </NavLink>
+                {setupProgress.incompleteMilestones.length > 1 ? (
+                  <div className="stack-list progress-list progress-list-secondary">
+                    {setupProgress.incompleteMilestones.slice(1, 4).map((milestone) => (
+                      <NavLink
+                        key={milestone.id}
+                        className="progress-link progress-link-secondary"
+                        onClick={() => closeSidebar()}
+                        to={milestone.route}
+                      >
+                        <strong>{milestone.label}</strong>
+                        <span>{milestone.summary}</span>
+                      </NavLink>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             ) : (
               <p className="sidebar-progress-copy">
                 Core onboarding is in place. Use the dashboard and capabilities catalog to keep refining delivery and visibility.
               </p>
             )}
-          </div>
+          </section>
 
-          <div className="sidebar-note">
-            <p className="sidebar-callout-title">Compatibility Alias</p>
-            <p>
-              `/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI.
-            </p>
-          </div>
+          <p className="sidebar-footnote">
+            <span className="sidebar-callout-title">Compatibility Alias</span>
+            `/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI.
+          </p>
         </div>
       </aside>
 
@@ -272,16 +282,22 @@ export function AppShell(): JSX.Element {
             </button>
 
             <div aria-live="polite" className="topbar-status">
-              <span className="topbar-chip">{healthStatus}</span>
-              <span className="topbar-chip">{loggingStatus}</span>
-              {liveUpdatesStatus ? <span className="topbar-chip">{liveUpdatesStatus}</span> : null}
+              <span className="topbar-status-item">{healthStatus}</span>
+              <span aria-hidden="true" className="topbar-status-separator">/</span>
+              <span className="topbar-status-item">{loggingStatus}</span>
+              {liveUpdatesStatus ? (
+                <>
+                  <span aria-hidden="true" className="topbar-status-separator">/</span>
+                  <span className="topbar-status-item topbar-status-item-muted">{liveUpdatesStatus}</span>
+                </>
+              ) : null}
             </div>
           </div>
 
           <div className="topbar-actions">
             {learnContext ? (
               <>
-                <Link className="topbar-link" to={learnContext.tutorialTo}>
+                <Link className="topbar-link topbar-link-context" to={learnContext.tutorialTo}>
                   Guide: {learnContext.tutorialLabel}
                 </Link>
                 <Link className="topbar-link" to={learnContext.apiTo}>

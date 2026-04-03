@@ -38,8 +38,9 @@ describe('React operator UI visual guardrails', () => {
       '.main-shell',
       '.topbar',
       '.page-shell',
-      '.sidebar-progress.sidebar-panel',
-      '.sidebar-note',
+      '.sidebar-progress-block',
+      '.sidebar-footnote',
+      '.topbar-status-item',
     ]);
   });
 
@@ -200,29 +201,31 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/recipes',
       heading: 'Recipes',
       selectors: [
-        '.discovery-metric-grid',
-        '.discovery-overview-grid',
-        '.discovery-workflow-grid',
-        '.discovery-selection-grid',
+        '.discovery-stat-strip',
+        '.discovery-lead-layout',
+        '.recipe-workspace-layout',
+        '.recipe-selection-list',
+        '.recipe-preview-panel',
       ],
     },
     {
       pathname: '/ui/learn',
       heading: 'Learn',
       selectors: [
-        '.discovery-metric-grid',
-        '.discovery-overview-grid',
-        '.authoring-surface-card',
-        '.discovery-quick-links',
+        '.discovery-stat-strip',
+        '.learn-search-panel',
+        '.discovery-lead-layout',
+        '.discovery-api-layout',
       ],
     },
     {
       pathname: '/ui/capabilities',
       heading: 'Capabilities',
       selectors: [
-        '.discovery-metric-grid',
-        '.discovery-overview-grid',
+        '.discovery-stat-strip',
+        '.discovery-lead-layout',
         '.discovery-catalog-stack',
+        '.discovery-section-catalog',
         '.discovery-capability-list',
       ],
     },

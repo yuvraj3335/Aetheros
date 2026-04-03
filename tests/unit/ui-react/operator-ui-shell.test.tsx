@@ -27,14 +27,14 @@ describe('React operator UI shell', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Recipes' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Learn' })).toBeInTheDocument();
-    expect(screen.getByText(/\/ui-legacy/i).closest('.sidebar-note')).not.toBeNull();
-    expect(screen.getByText('Setup Progress').closest('.sidebar-panel')).not.toBeNull();
+    expect(screen.getByText(/\/ui-legacy/i).closest('.sidebar-footnote')).not.toBeNull();
+    expect(screen.getByText('Setup Progress').closest('.sidebar-progress-block')).not.toBeNull();
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     await screen.findByText('Quick paths');
     await waitFor(() => {
       expect(screen.getByRole('progressbar', { name: /Setup progress 100% complete/i })).toBeInTheDocument();
-      expect(screen.getByText('Logging active')).toHaveClass('topbar-chip');
+      expect(screen.getByText('Logging active')).toHaveClass('topbar-status-item');
       expect(screen.getByText('100%')).toHaveClass('sidebar-progress-percent');
     });
   });
@@ -104,7 +104,7 @@ describe('React operator UI shell', () => {
     await screen.findByRole('heading', { name: 'Dashboard' });
     await waitFor(() => {
       const progressBar = screen.getByRole('progressbar', { name: /Setup progress 80% complete/i });
-      const sidebarProgress = progressBar.closest('.sidebar-progress');
+      const sidebarProgress = progressBar.closest('.sidebar-progress-block');
 
       expect(progressBar).toBeInTheDocument();
       expect(sidebarProgress).not.toBeNull();

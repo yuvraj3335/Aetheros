@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AuthoringGuide } from '../components/authoring.js';
-import { Badge, Button, Card, CodeBlock, EmptyState, Field, MetricCard, MetricGrid, Notice, PageHeader, TextArea, TextInput } from '../components/ui.js';
+import { AuthoringGuide, AuthoringStatStrip } from '../components/authoring.js';
+import { Button, CodeBlock, EmptyState, Field, Notice, PageHeader, TextArea, TextInput } from '../components/ui.js';
 import { useApplyRecipeMutation, useRecipesQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
@@ -106,32 +106,35 @@ export function RecipesPage(): JSX.Element {
   };
 
   return (
-    <div className="page-layout">
+    <div className="page-layout discovery-page">
       <PageHeader
         {...withHelpId({
           eyebrow: 'Discovery',
           title: 'Recipes',
-          subtitle: 'Scenario-driven logging bundles that move you from “I know the outcome” to a safe starting config without a blank editor.',
+          subtitle: 'Scenario-driven logging bundles that move you from a known outcome to a safe starting configuration without a blank editor.',
         }, 'config-recipes')}
       />
 
-      <MetricGrid className="discovery-metric-grid">
-        <MetricCard
-          label="Recipe paths"
-          value={recipes.length}
-          detail="Validated starting bundles across local dev, partner delivery, compliance, and high-volume production."
-        />
-        <MetricCard
-          label="Preview modes"
-          value="Stock + custom"
-          detail="Stay on the shipped recipe or open the JSON bundle before apply when you need to tailor it."
-        />
-        <MetricCard
-          label="Apply safety"
-          value="Config history"
-          detail="Recipe apply still runs through PlugCore’s normal validation and revision trail instead of a side path."
-        />
-      </MetricGrid>
+      <AuthoringStatStrip
+        className="discovery-stat-strip"
+        stats={[
+          {
+            label: 'Recipe paths',
+            value: recipes.length,
+            detail: 'Validated starting bundles across local dev, partner delivery, compliance, and high-volume production.',
+          },
+          {
+            label: 'Preview modes',
+            value: 'Stock + custom',
+            detail: 'Stay on the shipped recipe or open the JSON bundle before apply when you need to tailor it.',
+          },
+          {
+            label: 'Apply safety',
+            value: 'Config history',
+            detail: 'Recipe apply still runs through PlugCore\'s normal validation and revision trail instead of a side path.',
+          },
+        ]}
+      />
 
       {recipes.length === 0 ? (
         <EmptyState
@@ -140,26 +143,30 @@ export function RecipesPage(): JSX.Element {
         />
       ) : (
         <>
-          <div className="discovery-overview-grid">
-            <Card
-              {...withHelpId({
-                title: 'Recipe workflow',
-                subtitle: 'Choose a scenario, review the generated bundle, then apply or export it through the same safe path as any other config change.',
-                className: 'authoring-surface-card',
-              }, 'config-recipes')}
-            >
+          <section className="discovery-lead-layout">
+            <section className="discovery-focus-card discovery-lead-panel">
+              <div className="discovery-section-heading">
+                <div>
+                  <p className="eyebrow">Scenario library</p>
+                  <h2>Pick the outcome you want</h2>
+                </div>
+              </div>
+              <p className="muted-copy">
+                Choose a scenario, review the generated bundle, then apply or export it through the same
+                safe path as any other config change.
+              </p>
               <ol className="discovery-sequence-list">
                 <li className="discovery-sequence-item">
-                  <strong>Pick the outcome you want</strong>
-                  <p className="muted-copy">Each recipe is a full scenario bundle, so you can start from Datadog, Elastic, Loki, OTLP, audit, or local dev instead of assembling fields one by one.</p>
+                  <strong>Start from the scenario, not from a blank config</strong>
+                  <p className="muted-copy">Datadog, Elastic, Loki, OTLP, audit, and local development bundles are ready to preview immediately.</p>
                 </li>
                 <li className="discovery-sequence-item">
-                  <strong>Inspect the exact config bundle</strong>
-                  <p className="muted-copy">Preview the stock JSON, export it as YAML, or switch into customization mode before you commit anything.</p>
+                  <strong>Inspect the exact bundle before you commit anything</strong>
+                  <p className="muted-copy">Stay on the shipped recipe, export it as YAML, or switch into JSON customization when you need to tune the starting point.</p>
                 </li>
                 <li className="discovery-sequence-item">
-                  <strong>Apply with revision history</strong>
-                  <p className="muted-copy">Recipe apply creates the same audit-friendly config-history change as a manual edit, so the workflow stays reviewable.</p>
+                  <strong>Apply through the same audited workflow</strong>
+                  <p className="muted-copy">Recipe apply creates the same config-history record as a manual edit, so the workflow stays reviewable.</p>
                 </li>
               </ol>
               <div className="discovery-quick-links">
@@ -167,55 +174,54 @@ export function RecipesPage(): JSX.Element {
                 <Link className="button button-ghost" to="/outputs">Inspect Outputs</Link>
                 <Link className="button button-ghost" to="/learn">Open Learn hub</Link>
               </div>
-            </Card>
+            </section>
 
             <AuthoringGuide
               eyebrow="Selected recipe"
               title={selectedRecipe?.name ?? 'Choose a scenario'}
               summary={selectedRecipe?.description ?? 'Select a recipe to review its full bundle, change summary, and export/apply path.'}
+              className="discovery-guide-rail"
               facts={[
                 { label: 'Recipes', value: recipes.length },
                 { label: 'Mode', value: customizeMode ? 'Customized preview' : 'Stock preview' },
                 { label: 'Enables', value: selectedRecipe?.enables.length ?? 0 },
               ]}
               actions={selectedRecipe ? (
-                <>
-                  <Badge tone="info">{selectedRecipe.id}</Badge>
-                  <Link className="button button-ghost" to="/configuration">Open Configuration</Link>
-                </>
+                <Link className="button button-ghost" to="/configuration">Open Configuration</Link>
               ) : undefined}
             >
               {selectedRecipe ? (
-                <div className="docs-chip-row">
+                <div className="discovery-inline-list">
                   {selectedRecipe.enables.map((entry) => (
-                    <Badge key={entry} tone="muted">{entry}</Badge>
+                    <span key={entry} className="discovery-inline-meta">{entry}</span>
                   ))}
                 </div>
               ) : null}
             </AuthoringGuide>
-          </div>
+          </section>
 
-          <div className="discovery-workflow-grid">
-            <Card
-              {...withHelpId({
-                title: 'Scenario library',
-                subtitle: 'Choose the closest starting point, then preview or quick-apply it without leaving the dashboard.',
-                className: 'authoring-surface-card',
-              }, 'config-recipes')}
-            >
-              <div className="discovery-selection-grid">
+          <section className="discovery-workspace-layout recipe-workspace-layout">
+            <section className="discovery-focus-card recipe-selection-panel">
+              <div className="discovery-section-heading">
+                <div>
+                  <p className="eyebrow">Scenario library</p>
+                  <h2>Compare starting points</h2>
+                </div>
+                <span className="discovery-inline-meta">{recipes.length} recipes</span>
+              </div>
+              <div className="recipe-selection-list">
                 {recipes.map((recipe) => {
                   const selected = recipe.id === selectedRecipeId;
 
                   return (
-                    <div
+                    <article
                       key={recipe.id}
-                      className={selected ? 'discovery-selection-card discovery-selection-card-active' : 'discovery-selection-card'}
+                      className={selected ? 'recipe-selection-row recipe-selection-row-active' : 'recipe-selection-row'}
                     >
-                      <div className="discovery-selection-copy">
-                        <div className="discovery-selection-heading">
+                      <div className="recipe-selection-main">
+                        <div className="recipe-selection-heading">
                           <h3>{recipe.name}</h3>
-                          <Badge tone={selected ? 'info' : 'muted'}>{selected ? 'Previewing' : 'Ready'}</Badge>
+                          <span className="discovery-inline-meta">{selected ? 'Previewing' : 'Ready'}</span>
                         </div>
                         <p className="muted-copy">{recipe.description}</p>
                         <ul className="feature-list">
@@ -235,23 +241,25 @@ export function RecipesPage(): JSX.Element {
                           Apply {recipe.name}
                         </Button>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
-            </Card>
+            </section>
 
             {selectedRecipe ? (
-              <Card
-                {...withHelpId({
-                  title: `Preview: ${selectedRecipe.name}`,
-                  subtitle: 'Review the full bundle, capture the change summary, and choose whether to stay stock or switch into JSON editing.',
-                  className: 'authoring-surface-card',
-                }, 'config-recipes')}
-              >
+              <section className="discovery-focus-card recipe-preview-panel">
+                <div className="discovery-section-heading">
+                  <div>
+                    <p className="eyebrow">Selected preview</p>
+                    <h2>{selectedRecipe.name}</h2>
+                    <p className="muted-copy">{selectedRecipe.description}</p>
+                  </div>
+                </div>
                 <div className="discovery-preview-stack">
                   <Notice tone="info">
-                    Quick apply keeps you on the stock recipe. Customize before applying opens the full JSON bundle so you can tweak it first.
+                    Quick apply keeps you on the stock recipe. Customize before applying opens the full JSON
+                    bundle so you can tweak it first.
                   </Notice>
 
                   <Field {...withHelpId({ label: 'Change summary' }, 'config-recipes')}>
@@ -304,9 +312,9 @@ export function RecipesPage(): JSX.Element {
                     </Button>
                   </div>
                 </div>
-              </Card>
+              </section>
             ) : null}
-          </div>
+          </section>
         </>
       )}
     </div>
