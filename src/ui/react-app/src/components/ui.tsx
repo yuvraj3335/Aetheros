@@ -21,7 +21,12 @@ export function Badge({
   tone?: 'muted' | 'success' | 'warning' | 'error' | 'info' | 'default' | 'danger';
 }): JSX.Element {
   const normalizedTone = tone === 'default' ? 'muted' : tone === 'danger' ? 'error' : tone;
-  return <span className={cn('badge', `badge-${normalizedTone}`)}>{children}</span>;
+  return (
+    <span className={cn('badge', `badge-${normalizedTone}`)}>
+      <span className={cn('status-dot', `status-dot-${normalizedTone}`)} aria-hidden="true" />
+      <span className="badge-text">{children}</span>
+    </span>
+  );
 }
 
 export function HealthBadge({ health, value }: { health?: string | null; value?: string | null }): JSX.Element {

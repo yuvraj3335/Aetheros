@@ -42,8 +42,17 @@
   4. **Post-launch operator UI redesign and polish (P72–P75)** — design system simplification, flatter workflows, analytics-dashboard refinement, regression guardrails
   5. **Review carry-forward follow-through (P76–P77)** — product-truth docs, review-blocking validation stability, runtime truth, and delivery/perf follow-up
   6. **Post-review architecture and testability hardening (P78–P79)** — shutdown parity, admin composition, plugin modularization, test decomposition, browser E2E
-  7. **Enterprise reliability features (P40–P43)** — new features
-  8. **DX-first features (P44–P50)** — new features
+  7. **UI design maturity and premium polish (P80)** — enterprise-grade visual quality: eliminate prohibited patterns (box accumulation, equal-weight composition, badge inflation, nested section chrome, inconsistent alignment), meet all seven acceptance criteria in Section 11.3 of `docs/UI_BACKEND_ARCHITECTURE.md`
+  8. **Admin auth + UI integration and security hardening (P81)** — critical: React UI has no auth integration, admin error leaks, no rate limiting, mTLS audit gap
+  9. **Enterprise security posture and IAM foundation (P82)** — secure-by-default evaluation, RBAC, CSRF threat model, SBOM
+  10. **Documentation consistency and staleness cleanup (P83)** — stale V1 problem statements, obsolete agent prompt references, cross-reference numbering, comment log consolidation (can parallel with P81/P82)
+  11. **Test coverage expansion for enterprise scenarios (P84)** — auth E2E, broader route coverage, WCAG accessibility foundation
+  12. **Core proxy/admin concurrency hardening (P85)** — CRITICAL: mutation lock race condition, SSE pump/close race, proxy stream truncation, request body listener memory leak, missing backpressure. Can parallel with P81.
+  13. **Logging delivery reliability hardening (P86)** — CRITICAL: no circuit breaker, silent event drops, config hot-reload race, credential leak in errors, builtin ReDoS, sampling drops slow 5xx. Can parallel with P81.
+  14. **SSRF and input validation hardening (P87)** — proxy/transport URLs not validated against private IPs, XFF log poisoning. Can parallel with P81/P85.
+  15. **React UI robustness and error resilience (P88)** — no error boundaries, no fetch timeout, unsafe API response access, SSE reconnection limits. Can parallel with P80.
+  16. **Enterprise reliability features (P40–P43)** — all done
+  17. **DX-first features (P44–P50)** — all done
 - Within the same priority tier, use phase number order then task number order.
 - A task is **blocked** if any of its dependencies have status other than `done`.
 - If the recommended "Next Recommended Task" is unblocked, start there.
@@ -53,6 +62,14 @@
 - The post-P50 redesign slices were refined from a live browser audit of every top-level route. Consume them in order: shared system (`P72-T1`) → shell/navigation (`P73-T1`) → dashboard/first-run (`P73-T2`) → runtime analytics (`P73-T3`) → setup/outputs (`P74-T1`) → configuration authoring (`P74-T2`) → discovery surfaces (`P74-T3`) → polish/responsive hardening (`P75-T1`) → guardrails/doc refresh (`P75-T2`).
 - After `P75`, continue the review carry-forward tasks in order: product-truth docs (`P76-T1`) → full-suite stability (`P76-T2`) → runtime truth (`P77-T1`) → delivery/perf follow-through (`P77-T2`).
 - After `P77`, continue the post-review hardening tasks in order: shutdown parity (`P78-T1`) → logging plugin modularization (`P78-T2`) → test megafile decomposition (`P79-T1`) → browser E2E harness (`P79-T2`) → admin composition/lifecycle isolation (`P79-T3`).
+- After `P79`, continue the UI design maturity tasks in order: enterprise design audit and anti-pattern sweep (`P80-T1`) → dashboard/runtime premium redesign (`P80-T2`) → guided workflow/form premium redesign (`P80-T3`) → discovery/shell/alignment hardening (`P80-T4`).
+- **P80 quality gate:** Every P80 task requires manual browser review of its target routes against the seven acceptance criteria in `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.3 before the task can be marked done. Passing functional regressions is necessary but not sufficient. The agent must explicitly state which acceptance criteria each reviewed route passes or fails.
+- After `P80`, continue with enterprise security hardening: React UI auth integration (`P81-T1`) → error serialization safety (`P81-T2`) → rate limiting (`P81-T3`) → mTLS audit docs (`P81-T4`) → secure-by-default posture (`P82-T1`) → RBAC foundation (`P82-T2`) → CSRF threat model (`P82-T3`) → SBOM (`P82-T4`).
+- `P83` (documentation cleanup) can run in parallel with `P81`/`P82` since it only depends on `P80-T4` for code, not on security work. Consume: V1 banner + agent prompt (`P83-T1`) → numbering dedup (`P83-T2`) → stale path cleanup (`P83-T3`).
+- `P84` (test expansion) depends on `P81-T1` for auth E2E. Consume: auth E2E (`P84-T1`) → broader route coverage (`P84-T2`) → WCAG foundation (`P84-T3`).
+- `P85` (core concurrency hardening) and `P86` (delivery reliability) are the highest-severity code-level fixes and can run in parallel with `P81`. They have no dependency on UI design work. Consume P85: mutation lock (`P85-T1`) → SSE race/timeout (`P85-T2`) → proxy stream/backpressure (`P85-T3`) → state atomicity/type safety (`P85-T4`). Consume P86: circuit breaker + alerting (`P86-T1`) → hot-reload atomicity + sink cleanup (`P86-T2`) → credential sanitization + ReDoS (`P86-T3`) → sampling + shutdown flush (`P86-T4`).
+- `P87` (SSRF hardening) can run in parallel with P85. Consume: SSRF URL validation (`P87-T1`) → XFF IP validation (`P87-T2`).
+- `P88` (UI robustness) can run in parallel with `P80`. Consume: error boundaries + fetch timeout (`P88-T1`) → API safety + SSE resilience (`P88-T2`).
 
 ---
 
@@ -68,7 +85,7 @@
 ## While Coding
 
 - Follow the architecture and interfaces defined in `docs/MASTER_PLAN.md`.
-- If touching admin API or operator UI, follow `docs/UI_BACKEND_ARCHITECTURE.md` — it defines the target architecture, explicit non-goals (no React/Vue/Svelte, no GraphQL, no WebSocket, no external CSS), and the migration phase your task fits into.
+- If touching admin API or operator UI, follow `docs/UI_BACKEND_ARCHITECTURE.md` — it defines the target architecture (React/Vite SPA on Fastify), explicit non-goals (no Vue/Svelte/Angular, no GraphQL, no WebSocket, no additional CSS frameworks), design quality standards (Section 11), and the migration phase your task fits into.
 - Use the repo structure from Section 7 of the master plan.
 - Use the dependencies listed in Section 12 -- do not introduce new dependencies without noting why.
 - Write tests alongside implementation (not after).
@@ -100,6 +117,9 @@ Show the simplest view first. Advanced options should be discoverable but not ov
 
 ### 7. Contextual Help Over External Docs
 Put help content where the user needs it — inline tooltips, expandable panels, "Learn more" links. Users should not need to leave the product to understand it.
+
+### 8. Enterprise-Grade UI Quality
+The operator UI must present as serious, premium software. A senior engineer evaluating PlugCore for enterprise adoption must not find the UI a liability. Every page must meet the seven acceptance criteria in `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.3: readable hierarchy, minimal chrome, calm status communication, consistent alignment, a single dominant focal point, and production-grade controls. The prohibited patterns in Section 11.4 — box accumulation, equal-weight composition, label-above-value card grids, badge inflation, nested section chrome — must not appear anywhere in the product. Visual maturity is a first-class quality gate, not a deferred polish concern.
 
 ---
 
@@ -139,7 +159,8 @@ Sometimes implementation reveals that the plan is wrong or incomplete. This is e
 - **DX over complexity.** When choosing between a more powerful feature and a simpler one, prefer the one a new user can understand in 30 seconds.
 - **Fixes before features.** Bug fixes and code-health work (P54–P57) always take priority over new features (P40–P50). Never start a new feature while a fix task is pending and unblocked.
 - **Bug trust before polish.** In the post-P50 operator UI refinement work, complete `P71-T1` before starting the visual redesign and polish phases `P72–P75`.
-- **Roadmap continuity.** The repo roadmap is now pre-seeded through `P79`. Consume those tasks in priority order (fixes → improvements → UI bug hardening → audited UI redesign slices → review carry-forward follow-through → post-review architecture/testability hardening → features) unless the user explicitly redirects. Do not skip ahead to invent new work while seeded tasks remain.
+- **Roadmap continuity.** The repo roadmap is now pre-seeded through `P80`. Consume those tasks in priority order (fixes → improvements → UI bug hardening → audited UI redesign slices → review carry-forward follow-through → post-review architecture/testability hardening → UI design maturity → features) unless the user explicitly redirects. Do not skip ahead to invent new work while seeded tasks remain.
+- **Design quality is a first-class quality gate.** For all P80 tasks, the enterprise design standards in `docs/UI_BACKEND_ARCHITECTURE.md` Section 11 and `docs/MASTER_PLAN.md` Section 11.3.1 are non-negotiable. Do not ship a P80 task that passes functional tests but leaves prohibited patterns (box accumulation, equal-weight composition, badge inflation, nested section chrome, inconsistent alignment) in place on target routes.
 
 ---
 

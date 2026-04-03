@@ -29,11 +29,12 @@
 <!-- Changed 2026-03-31: P79-T1 completed by decomposing the admin API and logging plugin megasuites into focused helper-backed domain suites; P79 remains active on the same React/OpenAPI stack with browser E2E harness work next. -->
 <!-- Changed 2026-03-31: P79-T2 completed by adding a first-class Playwright harness around the real Fastify-served React UI and in-process PlugCore/Admin stack; P79 remains active on the same React/OpenAPI stack with only P79-T3 next. -->
 <!-- Changed 2026-03-31: P79-T3 completed by isolating Fastify app setup, admin bootstrap/service assembly, route composition, and shutdown orchestration out of src/admin/server.ts; P79 is now complete and all seeded roadmap work through P79 is done on the same React/OpenAPI stack. -->
+<!-- Changed 2026-04-03: added Section 11 (UI Design Quality Standards and Direction) after user review confirmed functional completeness but persistent visual immaturity. P80 is now the active phase on the same React/OpenAPI/Fastify stack. -->
 
-> **Version:** 2.3.13
+> **Version:** 2.4.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete, and all seeded roadmap work through P79 now stays on the same React/OpenAPI/Fastify stack
-> **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, and the contract between frontend and backend
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete. **P80 (UI Design Maturity and Premium Polish) is the active phase on the same React/OpenAPI/Fastify stack.** See Section 11 for the enterprise design quality standards and direction that govern all P80 work.
+> **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, design quality standards, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
 ---
@@ -79,7 +80,9 @@ The V1 architecture migration (completed 2026-03-29) addressed the most urgent s
 
 ## 3. Problems Identified in V1
 
-Despite the V1 improvements, several structural problems remain that block PlugCore's enterprise ambitions.
+> **Historical context — resolved by V2 migration (P64–P68).** The problems described in this section were the motivation for the V2 enterprise architecture migration. All items below have been addressed: the hand-rolled reactive layer was replaced by React/Vite (P67–P68), the shared TypeScript types were replaced by an OpenAPI 3.1 contract with generated types (P64), the PluginRegistry coupling was eliminated by a strict plugin-facing interface boundary (P66), admin API security was added (P65), and enterprise operability documentation was shipped (P69). This section is retained for architectural context only — it does not describe the current system.
+
+Despite the V1 improvements, several structural problems remained that blocked PlugCore's enterprise ambitions.
 
 ### 3.1 UI Rendering — Hand-Rolled Reactive Layer Does Not Scale for Enterprise
 
@@ -405,22 +408,24 @@ Before starting any task that touches the admin API backend (src/admin/), operat
 It defines the V2 target architecture, migration phases (P64–P69), and explicit non-goals.
 
 Key rules:
-1. The operator UI is being migrated to a React + Vite SPA. New UI work should use
-   React components with TypeScript (TSX). Do not add to the legacy hand-rolled reactive
-   rendering layer — it will be removed in P68.
+1. The operator UI is a React + Vite SPA (migration completed in P68). New UI work must
+   use React components with TypeScript (TSX). Do not reintroduce a custom rendering
+   layer — the legacy hand-rolled reactive renderer was removed in P68.
 2. The API contract source of truth is the OpenAPI spec at openapi/admin-api.yaml.
-   TypeScript types are generated from the spec. Do not add manual
-   type definitions to src/shared/api-types.ts.
+   TypeScript types are generated from the spec. `src/shared/api-types.ts` is a
+   composition layer over the generated types — extend OpenAPI first, do not invent
+   new HTTP shapes in the composition file.
 3. New admin API endpoints should be defined in the OpenAPI spec first, then implemented
    in route handlers with runtime validation via @fastify/swagger.
-4. Backend services must depend on plugin-facing interfaces (once P66 has shipped them),
+4. Backend services must depend on plugin-facing interfaces (shipped in P66),
    not on concrete plugin classes or PluginRegistry.
 5. Do not add GraphQL, WebSocket, Vue, Svelte, Angular, SSR frameworks, or micro-frontend
    patterns. See Section 8 of the architecture doc for the full non-goals list.
 6. Real-time data uses the existing SSE endpoint (P61). In React, integrate SSE with
    TanStack Query cache invalidation.
 7. Authentication is required for mutating admin API endpoints.
-   Include authentication in new endpoint implementations.
+   Include authentication in new endpoint implementations. The browser UI must attach
+   admin credentials when auth is configured (see P81 for the browser auth integration).
 
 Migration phase status (check PROGRESS_TRACKER.md for current state):
 - P64: OpenAPI Contract Formalization (done)
@@ -429,7 +434,90 @@ Migration phase status (check PROGRESS_TRACKER.md for current state):
 - P67: Vite + React Toolchain Setup (done)
 - P68: UI Framework Migration (done)
 - P69: Enterprise Operability Documentation (done)
+- P70–P79: Post-V2 operator experience refinement, review carry-forward, and hardening (all done)
+- P80: UI Design Maturity and Premium Polish (active — see Section 11)
 
 The enterprise architecture phases (P64–P69) must complete before P44–P50 (DX-First
 Extension) begins. P44–P50 features will be built with React from the start.
+
+For P80 work: every implementation task requires live browser review against the seven
+acceptance criteria in Section 11.3 of this document before it can be marked done.
+Passing functional regressions is necessary but not sufficient.
 ```
+
+---
+
+## 11. UI Design Quality Standards and Direction
+
+<!-- Changed 2026-04-03: added after user review of the live UI confirmed that functional completeness has been achieved (P70–P79 complete) but visual maturity has not. The P70–P75 redesign work improved the visual foundation; this section defines the quality bar P80 must meet. -->
+
+This section is the source of truth for PlugCore's operator UI design quality standards. It defines what "enterprise-grade" means for every route, what patterns are explicitly prohibited, and what the acceptance criteria are for all P80 work.
+
+### 11.1 Design North Star
+
+The PlugCore operator UI must present as serious, premium software. A senior engineer evaluating PlugCore for enterprise adoption must not find the UI a liability. The product must not feel like a student project, a hackathon prototype, or a feature-complete-but-visually-immature internal tool.
+
+Reference standard: Linear, Vercel Dashboard, Stripe Radar, Railway, Tailscale Admin. These products share a quality: calm composition, strong typographic hierarchy, disciplined color restraint, flat surfaces with minimal chrome, and confident control styling. That is the target.
+
+### 11.2 Current State and Gap (as of P79 completion)
+
+The P70–P75 redesign delivered real improvement over the original operator UI: calmer colors, lighter surfaces, better typographic contrast, reduced nesting. However, the layout philosophy still defaults to boxes-as-structure rather than space-and-type-as-structure. The product exhibits:
+
+- **Box accumulation:** Sections grouped in bordered containers that are themselves inside larger bordered containers. The Channels page, for example, presents two large bordered channel panels each containing further bordered subsections for every configuration attribute ("LEVEL", "LOCAL MODE", "DESTINATIONS" each in their own bordered box). The Dashboard presents multiple equal-weight bordered panels that compete rather than compose.
+- **Equal-weight composition:** Dashboard stat cards, operator guidance panels, and content surfaces all receive the same visual prominence. Nothing is clearly primary.
+- **Badge and pill inflation:** Routine status states — "unconfigured", "disabled", "pending", "waiting" — are displayed as colorful full-width pill badges on every element that has a status, creating visual noise rather than information.
+- **Label-above-value card grids:** Stat cards use small uppercase labels above large values, each in their own bordered box, arranged in a row — the most common immature dashboard pattern.
+- **Inconsistent alignment:** Form labels, input edges, and content margins vary within and between pages.
+
+These are not minor polish issues. They combine to give the product a visual register that reads as amateur. P80 eliminates them.
+
+### 11.3 Acceptance Criteria — All Routes
+
+A route passes the enterprise design bar when all of the following are true:
+
+1. **Hierarchy is readable in 5 seconds.** The three most important facts on the page can be extracted by scanning, without reading paragraph text.
+2. **Box count is minimal.** No more than two visually prominent bordered regions on initial viewport. A page that requires more than this must justify the exception explicitly.
+3. **No decorative separation.** Every border, divider, and panel chrome element communicates structural purpose. Decorative separation must be removed.
+4. **Status is calm.** Routine status states use typography weight changes, subtle muted color, or small monochrome dot indicators — not prominent colored pill badges.
+5. **Alignment is consistent.** Text edges, input left edges, and label widths align within sections. Content does not look arbitrarily placed.
+6. **A clear primary focal point exists.** Every page has one obvious center of attention. Secondary information is visually subordinate.
+7. **Controls feel production-grade.** Buttons, toggles, and form inputs match the visual register of commercial software — not rounded, colorful, or heavily tinted like a prototype.
+
+### 11.4 Explicitly Prohibited Patterns
+
+These patterns must be eliminated wherever they exist and must not appear in new work:
+
+| Pattern | Description | Why Prohibited |
+|---------|-------------|----------------|
+| Box accumulation | Bordered containers inside bordered containers. Cards inside cards. | Creates visual noise, communicates false hierarchy, reads as immature. |
+| Equal-weight composition | Multiple content blocks that all receive the same visual prominence. | Prevents scanning. The user cannot identify where to look. |
+| Label-above-value card grids | Individual bordered cards, each containing one uppercase label and one large value, arranged in a row. | The most common immature dashboard pattern. Flat label-value rows are always preferred. |
+| Badge and pill inflation | Full-color pill badges on every routine status state. | Treats visual ornamentation as information. Status must be quieter. |
+| Nested section chrome | Titled bordered sections inside form pages, inside larger bordered panels. | Creates claustrophobic, bureaucratic layouts. Use spacing and typographic headings instead. |
+| Empty state decoration | Decorative bordered containers or heavy suggestion blocks compensating for absent content. | Empty states must be calm and minimal. |
+| Form section overboxing | Every form section in its own titled bordered panel. | Sections belong to a coherent authoring surface, not to individual containers. |
+| Crowded equal-weight panel grids | Multiple panels of equal visual weight side by side when one should be primary. | Forces parsing rather than scanning. |
+
+### 11.5 Design Language Requirements
+
+| Element | Required | Prohibited |
+|---------|---------|-----------|
+| Surfaces | Flat white or near-white. Minimal fill variation. | Colored section fills, prominent gradients |
+| Structural separation | Spacing and typographic hierarchy. Hairline dividers only with structural purpose. | Prominent bordered boxes for every section, nested panel chrome |
+| Status communication | Monochrome dot indicators, muted typography weight. Color for critical/error states only. | Colorful full-width pill badges on routine states |
+| Typography hierarchy | Four unambiguous levels: page title → section heading → primary value → secondary label. | Flat text where all elements appear the same weight |
+| Color | Near-monochrome base, one accent. Color reserved for error, active, destructive states. | Decorative multi-hue accents, colored card tints, badge rainbow systems |
+| Spacing | Generous and consistent. Content breathes. | Dense packing without data to justify it |
+| Controls | Crisp, minimal, well-proportioned. Production software register. | Over-rounded, colorful, gradient-filled, or heavily bordered |
+| Stats | Flat label-value rows or minimal KPI strips with typographic contrast. | Grid of individually bordered cards per metric |
+
+### 11.6 P80 Implementation Phases
+
+P80 consists of four tasks. Each task requires live browser review of target routes against the seven acceptance criteria in Section 11.3 before it can be marked done.
+
+| Task | Routes | Focus |
+|------|--------|-------|
+| P80-T1 | All routes | Full audit, document violations, eliminate box accumulation, equal-weight composition, stat-card grids, badge inflation across the full product surface |
+| P80-T2 | Dashboard, Channels, Event Inspector, Delivery & Controls, Spillover Ops, Metrics & Alerts | Premium redesign of highest-frequency runtime surfaces |
+| P80-T3 | Setup, Outputs, Configuration, Reuse, Processing | Premium redesign of form-heavy workflow surfaces — eliminate nested section chrome and form overboxing |
+| P80-T4 | Capabilities, Recipes, Learn, global shell | Discovery surfaces, shell refinement, global typographic scale, cross-page alignment hardening — final enterprise quality pass |

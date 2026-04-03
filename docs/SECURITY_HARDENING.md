@@ -134,10 +134,56 @@ Recommended practice:
 
 ## Known Security Limitations
 
-- Authentication is disabled by default when no admin auth config is provided. This is convenient for local development but not suitable for shared environments.
-- The shipped admin auth model is all-or-nothing admin access. There is no RBAC layer yet.
+<!-- Changed 2026-04-03: expanded known limitations after enterprise security review confirmed additional gaps — browser auth, error serialization, rate limiting, blast radius, and product semantics. P81–P84 are seeded to address these. -->
+
+### Acknowledged Gaps — Pending Implementation (NOT Yet Fixed in Shipped Code)
+
+> **Warning:** The items below are documented roadmap gaps. They are **not yet implemented**. Do not enable `admin.auth.apiKeys` in production until P81-T1 is complete — the React operator UI will not function with API key authentication enabled.
+
+**Security and Auth Gaps (P81–P84):**
+
+- **Browser UI has no auth integration (P81-T1, severity-high).** The React operator UI (`src/ui/react-app/src/lib/api.ts`) sends no `Authorization` or `X-API-Key` header, has no login flow, and has no 401 recovery path. Enabling the recommended API-key model breaks the shipped UI for all mutation flows (apply, rollback, setup, rules, events delete, runtime actions). This is the highest-priority gap for enterprise deployments.
+- **Admin error handler may leak implementation detail (P81-T2).** Non-validation errors in `src/admin/app.ts` are sent to clients via `reply.send(error)`. Depending on Fastify serialization and `NODE_ENV`, stack traces or internal field names may reach API consumers.
+- **No admin rate limiting or abuse controls (P81-T3).** The admin API has no per-IP rate limiting, no auth-failure throttling, and no global request rate limiting. A keyed admin API without per-key quotas is vulnerable to credential stuffing once exposed.
+- **mTLS `rejectUnauthorized: false` lacks auditor narrative (P81-T4).** The admin HTTPS server sets `rejectUnauthorized: false` so Node does not auto-reject before the handler can inspect the peer certificate. The `extractMtlsIdentity` function enforces `socket.authorized === true`, but this is not documented for auditors.
+
+**Concurrency and Data Integrity Gaps (P85–P86):**
+
+- **Mutation lock race condition (P85-T1, severity-critical).** `withMutationLock` in admin services uses a non-atomic check-then-act pattern. Under concurrent load, two simultaneous rule-create requests can both execute their critical section — causing data corruption (duplicate IDs, lost updates).
+- **SSE pump/close race and DoS (P85-T2, severity-high).** SSE connections have no idle timeout and the pump/close coordination uses non-atomic boolean flags. Forgotten browser tabs consume resources indefinitely; concurrent close + pump can write after stream close.
+- **Proxy stream truncation (P85-T3, severity-high).** When a proxy upstream error occurs after response headers are sent, clients receive truncated responses with no failure indication.
+- **Request body listener memory leak (P85-T3, severity-high).** Client abort before body events fire leaks 4 event listeners per request.
+- **No circuit breaker on delivery (P86-T1, severity-critical).** HTTP and OTLP delivery retry endlessly against permanently down destinations. Spillover capacity exceeded silently drops events with no operator notification.
+- **Config hot-reload drops events (P86-T2, severity-high).** Race window during logging config reload where runtimes are empty and events are silently lost.
+- **Credential leak in error messages (P86-T3, severity-high).** Transport auth resolution errors may contain raw API keys that get stored in `lastError` and logged.
+- **Builtin masking regex ReDoS (P86-T3, severity-medium).** Builtin patterns (email, phone, creditCard) are not validated for catastrophic backtracking.
+- **Slow 5xx errors dropped by sampling (P86-T4, severity-medium).** A slow request returning 500 is only subject to slow-request sampling rate; the error rate is never evaluated.
+
+**SSRF and Input Validation Gaps (P87):**
+
+- **SSRF via proxy/transport URLs (P87-T1, severity-high).** Proxy target and delivery transport URLs are validated for protocol only — private IPs (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), loopback, and cloud metadata endpoints (`169.254.169.254`) are not blocked.
+- **X-Forwarded-For log poisoning (P87-T2, severity-medium).** XFF header values are accepted as `clientIp` without IP format validation. Attacker can inject arbitrary strings into logs and rule matching.
+
+**UI Robustness Gaps (P88):**
+
+- **No error boundaries (P88-T1, severity-high).** A single component runtime error crashes the entire operator dashboard.
+- **No fetch timeout (P88-T1, severity-high).** API client uses `fetch()` with no timeout or AbortController — a hung backend freezes the UI indefinitely.
+- **Unsafe API response access (P88-T2, severity-medium).** Multiple route pages access nested API response properties without null checks.
+
+### Acknowledged Design Limitations
+
+- Authentication is disabled by default when no admin auth config is provided. This is convenient for local development but not suitable for shared environments. P82-T1 evaluates a secure-by-default posture.
+- The shipped admin auth model is all-or-nothing admin access. There is no RBAC layer yet. P82-T2 seeds role-based access control.
 - Admin TLS and outbound delivery TLS do not hot reload.
 - Read endpoints and read-style preview/test workflows can remain unauthenticated unless `requireAuthForReads` is explicitly enabled; `POST /plugins/logging/preflight` and `POST /config/import` stay protected whenever admin auth is configured.
+- No CSRF protection is implemented because the current auth mechanism does not use cookies or browser-stored credentials that are automatically attached. P82-T3 will revisit this when P81-T1 implements browser auth.
+- Everything runs in one process (proxy + admin + UI static). There is no structural resource isolation between admin load and proxy latency. Network controls and container resource limits are the current mitigation.
+- Fail-open logging semantics mean events may be dropped under backpressure. This is by design for a sidecar that must not block the host application, but compliance teams should understand the data-loss SLO.
+- Config history is in-memory only (50 revisions). There is no durable audit trail across restarts. Organizations requiring long-term audit retention should export config history to an external system.
+- Spillover on disk can hold sensitive payload-derived data. Operators must ensure appropriate filesystem permissions and encryption-at-rest for spillover directories.
+- OTLP export supports `http/json` only. gRPC OTLP is not supported.
+- No SBOM, signed container images, or pinned CI artifacts are currently published. P82-T4 addresses supply chain documentation.
+- Accessibility (WCAG) and internationalization (i18n) are not gated requirements. P84-T3 establishes a baseline accessibility testing foundation.
 
 ## Verification Checklist
 

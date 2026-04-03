@@ -2,6 +2,9 @@
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { AuthoringGuide, AuthoringSection } from '../../../src/ui/react-app/src/components/authoring.js';
 import {
   Button,
@@ -9,6 +12,7 @@ import {
   DataTable,
   EmptyState,
   Field,
+  Badge,
   MetricCard,
   MetricGrid,
   PageHeader,
@@ -16,6 +20,119 @@ import {
   ToastViewport,
 } from '../../../src/ui/react-app/src/components/ui.js';
 import { OperatorUiStateProvider, useOperatorUiState } from '../../../src/ui/react-app/src/lib/ui-state.js';
+
+const sharedStyles = readFileSync(
+  resolve(dirname(fileURLToPath(import.meta.url)), '../../../src/ui/react-app/src/styles.css'),
+  'utf8',
+);
+
+type CssRule = {
+  selector: string;
+  body: string;
+};
+
+function parseCssRules(css: string): CssRule[] {
+  const rules: CssRule[] = [];
+
+  const skipComment = (start: number): number => {
+    const commentEnd = css.indexOf('*/', start + 2);
+    return commentEnd < 0 ? css.length : commentEnd + 2;
+  };
+
+  const scan = (block: string): void => {
+    let i = 0;
+    let selectorStart = 0;
+
+    while (i < block.length) {
+      const char = block[i];
+
+      if (char === '/' && block[i + 1] === '*') {
+        i = skipComment(i);
+        selectorStart = i;
+        continue;
+      }
+
+      if (char === '{') {
+        const rawSelector = block.slice(selectorStart, i).trim();
+        i += 1;
+
+        let depth = 1;
+        const bodyStart = i;
+        while (i < block.length && depth > 0) {
+          if (block[i] === '/' && block[i + 1] === '*') {
+            i = skipComment(i);
+            continue;
+          }
+          if (block[i] === '{') {
+            depth += 1;
+          } else if (block[i] === '}') {
+            depth -= 1;
+          }
+          i += 1;
+        }
+
+        const body = block.slice(bodyStart, i - 1);
+        const selector = rawSelector.trim();
+        if (selector && !selector.startsWith('@import') && !selector.startsWith('@charset')) {
+          if (selector.startsWith('@media') || selector.startsWith('@supports')) {
+            scan(body);
+          } else {
+            rules.push({ selector, body });
+          }
+        }
+
+        selectorStart = i;
+        continue;
+      }
+
+      i += 1;
+    }
+  };
+
+  scan(css);
+  return rules;
+}
+
+function splitSelectorList(selectorText: string): string[] {
+  return selectorText
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+}
+
+function hasTokenMatch(selectorText: string, token: string): boolean {
+  return splitSelectorList(selectorText).some((selector) => {
+    if (selector === token) {
+      return true;
+    }
+
+    if (!selector.startsWith(token)) {
+      return false;
+    }
+
+    const suffix = selector.slice(token.length);
+    return /^[\\s:.>#~+\\[,[]/.test(suffix);
+  });
+}
+
+function extractStyleRule(selector: string): string {
+  const selectorText = `.${selector}`;
+  const rules = parseCssRules(sharedStyles);
+  const exactMatches = rules.filter((rule) => splitSelectorList(rule.selector).includes(selectorText));
+
+  if (exactMatches.length > 0) {
+    const directMatch = exactMatches.find((rule) => splitSelectorList(rule.selector).length === 1);
+    return (directMatch ?? exactMatches[0]).body;
+  }
+
+  const fallbackMatch = rules.find((rule) => hasTokenMatch(rule.selector, selectorText));
+
+  if (!fallbackMatch) {
+    throw new Error(`Missing shared style rule for .${selector}`);
+  }
+
+  return fallbackMatch.body;
+}
 
 function ToastHarness(): JSX.Element {
   const { pushToast } = useOperatorUiState();
@@ -138,5 +255,45 @@ describe('shared UI components', () => {
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(button).toHaveAttribute('data-busy', 'true');
     expect(button.querySelector('.button-spinner')).not.toBeNull();
+  });
+
+  it('renders status badges as a dot-indicator plus compact text', () => {
+    const { container } = render(
+      <div>
+        <Badge tone="muted">Disabled</Badge>
+        <Badge tone="success">Healthy</Badge>
+        <Badge tone="warning">Pending</Badge>
+        <Badge tone="error">Failed</Badge>
+        <Badge tone="info">Retrying</Badge>
+      </div>,
+    );
+
+    const badges = container.querySelectorAll('.badge');
+    expect(badges).toHaveLength(5);
+    expect(badges[0].querySelector('.status-dot-muted')).not.toBeNull();
+    expect(badges[1].querySelector('.status-dot-success')).not.toBeNull();
+    expect(badges[2].querySelector('.status-dot-warning')).not.toBeNull();
+    expect(badges[3].querySelector('.status-dot-error')).not.toBeNull();
+    expect(badges[4].querySelector('.status-dot-info')).not.toBeNull();
+  });
+
+  it('guards anti-pattern-remediating shared CSS rules used by multiple routes', () => {
+    const metricRule = extractStyleRule('metric-card');
+    const runtimePanelRule = extractStyleRule('runtime-detail-panel');
+    const runtimePathRule = extractStyleRule('runtime-path-card');
+    const nestedCardRule = extractStyleRule('nested-card');
+    const badgeRule = extractStyleRule('badge');
+    const statusDotRule = extractStyleRule('status-dot');
+
+    expect(metricRule).toContain('border: 0');
+    expect(metricRule).toContain('background: transparent');
+    expect(runtimePanelRule).toContain('border: 0');
+    expect(runtimePanelRule).toContain('padding: 0');
+    expect(runtimePathRule).toContain('background: transparent');
+    expect(nestedCardRule).toContain('background: transparent');
+    expect(badgeRule).toContain('background: transparent');
+    expect(badgeRule).toContain('border: 0');
+    expect(statusDotRule).toContain('display: inline-block');
+    expect(statusDotRule).toContain('background: currentColor');
   });
 });

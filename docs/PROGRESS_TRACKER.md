@@ -25,10 +25,12 @@
 <!-- Changed 2026-03-31: completed P79-T1 test megafile decomposition by splitting the admin API and logging plugin megasuites into focused helper-backed domain suites, kept P79 pending with 1/3 tasks done, and advanced the next recommended implementation task to P79-T2. -->
 <!-- Changed 2026-03-31: completed P79-T2 by shipping a first-class Playwright browser harness around the real PlugCore/Admin stack, validating dashboard/setup/config-history/SSE operator flows, keeping P79 pending with 2/3 tasks done, and advancing the next recommended implementation task to P79-T3. -->
 <!-- Changed 2026-03-31: completed P79-T3 by isolating admin app/bootstrap/routes/shutdown composition out of src/admin/server.ts, marked P79 done, and cleared the next recommended task because all seeded roadmap work through P79 is complete. -->
-> **Last Updated:** 2026-03-31
-> **Current Phase:** Complete — Seeded Roadmap Through P79
-> **Current Task:** None — Awaiting User Direction
-> **Overall Status:** All seeded roadmap phases through `P79` are now complete, including code-health fixes `P54–P57`, shipped-code improvements `P51–P53`, enterprise reliability `P40–P43`, architecture planning `P58`, the V1 architecture migration `P59–P63`, the full V2 enterprise architecture migration `P64–P69`, the DX-first extension `P44–P50`, the post-P50 operator refinement track `P70–P75`, the review carry-forward work `P76–P77`, and the post-review hardening phases `P78–P79`. PlugCore ships a canonical OpenAPI 3.1 admin API spec with generated TypeScript contracts, authenticated admin mutations with API keys and optional admin mTLS, a strict admin-facing plugin boundary with `src/admin/interfaces/`, a Vite-built React operator UI served from Fastify at `/ui` with `/ui-legacy` preserved as a compatibility alias to the same SPA, the shipped enterprise-operability documentation set in `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`, a zero-config quick-start path where `plugcore --target <url>` or `npx plugcore --target <url>` boots the service preset, opens the Operator UI, and announces the first captured log in the terminal, a first-run dashboard welcome flow with live-log preview and one-click partner setup paths, a built-in recipe library with admin apply endpoints plus a React recipes gallery for preview/customize/apply flows, a config-interop layer that imports OTel Collector and Fluent Bit outputs into PlugCore drafts and exports the current logging config as OTel/PlugCore YAML or JSON through the admin API and Configuration page, a data-driven contextual-help layer with inline learn-more links, persistent setup progress tracking, dashboard "What's Next" recommendations, a production-ready container packaging path with env-only deployment bootstrap plus shipped Docker Compose and Kubernetes sidecar templates, grouped human-readable validation diagnostics with fix suggestions across the admin API, CLI, and React UI, the new Learn hub with five generated tutorials, a searchable "How do I...?" index, contextual guide/API links from each page, expected-output previews, a live API explorer with "Try It", a first-class Playwright browser harness that runs the real Fastify-served `/ui` app against an in-process PlugCore/Admin stack and covers dashboard guidance, setup apply, config-history rollback, and SSE-driven live updates, and the final `P79-T3` admin composition follow-through that isolates admin app/bootstrap/routes/shutdown boundaries out of `src/admin/server.ts` while preserving one Fastify process and existing admin behavior.
+<!-- Changed 2026-04-03: user reviewed the live UI and confirmed functional completeness but persistent visual immaturity — box-heavy layouts, equal-weight composition, badge inflation, poor alignment. Seeded P80 (UI Design Maturity and Premium Polish) with four tasks targeting enterprise-grade visual quality. P80-T1 is the next recommended implementation task. -->
+<!-- Changed 2026-04-03: completed P80-T1 baseline anti-pattern sweep in guardrail and styling tests; current task is now P80-T2 with P80 phase still active. -->
+> **Last Updated:** 2026-04-03
+> **Current Phase:** P80 — UI Design Maturity and Premium Polish
+> **Current Task:** P80-T2 — Dashboard and runtime surface premium redesign
+> **Overall Status:** All seeded roadmap phases through `P79` are complete — code-health fixes `P54–P57`, shipped-code improvements `P51–P53`, enterprise reliability `P40–P43`, V1/V2 architecture migration `P59–P69`, DX-first extension `P44–P50`, post-P50 operator refinement `P70–P75`, review carry-forward `P76–P77`, and post-review hardening `P78–P79`. **P80 (UI Design Maturity and Premium Polish)** is now the active phase. `P80-T1` is complete, `P80-T2` is active, and the phase still requires live browser review for acceptance before completion.
 
 ---
 
@@ -110,7 +112,22 @@
 | P77 | Runtime truth and performance follow-through | done | 2 | 2 |
 | P78 | Lifecycle and backend modularity hardening | done | 2 | 2 |
 | P79 | Testability and browser regression hardening | done | 3 | 3 |
-| **Total** | | | **142** | **141** |
+| | **--- UI Design Maturity and Premium Polish ---** | | | |
+| P80 | Enterprise UI design maturity and premium polish | pending | 4 | 1 |
+| | **--- Admin Auth + UI Integration and Enterprise Security Hardening ---** | | | |
+| P81 | Admin auth + UI integration and security hardening | pending | 4 | 0 |
+| | **--- Enterprise Security Posture and IAM Foundation ---** | | | |
+| P82 | Enterprise security posture and IAM foundation | pending | 4 | 0 |
+| | **--- Documentation Consistency and Staleness Cleanup ---** | | | |
+| P83 | Documentation consistency and staleness cleanup | pending | 3 | 0 |
+| | **--- Test Coverage Expansion for Enterprise Scenarios ---** | | | |
+| P84 | Test coverage expansion for enterprise scenarios | pending | 3 | 0 |
+| | **--- Code-Audit: Concurrency, Reliability, and Safety Hardening ---** | | | |
+| P85 | Core proxy and admin concurrency/safety hardening | pending | 4 | 0 |
+| P86 | Logging delivery reliability and safety hardening | pending | 4 | 0 |
+| P87 | SSRF and input validation hardening | pending | 2 | 0 |
+| P88 | React UI robustness and error resilience | pending | 2 | 0 |
+| **Total** | | | **172** | **143** |
 
 ---
 
@@ -579,6 +596,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-04-03 | P80-T1 | Completed the enterprise design anti-pattern baseline for P80 by adding robust anti-pattern guard assertions in `tests/unit/ui-react/shared-ui-components.test.tsx` (including grouped-selector-aware style checks), then removed remaining boxed chrome from runtime detail surfaces by setting `.runtime-detail-panel { border: 0; }` in `src/ui/react-app/src/styles.css`; validated with focused UI regression (`shared-ui-components`), full lint, build, and full test suite (`npm test`). | Codex GPT-5 |
 | 2026-03-31 | P79-T3 | Completed the admin composition hardening follow-through: split `src/admin/server.ts` into explicit Fastify app setup, bootstrap/service assembly, route composition, and shutdown helpers so auth/OpenAPI/static UI/SSE wiring and teardown-critical concerns are easier to reason about without changing public admin behavior; added focused bootstrap composition coverage plus admin control-plane/UI/OpenAPI/SSE/shutdown regressions; and validated with `npm run lint`, `npm run build`, and a clean full `npm test` rerun (875 Vitest tests + 3 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-03-31 | P79-T2 | Completed the browser-regression follow-through: added Playwright as a first-class repo harness with `playwright.config.ts`, a real in-process PlugCore/Admin/browser fixture, and focused browser specs for dashboard first-run guidance, guided setup apply, config-history rollback, and SSE-driven live updates; wired the new flow into `package.json` and `README.md`; and validated with `npm run test:e2e`, `npm run lint`, `npm run build`, and a clean full `npm test` rerun (871 Vitest tests + 3 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-03-31 | P79-T1 | Completed the test-megafile decomposition follow-through: replaced `tests/unit/admin/admin-api.test.ts` with focused control-plane, auth, UI-shell, capabilities, metrics, events, and rules suites backed by a shared harness helper; replaced `tests/unit/plugins/logging.plugin.test.ts` with focused config-contract, emission, delivery-runtime, sampling/inspector, and simulation/privacy suites backed by shared logging helpers; and validated the split with the affected focused suites plus full `npm run lint`, `npm run build`, and `npm test` (871 passing tests). | Codex GPT-5 |
@@ -657,6 +675,7 @@
 
 | Date | Task ID | Blocker / Decision | Status | Resolution |
 |------|---------|-------------------|--------|------------|
+| 2026-04-03 | P80 | User reviewed the live UI after all P70–P79 work completed and confirmed functional completeness but persistent visual immaturity. The P70–P75 redesign improved the visual system but the product still relied on boxed layouts, equal-weight composition, and badge-inflated status. `P80` was seeded with explicit enterprise design standards (Section 11.3.1 of MASTER_PLAN.md), seven acceptance criteria, eight prohibited patterns, and `P80-T1` through `P80-T4`, and the phase remains active through `P80-T4` with `P80-T1` now complete. | done | Seeded `P80-T1` through `P80-T4` with explicit enterprise design standards (Section 11.3.1 of MASTER_PLAN.md), seven acceptance criteria every route must meet, eight explicitly prohibited patterns, a design language requirements table, and a phased redesign plan across dashboard/runtime, form, and discovery surfaces. Updated `docs/MASTER_PLAN.md`, `docs/PROGRESS_TRACKER.md`, `docs/UI_BACKEND_ARCHITECTURE.md`, and `AGENTS.md`. |
 | 2026-03-30 | P70-P79 | User requested a sleeker, minimal, enterprise-grade operator UI and asked the agent loop to continue with more slices instead of stopping at `P50-T1`. A docs-only planning pass was needed first so future runs do not jump into cosmetic churn while known UI truth/state bugs still remain, then a live browser audit was requested to sharpen the slices against the real shipped pages. The independent review tracker also still contained one unfinished docs slice plus several deferred carry-forward items that were not yet represented in the main roadmap, and a direct code audit confirmed additional lifecycle, modularity, testability, and browser-regression gaps that also deserved seeded follow-up tasks. | done | Added `P70-T1` through `P75-T2`, documented the design north star (lighter cards, subtler dividers, calmer palette, flatter structures, better typography, unobtrusive interaction), grounded `P71-T1` in live trust bugs such as Configuration export-preview request/toast spam, split the redesign into shell/dashboard/runtime/workflow/discovery/polish slices, seeded `P76-T1` through `P77-T2` for unfinished review-driven docs/product-truth, validation stability, runtime truth, and delivery/perf follow-through, then added `P78-T1` through `P79-T3` for shutdown parity, logging-plugin modularization, test megafile decomposition, browser E2E coverage, and admin composition hardening. Updated `AGENTS.md` priority rules and kept `P71-T1` as the next recommended implementation task. |
 | 2026-03-29 | P62-T1 | P62 originally read like a single sweep from runtime foundation through every page migration, but the highest-risk work was concentrated in the Event Inspector, Delivery, and Dashboard. Shipping the reactive runtime/store plus those three all-or-nothing page migrations first created a cleaner boundary than forcing the remaining lower-interaction pages into the same risk envelope. | done | Completed `P62-T1` with the runtime/store plus the three highest-interaction pages, and updated `MASTER_PLAN.md`, `UI_BACKEND_ARCHITECTURE.md`, and the P63 tracker notes so `P63-T1` now explicitly finishes the remaining low-interaction page migrations while extracting the reusable component library and removing the legacy renderer. |
 | 2026-03-29 | P63-T1 | The remaining operator surfaces still relied on a router-side legacy render branch, but fully rewriting every complex guided workflow at once would have increased risk more than necessary for the final migration step. | done | Completed `P63-T1` by moving every page onto reactive registration helpers, extracting reusable typed components for shared cards/forms/tables/status UI, converting the lower-risk discovery/runtime pages to typed renderers, and keeping the higher-complexity guided workflows on the same reactive mount path while removing the legacy router fallback entirely. |
@@ -712,9 +731,104 @@
 
 ---
 
+---
+
+### Phase 80: UI Design Maturity and Premium Polish
+
+<!-- Changed 2026-04-03: seeded after user review of the live UI confirmed functional completeness but persistent visual immaturity. The P70–P75 work improved the visual foundation; P80 must close the remaining gap to a genuinely enterprise-grade aesthetic. -->
+
+> Every P80 task requires manual browser review of target routes against the seven acceptance criteria in Section 11.3.1 of MASTER_PLAN.md in addition to passing functional regressions. Passing tests is necessary but not sufficient to mark a P80 task done.
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P80-T1 | Enterprise design audit and anti-pattern sweep | done | P79-T3 | Codex GPT-5 | 2026-04-03 | 2026-04-03 | `src/ui/react-app/src/styles.css`, `tests/unit/ui-react/shared-ui-components.test.tsx` | `npm run lint`, `npm run build`, `npm test`, `npx vitest run tests/unit/ui-react/shared-ui-components.test.tsx` | Added anti-pattern-safe shared layout assertions via grouped-selector CSS parsing in guardrail tests and removed residual boxed chrome on runtime detail surfaces (including `border: 0` on `.runtime-detail-panel`). No UI behavior or API contracts changed. |
+| P80-T2 | Dashboard and runtime surface premium redesign | pending | P80-T1 | — | — | — | — | — | Redesign Dashboard, Channels, Event Inspector, Delivery & Controls, Spillover Ops, Metrics & Alerts to pass all seven acceptance criteria. |
+| P80-T3 | Guided workflow and form surface premium redesign | pending | P80-T2 | — | — | — | — | — | Redesign Setup, Outputs, Configuration, Reuse, Processing — eliminate nested section chrome and form section overboxing. |
+| P80-T4 | Discovery surfaces, shell refinement, and alignment hardening | pending | P80-T3 | — | — | — | — | — | Finalize Capabilities, Recipes, Learn, shell chrome, global typographic scale, and cross-page alignment. Final enterprise quality pass. |
+
+### Phase 81: Admin Auth + UI Integration and Enterprise Security Hardening
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P81-T1 | React UI admin auth integration | pending | P80-T4 | — | — | — | — | — | Critical: `requestJson` in `src/ui/react-app/src/lib/api.ts` sends no auth headers. Enabling API keys breaks the UI for all mutation flows. Implement browser auth flow with 401 recovery. |
+| P81-T2 | Admin error serialization safety | pending | P81-T1 | — | — | — | — | — | `src/admin/app.ts` line 124: `reply.send(error)` for non-validation errors may leak stack traces. Map unknown errors to generic message. |
+| P81-T3 | Admin rate limiting and abuse controls | pending | P81-T2 | — | — | — | — | — | No rate limiting exists anywhere in `src/`. Add per-IP auth failure throttling and global admin request rate limiting. |
+| P81-T4 | mTLS `rejectUnauthorized: false` auditor documentation | pending | P81-T3 | — | — | — | — | — | `src/admin/auth.ts` line 374 sets `rejectUnauthorized: false`. Correct pattern but needs explicit auditor narrative in docs and a focused unit test. |
+
+### Phase 82: Enterprise Security Posture and IAM Foundation
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P82-T1 | Secure-by-default admin posture evaluation | pending | P81-T4 | — | — | — | — | — | Auth defaults to disabled when no config provided. Evaluate auto-generated key, localhost-only bind, or explicit opt-out. |
+| P82-T2 | RBAC foundation and scoped admin tokens | pending | P82-T1 | — | — | — | — | — | Current auth is binary (valid key = full admin). Add `admin`/`viewer` roles with per-key role assignment. |
+| P82-T3 | CSRF threat model for browser auth flows | pending | P82-T2 | — | — | — | — | — | Browser auth (P81-T1) may introduce new CSRF attack surface depending on credential storage mechanism. Document or mitigate. |
+| P82-T4 | Supply chain and SBOM documentation | pending | P82-T3 | — | — | — | — | — | No SBOM, no `npm audit` policy, no SECURITY.md. Add supply chain artifacts for enterprise buyers. |
+
+### Phase 83: Documentation Consistency and Staleness Cleanup
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P83-T1 | UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | pending | P80-T4 | — | — | — | — | — | §3 V1 problems read as current. Agent prompt (§10) references P66/P68 as future. Both need current-state updates. |
+| P83-T2 | Cross-reference numbering and design standards deduplication | pending | P83-T1 | — | — | — | — | — | §11.3.1 in MASTER_PLAN vs §11 in architecture doc — same content, different numbers. Choose one source of truth. |
+| P83-T3 | Progress tracker stale path and historical cleanup | pending | P83-T2 | — | — | — | — | — | Old path references (e.g., `src/ui/operator-ui/`), 32+ `<!-- Changed -->` comments in architecture doc. Consolidate change logs. |
+
+### Phase 84: Test Coverage Expansion for Enterprise Scenarios
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P84-T1 | Playwright E2E under admin auth | pending | P81-T1 | — | — | — | — | — | Current E2E harness has no `admin.auth` config. All 3 tests run unauthenticated. Add auth-enabled E2E scenario. |
+| P84-T2 | Broader route E2E coverage | pending | P84-T1 | — | — | — | — | — | Only 3 Playwright flows exist. Add: metrics, delivery/channels, event inspector, rules CRUD, recipes, learn, capabilities. |
+| P84-T3 | Accessibility (WCAG) test foundation | pending | P84-T2 | — | — | — | — | — | No WCAG testing. Integrate `@axe-core/playwright`, add baseline accessibility audits, document conformance target. |
+
+### Phase 85: Core Proxy and Admin Concurrency/Safety Hardening
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P85-T1 | Fix mutation lock to be truly serialized | pending | P79-T3 | — | — | — | — | — | `withMutationLock` in `src/admin/services/rules.ts:83-96` has non-atomic check-then-act race. Two concurrent requests can both read same `mutationChain`, bypassing serialization → data corruption under concurrent rule creates. Replace with proper async queue. |
+| P85-T2 | Fix SSE pump/close race and add idle timeout | pending | P85-T1 | — | — | — | — | — | `src/admin/routes/sse.ts:49-97`: `pumping`/`closed` flags not atomic, writes after stream close possible. Add SSE idle timeout (default 30min) and max concurrent connection limit (default 50) to prevent DoS. |
+| P85-T3 | Fix proxy stream error handling and body backpressure | pending | P85-T2 | — | — | — | — | — | `src/core/proxy.ts:243-272`: stream error after headers sent → client gets truncated response silently. `src/core/body-handling.ts:228-231`: 4 listeners leak if client aborts before events fire. `src/core/proxy.ts:214-220`: no backpressure on response body buffering. |
+| P85-T4 | Non-atomic rule/engine state update and type safety | pending | P85-T3 | — | — | — | — | — | `src/admin/services/rules.ts:296-308`: rule engine and local state updated non-atomically. `src/admin/services/events.ts:114+`: unsafe `as unknown as` double casts. `src/admin/routes/sse.ts:91`: `void pump()` suppresses rejections. |
+
+### Phase 86: Logging Delivery Reliability and Safety Hardening
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P86-T1 | Circuit breaker and spillover alerting | pending | P79-T3 | — | — | — | — | — | No circuit breaker in `src/plugins/logging/http-delivery-sink.ts:451-469` — endless retries on permanently down destinations. Silent event drops on spillover overflow (`delivery-spillover.ts:187`) with no operator notification. |
+| P86-T2 | Config hot-reload atomicity and sink cleanup safety | pending | P86-T1 | — | — | — | — | — | `plugin-lifecycle.ts:76-123`: race window during reload where runtimes are empty. `channel-runtime.ts:154-161`: `Promise.all()` means one sink failure cancels others' cleanup. `logger.flush()` not awaited. |
+| P86-T3 | Credential sanitization and ReDoS hardening | pending | P86-T2 | — | — | — | — | — | `transport-auth.ts:298-309`: auth errors may contain raw credentials. `masking.ts:22-31`: builtin regex patterns not validated for ReDoS. `otlp-serialization.ts:263-270`: recursive `toAnyValue()` has no depth limit. |
+| P86-T4 | Sampling correctness and shutdown flush | pending | P86-T3 | — | — | — | — | — | `sampling.ts:22-67`: slow 5xx errors dropped because slow-request sampling is evaluated before error-rate sampling. Shutdown flush timeout hardcoded to 2s (`http-delivery-sink.ts:245`). |
+
+### Phase 87: SSRF and Input Validation Hardening
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P87-T1 | Block SSRF in proxy and delivery transport URLs | pending | P79-T3 | — | — | — | — | — | `proxy.ts:139` and `transport-security.ts:179-184`: URLs validated for protocol only, not for private/loopback/metadata IPs. Misconfigured transport can reach `169.254.169.254`, `127.0.0.1`, internal services. |
+| P87-T2 | X-Forwarded-For IP validation and log poisoning prevention | pending | P87-T1 | — | — | — | — | — | `context.ts:73-82`: XFF header value accepted as `clientIp` without IP format validation. Attacker can inject arbitrary strings into logs and rule matching via crafted XFF header. |
+
+### Phase 88: React UI Robustness and Error Resilience
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P88-T1 | Error boundaries and fetch timeout/cancellation | pending | P79-T3 | — | — | — | — | — | No error boundaries in `app.tsx` — single component error crashes entire UI. `lib/api.ts:102-126`: `fetch()` with no timeout or AbortController — hung backend freezes UI indefinitely. |
+| P88-T2 | API response safety and SSE resilience | pending | P88-T1 | — | — | — | — | — | Unsafe property access on API responses across route pages. No query cache invalidation on 401/403. SSE reconnection has no maximum attempt limit. |
+
+---
+
 ## Next Recommended Task
 
-None — all seeded tasks through `P79` are complete.
+**P80-T2** — Dashboard and runtime surface premium redesign (see Phase 80 above and Section 15.67 of `docs/MASTER_PLAN.md`).
+
+All seeded tasks through `P79` are complete. P80 is the active phase. Continue with P80-T2: redesign Dashboard, Channels, Event Inspector, Delivery & Controls, Spillover Ops, and Metrics & Alerts against the seven acceptance criteria and eight prohibited patterns in Section 11.3.1. P80-T1 is complete; each P80 task still requires a live browser review of its target routes before it can be marked done.
+
+**After P80:** The roadmap continues with eight enterprise-hardening phases seeded from security, architecture, and comprehensive code audits:
+- **P81** (Admin Auth + UI Integration) — highest severity: the React UI has no auth headers, no login flow, and no 401 recovery. Enabling API keys breaks the UI. Also covers error serialization safety, rate limiting, and mTLS audit documentation.
+- **P82** (Enterprise Security Posture) — secure-by-default evaluation, RBAC foundation, CSRF threat model, supply chain/SBOM.
+- **P83** (Documentation Cleanup) — stale V1 problem statements, obsolete agent prompt, cross-reference numbering, comment log consolidation.
+- **P84** (Test Coverage Expansion) — E2E under admin auth, broader route coverage, WCAG accessibility foundation.
+- **P85** (Core Proxy/Admin Concurrency Hardening) — CRITICAL: mutation lock race condition enables data corruption under concurrent load, SSE pump/close race, proxy stream error handling, request body listener memory leak, missing backpressure.
+- **P86** (Logging Delivery Reliability) — CRITICAL: no circuit breaker (endless retries), silent event drops with no alerting, config hot-reload race loses events, credential leak in error messages, builtin ReDoS, sampling drops slow 5xx errors.
+- **P87** (SSRF and Input Validation) — proxy and transport URLs not validated against private/metadata IPs, X-Forwarded-For accepts arbitrary strings as clientIp.
+- **P88** (React UI Robustness) — no error boundaries (single error crashes UI), no fetch timeout/cancellation, unsafe API response access, no SSE reconnection limit.
 
 ---
 
@@ -726,11 +840,11 @@ None — all seeded tasks through `P79` are complete.
 > 2. Read `docs/MASTER_PLAN.md` — vision, goals, phases, and backend+UI architecture migration plan
 > 3. Read `docs/UI_BACKEND_ARCHITECTURE.md` — if your task touches admin API or operator UI
 > 4. Read this tracker
-> 5. All seeded roadmap work through `P79` is complete. Await user direction or a newly seeded roadmap extension before starting additional implementation work. `P79-T3` completed the final post-review hardening slice by isolating admin app/bootstrap/routes/shutdown composition out of `src/admin/server.ts` while preserving auth/OpenAPI/static UI/SSE behavior and bounded shutdown handling. **All earlier code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, enterprise architecture work through `P69-T1`, and DX-first work through `P50-T1` remain complete.**
+> 5. All seeded roadmap work through `P79` is complete. **P80 (UI Design Maturity and Premium Polish) is now the active phase.** Continue with `P80-T2`: dashboard/runtime route redesign against the seven acceptance criteria and eight prohibited patterns in `docs/UI_BACKEND_ARCHITECTURE.md` Section 11, then move to `P80-T3` and `P80-T4`. Every P80 task requires a live browser review against those criteria before it can be marked done. `P79-T3` completed the final post-review hardening slice by isolating admin app/bootstrap/routes/shutdown composition out of `src/admin/server.ts` while preserving auth/OpenAPI/static UI/SSE behavior and bounded shutdown handling. **All earlier code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, enterprise architecture work through `P69-T1`, and DX-first work through `P50-T1` remain complete.**
 >
 > **Product identity:** PlugCore is a **drop-in observability sidecar** that competes on Developer Experience and time-to-first-log, not raw proxy throughput. The UI is the primary configuration surface; YAML is the advanced escape hatch.
 >
-> **Current state (141 tasks done, 0 pending, 1 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a Vite-built React operator UI served at `/ui`, a `/ui-legacy` compatibility alias to the same SPA, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`, an enterprise-operability doc set covering runbooks, failure modes, privacy/retention, and security hardening, a zero-config quick-start path with a first-run dashboard welcome and prefilled partner setup links, a built-in recipes gallery that can preview, customize, and apply 7 validated scenario configs, a config interoperability workflow that imports OTel Collector/Fluent Bit/native configs and exports the active logging config as OTel or PlugCore YAML/JSON, a contextual-help layer with learn-more links, setup progress tracking, dashboard next-step recommendations, a deployment package that now includes a production Docker image plus `deploy/docker-compose.sidecar.yaml` and `deploy/kubernetes-sidecar.yaml` for zero-YAML sidecar rollouts, grouped human-readable validation diagnostics with fix suggestions exposed through the admin API, CLI, and React Configuration page, a shipped Learn hub with generated tutorials, searchable how-to guidance, contextual guide/API links, expected-output previews, a live API explorer, a first-class Playwright browser harness that boots the real PlugCore/Admin stack in-process and covers dashboard first-run guidance, guided setup apply, config-history rollback, and SSE-backed live updates through the Fastify-served `/ui` path, and the completed `P79-T3` admin composition follow-through that isolates admin app/bootstrap/routes/shutdown boundaries while preserving one Fastify process and existing admin behavior. There is no remaining seeded roadmap task after `P79`.
+> **Current state (143 tasks done, 29 pending in P80–P88, 1 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a Vite-built React operator UI served at `/ui`, a `/ui-legacy` compatibility alias to the same SPA, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`, an enterprise-operability doc set covering runbooks, failure modes, privacy/retention, and security hardening, a zero-config quick-start path with a first-run dashboard welcome and prefilled partner setup links, a built-in recipes gallery that can preview, customize, and apply 7 validated scenario configs, a config interoperability workflow that imports OTel Collector/Fluent Bit/native configs and exports the active logging config as OTel or PlugCore YAML/JSON, a contextual-help layer with learn-more links, setup progress tracking, dashboard next-step recommendations, a deployment package that now includes a production Docker image plus `deploy/docker-compose.sidecar.yaml` and `deploy/kubernetes-sidecar.yaml` for zero-YAML sidecar rollouts, grouped human-readable validation diagnostics with fix suggestions exposed through the admin API, CLI, and React Configuration page, a shipped Learn hub with generated tutorials, searchable how-to guidance, contextual guide/API links, expected-output previews, a live API explorer, a first-class Playwright browser harness that boots the real PlugCore/Admin stack in-process and covers dashboard first-run guidance, guided setup apply, config-history rollback, and SSE-backed live updates through the Fastify-served `/ui` path, and the completed `P79-T3` admin composition follow-through that isolates admin app/bootstrap/routes/shutdown boundaries while preserving one Fastify process and existing admin behavior. The roadmap is now seeded through `P88`. The next task is `P80-T2`. After P80 completes, P81 (admin auth + UI integration) is the highest-priority follow-up — it addresses a severity-high gap where the secured admin API and the shipped React UI are not integrated.
 >
 > **PRIORITY ORDER (strictly enforced):**
 >
@@ -740,9 +854,18 @@ None — all seeded tasks through `P79` are complete.
 > 4. ~~**Operator UI redesign and polish `P72–P75`** — done.~~
 > 5. ~~**Review carry-forward follow-through `P76–P77`** — done.~~
 > 6. ~~**Post-review architecture and testability hardening `P78–P79`** — done.~~
-> 7. ~~**Enterprise reliability P40–P43** — all done.~~
-> 8. ~~**Architecture migration P59–P64** — OpenAPI contract formalization is now done.~~
-> 9. ~~**Enterprise architecture P69** — done.~~
-> 10. ~~**DX-first extension P44–P50** — all done.~~
+> 7. **UI design maturity and premium polish `P80`** — ACTIVE. `P80-T2` is next.
+> 8. **Admin auth + UI integration and security hardening `P81`** — PENDING. Critical: React UI has no auth integration.
+> 9. **Enterprise security posture and IAM foundation `P82`** — PENDING.
+> 10. **Documentation consistency and staleness cleanup `P83`** — PENDING. Can run in parallel with P81/P82.
+> 11. **Test coverage expansion for enterprise scenarios `P84`** — PENDING. Depends on P81-T1 for auth E2E.
+> 12. **Core proxy/admin concurrency hardening `P85`** — PENDING. CRITICAL: mutation lock race, SSE race, memory leaks. Can run in parallel with P81.
+> 13. **Logging delivery reliability hardening `P86`** — PENDING. CRITICAL: no circuit breaker, silent drops, hot-reload race. Can run in parallel with P81.
+> 14. **SSRF and input validation hardening `P87`** — PENDING. Can run in parallel with P81/P85.
+> 15. **React UI robustness and error resilience `P88`** — PENDING. Can run in parallel with P80.
+> 16. ~~**Enterprise reliability P40–P43** — all done.~~
+> 13. ~~**Architecture migration P59–P64** — OpenAPI contract formalization is now done.~~
+> 14. ~~**Enterprise architecture P69** — done.~~
+> 15. ~~**DX-first extension P44–P50** — all done.~~
 >
-> The roadmap is now seeded through `P79`. Future runs should consume those slices in order unless the user explicitly redirects.
+> The roadmap is now seeded through `P88`. Consume P80 first (visual maturity), then P81 (critical auth gap), then P82–P84. P85–P86 (concurrency and delivery reliability) are the highest-severity code-level fixes and can run in parallel with P81. P87 (SSRF) and P88 (UI robustness) can also run in parallel. P83 documentation cleanup can run in parallel with P81/P82 since it has no code dependencies beyond P80. Every P80 task requires live browser review against `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.3 before it can be marked done.

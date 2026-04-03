@@ -1,8 +1,8 @@
 # PlugCore Master Plan
 
-> **Version:** 4.3.0
-> **Last Updated:** 2026-03-30
-> **Status:** Enterprise architecture pivot complete — V1 architecture migration (P59–P63), V2 enterprise migration (P64–P69), and DX-first extension (P44–P50) are complete. Post-P50 operator experience refinement, review carry-forward, and post-review architecture/testability hardening (P70–P79) are now seeded, with UI bug hardening first, redesign second, review-derived cleanup third, and maintainability/testability hardening after that.
+> **Version:** 4.4.0
+> **Last Updated:** 2026-04-03
+> **Status:** Enterprise architecture pivot complete — V1 architecture migration (P59–P63), V2 enterprise migration (P64–P69), DX-first extension (P44–P50), post-P50 operator experience refinement (P70–P75), review carry-forward (P76–P77), and post-review hardening (P78–P79) are all complete. UI Design Maturity and Premium Polish phase (P80) is now the active roadmap direction, targeting elimination of box-heavy, equal-weight, badge-inflated UI patterns and replacement with a genuinely enterprise-grade, minimal, premium software aesthetic.
 
 ---
 
@@ -33,6 +33,7 @@
 <!-- Changed 2026-03-28: user directed PlugCore to add a first-class operator UI so teams can discover capabilities and configure logging without hand-editing YAML. -->
 <!-- Changed 2026-03-29: strategic repositioning from "enterprise HTTP logging proxy" to "drop-in observability sidecar" after product review concluded that PlugCore's winning edge is developer experience and zero-code visibility, not competing on raw proxy throughput against Nginx/Envoy/Vector. -->
 <!-- Changed 2026-03-30: user requested a post-launch operator UI refinement roadmap focused on calmer enterprise-grade design, flatter analytics-style layouts, lighter surfaces, and explicit UI bug hardening before visual redesign work begins. -->
+<!-- Changed 2026-04-03: user reviewed the live UI after all P70–P79 work completed and confirmed the product has functional completeness but still presents as visually immature — boxy, equal-weight, over-badged, and inconsistently aligned. A new UI Design Maturity phase (P80) is seeded with explicit enterprise-grade design standards, prohibited pattern inventory, and four implementation tasks targeting a premium software aesthetic. -->
 PlugCore is a **drop-in observability sidecar** that gives any HTTP service structured, production-grade logging in under five minutes — without touching application code.
 
 Point it at your backend, open the UI, and you immediately have structured request/response/error logs flowing to stdout, Datadog, Splunk, Elastic, Loki, or any OTLP collector. The built-in operator UI lets you configure everything visually, preview exactly how your logs will look before shipping them, and manage delivery health in real time.
@@ -55,6 +56,7 @@ Point it at your backend, open the UI, and you immediately have structured reque
 4. **Zero-Knowledge Start:** A user who has never heard of PlugCore should understand what it does and how to use it within 60 seconds of opening the UI
 5. **Escape Hatches, Not Lock-In:** Support config import/export in standard formats (OTel, FluentBit) so teams never feel trapped
 6. **One-Command Deploy:** `npx plugcore`, `docker run`, or a single YAML manifest — deployment is a solved problem
+7. **Enterprise-Grade UI Quality:** The operator UI must present as polished, premium software — not a college project or prototype. A senior engineer evaluating PlugCore for enterprise adoption must not find the UI a liability. Every page must meet the enterprise design standards in Section 11.3.1: readable hierarchy, minimal chrome, restrained status communication, aligned composition, and a single dominant focal point. Functional correctness is table stakes; visual maturity is a first-class product quality gate.
 
 ### 2.2 Product Goals
 
@@ -340,14 +342,67 @@ Shipped UI scope:
 - delivery telemetry dashboard with per-destination metrics, health transition timeline, and alert rule recommendations
 - live event inspector for searching recent canonical events with pattern summaries, filtering, and detail expansion
 
-Planned UI scope (DX extension):
+Delivered UI scope (DX extension, P44–P50 — all shipped):
 
-- first-run welcome screen with "your first log" moment and one-click partner paths
-- config recipes gallery with one-click apply for common scenarios
-- OTel/FluentBit config import with side-by-side preview
-- contextual help tooltips and setup-progress tracking
-- "What's Next" recommendation engine on the dashboard
-- in-product documentation hub with interactive API explorer and tutorials
+- first-run welcome screen with "your first log" moment and one-click partner paths (P44)
+- config recipes gallery with one-click apply for common scenarios (P45)
+- OTel/FluentBit config import with side-by-side preview (P46)
+- contextual help tooltips and setup-progress tracking (P47)
+- "What's Next" recommendation engine on the dashboard (P47)
+- in-product documentation hub with interactive API explorer and tutorials (P50)
+
+### 11.3.1 Enterprise UI Design Standards
+
+<!-- Changed 2026-04-03: added explicit design quality standards and prohibited patterns after user review of the live UI confirmed that functional completeness has been achieved but visual maturity has not. The P70–P79 work improved the foundation; P80 must close the remaining gap. -->
+
+**Design north star:** The PlugCore operator UI must present as serious, premium software — the kind of product a senior engineer would confidently demonstrate in a customer evaluation, a security review, or an internal architecture decision. It must not resemble a student project, a hackathon prototype, or a feature-complete-but-visually-immature internal tool.
+
+Reference standard: products like Linear, Vercel Dashboard, Stripe Radar, Railway, and Tailscale Admin share a specific quality — calm composition, strong hierarchy, disciplined color restraint, flat surfaces with minimal chrome, and confident control styling. That is the target aesthetic for PlugCore.
+
+#### Acceptance Criteria — All Routes
+
+A route passes the enterprise design bar only when all of the following are true:
+
+1. **Hierarchy is readable in 5 seconds.** The three most important facts on the page can be extracted by scanning, without reading paragraph text. If a user cannot identify the primary information and primary action within 5 seconds, the hierarchy is wrong.
+2. **Box count is minimal.** Bordered containers are used only where they communicate meaningful structural separation. A page with more than two visually prominent bordered regions on initial viewport fails this criterion and requires revision.
+3. **No decorative separation.** Dividers, borders, and panel chrome must communicate structure, not visual activity. Any border that exists only to fill visual space or to group content that spacing alone could separate must be removed.
+4. **Status is calm.** Status indicators use typography weight, subtle color shifts, or small monochrome dot indicators. Colorful full-width pill badges on routine states (unconfigured, disabled, pending, waiting) are not acceptable.
+5. **Alignment is consistent.** Text edges, input left edges, and label widths align within sections. Content must not look arbitrarily placed. A misaligned label or input within a structured form is a defect, not a style preference.
+6. **A clear primary focal point exists.** Every page has one obvious center of attention. Secondary information is visually subordinate to the primary. If everything competes equally, the composition is wrong.
+7. **Controls feel production-grade.** Buttons, toggles, and form inputs look like they belong in a commercial software product. Controls that feel toy-like, over-rounded, or heavily tinted fail this criterion.
+
+#### Explicitly Prohibited Patterns
+
+The following patterns are prohibited in the PlugCore operator UI. They must be eliminated wherever they currently exist and must not be introduced in new work:
+
+1. **Box accumulation.** Sections grouped inside bordered containers that are themselves inside larger bordered containers. Cards inside cards. Panels within panels. This creates visual noise and structural confusion without communicating genuine hierarchy.
+
+2. **Equal-weight composition.** Multiple content blocks — stat cards, guidance panels, content tables, action tiles — that all receive the same visual prominence. Nothing is primary, everything competes. The user cannot identify where to look first.
+
+3. **Label-above-value card grids.** Small uppercase category labels above large values, presented in individual bordered cards arranged in a row across a section. This is the most common immature dashboard pattern. Flat label-value rows with typographic contrast are always preferred over a grid of bordered stat cards.
+
+4. **Badge and pill inflation.** Applying full-color rounded pill badges to every status state — "unconfigured", "disabled", "pending", "waiting", "done" — treats visual ornamentation as information. Routine status must be communicated through calm typographic treatment, not prominent colorful labels.
+
+5. **Nested section chrome.** Heavy titled bordered sections inside form pages — for example, configuration attribute groups presented as individually bordered panels within a larger bordered card — creates claustrophobic, bureaucratic layouts that look like a generated form rather than a designed product.
+
+6. **Empty state decoration.** Empty states filled with decorative bordered containers, heavy suggestion blocks, or illustrated placeholders that compensate for absent content with visual weight. Empty states must be calm, minimal, and composed.
+
+7. **Form section overboxing.** Multi-section forms where every section lives in its own bordered titled panel. Sections must be separated by spacing and typographic hierarchy — not by structural boxes.
+
+8. **Crowded equal-weight panel grids.** Placing multiple panels of equal visual weight side by side when the user's attention should be directed primarily to one of them. Forces parsing rather than scanning.
+
+#### Design Language Requirements
+
+| Element | Required Treatment | Prohibited Treatment |
+|---------|-------------------|---------------------|
+| Surfaces | Flat, calm white or near-white. Minimal fill variation. | Colored section fills, prominent gradients, patterned backgrounds |
+| Structural separation | Spacing and typographic hierarchy. Hairline dividers only when structural purpose is clear. | Prominent bordered boxes for every section, nested panel chrome, decorative dividers |
+| Status communication | Monochrome dot indicators, muted typography weight changes, color only for critical/error states. | Colorful full-width pill badges on routine operational states |
+| Typography hierarchy | Four explicit levels: page title, section heading, primary value, secondary label. Visually unambiguous at every zoom. | Flat text where all elements appear the same weight and size |
+| Color application | Near-monochrome base with one accent. Color reserved for error, active, and destructive states. | Decorative multi-hue accents, colored card tints, badge rainbow systems |
+| Spacing | Generous and consistent. Content must breathe. Dense packing is permitted only in genuinely data-dense contexts with clear structural intent. | Dense packing that makes pages feel cramped without data to justify it |
+| Control styling | Crisp, minimal, well-proportioned. Matches the visual register of commercial software. | Over-rounded, colorful, gradient-filled, or heavily bordered controls |
+| Stat presentation | Flat inline label-value rows, or minimal KPI strips with strong typographic contrast. | Grid of individually bordered cards each containing one number with an uppercase label |
 
 ### 11.4 Architecture Direction (Backend + UI)
 
@@ -1066,7 +1121,7 @@ The shipped `P77-T2` follow-through now prepares OTLP export entries once for qu
 
 <!-- Changed 2026-03-30: after a direct code audit of the current repo, seeded explicit follow-up tasks for admin/proxy lifecycle parity, CLI shutdown re-entrancy, logging.plugin.ts modularization, test megafile decomposition, and a first-class browser E2E harness. -->
 
-> A direct code audit confirmed that some of the remaining issues are not UI-polish work and are not fully captured by `P71–P77`: `src/plugins/logging.plugin.ts` is still 853 lines and centralizes major orchestration concerns, the admin server still uses a plain `Fastify(...)` plus `await this.app.close()` path while the proxy server has explicit timeout-based teardown, `src/cli/commands/start.ts` still registers async signal handlers without a re-entrancy guard, `tests/unit/admin/admin-api.test.ts` and `tests/unit/plugins/logging.plugin.test.ts` remain 2460 and 2979 lines respectively, and the repo still has no first-class Playwright/Cypress project wired into package scripts for browser-level operator flows. These phases seed that work explicitly so it is part of the normal agent loop.
+> **Status: P78–P79 are complete.** A direct code audit prior to these phases identified lifecycle, modularity, testability, and browser-regression gaps. P78 addressed admin/proxy shutdown parity, CLI signal re-entrancy, and logging plugin modularization. P79 decomposed the oversized test files, added a first-class Playwright browser E2E harness wired into `package.json` scripts, and isolated admin app/bootstrap/routes/shutdown composition. All issues identified in the original audit have been resolved.
 
 ### 15.65 Lifecycle And Backend Modularity Hardening
 
@@ -1089,11 +1144,207 @@ This phase addresses the maintainability and safety costs of the current oversiz
 
 ---
 
+## Post-P79 UI Design Maturity and Premium Polish (P80)
+
+<!-- Changed 2026-04-03: seeded P80 after user review of the live UI confirmed functional completeness but persistent visual immaturity — box-heavy layouts, equal-weight composition, badge inflation, and inconsistent alignment prevent the product from meeting an enterprise-grade quality bar. The P70–P75 redesign improved the visual foundation; P80 must close the remaining gap to a genuinely premium, minimal, confident software aesthetic. -->
+
+> The P70–P75 redesign phases delivered real improvement: calmer colors, lighter surfaces, reduced nesting, and better typographic contrast compared to the original operator UI. However, the design still defaults to boxes-as-structure rather than space-and-type-as-structure. The product has functional completeness; it does not yet have visual maturity. P80 is the phase that closes that gap.
+>
+> **Quality gate:** Every task in this phase is complete only when its target routes pass all seven acceptance criteria in Section 11.3.1. Passing functional regressions is necessary but not sufficient. Routes must be reviewed in a live browser against the acceptance criteria before a task can be marked done.
+
+### 15.67 Enterprise Design Audit and Anti-Pattern Elimination
+
+This phase performs a systematic audit of every operator UI route against the enterprise design standards in Section 11.3.1, documents violations per route, and ships the highest-priority structural fixes across the full product surface.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P80-T1 | Enterprise design audit and anti-pattern sweep | P79-T3 | Audit every live operator UI route against the seven acceptance criteria and eight prohibited patterns in Section 11.3.1. Document violations per route. Ship structural fixes for: (1) **box accumulation** — eliminate nested panel-in-panel layouts wherever they appear without replacing with equivalent decorative alternatives; (2) **equal-weight composition** — establish clear visual hierarchy on every page so a dominant focal point is identifiable within 5 seconds; (3) **label-above-value card grids** — replace individual bordered stat-card rows with flat label-value pairs or KPI strips using typographic contrast; (4) **badge and pill inflation** — replace colored full-width pill badges used for routine status states with calm typography-weight or monochrome dot-indicator treatments. No functional behavior, admin API contracts, or test behavioral assertions may be removed. Add or update layout regression tests to guard corrected patterns. | Run all UI regressions, `npm run lint`, `npm run build`, `npm test`. Manual browser review of every top-level route. Every reviewed route must satisfy all seven acceptance criteria in Section 11.3.1 before this task is marked done. |
+
+### 15.68 Dashboard and Runtime Surface Premium Redesign
+
+This phase redesigns the dashboard and highest-frequency runtime routes to fully meet the enterprise design bar on the surfaces operators see every time they open the product.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P80-T2 | Dashboard and runtime surface premium redesign | P80-T1 | Redesign Dashboard, Channels, Event Inspector, Delivery & Controls, Spillover Ops, and Metrics & Alerts to meet the enterprise design standards. The Dashboard must have one dominant focal point — the live system status or the first-run moment — not equal-weight panels competing for full-page attention. The Channels page must present channel state as structured, scannable data — not as two large bordered panels each containing further bordered subsections for every configuration attribute. Every runtime page must satisfy: box-count criterion (no more than two visually prominent bordered regions on initial view), hierarchy criterion (three key facts extractable in 5 seconds), and status-calm criterion (no prominent colorful badges on routine states). All functional behavior, live-update semantics, admin API integrations, and SSE/React Query data flows must remain unchanged. Add or update regression tests for redesigned surfaces. | Run all UI regressions, `npm run lint`, `npm run build`, `npm test`. Manual browser review of all six routes against all seven acceptance criteria in Section 11.3.1. |
+
+### 15.69 Guided Workflow and Form Surface Premium Redesign
+
+This phase redesigns the configuration and workflow routes — the heaviest users of form chrome and nested-box structure — to match the enterprise design bar.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P80-T3 | Guided workflow and form surface premium redesign | P80-T2 | Redesign Setup, Outputs, Configuration, Reuse, and Processing so form-heavy workflows present as enterprise-grade authoring surfaces rather than bureaucratic nested-box layouts. Minimum required changes: remove section-level bordered containers from form pages and replace with spacing plus typographic section headings; align form labels, input left edges, and action buttons to a consistent column within each page; eliminate sub-section chrome (titled bordered boxes inside larger bordered panels) across all configuration authoring pages; make the primary action on each page (apply, save, next step) clearly dominant over secondary actions. All validation, preview, config-history, import/export, rollback, and apply semantics must be unchanged. Add or update regression tests for redesigned surfaces. | Run all UI regressions, `npm run lint`, `npm run build`, `npm test`. Manual browser review of all five routes against all seven acceptance criteria in Section 11.3.1. |
+
+### 15.70 Discovery, Shell, and Cross-Cutting Alignment Hardening
+
+This phase completes the enterprise design quality pass across the discovery surfaces, the persistent shell, and the cross-cutting alignment system.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P80-T4 | Discovery surfaces, shell refinement, and alignment hardening | P80-T3 | Finalize the enterprise design pass across Capabilities, Recipes, Learn, and the persistent shell. Specifically: (1) tighten the global typographic scale so the four-level hierarchy — page title, section heading, primary value, secondary label — is visually unambiguous without context; (2) audit and correct all cross-page alignment inconsistencies where label widths, input left edges, or content margins differ between sections on the same page or between pages of the same type; (3) refine the sidebar and topbar chrome so the shell presents as a confident minimal frame for content, not a visual competitor; (4) ensure Capabilities, Recipes, and Learn feel native to the operator dashboard rather than documentation pages grafted into a product shell. No new features or data model changes. Add or update regression tests for shell and discovery route layout expectations. | Run all UI regressions, `npm run lint`, `npm run build`, `npm test`. Manual browser review of Capabilities, Recipes, Learn, and global shell at desktop and mobile widths against all seven acceptance criteria in Section 11.3.1. |
+
+---
+
+## Admin Auth + UI Integration and Enterprise Security Hardening (P81)
+
+<!-- Changed 2026-04-03: seeded P81 after an enterprise-grade security review confirmed that the shipped React UI has no auth integration — enabling the recommended API-key model breaks the primary UI mutation flows. Also captures admin error serialization safety, rate limiting, and mTLS auditor documentation gaps. -->
+
+> **Critical finding:** The admin API correctly requires authentication for mutating operations when API keys or mTLS are configured (`src/admin/auth.ts`). However, the React operator UI (`src/ui/react-app/src/lib/api.ts`) sends no `Authorization` or `X-API-Key` header, has no login flow, no stored admin key, and no 401 recovery path. Enabling the recommended security posture breaks the shipped UI for all mutation flows (apply, rollback, setup, rules, events delete, runtime actions). This is the highest-severity gap for enterprise positioning: you cannot recommend "enable API keys" and simultaneously sell "UI-first configuration" without a browser auth story.
+>
+> Additionally, the admin error handler in `src/admin/app.ts` sends raw error objects for non-validation errors (`reply.send(error)`), which may leak stack traces or internal details depending on Fastify serialization and `NODE_ENV`. There is no admin rate limiting or abuse throttling anywhere in the codebase. The mTLS `rejectUnauthorized: false` setting in `src/admin/auth.ts` is correct but needs explicit auditor documentation.
+
+### 15.71 Browser Auth Flow and Admin Security Hardening
+
+This phase closes the critical gap between admin API authentication and the shipped React operator UI, and hardens the admin surface for enterprise deployment.
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P81-T1 | React UI admin auth integration | P80-T4 | Implement a complete browser authentication flow for the React operator UI so that enabling admin API keys does not break UI mutation workflows. At minimum: (1) add a mechanism for operators to provide their admin API key to the browser (session-based key entry, environment-injected config endpoint, or proxy-header approach — choose one and document the trade-offs); (2) modify `src/ui/react-app/src/lib/api.ts` `requestJson` to attach the stored credential as `Authorization: Bearer <key>` or `X-API-Key` on every request; (3) add a 401 recovery path that prompts the operator when credentials are missing or expired; (4) ensure the auth flow works for both API-key and mTLS-proxied deployments. Do not introduce cookies or server-side sessions unless the CSRF threat model is explicitly addressed. | Run the Playwright E2E harness with admin auth enabled (API key configured). All existing E2E tests must pass with auth. Add focused regressions for: 401 on missing key, successful auth with valid key, 401 recovery UI flow. `npm run lint`, `npm run build`, `npm test`. |
+| P81-T2 | Admin error serialization safety | P81-T1 | Fix the admin error handler in `src/admin/app.ts` so non-validation errors never leak stack traces, internal field names, or Fastify internals to API clients. Map all unhandled errors to a generic `{ error: "Internal server error" }` response and log the full error server-side. Preserve the existing validation-error formatting. | Add focused regressions that assert non-validation errors return generic messages and 500 status without stack traces. `npm run lint`, `npm run build`, `npm test`. |
+| P81-T3 | Admin rate limiting and abuse controls | P81-T2 | Add rate limiting to the admin API surface to prevent credential stuffing and noisy-client abuse. At minimum: (1) add configurable per-IP request rate limiting for authentication failures (429 after N failures in a window); (2) add configurable global request rate limiting for the admin surface; (3) document the rate-limit configuration in `docs/SECURITY_HARDENING.md`. Use an in-memory rate limiter suitable for a single-process sidecar. | Add focused regressions for rate-limit enforcement (429 responses). `npm run lint`, `npm run build`, `npm test`. |
+| P81-T4 | mTLS `rejectUnauthorized: false` auditor documentation | P81-T3 | Add explicit documentation in `docs/SECURITY_HARDENING.md` explaining why `rejectUnauthorized: false` is set on the admin HTTPS server options, what invariants guarantee that an unauthorized peer is never treated as authenticated, and how `extractMtlsIdentity` enforces `socket.authorized === true` before accepting a peer certificate. Add a focused unit test that confirms an unauthorized mTLS peer (invalid/missing client cert) is rejected with 401 even though `rejectUnauthorized` is false. | `npm run lint`, `npm run build`, `npm test`. Manual review of the documentation narrative. |
+
+---
+
+## Enterprise Security Posture and IAM Foundation (P82)
+
+<!-- Changed 2026-04-03: seeded P82 to address the binary auth model, secure-by-default posture, CSRF threat model, and supply chain documentation gaps identified in the enterprise security review. -->
+
+> The current admin auth model is binary: a valid key or mTLS CN grants full admin access. There are no roles, scoped tokens, per-endpoint policies, or tenant separation. For mid-market adoption this may be sufficient, but enterprise procurement will push back on least privilege, separation of duties, and break-glass operator workflows. Additionally, the default security posture is "authentication disabled unless configured" — convenient for local development but a risk for shared environments where operators may expose port 9090 before configuring keys.
+
+### 15.72 Enterprise Security Posture and IAM Foundation
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P82-T1 | Secure-by-default admin posture evaluation | P81-T4 | Evaluate and document a path toward secure-by-default admin behavior. Options: (1) auto-generate a random admin key on first startup when none is configured and print it to stdout (like Jupyter); (2) bind admin to `127.0.0.1` by default and require explicit opt-in for network exposure; (3) require explicit `admin.auth.allowUnauthenticated: true` to disable auth. Implement the chosen approach and update `docs/SECURITY_HARDENING.md`. The change must not break existing zero-config local development workflows. | `npm run lint`, `npm run build`, `npm test`. Verify local `npx plugcore` still works without config changes. |
+| P82-T2 | RBAC foundation and scoped admin tokens | P82-T1 | Design and implement a basic role-based access control layer for the admin API. At minimum: (1) define `admin` and `viewer` roles where `viewer` can read all endpoints but cannot perform mutations; (2) allow API keys to be configured with a role; (3) enforce role checks in the existing `preHandler` auth hook alongside the existing mutating-operation check; (4) document role definitions and key configuration in `docs/SECURITY_HARDENING.md`. | Add focused regressions for viewer-role rejection on mutation endpoints and acceptance on read endpoints. `npm run lint`, `npm run build`, `npm test`. |
+| P82-T3 | CSRF threat model for browser auth flows | P82-T2 | Document the CSRF threat model for the browser auth flow introduced in P81-T1. If the chosen auth mechanism uses cookies or any browser-stored credential that is automatically attached to requests, implement CSRF protection (double-submit cookie, origin checking, or CSRF tokens). If the mechanism uses explicit headers (Bearer token from JS), document why CSRF is mitigated by the same-origin policy and the requirement for JS-initiated requests. Update `docs/SECURITY_HARDENING.md`. | Add focused regressions if CSRF tokens are implemented. `npm run lint`, `npm run build`, `npm test`. |
+| P82-T4 | Supply chain and SBOM documentation | P82-T3 | Add supply chain security documentation: (1) generate an SBOM (CycloneDX or SPDX) from the project's dependency tree and add it to the build artifacts; (2) add `npm audit` to CI or document the audit policy; (3) document the dependency pinning and update strategy; (4) add a `SECURITY.md` file with vulnerability reporting instructions. | Verify SBOM generation runs successfully. `npm run lint`, `npm run build`, `npm test`. |
+
+---
+
+## Documentation Consistency and Staleness Cleanup (P83)
+
+<!-- Changed 2026-04-03: seeded P83 after enterprise review confirmed multiple documentation inconsistencies: stale V1 problem statements, obsolete agent prompt instructions, cross-reference numbering confusion, duplicated design standards, frozen historical motivation text, and noisy HTML comment logs. -->
+
+> Multiple documentation files contain stale content that can mislead both human readers and agents. V1 problem statements in `docs/UI_BACKEND_ARCHITECTURE.md` §3 read as current issues despite being resolved by P64-P68. The reusable agent prompt in §10 still references P68/P66 as future work. Cross-reference numbering for design standards differs between docs. The progress tracker contains references to old file paths. HTML comment change logs in both docs have grown to the point where they impair readability.
+
+### 15.73 Documentation Consistency and Staleness Cleanup
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P83-T1 | UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | P80-T4 | (1) Add a prominent "Historical context — resolved by V2 migration" banner at the top of `docs/UI_BACKEND_ARCHITECTURE.md` §3 so readers do not mistake V1 problems for current issues. (2) Update the reusable agent prompt in §10 to reflect current state: replace "it will be removed in P68" with "the legacy renderer was removed in P68 — do not reintroduce custom rendering"; replace "once P66 has shipped them" with "Backend services must depend on plugin-facing interfaces (shipped in P66)"; add a note that the React UI must attach admin credentials when auth is configured; clarify that `src/shared/api-types.ts` is a composition layer over generated types, not a forbidden file. | Verify no outdated future-tense references to P66/P68 remain in the agent prompt. `npm run lint`, `npm run build`. |
+| P83-T2 | Cross-reference numbering and design standards deduplication | P83-T1 | Align the design standards section numbering between `docs/MASTER_PLAN.md` §11.3.1 and `docs/UI_BACKEND_ARCHITECTURE.md` §11. Choose one as the source of truth and make the other a cross-reference. Ensure `AGENTS.md` and all P80 task descriptions reference the canonical location consistently. | Grep for "11.3" and "Section 11" across all docs to verify consistency. |
+| P83-T3 | Progress tracker stale path and historical cleanup | P83-T2 | (1) Audit the progress tracker task table for references to old file paths (e.g., `src/ui/operator-ui/`) and update to current paths or mark as historical context. (2) Consolidate the HTML comment change log: move the per-change `<!-- Changed -->` entries into a "Document Change History" appendix at the bottom and keep the main body current-only. Apply the same consolidation to `docs/UI_BACKEND_ARCHITECTURE.md`. | Verify the doc bodies read as current-state descriptions without requiring readers to mentally filter past-tense comments. |
+
+---
+
+## Test Coverage Expansion for Authenticated and Enterprise Scenarios (P84)
+
+<!-- Changed 2026-04-03: seeded P84 after enterprise review confirmed that Playwright E2E covers only 3 unauthenticated flows, there are no E2E tests under admin auth, no accessibility testing, and limited route coverage. -->
+
+> The Playwright harness (`tests/e2e/operator-ui.spec.ts`) covers 3 flows: dashboard first-run guidance, setup onboarding, and config-history rollback — all without admin auth. No E2E scenario verifies that the secured admin + UI integration works. UI guardrail tests assert CSS hooks but not accessibility, i18n, or visual snapshots. Enterprise buyers expect broader regression coverage before trusting a product with their production traffic.
+
+### 15.74 Test Coverage Expansion for Enterprise Scenarios
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P84-T1 | Playwright E2E under admin auth | P81-T1 | Add Playwright E2E tests that run against a PlugCore instance with admin API keys configured. At minimum: (1) verify the browser auth flow works end-to-end (key entry, authenticated mutation, 401 recovery); (2) verify all existing E2E scenarios pass with auth enabled; (3) verify that mutation endpoints fail with 401 when the browser has no stored credentials. | Run `npm run test:e2e` with auth-enabled fixture. `npm run lint`, `npm run build`, `npm test`. |
+| P84-T2 | Broader route E2E coverage | P84-T1 | Expand Playwright E2E coverage beyond the 3 existing flows. Add tests for at minimum: metrics page, delivery/channels page, event inspector search, rules CRUD, recipes apply, learn hub navigation, and capabilities page. Each test must verify the route loads, displays expected data structure, and responds to user interaction. | Run `npm run test:e2e`. `npm run lint`, `npm run build`, `npm test`. |
+| P84-T3 | Accessibility (WCAG) test foundation | P84-T2 | Add a basic accessibility testing foundation. At minimum: (1) integrate `@axe-core/playwright` into the E2E harness; (2) add an accessibility audit step to at least the dashboard, setup, and configuration E2E flows; (3) document the WCAG conformance target (AA minimum) and the list of known violations to be addressed. Do not block on fixing all violations — document them and establish the testing gate for future work. | Run accessibility audit as part of `npm run test:e2e`. `npm run lint`, `npm run build`, `npm test`. |
+
+---
+
+## Core Proxy and Admin Concurrency/Safety Hardening (P85)
+
+<!-- Changed 2026-04-03: seeded P85 after a comprehensive code audit uncovered critical concurrency bugs, memory leaks, DoS vectors, and data corruption risks in the core proxy, admin services, and SSE implementation that are not covered by any existing roadmap phase. -->
+
+> **Critical finding:** A deep code audit identified multiple enterprise-blocking issues in the core proxy and admin layers:
+>
+> 1. **Mutation lock race condition** (`src/admin/services/rules.ts:83-96`, `src/admin/services/plugins.ts`): The `withMutationLock` implementation uses a non-atomic check-then-act pattern. Two concurrent requests can both read the same `mutationChain` promise before either assigns a new one, causing both operations to execute simultaneously — violating lock semantics and enabling data corruption (duplicate rule IDs, lost updates).
+> 2. **SSE pump/close race condition** (`src/admin/routes/sse.ts:49-97`): The `pump()` function's `pumping` flag is not atomic. `close()` can be called while `pump()` is awaiting `session.poll()`, causing writes after stream close.
+> 3. **SSE idle timeout missing** (`src/admin/routes/sse.ts:90-97`): SSE connections are held indefinitely with no idle timeout. A malicious or forgotten browser tab holds resources forever — classic resource exhaustion DoS.
+> 4. **Proxy stream error after headers** (`src/core/proxy.ts:243-272`): When streaming and `proxyRes` emits an error after response headers are already sent, the client receives a truncated response with no indication of failure.
+> 5. **Request body listener memory leak** (`src/core/body-handling.ts:228-231`): If a client aborts before body events fire, 4 event listeners leak because `cleanup()` is only called when the promise settles.
+> 6. **Non-atomic rule/engine state update** (`src/admin/services/rules.ts:296-308`): Rule engine and local state are updated in separate steps. A read between the two sees inconsistent state.
+> 7. **Missing backpressure on body buffering** (`src/core/proxy.ts:214-220`): Response body buffering has no `pause()` to apply backpressure. Large upstream responses cause unbounded memory growth.
+
+### 15.75 Core Proxy and Admin Concurrency/Safety Hardening
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P85-T1 | Fix mutation lock to be truly serialized | P79-T3 | Replace the `withMutationLock` pattern in `src/admin/services/rules.ts` and `src/admin/services/plugins.ts` with a proper async queue (e.g., `p-limit(1)` or a manually-chained lock where the new promise is assigned before `await previous`). Under concurrent load, no two mutation operations may execute their critical section simultaneously. | Add a focused concurrency regression: fire 10 simultaneous rule-create requests and assert no duplicate IDs, no lost writes. `npm run lint`, `npm run build`, `npm test`. |
+| P85-T2 | Fix SSE pump/close race and add idle timeout | P85-T1 | (1) Coordinate SSE `pump()` and `close()` so writes never occur after stream close — use a single async coordination primitive instead of the boolean `pumping`/`closed` flags. (2) Add a configurable SSE idle timeout (default 30 minutes) that closes connections with no active browser interaction. (3) Add a maximum concurrent SSE connection limit (default 50). | Add focused regressions for: pump/close ordering, idle timeout enforcement, connection limit rejection. `npm run lint`, `npm run build`, `npm test`. |
+| P85-T3 | Fix proxy stream error handling and body backpressure | P85-T2 | (1) When a proxy stream error occurs after response headers are sent, write a trailing error indicator (e.g., premature close) so clients detect truncation rather than silently accepting partial data. (2) Add backpressure to response body buffering: call `proxyRes.pause()` when chunk accumulation exceeds a threshold, resume when drained. (3) Fix the request body listener leak: register a `close` handler on the request that calls `cleanup()` to remove all listeners. | Add focused regressions for: truncated stream detection, backpressure under large responses, listener cleanup on client abort. `npm run lint`, `npm run build`, `npm test`. |
+| P85-T4 | Non-atomic rule/engine state update and type safety | P85-T3 | (1) Make rule engine and local state updates atomic: update both within the same synchronous section, or replace with a single state object that is swapped atomically. (2) Fix unsafe `as unknown as` double-casts in `src/admin/services/events.ts` (lines 114, 137, 146, 155, 164) with runtime type guards that return safe defaults on unexpected shapes. (3) Fix unhandled `void pump()` rejection in SSE by adding `.catch()`. | `npm run lint`, `npm run build`, `npm test`. |
+
+---
+
+## Logging Delivery Reliability and Safety Hardening (P86)
+
+<!-- Changed 2026-04-03: seeded P86 after a comprehensive logging plugin audit uncovered critical delivery reliability gaps, data loss vectors, credential exposure risks, and resource management issues not covered by existing phases. -->
+
+> **Critical finding:** The logging delivery pipeline has several enterprise-blocking reliability and safety issues:
+>
+> 1. **Silent event drops on spillover capacity exceeded** (`src/plugins/logging/delivery-spillover.ts:187`): When spillover capacity is full, events are silently dropped with only a metric increment — no alerting, no operator notification, no fallback.
+> 2. **Config hot-reload race condition** (`src/plugins/logging/plugin-lifecycle.ts:76-123`): Between `resetLoggingPluginState()` (which closes sinks) and `createChannelRuntime()` (which creates new ones), incoming requests find empty runtimes and silently drop events.
+> 3. **No circuit breaker** (`src/plugins/logging/http-delivery-sink.ts:451-469`): The delivery system continuously retries failed destinations regardless of consecutive failure count. Health status is purely informational.
+> 4. **Error in one sink cancels cleanup of others** (`src/plugins/logging/channel-runtime.ts:154-161`): `Promise.all()` means if HTTP delivery close throws, OTLP and sink cleanup never runs.
+> 5. **API keys potentially leaked in error messages** (`src/plugins/logging/transport-auth.ts:298-309`, `src/plugins/logging/plugin-hooks.ts:91-100`): Auth resolution errors could contain raw credentials that get logged.
+> 6. **Builtin masking regex ReDoS** (`src/plugins/logging/masking.ts:22-31`): Built-in patterns (email, phone, creditCard) are not validated for ReDoS the way custom patterns are, and could cause catastrophic backtracking.
+> 7. **OTLP array depth unlimited** (`src/plugins/logging/otlp-serialization.ts:263-270`): Recursive `toAnyValue()` with no depth limit — deeply nested enrichment data causes stack overflow.
+> 8. **Sampling drops slow 5xx errors** (`src/plugins/logging/sampling.ts:22-67`): A slow request returning 500 is subject only to slow-request sampling rate. If that rate is 10%, 90% of critical slow errors are silently dropped.
+> 9. **Logger flush not awaited on shutdown** (`src/plugins/logging/channel-runtime.ts:155`): `runtime.logger?.flush()` may be async but is not awaited.
+
+### 15.76 Logging Delivery Reliability and Safety Hardening
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P86-T1 | Circuit breaker and spillover alerting | P79-T3 | (1) Implement a circuit breaker for HTTP and OTLP delivery sinks: after N consecutive failures (configurable, default 10), stop attempting delivery for a configurable backoff period and report `circuitOpen` health status. Resume on half-open probe success. (2) When spillover capacity is exceeded and events are dropped, emit an SSE operator notification and set a `droppedEvents` counter visible in the admin runtime state. (3) Document circuit breaker configuration in `docs/FAILURE_MODES.md`. | Add focused regressions for circuit breaker open/close/half-open transitions, spillover drop visibility. `npm run lint`, `npm run build`, `npm test`. |
+| P86-T2 | Config hot-reload atomicity and sink cleanup safety | P86-T1 | (1) Add a read-write lock or swap-on-ready pattern to `initializeLoggingPluginState` so in-flight requests continue using the old runtime until the new one is fully initialized. (2) Change `closeChannelRuntime` to use `Promise.allSettled()` instead of `Promise.all()` so a failure in one sink does not prevent others from closing. (3) Await `logger.flush()` before proceeding with sink closure. | Add focused regression: send requests during config reload and verify no events are lost. Verify all sinks close even when one throws. `npm run lint`, `npm run build`, `npm test`. |
+| P86-T3 | Credential sanitization and ReDoS hardening | P86-T2 | (1) Sanitize all error messages from transport-auth resolution to redact credential values before logging or storing in `lastError`. (2) Validate builtin masking regex patterns against `safe-regex` at module load time and replace any vulnerable patterns with safe alternatives. (3) Add a depth limit (default 32) to `toAnyValue()` in OTLP serialization — truncate deeper nesting to `"[depth limit exceeded]"`. | `npm run lint`, `npm run build`, `npm test`. |
+| P86-T4 | Sampling correctness and shutdown flush | P86-T3 | (1) Fix sampling so slow requests that are also errors (status >= 400) are evaluated against BOTH slow-request rate and error rate, using the higher of the two. A slow 500 must never be silently dropped if the error rate would have captured it. (2) Ensure `closeChannelRuntime` awaits `logger.flush()`. (3) Make the shutdown flush timeout configurable (default 5s, current hardcoded 2s) so large batches have time to drain. | Add focused regression: verify slow 5xx is captured when error rate is 1.0 but slow rate is 0.0. `npm run lint`, `npm run build`, `npm test`. |
+
+---
+
+## SSRF and Input Validation Hardening (P87)
+
+<!-- Changed 2026-04-03: seeded P87 after code audit identified SSRF vectors and missing input validation across proxy target resolution, transport URL configuration, and X-Forwarded-For header processing. -->
+
+> The proxy and delivery systems accept URLs from configuration and plugins without validating against internal network access. A misconfigured or malicious transport destination can reach cloud metadata endpoints (`169.254.169.254`), internal services, or localhost. Additionally, `X-Forwarded-For` parsing trusts arbitrary header values without IP format validation, enabling log poisoning and rule bypass.
+
+### 15.77 SSRF and Input Validation Hardening
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P87-T1 | Block SSRF in proxy and delivery transport URLs | P79-T3 | (1) Add a shared URL validation utility that rejects URLs pointing to private IP ranges (RFC 1918), link-local (169.254.x.x), loopback (127.0.0.0/8, ::1), and cloud metadata endpoints. (2) Apply this validation in `src/core/proxy.ts` `parseTargetUrl()`, `src/plugins/logging/transport-security.ts` URL validation, and `src/plugins/logging/http-delivery-sink.ts` destination URL resolution. (3) Make the blocklist configurable with an explicit opt-out for legitimate internal destinations (`allowInternalTargets: true`). | Add focused regressions: verify 169.254.169.254, 127.0.0.1, 10.0.0.0/8 URLs are rejected by default. Verify opt-out works. `npm run lint`, `npm run build`, `npm test`. |
+| P87-T2 | X-Forwarded-For IP validation and log poisoning prevention | P87-T1 | (1) Validate `X-Forwarded-For` candidate values against IP format (IPv4 or IPv6) before accepting them as `clientIp`. Non-IP values fall back to `remoteAddress`. (2) Document the `trustProxy` threat model in `docs/SECURITY_HARDENING.md`: what happens when an attacker controls the header, what the operator should configure. | Add focused regressions: verify non-IP XFF values are rejected, verify IPv6 XFF works. `npm run lint`, `npm run build`, `npm test`. |
+
+---
+
+## React UI Robustness and Error Resilience (P88)
+
+<!-- Changed 2026-04-03: seeded P88 after a thorough UI audit identified missing error boundaries, API client timeout gaps, unsafe property access, and SSE cleanup issues that would cause the operator UI to crash or hang under real-world conditions. -->
+
+> The React operator UI has no error boundaries — a single component runtime error crashes the entire dashboard. The API client (`requestJson`) uses `fetch()` with no timeout or `AbortController`, meaning a hung backend causes the UI to freeze indefinitely. API response data is accessed without null checks, and query cache is never invalidated on auth failures.
+
+### 15.78 React UI Robustness and Error Resilience
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P88-T1 | Error boundaries and fetch timeout/cancellation | P79-T3 | (1) Add React error boundary components at the route level in `app.tsx` so a crash in one page does not take down the entire UI — display a user-friendly error message with a retry action. (2) Add a configurable timeout (default 30s) to `requestJson` in `src/ui/react-app/src/lib/api.ts` using `AbortController`. (3) Cancel in-flight requests on component unmount for all mutation hooks. | Add focused regressions: verify error boundary catches render errors, verify timeout fires. `npm run lint`, `npm run build`, `npm test`. |
+| P88-T2 | API response safety and SSE resilience | P88-T1 | (1) Add null-safe access patterns for all API response data in route pages — audit `dashboard-page.tsx`, `delivery-page.tsx`, `events-page.tsx`, `configuration-page.tsx`, and `simulator-page.tsx` for unsafe property access on potentially undefined nested fields. (2) Add query cache invalidation on 401/403 responses so stale authenticated data is not displayed after credential expiry. (3) Add a maximum SSE reconnection attempt limit (default 20) with exponential backoff before showing a "connection lost" banner. | `npm run lint`, `npm run build`, `npm test`. |
+
+---
+
 ## 16. Backend + UI Architecture Direction
 
 <!-- Changed 2026-03-29: Enterprise architecture and React pivot -->
 <!-- Changed 2026-03-29: P68 shipped the full React page migration, legacy renderer removal, and /ui-legacy compatibility alias -->
+<!-- Changed 2026-04-03: P80 seeded — UI Design Maturity and Premium Polish phase targeting enterprise-grade visual quality on the same React/OpenAPI/Fastify stack -->
+<!-- Changed 2026-04-03: P85-P88 seeded from comprehensive code audit covering concurrency bugs, delivery reliability gaps, SSRF vectors, and UI robustness issues -->
 
-See `docs/UI_BACKEND_ARCHITECTURE.md` for the complete V2 architecture analysis, recommended direction, migration approach, risks, rationale, and reusable agent prompt block.
+See `docs/UI_BACKEND_ARCHITECTURE.md` for the complete V2 architecture analysis, recommended direction, migration approach, risks, rationale, enterprise design quality standards (Section 11), and reusable agent prompt block.
 
-This section exists as a cross-reference. The architecture document is the source of truth for all backend+UI architecture decisions. The V1 migration (P59–P63) is complete and delivered the service layer, SSE, and initial UI improvements. The V2 migration (P64–P69) is now complete: P64–P68 delivered the OpenAPI contracts, admin security, strict backend decoupling, and full React/Vite SPA pivot, and P69 added the shipped enterprise-operability docs in `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`. The post-P50 refinement phases `P70–P75` stay on that shipped architecture and focus on UI correctness, visual simplification, workflow redesign, and interaction polish, `P76–P77` carry forward the remaining review-derived docs, validation-stability, runtime-truth, and performance follow-up work, and `P78–P79` address the confirmed lifecycle, modularity, testability, and browser-regression gaps without reopening the stack.
+This section exists as a cross-reference. The architecture document is the source of truth for all backend+UI architecture decisions. The V1 migration (P59–P63) is complete and delivered the service layer, SSE, and initial UI improvements. The V2 migration (P64–P69) is now complete: P64–P68 delivered the OpenAPI contracts, admin security, strict backend decoupling, and full React/Vite SPA pivot, and P69 added the shipped enterprise-operability docs in `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`. The post-P50 refinement phases `P70–P75` stay on that shipped architecture and focus on UI correctness, visual simplification, workflow redesign, and interaction polish. `P76–P77` carry forward the remaining review-derived docs, validation-stability, runtime-truth, and performance follow-up work. `P78–P79` address the confirmed lifecycle, modularity, testability, and browser-regression gaps. **`P80` is the active phase, targeting a genuine shift from box-heavy, equal-weight, badge-inflated UI patterns to a premium, minimal, enterprise-grade software aesthetic — all on the same React/Vite/OpenAPI/Fastify foundation.** Section 11.3.1 of this document and Section 11 of `docs/UI_BACKEND_ARCHITECTURE.md` define the design standards that govern P80 work. After P80, `P81–P84` address critical enterprise-hardening gaps identified in a security review: admin auth + UI integration (P81), enterprise security posture and IAM (P82), documentation consistency (P83), and test coverage expansion (P84). P81 is the highest-priority post-P80 work because the React UI has no auth integration — enabling API keys breaks the shipped UI. `P85–P88` address critical code-level issues discovered in a comprehensive codebase audit: concurrency bugs and memory leaks in the core proxy/admin layer (P85), delivery reliability gaps and credential safety in the logging plugin (P86), SSRF and input validation hardening (P87), and React UI error resilience (P88). P85 and P86 are the highest-severity post-P81 work because they include data corruption and silent data loss vectors under concurrent load.
