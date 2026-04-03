@@ -11,31 +11,8 @@ import {
 import { formatUptime } from './lib/format.js';
 import { buildLearnTutorials, getPageLearnContext } from './lib/learn.js';
 import { buildSetupProgress } from './lib/setup-progress.js';
+import { OPERATOR_NAV_GROUPS, OPERATOR_NAV_ITEMS } from './navigation-model.js';
 import { useOperatorUiState } from './lib/ui-state.js';
-
-const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', end: true, group: 'overview' },
-  { to: '/capabilities', label: 'Capabilities', group: 'overview' },
-  { to: '/setup', label: 'Setup', group: 'overview' },
-  { to: '/recipes', label: 'Recipes', group: 'overview' },
-  { to: '/learn', label: 'Learn', group: 'overview' },
-  { to: '/channels', label: 'Channels', group: 'runtime' },
-  { to: '/outputs', label: 'Outputs', group: 'runtime' },
-  { to: '/events', label: 'Event Inspector', group: 'runtime' },
-  { to: '/simulator', label: 'Payload Simulator', group: 'runtime' },
-  { to: '/delivery', label: 'Delivery & Controls', group: 'runtime' },
-  { to: '/spillover', label: 'Spillover Ops', group: 'runtime' },
-  { to: '/metrics', label: 'Metrics & Alerts', group: 'runtime' },
-  { to: '/reuse', label: 'Reusable Config', group: 'configure' },
-  { to: '/processing', label: 'Processing', group: 'configure' },
-  { to: '/configuration', label: 'Configuration', group: 'configure' },
-] as const;
-
-const NAV_GROUPS = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'runtime', label: 'Runtime' },
-  { key: 'configure', label: 'Configure' },
-] as const;
 
 function linkClass({ isActive }: { isActive: boolean }): string {
   return isActive ? 'nav-link nav-link-active' : 'nav-link';
@@ -94,8 +71,9 @@ export function AppShell(): JSX.Element {
       ? 'Logging status unavailable'
       : 'Logging status loading...';
   const liveUpdatesStatus = getLiveUpdatesStatus(liveUpdates.status);
-  const setupWizardRoute = '/setup';
-  const setupStatusLabel = `Setup: ${setupProgress.completedCount}/${setupProgress.totalCount}`;
+  const setupProgressLabel = setupProgress.completedCount >= setupProgress.totalCount
+    ? 'Complete'
+    : `${setupProgress.completedCount}/${setupProgress.totalCount} complete`;
   const closeSidebar = (options?: { restoreFocus?: boolean }) => {
     restoreMenuFocusRef.current = options?.restoreFocus ?? false;
     setSidebarOpen(false);
@@ -122,7 +100,7 @@ export function AppShell(): JSX.Element {
 
     const previousOverflow = document.body.style.overflow;
     const focusSidebar = window.requestAnimationFrame(() => {
-      const firstFocusable = sidebarRef.current?.querySelector<HTMLElement>('.nav-link, .progress-link, button, a[href]');
+      const firstFocusable = sidebarRef.current?.querySelector<HTMLElement>('.nav-link, button, a[href]');
       firstFocusable?.focus();
     });
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -164,7 +142,7 @@ export function AppShell(): JSX.Element {
       <aside
         id={sidebarId}
         className={sidebarOpen ? 'sidebar sidebar-open' : 'sidebar'}
-        aria-label="Primary"
+        aria-label="Primary navigation"
         ref={sidebarRef}
       >
         <div className="sidebar-brand">
@@ -176,47 +154,33 @@ export function AppShell(): JSX.Element {
             <h1>Operator UI</h1>
           </div>
           <p className="sidebar-tagline">
-            Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+            Install, verify, and ship logs from one workspace.
           </p>
         </div>
 
         <nav className="sidebar-nav">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.key} className="sidebar-nav-section">
+          {OPERATOR_NAV_GROUPS.map((group) => (
+            <div key={group.key} className="sidebar-nav-section" data-nav-group={group.key}>
               <p className="sidebar-group-label">{group.label}</p>
               <div className="sidebar-nav-links">
-                {NAV_ITEMS.filter((item) => item.group === group.key).map((item) => (
+                {OPERATOR_NAV_ITEMS.filter((item) => item.group === group.key).map((item) => (
                   <NavLink
-                    key={item.to}
+                    key={item.path}
                     end={item.end}
-                    to={item.to}
+                    to={item.path}
                     className={linkClass}
                     onClick={() => closeSidebar()}
                   >
-                    {item.label}
+                    <span className="nav-link-label">{item.navLabel}</span>
+                    {item.path === '/setup' ? (
+                      <span aria-hidden="true" className="nav-link-meta">{setupProgressLabel}</span>
+                    ) : null}
                   </NavLink>
                 ))}
               </div>
             </div>
           ))}
         </nav>
-
-        <div className="sidebar-foot">
-          <div className="sidebar-setup-line">
-            <span className="sidebar-setup-label">{setupStatusLabel}</span>
-            <NavLink
-              className="sidebar-setup-link"
-              onClick={() => closeSidebar()}
-              to={setupWizardRoute}
-            >
-              Setup wizard
-            </NavLink>
-          </div>
-          <p className="sidebar-footnote">
-            <span className="sidebar-callout-title">Compatibility Alias</span>
-            `/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI.
-          </p>
-        </div>
       </aside>
 
       <main className="main-shell">

@@ -27,6 +27,7 @@ import {
 import { asConfigSnapshot, recentEventsQueryOptions } from '../lib/api.js';
 import { formatNumber, formatRelativeTime, formatUptimeMs, safeJsonStringify } from '../lib/format.js';
 import { buildSetupProgress } from '../lib/setup-progress.js';
+import { getOperatorRouteLabel } from '../navigation-model.js';
 
 const FIRST_RUN_WELCOME_STORAGE_PREFIX = 'plugcore:first-run-welcome';
 
@@ -59,12 +60,12 @@ const FIRST_RUN_PATHS = [
 ] as const;
 
 const DASHBOARD_QUICK_PATHS = [
-  { to: '/setup', label: 'Setup wizard' },
-  { to: '/events', label: 'Event Inspector' },
-  { to: '/outputs', label: 'Outputs' },
-  { to: '/processing', label: 'Processing' },
-  { to: '/metrics', label: 'Metrics & Alerts' },
-  { to: '/configuration', label: 'Configuration' },
+  { to: '/setup', label: getOperatorRouteLabel('/setup') },
+  { to: '/events', label: getOperatorRouteLabel('/events') },
+  { to: '/outputs', label: getOperatorRouteLabel('/outputs') },
+  { to: '/processing', label: getOperatorRouteLabel('/processing') },
+  { to: '/metrics', label: getOperatorRouteLabel('/metrics') },
+  { to: '/configuration', label: getOperatorRouteLabel('/configuration') },
 ] as const;
 
 function countDestinations(runtime: NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime'] | undefined): number {
@@ -490,7 +491,7 @@ export function DashboardPage(): JSX.Element {
                           {latestEvent ? 'Live' : recentEventsUnavailable ? 'Unavailable' : recentEventsLoading ? 'Loading' : 'Waiting'}
                         </Badge>
                         <Link className="panel-link dashboard-inline-link" to="/events">
-                          Open Event Inspector
+                          {`Open ${getOperatorRouteLabel('/events')}`}
                         </Link>
                       </div>
                     </article>

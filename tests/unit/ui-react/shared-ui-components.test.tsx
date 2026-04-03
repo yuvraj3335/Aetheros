@@ -393,7 +393,8 @@ describe('shared UI components', () => {
     const discoveryFocusCardRule = extractStyleRule('discovery-focus-card');
     const discoverySurfaceCardRule = extractStyleRule('discovery-surface-card');
     const discoveryStatStripRule = extractStyleRule('discovery-stat-strip');
-    const sidebarSetupLineRule = extractStyleRule('sidebar-setup-line');
+    const sidebarGroupLabelRule = extractStyleRule('sidebar-group-label');
+    const navLinkMetaRule = extractStyleRule('nav-link-meta');
     const topbarStatusItemRule = extractStyleRule('topbar-status-item');
     const badgeRule = extractStyleRule('badge');
     const statusDotRule = extractStyleRule('status-dot');
@@ -419,7 +420,9 @@ describe('shared UI components', () => {
     expect(discoverySurfaceCardRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(discoverySurfaceCardRule).toContain('background: transparent');
     expect(discoveryStatStripRule).toContain('border-bottom: 1px solid var(--border-subtle)');
-    expect(sidebarSetupLineRule).toContain('border-top: 1px solid var(--border-subtle)');
+    expect(sidebarGroupLabelRule).toContain('text-transform: none');
+    expect(navLinkMetaRule).toContain('font-size: var(--type-secondary-label)');
+    expect(navLinkMetaRule).toContain('text-transform: uppercase');
     expect(topbarStatusItemRule).toContain('display: inline-flex');
     expect(badgeRule).toContain('background: transparent');
     expect(badgeRule).toContain('border: 0');

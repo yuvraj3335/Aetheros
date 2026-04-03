@@ -5,6 +5,7 @@ import { Button, DisclosureSection, EmptyState, PageHeader } from '../components
 import { getCapabilityAnchorId, getCategoryAnchorId } from '../lib/capability-help.js';
 import type { CapabilitiesResponse } from '../types/api.js';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
+import { getOperatorRouteLabel } from '../navigation-model.js';
 
 function countCapabilities(
   categories: CapabilitiesResponse['categories'] | undefined,
@@ -149,7 +150,7 @@ export function CapabilitiesPage(): JSX.Element {
               className="capabilities-guide-rail"
               eyebrow="Navigator"
               title="Jump into the owning workflow"
-              summary="Use the catalog as the source of truth, then move into Setup, Recipes, or Learn once you know which surface owns the capability."
+              summary={`Use the catalog as the source of truth, then move into ${getOperatorRouteLabel('/setup')}, ${getOperatorRouteLabel('/recipes')}, or ${getOperatorRouteLabel('/learn')} once you know which surface owns the capability.`}
               collapsible
               defaultOpen={false}
               openLabel="Show workflow links"
@@ -161,9 +162,9 @@ export function CapabilitiesPage(): JSX.Element {
               ]}
               actions={(
                 <>
-                  <Link className="docs-link" to="/setup">Open Setup</Link>
-                  <Link className="button button-ghost" to="/recipes">Browse Recipes</Link>
-                  <Link className="button button-ghost" to="/learn">Open Learn</Link>
+                  <Link className="docs-link" to="/setup">{`Open ${getOperatorRouteLabel('/setup')}`}</Link>
+                  <Link className="button button-ghost" to="/recipes">{`Browse ${getOperatorRouteLabel('/recipes')}`}</Link>
+                  <Link className="button button-ghost" to="/learn">{`Open ${getOperatorRouteLabel('/learn')}`}</Link>
                 </>
               )}
             />
@@ -185,7 +186,7 @@ export function CapabilitiesPage(): JSX.Element {
               {
                 label: 'Discovery path',
                 value: 'Catalog -> Workflow',
-                detail: 'Start here, then jump into Setup, Recipes, Learn, or the runtime surface that owns the work.',
+                detail: `Start here, then jump into ${getOperatorRouteLabel('/setup')}, ${getOperatorRouteLabel('/recipes')}, ${getOperatorRouteLabel('/learn')}, or the runtime surface that owns the work.`,
               },
             ]}
           />

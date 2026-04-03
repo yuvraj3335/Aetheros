@@ -6,6 +6,7 @@ import {
   getLearnApiAnchorId,
   getLearnTutorialAnchorId,
 } from './learn-content.js';
+import { getOperatorRouteLabel } from '../navigation-model.js';
 import { buildSimulationTargetOptions } from './runtime.js';
 import type {
   CapabilitiesResponse,
@@ -60,14 +61,14 @@ export function buildLearnTutorials(
         title: 'Copy the YAML escape hatch',
         description: 'The same recipe can be pasted into a bootstrap config if you want to start from YAML instead of the UI.',
         to: '/configuration',
-        label: 'Open Configuration',
+        label: `Open ${getOperatorRouteLabel('/configuration')}`,
       },
       {
         title: 'Preview the expected output',
         description: capability?.summary
           ?? 'Use the simulator-backed preview to inspect the shaped event or target payload before you apply the config.',
         to: '/simulator',
-        label: 'Open Payload Simulator',
+        label: `Open ${getOperatorRouteLabel('/simulator')}`,
       },
       {
         title: 'Verify live behavior',
@@ -150,7 +151,9 @@ export function buildLearnHowToEntries(
           ? `${operation.method} ${operation.path} backs this workflow in the admin API.`
           : `${tutorial.title} is the fastest guided path for this workflow.`,
         kind: operation ? 'workflow' : 'tutorial',
-        primaryLabel: pathname === '/learn' ? 'Stay on Learn' : `Open ${pathname === '/' ? 'Dashboard' : pathname.slice(1)}`,
+        primaryLabel: pathname === '/learn'
+          ? `Stay on ${getOperatorRouteLabel('/learn')}`
+          : `Open ${getOperatorRouteLabel(pathname, pathname === '/' ? 'Dashboard' : pathname.slice(1))}`,
         primaryTo: pathname,
         secondaryLabel: operation ? 'Open API reference' : tutorial.title,
         secondaryTo: operation

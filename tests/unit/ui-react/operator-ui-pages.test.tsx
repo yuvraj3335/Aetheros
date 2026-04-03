@@ -117,8 +117,8 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/capabilities');
     await screen.findByRole('heading', { name: 'Capabilities' });
     expect(await screen.findByRole('heading', { name: 'Jump into the owning workflow' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Browse Recipes' })).toHaveAttribute('href', '/ui/recipes');
-    expect(screen.getByRole('link', { name: 'Open Learn' })).toHaveAttribute('href', '/ui/learn');
+    expect(await screen.findByRole('link', { name: 'Browse Starter recipes' })).toHaveAttribute('href', '/ui/recipes');
+    expect(screen.getByRole('link', { name: 'Open Guides & API' })).toHaveAttribute('href', '/ui/learn');
     await screen.findByRole('heading', { name: 'Guided Workflows' });
     await screen.findByRole('heading', { name: 'HTTP Logging' });
     expect(screen.getByText(/Guided setup keeps the five-minute promise/i)).toBeInTheDocument();

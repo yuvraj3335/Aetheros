@@ -1,4 +1,5 @@
 import type { HttpMethod, LearnTutorialId, PageLearnContextSpec, TutorialSpec } from './learn-types.js';
+import { getOperatorRouteLabel } from '../navigation-model.js';
 
 export const HTTP_METHOD_ORDER: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
@@ -7,9 +8,9 @@ export const TUTORIAL_SPECS: TutorialSpec[] = [
     id: 'local-dev',
     recipeId: 'local-dev',
     landingRoute: '/setup?welcome=local',
-    landingLabel: 'Open Setup wizard',
+    landingLabel: `Open ${getOperatorRouteLabel('/setup')}`,
     verifyRoute: '/events',
-    verifyLabel: 'Open Event Inspector',
+    verifyLabel: `Open ${getOperatorRouteLabel('/events')}`,
     helpCapabilityId: 'guided-setup',
     questions: [
       'How do I get started locally?',
@@ -47,7 +48,7 @@ export const TUTORIAL_SPECS: TutorialSpec[] = [
     landingRoute: '/setup?welcome=datadog',
     landingLabel: 'Open Datadog path',
     verifyRoute: '/delivery',
-    verifyLabel: 'Open Delivery & Controls',
+    verifyLabel: `Open ${getOperatorRouteLabel('/delivery')}`,
     helpCapabilityId: 'http-destinations',
     questions: [
       'How do I ship logs to Datadog?',
@@ -85,7 +86,7 @@ export const TUTORIAL_SPECS: TutorialSpec[] = [
     landingRoute: '/setup?welcome=elastic',
     landingLabel: 'Open Elastic path',
     verifyRoute: '/outputs',
-    verifyLabel: 'Open Outputs',
+    verifyLabel: `Open ${getOperatorRouteLabel('/outputs')}`,
     helpCapabilityId: 'http-destinations',
     questions: [
       'How do I ship ECS logs to Elastic?',
@@ -122,7 +123,7 @@ export const TUTORIAL_SPECS: TutorialSpec[] = [
     landingRoute: '/setup?welcome=otlp',
     landingLabel: 'Open OTLP path',
     verifyRoute: '/delivery',
-    verifyLabel: 'Open Delivery & Controls',
+    verifyLabel: `Open ${getOperatorRouteLabel('/delivery')}`,
     helpCapabilityId: 'destination-workflows',
     questions: [
       'How do I send logs to an OTLP collector?',
@@ -158,9 +159,9 @@ export const TUTORIAL_SPECS: TutorialSpec[] = [
     id: 'compliance-audit',
     recipeId: 'compliance-audit',
     landingRoute: '/recipes',
-    landingLabel: 'Open Recipes',
+    landingLabel: `Open ${getOperatorRouteLabel('/recipes')}`,
     verifyRoute: '/processing',
-    verifyLabel: 'Open Processing',
+    verifyLabel: `Open ${getOperatorRouteLabel('/processing')}`,
     helpCapabilityId: 'redaction',
     questions: [
       'How do I enable compliance audit logging?',

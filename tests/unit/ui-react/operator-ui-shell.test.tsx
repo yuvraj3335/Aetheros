@@ -20,22 +20,26 @@ describe('React operator UI shell', () => {
     resetOperatorUiTestState();
   });
 
-  it('renders the React shell and keeps the compatibility alias visible', async () => {
+  it('renders the React shell with job-based nav groups and inline setup progress', async () => {
     renderOperatorUiAt('/ui/');
 
     expect(screen.getByRole('heading', { name: 'Operator UI' })).toBeInTheDocument();
+    expect(screen.getByText('Start Here')).toBeInTheDocument();
+    expect(screen.getByText('Inspect')).toBeInTheDocument();
+    expect(screen.getByText('Ship')).toBeInTheDocument();
+    expect(screen.getByText('Build')).toBeInTheDocument();
+    expect(screen.getByText('Reference')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Recipes' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Learn' })).toBeInTheDocument();
-    expect(screen.getByText(/\/ui-legacy/i).closest('.sidebar-footnote')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'Starter recipes' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Guides & API' })).toBeInTheDocument();
+    expect(screen.queryByText(/\/ui-legacy/i)).not.toBeInTheDocument();
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     await screen.findByText('Quick paths');
     await waitFor(() => {
-      const sidebarSetupLine = document.querySelector('.sidebar-setup-line');
-      expect(sidebarSetupLine).not.toBeNull();
-      expect(within(sidebarSetupLine as HTMLElement).getByText(/Setup:\s*5\/5/i)).toHaveClass('sidebar-setup-label');
-      expect(within(sidebarSetupLine as HTMLElement).getByRole('link', { name: 'Setup wizard' })).toHaveAttribute('href', '/ui/setup');
+      const setupLink = screen.getByRole('link', { name: 'Setup' });
+      expect(setupLink).toHaveAttribute('href', '/ui/setup');
+      expect(within(setupLink).getByText('Complete')).toHaveClass('nav-link-meta');
       expect(screen.getByText('Logging active')).toHaveClass('topbar-status-item');
     });
   });
@@ -45,7 +49,7 @@ describe('React operator UI shell', () => {
 
     await screen.findByRole('heading', { name: 'Dashboard' });
 
-    const sidebar = screen.getByLabelText('Primary');
+    const sidebar = screen.getByLabelText('Primary navigation');
     const menuButton = screen.getByRole('button', { name: 'Open navigation' });
 
     expect(sidebar).not.toHaveClass('sidebar-open');
@@ -72,7 +76,7 @@ describe('React operator UI shell', () => {
 
     await screen.findByRole('heading', { name: 'Dashboard' });
 
-    const sidebar = screen.getByLabelText('Primary');
+    const sidebar = screen.getByLabelText('Primary navigation');
     const menuButton = screen.getByRole('button', { name: 'Open navigation' });
 
     fireEvent.click(menuButton);
@@ -97,39 +101,35 @@ describe('React operator UI shell', () => {
     expect(await screen.findByRole('link', { name: 'API reference' })).toHaveAttribute('href', '/ui/learn#api-getRecentEvents');
   });
 
-  it('shows incomplete setup progress with links to the missing workflow', async () => {
+  it('shows incomplete setup progress on the setup nav destination', async () => {
     installOperatorUiMocks(createFirstRunOperatorUiFixtures());
 
     renderOperatorUiAt('/ui/');
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     await waitFor(() => {
-      const sidebarSetupLine = document.querySelector('.sidebar-setup-line');
-      expect(sidebarSetupLine).not.toBeNull();
-      expect(within(sidebarSetupLine as HTMLElement).getByText(/Setup:\s*4\/5/i)).toHaveClass('sidebar-setup-label');
-      expect(within(sidebarSetupLine as HTMLElement).getByRole('link', { name: 'Setup wizard' })).toHaveAttribute(
-        'href',
-        '/ui/setup',
-      );
+      const setupLink = screen.getByRole('link', { name: 'Setup' });
+      expect(setupLink).toHaveAttribute('href', '/ui/setup');
+      expect(within(setupLink).getByText('4/5 complete')).toHaveClass('nav-link-meta');
     });
   });
 
   it.each([
     ['/ui/', 'Dashboard'],
-    ['/ui/capabilities', 'Capabilities'],
+    ['/ui/capabilities', 'Catalog'],
     ['/ui/setup', 'Setup'],
-    ['/ui/recipes', 'Recipes'],
-    ['/ui/learn', 'Learn'],
-    ['/ui/channels', 'Channels'],
-    ['/ui/outputs', 'Outputs'],
-    ['/ui/events', 'Event Inspector'],
-    ['/ui/simulator', 'Payload Simulator'],
-    ['/ui/delivery', 'Delivery & Controls'],
-    ['/ui/spillover', 'Spillover Ops'],
-    ['/ui/metrics', 'Metrics & Alerts'],
-    ['/ui/reuse', 'Reusable Config'],
+    ['/ui/recipes', 'Starter recipes'],
+    ['/ui/learn', 'Guides & API'],
+    ['/ui/channels', 'Channel policy'],
+    ['/ui/outputs', 'Destinations'],
+    ['/ui/events', 'Live events'],
+    ['/ui/simulator', 'Payload tests'],
+    ['/ui/delivery', 'Delivery'],
+    ['/ui/spillover', 'Recovery queue'],
+    ['/ui/metrics', 'Metrics'],
+    ['/ui/reuse', 'Shared templates'],
     ['/ui/processing', 'Processing'],
-    ['/ui/configuration', 'Configuration'],
+    ['/ui/configuration', 'Advanced config'],
   ])('marks %s as the active navigation destination', async (pathname, label) => {
     renderOperatorUiAt(pathname);
 
@@ -144,7 +144,7 @@ describe('React operator UI shell', () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe('/ui/configuration');
     });
-    expect(screen.getByRole('link', { name: 'Configuration' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Advanced config' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('supports deep links under the /ui-legacy compatibility basename', async () => {

@@ -18,6 +18,7 @@ import {
   type LearnTutorial,
 } from '../lib/learn.js';
 import { safeJsonStringify } from '../lib/format.js';
+import { getOperatorRouteLabel } from '../navigation-model.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 
 function buildRequestPreview(selectedMethod: string, selectedPath: string, draft: LearnApiDraft): string {
@@ -445,7 +446,7 @@ export function LearnPage(): JSX.Element {
             <>
               <Link className="docs-link" to={{ pathname: '/learn', hash: '#tutorials' }}>Jump to tutorials</Link>
               <a className="button button-ghost" href="/api-docs">Open Swagger UI</a>
-              <Link className="button button-ghost" to="/recipes">Open Recipes</Link>
+              <Link className="button button-ghost" to="/recipes">{`Open ${getOperatorRouteLabel('/recipes')}`}</Link>
             </>
           )}
         />

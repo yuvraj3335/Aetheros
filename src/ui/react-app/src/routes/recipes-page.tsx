@@ -4,6 +4,7 @@ import { AuthoringGuide, AuthoringStatStrip } from '../components/authoring.js';
 import { Button, CodeBlock, EmptyState, Field, Notice, PageHeader, TextArea, TextInput } from '../components/ui.js';
 import { useApplyRecipeMutation, useRecipesQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
+import { getOperatorRouteLabel } from '../navigation-model.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import type { RecipesResponse } from '../types/api.js';
 
@@ -260,14 +261,14 @@ export function RecipesPage(): JSX.Element {
               ]}
               actions={selectedRecipe ? (
                 <>
-                  <Link className="docs-link" to="/setup">Open Setup</Link>
-                  <Link className="button button-ghost" to="/outputs">Inspect Outputs</Link>
-                  <Link className="button button-ghost" to="/configuration">Open Configuration</Link>
+                  <Link className="docs-link" to="/setup">{`Open ${getOperatorRouteLabel('/setup')}`}</Link>
+                  <Link className="button button-ghost" to="/outputs">{`Inspect ${getOperatorRouteLabel('/outputs')}`}</Link>
+                  <Link className="button button-ghost" to="/configuration">{`Open ${getOperatorRouteLabel('/configuration')}`}</Link>
                 </>
               ) : (
                 <>
-                  <Link className="docs-link" to="/setup">Open Setup</Link>
-                  <Link className="button button-ghost" to="/learn">Open Learn</Link>
+                  <Link className="docs-link" to="/setup">{`Open ${getOperatorRouteLabel('/setup')}`}</Link>
+                  <Link className="button button-ghost" to="/learn">{`Open ${getOperatorRouteLabel('/learn')}`}</Link>
                 </>
               )}
             >
