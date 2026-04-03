@@ -39,10 +39,11 @@
 <!-- Changed 2026-04-03: completed P91-T2 across the operator UI by progressively disclosing secondary content; P91 is now complete and P92 is the active deep-layout follow-up on the same React/OpenAPI/Fastify stack. -->
 <!-- Changed 2026-04-03: completed P92-T1 across all 15 routes plus the shell by normalizing spacing onto the shared 8px scale, validating D8 with Playwright CLI before/after screenshots, and advancing the active P92 slice to P92-T2 on the same React/OpenAPI/Fastify stack. -->
 <!-- Changed 2026-04-03: completed P92-T2 across all 15 routes plus the shell by consolidating calm edge-state primitives, refreshing the comprehensive Playwright CLI audit under output/playwright/p92-t2/, closing P92, and advancing the active deep-layout follow-up to P93-T1 on the same React/OpenAPI/Fastify stack. -->
+<!-- Changed 2026-04-03: a full Playwright-based enterprise UI recovery audit (`docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`) concluded that the shipped P80–P92 work improved the product but did not close the real enterprise-quality gap. Persistent failures remain in shell IA, typography, container usage, page-template quality, dense-surface composition, and review/config framing. Seeded P99–P106 as the active pre-auth UI recovery programme and marked the narrower P93 plan as superseded. -->
 
-> **Version:** 2.4.0
+> **Version:** 2.5.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80, P89, P90, P91, and P92 are complete**; and **P93 (Information Architecture) is now the active task group**, beginning with `P93-T1`, and must complete before P81. See Section 11 for the enterprise design quality standards and Sections 11.7–11.9 for the completed P92 evidence plus the active P93 deep-architecture work.
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80 and P89–P92 are historically shipped but were not sufficient to reach the enterprise UI bar**; `P99` (enterprise UI recovery audit and planning correction) is complete; **P100–P106 are now the active pre-auth UI recovery programme**; and the narrower `P93` plan is superseded. See Section 11 plus `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`.
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, design quality standards, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -444,17 +445,21 @@ Migration phase status (check PROGRESS_TRACKER.md for current state):
 - P68: UI Framework Migration (done)
 - P69: Enterprise Operability Documentation (done)
 - P70–P79: Post-V2 operator experience refinement, review carry-forward, and hardening (all done)
-- P80: UI Design Maturity and Premium Polish (done — see Section 11)
-- P89–P92: Deep UI architecture rework (active — see Sections 11.7–11.8)
+- P80: UI Design Maturity and Premium Polish (historically shipped but not sufficient on its own — see Section 11)
+- P89–P92: Deep UI architecture rework (historically shipped but not sufficient on their own — see Sections 11.7–11.8)
+- P93: Original information-architecture pass (superseded by the broader recovery programme)
+- P99: Enterprise UI recovery audit and planning correction (done)
+- P100–P106: Enterprise UI recovery programme (active)
 
 The enterprise architecture phases (P64–P69) must complete before P44–P50 (DX-First
 Extension) begins. P44–P50 features will be built with React from the start.
 
-For all design-quality work in P80 and P89–P92: every implementation task requires live
-browser review against the seven acceptance criteria in Section 11.3 of this document
-before it can be marked done. For P89–P92, Section 11.7 depth measurements and
-Playwright CLI before/after screenshot evidence are also mandatory. Passing functional
-regressions is necessary but not sufficient.
+For all design-quality work in P80, P89–P92, and the recovery programme P100–P106:
+every implementation task requires live browser review against the seven acceptance
+criteria in Section 11.3 of this document before it can be marked done. For the recovery
+programme, the route failures and evidence in `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`
+are additional mandatory inputs. Passing functional regressions is necessary but not
+sufficient.
 ```
 
 ---
@@ -471,17 +476,21 @@ The PlugCore operator UI must present as serious, premium software. A senior eng
 
 Reference standard: Linear, Vercel Dashboard, Stripe Radar, Railway, Tailscale Admin. These products share a quality: calm composition, strong typographic hierarchy, disciplined color restraint, flat surfaces with minimal chrome, and confident control styling. That is the target.
 
-### 11.2 Current State and Gap (as of P79 completion)
+### 11.2 Current State and Gap (as of the P99 audit)
 
-The P70–P75 redesign delivered real improvement over the original operator UI: calmer colors, lighter surfaces, better typographic contrast, reduced nesting. However, the layout philosophy still defaults to boxes-as-structure rather than space-and-type-as-structure. The product exhibits:
+The P70–P75 redesign and the later P80/P89–P92 work delivered real improvement over the original operator UI: calmer colors, lighter surfaces, reduced nesting, fewer badges, and better baseline spacing. However, the full-route Playwright audit captured in `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` confirmed that the product still does **not** read as premium enterprise software. The product still exhibits:
 
 - **Box accumulation:** Sections grouped in bordered containers that are themselves inside larger bordered containers. The Channels page, for example, presents two large bordered channel panels each containing further bordered subsections for every configuration attribute ("LEVEL", "LOCAL MODE", "DESTINATIONS" each in their own bordered box). The Dashboard presents multiple equal-weight bordered panels that compete rather than compose.
 - **Equal-weight composition:** Dashboard stat cards, operator guidance panels, and content surfaces all receive the same visual prominence. Nothing is clearly primary.
 - **Badge and pill inflation:** Routine status states — "unconfigured", "disabled", "pending", "waiting" — are displayed as colorful full-width pill badges on every element that has a status, creating visual noise rather than information.
 - **Label-above-value card grids:** Stat cards use small uppercase labels above large values, each in their own bordered box, arranged in a row — the most common immature dashboard pattern.
 - **Inconsistent alignment:** Form labels, input edges, and content margins vary within and between pages.
+- **Weak navigation model:** Sidebar groupings and route labels still require product knowledge, feel overlong, and do not create a crisp workflow mental model.
+- **Timid typography:** Headings, labels, metadata, helper text, counters, and dense operational copy still cluster too closely in visual weight.
+- **Poor density control:** Several routes feel simultaneously sparse and crowded because whitespace, disclosure, and page-template rules are still too generic.
+- **Under-designed review surfaces:** Setup review, Outputs draft, Simulator results, and Configuration still rely too heavily on raw config/code blocks without enough decision-support framing.
 
-These are not minor polish issues. They combine to give the product a visual register that reads as amateur. P80 eliminates them.
+These are not minor polish issues. They combine to give the product a visual register that still reads as amateur relative to modern observability/admin SaaS. The recovery programme P100–P106 exists because the narrower post-P92 plan was too shallow.
 
 ### 11.3 Acceptance Criteria — All Routes
 
@@ -527,7 +536,7 @@ These patterns must be eliminated wherever they exist and must not appear in new
 
 P80 consists of four tasks focused on CSS-level pattern elimination (box chrome, badge styling, stat card borders). Each task requires live browser review of target routes against the seven acceptance criteria in Section 11.3 before it can be marked done.
 
-`P80-T1` through `P80-T4` are complete as of 2026-04-03. `P89` is the active implementation phase.
+`P80-T1` through `P80-T4` are historically complete as of 2026-04-03. They are retained as a record of the first enterprise-quality pass, but the `P99` audit confirmed they were not sufficient to close the actual UI gap.
 
 | Task | Routes | Focus |
 |------|--------|-------|
@@ -541,7 +550,7 @@ P80 consists of four tasks focused on CSS-level pattern elimination (box chrome,
 <!-- Changed 2026-04-03: added after P80-T1/T2/T3 proved that the CSS-level acceptance criteria in Section 11.3 are necessary but not sufficient. Agents claimed "passed criteria 1-7" while the UI still had ~15 competing dashboard sections, duplicated content blocks, broken two-column layouts, and pervasive alignment inconsistency. These supplementary criteria require specific measurements to prevent pass-by-assertion. -->
 <!-- Changed 2026-04-03: expanded scope to all 16 routes and added mandatory Playwright CLI screenshot workflow as the primary measurement tool. -->
 
-P80's CSS-level work addressed surface patterns but not the underlying layout architecture, information density, typographic grid, or spatial composition. P89–P92 perform the structural JSX/component rework needed to meet the enterprise bar across **all 16 operator UI routes**: Dashboard, Capabilities, Setup, Recipes, Learn, Channels, Outputs, Event Inspector, Payload Simulator, Delivery & Controls, Spillover Ops, Metrics & Alerts, Reusable Config, Processing, Configuration, and the global shell (sidebar + topbar).
+P80's CSS-level work addressed surface patterns but not the underlying layout architecture, information density, typographic grid, or spatial composition. P89–P92 were intended to perform the structural JSX/component rework needed to meet the enterprise bar across **all 16 operator UI routes**. The `P99` audit later confirmed they improved the product but still left significant failures in shell IA, page-template quality, dense-surface composition, and review/config framing.
 
 In addition to the seven acceptance criteria in Section 11.3, all P89–P92 tasks must satisfy these measurable depth criteria:
 
@@ -558,11 +567,11 @@ In addition to the seven acceptance criteria in Section 11.3, all P89–P92 task
 
 **Reporting requirement:** When marking a P89–P92 task done, the agent must report specific measurements for each relevant depth criterion — not generic "passed criteria 1-7" statements. Example: "Dashboard has 4 top-level sections (D1 pass), dominant workspace occupies ~65% of viewport (D2 pass), zero duplicated content blocks (D3 pass)."
 
-**Playwright CLI requirement (mandatory):** Every P89–P93 task MUST use `playwright-cli` to take screenshots of all affected routes and states BEFORE making changes (baseline documentation) and AFTER changes (measurement verification). The agent must derive D1–D8 measurements from those screenshots. A task MUST NOT be marked done without Playwright CLI screenshot evidence. Read the skill at `/Users/yuvrajmuley/.codex/skills/playwright/SKILL.md` before starting any P89–P93 task.
+**Playwright requirement (mandatory):** Every recovery task must use Playwright-based screenshots of all affected routes and states BEFORE making changes (baseline documentation) and AFTER changes (measurement verification). The agent must derive concrete measurements and route-specific observations from those screenshots. A task MUST NOT be marked done without screenshot evidence. Read the skill at `/Users/yuvrajmuley/.codex/skills/playwright/SKILL.md` before starting any recovery task.
 
 **Complete UI surface coverage — no route or state left behind:**
 
-The following table defines the COMPLETE scope of the P89–P93 improvement programme. Every task must identify which surfaces it touches; P92-T2 (final premium audit) must screenshot every surface below.
+The following table defines the COMPLETE scope of the historical P89–P93 improvement programme. It remains the baseline route/state coverage for the later enterprise recovery audit and for the broader `P100–P106` recovery work.
 
 | Surface | Route Path | Dynamic States Required |
 |---------|-----------|------------------------|
@@ -588,7 +597,7 @@ The following table defines the COMPLETE scope of the P89–P93 improvement prog
 
 <!-- Changed 2026-04-03: added after full codebase walkthrough and screenshot analysis confirmed that P89–P92 visual architecture work leaves a class of UX problems that visual criteria cannot detect or fix. -->
 
-P93 addresses the information architecture (IA) dimension of enterprise-grade UI quality — the complement to P89–P92's visual architecture work. Even after visual architecture is correct, the product fails the enterprise bar if navigation requires product knowledge, pages serve multiple competing jobs simultaneously, and there is no legible user journey.
+P93 addressed the information architecture (IA) dimension of enterprise-grade UI quality in the original post-P92 plan. It remains useful as historical context, but it is now **superseded** by the broader recovery programme because the audit found that navigation, page purpose, and user-journey issues are tightly coupled to shell architecture, typography, page templates, and dense-surface composition.
 
 #### 11.9.1 IA Quality Criteria (P93)
 
@@ -627,9 +636,72 @@ All P93 tasks must satisfy these criteria in addition to the P89–P92 visual cr
   - Outputs with first destination configured → verify delivery posture → Channels
 - These CTAs must be in-page success-state elements, not hidden behind nav, sidebar, or topbar links
 
-### 11.8 P89–P92 Implementation Phases (Deep UI Architecture Rework)
+### 11.10 Enterprise UI Recovery Architecture (P100–P106)
 
-P89–P92 address the structural layout architecture and composition problems that P80's CSS-level work could not fix. These phases require JSX/component changes, not just style tweaks. **All 16 routes are in scope for every phase.**
+The `P99` audit established that PlugCore still needs a more opinionated architecture for shell/navigation, typography, page templates, dense operational surfaces, and review/config screens. `P100–P106` are not cosmetic cleanup. They are the architectural completion work required to make the shipped React UI feel like premium enterprise software.
+
+#### 11.10.1 Shell and Navigation Model
+
+- The sidebar must communicate user jobs, not internal product taxonomy.
+- Groupings must read as a workflow model with clearer emphasis on the install → verify → deliver journey.
+- The shell must visually frame content, not compete with it through utility chrome or overloaded contextual blocks.
+- Route names must be legible without product knowledge.
+
+#### 11.10.2 Typography System Standards
+
+- Replace the current type stack with a more polished enterprise-grade family that carries authority in dense operational UIs.
+- Use a strict hierarchy for: page title, section heading, body copy, metadata/helper text, counters, inline status, and code/config text.
+- Long-form content routes must rely on typographic hierarchy to reduce fatigue, not on extra containers.
+- Dense operational pages must treat metadata and counters as part of a deliberate system, not as ad-hoc small text.
+
+#### 11.10.3 Grid, Alignment, and Density Rules
+
+- Every route must share one cross-page alignment grid that governs headers, section starts, rows, form labels, and supporting rails.
+- Density should be intentional: no page should feel simultaneously empty in the main workspace and crowded in its supporting regions.
+- Secondary content belongs behind disclosure, in subordinate rails, or in compressed inline patterns when it is not the primary task.
+
+#### 11.10.4 Container Usage Rules
+
+- Borders and cards are not the default structure.
+- Use typographic grouping, spacing, and row architecture first.
+- Large bordered surfaces are reserved for high-value evidence or editing workspaces, not for every section.
+- Nested bordered sections inside larger bordered panels are prohibited on all recovery routes.
+
+#### 11.10.5 Dense Operational Surface Patterns
+
+- Dashboard, Channels, Event Inspector, Delivery, Spillover, Metrics, and Simulator must use purpose-built operational patterns rather than stacked content sections.
+- Data rows, filters, counters, and supporting summaries must work together as one designed system.
+- The first scan should reveal the route's primary operational story within seconds.
+
+#### 11.10.6 Guided Workflow and Review Patterns
+
+- Setup, Outputs, Configuration, Templates, and Transforms must feel like premium authoring workflows.
+- Review-before-apply states must combine summary, evidence, code/config treatment, and action hierarchy.
+- Raw JSON/YAML blocks are supporting evidence, not the whole composition.
+
+#### 11.10.7 Canonical Page Templates
+
+The recovery programme standardizes these route templates:
+
+- **Dashboard / runtime overview:** one dominant operational story plus compressed secondary modules
+- **Dense operations surface:** scannable primary evidence table/list with subordinate filters and summaries
+- **Catalog / discovery surface:** high-scan listing with strong grouping and comparison rhythm
+- **Guided setup / authoring surface:** dominant authoring column with compressed contextual support
+- **Config review surface:** summary + evidence + code/config review + action confirmation
+
+#### 11.10.8 Recovery Evidence Requirements
+
+Every `P100–P106` task must:
+
+- start from `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`
+- use the audit screenshots in `output/playwright/ui-recovery-audit-2026-04-03/` as the baseline
+- capture new before/after screenshots for all affected routes and states
+- report route-specific improvements in navigation clarity, hierarchy, alignment, density control, and container reduction
+- avoid generic pass claims without concrete evidence
+
+### 11.8 Historical P89–P93 Implementation Phases
+
+P89–P92 addressed structural layout architecture and composition problems that P80's CSS-level work could not fix, and the original P93 plan attempted to finish the remaining IA work. This section is retained as historical roadmap context only. The active path forward is now the broader `P100–P106` recovery programme described in Section 11.10.
 
 | Phase | Tasks | Routes in Scope | Focus |
 |-------|-------|-----------------|-------|
@@ -637,4 +709,4 @@ P89–P92 address the structural layout architecture and composition problems th
 | P90 | 2 tasks | All 16 routes | **Typographic/alignment grid** — strict four-level type scale, cross-page alignment grid enforcement across all routes |
 | P91 | 2 tasks | **T1:** All 16 routes. **T2:** Dashboard, Setup, Configuration, Outputs, Reuse, Processing, Event Inspector, Channels, Capabilities, Recipes, Learn. | **Content composition** — dominant workspace enforcement on every route, progressive disclosure for secondary content |
 | P92 | 2 tasks | All 16 routes | **Spacing + final audit** — spacing scale normalization, edge state refinement, comprehensive Playwright CLI screenshot audit at 1440px and 768px for every route |
-| P93 | 3 tasks | **T1:** Sidebar + all 15 nav items (renames + simplification). **T2:** Learn page (single-purpose redesign) + Recipes page (add tutorials section). **T3:** Dashboard (first-run CTA), Setup (final step handoff), Event Inspector (output CTA), Outputs (delivery CTA). | **Information architecture** — nav label rationalization so first-time users can navigate without product knowledge, Learn page single-purpose redesign (tutorials → Recipes, API explorer dominant), explicit user journey handoffs on key pages. Must complete before P81 (auth integration renames routes). |
+| P93 | 3 tasks | Historical only | **Superseded.** The audit found that the original IA slice was too narrow. Its concerns are now absorbed by `P100`, `P104`, and `P105` inside the broader recovery programme. |
