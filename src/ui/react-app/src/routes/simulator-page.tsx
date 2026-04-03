@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { OperationsPageTemplate } from '../components/page-templates.js';
 import { asConfigSnapshot, configQueryOptions, recentEventsQueryOptions } from '../lib/api.js';
 import { buildSimulationTargetOptions, getLoggingConfig, parseSimulationTargetValue } from '../lib/runtime.js';
 import { parseJsonObject, safeJsonStringify } from '../lib/format.js';
@@ -272,47 +273,52 @@ export function SimulatorPage(): JSX.Element {
   );
 
   return (
-    <div className="page-layout simulator-page">
-      <PageHeader
-        {...withHelpId({
-          title: 'Payload Simulator',
-          subtitle: 'Run a recent event or a guided sample through PlugCore’s processing, shaping, and routing logic without performing real delivery.',
-        }, 'payload-simulator')}
-      />
+    <OperationsPageTemplate
+      className="simulator-page"
+      header={(
+        <PageHeader
+          {...withHelpId({
+            title: 'Payload Simulator',
+            subtitle: 'Run a recent event or a guided sample through PlugCore’s processing, shaping, and routing logic without performing real delivery.',
+          }, 'payload-simulator')}
+        />
+      )}
+      notices={(
+        <>
+          {configUnavailable ? (
+            <Notice tone="warning">
+              PlugCore could not load the current logging config. You can still run a routing summary, but output and template choices may be incomplete until the config reloads.
+              <div className="button-row">
+                <Button onClick={() => void configQuery.refetch()}>Retry loading config</Button>
+              </div>
+            </Notice>
+          ) : configLoading ? (
+            <Notice tone="info">
+              Loading the current logging config so the simulator can offer the right outputs and templates.
+            </Notice>
+          ) : null}
 
-      {configUnavailable ? (
-        <Notice tone="warning">
-          PlugCore could not load the current logging config. You can still run a routing summary, but output and template choices may be incomplete until the config reloads.
-          <div className="button-row">
-            <Button onClick={() => void configQuery.refetch()}>Retry loading config</Button>
-          </div>
-        </Notice>
-      ) : configLoading ? (
-        <Notice tone="info">
-          Loading the current logging config so the simulator can offer the right outputs and templates.
-        </Notice>
-      ) : null}
-
-      {sourceType === 'recent' ? (
-        recentEventsUnavailable ? (
-          <Notice tone="danger">
-            PlugCore could not load recent events for replay. Retry the live buffer or switch to the guided sample path.
-            <div className="button-row">
-              <Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>
-            </div>
-          </Notice>
-        ) : recentEventsLoading ? (
-          <Notice tone="info">
-            Loading recent events so you can replay a real request or response through the simulator.
-          </Notice>
-        ) : recentEvents.length === 0 ? (
-          <Notice tone="info">
-            No recent events are buffered yet. Send traffic through PlugCore or use the guided sample to preview routing.
-          </Notice>
-        ) : null
-      ) : null}
-
-      {!simulation ? (
+          {sourceType === 'recent' ? (
+            recentEventsUnavailable ? (
+              <Notice tone="danger">
+                PlugCore could not load recent events for replay. Retry the live buffer or switch to the guided sample path.
+                <div className="button-row">
+                  <Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>
+                </div>
+              </Notice>
+            ) : recentEventsLoading ? (
+              <Notice tone="info">
+                Loading recent events so you can replay a real request or response through the simulator.
+              </Notice>
+            ) : recentEvents.length === 0 ? (
+              <Notice tone="info">
+                No recent events are buffered yet. Send traffic through PlugCore or use the guided sample to preview routing.
+              </Notice>
+            ) : null
+          ) : null}
+        </>
+      )}
+      workspace={!simulation ? (
         <div className="simulator-layout simulator-layout-empty">
           <section className="discovery-focus-card simulator-empty-workspace">
             <div className="discovery-section-heading">
@@ -405,7 +411,7 @@ export function SimulatorPage(): JSX.Element {
           </div>
         </div>
       )}
-    </div>
+    />
   );
 }
 

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Badge,
   Button,
@@ -34,15 +35,27 @@ export function MetricsPage(): JSX.Element {
   const metricsLoading = !metricsUnavailable && metricsQuery.isPending && !metrics;
   const alertsUnavailable = alertsQuery.failureCount > 0 && !alerts;
   const alertsLoading = !alertsUnavailable && alertsQuery.isPending && !alerts;
+  const destinationRows = metrics ? buildDestinationMetricRows(metrics) : [];
+  const totalSent = metrics ? readMetricTotal(metrics, 'plugcore_delivery_channel_sent_events_total') : 0;
+  const totalDropped = metrics ? readMetricTotal(metrics, 'plugcore_delivery_channel_dropped_events_total') : 0;
+  const totalQueue = metrics ? readMetricTotal(metrics, 'plugcore_delivery_channel_queue_depth') : 0;
+  const totalSpill = metrics ? readMetricTotal(metrics, 'plugcore_delivery_channel_spillover_depth') : 0;
+  const troubledDestinations = destinationRows.filter((row) => row.health && row.health !== 'healthy').length;
+  const recentTransitions = metrics?.recentTransitions?.slice().reverse().slice(0, 20) ?? [];
 
-  if (!metrics) {
-    return (
-      <div className="page-stack runtime-analytics-page">
+  return (
+    <OperationsPageTemplate
+      className="runtime-analytics-page"
+      header={(
         <PageHeader
           eyebrow="Inspect"
           title="Metrics & Alerts"
-          subtitle="Machine-readable delivery telemetry and operator alert posture."
+          subtitle={metrics
+            ? 'Review live telemetry, scrape posture, and recent delivery changes in one place.'
+            : 'Machine-readable delivery telemetry and operator alert posture.'}
         />
+      )}
+      workspace={!metrics ? (
         <EmptyState
           actions={metricsUnavailable ? <Button onClick={() => void metricsQuery.refetch()}>Retry loading metrics</Button> : undefined}
           title={metricsLoading ? 'Loading delivery metrics.' : 'Metrics unavailable.'}
@@ -51,33 +64,14 @@ export function MetricsPage(): JSX.Element {
             : 'PlugCore could not load delivery telemetry. Check the admin API and retry.'}
           tone={metricsLoading ? 'loading' : 'error'}
         />
-      </div>
-    );
-  }
-
-  const destinationRows = buildDestinationMetricRows(metrics);
-  const totalSent = readMetricTotal(metrics, 'plugcore_delivery_channel_sent_events_total');
-  const totalDropped = readMetricTotal(metrics, 'plugcore_delivery_channel_dropped_events_total');
-  const totalQueue = readMetricTotal(metrics, 'plugcore_delivery_channel_queue_depth');
-  const totalSpill = readMetricTotal(metrics, 'plugcore_delivery_channel_spillover_depth');
-  const troubledDestinations = destinationRows.filter((row) => row.health && row.health !== 'healthy').length;
-  const recentTransitions = metrics.recentTransitions?.slice().reverse().slice(0, 20) ?? [];
-
-  return (
-    <div className="page-stack runtime-analytics-page">
-      <PageHeader
-        eyebrow="Inspect"
-        title="Metrics & Alerts"
-        subtitle="Review live telemetry, scrape posture, and recent delivery changes in one place."
-      />
-
-      <Card
-        title="Telemetry workspace"
-        subtitle="Per-destination telemetry stays primary while alert guidance, transitions, and scrape endpoints remain available in a subordinate rail."
-        className="runtime-workspace-card runtime-metrics-card runtime-primary-workspace"
-      >
-        <div className="runtime-primary-layout runtime-primary-layout-metrics">
-          <section className="runtime-primary-main runtime-support-section">
+      ) : (
+        <Card
+          title="Telemetry workspace"
+          subtitle="Per-destination telemetry stays primary while alert guidance, transitions, and scrape endpoints remain available in a subordinate rail."
+          className="runtime-workspace-card runtime-metrics-card runtime-primary-workspace"
+        >
+          <div className="runtime-primary-layout runtime-primary-layout-metrics">
+            <section className="runtime-primary-main runtime-support-section">
             <div className="runtime-section-head">
               <div className="runtime-section-copy">
                 <h3>Per-Destination Telemetry</h3>
@@ -265,60 +259,62 @@ export function MetricsPage(): JSX.Element {
                   </div>
                   <code className="inline-code">GET /metrics/transitions</code>
                 </div>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </Card>
+      )}
+      summary={metrics ? (
+        <MetricGrid className="runtime-summary-grid">
+          <MetricCard
+            className="runtime-summary-card"
+            label="Overall Health"
+            value={(
+              <div className="metric-inline">
+                <HealthBadge health={metrics.overallHealth} />
+                <PressureBadge pressure={metrics.overallPressure} />
               </div>
-            </section>
-          </aside>
-        </div>
-      </Card>
-
-      <MetricGrid className="runtime-summary-grid">
-        <MetricCard
-          className="runtime-summary-card"
-          label="Overall Health"
-          value={(
-            <div className="metric-inline">
-              <HealthBadge health={metrics.overallHealth} />
-              <PressureBadge pressure={metrics.overallPressure} />
-            </div>
-          )}
-          detail="Admin metrics and the runtime delivery health tracker are currently aligned"
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Threshold Posture"
-          value={alerts
-            ? <ThresholdBadge status={alerts.summary.status} />
-            : <Badge tone="warning">Unavailable</Badge>}
-          detail={alerts
-            ? `${formatNumber(alerts.summary.activeAlerts)} active alert(s) in the current posture`
-            : 'Alert posture unavailable'}
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Sent"
-          value={formatNumber(totalSent)}
-          detail="Channel-level delivery counter total"
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Dropped"
-          value={formatNumber(totalDropped)}
-          detail="Events shed under the current pressure posture"
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Queue Depth"
-          value={formatNumber(totalQueue)}
-          detail={`${formatNumber(totalSpill)} spillover item(s) also staged`}
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Destinations Needing Attention"
-          value={formatNumber(troubledDestinations)}
-          detail={`${formatNumber(recentTransitions.length)} recent transition(s) in view`}
-        />
-      </MetricGrid>
-    </div>
+            )}
+            detail="Admin metrics and the runtime delivery health tracker are currently aligned"
+          />
+          <MetricCard
+            className="runtime-summary-card"
+            label="Threshold Posture"
+            value={alerts
+              ? <ThresholdBadge status={alerts.summary.status} />
+              : <Badge tone="warning">Unavailable</Badge>}
+            detail={alerts
+              ? `${formatNumber(alerts.summary.activeAlerts)} active alert(s) in the current posture`
+              : 'Alert posture unavailable'}
+          />
+          <MetricCard
+            className="runtime-summary-card"
+            label="Sent"
+            value={formatNumber(totalSent)}
+            detail="Channel-level delivery counter total"
+          />
+          <MetricCard
+            className="runtime-summary-card"
+            label="Dropped"
+            value={formatNumber(totalDropped)}
+            detail="Events shed under the current pressure posture"
+          />
+          <MetricCard
+            className="runtime-summary-card"
+            label="Queue Depth"
+            value={formatNumber(totalQueue)}
+            detail={`${formatNumber(totalSpill)} spillover item(s) also staged`}
+          />
+          <MetricCard
+            className="runtime-summary-card"
+            label="Destinations Needing Attention"
+            value={formatNumber(troubledDestinations)}
+            detail={`${formatNumber(recentTransitions.length)} recent transition(s) in view`}
+          />
+        </MetricGrid>
+      ) : undefined}
+    />
   );
 }
 

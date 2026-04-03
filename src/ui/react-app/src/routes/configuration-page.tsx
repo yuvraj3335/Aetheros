@@ -3,6 +3,7 @@ import type { LoggingConfig } from '../../../../shared/api-types.js';
 import { useDeleteRuleMutation, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
 import { useApplyLoggingConfigMutation, useCreateRuleMutation, useRollbackLoggingConfigMutation, useTestRuleMutation, useUpdateRuleMutation } from '../hooks/use-operator-data.js';
 import { AuthoringGuide, AuthoringSection } from '../components/authoring.js';
+import { ReviewPageTemplate } from '../components/page-templates.js';
 import { api } from '../lib/api.js';
 import { cloneLoggingConfig, downloadLoggingConfig, downloadTextFile, parseJsonText } from '../lib/logging-config.js';
 import { formatRelativeTime, formatTime } from '../lib/format.js';
@@ -492,16 +493,18 @@ export function ConfigurationPage(): JSX.Element {
         : 'Waiting for export preview';
 
   return (
-    <div className="page-layout">
-      <PageHeader
-        {...withHelpId({
-          eyebrow: 'Build',
-          title: 'Configuration',
-          subtitle: 'Edit the live logging config, validate changes, and review history without leaving the config path.',
-        }, 'config-history')}
-      />
-
-      <Card
+    <ReviewPageTemplate
+      header={(
+        <PageHeader
+          {...withHelpId({
+            eyebrow: 'Build',
+            title: 'Configuration',
+            subtitle: 'Edit the live logging config, validate changes, and review history without leaving the config path.',
+          }, 'config-history')}
+        />
+      )}
+      primary={(
+        <Card
         {...withHelpId({
           title: 'Logging config editor',
           subtitle: 'All edits still apply through config-history so changes remain auditable.',
@@ -628,9 +631,11 @@ export function ConfigurationPage(): JSX.Element {
             </Badge>
           </AuthoringGuide>
         </div>
-      </Card>
-
-      <Card
+        </Card>
+      )}
+      sections={(
+        <>
+          <Card
         {...withHelpId({
           title: 'Import / Export',
           subtitle: 'Translate OTel Collector or Fluent Bit outputs into a PlugCore draft, then export the current config in a reusable format.',
@@ -835,9 +840,9 @@ export function ConfigurationPage(): JSX.Element {
             ) : null}
           </section>
         </div>
-      </Card>
+          </Card>
 
-      <Card
+          <Card
         {...withHelpId({
           title: 'Rules',
           subtitle: 'Create, update, test, and delete route-level logging rules.',
@@ -1009,9 +1014,9 @@ export function ConfigurationPage(): JSX.Element {
             </div>
           </div>
         </div>
-      </Card>
+          </Card>
 
-      <Card
+          <Card
         {...withHelpId({
           title: 'Config history',
           subtitle: 'Inspect revisions, open sanitized snapshots and diffs, then roll back safely.',
@@ -1117,7 +1122,9 @@ export function ConfigurationPage(): JSX.Element {
             )}
           </AuthoringGuide>
         </div>
-      </Card>
-    </div>
+          </Card>
+        </>
+      )}
+    />
   );
 }

@@ -1,0 +1,184 @@
+- generic [ref=e3]:
+  - complementary "Primary navigation" [ref=e4]:
+    - generic [ref=e5]:
+      - paragraph [ref=e7]: PlugCore
+      - heading "Operator UI" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Observe traffic, shape logs, and ship them from one workspace.
+    - navigation [ref=e11]:
+      - generic [ref=e12]:
+        - paragraph [ref=e13]: Start Here
+        - generic [ref=e14]:
+          - link "Dashboard" [ref=e15] [cursor=pointer]:
+            - /url: /ui
+            - generic [ref=e16]: Dashboard
+          - link "Setup" [ref=e17] [cursor=pointer]:
+            - /url: /ui/setup
+            - generic [ref=e18]: Setup
+            - generic [ref=e19]: 0/5 complete
+          - link "Starter recipes" [ref=e20] [cursor=pointer]:
+            - /url: /ui/recipes
+            - generic [ref=e21]: Starter recipes
+      - generic [ref=e22]:
+        - paragraph [ref=e23]: Inspect
+        - generic [ref=e24]:
+          - link "Live events" [ref=e25] [cursor=pointer]:
+            - /url: /ui/events
+            - generic [ref=e26]: Live events
+          - link "Payload tests" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+            - generic [ref=e28]: Payload tests
+          - link "Channel policy" [ref=e29] [cursor=pointer]:
+            - /url: /ui/channels
+            - generic [ref=e30]: Channel policy
+          - link "Metrics" [ref=e31] [cursor=pointer]:
+            - /url: /ui/metrics
+            - generic [ref=e32]: Metrics
+      - generic [ref=e33]:
+        - paragraph [ref=e34]: Ship
+        - generic [ref=e35]:
+          - link "Destinations" [ref=e36] [cursor=pointer]:
+            - /url: /ui/outputs
+            - generic [ref=e37]: Destinations
+          - link "Delivery" [ref=e38] [cursor=pointer]:
+            - /url: /ui/delivery
+            - generic [ref=e39]: Delivery
+          - link "Recovery queue" [ref=e40] [cursor=pointer]:
+            - /url: /ui/spillover
+            - generic [ref=e41]: Recovery queue
+      - generic [ref=e42]:
+        - paragraph [ref=e43]: Build
+        - generic [ref=e44]:
+          - link "Shared templates" [ref=e45] [cursor=pointer]:
+            - /url: /ui/reuse
+            - generic [ref=e46]: Shared templates
+          - link "Processing" [ref=e47] [cursor=pointer]:
+            - /url: /ui/processing
+            - generic [ref=e48]: Processing
+          - link "Advanced config" [ref=e49] [cursor=pointer]:
+            - /url: /ui/configuration
+            - generic [ref=e50]: Advanced config
+      - generic [ref=e51]:
+        - paragraph [ref=e52]: Reference
+        - generic [ref=e53]:
+          - link "Catalog" [ref=e54] [cursor=pointer]:
+            - /url: /ui/capabilities
+            - generic [ref=e55]: Catalog
+          - link "Guides & API" [ref=e56] [cursor=pointer]:
+            - /url: /ui/learn
+            - generic [ref=e57]: Guides & API
+  - main [ref=e58]:
+    - generic [ref=e59]:
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]: Runtime
+          - generic [ref=e63]:
+            - generic [ref=e64]: Admin up 47s
+            - generic [ref=e65]: Logging loading
+        - generic [ref=e66]:
+          - generic [ref=e67]: Current job
+          - paragraph [ref=e68]: Confirm first evidence
+      - link "API docs" [ref=e70] [cursor=pointer]:
+        - /url: /api-docs
+    - generic [ref=e72]:
+      - generic [ref=e73]:
+        - generic [ref=e74]:
+          - paragraph [ref=e76]: Start Here
+          - generic [ref=e78]:
+            - heading "Dashboard" [level=1] [ref=e79]
+            - paragraph [ref=e80]: Check live posture, confirm first evidence, and move to the next operator workflow.
+        - generic [ref=e82]:
+          - link "Learn more" [ref=e83] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-guided-setup
+          - button "Help for Guided Setup" [ref=e85] [cursor=pointer]: i
+      - generic [ref=e86]:
+        - generic [ref=e87]:
+          - generic [ref=e88]:
+            - heading "Live command center" [level=2] [ref=e89]
+            - paragraph [ref=e90]: One workspace for the current runtime posture, the next operator step, and the latest delivery movement.
+          - generic [ref=e92]:
+            - link "Learn more" [ref=e93] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-guided-setup
+            - button "Help for Guided Setup" [ref=e95] [cursor=pointer]: i
+        - generic [ref=e97]:
+          - generic [ref=e98]:
+            - generic [ref=e99]:
+              - article [ref=e100]:
+                - generic [ref=e101]:
+                  - paragraph [ref=e102]: Delivery
+                  - generic [ref=e103]: Loading
+                - paragraph [ref=e104]: Loading delivery health
+              - article [ref=e105]:
+                - generic [ref=e106]:
+                  - paragraph [ref=e107]: Latest traffic
+                  - generic [ref=e108]: Waiting for traffic
+                - paragraph [ref=e109]: Send any request through PlugCore to confirm the upstream target.
+              - article [ref=e110]:
+                - generic [ref=e111]:
+                  - paragraph [ref=e112]: Alert posture
+                  - generic [ref=e113]: healthy
+                - paragraph [ref=e114]: healthy posture, not noisy
+            - generic [ref=e115]:
+              - generic [ref=e117]:
+                - heading "What's Next" [level=3] [ref=e118]
+                - paragraph [ref=e119]: The single highest-impact step based on the current config state.
+              - generic [ref=e120]:
+                - generic [ref=e123]: Loading
+                - generic [ref=e124]:
+                  - heading "Loading setup guidance" [level=3] [ref=e125]
+                  - paragraph [ref=e126]: Pulling the current config, rules, and capability catalog to calculate the next recommended step.
+          - complementary [ref=e127]:
+            - generic [ref=e129]:
+              - generic [ref=e130]:
+                - heading "Quick paths" [level=3] [ref=e131]
+                - paragraph [ref=e132]: Jump straight into the operator workflow you need.
+              - generic [ref=e133]:
+                - generic [ref=e134]: 6 routes
+                - button "Show quick paths" [ref=e136] [cursor=pointer]:
+                  - generic [ref=e137]: Show quick paths
+            - generic [ref=e139]:
+              - generic [ref=e140]:
+                - heading "Channel posture" [level=3] [ref=e141]
+                - paragraph [ref=e142]: Default and audit runtime policy at a glance.
+              - generic [ref=e143]:
+                - generic [ref=e144]: Loading
+                - button "Show channel posture" [ref=e146] [cursor=pointer]:
+                  - generic [ref=e147]: Show channel posture
+            - generic [ref=e149]:
+              - generic [ref=e150]:
+                - heading "Capability catalog" [level=3] [ref=e151]
+                - paragraph [ref=e152]: What PlugCore exposes through the operator surface today.
+              - generic [ref=e153]:
+                - generic [ref=e154]: 45 capabilities
+                - button "Show capability catalog" [ref=e156] [cursor=pointer]:
+                  - generic [ref=e157]: Show capability catalog
+      - generic [ref=e158]:
+        - article [ref=e159]:
+          - generic [ref=e160]:
+            - paragraph [ref=e161]: Admin API
+            - generic [ref=e162]: ok
+          - paragraph [ref=e163]: 1 plugin(s), up 47s
+        - article [ref=e164]:
+          - generic [ref=e165]:
+            - paragraph [ref=e166]: Logging Plugin
+            - generic [ref=e167]: Loading
+          - paragraph [ref=e168]: Waiting for plugin detail
+        - article [ref=e169]:
+          - generic [ref=e170]:
+            - paragraph [ref=e171]: Delivery Health
+            - generic [ref=e172]: Loading
+          - paragraph [ref=e173]: Loading delivery health
+        - article [ref=e174]:
+          - generic [ref=e175]:
+            - paragraph [ref=e176]: Rules
+            - generic [ref=e177]: "0"
+          - paragraph [ref=e178]: 0 total matches
+        - article [ref=e179]:
+          - generic [ref=e180]:
+            - paragraph [ref=e181]: Event Buffer
+            - generic [ref=e182]: Loading
+          - paragraph [ref=e183]: Loading inspector stats
+        - article [ref=e184]:
+          - generic [ref=e185]:
+            - paragraph [ref=e186]: Alerts
+            - generic [ref=e187]: "0"
+          - paragraph [ref=e188]: healthy posture, not noisy

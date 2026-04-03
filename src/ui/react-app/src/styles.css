@@ -393,6 +393,29 @@ textarea {
   padding: 1.5rem var(--shell-inline-padding) 1.5rem;
 }
 
+.page-template {
+  width: 100%;
+}
+
+.page-template-overview,
+.page-template-operations,
+.page-template-discovery,
+.page-template-authoring,
+.page-template-review {
+  min-width: 0;
+}
+
+.page-template-split {
+  display: grid;
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.page-template-main,
+.page-template-rail {
+  min-width: 0;
+}
+
 .topbar {
   display: flex;
   align-items: center;

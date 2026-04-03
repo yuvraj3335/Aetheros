@@ -17,6 +17,7 @@ import {
   PageHeader,
   WorkflowHandoff,
 } from '../components/ui.js';
+import { OverviewPageTemplate } from '../components/page-templates.js';
 import {
   useAlertsQuery,
   useCapabilitiesQuery,
@@ -430,298 +431,300 @@ export function DashboardPage(): JSX.Element {
   );
 
   return (
-    <div className="page-layout dashboard-page">
-      <PageHeader
-        eyebrow="Start Here"
-        title="Dashboard"
-        subtitle="Check live posture, confirm first evidence, and move to the next operator workflow."
-        helpId="guided-setup"
-      />
-
-      {healthQuery.isError ? (
-        <Notice tone="danger">The admin API health request failed. Some data on this page may be stale.</Notice>
-      ) : null}
-
-      <Card
-        title={showWelcome ? 'First log workspace' : 'Live command center'}
-        subtitle={showWelcome
-          ? 'Confirm the upstream target, see the first captured event, and choose the next delivery path without splitting the story across separate panels.'
-          : 'One workspace for the current runtime posture, the next operator step, and the latest delivery movement.'}
-        helpId={setupProgress.recommendation?.capabilityId ?? 'guided-setup'}
-        className="runtime-workspace-card runtime-primary-workspace dashboard-primary-workspace"
-      >
-        {showWelcome ? (
-          <div className="dashboard-primary-layout">
-            <div className="dashboard-primary-main">
-              <div className="dashboard-first-run-hero">
-                <div className="dashboard-first-run-main">
-                  <div className="dashboard-first-run-header">
-                    <div className="dashboard-first-run-copy">
-                      <p className="eyebrow">First Run</p>
-                      <div className="dashboard-first-run-heading">
-                        <h2>Get Started</h2>
-                        <p className="muted-copy">
-                          PlugCore is still on the zero-config local defaults. Confirm the upstream target, watch
-                          the first live event arrive, and then choose the delivery path you want to ship next.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="dashboard-first-run-actions">
-                      <Badge tone={upstreamConfirmed ? 'success' : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error' ? 'warning' : 'info'}>
-                        {upstreamConfirmed ? 'Upstream confirmed' : recentEventsUnavailable ? 'Preview unavailable' : latestReachabilityEvent?.eventType === 'http.error' ? 'Traffic waiting' : recentEventsLoading ? 'Loading traffic' : 'Waiting for traffic'}
-                      </Badge>
-                      <Button aria-label="Dismiss welcome" tone="ghost" onClick={dismissWelcome}>
-                        Dismiss
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="dashboard-first-run-steps">
-                    <article className="dashboard-check-item">
-                      <div className="dashboard-check-copy">
-                        <strong>1. Confirm the upstream target</strong>
-                        <p className="muted-copy">
-                          {proxyTarget ? `Target: ${proxyTarget}. ` : 'Target: waiting for the config query to resolve. '}
-                          {reachabilitySummary}
-                        </p>
-                      </div>
-                      <Badge tone={upstreamConfirmed ? 'success' : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error' ? 'warning' : 'info'}>
-                        {upstreamConfirmed ? 'Confirmed' : recentEventsUnavailable ? 'Unavailable' : latestReachabilityEvent?.eventType === 'http.error' ? 'Waiting' : recentEventsLoading ? 'Loading' : 'Pending'}
-                      </Badge>
-                    </article>
-
-                    <article className="dashboard-check-item">
-                      <div className="dashboard-check-copy">
-                        <strong>2. Watch your first log</strong>
-                        <p className="muted-copy">
-                          {recentEventsUnavailable
-                            ? 'PlugCore could not load the recent-event buffer, so the first-log preview is temporarily unavailable.'
-                            : latestEvent
-                            ? `Your live preview updates from the same recent-event buffer that powers the Event Inspector. Latest event: ${latestTrafficSummary}.`
-                            : recentEventsLoading
-                              ? 'Loading the recent-event buffer so the first captured event can appear here.'
-                              : 'Once traffic reaches PlugCore, the first captured event will appear here automatically.'}
-                        </p>
-                      </div>
-                      <div className="dashboard-check-actions">
-                        <Badge tone={latestEvent ? 'success' : recentEventsUnavailable ? 'warning' : 'info'}>
-                          {latestEvent ? 'Live' : recentEventsUnavailable ? 'Unavailable' : recentEventsLoading ? 'Loading' : 'Waiting'}
-                        </Badge>
-                        <Link className="panel-link dashboard-inline-link" to="/events">
-                          {`Open ${getOperatorRouteLabel('/events')}`}
-                        </Link>
-                      </div>
-                    </article>
-                  </div>
-                </div>
-
-                <section className="dashboard-first-log-panel" aria-labelledby="dashboard-first-log-title">
-                  <div className="dashboard-first-log-header">
-                    <div className="dashboard-first-log-copy">
-                      <p className="eyebrow">Live preview</p>
-                      <h2 id="dashboard-first-log-title">Your first log</h2>
-                      <p className="muted-copy">
-                        {recentEventsUnavailable
-                          ? 'Recent event preview unavailable'
-                          : latestEvent
-                          ? `${formatRelativeTime(latestEvent.capturedAt)} · live preview`
-                          : recentEventsLoading
-                            ? 'Loading the recent-event buffer'
-                            : 'Waiting for the first captured event'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {recentEventsUnavailable ? (
-                    <EmptyState
-                      actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading preview</Button>}
-                      title="Recent events unavailable"
-                      message="PlugCore could not load the recent-event buffer. Check the admin API or inspector status, then retry."
-                      tone="error"
-                    />
-                  ) : latestEvent ? (
-                    <CodeBlock language="json" value={safeJsonStringify(latestEvent)} />
-                  ) : (
-                    <EmptyState
-                      title={recentEventsLoading ? 'Loading recent events' : 'No live events yet'}
-                      message={recentEventsLoading
-                        ? 'Connecting to the recent-event buffer so this panel can show the first captured canonical event.'
-                        : 'Send a request through PlugCore and this panel will fill with the first captured canonical event.'}
-                      tone={recentEventsLoading ? 'loading' : 'default'}
-                    />
-                  )}
-                </section>
-              </div>
-
-              <section className="dashboard-first-run-paths">
-                <WorkflowHandoff
-                  className="dashboard-first-run-handoff"
-                  eyebrow="Next move"
-                  title="Open Setup to choose where logs go next"
-                  titleLevel="h3"
-                  summary="The guided setup keeps destination choice, review, and apply in one place before you leave the first-run flow."
-                  actions={(
-                    <>
-                      <ButtonLink to="/setup" tone="primary">
-                        Open Setup
-                      </ButtonLink>
-                      <ButtonLink to="/events">
-                        {`Open ${getOperatorRouteLabel('/events')}`}
-                      </ButtonLink>
-                    </>
-                  )}
-                >
-                  <p className="muted-copy">
-                    Need a quicker starting point? Use one of the optional presets below to open the same wizard with partner defaults already loaded.
-                  </p>
-                </WorkflowHandoff>
-
-                <div className="dashboard-first-run-paths-copy">
-                  <p className="eyebrow">Optional presets</p>
-                  <h3>Start Setup with a prefilled partner path</h3>
-                  <p className="muted-copy">
-                    These shortcuts open the existing setup wizard with partner-specific defaults so you can review,
-                    tweak, and apply without starting from a blank form.
-                  </p>
-                </div>
-
-                <div className="welcome-path-grid">
-                  {FIRST_RUN_PATHS.map((path) => (
-                    <Link
-                      key={path.id}
-                      className="welcome-path-card"
-                      to={{ pathname: '/setup', search: `?welcome=${path.id}` }}
-                    >
-                      <strong>{path.label}</strong>
-                      <p>{path.summary}</p>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            </div>
-
-            <aside className="dashboard-primary-rail">
-              <DisclosureSection
-                className="runtime-support-section dashboard-compact-section"
-                defaultOpen={false}
-                meta={setupProgress.recommendation ? `${setupProgress.percentComplete}% complete` : 'Ready'}
-                openLabel="Show next step"
-                closeLabel="Hide next step"
-                summary="The single highest-impact operator step after the first log appears."
-                title="What&apos;s Next"
-              >
-                {recommendationContent}
-              </DisclosureSection>
-              {dashboardSupportRail}
-            </aside>
-          </div>
-        ) : (
-          <div className="dashboard-primary-layout">
-            <div className="dashboard-primary-main">
-              <div className="dashboard-live-grid">
-                <MetricCard
-                  className="dashboard-live-card"
-                  label="Delivery"
-                  value={deliveryHealthValue}
-                  detail={deliveryHealthDetail}
-                />
-                <MetricCard
-                  className="dashboard-live-card"
-                  label="Latest traffic"
-                  value={latestEvent ? latestTrafficSummary : 'Waiting for traffic'}
-                  detail={reachabilitySummary}
-                />
-                <MetricCard
-                  className="dashboard-live-card"
-                  label="Alert posture"
-                  value={alertsSummary ? alertsSummary.status : alertsQuery.isError ? 'Unavailable' : 'Loading'}
-                  detail={alertsMetricDetail}
-                  tone={alertsSummary?.status === 'critical' ? 'error' : alertsSummary?.status === 'warning' ? 'warning' : 'default'}
-                />
-              </div>
-
-              <section className="runtime-section">
-                <div className="runtime-section-head">
-                  <div className="runtime-section-copy">
-                    <h3>What&apos;s Next</h3>
-                    <p className="table-subtle">The single highest-impact step based on the current config state.</p>
-                  </div>
-                </div>
-                {recommendationContent}
-              </section>
-
-              {recentTransitions.length > 0 ? (
-                <section className="runtime-section">
-                  <div className="runtime-section-head">
-                    <div className="runtime-section-copy">
-                      <h3>Recent health transitions</h3>
-                      <p className="table-subtle">Latest destination health changes from the delivery plane.</p>
-                    </div>
-                  </div>
-                  <div className="stack-list">
-                    {recentTransitions.map((transition) => (
-                      <div key={`${transition.timestamp}-${transition.destinationId}-${transition.to}`} className="list-row">
-                        <div>
-                          <strong>{transition.destinationId}</strong>
+    <OverviewPageTemplate
+      className="dashboard-page"
+      header={(
+        <PageHeader
+          eyebrow="Start Here"
+          title="Dashboard"
+          subtitle="Check live posture, confirm first evidence, and move to the next operator workflow."
+          helpId="guided-setup"
+        />
+      )}
+      notices={healthQuery.isError ? <Notice tone="danger">The admin API health request failed. Some data on this page may be stale.</Notice> : undefined}
+      workspace={(
+        <Card
+          title={showWelcome ? 'First log workspace' : 'Live command center'}
+          subtitle={showWelcome
+            ? 'Confirm the upstream target, see the first captured event, and choose the next delivery path without splitting the story across separate panels.'
+            : 'One workspace for the current runtime posture, the next operator step, and the latest delivery movement.'}
+          helpId={setupProgress.recommendation?.capabilityId ?? 'guided-setup'}
+          className="runtime-workspace-card runtime-primary-workspace dashboard-primary-workspace"
+        >
+          {showWelcome ? (
+            <div className="dashboard-primary-layout">
+              <div className="dashboard-primary-main">
+                <div className="dashboard-first-run-hero">
+                  <div className="dashboard-first-run-main">
+                    <div className="dashboard-first-run-header">
+                      <div className="dashboard-first-run-copy">
+                        <p className="eyebrow">First Run</p>
+                        <div className="dashboard-first-run-heading">
+                          <h2>Get Started</h2>
                           <p className="muted-copy">
-                            {transition.channel} / {transition.transport} · {formatRelativeTime(transition.timestamp)}
+                            PlugCore is still on the zero-config local defaults. Confirm the upstream target, watch
+                            the first live event arrive, and then choose the delivery path you want to ship next.
                           </p>
                         </div>
-                        <div className="list-row-tags">
-                          <Badge tone="default">{transition.from}</Badge>
-                          <Badge tone={transition.to === 'healthy' ? 'success' : transition.to === 'degraded' ? 'warning' : 'danger'}>
-                            {transition.to}
-                          </Badge>
-                        </div>
                       </div>
+                      <div className="dashboard-first-run-actions">
+                        <Badge tone={upstreamConfirmed ? 'success' : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error' ? 'warning' : 'info'}>
+                          {upstreamConfirmed ? 'Upstream confirmed' : recentEventsUnavailable ? 'Preview unavailable' : latestReachabilityEvent?.eventType === 'http.error' ? 'Traffic waiting' : recentEventsLoading ? 'Loading traffic' : 'Waiting for traffic'}
+                        </Badge>
+                        <Button aria-label="Dismiss welcome" tone="ghost" onClick={dismissWelcome}>
+                          Dismiss
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="dashboard-first-run-steps">
+                      <article className="dashboard-check-item">
+                        <div className="dashboard-check-copy">
+                          <strong>1. Confirm the upstream target</strong>
+                          <p className="muted-copy">
+                            {proxyTarget ? `Target: ${proxyTarget}. ` : 'Target: waiting for the config query to resolve. '}
+                            {reachabilitySummary}
+                          </p>
+                        </div>
+                        <Badge tone={upstreamConfirmed ? 'success' : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error' ? 'warning' : 'info'}>
+                          {upstreamConfirmed ? 'Confirmed' : recentEventsUnavailable ? 'Unavailable' : latestReachabilityEvent?.eventType === 'http.error' ? 'Waiting' : recentEventsLoading ? 'Loading' : 'Pending'}
+                        </Badge>
+                      </article>
+
+                      <article className="dashboard-check-item">
+                        <div className="dashboard-check-copy">
+                          <strong>2. Watch your first log</strong>
+                          <p className="muted-copy">
+                            {recentEventsUnavailable
+                              ? 'PlugCore could not load the recent-event buffer, so the first-log preview is temporarily unavailable.'
+                              : latestEvent
+                                ? `Your live preview updates from the same recent-event buffer that powers the Event Inspector. Latest event: ${latestTrafficSummary}.`
+                                : recentEventsLoading
+                                  ? 'Loading the recent-event buffer so the first captured event can appear here.'
+                                  : 'Once traffic reaches PlugCore, the first captured event will appear here automatically.'}
+                          </p>
+                        </div>
+                        <div className="dashboard-check-actions">
+                          <Badge tone={latestEvent ? 'success' : recentEventsUnavailable ? 'warning' : 'info'}>
+                            {latestEvent ? 'Live' : recentEventsUnavailable ? 'Unavailable' : recentEventsLoading ? 'Loading' : 'Waiting'}
+                          </Badge>
+                          <Link className="panel-link dashboard-inline-link" to="/events">
+                            {`Open ${getOperatorRouteLabel('/events')}`}
+                          </Link>
+                        </div>
+                      </article>
+                    </div>
+                  </div>
+
+                  <section className="dashboard-first-log-panel" aria-labelledby="dashboard-first-log-title">
+                    <div className="dashboard-first-log-header">
+                      <div className="dashboard-first-log-copy">
+                        <p className="eyebrow">Live preview</p>
+                        <h2 id="dashboard-first-log-title">Your first log</h2>
+                        <p className="muted-copy">
+                          {recentEventsUnavailable
+                            ? 'Recent event preview unavailable'
+                            : latestEvent
+                              ? `${formatRelativeTime(latestEvent.capturedAt)} · live preview`
+                              : recentEventsLoading
+                                ? 'Loading the recent-event buffer'
+                                : 'Waiting for the first captured event'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {recentEventsUnavailable ? (
+                      <EmptyState
+                        actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading preview</Button>}
+                        title="Recent events unavailable"
+                        message="PlugCore could not load the recent-event buffer. Check the admin API or inspector status, then retry."
+                        tone="error"
+                      />
+                    ) : latestEvent ? (
+                      <CodeBlock language="json" value={safeJsonStringify(latestEvent)} />
+                    ) : (
+                      <EmptyState
+                        title={recentEventsLoading ? 'Loading recent events' : 'No live events yet'}
+                        message={recentEventsLoading
+                          ? 'Connecting to the recent-event buffer so this panel can show the first captured canonical event.'
+                          : 'Send a request through PlugCore and this panel will fill with the first captured canonical event.'}
+                        tone={recentEventsLoading ? 'loading' : 'default'}
+                      />
+                    )}
+                  </section>
+                </div>
+
+                <section className="dashboard-first-run-paths">
+                  <WorkflowHandoff
+                    className="dashboard-first-run-handoff"
+                    eyebrow="Next move"
+                    title="Open Setup to choose where logs go next"
+                    titleLevel="h3"
+                    summary="The guided setup keeps destination choice, review, and apply in one place before you leave the first-run flow."
+                    actions={(
+                      <>
+                        <ButtonLink to="/setup" tone="primary">
+                          Open Setup
+                        </ButtonLink>
+                        <ButtonLink to="/events">
+                          {`Open ${getOperatorRouteLabel('/events')}`}
+                        </ButtonLink>
+                      </>
+                    )}
+                  >
+                    <p className="muted-copy">
+                      Need a quicker starting point? Use one of the optional presets below to open the same wizard with partner defaults already loaded.
+                    </p>
+                  </WorkflowHandoff>
+
+                  <div className="dashboard-first-run-paths-copy">
+                    <p className="eyebrow">Optional presets</p>
+                    <h3>Start Setup with a prefilled partner path</h3>
+                    <p className="muted-copy">
+                      These shortcuts open the existing setup wizard with partner-specific defaults so you can review,
+                      tweak, and apply without starting from a blank form.
+                    </p>
+                  </div>
+
+                  <div className="welcome-path-grid">
+                    {FIRST_RUN_PATHS.map((path) => (
+                      <Link
+                        key={path.id}
+                        className="welcome-path-card"
+                        to={{ pathname: '/setup', search: `?welcome=${path.id}` }}
+                      >
+                        <strong>{path.label}</strong>
+                        <p>{path.summary}</p>
+                      </Link>
                     ))}
                   </div>
                 </section>
-              ) : null}
+              </div>
+
+              <aside className="dashboard-primary-rail">
+                <DisclosureSection
+                  className="runtime-support-section dashboard-compact-section"
+                  defaultOpen={false}
+                  meta={setupProgress.recommendation ? `${setupProgress.percentComplete}% complete` : 'Ready'}
+                  openLabel="Show next step"
+                  closeLabel="Hide next step"
+                  summary="The single highest-impact operator step after the first log appears."
+                  title="What&apos;s Next"
+                >
+                  {recommendationContent}
+                </DisclosureSection>
+                {dashboardSupportRail}
+              </aside>
             </div>
+          ) : (
+            <div className="dashboard-primary-layout">
+              <div className="dashboard-primary-main">
+                <div className="dashboard-live-grid">
+                  <MetricCard
+                    className="dashboard-live-card"
+                    label="Delivery"
+                    value={deliveryHealthValue}
+                    detail={deliveryHealthDetail}
+                  />
+                  <MetricCard
+                    className="dashboard-live-card"
+                    label="Latest traffic"
+                    value={latestEvent ? latestTrafficSummary : 'Waiting for traffic'}
+                    detail={reachabilitySummary}
+                  />
+                  <MetricCard
+                    className="dashboard-live-card"
+                    label="Alert posture"
+                    value={alertsSummary ? alertsSummary.status : alertsQuery.isError ? 'Unavailable' : 'Loading'}
+                    detail={alertsMetricDetail}
+                    tone={alertsSummary?.status === 'critical' ? 'error' : alertsSummary?.status === 'warning' ? 'warning' : 'default'}
+                  />
+                </div>
 
-            <aside className="dashboard-primary-rail">
-              {dashboardSupportRail}
-            </aside>
-          </div>
-        )}
-      </Card>
+                <section className="runtime-section">
+                  <div className="runtime-section-head">
+                    <div className="runtime-section-copy">
+                      <h3>What&apos;s Next</h3>
+                      <p className="table-subtle">The single highest-impact step based on the current config state.</p>
+                    </div>
+                  </div>
+                  {recommendationContent}
+                </section>
 
-      <MetricGrid className="dashboard-status-strip">
-        <MetricCard
-          label="Admin API"
-          value={adminApiStatus}
-          detail={healthQuery.data ? `${healthQuery.data.plugins} plugin(s), up ${formatUptimeMs(healthQuery.data.uptime)}` : healthQuery.isError ? 'Check the admin API connection and retry.' : 'Connecting'}
-          tone={healthQuery.data?.status === 'ok' ? 'success' : 'default'}
-        />
-        <MetricCard
-          label="Logging Plugin"
-          value={loggingPluginStatus}
-          detail={pluginQuery.data?.version ? `v${pluginQuery.data.version}` : pluginQuery.isError ? 'Runtime detail unavailable while the admin API reconnects.' : 'Waiting for plugin detail'}
-          tone={pluginQuery.data?.enabled ? 'success' : pluginQuery.isError ? 'warning' : 'default'}
-        />
-        <MetricCard
-          label="Delivery Health"
-          value={deliveryHealthValue}
-          detail={deliveryHealthDetail}
-        />
-        <MetricCard
-          label="Rules"
-          value={rulesMetricValue}
-          detail={rulesMetricDetail}
-        />
-        <MetricCard
-          label="Event Buffer"
-          value={inspectorMetricValue}
-          detail={inspectorMetricDetail}
-        />
-        <MetricCard
-          label="Alerts"
-          value={alertsMetricValue}
-          detail={alertsMetricDetail}
-          tone={alertsSummary?.status === 'critical' ? 'error' : alertsSummary?.status === 'warning' ? 'warning' : alertsQuery.isError ? 'warning' : 'default'}
-        />
-      </MetricGrid>
-    </div>
+                {recentTransitions.length > 0 ? (
+                  <section className="runtime-section">
+                    <div className="runtime-section-head">
+                      <div className="runtime-section-copy">
+                        <h3>Recent health transitions</h3>
+                        <p className="table-subtle">Latest destination health changes from the delivery plane.</p>
+                      </div>
+                    </div>
+                    <div className="stack-list">
+                      {recentTransitions.map((transition) => (
+                        <div key={`${transition.timestamp}-${transition.destinationId}-${transition.to}`} className="list-row">
+                          <div>
+                            <strong>{transition.destinationId}</strong>
+                            <p className="muted-copy">
+                              {transition.channel} / {transition.transport} · {formatRelativeTime(transition.timestamp)}
+                            </p>
+                          </div>
+                          <div className="list-row-tags">
+                            <Badge tone="default">{transition.from}</Badge>
+                            <Badge tone={transition.to === 'healthy' ? 'success' : transition.to === 'degraded' ? 'warning' : 'danger'}>
+                              {transition.to}
+                            </Badge>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
+              </div>
+
+              <aside className="dashboard-primary-rail">
+                {dashboardSupportRail}
+              </aside>
+            </div>
+          )}
+        </Card>
+      )}
+      summary={(
+        <MetricGrid className="dashboard-status-strip">
+          <MetricCard
+            label="Admin API"
+            value={adminApiStatus}
+            detail={healthQuery.data ? `${healthQuery.data.plugins} plugin(s), up ${formatUptimeMs(healthQuery.data.uptime)}` : healthQuery.isError ? 'Check the admin API connection and retry.' : 'Connecting'}
+            tone={healthQuery.data?.status === 'ok' ? 'success' : 'default'}
+          />
+          <MetricCard
+            label="Logging Plugin"
+            value={loggingPluginStatus}
+            detail={pluginQuery.data?.version ? `v${pluginQuery.data.version}` : pluginQuery.isError ? 'Runtime detail unavailable while the admin API reconnects.' : 'Waiting for plugin detail'}
+            tone={pluginQuery.data?.enabled ? 'success' : pluginQuery.isError ? 'warning' : 'default'}
+          />
+          <MetricCard
+            label="Delivery Health"
+            value={deliveryHealthValue}
+            detail={deliveryHealthDetail}
+          />
+          <MetricCard
+            label="Rules"
+            value={rulesMetricValue}
+            detail={rulesMetricDetail}
+          />
+          <MetricCard
+            label="Event Buffer"
+            value={inspectorMetricValue}
+            detail={inspectorMetricDetail}
+          />
+          <MetricCard
+            label="Alerts"
+            value={alertsMetricValue}
+            detail={alertsMetricDetail}
+            tone={alertsSummary?.status === 'critical' ? 'error' : alertsSummary?.status === 'warning' ? 'warning' : alertsQuery.isError ? 'warning' : 'default'}
+          />
+        </MetricGrid>
+      )}
+    />
   );
 }

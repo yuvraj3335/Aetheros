@@ -1,0 +1,242 @@
+- generic [ref=e3]:
+  - complementary "Primary navigation" [ref=e4]:
+    - generic [ref=e5]:
+      - paragraph [ref=e7]: PlugCore
+      - heading "Operator UI" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Observe traffic, shape logs, and ship them from one workspace.
+    - navigation [ref=e11]:
+      - generic [ref=e12]:
+        - paragraph [ref=e13]: Start Here
+        - generic [ref=e14]:
+          - link "Dashboard" [ref=e15] [cursor=pointer]:
+            - /url: /ui
+            - generic [ref=e16]: Dashboard
+          - link "Setup" [ref=e17] [cursor=pointer]:
+            - /url: /ui/setup
+            - generic [ref=e18]: Setup
+            - generic [ref=e19]: 1/5 complete
+          - link "Starter recipes" [ref=e20] [cursor=pointer]:
+            - /url: /ui/recipes
+            - generic [ref=e21]: Starter recipes
+      - generic [ref=e22]:
+        - paragraph [ref=e23]: Inspect
+        - generic [ref=e24]:
+          - link "Live events" [ref=e25] [cursor=pointer]:
+            - /url: /ui/events
+            - generic [ref=e26]: Live events
+          - link "Payload tests" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+            - generic [ref=e28]: Payload tests
+          - link "Channel policy" [ref=e29] [cursor=pointer]:
+            - /url: /ui/channels
+            - generic [ref=e30]: Channel policy
+          - link "Metrics" [ref=e31] [cursor=pointer]:
+            - /url: /ui/metrics
+            - generic [ref=e32]: Metrics
+      - generic [ref=e33]:
+        - paragraph [ref=e34]: Ship
+        - generic [ref=e35]:
+          - link "Destinations" [ref=e36] [cursor=pointer]:
+            - /url: /ui/outputs
+            - generic [ref=e37]: Destinations
+          - link "Delivery" [ref=e38] [cursor=pointer]:
+            - /url: /ui/delivery
+            - generic [ref=e39]: Delivery
+          - link "Recovery queue" [ref=e40] [cursor=pointer]:
+            - /url: /ui/spillover
+            - generic [ref=e41]: Recovery queue
+      - generic [ref=e42]:
+        - paragraph [ref=e43]: Build
+        - generic [ref=e44]:
+          - link "Shared templates" [ref=e45] [cursor=pointer]:
+            - /url: /ui/reuse
+            - generic [ref=e46]: Shared templates
+          - link "Processing" [ref=e47] [cursor=pointer]:
+            - /url: /ui/processing
+            - generic [ref=e48]: Processing
+          - link "Advanced config" [ref=e49] [cursor=pointer]:
+            - /url: /ui/configuration
+            - generic [ref=e50]: Advanced config
+      - generic [ref=e51]:
+        - paragraph [ref=e52]: Reference
+        - generic [ref=e53]:
+          - link "Catalog" [ref=e54] [cursor=pointer]:
+            - /url: /ui/capabilities
+            - generic [ref=e55]: Catalog
+          - link "Guides & API" [ref=e56] [cursor=pointer]:
+            - /url: /ui/learn
+            - generic [ref=e57]: Guides & API
+  - main [ref=e58]:
+    - generic [ref=e59]:
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]: Runtime
+          - generic [ref=e63]:
+            - generic [ref=e64]: Admin up 38m 31s
+            - generic [ref=e65]: Logging active
+        - generic [ref=e66]:
+          - generic [ref=e67]: Current job
+          - paragraph [ref=e68]: Confirm first evidence
+      - generic [ref=e69]:
+        - link "Open guide" [ref=e70] [cursor=pointer]:
+          - /url: /ui/learn#tutorial-local-dev
+        - link "API docs" [ref=e71] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e73]:
+      - generic [ref=e74]:
+        - generic [ref=e75]:
+          - paragraph [ref=e77]: Start Here
+          - generic [ref=e79]:
+            - heading "Dashboard" [level=1] [ref=e80]
+            - paragraph [ref=e81]: Check live posture, confirm first evidence, and move to the next operator workflow.
+        - generic [ref=e83]:
+          - link "Learn more" [ref=e84] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-guided-setup
+          - button "Help for Guided Setup" [ref=e86] [cursor=pointer]: i
+      - generic [ref=e87]:
+        - generic [ref=e88]:
+          - generic [ref=e89]:
+            - heading "First log workspace" [level=2] [ref=e90]
+            - paragraph [ref=e91]: Confirm the upstream target, see the first captured event, and choose the next delivery path without splitting the story across separate panels.
+          - generic [ref=e93]:
+            - link "Learn more" [ref=e94] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-stdout
+            - button "Help for Stdout Logging" [ref=e96] [cursor=pointer]: i
+        - generic [ref=e98]:
+          - generic [ref=e99]:
+            - generic [ref=e100]:
+              - generic [ref=e101]:
+                - generic [ref=e102]:
+                  - generic [ref=e103]:
+                    - paragraph [ref=e104]: First Run
+                    - generic [ref=e105]:
+                      - heading "Get Started" [level=2] [ref=e106]
+                      - paragraph [ref=e107]: PlugCore is still on the zero-config local defaults. Confirm the upstream target, watch the first live event arrive, and then choose the delivery path you want to ship next.
+                  - generic [ref=e108]:
+                    - generic [ref=e111]: Upstream confirmed
+                    - button "Dismiss welcome" [ref=e112] [cursor=pointer]:
+                      - generic [ref=e113]: Dismiss
+                - generic [ref=e114]:
+                  - article [ref=e115]:
+                    - generic [ref=e116]:
+                      - strong [ref=e117]: 1. Confirm the upstream target
+                      - paragraph [ref=e118]: "Target: http://127.0.0.1:64757. Confirmed through live traffic: GET /echo -> 201 (http.response)."
+                    - generic [ref=e121]: Confirmed
+                  - article [ref=e122]:
+                    - generic [ref=e123]:
+                      - strong [ref=e124]: 2. Watch your first log
+                      - paragraph [ref=e125]: "Your live preview updates from the same recent-event buffer that powers the Event Inspector. Latest event: GET /echo -> 201 (http.response)."
+                    - generic [ref=e126]:
+                      - generic [ref=e129]: Live
+                      - link "Open Live events" [ref=e130] [cursor=pointer]:
+                        - /url: /ui/events
+              - region "Your first log" [ref=e131]:
+                - generic [ref=e133]:
+                  - paragraph [ref=e134]: Live preview
+                  - heading "Your first log" [level=2] [ref=e135]
+                  - paragraph [ref=e136]: 37 minutes ago · live preview
+                - generic [ref=e137]:
+                  - text: json
+                  - code [ref=e138]: "{ \"seq\": 1, \"capturedAt\": \"2026-04-03T23:09:06.400Z\", \"channel\": \"http\", \"eventType\": \"http.response\", \"level\": \"info\", \"method\": \"GET\", \"path\": \"/echo\", \"statusCode\": 201, \"durationMs\": 3.64, \"event\": { \"msg\": \"response sent\", \"eventType\": \"http.response\", \"channel\": \"http\", \"outcome\": \"success\", \"timestamp\": \"2026-04-03T23:09:06.399Z\", \"requestId\": \"129aa46a-d154-40cb-9c7a-f560299c1ba9\", \"correlationId\": \"129aa46a-d154-40cb-9c7a-f560299c1ba9\", \"method\": \"GET\", \"path\": \"/echo\", \"url\": \"/echo?status=201\", \"clientIp\": \"127.0.0.1\", \"userAgent\": \"curl/8.7.1\", \"statusCode\": 201, \"durationMs\": 3.64, \"query\": { \"status\": \"201\" }, \"serviceName\": \"plugcore\", \"serviceVersion\": \"1.0.0\", \"environment\": \"development\", \"hostname\": \"Yuvrajs-MacBook-Air-8.local\" } }"
+            - generic [ref=e139]:
+              - generic [ref=e140]:
+                - generic [ref=e141]:
+                  - paragraph [ref=e142]: Next move
+                  - generic [ref=e143]:
+                    - heading "Open Setup to choose where logs go next" [level=3] [ref=e144]
+                    - paragraph [ref=e145]: The guided setup keeps destination choice, review, and apply in one place before you leave the first-run flow.
+                - generic [ref=e146]:
+                  - link "Open Setup" [ref=e147] [cursor=pointer]:
+                    - /url: /ui/setup
+                  - link "Open Live events" [ref=e148] [cursor=pointer]:
+                    - /url: /ui/events
+                - paragraph [ref=e150]: Need a quicker starting point? Use one of the optional presets below to open the same wizard with partner defaults already loaded.
+              - generic [ref=e151]:
+                - paragraph [ref=e152]: Optional presets
+                - heading "Start Setup with a prefilled partner path" [level=3] [ref=e153]
+                - paragraph [ref=e154]: These shortcuts open the existing setup wizard with partner-specific defaults so you can review, tweak, and apply without starting from a blank form.
+              - generic [ref=e155]:
+                - link "Send to Datadog Preload the setup wizard with the Datadog profile, intake URL, and DD API key env wiring." [ref=e156] [cursor=pointer]:
+                  - /url: /ui/setup?welcome=datadog
+                  - strong [ref=e157]: Send to Datadog
+                  - paragraph [ref=e158]: Preload the setup wizard with the Datadog profile, intake URL, and DD API key env wiring.
+                - link "Send to Elastic Preload Elastic bulk delivery with the common endpoint and basic-auth env placeholders." [ref=e159] [cursor=pointer]:
+                  - /url: /ui/setup?welcome=elastic
+                  - strong [ref=e160]: Send to Elastic
+                  - paragraph [ref=e161]: Preload Elastic bulk delivery with the common endpoint and basic-auth env placeholders.
+                - link "Send to Loki Start with the Loki partner profile and push endpoint PlugCore already knows how to shape." [ref=e162] [cursor=pointer]:
+                  - /url: /ui/setup?welcome=loki
+                  - strong [ref=e163]: Send to Loki
+                  - paragraph [ref=e164]: Start with the Loki partner profile and push endpoint PlugCore already knows how to shape.
+                - link "Send to OTLP Collector Prefill OTLP/HTTP defaults with a collector URL and bearer-token env wiring." [ref=e165] [cursor=pointer]:
+                  - /url: /ui/setup?welcome=otlp
+                  - strong [ref=e166]: Send to OTLP Collector
+                  - paragraph [ref=e167]: Prefill OTLP/HTTP defaults with a collector URL and bearer-token env wiring.
+                - link "Just local logs Stay on the local-only path with JSON stdout enabled and no remote destinations added yet." [ref=e168] [cursor=pointer]:
+                  - /url: /ui/setup?welcome=local
+                  - strong [ref=e169]: Just local logs
+                  - paragraph [ref=e170]: Stay on the local-only path with JSON stdout enabled and no remote destinations added yet.
+          - complementary [ref=e171]:
+            - generic [ref=e173]:
+              - generic [ref=e174]:
+                - heading "What's Next" [level=3] [ref=e175]
+                - paragraph [ref=e176]: The single highest-impact operator step after the first log appears.
+              - generic [ref=e177]:
+                - generic [ref=e178]: 20% complete
+                - button "Show next step" [ref=e180] [cursor=pointer]:
+                  - generic [ref=e181]: Show next step
+            - generic [ref=e183]:
+              - generic [ref=e184]:
+                - heading "Quick paths" [level=3] [ref=e185]
+                - paragraph [ref=e186]: Jump straight into the operator workflow you need.
+              - generic [ref=e187]:
+                - generic [ref=e188]: 6 routes
+                - button "Show quick paths" [ref=e190] [cursor=pointer]:
+                  - generic [ref=e191]: Show quick paths
+            - generic [ref=e193]:
+              - generic [ref=e194]:
+                - heading "Channel posture" [level=3] [ref=e195]
+                - paragraph [ref=e196]: Default and audit runtime policy at a glance.
+              - generic [ref=e197]:
+                - generic [ref=e198]: 2 channels
+                - button "Show channel posture" [ref=e200] [cursor=pointer]:
+                  - generic [ref=e201]: Show channel posture
+            - generic [ref=e203]:
+              - generic [ref=e204]:
+                - heading "Capability catalog" [level=3] [ref=e205]
+                - paragraph [ref=e206]: What PlugCore exposes through the operator surface today.
+              - generic [ref=e207]:
+                - generic [ref=e208]: 45 capabilities
+                - button "Show capability catalog" [ref=e210] [cursor=pointer]:
+                  - generic [ref=e211]: Show capability catalog
+      - generic [ref=e212]:
+        - article [ref=e213]:
+          - generic [ref=e214]:
+            - paragraph [ref=e215]: Admin API
+            - generic [ref=e216]: ok
+          - paragraph [ref=e217]: 1 plugin(s), up 38m 31s
+        - article [ref=e218]:
+          - generic [ref=e219]:
+            - paragraph [ref=e220]: Logging Plugin
+            - generic [ref=e221]: Active
+          - paragraph [ref=e222]: v4.0.0
+        - article [ref=e223]:
+          - generic [ref=e224]:
+            - paragraph [ref=e225]: Delivery Health
+            - generic [ref=e229]: unconfigured
+          - paragraph [ref=e230]: 0 remote destinations
+        - article [ref=e231]:
+          - generic [ref=e232]:
+            - paragraph [ref=e233]: Rules
+            - generic [ref=e234]: "0"
+          - paragraph [ref=e235]: 0 total matches
+        - article [ref=e236]:
+          - generic [ref=e237]:
+            - paragraph [ref=e238]: Event Buffer
+            - generic [ref=e239]: 1 / 200
+          - paragraph [ref=e240]: 1 captured overall
+        - article [ref=e241]:
+          - generic [ref=e242]:
+            - paragraph [ref=e243]: Alerts
+            - generic [ref=e244]: "0"
+          - paragraph [ref=e245]: healthy posture, not noisy

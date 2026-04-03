@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useMemo, useState, useTransition } from 'react';
 import type { CapturedEvent } from '../../../../shared/api-types.js';
+import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Badge,
   Button,
@@ -146,42 +147,44 @@ export function EventsPage(): JSX.Element {
     : `${formatNumber(bufferCount)} event(s) are currently buffered for inspection.`;
 
   return (
-    <div className="page-stack runtime-analytics-page">
-      <PageHeader
-        {...withHelpId({
-          eyebrow: 'Live Buffer',
-          title: 'Event Inspector',
-          description: (
-            <p>
-              Inspect the recent canonical event buffer, search across shaped payloads, and verify redaction,
-              enrichment, and routing behavior without leaving PlugCore.
-            </p>
-          ),
-          actions: (
-            <div className="button-row">
-              <Button
-                tone={paused ? 'success' : 'warning'}
-                onClick={() => {
-                  if (paused) {
-                    setPaused(false);
-                    setPausedSnapshot([]);
-                    return;
-                  }
-                  setPaused(true);
-                  setPausedSnapshot(recentEventsQuery.data?.events ?? []);
-                }}
-              >
-                {paused ? 'Resume Live' : 'Pause Live'}
-              </Button>
-              <Button busy={clearMutation.isPending} onClick={() => clearMutation.mutate()}>
-                Clear Buffer
-              </Button>
-            </div>
-          ),
-        }, 'event-inspector')}
-      />
-
-      {paused ? (
+    <OperationsPageTemplate
+      className="runtime-analytics-page"
+      header={(
+        <PageHeader
+          {...withHelpId({
+            eyebrow: 'Live Buffer',
+            title: 'Event Inspector',
+            description: (
+              <p>
+                Inspect the recent canonical event buffer, search across shaped payloads, and verify redaction,
+                enrichment, and routing behavior without leaving PlugCore.
+              </p>
+            ),
+            actions: (
+              <div className="button-row">
+                <Button
+                  tone={paused ? 'success' : 'warning'}
+                  onClick={() => {
+                    if (paused) {
+                      setPaused(false);
+                      setPausedSnapshot([]);
+                      return;
+                    }
+                    setPaused(true);
+                    setPausedSnapshot(recentEventsQuery.data?.events ?? []);
+                  }}
+                >
+                  {paused ? 'Resume Live' : 'Pause Live'}
+                </Button>
+                <Button busy={clearMutation.isPending} onClick={() => clearMutation.mutate()}>
+                  Clear Buffer
+                </Button>
+              </div>
+            ),
+          }, 'event-inspector')}
+        />
+      )}
+      notices={paused ? (
         <Notice tone="warning">
           Live updates are paused. You are reviewing a frozen snapshot of {formatNumber(pausedSnapshot.length)} event(s). Resume live traffic to catch new requests.
         </Notice>
@@ -196,9 +199,8 @@ export function EventsPage(): JSX.Element {
         <Notice tone="info">
           PlugCore is loading the current event buffer and wiring up the live feed for the inspector.
         </Notice>
-      ) : null}
-
-      {hasTraffic ? (
+      ) : undefined}
+      lead={hasTraffic ? (
         <WorkflowHandoff
           className="workflow-handoff-surface"
           eyebrow="Next move"
@@ -218,13 +220,13 @@ export function EventsPage(): JSX.Element {
             </>
           )}
         />
-      ) : null}
-
-      <Card
-        {...withHelpId({
-          className: 'runtime-workspace-card runtime-inspector-card',
-        }, 'event-inspector')}
-      >
+      ) : undefined}
+      workspace={(
+        <Card
+          {...withHelpId({
+            className: 'runtime-workspace-card runtime-inspector-card',
+          }, 'event-inspector')}
+        >
         <div className="runtime-inspector-workspace">
           <section className="runtime-inspector-main">
             <div className="runtime-section-head">
@@ -448,43 +450,45 @@ export function EventsPage(): JSX.Element {
             </DisclosureSection>
           </aside>
         </div>
-      </Card>
-
-      <MetricGrid className="runtime-summary-grid">
-        <MetricCard
-          className="runtime-summary-card"
-          label="Matched Events"
-          value={formatNumber(summary.totalMatches)}
-          detail={paused
-            ? `${formatNumber(pausedSnapshot.length)} event(s) frozen in the paused snapshot`
-            : `${formatNumber(bufferCount)} event(s) currently buffered live`}
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Failure Signals"
-          value={formatNumber(failureMatches)}
-          detail={topStatusClass
-            ? `${topStatusClass.key} is the loudest failure class in the current slice`
-            : 'No failure-class matches in the current filter set'}
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Unique Paths"
-          value={formatNumber(uniquePathCount)}
-          detail={topPath
-            ? `${topPath.path} is the busiest path in the matched buffer`
-            : 'No matched paths yet'}
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Active Filters"
-          value={formatNumber(activeFilterCount)}
-          detail={activeFilterCount > 0
-            ? 'The list below is narrowed from the full live buffer'
-            : 'Showing the full recent-event slice without additional filters'}
-        />
-      </MetricGrid>
-    </div>
+        </Card>
+      )}
+      summary={(
+        <MetricGrid className="runtime-summary-grid">
+          <MetricCard
+            className="runtime-summary-card"
+            label="Matched Events"
+            value={formatNumber(summary.totalMatches)}
+            detail={paused
+              ? `${formatNumber(pausedSnapshot.length)} event(s) frozen in the paused snapshot`
+              : `${formatNumber(bufferCount)} event(s) currently buffered live`}
+          />
+          <MetricCard
+            className="runtime-summary-card"
+            label="Failure Signals"
+            value={formatNumber(failureMatches)}
+            detail={topStatusClass
+              ? `${topStatusClass.key} is the loudest failure class in the current slice`
+              : 'No failure-class matches in the current filter set'}
+          />
+          <MetricCard
+            className="runtime-summary-card"
+            label="Unique Paths"
+            value={formatNumber(uniquePathCount)}
+            detail={topPath
+              ? `${topPath.path} is the busiest path in the matched buffer`
+              : 'No matched paths yet'}
+          />
+          <MetricCard
+            className="runtime-summary-card"
+            label="Active Filters"
+            value={formatNumber(activeFilterCount)}
+            detail={activeFilterCount > 0
+              ? 'The list below is narrowed from the full live buffer'
+              : 'Showing the full recent-event slice without additional filters'}
+          />
+        </MetricGrid>
+      )}
+    />
   );
 }
 

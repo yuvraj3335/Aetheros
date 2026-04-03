@@ -37,7 +37,7 @@ describe('React operator UI visual guardrails', () => {
       '.sidebar',
       '.main-shell',
       '.topbar',
-      '.page-shell',
+      '.page-shell[data-route-template="overview"]',
       '.sidebar-nav-section[data-nav-group="start"]',
       '.sidebar-nav-section[data-nav-group="reference"]',
       '.nav-link-meta',
@@ -87,6 +87,7 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/',
       heading: 'Dashboard',
       selectors: [
+        '.page-template-overview',
         '.page-header',
         '.dashboard-primary-workspace',
       ],
@@ -95,6 +96,7 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/setup',
       heading: 'Setup',
       selectors: [
+        '.page-template-authoring',
         '.page-header',
         '.setup-flow-layout',
       ],
@@ -103,6 +105,7 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/configuration',
       heading: 'Configuration',
       selectors: [
+        '.page-template-review',
         '.page-header',
         '.authoring-workflow-grid',
       ],
@@ -111,6 +114,7 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/channels',
       heading: 'Channels',
       selectors: [
+        '.page-template-operations',
         '.page-header',
         '.runtime-workspace-card.runtime-comparison-card',
       ],
@@ -119,6 +123,7 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/outputs',
       heading: 'Outputs',
       selectors: [
+        '.page-template-authoring',
         '.page-header',
         '.outputs-workflow-grid',
       ],
@@ -127,6 +132,7 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/capabilities',
       heading: 'Capabilities',
       selectors: [
+        '.page-template-discovery',
         '.page-header',
         '.discovery-primary-layout',
       ],
@@ -135,6 +141,7 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/recipes',
       heading: 'Recipes',
       selectors: [
+        '.page-template-discovery',
         '.page-header',
         '.recipe-library-workspace',
       ],
@@ -143,6 +150,7 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/learn',
       heading: 'Learn',
       selectors: [
+        '.page-template-discovery',
         '.page-header',
         '.learn-api-workspace',
         '.learn-secondary-layout',
@@ -152,6 +160,7 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/events',
       heading: 'Event Inspector',
       selectors: [
+        '.page-template-operations',
         '.page-header',
         '.runtime-inspector-workspace',
       ],
@@ -342,6 +351,7 @@ describe('React operator UI visual guardrails', () => {
     await screen.findByRole('heading', { name: 'Payload Simulator' });
 
     await expectGuardrails(container, [
+      '.page-template-operations',
       '.simulator-page',
       '.simulator-layout',
       '.simulator-empty-workspace',

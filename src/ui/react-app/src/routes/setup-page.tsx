@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { ConfigResponse, LoggingConfig } from '../../../../shared/api-types.js';
 import { AuthoringSection } from '../components/authoring.js';
+import { AuthoringPageTemplate } from '../components/page-templates.js';
 import {
   Badge,
   Button,
@@ -644,7 +645,39 @@ export function SetupPage(): JSX.Element {
 
   if (!configSnapshot) {
     return (
-      <div className="page-layout">
+      <AuthoringPageTemplate
+        header={(
+          <PageHeader
+            {...withHelpId({
+              eyebrow: 'Start Here',
+              title: 'Setup',
+              subtitle: 'Build a safe logging draft from the live config, preview it, and apply when ready.',
+            }, 'guided-setup')}
+          />
+        )}
+        bodyClassName="setup-flow-layout"
+        mainClassName="setup-flow-main"
+        main={(
+          <EmptyState
+            actions={configQuery.isError ? (
+              <Button tone="primary" onClick={() => void configQuery.refetch()}>
+                Retry loading config
+              </Button>
+            ) : undefined}
+            title={configQuery.isError || configQuery.data ? 'Current config unavailable' : 'Loading current config'}
+            message={configQuery.isError || configQuery.data
+              ? 'PlugCore could not load the current logging config. The guided setup waits for the live config so it can build a safe merged preview instead of overwriting settings with defaults.'
+              : 'Loading the current logging config so the guided setup can merge your changes onto the live settings without overwriting them.'}
+            tone={configQuery.isError || configQuery.data ? 'error' : 'loading'}
+          />
+        )}
+      />
+    );
+  }
+
+  return (
+    <AuthoringPageTemplate
+      header={(
         <PageHeader
           {...withHelpId({
             eyebrow: 'Start Here',
@@ -652,34 +685,8 @@ export function SetupPage(): JSX.Element {
             subtitle: 'Build a safe logging draft from the live config, preview it, and apply when ready.',
           }, 'guided-setup')}
         />
-
-        <EmptyState
-          actions={configQuery.isError ? (
-            <Button tone="primary" onClick={() => void configQuery.refetch()}>
-              Retry loading config
-            </Button>
-          ) : undefined}
-          title={configQuery.isError || configQuery.data ? 'Current config unavailable' : 'Loading current config'}
-          message={configQuery.isError || configQuery.data
-            ? 'PlugCore could not load the current logging config. The guided setup waits for the live config so it can build a safe merged preview instead of overwriting settings with defaults.'
-            : 'Loading the current logging config so the guided setup can merge your changes onto the live settings without overwriting them.'}
-          tone={configQuery.isError || configQuery.data ? 'error' : 'loading'}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="page-layout">
-      <PageHeader
-        {...withHelpId({
-          eyebrow: 'Start Here',
-          title: 'Setup',
-          subtitle: 'Build a safe logging draft from the live config, preview it, and apply when ready.',
-        }, 'guided-setup')}
-      />
-
-      {showApplyHandoff ? (
+      )}
+      lead={showApplyHandoff ? (
         <WorkflowHandoff
           className="workflow-handoff-surface"
           eyebrow="Setup applied"
@@ -701,54 +708,55 @@ export function SetupPage(): JSX.Element {
         >
           <CodeBlock language="bash" value={proxyProbeCommand} />
         </WorkflowHandoff>
-      ) : null}
+      ) : undefined}
+      bodyClassName="setup-flow-layout"
+      mainClassName="setup-flow-main"
+      railClassName="setup-flow-sidebar"
+      main={(
+        <Card
+          {...withHelpId({
+            title: STEPS[step],
+            subtitle: STEP_SUMMARIES[step],
+            className: 'setup-stage-card authoring-workspace-card authoring-primary-workspace',
+          }, STEP_CARD_HELP_IDS[step])}
+        >
+          {step === 0 ? renderBasicsStep(draft, setDraft, welcomePath) : null}
+          {step === 1 ? renderLocalStep(draft, setDraft) : null}
+          {step === 2 ? renderRemoteStep(draft, setDraft) : null}
+          {step === 3 ? renderDeliveryStep(draft, setDraft) : null}
+          {step === 4 ? renderPrivacyStep(draft, setDraft) : null}
+          {step === 5 ? renderAuditStep(draft, setDraft) : null}
+          {step === 6 ? renderReviewStep(draft, setDraft, previewConfig, preflightResult, welcomePath) : null}
 
-      <div className="setup-flow-layout">
-        <div className="setup-flow-main">
-          <Card
-            {...withHelpId({
-              title: STEPS[step],
-              subtitle: STEP_SUMMARIES[step],
-              className: 'setup-stage-card authoring-workspace-card authoring-primary-workspace',
-            }, STEP_CARD_HELP_IDS[step])}
-          >
-            {step === 0 ? renderBasicsStep(draft, setDraft, welcomePath) : null}
-            {step === 1 ? renderLocalStep(draft, setDraft) : null}
-            {step === 2 ? renderRemoteStep(draft, setDraft) : null}
-            {step === 3 ? renderDeliveryStep(draft, setDraft) : null}
-            {step === 4 ? renderPrivacyStep(draft, setDraft) : null}
-            {step === 5 ? renderAuditStep(draft, setDraft) : null}
-            {step === 6 ? renderReviewStep(draft, setDraft, previewConfig, preflightResult, welcomePath) : null}
-
-            <div className="button-row workflow-action-row">
-              {step > 0 ? <Button onClick={() => moveToStep(step - 1)}>Back</Button> : null}
-              {step < STEPS.length - 1 ? (
-                <Button tone="primary" onClick={() => moveToStep(step + 1)}>
-                  Next
+          <div className="button-row workflow-action-row">
+            {step > 0 ? <Button onClick={() => moveToStep(step - 1)}>Back</Button> : null}
+            {step < STEPS.length - 1 ? (
+              <Button tone="primary" onClick={() => moveToStep(step + 1)}>
+                Next
+              </Button>
+            ) : (
+              <>
+                <Button busy={preflightMutation.isPending} onClick={() => preflightMutation.mutate()}>
+                  Run Preflight
                 </Button>
-              ) : (
-                <>
-                  <Button busy={preflightMutation.isPending} onClick={() => preflightMutation.mutate()}>
-                    Run Preflight
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      const yaml = toYaml({ plugins: { logging: previewConfig } });
-                      downloadTextFile('plugcore-logging-config.yaml', yaml);
-                    }}
-                  >
-                    Export YAML
-                  </Button>
-                  <Button busy={applyMutation.isPending} tone="primary" onClick={() => applyMutation.mutate()}>
-                    Apply Setup
-                  </Button>
-                </>
-              )}
-            </div>
-          </Card>
-        </div>
-
-        <div className="setup-flow-sidebar">
+                <Button
+                  onClick={() => {
+                    const yaml = toYaml({ plugins: { logging: previewConfig } });
+                    downloadTextFile('plugcore-logging-config.yaml', yaml);
+                  }}
+                >
+                  Export YAML
+                </Button>
+                <Button busy={applyMutation.isPending} tone="primary" onClick={() => applyMutation.mutate()}>
+                  Apply Setup
+                </Button>
+              </>
+            )}
+          </div>
+        </Card>
+      )}
+      rail={(
+        <>
           <DisclosureSection
             className="setup-context-panel workflow-rail-card authoring-rail-card"
             defaultOpen={false}
@@ -808,9 +816,9 @@ export function SetupPage(): JSX.Element {
               welcomePath={welcomePath}
             />
           </Card>
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    />
   );
 }
 

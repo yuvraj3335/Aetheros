@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthoringGuide, AuthoringStatStrip } from '../components/authoring.js';
+import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import { Button, Card, CodeBlock, DisclosureSection, EmptyState, Field, Notice, PageHeader, TextArea, TextInput } from '../components/ui.js';
 import { useCapabilitiesQuery, useOpenApiQuery, useRecipesQuery } from '../hooks/use-operator-data.js';
 import { api } from '../lib/api.js';
@@ -179,29 +180,219 @@ export function LearnPage(): JSX.Element {
   const apiExplorerLoading = openApiQuery.isLoading && operations.length === 0;
   const apiExplorerUnavailable = !openApiQuery.isLoading && operations.length === 0;
   const apiFilterEmpty = operations.length > 0 && filteredOperations.length === 0;
+  const learnSupportRail = (
+    <div className="learn-secondary-layout learn-support-rail">
+      <DisclosureSection
+        className="discovery-focus-card learn-search-panel"
+        eyebrow="Operator questions"
+        meta={`${filteredHowToEntries.length} results`}
+        open={questionPanelOpen || howToSearch.trim().length > 0}
+        onOpenChange={setQuestionPanelOpen}
+        openLabel="Show question index"
+        closeLabel="Hide question index"
+        summary='Search the common "How do I...?" index and jump straight to the right workflow or API surface.'
+        title="What are you trying to do?"
+      >
+        <Field label="Search the index">
+          <TextInput
+            placeholder="datadog audit recent events simulate"
+            value={howToSearch}
+            onChange={(event) => setHowToSearch(event.currentTarget.value)}
+          />
+        </Field>
 
-  return (
-    <div className="page-layout discovery-page">
-      <PageHeader
-        eyebrow="Operator Guides"
-        title="Learn"
-        helpId="guided-setup"
-        description={(
-          <p>
-            PlugCore&apos;s tutorials, admin API reference, and workflow routing live here. Everything on this page is generated from the shipped recipe library,
-            capability catalog, and OpenAPI-backed admin contract exposed by the running sidecar.
-          </p>
+        {filteredHowToEntries.length === 0 ? (
+          <EmptyState title="No matching questions" message="Try a destination name, workflow, or API concept." />
+        ) : (
+          <div className="stack-list docs-search-results">
+            {filteredHowToEntries.map((entry) => (
+              <div key={entry.id} className="docs-search-row">
+                <div>
+                  <div className="docs-search-question">
+                    <strong>{entry.question}</strong>
+                    <span className="discovery-inline-meta">{entry.kind}</span>
+                  </div>
+                  <p className="muted-copy">{entry.summary}</p>
+                </div>
+                <div className="button-row docs-action-row">
+                  <Link className="docs-link" to={entry.primaryTo}>
+                    {entry.primaryLabel}
+                  </Link>
+                  {entry.secondaryTo ? (
+                    <Link className="button button-ghost" to={entry.secondaryTo}>
+                      {entry.secondaryLabel}
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </DisclosureSection>
+
+      <AuthoringGuide
+        eyebrow="Live sources"
+        title="Generated from the running sidecar"
+        summary="This page is assembled from the shipped recipe library, capability catalog, and OpenAPI contract exposed by the current PlugCore instance."
+        className="learn-guide-rail"
+        collapsible
+        defaultOpen={false}
+        openLabel="Show source details"
+        closeLabel="Hide source details"
+        facts={[
+          { label: 'Recipes', value: recipesQuery.data?.recipes.length ?? 0 },
+          { label: 'Capabilities', value: capabilitiesQuery.data?.categories.length ?? 0 },
+          { label: 'Endpoints', value: operations.length },
+        ]}
+        actions={(
+          <>
+            <Link className="docs-link" to={{ pathname: '/learn', hash: '#tutorials' }}>Jump to tutorials</Link>
+            <a className="button button-ghost" href="/api-docs">Open Swagger UI</a>
+            <Link className="button button-ghost" to="/recipes">{`Open ${getOperatorRouteLabel('/recipes')}`}</Link>
+          </>
         )}
       />
+    </div>
+  );
+  const tutorialSection = (
+    <section className="discovery-section-stack learn-tutorial-section" id="tutorials">
+      <div className="discovery-section-heading">
+        <div>
+          <p className="eyebrow">Tutorials</p>
+          <h2>Five-minute guided paths</h2>
+        </div>
+        <p className="muted-copy">
+          Each tutorial starts from a shipped recipe, includes copy-paste env and YAML examples, and reuses PlugCore&apos;s simulator for the expected-output preview.
+        </p>
+      </div>
 
-      {hasError ? (
+      {loading ? (
+        <EmptyState title="Loading tutorials" message="Recipe and capability metadata are still loading." tone="loading" />
+      ) : (
+        <div className="docs-tutorial-grid discovery-card-grid">
+          {tutorials.map((tutorial) => {
+            const preview = tutorialPreviewResults[tutorial.id] as
+              | {
+                  targetPreview?: unknown;
+                  shapedEvent?: unknown;
+                  routing?: unknown;
+                }
+              | undefined;
+
+            return (
+              <Card
+                key={tutorial.id}
+                title={tutorial.title}
+                subtitle={tutorial.summary}
+                helpId={tutorial.helpCapabilityId}
+                className="discovery-surface-card"
+                actions={(
+                  <div className="button-row docs-action-row">
+                    <Link className="docs-link" to={tutorial.routeTo}>
+                      {tutorial.routeLabel}
+                    </Link>
+                    <Link className="button button-ghost" to={tutorial.capabilityTo}>
+                      Capability reference
+                    </Link>
+                  </div>
+                )}
+              >
+                <div className="docs-tutorial-card" id={tutorial.anchorId}>
+                  <div className="discovery-inline-list">
+                    {tutorial.enables.map((item) => (
+                      <span key={item} className="discovery-inline-meta">{item}</span>
+                    ))}
+                  </div>
+
+                  <ol className="docs-step-list">
+                    {tutorial.steps.map((step) => (
+                      <li key={`${tutorial.id}:${step.title}`} className="docs-step-item">
+                        <div>
+                          <strong>{step.title}</strong>
+                          <p className="muted-copy">{step.description}</p>
+                        </div>
+                        <Link className="learn-more-link" to={step.to}>
+                          {step.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ol>
+
+                  <div className="docs-code-grid">
+                    <div>
+                      <p className="table-subtle">Env-var example</p>
+                      <CodeBlock language="bash" value={tutorial.envExample} />
+                    </div>
+                    <div>
+                      <p className="table-subtle">YAML example</p>
+                      <CodeBlock language="yaml" value={tutorial.yamlExample} />
+                    </div>
+                  </div>
+
+                  <div className="docs-preview-header">
+                    <div>
+                      <strong>Expected-output preview</strong>
+                      <p className="muted-copy">{tutorial.previewLabel}</p>
+                    </div>
+                    <Button
+                      tone="primary"
+                      aria-label={`Preview ${tutorial.title} expected output`}
+                      disabled={tutorialPreviewMutation.isPending}
+                      onClick={() => tutorialPreviewMutation.mutate(tutorial)}
+                    >
+                      Preview expected output
+                    </Button>
+                  </div>
+
+                  {preview ? (
+                    <CodeBlock
+                      language="json"
+                      value={safeJsonStringify({
+                        routing: preview.routing,
+                        output: preview.targetPreview ?? preview.shapedEvent,
+                      })}
+                    />
+                  ) : (
+                    <EmptyState
+                      title="Preview not generated yet"
+                      message="Run the preview to inspect the shaped event or destination payload for this recipe."
+                    />
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+
+  return (
+    <DiscoveryPageTemplate
+      className="discovery-page"
+      header={(
+        <PageHeader
+          eyebrow="Operator Guides"
+          title="Learn"
+          helpId="guided-setup"
+          description={(
+            <p>
+              PlugCore&apos;s tutorials, admin API reference, and workflow routing live here. Everything on this page is generated from the shipped recipe library,
+              capability catalog, and OpenAPI-backed admin contract exposed by the running sidecar.
+            </p>
+          )}
+        />
+      )}
+      notices={hasError ? (
         <Notice tone="danger">
           The Learn page could not load one of its source documents. Tutorials or API metadata may be incomplete until the admin endpoints recover.
         </Notice>
-      ) : null}
-
-      <section className="discovery-primary-layout learn-primary-layout">
-        <section className="discovery-focus-card learn-api-workspace" id="api-explorer">
+      ) : undefined}
+      bodyClassName="discovery-primary-layout learn-primary-layout"
+      mainClassName="page-stack"
+      main={(
+        <>
+          <section className="discovery-focus-card learn-api-workspace" id="api-explorer">
           <div className="discovery-section-heading">
             <div>
               <p className="eyebrow">Admin API</p>
@@ -376,213 +567,32 @@ export function LearnPage(): JSX.Element {
             </div>
           )}
         </section>
-      </section>
-
-      <div className="learn-secondary-layout learn-support-rail">
-        <DisclosureSection
-          className="discovery-focus-card learn-search-panel"
-          eyebrow="Operator questions"
-          meta={`${filteredHowToEntries.length} results`}
-          open={questionPanelOpen || howToSearch.trim().length > 0}
-          onOpenChange={setQuestionPanelOpen}
-          openLabel="Show question index"
-          closeLabel="Hide question index"
-          summary='Search the common "How do I...?" index and jump straight to the right workflow or API surface.'
-          title="What are you trying to do?"
-        >
-
-          <Field label="Search the index">
-            <TextInput
-              placeholder="datadog audit recent events simulate"
-              value={howToSearch}
-              onChange={(event) => setHowToSearch(event.currentTarget.value)}
-            />
-          </Field>
-
-          {filteredHowToEntries.length === 0 ? (
-            <EmptyState title="No matching questions" message="Try a destination name, workflow, or API concept." />
-          ) : (
-            <div className="stack-list docs-search-results">
-              {filteredHowToEntries.map((entry) => (
-                <div key={entry.id} className="docs-search-row">
-                  <div>
-                    <div className="docs-search-question">
-                      <strong>{entry.question}</strong>
-                      <span className="discovery-inline-meta">{entry.kind}</span>
-                    </div>
-                    <p className="muted-copy">{entry.summary}</p>
-                  </div>
-                  <div className="button-row docs-action-row">
-                    <Link className="docs-link" to={entry.primaryTo}>
-                      {entry.primaryLabel}
-                    </Link>
-                    {entry.secondaryTo ? (
-                      <Link className="button button-ghost" to={entry.secondaryTo}>
-                        {entry.secondaryLabel}
-                      </Link>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </DisclosureSection>
-
-        <AuthoringGuide
-          eyebrow="Live sources"
-          title="Generated from the running sidecar"
-          summary="This page is assembled from the shipped recipe library, capability catalog, and OpenAPI contract exposed by the current PlugCore instance."
-          className="learn-guide-rail"
-          collapsible
-          defaultOpen={false}
-          openLabel="Show source details"
-          closeLabel="Hide source details"
-          facts={[
-            { label: 'Recipes', value: recipesQuery.data?.recipes.length ?? 0 },
-            { label: 'Capabilities', value: capabilitiesQuery.data?.categories.length ?? 0 },
-            { label: 'Endpoints', value: operations.length },
+          {tutorialSection}
+        </>
+      )}
+      rail={learnSupportRail}
+      summary={(
+        <AuthoringStatStrip
+          className="discovery-stat-strip discovery-stat-strip-compact"
+          stats={[
+            {
+              label: 'Guided tutorials',
+              value: tutorials.length,
+              detail: 'Scenario paths generated from the shipped recipe library and linked back into Setup, Outputs, runtime pages, and the simulator.',
+            },
+            {
+              label: 'How-to prompts',
+              value: howToEntries.length,
+              detail: 'Searchable operator questions mapped to the right workflow or API entry point.',
+            },
+            {
+              label: 'Live API endpoints',
+              value: operations.length,
+              detail: 'Endpoint descriptions, examples, and Try It flows come from the running OpenAPI document at /api-docs/json.',
+            },
           ]}
-          actions={(
-            <>
-              <Link className="docs-link" to={{ pathname: '/learn', hash: '#tutorials' }}>Jump to tutorials</Link>
-              <a className="button button-ghost" href="/api-docs">Open Swagger UI</a>
-              <Link className="button button-ghost" to="/recipes">{`Open ${getOperatorRouteLabel('/recipes')}`}</Link>
-            </>
-          )}
         />
-      </div>
-
-      <section className="discovery-section-stack learn-tutorial-section" id="tutorials">
-        <div className="discovery-section-heading">
-          <div>
-            <p className="eyebrow">Tutorials</p>
-            <h2>Five-minute guided paths</h2>
-          </div>
-          <p className="muted-copy">
-            Each tutorial starts from a shipped recipe, includes copy-paste env and YAML examples, and reuses PlugCore&apos;s simulator for the expected-output preview.
-          </p>
-        </div>
-
-        {loading ? (
-          <EmptyState title="Loading tutorials" message="Recipe and capability metadata are still loading." tone="loading" />
-        ) : (
-          <div className="docs-tutorial-grid discovery-card-grid">
-            {tutorials.map((tutorial) => {
-              const preview = tutorialPreviewResults[tutorial.id] as
-                | {
-                    targetPreview?: unknown;
-                    shapedEvent?: unknown;
-                    routing?: unknown;
-                  }
-                | undefined;
-
-              return (
-                <Card
-                  key={tutorial.id}
-                  title={tutorial.title}
-                  subtitle={tutorial.summary}
-                  helpId={tutorial.helpCapabilityId}
-                  className="discovery-surface-card"
-                  actions={(
-                    <div className="button-row docs-action-row">
-                      <Link className="docs-link" to={tutorial.routeTo}>
-                        {tutorial.routeLabel}
-                      </Link>
-                      <Link className="button button-ghost" to={tutorial.capabilityTo}>
-                        Capability reference
-                      </Link>
-                    </div>
-                  )}
-                >
-                  <div className="docs-tutorial-card" id={tutorial.anchorId}>
-                    <div className="discovery-inline-list">
-                      {tutorial.enables.map((item) => (
-                        <span key={item} className="discovery-inline-meta">{item}</span>
-                      ))}
-                    </div>
-
-                    <ol className="docs-step-list">
-                      {tutorial.steps.map((step) => (
-                        <li key={`${tutorial.id}:${step.title}`} className="docs-step-item">
-                          <div>
-                            <strong>{step.title}</strong>
-                            <p className="muted-copy">{step.description}</p>
-                          </div>
-                          <Link className="learn-more-link" to={step.to}>
-                            {step.label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ol>
-
-                    <div className="docs-code-grid">
-                      <div>
-                        <p className="table-subtle">Env-var example</p>
-                        <CodeBlock language="bash" value={tutorial.envExample} />
-                      </div>
-                      <div>
-                        <p className="table-subtle">YAML example</p>
-                        <CodeBlock language="yaml" value={tutorial.yamlExample} />
-                      </div>
-                    </div>
-
-                    <div className="docs-preview-header">
-                      <div>
-                        <strong>Expected-output preview</strong>
-                        <p className="muted-copy">{tutorial.previewLabel}</p>
-                      </div>
-                      <Button
-                        tone="primary"
-                        aria-label={`Preview ${tutorial.title} expected output`}
-                        disabled={tutorialPreviewMutation.isPending}
-                        onClick={() => tutorialPreviewMutation.mutate(tutorial)}
-                      >
-                        Preview expected output
-                      </Button>
-                    </div>
-
-                    {preview ? (
-                      <CodeBlock
-                        language="json"
-                        value={safeJsonStringify({
-                          routing: preview.routing,
-                          output: preview.targetPreview ?? preview.shapedEvent,
-                        })}
-                      />
-                    ) : (
-                      <EmptyState
-                        title="Preview not generated yet"
-                        message="Run the preview to inspect the shaped event or destination payload for this recipe."
-                      />
-                    )}
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <AuthoringStatStrip
-        className="discovery-stat-strip discovery-stat-strip-compact"
-        stats={[
-          {
-            label: 'Guided tutorials',
-            value: tutorials.length,
-            detail: 'Scenario paths generated from the shipped recipe library and linked back into Setup, Outputs, runtime pages, and the simulator.',
-          },
-          {
-            label: 'How-to prompts',
-            value: howToEntries.length,
-            detail: 'Searchable operator questions mapped to the right workflow or API entry point.',
-          },
-          {
-            label: 'Live API endpoints',
-            value: operations.length,
-            detail: 'Endpoint descriptions, examples, and Try It flows come from the running OpenAPI document at /api-docs/json.',
-          },
-        ]}
-      />
-    </div>
+      )}
+    />
   );
 }

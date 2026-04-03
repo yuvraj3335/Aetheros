@@ -1,0 +1,139 @@
+import type { ReactNode } from 'react';
+import { cn } from '../lib/format.js';
+
+interface TemplateBaseProps {
+  header: ReactNode;
+  notices?: ReactNode;
+  className?: string;
+}
+
+interface SplitTemplateProps extends TemplateBaseProps {
+  lead?: ReactNode;
+  main: ReactNode;
+  rail?: ReactNode;
+  sections?: ReactNode;
+  summary?: ReactNode;
+  bodyClassName?: string;
+  mainClassName?: string;
+  railClassName?: string;
+}
+
+export function OverviewPageTemplate({
+  header,
+  notices,
+  workspace,
+  summary,
+  className,
+}: TemplateBaseProps & {
+  workspace: ReactNode;
+  summary?: ReactNode;
+}): JSX.Element {
+  return (
+    <div className={cn('page-layout', 'page-template', 'page-template-overview', className)}>
+      {header}
+      {notices}
+      {workspace}
+      {summary}
+    </div>
+  );
+}
+
+export function OperationsPageTemplate({
+  header,
+  notices,
+  lead,
+  workspace,
+  summary,
+  className,
+}: TemplateBaseProps & {
+  lead?: ReactNode;
+  workspace: ReactNode;
+  summary?: ReactNode;
+}): JSX.Element {
+  return (
+    <div className={cn('page-stack', 'page-template', 'page-template-operations', className)}>
+      {header}
+      {notices}
+      {lead}
+      {workspace}
+      {summary}
+    </div>
+  );
+}
+
+export function DiscoveryPageTemplate({
+  header,
+  notices,
+  lead,
+  main,
+  rail,
+  summary,
+  className,
+  bodyClassName,
+  mainClassName,
+  railClassName,
+}: SplitTemplateProps): JSX.Element {
+  return (
+    <div className={cn('page-layout', 'page-template', 'page-template-discovery', className)}>
+      {header}
+      {notices}
+      {lead}
+      <section className={cn('page-template-split', 'page-template-discovery-body', bodyClassName)}>
+        <div className={cn('page-template-main', mainClassName)}>{main}</div>
+        {rail ? <aside className={cn('page-template-rail', railClassName)}>{rail}</aside> : null}
+      </section>
+      {summary}
+    </div>
+  );
+}
+
+export function AuthoringPageTemplate({
+  header,
+  notices,
+  lead,
+  main,
+  rail,
+  sections,
+  summary,
+  className,
+  bodyClassName,
+  mainClassName,
+  railClassName,
+}: SplitTemplateProps): JSX.Element {
+  return (
+    <div className={cn('page-layout', 'page-template', 'page-template-authoring', className)}>
+      {header}
+      {notices}
+      {lead}
+      <section className={cn('page-template-split', 'page-template-authoring-body', bodyClassName)}>
+        <div className={cn('page-template-main', mainClassName)}>{main}</div>
+        {rail ? <aside className={cn('page-template-rail', railClassName)}>{rail}</aside> : null}
+      </section>
+      {sections}
+      {summary}
+    </div>
+  );
+}
+
+export function ReviewPageTemplate({
+  header,
+  notices,
+  primary,
+  sections,
+  summary,
+  className,
+}: TemplateBaseProps & {
+  primary: ReactNode;
+  sections?: ReactNode;
+  summary?: ReactNode;
+}): JSX.Element {
+  return (
+    <div className={cn('page-layout', 'page-template', 'page-template-review', className)}>
+      {header}
+      {notices}
+      {primary}
+      {sections}
+      {summary}
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { OperationsPageTemplate } from '../components/page-templates.js';
 import { runRuntimeAction } from '../lib/api.js';
 import { formatNumber } from '../lib/format.js';
 import { useLoggingPluginQuery } from '../hooks/use-operator-data.js';
@@ -172,214 +173,213 @@ export function DeliveryPage(): JSX.Element {
   ), 0);
 
   return (
-    <div className="page-stack runtime-analytics-page">
-      <PageHeader
-        eyebrow="Operations"
-        title="Delivery & Controls"
-        description={(
-          <p>
-            Inspect destination health across HTTP, OTLP, and sinks, then run runtime actions against the
-            same delivery managers that ship your logs.
-          </p>
-        )}
-        actions={(
-          <div className="button-row">
-            <Button
-              busy={pendingAction === 'pause'}
-              tone="warning"
-              disabled={pendingAction !== null || allTargets.length === 0}
-              onClick={() => void handleAction('pause', allTargets, 'all delivery managers')}
-            >
-              Pause all
-            </Button>
-            <Button
-              busy={pendingAction === 'resume'}
-              disabled={pendingAction !== null || allTargets.length === 0}
-              onClick={() => void handleAction('resume', allTargets, 'all delivery managers')}
-            >
-              Resume all
-            </Button>
-            <Button
-              busy={pendingAction === 'flush'}
-              tone="primary"
-              disabled={pendingAction !== null || allTargets.length === 0}
-              onClick={() => void handleAction('flush', allTargets, 'all delivery managers')}
-            >
-              Flush all
-            </Button>
-          </div>
-        )}
-      />
-
-      {!channels ? (
-        <>
-          <EmptyState
-            actions={runtimeUnavailable ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading delivery</Button> : undefined}
-            title={runtimeLoading ? 'Loading delivery runtime.' : 'Delivery runtime unavailable.'}
-            message={runtimeLoading
-              ? 'Gathering destination health, queue depth, and runtime controls for each delivery manager.'
-              : 'PlugCore could not load delivery runtime data. Check the admin API and retry.'}
-            tone={runtimeLoading ? 'loading' : 'error'}
-          />
-        </>
+    <OperationsPageTemplate
+      className="runtime-analytics-page"
+      header={(
+        <PageHeader
+          eyebrow="Operations"
+          title="Delivery & Controls"
+          description={(
+            <p>
+              Inspect destination health across HTTP, OTLP, and sinks, then run runtime actions against the
+              same delivery managers that ship your logs.
+            </p>
+          )}
+          actions={(
+            <div className="button-row">
+              <Button
+                busy={pendingAction === 'pause'}
+                tone="warning"
+                disabled={pendingAction !== null || allTargets.length === 0}
+                onClick={() => void handleAction('pause', allTargets, 'all delivery managers')}
+              >
+                Pause all
+              </Button>
+              <Button
+                busy={pendingAction === 'resume'}
+                disabled={pendingAction !== null || allTargets.length === 0}
+                onClick={() => void handleAction('resume', allTargets, 'all delivery managers')}
+              >
+                Resume all
+              </Button>
+              <Button
+                busy={pendingAction === 'flush'}
+                tone="primary"
+                disabled={pendingAction !== null || allTargets.length === 0}
+                onClick={() => void handleAction('flush', allTargets, 'all delivery managers')}
+              >
+                Flush all
+              </Button>
+            </div>
+          )}
+        />
+      )}
+      workspace={!channels ? (
+        <EmptyState
+          actions={runtimeUnavailable ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading delivery</Button> : undefined}
+          title={runtimeLoading ? 'Loading delivery runtime.' : 'Delivery runtime unavailable.'}
+          message={runtimeLoading
+            ? 'Gathering destination health, queue depth, and runtime controls for each delivery manager.'
+            : 'PlugCore could not load delivery runtime data. Check the admin API and retry.'}
+          tone={runtimeLoading ? 'loading' : 'error'}
+        />
       ) : (
-        <>
-          <Card
-            className="runtime-workspace-card runtime-delivery-card runtime-primary-workspace"
-            title="Channel delivery managers"
-            subtitle="Bulk actions stay in the page header while per-channel health, queue posture, and diagnostics share one continuous workspace."
-          >
-            <div className="runtime-channel-sections">
-              {channelRows.map(({ channelName, channel, channelTargets, rows }) => (
-                <section key={channelName} className="runtime-support-section">
-                  <div className="runtime-section-head">
-                    <div className="runtime-section-copy">
-                      <h3>{channelName === 'default' ? 'Default channel' : 'Audit channel'}</h3>
-                      <p className="table-subtle">
-                        {channelName === 'default'
-                          ? 'Primary delivery posture for request and response traffic.'
-                          : 'Audit delivery posture stays visible even when the audit channel is disabled.'}
-                      </p>
-                    </div>
-                    <div className="button-row">
-                      <Button
-                        busy={pendingAction === 'test'}
-                        disabled={pendingAction !== null || channelTargets.length === 0}
-                        onClick={() => void handleAction('test', channelTargets, `${channelName} channel delivery`)}
-                      >
-                        Test
-                      </Button>
-                      <Button
-                        busy={pendingAction === 'replay'}
-                        disabled={pendingAction !== null || channelTargets.length === 0}
-                        onClick={() => void handleAction('replay', channelTargets, `${channelName} channel delivery`)}
-                      >
-                        Replay
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="runtime-channel-overview">
-                    <div className="runtime-pill-row">
-                      <HealthBadge value={channel.remote.summary.overallHealth} />
-                      <Badge tone="default">{formatNumber(channel.remote.summary.totalDestinations)} destinations</Badge>
-                      <Badge tone="info">{formatNumber(channel.remote.summary.degradedDestinations)} degraded</Badge>
-                    </div>
-                    <p className="runtime-summary-note">
-                      {channelName === 'audit' && !channel.enabled
-                        ? 'Audit outputs remain listed here so operators can inspect dormant routing and run diagnostics before turning the channel on.'
-                        : 'Per-destination health and queue posture stay in one dense table instead of splitting the runtime story across multiple cards.'}
+        <Card
+          className="runtime-workspace-card runtime-delivery-card runtime-primary-workspace"
+          title="Channel delivery managers"
+          subtitle="Bulk actions stay in the page header while per-channel health, queue posture, and diagnostics share one continuous workspace."
+        >
+          <div className="runtime-channel-sections">
+            {channelRows.map(({ channelName, channel, channelTargets, rows }) => (
+              <section key={channelName} className="runtime-support-section">
+                <div className="runtime-section-head">
+                  <div className="runtime-section-copy">
+                    <h3>{channelName === 'default' ? 'Default channel' : 'Audit channel'}</h3>
+                    <p className="table-subtle">
+                      {channelName === 'default'
+                        ? 'Primary delivery posture for request and response traffic.'
+                        : 'Audit delivery posture stays visible even when the audit channel is disabled.'}
                     </p>
                   </div>
+                  <div className="button-row">
+                    <Button
+                      busy={pendingAction === 'test'}
+                      disabled={pendingAction !== null || channelTargets.length === 0}
+                      onClick={() => void handleAction('test', channelTargets, `${channelName} channel delivery`)}
+                    >
+                      Test
+                    </Button>
+                    <Button
+                      busy={pendingAction === 'replay'}
+                      disabled={pendingAction !== null || channelTargets.length === 0}
+                      onClick={() => void handleAction('replay', channelTargets, `${channelName} channel delivery`)}
+                    >
+                      Replay
+                    </Button>
+                  </div>
+                </div>
 
-                  <MetricGrid className="runtime-detail-metric-grid">
-                    <MetricCard
-                      className="runtime-detail-metric"
-                      label="Overall Health"
-                      value={<HealthBadge value={channel.remote.summary.overallHealth} />}
-                      detail={`${formatNumber(channel.remote.summary.degradedDestinations)} degraded manager${channel.remote.summary.degradedDestinations === 1 ? '' : 's'}`}
-                    />
-                    <MetricCard
-                      className="runtime-detail-metric"
-                      label="Queued"
-                      value={formatNumber(rows.reduce((sum, row) => sum + row.queueSize, 0))}
-                      detail="Items waiting in memory right now"
-                    />
-                    <MetricCard
-                      className="runtime-detail-metric"
-                      label="Dropped"
-                      value={formatNumber(rows.reduce((sum, row) => sum + row.dropped, 0))}
-                      detail="Events already discarded for this channel"
-                    />
-                  </MetricGrid>
+                <div className="runtime-channel-overview">
+                  <div className="runtime-pill-row">
+                    <HealthBadge value={channel.remote.summary.overallHealth} />
+                    <Badge tone="default">{formatNumber(channel.remote.summary.totalDestinations)} destinations</Badge>
+                    <Badge tone="info">{formatNumber(channel.remote.summary.degradedDestinations)} degraded</Badge>
+                  </div>
+                  <p className="runtime-summary-note">
+                    {channelName === 'audit' && !channel.enabled
+                      ? 'Audit outputs remain listed here so operators can inspect dormant routing and run diagnostics before turning the channel on.'
+                      : 'Per-destination health and queue posture stay in one dense table instead of splitting the runtime story across multiple cards.'}
+                  </p>
+                </div>
 
-                  <DataTable
-                    className="runtime-table runtime-table-inline"
-                    columns={[
-                      {
-                        key: 'id',
-                        label: 'Destination',
-                        render: (row) => (
-                          <div className="table-value-stack">
-                            <span className="mono-text">{row.id}</span>
-                            <span className="table-subtle">{row.payload.channel} channel</span>
-                          </div>
-                        ),
-                      },
-                      { key: 'type', label: 'Type', render: (row) => <Badge tone="info">{row.type}</Badge> },
-                      { key: 'health', label: 'Health', render: (row) => <HealthBadge value={row.health} /> },
-                      {
-                        key: 'queue',
-                        label: 'Queue',
-                        render: (row) => (
-                          <div className="table-metric-stack">
-                            <span className="table-primary">{row.queue}</span>
-                            <span className="table-subtle">live capacity</span>
-                          </div>
-                        ),
-                      },
-                      { key: 'sent', label: 'Sent', render: (row) => <span className="table-primary">{formatNumber(row.sent)}</span> },
-                      { key: 'dropped', label: 'Dropped', render: (row) => <span className="table-primary">{formatNumber(row.dropped)}</span> },
-                      {
-                        key: 'actions',
-                        label: 'Actions',
-                        render: (row) => (
-                          <div className="button-row">
-                            <Button
-                              busy={pendingAction === 'flush'}
-                              disabled={pendingAction !== null}
-                              onClick={() => void handleAction('flush', [row.payload], row.id)}
-                            >
-                              Flush
-                            </Button>
-                            <Button
-                              busy={pendingAction === 'test'}
-                              disabled={pendingAction !== null}
-                              onClick={() => void handleAction('test', [row.payload], row.id)}
-                            >
-                              Test
-                            </Button>
-                          </div>
-                        ),
-                      },
-                    ]}
-                    rows={rows}
-                    getRowKey={(row) => `${channelName}-${row.type}-${row.id}`}
-                    emptyMessage="No remote destinations on this channel."
+                <MetricGrid className="runtime-detail-metric-grid">
+                  <MetricCard
+                    className="runtime-detail-metric"
+                    label="Overall Health"
+                    value={<HealthBadge value={channel.remote.summary.overallHealth} />}
+                    detail={`${formatNumber(channel.remote.summary.degradedDestinations)} degraded manager${channel.remote.summary.degradedDestinations === 1 ? '' : 's'}`}
                   />
-                </section>
-              ))}
-            </div>
-          </Card>
+                  <MetricCard
+                    className="runtime-detail-metric"
+                    label="Queued"
+                    value={formatNumber(rows.reduce((sum, row) => sum + row.queueSize, 0))}
+                    detail="Items waiting in memory right now"
+                  />
+                  <MetricCard
+                    className="runtime-detail-metric"
+                    label="Dropped"
+                    value={formatNumber(rows.reduce((sum, row) => sum + row.dropped, 0))}
+                    detail="Events already discarded for this channel"
+                  />
+                </MetricGrid>
 
-          <MetricGrid className="runtime-summary-grid">
-            <MetricCard
-              className="runtime-summary-card"
-              label="Tracked Destinations"
-              value={formatNumber(totalDestinations)}
-              detail="HTTP, OTLP, and sink-backed managers currently exposed by the runtime"
-            />
-            <MetricCard
-              className="runtime-summary-card"
-              label="Retrying Or Degraded"
-              value={formatNumber(retryingDestinations)}
-              detail="Managers currently reporting delivery trouble"
-            />
-            <MetricCard
-              className="runtime-summary-card"
-              label="Queued Events"
-              value={formatNumber(queuedEvents)}
-              detail="Live in-memory backlog across all configured managers"
-            />
-            <MetricCard
-              className="runtime-summary-card"
-              label="Dropped Events"
-              value={formatNumber(droppedEvents)}
-              detail="Events already shed under the current fail-open pressure posture"
-            />
-          </MetricGrid>
-        </>
+                <DataTable
+                  className="runtime-table runtime-table-inline"
+                  columns={[
+                    {
+                      key: 'id',
+                      label: 'Destination',
+                      render: (row) => (
+                        <div className="table-value-stack">
+                          <span className="mono-text">{row.id}</span>
+                          <span className="table-subtle">{row.payload.channel} channel</span>
+                        </div>
+                      ),
+                    },
+                    { key: 'type', label: 'Type', render: (row) => <Badge tone="info">{row.type}</Badge> },
+                    { key: 'health', label: 'Health', render: (row) => <HealthBadge value={row.health} /> },
+                    {
+                      key: 'queue',
+                      label: 'Queue',
+                      render: (row) => (
+                        <div className="table-metric-stack">
+                          <span className="table-primary">{row.queue}</span>
+                          <span className="table-subtle">live capacity</span>
+                        </div>
+                      ),
+                    },
+                    { key: 'sent', label: 'Sent', render: (row) => <span className="table-primary">{formatNumber(row.sent)}</span> },
+                    { key: 'dropped', label: 'Dropped', render: (row) => <span className="table-primary">{formatNumber(row.dropped)}</span> },
+                    {
+                      key: 'actions',
+                      label: 'Actions',
+                      render: (row) => (
+                        <div className="button-row">
+                          <Button
+                            busy={pendingAction === 'flush'}
+                            disabled={pendingAction !== null}
+                            onClick={() => void handleAction('flush', [row.payload], row.id)}
+                          >
+                            Flush
+                          </Button>
+                          <Button
+                            busy={pendingAction === 'test'}
+                            disabled={pendingAction !== null}
+                            onClick={() => void handleAction('test', [row.payload], row.id)}
+                          >
+                            Test
+                          </Button>
+                        </div>
+                      ),
+                    },
+                  ]}
+                  rows={rows}
+                  getRowKey={(row) => `${channelName}-${row.type}-${row.id}`}
+                  emptyMessage="No remote destinations on this channel."
+                />
+              </section>
+            ))}
+          </div>
+        </Card>
       )}
-    </div>
+      summary={channels ? (
+        <MetricGrid className="runtime-summary-grid">
+          <MetricCard
+            className="runtime-summary-card"
+            label="Tracked Destinations"
+            value={formatNumber(totalDestinations)}
+            detail="HTTP, OTLP, and sink-backed managers currently exposed by the runtime"
+          />
+          <MetricCard
+            className="runtime-summary-card"
+            label="Retrying Or Degraded"
+            value={formatNumber(retryingDestinations)}
+            detail="Managers currently reporting delivery trouble"
+          />
+          <MetricCard
+            className="runtime-summary-card"
+            label="Queued Events"
+            value={formatNumber(queuedEvents)}
+            detail="Live in-memory backlog across all configured managers"
+          />
+          <MetricCard
+            className="runtime-summary-card"
+            label="Dropped Events"
+            value={formatNumber(droppedEvents)}
+            detail="Events already shed under the current fail-open pressure posture"
+          />
+        </MetricGrid>
+      ) : undefined}
+    />
   );
 }

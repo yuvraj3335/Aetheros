@@ -117,6 +117,22 @@ describe('React operator UI shell', () => {
   });
 
   it.each([
+    ['/ui/', 'Dashboard', 'overview'],
+    ['/ui/events', 'Event Inspector', 'operations'],
+    ['/ui/recipes', 'Recipes', 'discovery'],
+    ['/ui/setup', 'Setup', 'authoring'],
+    ['/ui/configuration', 'Configuration', 'review'],
+  ])('exposes the active route template on the shared shell for %s', async (pathname, heading, template) => {
+    const { container } = renderOperatorUiAt(pathname);
+
+    await screen.findByRole('heading', { name: heading });
+
+    await waitFor(() => {
+      expect(container.querySelector('.page-shell')).toHaveAttribute('data-route-template', template);
+    });
+  });
+
+  it.each([
     ['/ui/', 'Dashboard'],
     ['/ui/capabilities', 'Catalog'],
     ['/ui/setup', 'Setup'],

@@ -229,7 +229,7 @@ export function AppShell(): JSX.Element {
           </div>
         </header>
 
-        <div className="page-shell">
+        <div className="page-shell" data-route-template={activeRoute?.template}>
           <Outlet />
         </div>
       </main>
