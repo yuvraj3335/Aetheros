@@ -132,6 +132,19 @@ function extractStyleRule(selector: string): string {
   return fallbackMatch.body;
 }
 
+function extractSelectorRule(selectorText: string): string {
+  const rules = parseCssRules(sharedStyles);
+  const matches = rules
+    .filter((rule) => splitSelectorList(rule.selector).includes(selectorText))
+    .map((rule) => rule.body.trim());
+
+  if (matches.length === 0) {
+    throw new Error(`Missing shared style rule for selector ${selectorText}`);
+  }
+
+  return matches.join('\n');
+}
+
 function ToastHarness(): JSX.Element {
   const { pushToast } = useOperatorUiState();
 
@@ -329,5 +342,45 @@ describe('shared UI components', () => {
     expect(badgeRule).toContain('border: 0');
     expect(statusDotRule).toContain('display: inline-block');
     expect(statusDotRule).toContain('background: currentColor');
+  });
+
+  it('guards the shared four-level typography scale across shell and content primitives', () => {
+    const rootRule = extractSelectorRule(':root');
+    const pageTitleRule = extractSelectorRule('.page-header h1');
+    const shellSectionRule = extractSelectorRule('.sidebar-brand-copy h1');
+    const pageSectionRule = extractSelectorRule('.page-shell h2');
+    const primaryValueRule = extractSelectorRule('.metric-value');
+    const authoringValueRule = extractSelectorRule('.authoring-stat dd');
+    const secondaryLabelRule = extractSelectorRule('.eyebrow');
+    const compareLabelRule = extractSelectorRule('.runtime-compare-label');
+    const fieldLabelRule = extractSelectorRule('.field-label');
+    const badgeRule = extractSelectorRule('.badge');
+    const supportingRule = extractSelectorRule('.muted-copy');
+    const topbarStatusRule = extractSelectorRule('.topbar-status');
+
+    expect(rootRule).toContain('--type-page-title:');
+    expect(rootRule).toContain('--type-section-title:');
+    expect(rootRule).toContain('--type-primary-value:');
+    expect(rootRule).toContain('--type-secondary-label:');
+    expect(rootRule).toContain('--type-supporting:');
+
+    expect(pageTitleRule).toContain('font-size: var(--type-page-title)');
+    expect(pageTitleRule).toContain('font-weight: var(--weight-page-title)');
+    expect(shellSectionRule).toContain('font-size: var(--type-section-title)');
+    expect(pageSectionRule).toContain('font-size: var(--type-section-title)');
+
+    expect(primaryValueRule).toContain('font-size: var(--type-primary-value)');
+    expect(primaryValueRule).toContain('font-weight: var(--weight-primary-value)');
+    expect(authoringValueRule).toContain('font-size: var(--type-primary-value)');
+
+    expect(secondaryLabelRule).toContain('font-size: var(--type-secondary-label)');
+    expect(secondaryLabelRule).toContain('font-weight: var(--weight-secondary-label)');
+    expect(compareLabelRule).toContain('font-size: var(--type-secondary-label)');
+    expect(fieldLabelRule).toContain('font-size: var(--type-secondary-label)');
+    expect(fieldLabelRule).toContain('text-transform: uppercase');
+    expect(badgeRule).toContain('font-size: var(--type-secondary-label)');
+
+    expect(supportingRule).toContain('font-size: var(--type-supporting)');
+    expect(topbarStatusRule).toContain('font-size: var(--type-supporting)');
   });
 });

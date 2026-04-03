@@ -55,10 +55,14 @@
   --sticky-top: 5rem;
   --sidebar-width: 216px;
   --type-page-title: clamp(2rem, 1.55rem + 1vw, 2.5rem);
-  --type-section-title: 1.22rem;
-  --type-primary-value: 1.5rem;
+  --type-section-title: clamp(1.08rem, 1.02rem + 0.18vw, 1.18rem);
+  --type-primary-value: clamp(1.4rem, 1.28rem + 0.32vw, 1.56rem);
   --type-secondary-label: 0.72rem;
-  --type-supporting: 0.94rem;
+  --type-supporting: 1rem;
+  --weight-page-title: 640;
+  --weight-section-title: 620;
+  --weight-primary-value: 650;
+  --weight-secondary-label: 700;
   font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -155,10 +159,10 @@ textarea {
 
 .sidebar-brand-copy h1 {
   margin: 0;
-  font-size: 1.12rem;
-  line-height: 1.12;
+  font-size: var(--type-section-title);
+  line-height: 1.2;
   letter-spacing: -0.02em;
-  font-weight: 620;
+  font-weight: var(--weight-section-title);
 }
 
 .sidebar-brand-badge {
@@ -169,8 +173,8 @@ textarea {
   border-radius: 0;
   border: 0;
   color: var(--text-sidebar-muted);
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
   background: transparent;
 }
 
@@ -180,6 +184,8 @@ textarea {
 .panel-header h2,
 .card-header h2,
 .metric-value,
+.page-shell h2,
+.page-shell h3,
 .empty-state h3,
 .feature-card h3 {
   margin: 0;
@@ -190,11 +196,18 @@ textarea {
 .topbar h2,
 .page-header h1 {
   line-height: 1.05;
-  font-weight: 620;
+  font-weight: var(--weight-page-title);
 }
 
 .page-header h1 {
   font-size: var(--type-page-title);
+}
+
+.page-shell h2,
+.page-shell h3 {
+  font-size: var(--type-section-title);
+  line-height: 1.2;
+  font-weight: var(--weight-section-title);
 }
 
 .panel-header h2,
@@ -203,7 +216,7 @@ textarea {
 .feature-card h3 {
   font-size: var(--type-section-title);
   line-height: 1.2;
-  font-weight: 620;
+  font-weight: var(--weight-section-title);
 }
 
 .brand-kicker,
@@ -214,7 +227,7 @@ textarea {
   text-transform: uppercase;
   letter-spacing: 0.11em;
   font-size: var(--type-secondary-label);
-  font-weight: 700;
+  font-weight: var(--weight-secondary-label);
 }
 
 .brand-kicker,
@@ -243,7 +256,7 @@ textarea {
 .sidebar-tagline {
   margin: 0;
   color: var(--text-sidebar-muted);
-  font-size: 0.82rem;
+  font-size: var(--type-supporting);
   line-height: 1.45;
 }
 
@@ -277,8 +290,8 @@ textarea {
   color: var(--text-sidebar-muted);
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
 }
 
 .nav-link {
@@ -347,8 +360,8 @@ textarea {
   display: block;
   margin: 0 0 0.15rem;
   color: var(--text-soft);
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -361,7 +374,7 @@ textarea {
   padding-top: 0.15rem;
   border-top: 1px solid var(--border-subtle);
   color: var(--text-sidebar-muted);
-  font-size: 0.79rem;
+  font-size: var(--type-supporting);
   line-height: 1.45;
 }
 
@@ -447,7 +460,7 @@ textarea {
 .sidebar-footnote {
   margin: 0;
   color: var(--text-sidebar-muted);
-  font-size: 0.76rem;
+  font-size: var(--type-supporting);
   line-height: 1.45;
 }
 
@@ -494,7 +507,7 @@ textarea {
   gap: 0.3rem;
   align-items: center;
   color: var(--text-muted);
-  font-size: 0.83rem;
+  font-size: var(--type-supporting);
 }
 
 .topbar-status-item {
@@ -523,7 +536,7 @@ textarea {
   color: var(--text-muted);
   text-decoration: none;
   font-weight: 600;
-  font-size: 0.84rem;
+  font-size: var(--type-supporting);
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
@@ -869,8 +882,8 @@ textarea {
 
 .discovery-inline-meta {
   color: var(--text-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -915,7 +928,6 @@ textarea {
 
 .recipe-selection-heading h3 {
   margin: 0;
-  font-size: 1rem;
 }
 
 .discovery-capability-list {
@@ -962,7 +974,7 @@ textarea {
   border: 0;
   background: transparent;
   color: var(--text-soft);
-  font-size: 0.76rem;
+  font-size: var(--type-supporting);
   line-height: 1.35;
 }
 
@@ -1319,7 +1331,7 @@ textarea {
 
 .metric-value {
   font-size: var(--type-primary-value);
-  font-weight: 650;
+  font-weight: var(--weight-primary-value);
   line-height: 1;
   letter-spacing: -0.03em;
   color: var(--text);
@@ -1379,7 +1391,7 @@ textarea {
 }
 
 .runtime-summary-card .metric-value {
-  font-size: 1.56rem;
+  font-size: var(--type-primary-value);
 }
 
 .runtime-summary-card .metric-detail {
@@ -1666,7 +1678,7 @@ textarea {
 
 .runtime-endpoint-card code,
 .runtime-recommendation-card code {
-  font-size: 0.84rem;
+  font-size: var(--type-supporting);
 }
 
 .runtime-table {
@@ -1802,8 +1814,8 @@ textarea {
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
 }
 
 .runtime-compare-row {
@@ -1817,11 +1829,14 @@ textarea {
 
 .runtime-compare-label {
   color: var(--text-muted);
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .runtime-compare-value {
   min-width: 0;
-  font-weight: 600;
   color: var(--text);
 }
 
@@ -2182,6 +2197,7 @@ textarea {
 .table-subtle {
   margin: 0.25rem 0 0;
   color: var(--text-muted);
+  font-size: var(--type-supporting);
   line-height: 1.5;
 }
 
@@ -2348,8 +2364,8 @@ textarea {
 
 .authoring-stat dt {
   color: var(--text-muted);
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
   letter-spacing: 0.11em;
   text-transform: uppercase;
 }
@@ -2357,8 +2373,8 @@ textarea {
 .authoring-stat dd {
   margin: 0;
   color: var(--text);
-  font-size: 1.38rem;
-  font-weight: 600;
+  font-size: var(--type-primary-value);
+  font-weight: var(--weight-primary-value);
   letter-spacing: -0.03em;
   line-height: 1.05;
 }
@@ -2498,8 +2514,9 @@ textarea {
 
 .setup-context-fact span {
   color: var(--text-muted);
-  font-size: 0.78rem;
-  letter-spacing: 0.06em;
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -2510,7 +2527,9 @@ textarea {
 
 .subsection-heading {
   margin: 0 0 0.65rem;
-  font-size: 1rem;
+  font-size: var(--type-section-title);
+  line-height: 1.2;
+  font-weight: var(--weight-section-title);
 }
 
 .panel-link {
@@ -2580,9 +2599,11 @@ textarea {
 }
 
 .field-label {
-  color: var(--text-soft);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  color: var(--text-muted);
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .field-control {
@@ -2648,8 +2669,8 @@ textarea {
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
 }
 
 .help-popover-copy,
@@ -2678,7 +2699,7 @@ textarea {
 
 .field-hint {
   color: var(--text-muted);
-  font-size: 0.88rem;
+  font-size: var(--type-supporting);
 }
 
 .import-dropzone {
@@ -2812,7 +2833,8 @@ textarea {
   top: 0;
   background: var(--bg-panel-strong);
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
   text-transform: uppercase;
   letter-spacing: 0.12em;
 }
@@ -2850,7 +2872,7 @@ textarea {
   background: var(--surface-code);
   color: var(--text-soft);
   font-family: "IBM Plex Mono", "SFMono-Regular", monospace;
-  font-size: 0.86rem;
+  font-size: var(--type-supporting);
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
@@ -2934,8 +2956,8 @@ textarea {
   border-radius: 0;
   border: 0;
   background: transparent;
-  font-size: 0.74rem;
-  font-weight: 600;
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
   text-transform: none;
   color: var(--text-soft);
 }
@@ -2977,7 +2999,7 @@ textarea {
   background: var(--surface-code);
   color: var(--text-soft);
   font-family: "IBM Plex Mono", "SFMono-Regular", monospace;
-  font-size: 0.85em;
+  font-size: var(--type-supporting);
 }
 
 .toast-stack {
