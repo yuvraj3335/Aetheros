@@ -232,7 +232,7 @@ export function ProcessingPage(): JSX.Element {
               {...withHelpId({
                 title: 'Processing library',
                 subtitle: 'Review the live enrichment and privacy assets before you open a new draft.',
-                className: 'authoring-surface-card processing-library-card authoring-workspace-card',
+                className: 'authoring-surface-card processing-library-card authoring-workspace-card authoring-primary-workspace',
               }, 'enrichment-profiles')}
             >
               <AuthoringStatStrip
@@ -293,7 +293,7 @@ export function ProcessingPage(): JSX.Element {
               eyebrow="Apply Path"
               title="Draft processing assets"
               summary="Build one reusable processing asset at a time, preview the merged logging config, then commit it through config history once it looks right."
-              className="authoring-sidebar-rail"
+              className="authoring-sidebar-rail authoring-support-rail"
               facts={[
                 { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
                 { label: 'Asset name', value: draft.name.trim() || 'Not set yet' },
@@ -314,7 +314,7 @@ export function ProcessingPage(): JSX.Element {
 
           <Card {...withHelpId({ title: 'Create or update processing assets', className: 'processing-draft-card authoring-workspace-card' }, 'enrichment-profiles')}>
             <div className="authoring-workflow-grid">
-              <div className="authoring-section-stack">
+              <div className="authoring-section-stack authoring-primary-column">
                 <AuthoringSection
                   title="Asset details"
                   summary="Choose whether you are editing enrichment, processors, redaction, or masking, then name the reusable asset clearly before you define its JSON."
@@ -355,7 +355,7 @@ export function ProcessingPage(): JSX.Element {
               </div>
 
               <AuthoringGuide
-                className="authoring-sidebar-rail"
+                className="authoring-sidebar-rail authoring-support-rail"
                 eyebrow="Preview"
                 title="Review the merged processing config"
                 summary="The preview shows the full logging config after the current enrichment or privacy asset is merged into the live runtime snapshot."
@@ -402,7 +402,7 @@ export function ProcessingPage(): JSX.Element {
             }, 'privacy-preview')}
           >
             <div className="authoring-workflow-grid">
-              <div className="authoring-section-stack">
+              <div className="authoring-section-stack authoring-primary-column">
                 <AuthoringSection
                   title="Preview source"
                   summary="Choose whether the preview should start from a recent event already captured by PlugCore or from a guided sample you can edit directly."
@@ -491,7 +491,7 @@ export function ProcessingPage(): JSX.Element {
               </div>
 
               <AuthoringGuide
-                className="authoring-sidebar-rail"
+                className="authoring-sidebar-rail authoring-support-rail"
                 eyebrow="Preview"
                 title="Run the privacy pipeline"
                 summary="This preview never mutates runtime state. It resolves the effective privacy config, applies it to a recent or sample event, and shows the before/after diff."

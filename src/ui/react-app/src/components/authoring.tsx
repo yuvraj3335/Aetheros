@@ -23,7 +23,7 @@ export function AuthoringSection({
           <p className="muted-copy">{summary}</p>
         </div>
       </div>
-      <div className={layout === 'grid' ? 'form-grid workflow-section-fields' : 'page-stack'}>
+      <div className={layout === 'grid' ? 'workflow-form-grid workflow-section-fields' : 'page-stack'}>
         {children}
       </div>
     </section>

@@ -441,26 +441,21 @@ function buildStepGuide(
 
 const SetupFieldSection = AuthoringSection;
 
-function SetupStepGuide({
+function SetupStepRail({
   step,
-  draft,
+  guide,
   welcomePath,
-  preflightResult,
 }: {
   step: number;
-  draft: SetupDraft;
+  guide: ReturnType<typeof buildStepGuide>;
   welcomePath: WelcomeSetupPath | null;
-  preflightResult: Record<string, unknown> | null;
 }): JSX.Element {
-  const guide = buildStepGuide(step, draft, preflightResult);
-
   return (
-    <div className="workflow-stage">
-      <div className="workflow-stage-header">
+    <section className="setup-step-rail">
+      <div className="setup-step-rail-head">
         <div className="workflow-stage-copy">
           <p className="eyebrow">Step {step + 1} of {STEPS.length}</p>
           <h3>{guide.title}</h3>
-          <p className="muted-copy">{guide.summary}</p>
         </div>
         <div className="workflow-stage-pills">
           <Badge tone="info">{STEPS[step]}</Badge>
@@ -468,18 +463,16 @@ function SetupStepGuide({
         </div>
       </div>
 
-      <div className="workflow-guide-card authoring-sidebar-rail">
-        <div className="setup-step-facts">
-          <p className="eyebrow">What To Verify</p>
-          <KeyValueList entries={guide.facts} />
-        </div>
-        <ul className="compact-list setup-step-checklist">
-          {guide.bullets.map((bullet) => (
-            <li key={bullet}>{bullet}</li>
-          ))}
-        </ul>
+      <div className="setup-step-facts">
+        <p className="eyebrow">What To Verify</p>
+        <KeyValueList entries={guide.facts} />
       </div>
-    </div>
+      <ul className="compact-list setup-step-checklist">
+        {guide.bullets.map((bullet) => (
+          <li key={bullet}>{bullet}</li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -508,6 +501,10 @@ export function SetupPage(): JSX.Element {
   const previewConfig = useMemo(
     () => buildSetupConfig(draft, liveLoggingConfig, hydratedDestinationRef),
     [draft, hydratedDestinationRef, liveLoggingConfig],
+  );
+  const stepGuide = useMemo(
+    () => buildStepGuide(step, draft, preflightResult),
+    [draft, preflightResult, step],
   );
 
   useEffect(() => {
@@ -673,16 +670,9 @@ export function SetupPage(): JSX.Element {
             {...withHelpId({
               title: STEPS[step],
               subtitle: STEP_SUMMARIES[step],
-              className: 'setup-stage-card authoring-workspace-card',
+              className: 'setup-stage-card authoring-workspace-card authoring-primary-workspace',
             }, STEP_CARD_HELP_IDS[step])}
           >
-            <SetupStepGuide
-              step={step}
-              draft={draft}
-              welcomePath={welcomePath}
-              preflightResult={preflightResult}
-            />
-
             {step === 0 ? renderBasicsStep(draft, setDraft, welcomePath) : null}
             {step === 1 ? renderLocalStep(draft, setDraft) : null}
             {step === 2 ? renderRemoteStep(draft, setDraft) : null}
@@ -752,8 +742,8 @@ export function SetupPage(): JSX.Element {
           <Card
             {...withHelpId({
               title: 'Wizard Progress',
-              subtitle: STEP_SUMMARIES[step],
-              className: 'authoring-rail-card',
+              subtitle: 'Track the sequence and use the current-step checklist without leaving the active form.',
+              className: 'authoring-rail-card setup-progress-card',
             }, 'guided-setup')}
           >
             <div className="wizard-steps">
@@ -775,6 +765,11 @@ export function SetupPage(): JSX.Element {
                 </button>
               ))}
             </div>
+            <SetupStepRail
+              step={step}
+              guide={stepGuide}
+              welcomePath={welcomePath}
+            />
           </Card>
         </div>
       </div>

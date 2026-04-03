@@ -197,7 +197,7 @@ function SharedPrimitiveHarness(): JSX.Element {
           </Field>
         </AuthoringSection>
         <AuthoringGuide
-          className="authoring-sidebar-rail"
+          className="authoring-sidebar-rail authoring-support-rail"
           eyebrow="Apply Path"
           title="Preview before apply"
           summary="Guidance rails keep the status and actions aligned across authoring routes."
@@ -292,6 +292,8 @@ describe('shared UI components', () => {
     const nestedCardRule = extractStyleRule('nested-card');
     const authoringWorkspaceCardRule = extractStyleRule('authoring-workspace-card');
     const authoringSidebarRailRule = extractStyleRule('authoring-sidebar-rail');
+    const workflowFormGridRule = extractStyleRule('workflow-form-grid');
+    const configurationInteropGridRule = extractStyleRule('configuration-interop-grid');
     const authoringPreviewPanelRule = extractStyleRule('authoring-preview-panel');
     const authoringStatStripRule = extractStyleRule('authoring-stat-strip');
     const discoveryFocusCardRule = extractStyleRule('discovery-focus-card');
@@ -312,6 +314,8 @@ describe('shared UI components', () => {
     expect(authoringWorkspaceCardRule).toContain('background: transparent');
     expect(authoringSidebarRailRule).toContain('padding: 0');
     expect(authoringSidebarRailRule).toContain('border: 0');
+    expect(workflowFormGridRule).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
+    expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1.48fr) minmax(240px, 0.52fr)');
     expect(authoringPreviewPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(authoringStatStripRule).toContain('grid-template-columns');
     expect(discoveryFocusCardRule).toContain('border: 1px solid var(--border-subtle)');

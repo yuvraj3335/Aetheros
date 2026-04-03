@@ -1,0 +1,101 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - generic [ref=e8]: /ui
+      - heading "Operator UI" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+    - navigation [ref=e12]:
+      - generic [ref=e13]:
+        - paragraph [ref=e14]: Overview
+        - generic [ref=e15]:
+          - link "Dashboard" [ref=e16] [cursor=pointer]:
+            - /url: /ui
+          - link "Capabilities" [ref=e17] [cursor=pointer]:
+            - /url: /ui/capabilities
+          - link "Setup" [ref=e18] [cursor=pointer]:
+            - /url: /ui/setup
+          - link "Recipes" [ref=e19] [cursor=pointer]:
+            - /url: /ui/recipes
+          - link "Learn" [ref=e20] [cursor=pointer]:
+            - /url: /ui/learn
+      - generic [ref=e21]:
+        - paragraph [ref=e22]: Runtime
+        - generic [ref=e23]:
+          - link "Channels" [ref=e24] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Outputs" [ref=e25] [cursor=pointer]:
+            - /url: /ui/outputs
+          - link "Event Inspector" [ref=e26] [cursor=pointer]:
+            - /url: /ui/events
+          - link "Payload Simulator" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+          - link "Delivery & Controls" [ref=e28] [cursor=pointer]:
+            - /url: /ui/delivery
+          - link "Spillover Ops" [ref=e29] [cursor=pointer]:
+            - /url: /ui/spillover
+          - link "Metrics & Alerts" [ref=e30] [cursor=pointer]:
+            - /url: /ui/metrics
+      - generic [ref=e31]:
+        - paragraph [ref=e32]: Configure
+        - generic [ref=e33]:
+          - link "Reusable Config" [ref=e34] [cursor=pointer]:
+            - /url: /ui/reuse
+          - link "Processing" [ref=e35] [cursor=pointer]:
+            - /url: /ui/processing
+          - link "Configuration" [ref=e36] [cursor=pointer]:
+            - /url: /ui/configuration
+    - generic [ref=e37]:
+      - region "Setup Progress" [ref=e38]:
+        - generic [ref=e39]:
+          - generic [ref=e40]:
+            - generic [ref=e41]:
+              - paragraph [ref=e42]: Setup Progress
+              - generic [ref=e43]: 0/5
+            - paragraph [ref=e44]: 0 of 5 onboarding milestones are configured.
+          - generic [ref=e45]: 0%
+        - progressbar "Setup progress 0% complete" [ref=e46]
+        - generic [ref=e47]:
+          - link "Upstream target Walk through PlugCore’s main logging decisions with a staged setup wizard, live preview, preflight checks, and one-click apply." [ref=e48] [cursor=pointer]:
+            - /url: /ui/setup
+            - strong [ref=e49]: Upstream target
+            - generic [ref=e50]: Walk through PlugCore’s main logging decisions with a staged setup wizard, live preview, preflight checks, and one-click apply.
+          - generic [ref=e51]:
+            - link "Local outputs Emit structured JSON or human-readable pretty-printed logs to standard output." [ref=e52] [cursor=pointer]:
+              - /url: /ui/setup
+              - strong [ref=e53]: Local outputs
+              - generic [ref=e54]: Emit structured JSON or human-readable pretty-printed logs to standard output.
+            - link "Remote destinations Add HTTP, OTLP, or sink destinations through the Setup and Outputs pages with guided forms, previews, and server-side validation." [ref=e55] [cursor=pointer]:
+              - /url: /ui/outputs
+              - strong [ref=e56]: Remote destinations
+              - generic [ref=e57]: Add HTTP, OTLP, or sink destinations through the Setup and Outputs pages with guided forms, previews, and server-side validation.
+            - link "Privacy & redaction Remove or replace sensitive headers, query parameters, and body fields before logging." [ref=e58] [cursor=pointer]:
+              - /url: /ui/processing
+              - strong [ref=e59]: Privacy & redaction
+              - generic [ref=e60]: Remove or replace sensitive headers, query parameters, and body fields before logging.
+      - paragraph [ref=e61]:
+        - generic [ref=e62]: Compatibility Alias
+        - text: "`/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI."
+  - main [ref=e63]:
+    - generic [ref=e64]:
+      - generic [ref=e66]:
+        - generic [ref=e67]: Admin status loading...
+        - generic [ref=e68]: /
+        - generic [ref=e69]: Logging status loading...
+      - link "API Docs" [ref=e71] [cursor=pointer]:
+        - /url: /api-docs
+    - generic [ref=e73]:
+      - generic [ref=e74]:
+        - generic [ref=e76]:
+          - generic [ref=e77]:
+            - heading "Setup" [level=1] [ref=e78]
+            - paragraph [ref=e79]: Guided logging setup with smart defaults, config preview, preflight checks, and one-click apply.
+          - paragraph [ref=e81]: Guided setup hydrates the live logging config before preview, preflight, or apply so your changes merge safely instead of overwriting the running sidecar with defaults.
+        - generic [ref=e83]:
+          - link "Learn more" [ref=e84] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-guided-setup
+          - button "Help for Guided Setup" [ref=e86] [cursor=pointer]: i
+      - generic [ref=e87]:
+        - heading "Loading current config" [level=2] [ref=e90]
+        - generic [ref=e92]: Loading the current logging config so the guided setup can merge your changes onto the live settings without overwriting them.

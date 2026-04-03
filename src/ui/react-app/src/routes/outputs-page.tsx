@@ -319,7 +319,7 @@ export function OutputsPage(): JSX.Element {
           {...withHelpId({
             title: 'Current destinations',
             subtitle: 'The runtime table below mirrors the live destination managers exposed by the logging plugin.',
-            className: 'authoring-workspace-card',
+            className: 'authoring-workspace-card authoring-primary-workspace',
           }, 'destination-workflows')}
         >
           {!pluginQuery.data?.runtime?.channels ? (
@@ -372,7 +372,7 @@ export function OutputsPage(): JSX.Element {
         </Card>
 
         <AuthoringGuide
-          className="authoring-sidebar-rail"
+          className="authoring-sidebar-rail authoring-support-rail"
           eyebrow="Authoring"
           title="Add a destination"
           summary="Start from the transport you need, then keep auth and routing as small as possible."
@@ -406,7 +406,7 @@ export function OutputsPage(): JSX.Element {
           {...withHelpId({
             title: 'Add destination draft',
             subtitle: 'Break the destination into smaller sections, then preview the merged logging config before apply.',
-            className: 'authoring-workspace-card',
+            className: 'authoring-workspace-card authoring-primary-workspace',
           }, 'destination-workflows')}
         >
           {configLoading ? (
@@ -423,7 +423,7 @@ export function OutputsPage(): JSX.Element {
           {preview?.error ? <Notice tone="danger">{preview.error}</Notice> : null}
 
           <div className="outputs-draft-layout">
-            <div className="workflow-section-stack">
+            <div className="workflow-section-stack authoring-primary-column">
               <AuthoringSection
                 title="Destination basics"
                 summary="Start with the transport, endpoint, and template so operators can see the topology before the details."
@@ -544,7 +544,7 @@ export function OutputsPage(): JSX.Element {
             </div>
 
             <AuthoringGuide
-              className="authoring-sidebar-rail"
+              className="authoring-sidebar-rail authoring-support-rail"
               eyebrow="Apply Path"
               title="Preview the merged config"
               summary="The draft preview uses the live logging config as its base, then the apply action posts that full merged config through the standard config-history endpoint."

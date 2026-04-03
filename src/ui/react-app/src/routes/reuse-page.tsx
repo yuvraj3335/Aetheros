@@ -201,7 +201,7 @@ export function ReusePage(): JSX.Element {
               {...withHelpId({
                 title: 'Reusable library',
                 subtitle: 'Review the live defaults and templates first, then open a focused draft when you need to change one.',
-                className: 'authoring-surface-card reuse-library-card authoring-workspace-card',
+                className: 'authoring-surface-card reuse-library-card authoring-workspace-card authoring-primary-workspace',
               }, 'templates-defaults')}
             >
               <AuthoringStatStrip
@@ -259,7 +259,7 @@ export function ReusePage(): JSX.Element {
               eyebrow="Apply Path"
               title="Draft reusable config"
               summary="Build one reusable definition at a time, preview the merged logging config, then commit it through the same config-history path used by the rest of the authoring UI."
-              className="authoring-sidebar-rail"
+              className="authoring-sidebar-rail authoring-support-rail"
               facts={[
                 { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
                 { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },
@@ -280,7 +280,7 @@ export function ReusePage(): JSX.Element {
 
           <Card {...withHelpId({ title: 'Create or update reusable config', className: 'reuse-draft-card authoring-workspace-card' }, 'templates-defaults')}>
             <div className="authoring-workflow-grid">
-              <div className="authoring-section-stack">
+              <div className="authoring-section-stack authoring-primary-column">
                 <AuthoringSection
                   title="Definition details"
                   summary="Choose the reusable asset type first, then name it clearly so outputs and delivery policies can reference it without guesswork."
@@ -329,7 +329,7 @@ export function ReusePage(): JSX.Element {
               </div>
 
               <AuthoringGuide
-                className="authoring-sidebar-rail"
+                className="authoring-sidebar-rail authoring-support-rail"
                 eyebrow="Preview"
                 title="Review the merged config"
                 summary="The preview shows the full logging config after this reusable definition is merged into the live runtime snapshot."

@@ -495,7 +495,7 @@ export function ConfigurationPage(): JSX.Element {
         {...withHelpId({
           title: 'Logging config editor',
           subtitle: 'All edits still apply through config-history so changes remain auditable.',
-          className: 'authoring-surface-card configuration-editor-card authoring-workspace-card',
+          className: 'authoring-surface-card configuration-editor-card authoring-workspace-card authoring-primary-workspace',
         }, 'config-history')}
       >
         {configLoading ? <Notice tone="info">Loading the current logging config from the admin API.</Notice> : null}
@@ -513,7 +513,7 @@ export function ConfigurationPage(): JSX.Element {
           </Notice>
         ) : null}
         <div className="authoring-workflow-grid">
-          <div className="authoring-section-stack">
+          <div className="authoring-section-stack authoring-primary-column">
             <AuthoringSection
               title="Draft details"
               summary="Keep the JSON editor and revision summary together so you can see exactly what will land in config history before you apply it."
@@ -577,7 +577,7 @@ export function ConfigurationPage(): JSX.Element {
           </div>
 
           <AuthoringGuide
-            className="authoring-sidebar-rail"
+            className="authoring-sidebar-rail authoring-support-rail"
             eyebrow="Apply Path"
             title="Review the authoring posture"
             summary="The editor works against the live logging config snapshot, validation stays server-backed, and apply still posts the full merged config through the config-history endpoint."
@@ -619,7 +619,7 @@ export function ConfigurationPage(): JSX.Element {
         }, 'config-interop')}
       >
         <div className="configuration-interop-grid">
-          <section className="authoring-section-stack">
+          <section className="authoring-section-stack configuration-interop-main authoring-primary-column">
             <div className="authoring-preview-panel-head">
               <div>
                 <h2>Import preview</h2>
@@ -746,7 +746,7 @@ export function ConfigurationPage(): JSX.Element {
             </div>
           </section>
 
-          <section className="authoring-section-stack">
+          <section className="authoring-section-stack configuration-interop-rail authoring-support-rail">
             <div className="authoring-preview-panel-head">
               <div>
                 <h2>Export preview</h2>
@@ -754,7 +754,7 @@ export function ConfigurationPage(): JSX.Element {
               </div>
             </div>
             <AuthoringGuide
-              className="authoring-sidebar-rail"
+              className="authoring-sidebar-rail authoring-support-rail"
               eyebrow="Export"
               title="Render the current config"
               summary="Choose the format you want to share. Export preview always reflects the current live logging config snapshot rather than any unsaved editor draft."
@@ -832,7 +832,7 @@ export function ConfigurationPage(): JSX.Element {
         ) : null}
 
         <div className="configuration-rules-layout">
-          <div className="authoring-section-stack">
+          <div className="authoring-section-stack authoring-primary-column">
             {!rulesUnavailable ? (
               <AuthoringSection
                 title="Rule inventory"
@@ -915,7 +915,7 @@ export function ConfigurationPage(): JSX.Element {
             ) : null}
           </div>
 
-          <div className="authoring-section-stack">
+          <div className="authoring-section-stack authoring-support-rail">
             <AuthoringSection
               title="Rule draft"
               summary="Create or update one rule at a time, then use the table actions to dry-run or edit an existing rule without losing the current draft context."
@@ -997,7 +997,7 @@ export function ConfigurationPage(): JSX.Element {
           </Notice>
         ) : null}
         <div className="configuration-history-layout">
-          <div className="authoring-section-stack">
+          <div className="authoring-section-stack authoring-primary-column">
             <AuthoringSection
               title="Revision controls"
               summary="Pick a stored revision first, then preview the snapshot, inspect its diff, or roll back when you are ready."
@@ -1049,7 +1049,7 @@ export function ConfigurationPage(): JSX.Element {
           </div>
 
           <AuthoringGuide
-            className="authoring-sidebar-rail"
+            className="authoring-sidebar-rail authoring-support-rail"
             eyebrow="Preview"
             title="Selected history payload"
             summary="History previews stay sanitized. Use them to inspect stored snapshots and diffs without accidentally treating the editor draft as the source of truth."

@@ -1850,6 +1850,7 @@ textarea {
 .welcome-grid,
 .welcome-path-grid,
 .welcome-column,
+.workflow-form-grid,
 .form-grid,
 .filter-grid {
   display: grid;
@@ -1863,7 +1864,7 @@ textarea {
 
 .dashboard-focus-grid,
 .setup-flow-layout {
-  grid-template-columns: minmax(0, 1.18fr) minmax(280px, 0.72fr);
+  grid-template-columns: minmax(0, 1.58fr) minmax(240px, 0.42fr);
   align-items: start;
 }
 
@@ -1884,6 +1885,11 @@ textarea {
 .form-grid,
 .filter-grid {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.workflow-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
 }
 
 .stack-list,
@@ -2164,11 +2170,10 @@ textarea {
 .configuration-history-layout,
 .configuration-rules-layout,
 .outputs-draft-layout {
-  grid-template-columns: minmax(0, 1.08fr) minmax(240px, 0.72fr);
+  grid-template-columns: minmax(0, 1.44fr) minmax(240px, 0.56fr);
   align-items: start;
 }
 
-.configuration-interop-grid,
 .authoring-preview-grid,
 .authoring-summary-grid,
 .authoring-surface-grid {
@@ -2176,10 +2181,23 @@ textarea {
   align-items: start;
 }
 
+.configuration-interop-grid {
+  grid-template-columns: minmax(0, 1.48fr) minmax(240px, 0.52fr);
+  align-items: start;
+}
+
 .authoring-guide-card {
   background: transparent;
   border-color: var(--border);
   box-shadow: none;
+}
+
+.authoring-primary-workspace,
+.authoring-primary-column,
+.authoring-support-rail,
+.configuration-interop-main,
+.configuration-interop-rail {
+  min-width: 0;
 }
 
 .authoring-workspace-card,
@@ -2335,7 +2353,7 @@ textarea {
 }
 
 .outputs-workflow-grid {
-  grid-template-columns: minmax(0, 1.18fr) minmax(280px, 0.82fr);
+  grid-template-columns: minmax(0, 1.54fr) minmax(240px, 0.46fr);
   align-items: start;
 }
 
@@ -2343,11 +2361,39 @@ textarea {
 .authoring-workflow-grid > :last-child,
 .outputs-workflow-grid > :last-child,
 .outputs-draft-layout > :last-child,
+.configuration-interop-grid > :last-child,
 .configuration-rules-layout > :last-child,
 .configuration-history-layout > :last-child {
   position: sticky;
   top: calc(var(--sticky-top) + 0.2rem);
   align-self: start;
+}
+
+.configuration-interop-grid .authoring-preview-grid {
+  grid-template-columns: 1fr;
+}
+
+.setup-progress-card .card-body {
+  gap: 1rem;
+}
+
+.setup-step-rail {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.setup-step-rail-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.setup-step-rail .kv-list {
+  margin: 0;
 }
 
 .outputs-empty-actions {
@@ -2971,6 +3017,7 @@ textarea {
   .authoring-workflow-grid > :last-child,
   .outputs-workflow-grid > :last-child,
   .outputs-draft-layout > :last-child,
+  .configuration-interop-grid > :last-child,
   .configuration-rules-layout > :last-child,
   .configuration-history-layout > :last-child {
     position: static;
@@ -3059,6 +3106,7 @@ textarea {
   .authoring-workflow-grid > :first-child,
   .outputs-workflow-grid > :first-child,
   .outputs-draft-layout > :first-child,
+  .configuration-interop-grid > :first-child,
   .configuration-rules-layout > :first-child,
   .configuration-history-layout > :first-child {
     order: 2;
@@ -3068,6 +3116,7 @@ textarea {
   .authoring-workflow-grid > :last-child,
   .outputs-workflow-grid > :last-child,
   .outputs-draft-layout > :last-child,
+  .configuration-interop-grid > :last-child,
   .configuration-rules-layout > :last-child,
   .configuration-history-layout > :last-child {
     order: 1;
@@ -3083,8 +3132,10 @@ textarea {
   .dashboard-first-run-hero,
   .discovery-lead-layout,
   .discovery-workspace-layout,
+  .workflow-form-grid,
   .authoring-workflow-grid,
   .configuration-history-layout,
+  .configuration-interop-grid,
   .configuration-rules-layout,
   .discovery-api-layout,
   .setup-flow-layout,
@@ -3128,6 +3179,7 @@ textarea {
 
   .dashboard-first-run-actions,
   .setup-context-badges,
+  .setup-step-rail-head .workflow-stage-pills,
   .workflow-stage-pills,
   .dashboard-check-actions,
   .recipe-selection-heading,

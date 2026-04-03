@@ -1,0 +1,240 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - generic [ref=e8]: /ui
+      - heading "Operator UI" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+    - navigation [ref=e12]:
+      - generic [ref=e13]:
+        - paragraph [ref=e14]: Overview
+        - generic [ref=e15]:
+          - link "Dashboard" [ref=e16] [cursor=pointer]:
+            - /url: /ui
+          - link "Capabilities" [ref=e17] [cursor=pointer]:
+            - /url: /ui/capabilities
+          - link "Setup" [ref=e18] [cursor=pointer]:
+            - /url: /ui/setup
+          - link "Recipes" [ref=e19] [cursor=pointer]:
+            - /url: /ui/recipes
+          - link "Learn" [ref=e20] [cursor=pointer]:
+            - /url: /ui/learn
+      - generic [ref=e21]:
+        - paragraph [ref=e22]: Runtime
+        - generic [ref=e23]:
+          - link "Channels" [ref=e24] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Outputs" [ref=e25] [cursor=pointer]:
+            - /url: /ui/outputs
+          - link "Event Inspector" [ref=e26] [cursor=pointer]:
+            - /url: /ui/events
+          - link "Payload Simulator" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+          - link "Delivery & Controls" [ref=e28] [cursor=pointer]:
+            - /url: /ui/delivery
+          - link "Spillover Ops" [ref=e29] [cursor=pointer]:
+            - /url: /ui/spillover
+          - link "Metrics & Alerts" [ref=e30] [cursor=pointer]:
+            - /url: /ui/metrics
+      - generic [ref=e31]:
+        - paragraph [ref=e32]: Configure
+        - generic [ref=e33]:
+          - link "Reusable Config" [ref=e34] [cursor=pointer]:
+            - /url: /ui/reuse
+          - link "Processing" [ref=e35] [cursor=pointer]:
+            - /url: /ui/processing
+          - link "Configuration" [ref=e36] [cursor=pointer]:
+            - /url: /ui/configuration
+    - generic [ref=e37]:
+      - region "Setup Progress" [ref=e38]:
+        - generic [ref=e39]:
+          - generic [ref=e40]:
+            - generic [ref=e41]:
+              - paragraph [ref=e42]: Setup Progress
+              - generic [ref=e43]: 1/5
+            - paragraph [ref=e44]: 1 of 5 onboarding milestones are configured.
+          - generic [ref=e45]: 20%
+        - progressbar "Setup progress 20% complete" [ref=e46]
+        - generic [ref=e48]:
+          - link "Local outputs Emit structured JSON or human-readable pretty-printed logs to standard output." [ref=e49] [cursor=pointer]:
+            - /url: /ui/setup
+            - strong [ref=e50]: Local outputs
+            - generic [ref=e51]: Emit structured JSON or human-readable pretty-printed logs to standard output.
+          - generic [ref=e52]:
+            - link "Remote destinations Add HTTP, OTLP, or sink destinations through the Setup and Outputs pages with guided forms, previews, and server-side validation." [ref=e53] [cursor=pointer]:
+              - /url: /ui/outputs
+              - strong [ref=e54]: Remote destinations
+              - generic [ref=e55]: Add HTTP, OTLP, or sink destinations through the Setup and Outputs pages with guided forms, previews, and server-side validation.
+            - link "Privacy & redaction Remove or replace sensitive headers, query parameters, and body fields before logging." [ref=e56] [cursor=pointer]:
+              - /url: /ui/processing
+              - strong [ref=e57]: Privacy & redaction
+              - generic [ref=e58]: Remove or replace sensitive headers, query parameters, and body fields before logging.
+            - link "Rules Override logging behavior per-request based on path, method, IP, or header matching with live match counters." [ref=e59] [cursor=pointer]:
+              - /url: /ui/configuration
+              - strong [ref=e60]: Rules
+              - generic [ref=e61]: Override logging behavior per-request based on path, method, IP, or header matching with live match counters.
+      - paragraph [ref=e62]:
+        - generic [ref=e63]: Compatibility Alias
+        - text: "`/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI."
+  - main [ref=e64]:
+    - generic [ref=e65]:
+      - generic [ref=e67]:
+        - generic [ref=e68]: Up 1m 38s
+        - generic [ref=e69]: /
+        - generic [ref=e70]: Logging active
+      - generic [ref=e71]:
+        - 'link "Guide: Send to Datadog" [ref=e72] [cursor=pointer]':
+          - /url: /ui/learn#tutorial-datadog
+        - link "API reference" [ref=e73] [cursor=pointer]:
+          - /url: /ui/learn#api-getConfig
+        - link "API Docs" [ref=e74] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e76]:
+      - generic [ref=e77]:
+        - generic [ref=e79]:
+          - generic [ref=e80]:
+            - heading "Reusable Config" [level=1] [ref=e81]
+            - paragraph [ref=e82]: Manage remote defaults plus reusable HTTP, OTLP, sink, and delivery templates without leaving the UI.
+          - paragraph [ref=e84]: These shared definitions feed the live template-resolution path used by outputs and rules, but every edit still applies through config history so the authoring trail stays reviewable.
+        - generic [ref=e86]:
+          - link "Learn more" [ref=e87] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-templates-defaults
+          - button "Help for Templates & Defaults" [ref=e89] [cursor=pointer]: i
+      - generic [ref=e90]:
+        - generic [ref=e91]:
+          - generic [ref=e92]:
+            - generic [ref=e93]:
+              - heading "Reusable library" [level=2] [ref=e94]
+              - paragraph [ref=e95]: Review the live defaults and templates first, then open a focused draft when you need to change one.
+            - generic [ref=e97]:
+              - link "Learn more" [ref=e98] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-templates-defaults
+              - button "Help for Templates & Defaults" [ref=e100] [cursor=pointer]: i
+          - generic [ref=e101]:
+            - generic [ref=e102]:
+              - generic [ref=e103]:
+                - term [ref=e104]: Remote defaults
+                - definition [ref=e105]: "0"
+                - paragraph [ref=e106]: Shared HTTP, OTLP, and sink defaults the runtime can fan out into concrete outputs.
+              - generic [ref=e107]:
+                - term [ref=e108]: Output templates
+                - definition [ref=e109]: "0"
+                - paragraph [ref=e110]: Named output building blocks currently available to guided destination workflows.
+              - generic [ref=e111]:
+                - term [ref=e112]: Delivery templates
+                - definition [ref=e113]: "0"
+                - paragraph [ref=e114]: Shared queue, retry, and spillover defaults operators can apply consistently.
+            - generic [ref=e115]:
+              - generic [ref=e116]:
+                - generic [ref=e118]:
+                  - heading "Remote defaults" [level=3] [ref=e119]
+                  - paragraph [ref=e120]: Live shared defaults resolved by outputs before explicit per-destination overrides.
+                - code [ref=e122]: "{}"
+              - generic [ref=e123]:
+                - generic [ref=e125]:
+                  - heading "Output templates" [level=3] [ref=e126]
+                  - paragraph [ref=e127]: Named HTTP, OTLP, and sink templates currently available to workflow authors.
+                - code [ref=e129]: "{}"
+              - generic [ref=e130]:
+                - generic [ref=e132]:
+                  - heading "Delivery templates" [level=3] [ref=e133]
+                  - paragraph [ref=e134]: Shared delivery defaults used to keep queue, retry, and spillover posture consistent.
+                - code [ref=e136]: "{}"
+        - complementary [ref=e137]:
+          - generic [ref=e138]:
+            - paragraph [ref=e139]: Apply Path
+            - heading "Draft reusable config" [level=3] [ref=e140]
+            - paragraph [ref=e141]: Build one reusable definition at a time, preview the merged logging config, then commit it through the same config-history path used by the rest of the authoring UI.
+            - generic [ref=e142]:
+              - generic [ref=e143]:
+                - term [ref=e144]: Selected kind
+                - definition [ref=e145]: template http
+              - generic [ref=e146]:
+                - term [ref=e147]: Definition name
+                - definition [ref=e148]: Not set yet
+              - generic [ref=e149]:
+                - term [ref=e150]: Preview status
+                - definition [ref=e151]: Waiting for draft input
+              - generic [ref=e152]:
+                - term [ref=e153]: Revision note
+                - definition [ref=e154]: Uses default apply summary
+          - generic [ref=e155]: Keep shared defaults and templates intentionally narrow so operators can still understand what each reusable asset is responsible for at a glance.
+      - generic [ref=e156]:
+        - generic [ref=e157]:
+          - heading "Create or update reusable config" [level=2] [ref=e159]
+          - generic [ref=e161]:
+            - link "Learn more" [ref=e162] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-templates-defaults
+            - button "Help for Templates & Defaults" [ref=e164] [cursor=pointer]: i
+        - generic [ref=e165]:
+          - generic [ref=e166]:
+            - generic [ref=e167]:
+              - generic [ref=e168]:
+                - generic [ref=e170]:
+                  - heading "Definition details" [level=3] [ref=e171]
+                  - paragraph [ref=e172]: Choose the reusable asset type first, then name it clearly so outputs and delivery policies can reference it without guesswork.
+                - generic [ref=e173]:
+                  - generic [ref=e174]:
+                    - generic [ref=e175]:
+                      - generic [ref=e176]: Kind
+                      - button "Help for Kind" [ref=e178] [cursor=pointer]: i
+                    - combobox "Kind" [ref=e180]:
+                      - 'option "Remote default: HTTP"'
+                      - 'option "Remote default: OTLP"'
+                      - 'option "Remote default: sink type"'
+                      - 'option "Template: HTTP output" [selected]'
+                      - 'option "Template: OTLP output"'
+                      - 'option "Template: sink output"'
+                      - 'option "Template: delivery"'
+                  - generic [ref=e181]:
+                    - generic [ref=e182]:
+                      - generic [ref=e183]: Name / type
+                      - button "Help for Name / type" [ref=e185] [cursor=pointer]: i
+                    - textbox "Name / type" [ref=e187]
+                    - generic [ref=e188]: Required for sink defaults and named templates.
+                  - generic [ref=e189]:
+                    - generic [ref=e190]:
+                      - generic [ref=e191]: Change summary
+                      - button "Help for Change summary" [ref=e193] [cursor=pointer]: i
+                    - textbox "Change summary" [ref=e195]
+              - generic [ref=e196]:
+                - generic [ref=e198]:
+                  - heading "Reusable config JSON" [level=3] [ref=e199]
+                  - paragraph [ref=e200]: Paste the exact remote-default, output-template, or delivery-template payload you want the runtime to resolve.
+                - generic [ref=e202]:
+                  - generic [ref=e203]:
+                    - generic [ref=e204]: Reusable config JSON
+                    - button "Help for Reusable config JSON" [ref=e206] [cursor=pointer]: i
+                  - textbox "Reusable config JSON" [ref=e208]:
+                    - /placeholder: "{\"headers\":{\"x-env\":\"prod\"},\"timeoutMs\":2000}"
+            - complementary [ref=e209]:
+              - generic [ref=e210]:
+                - paragraph [ref=e211]: Preview
+                - heading "Review the merged config" [level=3] [ref=e212]
+                - paragraph [ref=e213]: The preview shows the full logging config after this reusable definition is merged into the live runtime snapshot.
+                - generic [ref=e214]:
+                  - generic [ref=e215]:
+                    - term [ref=e216]: Apply readiness
+                    - definition [ref=e217]: Waiting for JSON
+                  - generic [ref=e218]:
+                    - term [ref=e219]: Live base config
+                    - definition [ref=e220]: Loaded from /plugins/logging
+                  - generic [ref=e221]:
+                    - term [ref=e222]: Export
+                    - definition [ref=e223]: Unavailable until preview succeeds
+              - generic [ref=e226]: Waiting for valid draft
+              - generic [ref=e227]:
+                - button "Apply reusable config" [disabled] [ref=e228]:
+                  - generic [ref=e229]: Apply reusable config
+                - button "Export YAML" [disabled] [ref=e230]:
+                  - generic [ref=e231]: Export YAML
+          - generic [ref=e232]: Fill in the reusable definition to generate a merged config preview here before you apply it.
+      - generic [ref=e234]:
+        - generic [ref=e235]:
+          - heading "Quick deletes" [level=2] [ref=e236]
+          - paragraph [ref=e237]: Remove a reusable definition by name from the current config.
+        - generic [ref=e239]:
+          - link "Learn more" [ref=e240] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-templates-defaults
+          - button "Help for Templates & Defaults" [ref=e242] [cursor=pointer]: i

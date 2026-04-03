@@ -71,8 +71,9 @@ describe('React operator UI visual guardrails', () => {
       '.setup-flow-layout',
       '.setup-flow-main',
       '.setup-flow-sidebar',
-      '.setup-stage-card',
+      '.setup-stage-card.authoring-primary-workspace',
       '.setup-context-panel.workflow-rail-card',
+      '.setup-step-rail',
       '.wizard-steps',
       '.workflow-action-row',
     ]);
@@ -151,9 +152,11 @@ describe('React operator UI visual guardrails', () => {
     await expectGuardrails(container, [
       '.authoring-workflow-grid',
       '.authoring-section-stack',
-      '.authoring-workspace-card',
-      '.authoring-sidebar-rail',
+      '.authoring-workspace-card.authoring-primary-workspace',
+      '.authoring-sidebar-rail.authoring-support-rail',
       '.configuration-interop-grid',
+      '.configuration-interop-main',
+      '.configuration-interop-rail',
       '.configuration-rules-layout',
       '.configuration-history-layout',
     ]);
@@ -166,8 +169,8 @@ describe('React operator UI visual guardrails', () => {
       selectors: [
         '.authoring-stat-strip',
         '.outputs-workflow-grid',
-        '.authoring-workspace-card',
-        '.authoring-sidebar-rail',
+        '.authoring-workspace-card.authoring-primary-workspace',
+        '.authoring-sidebar-rail.authoring-support-rail',
       ],
     },
     {
@@ -177,8 +180,8 @@ describe('React operator UI visual guardrails', () => {
         '.authoring-workflow-grid',
         '.authoring-stat-strip',
         '.authoring-preview-stack',
-        '.authoring-sidebar-rail',
-        '.authoring-workspace-card',
+        '.authoring-sidebar-rail.authoring-support-rail',
+        '.authoring-workspace-card.authoring-primary-workspace',
       ],
     },
     {
@@ -188,8 +191,8 @@ describe('React operator UI visual guardrails', () => {
         '.authoring-workflow-grid',
         '.authoring-stat-strip',
         '.authoring-preview-stack',
-        '.authoring-sidebar-rail',
-        '.authoring-workspace-card',
+        '.authoring-sidebar-rail.authoring-support-rail',
+        '.authoring-workspace-card.authoring-primary-workspace',
       ],
     },
   ])('keeps authoring route $pathname on the premium guided-surface system', async ({ pathname, heading, selectors }) => {
