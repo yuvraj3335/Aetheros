@@ -1,0 +1,1092 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - generic [ref=e8]: /ui
+      - heading "Operator UI" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+    - navigation [ref=e12]:
+      - generic [ref=e13]:
+        - paragraph [ref=e14]: Overview
+        - generic [ref=e15]:
+          - link "Dashboard" [ref=e16] [cursor=pointer]:
+            - /url: /ui
+          - link "Capabilities" [ref=e17] [cursor=pointer]:
+            - /url: /ui/capabilities
+          - link "Setup" [ref=e18] [cursor=pointer]:
+            - /url: /ui/setup
+          - link "Recipes" [ref=e19] [cursor=pointer]:
+            - /url: /ui/recipes
+          - link "Learn" [ref=e20] [cursor=pointer]:
+            - /url: /ui/learn
+      - generic [ref=e21]:
+        - paragraph [ref=e22]: Runtime
+        - generic [ref=e23]:
+          - link "Channels" [ref=e24] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Outputs" [ref=e25] [cursor=pointer]:
+            - /url: /ui/outputs
+          - link "Event Inspector" [ref=e26] [cursor=pointer]:
+            - /url: /ui/events
+          - link "Payload Simulator" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+          - link "Delivery & Controls" [ref=e28] [cursor=pointer]:
+            - /url: /ui/delivery
+          - link "Spillover Ops" [ref=e29] [cursor=pointer]:
+            - /url: /ui/spillover
+          - link "Metrics & Alerts" [ref=e30] [cursor=pointer]:
+            - /url: /ui/metrics
+      - generic [ref=e31]:
+        - paragraph [ref=e32]: Configure
+        - generic [ref=e33]:
+          - link "Reusable Config" [ref=e34] [cursor=pointer]:
+            - /url: /ui/reuse
+          - link "Processing" [ref=e35] [cursor=pointer]:
+            - /url: /ui/processing
+          - link "Configuration" [ref=e36] [cursor=pointer]:
+            - /url: /ui/configuration
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - generic [ref=e39]: "Setup: 3/5"
+        - link "Setup wizard" [ref=e40] [cursor=pointer]:
+          - /url: /ui/setup
+      - paragraph [ref=e41]:
+        - generic [ref=e42]: Compatibility Alias
+        - text: "`/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI."
+  - main [ref=e43]:
+    - generic [ref=e44]:
+      - generic [ref=e46]:
+        - generic [ref=e47]: Up 4m 33s
+        - generic [ref=e48]: /
+        - generic [ref=e49]: Logging active
+      - generic [ref=e50]:
+        - 'link "Guide: Local Dev" [ref=e51] [cursor=pointer]':
+          - /url: /ui/learn#tutorial-local-dev
+        - link "API reference" [ref=e52] [cursor=pointer]:
+          - /url: /ui/learn#api-getCapabilities
+        - link "API Docs" [ref=e53] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e55]:
+      - generic [ref=e56]:
+        - generic [ref=e57]:
+          - paragraph [ref=e59]: Discovery
+          - generic [ref=e60]:
+            - heading "Capabilities" [level=1] [ref=e62]
+            - paragraph [ref=e64]: PlugCore's capability catalog is still the fastest way to understand which workflow, runtime view, or privacy surface owns the job you need to do next.
+        - generic [ref=e66]:
+          - link "Learn more" [ref=e67] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-guided-setup
+          - button "Help for Guided Setup" [ref=e69] [cursor=pointer]: i
+      - generic [ref=e70]:
+        - generic [ref=e71]:
+          - generic [ref=e72]:
+            - generic [ref=e73]:
+              - paragraph [ref=e74]: Capability catalog
+              - heading "PlugCore" [level=2] [ref=e75]
+              - paragraph [ref=e76]: Drop-in observability sidecar
+            - generic [ref=e77]: 45 capabilities
+          - generic [ref=e78]:
+            - paragraph [ref=e79]: Point PlugCore at any HTTP service and get structured, production-grade logging in under five minutes — without touching your application code. Configure visually, preview before shipping, deliver everywhere.
+            - generic [ref=e80]:
+              - link "Guided Workflows" [ref=e81] [cursor=pointer]:
+                - /url: /ui/capabilities#category-guided-workflows
+              - link "HTTP Logging" [ref=e82] [cursor=pointer]:
+                - /url: /ui/capabilities#category-logging
+              - link "Local Outputs" [ref=e83] [cursor=pointer]:
+                - /url: /ui/capabilities#category-local-outputs
+              - link "Remote Delivery" [ref=e84] [cursor=pointer]:
+                - /url: /ui/capabilities#category-remote-delivery
+              - link "Partner Integrations" [ref=e85] [cursor=pointer]:
+                - /url: /ui/capabilities#category-partners
+              - link "Routing" [ref=e86] [cursor=pointer]:
+                - /url: /ui/capabilities#category-routing
+              - link "Security & Privacy" [ref=e87] [cursor=pointer]:
+                - /url: /ui/capabilities#category-security
+              - link "Enrichment & Processing" [ref=e88] [cursor=pointer]:
+                - /url: /ui/capabilities#category-enrichment
+              - link "Audit Channel" [ref=e89] [cursor=pointer]:
+                - /url: /ui/capabilities#category-audit
+              - link "Durability & Recovery" [ref=e90] [cursor=pointer]:
+                - /url: /ui/capabilities#category-durability
+              - link "Operations & Visibility" [ref=e91] [cursor=pointer]:
+                - /url: /ui/capabilities#category-operations
+          - generic [ref=e92]:
+            - generic [ref=e93]:
+              - generic [ref=e94]:
+                - generic [ref=e95]:
+                  - heading "Guided Workflows" [level=2] [ref=e96]
+                  - paragraph [ref=e97]: Operator-first onboarding flows for setup, recipes, and config migration without YAML-first work.
+                - generic [ref=e98]: 3 capabilities
+              - generic [ref=e99]:
+                - article [ref=e100]:
+                  - generic [ref=e101]:
+                    - generic [ref=e102]:
+                      - strong [ref=e103]: Guided Setup
+                      - code [ref=e104]: GET /ui/setup
+                    - paragraph [ref=e105]: Walk through PlugCore’s main logging decisions with a staged setup wizard, live preview, preflight checks, and one-click apply.
+                    - list [ref=e106]:
+                      - listitem [ref=e107]: Preset-aware setup for service, dev, high-volume, and compliance starting points
+                      - listitem [ref=e108]: Step-by-step flow for local outputs, remote destinations, delivery, privacy, audit, and review
+                      - listitem [ref=e109]: Welcome-path prefills for Datadog, Elastic, Loki, OTLP, and local-only onboarding
+                      - listitem [ref=e110]: Preview and export before apply so operators can inspect the exact config change
+                    - generic [ref=e111]:
+                      - paragraph [ref=e112]:
+                        - strong [ref=e113]: "Why it matters:"
+                        - text: Guided setup keeps the five-minute promise by turning the core logging decisions into a short, validated workflow instead of a blank config editor.
+                      - paragraph [ref=e114]:
+                        - strong [ref=e115]: "Example:"
+                        - text: "Example: start from the Datadog welcome path, review the prefilled intake URL and API-key env var, run preflight, then apply the config."
+                  - generic [ref=e116]:
+                    - generic [ref=e117]: guided-setup
+                    - link "See guides" [ref=e118] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e119]:
+                  - generic [ref=e120]:
+                    - generic [ref=e121]:
+                      - strong [ref=e122]: Config Recipes
+                      - code [ref=e123]: GET /ui/recipes
+                    - paragraph [ref=e124]: Start from validated scenario bundles for common PlugCore setups instead of building a config from scratch.
+                    - list [ref=e125]:
+                      - listitem [ref=e126]: Built-in recipes for local development, Datadog, Elastic, Loki, OTLP Collector, compliance audit, and high-volume production
+                      - listitem [ref=e127]: Preview, customize, export, and apply each recipe through the Recipes page
+                      - listitem [ref=e128]: Recipe apply still uses the same config-history and validation path as manual edits
+                    - generic [ref=e129]:
+                      - paragraph [ref=e130]:
+                        - strong [ref=e131]: "Why it matters:"
+                        - text: Recipes are the fastest way to reach a working baseline when you know the outcome you want but do not want to assemble every field yourself.
+                      - paragraph [ref=e132]:
+                        - strong [ref=e133]: "Example:"
+                        - text: "Example: preview the High-Volume Production recipe, tweak the endpoint, and apply it as the starting point for a busy service."
+                  - generic [ref=e134]:
+                    - generic [ref=e135]: config-recipes
+                    - link "See guides" [ref=e136] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e137]:
+                  - generic [ref=e138]:
+                    - generic [ref=e139]:
+                      - strong [ref=e140]: Config Import / Export
+                      - code [ref=e141]: GET /ui/configuration
+                    - paragraph [ref=e142]: Import OTel Collector, Fluent Bit, YAML, or JSON config into a PlugCore draft and export the current config in reusable formats.
+                    - list [ref=e143]:
+                      - listitem [ref=e144]: Best-effort translation for OTel Collector exporters and Fluent Bit outputs
+                      - listitem [ref=e145]: Warnings highlight fields PlugCore could not translate directly
+                      - listitem [ref=e146]: Export the current logging config as OTel-compatible YAML or native PlugCore YAML / JSON
+                      - listitem [ref=e147]: Load translated drafts straight into the Configuration editor for review and apply
+                    - generic [ref=e148]:
+                      - paragraph [ref=e149]:
+                        - strong [ref=e150]: "Why it matters:"
+                        - text: Interop lowers migration risk and lock-in anxiety by letting teams bring familiar collector configs into PlugCore and take them back out in standard formats.
+                      - paragraph [ref=e151]:
+                        - strong [ref=e152]: "Example:"
+                        - text: "Example: drop a Fluent Bit output block into Import / Export, review the translated HTTP destination, then load it into the editor."
+                  - generic [ref=e153]:
+                    - generic [ref=e154]: config-interop
+                    - link "See guides" [ref=e155] [cursor=pointer]:
+                      - /url: /ui/learn
+            - generic [ref=e156]:
+              - generic [ref=e157]:
+                - generic [ref=e158]:
+                  - heading "HTTP Logging" [level=2] [ref=e159]
+                  - paragraph [ref=e160]: Automatic structured logging for every request, response, and error flowing through the proxy.
+                - generic [ref=e161]: 4 capabilities
+              - generic [ref=e162]:
+                - article [ref=e163]:
+                  - generic [ref=e164]:
+                    - generic [ref=e165]:
+                      - strong [ref=e166]: Canonical Events
+                      - code [ref=e167]: plugins.logging.config
+                    - paragraph [ref=e168]: Structured http.request, http.response, and http.error events with trace correlation, timing, and metadata.
+                    - list [ref=e169]:
+                      - listitem [ref=e170]: Events include request ID, correlation ID, and distributed trace IDs
+                      - listitem [ref=e171]: Automatic duration and timing measurements
+                      - listitem [ref=e172]: Configurable body and header capture
+                      - listitem [ref=e173]: Service name, version, and environment metadata
+                    - generic [ref=e174]:
+                      - paragraph [ref=e175]:
+                        - strong [ref=e176]: "Why it matters:"
+                        - text: Canonical events keep every downstream destination aligned around the same request, response, and error facts instead of vendor-specific payloads.
+                      - paragraph [ref=e177]:
+                        - strong [ref=e178]: "Example:"
+                        - text: "Example: an `http.response` event can show `POST /checkout`, `statusCode 500`, duration, trace IDs, and the shaped request metadata."
+                  - generic [ref=e179]:
+                    - generic [ref=e180]: canonical-events
+                    - link "See guides" [ref=e181] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e182]:
+                  - generic [ref=e183]:
+                    - generic [ref=e184]:
+                      - strong [ref=e185]: Schema Profiles
+                      - code [ref=e186]: plugins.logging.config.schemaProfile
+                    - paragraph [ref=e187]: Shape log events into plugcore, ECS, or OTel-flat schemas to match your observability stack.
+                    - list [ref=e188]:
+                      - listitem [ref=e189]: "plugcore: native structured format"
+                      - listitem [ref=e190]: "ecs: Elastic Common Schema"
+                      - listitem [ref=e191]: "otel-flat: OpenTelemetry-compatible flat key structure"
+                    - generic [ref=e192]:
+                      - paragraph [ref=e193]:
+                        - strong [ref=e194]: "Why it matters:"
+                        - text: Schema profiles let you meet downstream expectations without hand-building processor chains for every destination.
+                      - paragraph [ref=e195]:
+                        - strong [ref=e196]: "Example:"
+                        - text: "Example: choose `ecs` before shipping to Elastic so field names already line up with common Kibana dashboards."
+                  - generic [ref=e197]:
+                    - generic [ref=e198]: schema-profiles
+                    - link "See guides" [ref=e199] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e200]:
+                  - generic [ref=e201]:
+                    - generic [ref=e202]:
+                      - strong [ref=e203]: Log Levels
+                      - code [ref=e204]: plugins.logging.config.level
+                    - paragraph [ref=e205]: Control logging verbosity with standard levels and per-request rule overrides.
+                    - list [ref=e206]:
+                      - listitem [ref=e207]: Global level configuration (debug, info, warn, error)
+                      - listitem [ref=e208]: Per-route level overrides through rules
+                      - listitem [ref=e209]: Level-based routing to specific destinations
+                    - generic [ref=e210]:
+                      - paragraph [ref=e211]:
+                        - strong [ref=e212]: "Why it matters:"
+                        - text: Level controls are the fastest way to cut noisy logs while still surfacing warnings and errors in the right places.
+                      - paragraph [ref=e213]:
+                        - strong [ref=e214]: "Example:"
+                        - text: "Example: keep the default channel at `info`, then add a rule that raises `/checkout` traffic to `warn` during an incident."
+                  - generic [ref=e215]:
+                    - generic [ref=e216]: log-levels
+                    - link "See guides" [ref=e217] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e218]:
+                  - generic [ref=e219]:
+                    - generic [ref=e220]:
+                      - strong [ref=e221]: Deterministic Sampling
+                      - code [ref=e222]: plugins.logging.config.sampling
+                    - paragraph [ref=e223]: Control what percentage of responses get logged with three-tier deterministic sampling.
+                    - list [ref=e224]:
+                      - listitem [ref=e225]: "Success rate: sample successful (2xx/3xx) responses (0.0–1.0)"
+                      - listitem [ref=e226]: "Error rate: sample error (4xx/5xx) responses independently"
+                      - listitem [ref=e227]: "Slow request rate: sample responses exceeding a duration threshold"
+                      - listitem [ref=e228]: "Deterministic: same request ID always produces the same decision"
+                      - listitem [ref=e229]: "Preset-aware: dev/service (all 1.0), high-volume (success 0.1, errors 1.0)"
+                      - listitem [ref=e230]: "Per-channel counters: total, sampled, dropped by tier"
+                      - listitem [ref=e231]: "Prometheus metrics: plugcore_sampling_* for alerting and dashboards"
+                    - generic [ref=e232]:
+                      - paragraph [ref=e233]:
+                        - strong [ref=e234]: "Why it matters:"
+                        - text: Sampling keeps cost and volume under control without turning logging into a black box because PlugCore still exposes the policy and counters.
+                      - paragraph [ref=e235]:
+                        - strong [ref=e236]: "Example:"
+                        - text: "Example: set success sampling to `0.1` for high-volume traffic while keeping errors at `1.0` so every failure still lands in your logs."
+                  - generic [ref=e237]:
+                    - generic [ref=e238]: sampling
+                    - link "See guides" [ref=e239] [cursor=pointer]:
+                      - /url: /ui/learn
+            - generic [ref=e240]:
+              - generic [ref=e241]:
+                - generic [ref=e242]:
+                  - heading "Local Outputs" [level=2] [ref=e243]
+                  - paragraph [ref=e244]: Write logs to stdout and rotating local files without any remote configuration.
+                - generic [ref=e245]: 2 capabilities
+              - generic [ref=e246]:
+                - article [ref=e247]:
+                  - generic [ref=e248]:
+                    - generic [ref=e249]:
+                      - strong [ref=e250]: Stdout Logging
+                      - code [ref=e251]: plugins.logging.config.outputs.stdout
+                    - paragraph [ref=e252]: Emit structured JSON or human-readable pretty-printed logs to standard output.
+                    - list [ref=e253]:
+                      - listitem [ref=e254]: JSON format for machine consumption
+                      - listitem [ref=e255]: Pretty format for development and debugging
+                      - listitem [ref=e256]: Configurable per-preset (service, dev)
+                    - generic [ref=e257]:
+                      - paragraph [ref=e258]:
+                        - strong [ref=e259]: "Why it matters:"
+                        - text: A local stdout stream gives you the fastest possible feedback loop while you verify that PlugCore is capturing and shaping events correctly.
+                      - paragraph [ref=e260]:
+                        - strong [ref=e261]: "Example:"
+                        - text: "Example: enable pretty stdout in development so every request shows up in the terminal before you send anything to Datadog or Elastic."
+                  - generic [ref=e262]:
+                    - generic [ref=e263]: stdout
+                    - link "See guides" [ref=e264] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e265]:
+                  - generic [ref=e266]:
+                    - generic [ref=e267]:
+                      - strong [ref=e268]: Rolling File Outputs
+                      - code [ref=e269]: plugins.logging.config.outputs.file
+                    - paragraph [ref=e270]: Write logs to automatically-rotated local files with configurable retention.
+                    - list [ref=e271]:
+                      - listitem [ref=e272]: Daily or size-based rotation
+                      - listitem [ref=e273]: Configurable maximum file count
+                      - listitem [ref=e274]: Separate general and error-only log files
+                    - generic [ref=e275]:
+                      - paragraph [ref=e276]:
+                        - strong [ref=e277]: "Why it matters:"
+                        - text: File outputs give operators a local safety net for debugging or compliance when remote delivery is not the only retention path.
+                      - paragraph [ref=e278]:
+                        - strong [ref=e279]: "Example:"
+                        - text: "Example: write audit logs to `./logs/audit.log` with daily rotation and 14 retained files for short-term local review."
+                  - generic [ref=e280]:
+                    - generic [ref=e281]: file-outputs
+                    - link "See guides" [ref=e282] [cursor=pointer]:
+                      - /url: /ui/learn
+            - generic [ref=e283]:
+              - generic [ref=e284]:
+                - generic [ref=e285]:
+                  - heading "Remote Delivery" [level=2] [ref=e286]
+                  - paragraph [ref=e287]: Ship logs to any HTTP endpoint, OpenTelemetry collector, or custom sink with batching, retry, and fail-open semantics.
+                - generic [ref=e288]: 5 capabilities
+              - generic [ref=e289]:
+                - article [ref=e290]:
+                  - generic [ref=e291]:
+                    - generic [ref=e292]:
+                      - strong [ref=e293]: Destination Workflows
+                      - code [ref=e294]: GET /ui/outputs
+                    - paragraph [ref=e295]: Add HTTP, OTLP, or sink destinations through the Setup and Outputs pages with guided forms, previews, and server-side validation.
+                    - list [ref=e296]:
+                      - listitem [ref=e297]: Guided forms for HTTP, OTLP, and sink-backed delivery
+                      - listitem [ref=e298]: Template-aware destination authoring with preview-before-apply flows
+                      - listitem [ref=e299]: Secret-safe auth entry plus routing controls from the operator UI
+                    - generic [ref=e300]:
+                      - paragraph [ref=e301]:
+                        - strong [ref=e302]: "Why it matters:"
+                        - text: Destination workflows keep auth, routing, partner profiles, and validation on the safe path so operators do not need to hand-author every remote output.
+                      - paragraph [ref=e303]:
+                        - strong [ref=e304]: "Example:"
+                        - text: "Example: add an OTLP collector destination with `https://collector.internal:4318/v1/logs`, gzip compression, and resource attributes in the Outputs page."
+                  - generic [ref=e305]:
+                    - generic [ref=e306]: destination-workflows
+                    - link "See guides" [ref=e307] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e308]:
+                  - generic [ref=e309]:
+                    - generic [ref=e310]:
+                      - strong [ref=e311]: HTTP Destinations
+                      - code [ref=e312]: plugins.logging.config.outputs.http
+                    - paragraph [ref=e313]: Deliver log batches to any HTTP endpoint with configurable format, compression, and partner profiles.
+                    - list [ref=e314]:
+                      - listitem [ref=e315]: JSON or NDJSON batch formats
+                      - listitem [ref=e316]: Optional gzip compression
+                      - listitem [ref=e317]: Partner-specific payload shaping
+                      - listitem [ref=e318]: Guided partner onboarding for Datadog, Splunk HEC, Elastic, and Loki
+                      - listitem [ref=e319]: Automatic retry with exponential backoff
+                    - generic [ref=e320]:
+                      - paragraph [ref=e321]:
+                        - strong [ref=e322]: "Why it matters:"
+                        - text: HTTP destinations are the most flexible way to ship logs into managed observability platforms and custom collectors from the same delivery plane.
+                      - paragraph [ref=e323]:
+                        - strong [ref=e324]: "Example:"
+                        - text: "Example: send ECS-shaped logs to `https://logs.example.com/v1/input` with gzip compression and the Elastic partner profile."
+                  - generic [ref=e325]:
+                    - generic [ref=e326]: http-destinations
+                    - link "See guides" [ref=e327] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e328]:
+                  - generic [ref=e329]:
+                    - generic [ref=e330]:
+                      - strong [ref=e331]: OTLP Destinations
+                      - code [ref=e332]: plugins.logging.config.outputs.otlp
+                    - paragraph [ref=e333]: Send logs to OpenTelemetry collectors using OTLP/HTTP JSON with configurable resource and scope metadata.
+                    - list [ref=e334]:
+                      - listitem [ref=e335]: OTLP/HTTP JSON delivery with optional gzip compression
+                      - listitem [ref=e336]: Configurable resource attributes and scope
+                      - listitem [ref=e337]: Standard OTLP log record semantics
+                      - listitem [ref=e338]: Guided setup, partner onboarding, and Outputs-page workflows in the operator UI
+                    - generic [ref=e339]:
+                      - paragraph [ref=e340]:
+                        - strong [ref=e341]: "Why it matters:"
+                        - text: OTLP keeps PlugCore aligned with standard collector workflows when teams already centralize telemetry in OpenTelemetry tooling.
+                      - paragraph [ref=e342]:
+                        - strong [ref=e343]: "Example:"
+                        - text: "Example: point PlugCore at `https://otel-collector.internal:4318/v1/logs`, add `service.name` and `deployment.environment`, and ship directly to your collector."
+                  - generic [ref=e344]:
+                    - generic [ref=e345]: otlp-destinations
+                    - link "See guides" [ref=e346] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e347]:
+                  - generic [ref=e348]:
+                    - generic [ref=e349]:
+                      - strong [ref=e350]: Buffered Sinks
+                      - code [ref=e351]: plugins.logging.config.outputs.sinks
+                    - paragraph [ref=e352]: Custom sink destinations with built-in buffering, batching, and delivery management.
+                    - list [ref=e353]:
+                      - listitem [ref=e354]: Built-in buffered-http sink type
+                      - listitem [ref=e355]: Partner profile support (Datadog, Splunk HEC, Elastic, Loki)
+                      - listitem [ref=e356]: Guided buffered-http onboarding plus Outputs-page and Reusable Config workflows for sink templates and defaults
+                      - listitem [ref=e357]: Custom sink registration for specialized backends
+                    - generic [ref=e358]:
+                      - paragraph [ref=e359]:
+                        - strong [ref=e360]: "Why it matters:"
+                        - text: Sink workflows let PlugCore keep the same queueing, spillover, and control model even when delivery needs a custom transport shape.
+                      - paragraph [ref=e361]:
+                        - strong [ref=e362]: "Example:"
+                        - text: "Example: add a `buffered-http` sink for a partner endpoint that needs retry and spillover semantics but does not fit a plain HTTP output."
+                  - generic [ref=e363]:
+                    - generic [ref=e364]: buffered-sinks
+                    - link "See guides" [ref=e365] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e366]:
+                  - generic [ref=e367]:
+                    - generic [ref=e368]:
+                      - strong [ref=e369]: Delivery Configuration
+                      - code [ref=e370]: plugins.logging.config.delivery
+                    - paragraph [ref=e371]: Tune batching, queue depth, retry strategy, and overflow behavior across all remote outputs.
+                    - list [ref=e372]:
+                      - listitem [ref=e373]: Batch size and flush interval
+                      - listitem [ref=e374]: Queue capacity and overflow handling
+                      - listitem [ref=e375]: Retry with exponential backoff and jitter
+                      - listitem [ref=e376]: "Fail-open: request handling is never blocked by delivery"
+                    - generic [ref=e377]:
+                      - paragraph [ref=e378]:
+                        - strong [ref=e379]: "Why it matters:"
+                        - text: Delivery settings control how PlugCore behaves under pressure, which is the difference between graceful degradation and silent loss during downstream outages.
+                      - paragraph [ref=e380]:
+                        - strong [ref=e381]: "Example:"
+                        - text: "Example: raise `queue.maxItems`, switch overflow to `drop-oldest`, and shorten the flush interval for a bursty API."
+                  - generic [ref=e382]:
+                    - generic [ref=e383]: delivery-config
+                    - link "See guides" [ref=e384] [cursor=pointer]:
+                      - /url: /ui/learn
+            - generic [ref=e385]:
+              - generic [ref=e386]:
+                - generic [ref=e387]:
+                  - heading "Partner Integrations" [level=2] [ref=e388]
+                  - paragraph [ref=e389]: Ship logs to major observability platforms with built-in payload shaping, authentication, and field mapping.
+                - generic [ref=e390]: 4 capabilities
+              - generic [ref=e391]:
+                - article [ref=e392]:
+                  - generic [ref=e393]:
+                    - strong [ref=e395]: Datadog
+                    - paragraph [ref=e396]: Native Datadog log ingestion with API key auth, source/tags, and automatic log correlation.
+                    - list [ref=e397]:
+                      - listitem [ref=e398]: Datadog-specific JSON payload shaping
+                      - listitem [ref=e399]: Automatic dd.trace_id / dd.span_id correlation
+                      - listitem [ref=e400]: Unified service tagging (service, env, version)
+                      - listitem [ref=e401]: Source and tag configuration via profileConfig
+                      - listitem [ref=e402]: Guided Setup and Outputs onboarding path
+                  - generic [ref=e403]:
+                    - generic [ref=e404]: datadog
+                    - link "See guides" [ref=e405] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e406]:
+                  - generic [ref=e407]:
+                    - strong [ref=e409]: Splunk HEC
+                    - paragraph [ref=e410]: Splunk HTTP Event Collector integration with proper event wrapping and metadata.
+                    - list [ref=e411]:
+                      - listitem [ref=e412]: HEC-format event envelope with time, source, sourcetype
+                      - listitem [ref=e413]: Token-based authentication
+                      - listitem [ref=e414]: Index routing support
+                      - listitem [ref=e415]: Guided Setup and Outputs onboarding path
+                  - generic [ref=e416]:
+                    - generic [ref=e417]: splunk-hec
+                    - link "See guides" [ref=e418] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e419]:
+                  - generic [ref=e420]:
+                    - strong [ref=e422]: Elastic
+                    - paragraph [ref=e423]: Elasticsearch bulk ingest with data stream support and ECS field mapping.
+                    - list [ref=e424]:
+                      - listitem [ref=e425]: NDJSON bulk API format
+                      - listitem [ref=e426]: Data stream routing (dataset, namespace)
+                      - listitem [ref=e427]: Pipeline specification for ingest-time processing
+                      - listitem [ref=e428]: Automatic ECS schema mapping
+                      - listitem [ref=e429]: Guided Setup and Outputs onboarding path
+                  - generic [ref=e430]:
+                    - generic [ref=e431]: elastic
+                    - link "See guides" [ref=e432] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e433]:
+                  - generic [ref=e434]:
+                    - strong [ref=e436]: Grafana Loki
+                    - paragraph [ref=e437]: Loki push API integration with label extraction and multi-tenant support.
+                    - list [ref=e438]:
+                      - listitem [ref=e439]: Loki push API v1 format
+                      - listitem [ref=e440]: Static and dynamic label configuration
+                      - listitem [ref=e441]: Tenant ID header support
+                      - listitem [ref=e442]: Label extraction from event fields
+                      - listitem [ref=e443]: Guided Setup and Outputs onboarding path
+                  - generic [ref=e444]:
+                    - generic [ref=e445]: loki
+                    - link "See guides" [ref=e446] [cursor=pointer]:
+                      - /url: /ui/learn
+            - generic [ref=e447]:
+              - generic [ref=e448]:
+                - generic [ref=e449]:
+                  - heading "Routing" [level=2] [ref=e450]
+                  - paragraph [ref=e451]: Fan out logs to different destinations based on channel, event type, log level, and request outcome.
+                - generic [ref=e452]: 4 capabilities
+              - generic [ref=e453]:
+                - article [ref=e454]:
+                  - generic [ref=e455]:
+                    - strong [ref=e457]: Channel Routing
+                    - paragraph [ref=e458]: "Route logs by channel: default HTTP traffic or dedicated audit channel."
+                    - list [ref=e459]:
+                      - listitem [ref=e460]: Default channel for standard request/response logging
+                      - listitem [ref=e461]: Audit channel for compliance and security events
+                      - listitem [ref=e462]: Each destination can filter by channel
+                    - generic [ref=e463]:
+                      - paragraph [ref=e464]:
+                        - strong [ref=e465]: "Why it matters:"
+                        - text: Channel filters keep default request logs and audit traffic from sharing the exact same retention and alerting path unless you want them to.
+                      - paragraph [ref=e466]:
+                        - strong [ref=e467]: "Example:"
+                        - text: "Example: send the default channel to Datadog while keeping the audit channel on a separate compliance destination."
+                  - generic [ref=e468]:
+                    - generic [ref=e469]: channel-routing
+                    - link "See guides" [ref=e470] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e471]:
+                  - generic [ref=e472]:
+                    - strong [ref=e474]: Event Type Routing
+                    - paragraph [ref=e475]: Send only specific event types (request, response, error) to each destination.
+                    - list [ref=e476]:
+                      - listitem [ref=e477]: http.request events for request logging
+                      - listitem [ref=e478]: http.response events for response logging
+                      - listitem [ref=e479]: http.error events for error tracking
+                    - generic [ref=e480]:
+                      - paragraph [ref=e481]:
+                        - strong [ref=e482]: "Why it matters:"
+                        - text: Event-type filters let operators keep high-volume request logs out of expensive destinations while still preserving failures and responses where they matter.
+                      - paragraph [ref=e483]:
+                        - strong [ref=e484]: "Example:"
+                        - text: "Example: deliver only `http.error` events to an alerting destination while keeping `http.response` events in long-term analytics storage."
+                  - generic [ref=e485]:
+                    - generic [ref=e486]: event-routing
+                    - link "See guides" [ref=e487] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e488]:
+                  - generic [ref=e489]:
+                    - strong [ref=e491]: Level-Based Routing
+                    - paragraph [ref=e492]: Route logs by severity level to different destinations for tiered alerting.
+                    - list [ref=e493]:
+                      - listitem [ref=e494]: Filter by debug, info, warn, error levels
+                      - listitem [ref=e495]: Send errors to dedicated alerting destinations
+                      - listitem [ref=e496]: Keep verbose debug logs in cheaper storage
+                    - generic [ref=e497]:
+                      - paragraph [ref=e498]:
+                        - strong [ref=e499]: "Why it matters:"
+                        - text: Level-based routing is a quick way to split operational signal from bulk traffic without maintaining separate outputs per route.
+                      - paragraph [ref=e500]:
+                        - strong [ref=e501]: "Example:"
+                        - text: "Example: keep `info` traffic in low-cost storage while routing `error` events to a destination watched by the on-call team."
+                  - generic [ref=e502]:
+                    - generic [ref=e503]: level-routing
+                    - link "See guides" [ref=e504] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e505]:
+                  - generic [ref=e506]:
+                    - strong [ref=e508]: Outcome Routing
+                    - paragraph [ref=e509]: "Route based on request outcome: received, success, or failure."
+                    - list [ref=e510]:
+                      - listitem [ref=e511]: Track successful vs failed requests separately
+                      - listitem [ref=e512]: Route failures to high-priority destinations
+                    - generic [ref=e513]:
+                      - paragraph [ref=e514]:
+                        - strong [ref=e515]: "Why it matters:"
+                        - text: Outcome routing focuses expensive or urgent destinations on failed traffic instead of every single successful request.
+                      - paragraph [ref=e516]:
+                        - strong [ref=e517]: "Example:"
+                        - text: "Example: route only failed outcomes to a pager-friendly destination while successes continue to flow to bulk retention."
+                  - generic [ref=e518]:
+                    - generic [ref=e519]: outcome-routing
+                    - link "See guides" [ref=e520] [cursor=pointer]:
+                      - /url: /ui/learn
+            - generic [ref=e521]:
+              - generic [ref=e522]:
+                - generic [ref=e523]:
+                  - heading "Security & Privacy" [level=2] [ref=e524]
+                  - paragraph [ref=e525]: Protect sensitive data in logs and secure transport to downstream destinations.
+                - generic [ref=e526]: 5 capabilities
+              - generic [ref=e527]:
+                - article [ref=e528]:
+                  - generic [ref=e529]:
+                    - generic [ref=e530]:
+                      - strong [ref=e531]: Redaction
+                      - code [ref=e532]: plugins.logging.config.redaction
+                    - paragraph [ref=e533]: Remove or replace sensitive headers, query parameters, and body fields before logging.
+                    - list [ref=e534]:
+                      - listitem [ref=e535]: Header redaction by name
+                      - listitem [ref=e536]: Query parameter redaction
+                      - listitem [ref=e537]: Reusable redaction profiles with default/audit channel assignment
+                      - listitem [ref=e538]: Built-in base profiles plus explicit header/query/body override lists
+                    - generic [ref=e539]:
+                      - paragraph [ref=e540]:
+                        - strong [ref=e541]: "Why it matters:"
+                        - text: Redaction protects sensitive fields before they ever enter the event buffer, local outputs, or remote destinations.
+                      - paragraph [ref=e542]:
+                        - strong [ref=e543]: "Example:"
+                        - text: "Example: redact `authorization`, `cookie`, and `token` so credential values never leave PlugCore in clear text."
+                  - generic [ref=e544]:
+                    - generic [ref=e545]: redaction
+                    - link "See guides" [ref=e546] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e547]:
+                  - generic [ref=e548]:
+                    - generic [ref=e549]:
+                      - strong [ref=e550]: Pattern Masking
+                      - code [ref=e551]: plugins.logging.config.masking
+                    - paragraph [ref=e552]: Detect and mask sensitive patterns like emails, phone numbers, credit cards, and SSNs.
+                    - list [ref=e553]:
+                      - listitem [ref=e554]: "Built-in patterns: email, phone, creditCard, ssn"
+                      - listitem [ref=e555]: Full or partial masking modes
+                      - listitem [ref=e556]: Reusable masking profiles with channel assignment
+                      - listitem [ref=e557]: Custom regex patterns with configurable replacements
+                      - listitem [ref=e558]: Field-level masking by name
+                    - generic [ref=e559]:
+                      - paragraph [ref=e560]:
+                        - strong [ref=e561]: "Why it matters:"
+                        - text: Masking helps you keep logs useful without leaking full PII values into searchable stores or support tools.
+                      - paragraph [ref=e562]:
+                        - strong [ref=e563]: "Example:"
+                        - text: "Example: mask email addresses and credit-card numbers while still keeping the rest of the payload visible for debugging."
+                  - generic [ref=e564]:
+                    - generic [ref=e565]: masking
+                    - link "See guides" [ref=e566] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e567]:
+                  - generic [ref=e568]:
+                    - generic [ref=e569]:
+                      - strong [ref=e570]: Privacy Preview
+                      - code [ref=e571]: GET /ui/processing
+                    - paragraph [ref=e572]: Run safe before/after privacy previews against recent inspector traffic or guided sample payloads.
+                    - list [ref=e573]:
+                      - listitem [ref=e574]: Uses recent inspector events or guided samples
+                      - listitem [ref=e575]: Never returns original sensitive values in admin/UI preview responses
+                      - listitem [ref=e576]: Highlights which fields were redacted or masked
+                    - generic [ref=e577]:
+                      - paragraph [ref=e578]:
+                        - strong [ref=e579]: "Why it matters:"
+                        - text: Privacy preview gives operators confidence that a new redaction or masking policy works before it reaches live delivery.
+                      - paragraph [ref=e580]:
+                        - strong [ref=e581]: "Example:"
+                        - text: "Example: run a sample checkout payload through the privacy preview and confirm `authorization` and `customerEmail` are protected."
+                  - generic [ref=e582]:
+                    - generic [ref=e583]: privacy-preview
+                    - link "See guides" [ref=e584] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e585]:
+                  - generic [ref=e586]:
+                    - strong [ref=e588]: TLS / mTLS
+                    - paragraph [ref=e589]: Secure outbound delivery with custom CA roots, client certificates, and server name verification.
+                    - list [ref=e590]:
+                      - listitem [ref=e591]: Custom CA bundles from file, env, or inline
+                      - listitem [ref=e592]: Client certificate and key for mutual TLS
+                      - listitem [ref=e593]: Server name override for SNI
+                      - listitem [ref=e594]: Shared TLS defaults via templates
+                  - generic [ref=e595]:
+                    - generic [ref=e596]: transport-tls
+                    - link "See guides" [ref=e597] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e598]:
+                  - generic [ref=e599]:
+                    - strong [ref=e601]: Transport Authentication
+                    - paragraph [ref=e602]: Authenticate to downstream destinations with bearer tokens, basic auth, or custom headers.
+                    - list [ref=e603]:
+                      - listitem [ref=e604]: Bearer token authentication
+                      - listitem [ref=e605]: Basic auth (username/password)
+                      - listitem [ref=e606]: Custom header-based credentials
+                      - listitem [ref=e607]: Environment variable-backed secrets
+                    - generic [ref=e608]:
+                      - paragraph [ref=e609]:
+                        - strong [ref=e610]: "Why it matters:"
+                        - text: Transport auth settings keep credentials out of the UI while still letting operators wire destination access safely through env-backed references.
+                      - paragraph [ref=e611]:
+                        - strong [ref=e612]: "Example:"
+                        - text: "Example: configure header auth with `DD_API_KEY` or bearer auth with `OTLP_TOKEN` instead of pasting secrets directly into the config."
+                  - generic [ref=e613]:
+                    - generic [ref=e614]: transport-auth
+                    - link "See guides" [ref=e615] [cursor=pointer]:
+                      - /url: /ui/learn
+            - generic [ref=e616]:
+              - generic [ref=e617]:
+                - generic [ref=e618]:
+                  - heading "Enrichment & Processing" [level=2] [ref=e619]
+                  - paragraph [ref=e620]: Add metadata, extract fields, and transform events before delivery with reusable profiles and templates.
+                - generic [ref=e621]: 3 capabilities
+              - generic [ref=e622]:
+                - article [ref=e623]:
+                  - generic [ref=e624]:
+                    - generic [ref=e625]:
+                      - strong [ref=e626]: Enrichment Profiles
+                      - code [ref=e627]: plugins.logging.config.templates.enrichmentProfiles
+                    - paragraph [ref=e628]: Define reusable metadata sets (team, environment, deployment) and apply them across policies with guided UI workflows.
+                    - list [ref=e629]:
+                      - listitem [ref=e630]: Named profiles with static fields and processor chains
+                      - listitem [ref=e631]: "Composable: apply multiple profiles in order"
+                      - listitem [ref=e632]: Guided create, edit, and delete from the Processing page
+                      - listitem [ref=e633]: Channel assignment controls for default and audit policies
+                      - listitem [ref=e634]: Usage visibility showing which channels reference each profile
+                    - generic [ref=e635]:
+                      - paragraph [ref=e636]:
+                        - strong [ref=e637]: "Why it matters:"
+                        - text: Enrichment profiles keep team, environment, and service metadata consistent across outputs without repeating the same fields in every config block.
+                      - paragraph [ref=e638]:
+                        - strong [ref=e639]: "Example:"
+                        - text: "Example: create a `payments-prod` profile that stamps `team`, `service`, and `environment` onto every default-channel event."
+                  - generic [ref=e640]:
+                    - generic [ref=e641]: enrichment-profiles
+                    - link "See guides" [ref=e642] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e643]:
+                  - generic [ref=e644]:
+                    - generic [ref=e645]:
+                      - strong [ref=e646]: Processor Templates
+                      - code [ref=e647]: plugins.logging.config.templates.processors
+                    - paragraph [ref=e648]: Reusable processor chains managed through guided UI workflows and referenced from enrichment profiles or policies.
+                    - list [ref=e649]:
+                      - listitem [ref=e650]: Named processor chains with guided create, edit, and delete
+                      - listitem [ref=e651]: Quick-add processors with type-specific forms for built-in types
+                      - listitem [ref=e652]: JSON fallback for advanced or custom processor configuration
+                      - listitem [ref=e653]: Reference visibility showing which profiles and channels use each template
+                    - generic [ref=e654]:
+                      - paragraph [ref=e655]:
+                        - strong [ref=e656]: "Why it matters:"
+                        - text: Processor templates let you reuse the same extraction and field-mapping logic across multiple policies without copy-pasting JSON arrays.
+                      - paragraph [ref=e657]:
+                        - strong [ref=e658]: "Example:"
+                        - text: "Example: build a processor template that extracts `x-request-id`, normalizes path fields, and adds Datadog correlation in one reusable chain."
+                  - generic [ref=e659]:
+                    - generic [ref=e660]: processor-templates
+                    - link "See guides" [ref=e661] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e662]:
+                  - generic [ref=e663]:
+                    - strong [ref=e665]: Built-in Processors
+                    - paragraph [ref=e666]: Header, query, request, and state enrichment plus field mapping and Datadog log correlation with guided configuration.
+                    - list [ref=e667]:
+                      - listitem [ref=e668]: "header-enricher: extract request/response headers with mapping and redaction controls"
+                      - listitem [ref=e669]: "query-enricher: extract URL query parameters with mapping and redaction controls"
+                      - listitem [ref=e670]: "request-enricher: extract request path, method, IDs, and client metadata"
+                      - listitem [ref=e671]: "state-enricher: extract from PlugContext state with dot-notation paths"
+                      - listitem [ref=e672]: "field-map: rename and transform fields with trim, case, number, and boolean transforms"
+                      - listitem [ref=e673]: "datadog-log-correlation: inject DD trace context with toggles for OTel, Datadog, and unified service tags"
+                      - listitem [ref=e674]: Quick-add forms on the Processing page for each built-in type
+                  - generic [ref=e675]:
+                    - generic [ref=e676]: built-in-processors
+                    - link "See guides" [ref=e677] [cursor=pointer]:
+                      - /url: /ui/learn
+            - generic [ref=e678]:
+              - generic [ref=e679]:
+                - generic [ref=e680]:
+                  - heading "Audit Channel" [level=2] [ref=e681]
+                  - paragraph [ref=e682]: A dedicated logging channel for compliance, security, and sensitive-operation tracking.
+                - generic [ref=e683]: 1 capabilities
+              - article [ref=e685]:
+                - generic [ref=e686]:
+                  - generic [ref=e687]:
+                    - strong [ref=e688]: Audit Logging
+                    - code [ref=e689]: plugins.logging.config.audit
+                  - paragraph [ref=e690]: Run a separate audit channel with its own outputs, capture policy, redaction, and processors.
+                  - list [ref=e691]:
+                    - listitem [ref=e692]: Independent output configuration
+                    - listitem [ref=e693]: Separate capture policy (headers, body, errors)
+                    - listitem [ref=e694]: Independent redaction and masking rules
+                    - listitem [ref=e695]: Dedicated processor chain and enrichment
+                    - listitem [ref=e696]: Audit-specific schema profile
+                  - generic [ref=e697]:
+                    - paragraph [ref=e698]:
+                      - strong [ref=e699]: "Why it matters:"
+                      - text: The audit channel lets you preserve high-signal security or compliance events without forcing the same posture onto every request log.
+                    - paragraph [ref=e700]:
+                      - strong [ref=e701]: "Example:"
+                      - text: "Example: enable the audit channel for sensitive admin routes, capture only error details, and ship it to a dedicated retention destination."
+                - generic [ref=e702]:
+                  - generic [ref=e703]: audit-channel
+                  - link "See guides" [ref=e704] [cursor=pointer]:
+                    - /url: /ui/learn
+            - generic [ref=e705]:
+              - generic [ref=e706]:
+                - generic [ref=e707]:
+                  - heading "Durability & Recovery" [level=2] [ref=e708]
+                  - paragraph [ref=e709]: Survive downstream outages with disk-backed spillover, replay, and bounded fail-open semantics.
+                - generic [ref=e710]: 4 capabilities
+              - generic [ref=e711]:
+                - article [ref=e712]:
+                  - generic [ref=e713]:
+                    - generic [ref=e714]:
+                      - strong [ref=e715]: Disk-Backed Spillover
+                      - code [ref=e716]: plugins.logging.config.delivery.spillover
+                    - paragraph [ref=e717]: Persist queued events to disk when destinations are degraded or queues are full.
+                    - list [ref=e718]:
+                      - listitem [ref=e719]: Automatic spill when queue pressure exceeds threshold
+                      - listitem [ref=e720]: Bounded disk usage (max items and bytes)
+                      - listitem [ref=e721]: Per-destination spillover state tracking
+                    - generic [ref=e722]:
+                      - paragraph [ref=e723]:
+                        - strong [ref=e724]: "Why it matters:"
+                        - text: Spillover gives PlugCore a durable buffer when downstream systems stall, which keeps request handling fail-open without losing every queued event immediately.
+                      - paragraph [ref=e725]:
+                        - strong [ref=e726]: "Example:"
+                        - text: "Example: enable spillover on the default channel with a bounded disk path so backlog can survive a temporary collector outage."
+                  - generic [ref=e727]:
+                    - generic [ref=e728]: spillover
+                    - link "See guides" [ref=e729] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e730]:
+                  - generic [ref=e731]:
+                    - strong [ref=e733]: Replay & Purge
+                    - paragraph [ref=e734]: Replay spilled events when destinations recover, or purge them if no longer needed.
+                    - list [ref=e735]:
+                      - listitem [ref=e736]: "Replay: re-enqueue spilled events for delivery"
+                      - listitem [ref=e737]: "Purge: discard spilled events and reclaim disk with explicit confirmation"
+                      - listitem [ref=e738]: Both available as targeted runtime control actions
+                  - generic [ref=e739]:
+                    - generic [ref=e740]: replay-purge
+                    - link "See guides" [ref=e741] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e742]:
+                  - generic [ref=e743]:
+                    - strong [ref=e745]: Spillover Ops Center
+                    - paragraph [ref=e746]: Inspect backlog age, retention posture, recovery progress, and per-destination spill provenance in a dedicated workflow.
+                    - list [ref=e747]:
+                      - listitem [ref=e748]: Oldest/newest spill age and remaining capacity per destination
+                      - listitem [ref=e749]: Recovered-on-startup, replay, purge, and rejection counters
+                      - listitem [ref=e750]: Dedicated operator workflow with targeted replay and guarded purge
+                  - generic [ref=e751]:
+                    - generic [ref=e752]: spillover-ops-center
+                    - link "See guides" [ref=e753] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e754]:
+                  - generic [ref=e755]:
+                    - strong [ref=e757]: Runtime Controls
+                    - paragraph [ref=e758]: Pause, resume, flush, replay, purge, and test individual destinations at runtime.
+                    - list [ref=e759]:
+                      - listitem [ref=e760]: "pause: stop delivery to a destination"
+                      - listitem [ref=e761]: "resume: restart delivery after pause"
+                      - listitem [ref=e762]: "flush: force immediate queue drain"
+                      - listitem [ref=e763]: "replay: re-deliver spilled events"
+                      - listitem [ref=e764]: "purge: discard spilled events"
+                      - listitem [ref=e765]: "test: send a test payload to verify connectivity"
+                  - generic [ref=e766]:
+                    - generic [ref=e767]: runtime-controls
+                    - link "See guides" [ref=e768] [cursor=pointer]:
+                      - /url: /ui/learn
+            - generic [ref=e769]:
+              - generic [ref=e770]:
+                - generic [ref=e771]:
+                  - heading "Operations & Visibility" [level=2] [ref=e772]
+                  - paragraph [ref=e773]: Monitor delivery health, queue pressure, and destination state through the admin API, CLI, and this UI.
+                - generic [ref=e774]: 10 capabilities
+              - generic [ref=e775]:
+                - article [ref=e776]:
+                  - generic [ref=e777]:
+                    - strong [ref=e779]: Delivery Health
+                    - paragraph [ref=e780]: Per-destination health status (healthy, retrying, degraded, paused) with pressure indicators.
+                    - list [ref=e781]:
+                      - listitem [ref=e782]: Overall, per-channel, and per-destination health
+                      - listitem [ref=e783]: "Pressure levels: idle, nominal, elevated, saturated"
+                      - listitem [ref=e784]: Queue utilization and byte tracking
+                      - listitem [ref=e785]: Consecutive failure and last error tracking
+                  - generic [ref=e786]:
+                    - generic [ref=e787]: delivery-health
+                    - link "See guides" [ref=e788] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e789]:
+                  - generic [ref=e790]:
+                    - generic [ref=e791]:
+                      - strong [ref=e792]: Threshold Policies & Alert Guidance
+                      - code [ref=e793]: plugins.logging.config.delivery.thresholds
+                    - paragraph [ref=e794]: Configure warning and critical posture for delivery SLO signals and surface live operator guidance when thresholds turn noisy or breach.
+                    - list [ref=e795]:
+                      - listitem [ref=e796]: UI-managed threshold policies for queue depth, spillover depth, failures, drop rate, replay lag, and degraded destinations
+                      - listitem [ref=e797]: Optional audit-channel threshold override while the default policy continues to drive shared alert recommendations
+                      - listitem [ref=e798]: Metrics & Alerts shows active threshold posture, noisy transitions, and remediation guidance before pressure turns into silent loss
+                      - listitem [ref=e799]: Admin alert endpoint returns the active policy, live alerts, and PromQL starter rules aligned with the current default thresholds
+                    - generic [ref=e800]:
+                      - paragraph [ref=e801]:
+                        - strong [ref=e802]: "Why it matters:"
+                        - text: Thresholds turn runtime delivery state into an operator workflow so queue pressure and degraded destinations become visible before they create data loss.
+                      - paragraph [ref=e803]:
+                        - strong [ref=e804]: "Example:"
+                        - text: "Example: warn when queue depth exceeds 75% and mark the channel critical when consecutive failures cross the incident threshold."
+                  - generic [ref=e805]:
+                    - generic [ref=e806]: delivery-threshold-policies
+                    - link "See guides" [ref=e807] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e808]:
+                  - generic [ref=e809]:
+                    - strong [ref=e811]: Runtime State Inspection
+                    - paragraph [ref=e812]: Inspect the full resolved runtime state through the admin API and operator UI.
+                    - list [ref=e813]:
+                      - listitem [ref=e814]: Processor registry and active chains
+                      - listitem [ref=e815]: Sink registry and custom sink state
+                      - listitem [ref=e816]: Vendor profile registry
+                      - listitem [ref=e817]: Secret-safe config views (credentials redacted)
+                  - generic [ref=e818]:
+                    - generic [ref=e819]: runtime-state
+                    - link "See guides" [ref=e820] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e821]:
+                  - generic [ref=e822]:
+                    - strong [ref=e824]: Secret Reference Health
+                    - paragraph [ref=e825]: Surface credential posture for auth and TLS references across destinations, defaults, and templates without exposing secret values.
+                    - list [ref=e826]:
+                      - listitem [ref=e827]: Detect missing or empty environment-variable references before delivery failures become mysterious
+                      - listitem [ref=e828]: Report unreadable or empty TLS secret files with remediation guidance
+                      - listitem [ref=e829]: Flag partial auth or mTLS credential configuration as degraded-but-nonfatal runtime posture
+                      - listitem [ref=e830]: Outputs and Reusable Config pages show operator-facing warnings for affected destinations and reusable assets
+                  - generic [ref=e831]:
+                    - generic [ref=e832]: secret-reference-health
+                    - link "See guides" [ref=e833] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e834]:
+                  - generic [ref=e835]:
+                    - strong [ref=e837]: Delivery Readiness Preflight
+                    - paragraph [ref=e838]: Run explicit readiness checks before apply so operators can catch delivery problems before production traffic depends on them.
+                    - list [ref=e839]:
+                      - listitem [ref=e840]: Checks reusable defaults/templates, auth and TLS posture, spillover path writeability, and bounded destination connectivity probes
+                      - listitem [ref=e841]: Works against the live config, full JSON draft editor, preview/apply workflows, and the setup wizard review step
+                      - listitem [ref=e842]: Returns structured pass/fail guidance with remediation hints without exposing secret values
+                  - generic [ref=e843]:
+                    - generic [ref=e844]: delivery-preflight
+                    - link "See guides" [ref=e845] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e846]:
+                  - generic [ref=e847]:
+                    - generic [ref=e848]:
+                      - strong [ref=e849]: Live Event Inspector
+                      - code [ref=e850]: plugins.logging.config.inspector
+                    - paragraph [ref=e851]: Search recent canonical events and surface troubleshooting patterns through the admin API and operator UI.
+                    - list [ref=e852]:
+                      - listitem [ref=e853]: In-memory ring buffer captures post-redaction, post-shaping events
+                      - listitem [ref=e854]: Filter by channel, event type, level, method, path, status, and free-text search
+                      - listitem [ref=e855]: Aggregation summaries highlight status mix, outcomes, top paths, and latency hotspots
+                      - listitem [ref=e856]: Expand individual events to see the full shaped payload
+                      - listitem [ref=e857]: Auto-refreshing live view with pause/resume controls
+                      - listitem [ref=e858]: Buffer size configurable (10–2000 events, default 200)
+                    - generic [ref=e859]:
+                      - paragraph [ref=e860]:
+                        - strong [ref=e861]: "Why it matters:"
+                        - text: The Event Inspector is the fastest way to confirm that PlugCore is shaping, redacting, and routing the events you expect without tailing raw logs.
+                      - paragraph [ref=e862]:
+                        - strong [ref=e863]: "Example:"
+                        - text: "Example: search for `checkout timeout`, filter to `http.error`, and inspect the most recent shaped event before you adjust routing or privacy rules."
+                  - generic [ref=e864]:
+                    - generic [ref=e865]: event-inspector
+                    - link "See guides" [ref=e866] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e867]:
+                  - generic [ref=e868]:
+                    - strong [ref=e870]: Payload Simulator
+                    - paragraph [ref=e871]: Replay recent events or guided samples through processing, shaping, routing, and destination payload previews without real delivery.
+                    - list [ref=e872]:
+                      - listitem [ref=e873]: Use a recent inspector event or a guided sample request/response/error payload as input
+                      - listitem [ref=e874]: Re-runs the real processor chain, schema shaping, and reusable output/template resolution
+                      - listitem [ref=e875]: Shows routing match results across configured outputs on the selected channel
+                      - listitem [ref=e876]: Preview destination-specific HTTP, OTLP, and buffered-http sink request bodies with secret-safe headers
+                      - listitem [ref=e877]: Supports an advanced config-override draft so operators can test changes before applying them
+                    - generic [ref=e878]:
+                      - paragraph [ref=e879]:
+                        - strong [ref=e880]: "Why it matters:"
+                        - text: The simulator lets operators prove that a proposed config change will shape and route events correctly before it reaches production traffic.
+                      - paragraph [ref=e881]:
+                        - strong [ref=e882]: "Example:"
+                        - text: "Example: replay a recent checkout error against an OTLP template and inspect the exact request body PlugCore would send to the collector."
+                  - generic [ref=e883]:
+                    - generic [ref=e884]: payload-simulator
+                    - link "See guides" [ref=e885] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e886]:
+                  - generic [ref=e887]:
+                    - generic [ref=e888]:
+                      - strong [ref=e889]: Templates & Defaults
+                      - code [ref=e890]: plugins.logging.config.templates
+                    - paragraph [ref=e891]: Reusable destination templates and shared remote defaults to reduce config duplication.
+                    - list [ref=e892]:
+                      - listitem [ref=e893]: Named output templates for HTTP, OTLP, and sinks
+                      - listitem [ref=e894]: Named delivery templates for queue/batch/retry settings
+                      - listitem [ref=e895]: Shared remote defaults for HTTP, OTLP, and sink types
+                      - listitem [ref=e896]: "Clear precedence: defaults -> template -> concrete output"
+                      - listitem [ref=e897]: Guided Reusable Config page plus template-aware Setup and Outputs workflows for HTTP, OTLP, and sinks
+                    - generic [ref=e898]:
+                      - paragraph [ref=e899]:
+                        - strong [ref=e900]: "Why it matters:"
+                        - text: Templates and defaults keep large logging setups maintainable by centralizing the auth, delivery, and destination pieces that repeat across many outputs.
+                      - paragraph [ref=e901]:
+                        - strong [ref=e902]: "Example:"
+                        - text: "Example: define a shared OTLP template once, then reference it from multiple destinations while overriding only the endpoint URL per environment."
+                  - generic [ref=e903]:
+                    - generic [ref=e904]: templates-defaults
+                    - link "See guides" [ref=e905] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e906]:
+                  - generic [ref=e907]:
+                    - generic [ref=e908]:
+                      - strong [ref=e909]: Config Change Control
+                      - code [ref=e910]: plugins.logging.config
+                    - paragraph [ref=e911]: Revisioned logging-config history with redacted diffs, change summaries, and guided rollback from the operator UI.
+                    - list [ref=e912]:
+                      - listitem [ref=e913]: Every successful logging config apply becomes a timestamped revision with source and optional change summary metadata
+                      - listitem [ref=e914]: History, snapshot, and diff views stay secret-safe by using the plugin public-config projection
+                      - listitem [ref=e915]: Preview rollback against the current config before reapplying an older revision
+                      - listitem [ref=e916]: Configuration page shows revision history, human-readable diffs, rollback actions, and audit-friendly summaries
+                    - generic [ref=e917]:
+                      - paragraph [ref=e918]:
+                        - strong [ref=e919]: "Why it matters:"
+                        - text: Config history makes UI-driven changes safe by keeping every apply auditable, previewable, and reversible.
+                      - paragraph [ref=e920]:
+                        - strong [ref=e921]: "Example:"
+                        - text: "Example: add a change summary before applying a new destination, then inspect the diff and roll back if the result is not what you expected."
+                  - generic [ref=e922]:
+                    - generic [ref=e923]: config-history
+                    - link "See guides" [ref=e924] [cursor=pointer]:
+                      - /url: /ui/learn
+                - article [ref=e925]:
+                  - generic [ref=e926]:
+                    - strong [ref=e928]: Rule-Driven Overrides
+                    - paragraph [ref=e929]: Override logging behavior per-request based on path, method, IP, or header matching with live match counters.
+                    - list [ref=e930]:
+                      - listitem [ref=e931]: Match by path pattern, HTTP method, source IP, or header conditions
+                      - listitem [ref=e932]: Override capture, level, enrichment, redaction per-route
+                      - listitem [ref=e933]: Suppress logging for specific routes (e.g. health checks)
+                      - listitem [ref=e934]: Enable audit for specific request classes
+                      - listitem [ref=e935]: Guide matching traffic to specific HTTP, OTLP, or sink destinations plus reusable output templates
+                      - listitem [ref=e936]: Preview matched events and resolved output routing before saving the rule
+                      - listitem [ref=e937]: Per-rule match counters and last-match timestamps
+                      - listitem [ref=e938]: Test rules against recent inspector events before deploying
+                      - listitem [ref=e939]: "Full CRUD: create, edit, toggle, delete rules from the UI"
+                    - generic [ref=e940]:
+                      - paragraph [ref=e941]:
+                        - strong [ref=e942]: "Why it matters:"
+                        - text: Rules keep PlugCore adaptable at request granularity so you can quiet noisy traffic, elevate sensitive paths, and route exceptions without cloning whole configs.
+                      - paragraph [ref=e943]:
+                        - strong [ref=e944]: "Example:"
+                        - text: "Example: create a rule for `POST /checkout` that raises the level to `warn` and directs failures to a dedicated incident destination."
+                  - generic [ref=e945]:
+                    - generic [ref=e946]: rule-overrides
+                    - link "See guides" [ref=e947] [cursor=pointer]:
+                      - /url: /ui/learn
+        - complementary [ref=e948]:
+          - generic [ref=e949]:
+            - paragraph [ref=e950]: Navigator
+            - heading "Jump into the owning workflow" [level=3] [ref=e951]
+            - paragraph [ref=e952]: Use the catalog as the source of truth, then move into Setup, Recipes, or Learn once you know which surface owns the capability.
+            - generic [ref=e953]:
+              - generic [ref=e954]:
+                - term [ref=e955]: Categories
+                - definition [ref=e956]: "11"
+              - generic [ref=e957]:
+                - term [ref=e958]: Capabilities
+                - definition [ref=e959]: "45"
+              - generic [ref=e960]:
+                - term [ref=e961]: Path
+                - definition [ref=e962]: Catalog -> Workflow
+          - generic [ref=e963]:
+            - link "Open Setup" [ref=e964] [cursor=pointer]:
+              - /url: /ui/setup
+            - link "Browse Recipes" [ref=e965] [cursor=pointer]:
+              - /url: /ui/recipes
+            - link "Open Learn" [ref=e966] [cursor=pointer]:
+              - /url: /ui/learn
+      - generic [ref=e967]:
+        - generic [ref=e968]:
+          - term [ref=e969]: Catalog categories
+          - definition [ref=e970]: "11"
+          - paragraph [ref=e971]: Operator workflows, runtime visibility, delivery, privacy, and authoring stay grouped into clear product areas.
+        - generic [ref=e972]:
+          - term [ref=e973]: Capability entries
+          - definition [ref=e974]: "45"
+          - paragraph [ref=e975]: Each entry keeps the shipped summary, config hint, and why-it-matters context in one row.
+        - generic [ref=e976]:
+          - term [ref=e977]: Discovery path
+          - definition [ref=e978]: Catalog -> Workflow
+          - paragraph [ref=e979]: Start here, then jump into Setup, Recipes, Learn, or the runtime surface that owns the work.

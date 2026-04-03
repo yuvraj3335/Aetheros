@@ -227,92 +227,7 @@ export function ProcessingPage(): JSX.Element {
         <EmptyState title={pluginQuery.isLoading ? 'Loading processing config.' : 'Logging config unavailable.'} message="PlugCore has not exposed the current logging config yet." />
       ) : (
         <>
-          <div className="authoring-workflow-grid">
-            <Card
-              {...withHelpId({
-                title: 'Processing library',
-                subtitle: 'Review the live enrichment and privacy assets before you open a new draft.',
-                className: 'authoring-surface-card processing-library-card authoring-workspace-card authoring-primary-workspace',
-              }, 'enrichment-profiles')}
-            >
-              <AuthoringStatStrip
-                stats={[
-                  {
-                    label: 'Enrichment profiles',
-                    value: countEntries(enrichmentProfiles),
-                    detail: 'Static fields and shared context operators can attach without duplicating them across channels.',
-                  },
-                  {
-                    label: 'Processor templates',
-                    value: countEntries(processorTemplates),
-                    detail: 'Reusable processor chains the runtime can resolve into the effective enrichment pipeline.',
-                  },
-                  {
-                    label: 'Privacy profiles',
-                    value: countEntries(redactionProfiles) + countEntries(maskingProfiles),
-                    detail: 'Redaction and masking assets that keep the event stream safe before delivery leaves the sidecar.',
-                  },
-                ]}
-              />
-
-              <div className="authoring-preview-stack">
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Enrichment profiles</h3>
-                      <p className="muted-copy">Shared context and static-field assets currently available to the runtime.</p>
-                    </div>
-                  </div>
-                  <CodeBlock language="json" value={JSON.stringify(enrichmentProfiles ?? {}, null, 2)} />
-                </section>
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Processor templates</h3>
-                      <p className="muted-copy">Reusable processor chains the runtime can resolve into the effective enrichment pipeline.</p>
-                    </div>
-                  </div>
-                  <CodeBlock language="json" value={JSON.stringify(processorTemplates ?? {}, null, 2)} />
-                </section>
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Privacy profiles</h3>
-                      <p className="muted-copy">Redaction and masking assets that protect data before it leaves the sidecar.</p>
-                    </div>
-                  </div>
-                  <CodeBlock language="json" value={JSON.stringify({
-                    redactionProfiles: redactionProfiles ?? {},
-                    maskingProfiles: maskingProfiles ?? {},
-                  }, null, 2)} />
-                </section>
-              </div>
-            </Card>
-
-            <AuthoringGuide
-              eyebrow="Apply Path"
-              title="Draft processing assets"
-              summary="Build one reusable processing asset at a time, preview the merged logging config, then commit it through config history once it looks right."
-              className="authoring-sidebar-rail authoring-support-rail"
-              facts={[
-                { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
-                { label: 'Asset name', value: draft.name.trim() || 'Not set yet' },
-                { label: 'Preview status', value: preview?.error ? 'Needs fixes' : preview ? 'Ready to review' : 'Waiting for draft input' },
-                { label: 'Privacy preview', value: privacySource === 'recent' ? 'Recent event mode' : 'Guided sample mode' },
-              ]}
-            >
-              {preview?.error ? (
-                <Notice tone="danger">{preview.error}</Notice>
-              ) : (
-                <Notice tone="info">
-                  Keep reusable processors and privacy assets focused. Smaller building blocks make it easier to trace
-                  why a field appeared, disappeared, or changed in the final event stream.
-                </Notice>
-              )}
-            </AuthoringGuide>
-          </div>
-
-          <Card {...withHelpId({ title: 'Create or update processing assets', className: 'processing-draft-card authoring-workspace-card' }, 'enrichment-profiles')}>
+          <Card {...withHelpId({ title: 'Create or update processing assets', className: 'processing-draft-card authoring-workspace-card authoring-primary-workspace' }, 'enrichment-profiles')}>
             <div className="authoring-workflow-grid">
               <div className="authoring-section-stack authoring-primary-column">
                 <AuthoringSection
@@ -393,6 +308,91 @@ export function ProcessingPage(): JSX.Element {
               <Notice tone="info">Fill in the processing asset to generate a merged config preview here before you apply it.</Notice>
             )}
           </Card>
+
+          <div className="authoring-workflow-grid">
+            <Card
+              {...withHelpId({
+                title: 'Processing library',
+                subtitle: 'Review the live enrichment and privacy assets before you open a new draft.',
+                className: 'authoring-surface-card processing-library-card authoring-workspace-card',
+              }, 'enrichment-profiles')}
+            >
+              <AuthoringStatStrip
+                stats={[
+                  {
+                    label: 'Enrichment profiles',
+                    value: countEntries(enrichmentProfiles),
+                    detail: 'Static fields and shared context operators can attach without duplicating them across channels.',
+                  },
+                  {
+                    label: 'Processor templates',
+                    value: countEntries(processorTemplates),
+                    detail: 'Reusable processor chains the runtime can resolve into the effective enrichment pipeline.',
+                  },
+                  {
+                    label: 'Privacy profiles',
+                    value: countEntries(redactionProfiles) + countEntries(maskingProfiles),
+                    detail: 'Redaction and masking assets that keep the event stream safe before delivery leaves the sidecar.',
+                  },
+                ]}
+              />
+
+              <div className="authoring-preview-stack">
+                <section className="authoring-preview-panel">
+                  <div className="authoring-preview-panel-head">
+                    <div>
+                      <h3>Enrichment profiles</h3>
+                      <p className="muted-copy">Shared context and static-field assets currently available to the runtime.</p>
+                    </div>
+                  </div>
+                  <CodeBlock language="json" value={JSON.stringify(enrichmentProfiles ?? {}, null, 2)} />
+                </section>
+                <section className="authoring-preview-panel">
+                  <div className="authoring-preview-panel-head">
+                    <div>
+                      <h3>Processor templates</h3>
+                      <p className="muted-copy">Reusable processor chains the runtime can resolve into the effective enrichment pipeline.</p>
+                    </div>
+                  </div>
+                  <CodeBlock language="json" value={JSON.stringify(processorTemplates ?? {}, null, 2)} />
+                </section>
+                <section className="authoring-preview-panel">
+                  <div className="authoring-preview-panel-head">
+                    <div>
+                      <h3>Privacy profiles</h3>
+                      <p className="muted-copy">Redaction and masking assets that protect data before it leaves the sidecar.</p>
+                    </div>
+                  </div>
+                  <CodeBlock language="json" value={JSON.stringify({
+                    redactionProfiles: redactionProfiles ?? {},
+                    maskingProfiles: maskingProfiles ?? {},
+                  }, null, 2)} />
+                </section>
+              </div>
+            </Card>
+
+            <AuthoringGuide
+              eyebrow="Apply Path"
+              title="Draft processing assets"
+              summary="Build one reusable processing asset at a time, preview the merged logging config, then commit it through config history once it looks right."
+              className="authoring-sidebar-rail authoring-support-rail"
+              facts={[
+                { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
+                { label: 'Asset name', value: draft.name.trim() || 'Not set yet' },
+                { label: 'Preview status', value: preview?.error ? 'Needs fixes' : preview ? 'Ready to review' : 'Waiting for draft input' },
+                { label: 'Privacy preview', value: privacySource === 'recent' ? 'Recent event mode' : 'Guided sample mode' },
+              ]}
+            >
+              {preview?.error ? (
+                <Notice tone="danger">{preview.error}</Notice>
+              ) : (
+                <Notice tone="info">
+                  Keep reusable processors and privacy assets focused. Smaller building blocks make it easier to trace
+                  why a field appeared, disappeared, or changed in the final event stream.
+                </Notice>
+              )}
+            </AuthoringGuide>
+          </div>
 
           <Card
             {...withHelpId({

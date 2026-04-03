@@ -59,27 +59,6 @@ export function CapabilitiesPage(): JSX.Element {
         </>
       ) : (
         <>
-          <AuthoringStatStrip
-            className="discovery-stat-strip discovery-stat-strip-compact"
-            stats={[
-              {
-                label: 'Catalog categories',
-                value: categories.length,
-                detail: 'Operator workflows, runtime visibility, delivery, privacy, and authoring stay grouped into clear product areas.',
-              },
-              {
-                label: 'Capability entries',
-                value: totalCapabilities,
-                detail: 'Each entry keeps the shipped summary, config hint, and why-it-matters context in one row.',
-              },
-              {
-                label: 'Discovery path',
-                value: 'Catalog -> Workflow',
-                detail: 'Start here, then jump into Setup, Recipes, Learn, or the runtime surface that owns the work.',
-              },
-            ]}
-          />
-
           <section className="discovery-primary-layout capabilities-primary-layout">
             <section className="discovery-focus-card capabilities-catalog-workspace">
               <div className="discovery-section-heading">
@@ -178,6 +157,27 @@ export function CapabilitiesPage(): JSX.Element {
               )}
             />
           </section>
+
+          <AuthoringStatStrip
+            className="discovery-stat-strip discovery-stat-strip-compact"
+            stats={[
+              {
+                label: 'Catalog categories',
+                value: categories.length,
+                detail: 'Operator workflows, runtime visibility, delivery, privacy, and authoring stay grouped into clear product areas.',
+              },
+              {
+                label: 'Capability entries',
+                value: totalCapabilities,
+                detail: 'Each entry keeps the shipped summary, config hint, and why-it-matters context in one row.',
+              },
+              {
+                label: 'Discovery path',
+                value: 'Catalog -> Workflow',
+                detail: 'Start here, then jump into Setup, Recipes, Learn, or the runtime surface that owns the work.',
+              },
+            ]}
+          />
         </>
       )}
     </div>

@@ -227,33 +227,6 @@ export function DeliveryPage(): JSX.Element {
         </>
       ) : (
         <>
-          <MetricGrid className="runtime-summary-grid">
-            <MetricCard
-              className="runtime-summary-card"
-              label="Tracked Destinations"
-              value={formatNumber(totalDestinations)}
-              detail="HTTP, OTLP, and sink-backed managers currently exposed by the runtime"
-            />
-            <MetricCard
-              className="runtime-summary-card"
-              label="Retrying Or Degraded"
-              value={formatNumber(retryingDestinations)}
-              detail="Managers currently reporting delivery trouble"
-            />
-            <MetricCard
-              className="runtime-summary-card"
-              label="Queued Events"
-              value={formatNumber(queuedEvents)}
-              detail="Live in-memory backlog across all configured managers"
-            />
-            <MetricCard
-              className="runtime-summary-card"
-              label="Dropped Events"
-              value={formatNumber(droppedEvents)}
-              detail="Events already shed under the current fail-open pressure posture"
-            />
-          </MetricGrid>
-
           <Card
             className="runtime-workspace-card runtime-delivery-card runtime-primary-workspace"
             title="Channel delivery managers"
@@ -363,6 +336,33 @@ export function DeliveryPage(): JSX.Element {
               ))}
             </div>
           </Card>
+
+          <MetricGrid className="runtime-summary-grid">
+            <MetricCard
+              className="runtime-summary-card"
+              label="Tracked Destinations"
+              value={formatNumber(totalDestinations)}
+              detail="HTTP, OTLP, and sink-backed managers currently exposed by the runtime"
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Retrying Or Degraded"
+              value={formatNumber(retryingDestinations)}
+              detail="Managers currently reporting delivery trouble"
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Queued Events"
+              value={formatNumber(queuedEvents)}
+              detail="Live in-memory backlog across all configured managers"
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Dropped Events"
+              value={formatNumber(droppedEvents)}
+              detail="Events already shed under the current fail-open pressure posture"
+            />
+          </MetricGrid>
         </>
       )}
     </div>

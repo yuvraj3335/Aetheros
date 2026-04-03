@@ -198,27 +198,6 @@ export function LearnPage(): JSX.Element {
         </Notice>
       ) : null}
 
-      <AuthoringStatStrip
-        className="discovery-stat-strip discovery-stat-strip-compact"
-        stats={[
-          {
-            label: 'Guided tutorials',
-            value: tutorials.length,
-            detail: 'Scenario paths generated from the shipped recipe library and linked back into Setup, Outputs, runtime pages, and the simulator.',
-          },
-          {
-            label: 'How-to prompts',
-            value: howToEntries.length,
-            detail: 'Searchable operator questions mapped to the right workflow or API entry point.',
-          },
-          {
-            label: 'Live API endpoints',
-            value: operations.length,
-            detail: 'Endpoint descriptions, examples, and Try It flows come from the running OpenAPI document at /api-docs/json.',
-          },
-        ]}
-      />
-
       <section className="discovery-primary-layout learn-primary-layout">
         <section className="discovery-focus-card learn-api-workspace" id="api-explorer">
           <div className="discovery-section-heading">
@@ -392,75 +371,75 @@ export function LearnPage(): JSX.Element {
             </div>
           )}
         </section>
-
-        <div className="learn-support-rail">
-          <section className="discovery-focus-card learn-search-panel">
-            <div className="discovery-section-heading">
-              <div>
-                <p className="eyebrow">Operator questions</p>
-                <h2>What are you trying to do?</h2>
-                <p className="muted-copy">Search the common "How do I...?" index and jump straight to the right workflow or API surface.</p>
-              </div>
-              <span className="discovery-inline-meta">{filteredHowToEntries.length} results</span>
-            </div>
-
-            <Field label="Search the index">
-              <TextInput
-                placeholder="datadog audit recent events simulate"
-                value={howToSearch}
-                onChange={(event) => setHowToSearch(event.currentTarget.value)}
-              />
-            </Field>
-
-            {filteredHowToEntries.length === 0 ? (
-              <EmptyState title="No matching questions" message="Try a destination name, workflow, or API concept." />
-            ) : (
-              <div className="stack-list docs-search-results">
-                {filteredHowToEntries.map((entry) => (
-                  <div key={entry.id} className="docs-search-row">
-                    <div>
-                      <div className="docs-search-question">
-                        <strong>{entry.question}</strong>
-                        <span className="discovery-inline-meta">{entry.kind}</span>
-                      </div>
-                      <p className="muted-copy">{entry.summary}</p>
-                    </div>
-                    <div className="button-row docs-action-row">
-                      <Link className="docs-link" to={entry.primaryTo}>
-                        {entry.primaryLabel}
-                      </Link>
-                      {entry.secondaryTo ? (
-                        <Link className="button button-ghost" to={entry.secondaryTo}>
-                          {entry.secondaryLabel}
-                        </Link>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <AuthoringGuide
-            eyebrow="Live sources"
-            title="Generated from the running sidecar"
-            summary="This page is assembled from the shipped recipe library, capability catalog, and OpenAPI contract exposed by the current PlugCore instance."
-            className="learn-guide-rail"
-            facts={[
-              { label: 'Recipes', value: recipesQuery.data?.recipes.length ?? 0 },
-              { label: 'Capabilities', value: capabilitiesQuery.data?.categories.length ?? 0 },
-              { label: 'Endpoints', value: operations.length },
-            ]}
-            actions={(
-              <>
-                <Link className="docs-link" to={{ pathname: '/learn', hash: '#tutorials' }}>Jump to tutorials</Link>
-                <a className="button button-ghost" href="/api-docs">Open Swagger UI</a>
-                <Link className="button button-ghost" to="/recipes">Open Recipes</Link>
-              </>
-            )}
-          />
-        </div>
       </section>
+
+      <div className="learn-secondary-layout learn-support-rail">
+        <section className="discovery-focus-card learn-search-panel">
+          <div className="discovery-section-heading">
+            <div>
+              <p className="eyebrow">Operator questions</p>
+              <h2>What are you trying to do?</h2>
+              <p className="muted-copy">Search the common "How do I...?" index and jump straight to the right workflow or API surface.</p>
+            </div>
+            <span className="discovery-inline-meta">{filteredHowToEntries.length} results</span>
+          </div>
+
+          <Field label="Search the index">
+            <TextInput
+              placeholder="datadog audit recent events simulate"
+              value={howToSearch}
+              onChange={(event) => setHowToSearch(event.currentTarget.value)}
+            />
+          </Field>
+
+          {filteredHowToEntries.length === 0 ? (
+            <EmptyState title="No matching questions" message="Try a destination name, workflow, or API concept." />
+          ) : (
+            <div className="stack-list docs-search-results">
+              {filteredHowToEntries.map((entry) => (
+                <div key={entry.id} className="docs-search-row">
+                  <div>
+                    <div className="docs-search-question">
+                      <strong>{entry.question}</strong>
+                      <span className="discovery-inline-meta">{entry.kind}</span>
+                    </div>
+                    <p className="muted-copy">{entry.summary}</p>
+                  </div>
+                  <div className="button-row docs-action-row">
+                    <Link className="docs-link" to={entry.primaryTo}>
+                      {entry.primaryLabel}
+                    </Link>
+                    {entry.secondaryTo ? (
+                      <Link className="button button-ghost" to={entry.secondaryTo}>
+                        {entry.secondaryLabel}
+                      </Link>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <AuthoringGuide
+          eyebrow="Live sources"
+          title="Generated from the running sidecar"
+          summary="This page is assembled from the shipped recipe library, capability catalog, and OpenAPI contract exposed by the current PlugCore instance."
+          className="learn-guide-rail"
+          facts={[
+            { label: 'Recipes', value: recipesQuery.data?.recipes.length ?? 0 },
+            { label: 'Capabilities', value: capabilitiesQuery.data?.categories.length ?? 0 },
+            { label: 'Endpoints', value: operations.length },
+          ]}
+          actions={(
+            <>
+              <Link className="docs-link" to={{ pathname: '/learn', hash: '#tutorials' }}>Jump to tutorials</Link>
+              <a className="button button-ghost" href="/api-docs">Open Swagger UI</a>
+              <Link className="button button-ghost" to="/recipes">Open Recipes</Link>
+            </>
+          )}
+        />
+      </div>
 
       <section className="discovery-section-stack learn-tutorial-section" id="tutorials">
         <div className="discovery-section-heading">
@@ -572,6 +551,27 @@ export function LearnPage(): JSX.Element {
           </div>
         )}
       </section>
+
+      <AuthoringStatStrip
+        className="discovery-stat-strip discovery-stat-strip-compact"
+        stats={[
+          {
+            label: 'Guided tutorials',
+            value: tutorials.length,
+            detail: 'Scenario paths generated from the shipped recipe library and linked back into Setup, Outputs, runtime pages, and the simulator.',
+          },
+          {
+            label: 'How-to prompts',
+            value: howToEntries.length,
+            detail: 'Searchable operator questions mapped to the right workflow or API entry point.',
+          },
+          {
+            label: 'Live API endpoints',
+            value: operations.length,
+            detail: 'Endpoint descriptions, examples, and Try It flows come from the running OpenAPI document at /api-docs/json.',
+          },
+        ]}
+      />
     </div>
   );
 }

@@ -1,0 +1,311 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - generic [ref=e8]: /ui
+      - heading "Operator UI" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+    - navigation [ref=e12]:
+      - generic [ref=e13]:
+        - paragraph [ref=e14]: Overview
+        - generic [ref=e15]:
+          - link "Dashboard" [ref=e16] [cursor=pointer]:
+            - /url: /ui
+          - link "Capabilities" [ref=e17] [cursor=pointer]:
+            - /url: /ui/capabilities
+          - link "Setup" [ref=e18] [cursor=pointer]:
+            - /url: /ui/setup
+          - link "Recipes" [ref=e19] [cursor=pointer]:
+            - /url: /ui/recipes
+          - link "Learn" [ref=e20] [cursor=pointer]:
+            - /url: /ui/learn
+      - generic [ref=e21]:
+        - paragraph [ref=e22]: Runtime
+        - generic [ref=e23]:
+          - link "Channels" [ref=e24] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Outputs" [ref=e25] [cursor=pointer]:
+            - /url: /ui/outputs
+          - link "Event Inspector" [ref=e26] [cursor=pointer]:
+            - /url: /ui/events
+          - link "Payload Simulator" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+          - link "Delivery & Controls" [ref=e28] [cursor=pointer]:
+            - /url: /ui/delivery
+          - link "Spillover Ops" [ref=e29] [cursor=pointer]:
+            - /url: /ui/spillover
+          - link "Metrics & Alerts" [ref=e30] [cursor=pointer]:
+            - /url: /ui/metrics
+      - generic [ref=e31]:
+        - paragraph [ref=e32]: Configure
+        - generic [ref=e33]:
+          - link "Reusable Config" [ref=e34] [cursor=pointer]:
+            - /url: /ui/reuse
+          - link "Processing" [ref=e35] [cursor=pointer]:
+            - /url: /ui/processing
+          - link "Configuration" [ref=e36] [cursor=pointer]:
+            - /url: /ui/configuration
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - generic [ref=e39]: "Setup: 3/5"
+        - link "Setup wizard" [ref=e40] [cursor=pointer]:
+          - /url: /ui/setup
+      - paragraph [ref=e41]:
+        - generic [ref=e42]: Compatibility Alias
+        - text: "`/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI."
+  - main [ref=e43]:
+    - generic [ref=e44]:
+      - generic [ref=e46]:
+        - generic [ref=e47]: Up 3m 28s
+        - generic [ref=e48]: /
+        - generic [ref=e49]: Logging active
+      - generic [ref=e50]:
+        - 'link "Guide: Compliance Audit" [ref=e51] [cursor=pointer]':
+          - /url: /ui/learn#tutorial-compliance-audit
+        - link "API reference" [ref=e52] [cursor=pointer]:
+          - /url: /ui/learn#api-previewPrivacy
+        - link "API Docs" [ref=e53] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e55]:
+      - generic [ref=e56]:
+        - generic [ref=e58]:
+          - generic [ref=e59]:
+            - heading "Processing" [level=1] [ref=e60]
+            - paragraph [ref=e61]: Manage enrichment profiles, processor templates, privacy profiles, and safe before/after preview workflows.
+          - paragraph [ref=e63]: Processing assets shape events before they reach delivery. This page keeps reusable transforms, redaction policy, and preview tooling in one calmer authoring surface without bypassing server-side validation.
+        - generic [ref=e65]:
+          - link "Learn more" [ref=e66] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-enrichment-profiles
+          - button "Help for Enrichment Profiles" [ref=e68] [cursor=pointer]: i
+      - generic [ref=e69]:
+        - generic [ref=e70]:
+          - heading "Create or update processing assets" [level=2] [ref=e72]
+          - generic [ref=e74]:
+            - link "Learn more" [ref=e75] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-enrichment-profiles
+            - button "Help for Enrichment Profiles" [ref=e77] [cursor=pointer]: i
+        - generic [ref=e78]:
+          - generic [ref=e79]:
+            - generic [ref=e80]:
+              - generic [ref=e81]:
+                - generic [ref=e83]:
+                  - heading "Asset details" [level=3] [ref=e84]
+                  - paragraph [ref=e85]: Choose whether you are editing enrichment, processors, redaction, or masking, then name the reusable asset clearly before you define its JSON.
+                - generic [ref=e86]:
+                  - generic [ref=e87]:
+                    - generic [ref=e88]:
+                      - generic [ref=e89]: Kind
+                      - button "Help for Kind" [ref=e91] [cursor=pointer]: i
+                    - combobox "Kind" [ref=e93]:
+                      - option "Enrichment profile" [selected]
+                      - option "Processor template"
+                      - option "Redaction profile"
+                      - option "Masking profile"
+                  - generic [ref=e94]:
+                    - generic [ref=e95]:
+                      - generic [ref=e96]: Name
+                      - button "Help for Name" [ref=e98] [cursor=pointer]: i
+                    - textbox "Name" [ref=e100]
+                  - generic [ref=e101]:
+                    - generic [ref=e102]:
+                      - generic [ref=e103]: Change summary
+                      - button "Help for Change summary" [ref=e105] [cursor=pointer]: i
+                    - textbox "Change summary" [ref=e107]
+              - generic [ref=e108]:
+                - generic [ref=e110]:
+                  - heading "Template / profile JSON" [level=3] [ref=e111]
+                  - paragraph [ref=e112]: Paste the exact reusable processing or privacy payload you want the runtime to resolve.
+                - generic [ref=e114]:
+                  - generic [ref=e115]:
+                    - generic [ref=e116]: Template / profile JSON
+                    - button "Help for Template / profile JSON" [ref=e118] [cursor=pointer]: i
+                  - textbox "Template / profile JSON" [ref=e120]:
+                    - /placeholder: "{\"staticFields\":{\"team\":\"payments\"}}"
+            - complementary [ref=e121]:
+              - generic [ref=e122]:
+                - paragraph [ref=e123]: Preview
+                - heading "Review the merged processing config" [level=3] [ref=e124]
+                - paragraph [ref=e125]: The preview shows the full logging config after the current enrichment or privacy asset is merged into the live runtime snapshot.
+                - generic [ref=e126]:
+                  - generic [ref=e127]:
+                    - term [ref=e128]: Apply readiness
+                    - definition [ref=e129]: Waiting for JSON
+                  - generic [ref=e130]:
+                    - term [ref=e131]: Live base config
+                    - definition [ref=e132]: Loaded from /plugins/logging
+                  - generic [ref=e133]:
+                    - term [ref=e134]: Export
+                    - definition [ref=e135]: Unavailable until preview succeeds
+              - generic [ref=e138]: Waiting for valid draft
+              - generic [ref=e139]:
+                - button "Apply processing config" [disabled] [ref=e140]:
+                  - generic [ref=e141]: Apply processing config
+                - button "Export YAML" [disabled] [ref=e142]:
+                  - generic [ref=e143]: Export YAML
+          - generic [ref=e144]: Fill in the processing asset to generate a merged config preview here before you apply it.
+      - generic [ref=e145]:
+        - generic [ref=e146]:
+          - generic [ref=e147]:
+            - generic [ref=e148]:
+              - heading "Processing library" [level=2] [ref=e149]
+              - paragraph [ref=e150]: Review the live enrichment and privacy assets before you open a new draft.
+            - generic [ref=e152]:
+              - link "Learn more" [ref=e153] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-enrichment-profiles
+              - button "Help for Enrichment Profiles" [ref=e155] [cursor=pointer]: i
+          - generic [ref=e156]:
+            - generic [ref=e157]:
+              - generic [ref=e158]:
+                - term [ref=e159]: Enrichment profiles
+                - definition [ref=e160]: "0"
+                - paragraph [ref=e161]: Static fields and shared context operators can attach without duplicating them across channels.
+              - generic [ref=e162]:
+                - term [ref=e163]: Processor templates
+                - definition [ref=e164]: "0"
+                - paragraph [ref=e165]: Reusable processor chains the runtime can resolve into the effective enrichment pipeline.
+              - generic [ref=e166]:
+                - term [ref=e167]: Privacy profiles
+                - definition [ref=e168]: "0"
+                - paragraph [ref=e169]: Redaction and masking assets that keep the event stream safe before delivery leaves the sidecar.
+            - generic [ref=e170]:
+              - generic [ref=e171]:
+                - generic [ref=e173]:
+                  - heading "Enrichment profiles" [level=3] [ref=e174]
+                  - paragraph [ref=e175]: Shared context and static-field assets currently available to the runtime.
+                - code [ref=e177]: "{}"
+              - generic [ref=e178]:
+                - generic [ref=e180]:
+                  - heading "Processor templates" [level=3] [ref=e181]
+                  - paragraph [ref=e182]: Reusable processor chains the runtime can resolve into the effective enrichment pipeline.
+                - code [ref=e184]: "{}"
+              - generic [ref=e185]:
+                - generic [ref=e187]:
+                  - heading "Privacy profiles" [level=3] [ref=e188]
+                  - paragraph [ref=e189]: Redaction and masking assets that protect data before it leaves the sidecar.
+                - code [ref=e191]: "{ \"redactionProfiles\": {}, \"maskingProfiles\": {} }"
+        - complementary [ref=e192]:
+          - generic [ref=e193]:
+            - paragraph [ref=e194]: Apply Path
+            - heading "Draft processing assets" [level=3] [ref=e195]
+            - paragraph [ref=e196]: Build one reusable processing asset at a time, preview the merged logging config, then commit it through config history once it looks right.
+            - generic [ref=e197]:
+              - generic [ref=e198]:
+                - term [ref=e199]: Selected kind
+                - definition [ref=e200]: enrichment profile
+              - generic [ref=e201]:
+                - term [ref=e202]: Asset name
+                - definition [ref=e203]: Not set yet
+              - generic [ref=e204]:
+                - term [ref=e205]: Preview status
+                - definition [ref=e206]: Waiting for draft input
+              - generic [ref=e207]:
+                - term [ref=e208]: Privacy preview
+                - definition [ref=e209]: Guided sample mode
+          - generic [ref=e210]: Keep reusable processors and privacy assets focused. Smaller building blocks make it easier to trace why a field appeared, disappeared, or changed in the final event stream.
+      - generic [ref=e211]:
+        - generic [ref=e212]:
+          - generic [ref=e213]:
+            - heading "Privacy preview" [level=2] [ref=e214]
+            - paragraph [ref=e215]: Run a safe before/after preview against a recent event or guided sample.
+          - generic [ref=e217]:
+            - link "Learn more" [ref=e218] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-privacy-preview
+            - button "Help for Privacy Preview" [ref=e220] [cursor=pointer]: i
+        - generic [ref=e221]:
+          - generic [ref=e222]:
+            - generic [ref=e223]:
+              - generic [ref=e224]:
+                - generic [ref=e226]:
+                  - heading "Preview source" [level=3] [ref=e227]
+                  - paragraph [ref=e228]: Choose whether the preview should start from a recent event already captured by PlugCore or from a guided sample you can edit directly.
+                - generic [ref=e230]:
+                  - generic [ref=e231]:
+                    - generic [ref=e232]: Source type
+                    - button "Help for Source type" [ref=e234] [cursor=pointer]: i
+                  - combobox "Source type" [ref=e236]:
+                    - option "Guided sample" [selected]
+                    - option "Recent event"
+              - generic [ref=e237]:
+                - generic [ref=e239]:
+                  - heading "Guided event shape" [level=3] [ref=e240]
+                  - paragraph [ref=e241]: Set the high-level request or response details first so the preview has the same context your runtime policies expect.
+                - generic [ref=e242]:
+                  - generic [ref=e243]:
+                    - generic [ref=e244]:
+                      - generic [ref=e245]: Event type
+                      - button "Help for Event type" [ref=e247] [cursor=pointer]: i
+                    - combobox "Event type" [ref=e249]:
+                      - option "http.request"
+                      - option "http.response" [selected]
+                      - option "http.error"
+                  - generic [ref=e250]:
+                    - generic [ref=e251]:
+                      - generic [ref=e252]: Channel
+                      - button "Help for Channel" [ref=e254] [cursor=pointer]: i
+                    - combobox "Channel" [ref=e256]:
+                      - option "default" [selected]
+                      - option "audit"
+                  - generic [ref=e257]:
+                    - generic [ref=e258]:
+                      - generic [ref=e259]: Method
+                      - button "Help for Method" [ref=e261] [cursor=pointer]: i
+                    - textbox "Method" [ref=e263]: POST
+                  - generic [ref=e264]:
+                    - generic [ref=e265]:
+                      - generic [ref=e266]: Path
+                      - button "Help for Path" [ref=e268] [cursor=pointer]: i
+                    - textbox "Path" [ref=e270]: /checkout
+              - generic [ref=e271]:
+                - generic [ref=e273]:
+                  - heading "Headers and state" [level=3] [ref=e274]
+                  - paragraph [ref=e275]: Keep request headers, response headers, and state in one place so you can quickly see which sources redaction and masking will inspect.
+                - generic [ref=e276]:
+                  - generic [ref=e277]:
+                    - generic [ref=e278]:
+                      - generic [ref=e279]: Request headers JSON
+                      - button "Help for Request headers JSON" [ref=e281] [cursor=pointer]: i
+                    - textbox "Request headers JSON" [ref=e283]: "{ \"authorization\": \"Bearer secret-token\" }"
+                  - generic [ref=e284]:
+                    - generic [ref=e285]:
+                      - generic [ref=e286]: Response headers JSON
+                      - button "Help for Response headers JSON" [ref=e288] [cursor=pointer]: i
+                    - textbox "Response headers JSON" [ref=e290]: "{ \"content-type\": \"application/json\" }"
+                  - generic [ref=e291]:
+                    - generic [ref=e292]:
+                      - generic [ref=e293]: State JSON
+                      - button "Help for State JSON" [ref=e295] [cursor=pointer]: i
+                    - textbox "State JSON" [ref=e297]: "{ \"_log.customerEmail\": \"user@example.com\" }"
+              - generic [ref=e298]:
+                - generic [ref=e300]:
+                  - heading "Bodies" [level=3] [ref=e301]
+                  - paragraph [ref=e302]: Keep the request and response payloads readable so the before/after preview makes it obvious which values were redacted or masked.
+                - generic [ref=e303]:
+                  - generic [ref=e304]:
+                    - generic [ref=e305]:
+                      - generic [ref=e306]: Request body
+                      - button "Help for Request body" [ref=e308] [cursor=pointer]: i
+                    - textbox "Request body" [ref=e310]: "{ \"email\": \"user@example.com\", \"password\": \"super-secret\" }"
+                  - generic [ref=e311]:
+                    - generic [ref=e312]:
+                      - generic [ref=e313]: Response body
+                      - button "Help for Response body" [ref=e315] [cursor=pointer]: i
+                    - textbox "Response body" [ref=e317]: "{ \"ok\": true, \"customerEmail\": \"user@example.com\" }"
+            - complementary [ref=e318]:
+              - generic [ref=e319]:
+                - paragraph [ref=e320]: Preview
+                - heading "Run the privacy pipeline" [level=3] [ref=e321]
+                - paragraph [ref=e322]: This preview never mutates runtime state. It resolves the effective privacy config, applies it to a recent or sample event, and shows the before/after diff.
+                - generic [ref=e323]:
+                  - generic [ref=e324]:
+                    - term [ref=e325]: Source mode
+                    - definition [ref=e326]: Guided sample
+                  - generic [ref=e327]:
+                    - term [ref=e328]: Override config
+                    - definition [ref=e329]: Uses persisted config
+                  - generic [ref=e330]:
+                    - term [ref=e331]: Recent events
+                    - definition [ref=e332]: "3"
+              - button "Run privacy preview" [ref=e334] [cursor=pointer]:
+                - generic [ref=e335]: Run privacy preview
+          - generic [ref=e336]: Run a privacy preview to compare the raw event, the protected event, and the exact field-level changes here.

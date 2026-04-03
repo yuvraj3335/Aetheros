@@ -665,7 +665,7 @@ textarea {
 }
 
 .discovery-primary-layout {
-  grid-template-columns: minmax(0, 1.22fr) minmax(260px, 0.58fr);
+  grid-template-columns: minmax(0, 1.58fr) minmax(210px, 0.22fr);
 }
 
 .recipe-workspace-layout {
@@ -788,7 +788,14 @@ textarea {
 }
 
 .learn-primary-layout {
-  grid-template-columns: minmax(0, 1.42fr) minmax(260px, 0.58fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.learn-secondary-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1.12fr) minmax(280px, 0.88fr);
+  align-items: start;
 }
 
 .learn-api-workspace {
@@ -810,15 +817,15 @@ textarea {
 }
 
 .simulator-layout-empty {
-  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.5fr);
+  grid-template-columns: minmax(0, 1.68fr) minmax(240px, 0.32fr);
 }
 
 .simulator-layout-results {
-  grid-template-columns: minmax(0, 1.54fr) minmax(280px, 0.46fr);
+  grid-template-columns: minmax(0, 1.62fr) minmax(240px, 0.38fr);
 }
 
 .simulator-empty-workspace {
-  min-height: 100%;
+  min-height: clamp(31rem, calc(100vh - 20rem), 40rem);
   align-content: start;
 }
 
@@ -1432,15 +1439,15 @@ textarea {
 }
 
 .runtime-primary-layout {
-  grid-template-columns: minmax(0, 1.18fr) minmax(280px, 0.82fr);
+  grid-template-columns: minmax(0, 1.34fr) minmax(260px, 0.66fr);
 }
 
 .runtime-primary-layout-metrics {
-  grid-template-columns: minmax(0, 1.22fr) minmax(280px, 0.78fr);
+  grid-template-columns: minmax(0, 1.38fr) minmax(260px, 0.62fr);
 }
 
 .dashboard-primary-layout {
-  grid-template-columns: minmax(0, 1.24fr) minmax(260px, 0.76fr);
+  grid-template-columns: minmax(0, 1.42fr) minmax(240px, 0.58fr);
 }
 
 .runtime-primary-main,
@@ -1771,7 +1778,7 @@ textarea {
 }
 
 .runtime-inspector-workspace {
-  grid-template-columns: minmax(0, 1.42fr) minmax(280px, 0.58fr);
+  grid-template-columns: minmax(0, 1.62fr) minmax(240px, 0.38fr);
   align-items: start;
 }
 
@@ -1969,9 +1976,13 @@ textarea {
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
 }
 
-.dashboard-focus-grid,
+.dashboard-focus-grid {
+  grid-template-columns: minmax(0, 1.72fr) minmax(220px, 0.28fr);
+  align-items: start;
+}
+
 .setup-flow-layout {
-  grid-template-columns: minmax(0, 1.58fr) minmax(240px, 0.42fr);
+  grid-template-columns: minmax(0, 1.88fr) minmax(200px, 0.12fr);
   align-items: start;
 }
 
@@ -2219,6 +2230,10 @@ textarea {
   box-shadow: none;
 }
 
+.setup-stage-card {
+  min-height: clamp(40rem, calc(100vh - 16rem), 50rem);
+}
+
 .workflow-rail-card .card-body,
 .setup-stage-card .card-body {
   gap: 0.95rem;
@@ -2278,7 +2293,7 @@ textarea {
 .configuration-history-layout,
 .configuration-rules-layout,
 .outputs-draft-layout {
-  grid-template-columns: minmax(0, 1.44fr) minmax(240px, 0.56fr);
+  grid-template-columns: minmax(0, 1.56fr) minmax(240px, 0.44fr);
   align-items: start;
 }
 
@@ -2463,8 +2478,17 @@ textarea {
 }
 
 .outputs-workflow-grid {
-  grid-template-columns: minmax(0, 1.54fr) minmax(240px, 0.46fr);
+  grid-template-columns: minmax(0, 1.62fr) minmax(240px, 0.38fr);
   align-items: start;
+}
+
+.page-stack > .runtime-summary-grid,
+.page-layout > .dashboard-status-strip,
+.page-layout > .discovery-stat-strip,
+.page-layout > .authoring-stat-strip {
+  margin-top: 0.2rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .setup-flow-sidebar,

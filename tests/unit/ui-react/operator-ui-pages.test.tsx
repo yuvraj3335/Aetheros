@@ -553,10 +553,26 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Outputs' });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Add destination' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Loading config...' })).not.toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add destination' }));
 
+    const addDestinationButton = screen.queryByRole('button', { name: 'Add destination' });
+    if (addDestinationButton) {
+      await waitFor(() => {
+        expect(addDestinationButton).toBeEnabled();
+      });
+      fireEvent.click(addDestinationButton);
+    } else {
+      const addHttpDestinationButton = screen.queryByRole('button', { name: 'Add HTTP destination' });
+      if (addHttpDestinationButton) {
+        fireEvent.click(addHttpDestinationButton);
+      } else {
+        const startHttpDraftButton = await screen.findByRole('button', { name: 'Start HTTP draft' });
+        fireEvent.click(startHttpDraftButton);
+      }
+    }
+
+    await screen.findByRole('heading', { name: 'Add destination draft' });
     fireEvent.change(screen.getByLabelText('Destination ID'), {
       target: {
         value: 'backup-http',
@@ -568,7 +584,7 @@ describe('React operator UI pages', () => {
       },
     });
 
-    const previewCard = (await screen.findByRole('heading', { name: 'Preview' })).closest('section');
+    const previewCard = (await screen.findByRole('heading', { name: 'Review the merged config' })).closest('aside');
     expect(previewCard).not.toBeNull();
     expect(previewCard).toHaveTextContent(/backup-http/);
     expect(previewCard).toHaveTextContent(/backup\.example\.com/);

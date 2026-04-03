@@ -115,27 +115,6 @@ export function RecipesPage(): JSX.Element {
         }, 'config-recipes')}
       />
 
-      <AuthoringStatStrip
-        className="discovery-stat-strip discovery-stat-strip-compact"
-        stats={[
-          {
-            label: 'Recipe paths',
-            value: recipes.length,
-            detail: 'Validated starting bundles across local dev, partner delivery, compliance, and high-volume production.',
-          },
-          {
-            label: 'Preview modes',
-            value: 'Stock + custom',
-            detail: 'Stay on the shipped recipe or open the JSON bundle before apply when you need to tailor it.',
-          },
-          {
-            label: 'Apply safety',
-            value: 'Config history',
-            detail: 'Recipe apply still runs through PlugCore\'s normal validation and revision trail instead of a side path.',
-          },
-        ]}
-      />
-
       {recipes.length === 0 ? (
         <EmptyState
           title={recipesQuery.isLoading ? 'Loading recipes.' : 'Recipes unavailable.'}
@@ -295,6 +274,27 @@ export function RecipesPage(): JSX.Element {
               ) : null}
             </AuthoringGuide>
           </section>
+
+          <AuthoringStatStrip
+            className="discovery-stat-strip discovery-stat-strip-compact"
+            stats={[
+              {
+                label: 'Recipe paths',
+                value: recipes.length,
+                detail: 'Validated starting bundles across local dev, partner delivery, compliance, and high-volume production.',
+              },
+              {
+                label: 'Preview modes',
+                value: 'Stock + custom',
+                detail: 'Stay on the shipped recipe or open the JSON bundle before apply when you need to tailor it.',
+              },
+              {
+                label: 'Apply safety',
+                value: 'Config history',
+                detail: 'Recipe apply still runs through PlugCore\'s normal validation and revision trail instead of a side path.',
+              },
+            ]}
+          />
         </>
       )}
     </div>

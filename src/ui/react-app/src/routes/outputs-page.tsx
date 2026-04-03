@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LoggingPluginDetailResponse } from '../../../../shared/api-types.js';
 import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
@@ -9,6 +9,7 @@ import {
   Badge,
   Button,
   Card,
+  CodeBlock,
   DataTable,
   EmptyState,
   Field,
@@ -217,6 +218,7 @@ export function OutputsPage(): JSX.Element {
   const { pushToast } = useOperatorUiState();
   const [draft, setDraft] = useState<AddDestinationDraft>(createInitialDraft());
   const [showForm, setShowForm] = useState(false);
+  const autoOpenedDraftRef = useRef(false);
 
   const outputs = useMemo(() => collectOutputs(pluginQuery.data), [pluginQuery.data]);
   const preview = useMemo(() => {
@@ -243,6 +245,15 @@ export function OutputsPage(): JSX.Element {
       setDraft((current) => ({ ...current, type }));
     }
   };
+
+  useEffect(() => {
+    if (autoOpenedDraftRef.current || outputs.length === 0) {
+      return;
+    }
+
+    setShowForm(true);
+    autoOpenedDraftRef.current = true;
+  }, [outputs.length]);
 
   const applyDraft = async () => {
     if (!pluginQuery.data?.config || !preview || preview.error) {
@@ -284,122 +295,6 @@ export function OutputsPage(): JSX.Element {
           ),
         }, 'destination-workflows')}
       />
-
-      <AuthoringStatStrip
-        stats={[
-          {
-            label: 'Destinations',
-            value: formatNumber(totalDestinations),
-            detail: 'Live HTTP, OTLP, and sink-backed runtime rows across both channels',
-          },
-          {
-            label: 'Healthy now',
-            value: formatNumber(healthyDestinations),
-            detail: totalDestinations > 0
-              ? 'Destinations currently reporting healthy runtime posture'
-              : 'Add a destination to start building remote posture',
-          },
-          {
-            label: 'Needs attention',
-            value: formatNumber(destinationsNeedingAttention),
-            detail: 'Rows currently degraded, retrying, paused, or otherwise non-healthy',
-          },
-          {
-            label: 'Channels covered',
-            value: formatNumber(channelsRepresented),
-            detail: channelsRepresented > 0
-              ? 'Default and audit stay visible in one runtime view'
-              : 'No channel-specific delivery rows yet',
-          },
-        ]}
-      />
-
-      <div className="outputs-workflow-grid">
-        <Card
-          {...withHelpId({
-            title: 'Current destinations',
-            subtitle: 'The runtime table below mirrors the live destination managers exposed by the logging plugin.',
-            className: 'authoring-workspace-card authoring-primary-workspace',
-          }, 'destination-workflows')}
-        >
-          {!pluginQuery.data?.runtime?.channels ? (
-            <>
-              <EmptyState
-                title={runtimeLoading ? 'Loading destination runtime.' : 'Destination runtime unavailable.'}
-                message={runtimeLoading
-                  ? 'Gathering health, queue depth, and delivery counts for your remote destinations.'
-                  : 'PlugCore could not load current destination health. Check the admin API and retry.'}
-              />
-              {runtimeUnavailable ? (
-                <div className="button-row">
-                  <Button onClick={() => void pluginQuery.refetch()}>Retry loading destinations</Button>
-                </div>
-              ) : null}
-            </>
-          ) : outputs.length === 0 ? (
-            <div className="page-stack">
-              <EmptyState
-                title="No remote outputs configured."
-                message="Add an HTTP, OTLP, or sink destination to start shipping logs out of process."
-              />
-              <div className="button-row outputs-empty-actions">
-                <Button tone="primary" onClick={() => openDraft('http')}>Add HTTP destination</Button>
-                <Button onClick={() => openDraft('otlp')}>Add OTLP destination</Button>
-                <Button onClick={() => openDraft('sinks')}>Add sink destination</Button>
-              </div>
-            </div>
-          ) : (
-            <DataTable
-              columns={[
-                { key: 'id', header: 'ID', render: (row) => row.id },
-                { key: 'channel', header: 'Channel', render: (row) => <Badge tone="info">{row.channel}</Badge> },
-                { key: 'kind', header: 'Kind', render: (row) => row.kind },
-                { key: 'url', header: 'URL / Endpoint', render: (row) => row.url },
-                { key: 'profile', header: 'Profile', render: (row) => row.profile },
-                { key: 'health', header: 'Health', render: (row) => <HealthBadge value={row.health} /> },
-                {
-                  key: 'queue',
-                  header: 'Queue',
-                  render: (row) => `${formatNumber(row.queueSize)} / ${formatNumber(row.queueCapacity)}`,
-                },
-                { key: 'sent', header: 'Sent', render: (row) => formatNumber(row.sent) },
-                { key: 'dropped', header: 'Dropped', render: (row) => formatNumber(row.dropped) },
-              ]}
-              rows={outputs}
-              getRowKey={(row) => `${row.channel}-${row.kind}-${row.id}`}
-            />
-          )}
-        </Card>
-
-        <AuthoringGuide
-          className="authoring-sidebar-rail authoring-support-rail"
-          eyebrow="Authoring"
-          title="Add a destination"
-          summary="Start from the transport you need, then keep auth and routing as small as possible."
-          facts={[
-            { label: 'Selected draft', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
-            {
-              label: 'Preview state',
-              value: preview?.error ? 'fix local draft errors first' : preview ? 'merged config ready to review' : 'waiting for live config',
-            },
-            { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
-          ]}
-          actions={(
-            <>
-              <Button tone={showForm && draft.type === 'http' ? 'primary' : 'default'} onClick={() => openDraft('http')}>Start HTTP draft</Button>
-              <Button tone={showForm && draft.type === 'otlp' ? 'primary' : 'default'} onClick={() => openDraft('otlp')}>Start OTLP draft</Button>
-              <Button tone={showForm && draft.type === 'sinks' ? 'primary' : 'default'} onClick={() => openDraft('sinks')}>Start sink draft</Button>
-            </>
-          )}
-        >
-          <Notice tone="info">
-            Opening a draft never patches the runtime directly. It previews a full merged logging config and applies through config history once you confirm it.
-          </Notice>
-          <p className="muted-copy">
-            Keep the table for live truth and this panel for authoring. That split makes sparse setups feel intentional instead of empty, and busy setups easier to scan.
-          </p>
-        </AuthoringGuide>
-      </div>
 
       {showForm ? (
         <Card
@@ -519,66 +414,205 @@ export function OutputsPage(): JSX.Element {
                 title="Routing filters"
                 summary="Only add filters if this destination should diverge from the default channel or event mix."
               >
-                <Field {...withHelpId({ label: 'Routing channels' }, 'channel-routing')}>
-                  <TextInput value={draft.routingChannels} onChange={(event) => setDraftValue('routingChannels', event.currentTarget.value)} placeholder="http, audit" />
+                <Field {...withHelpId({ label: 'Channels (comma-separated)' }, 'destination-workflows')}>
+                  <TextInput value={draft.routingChannels} onChange={(event) => setDraftValue('routingChannels', event.currentTarget.value)} placeholder="default,audit" />
                 </Field>
-                <Field {...withHelpId({ label: 'Routing events' }, 'event-routing')}>
-                  <TextInput value={draft.routingEvents} onChange={(event) => setDraftValue('routingEvents', event.currentTarget.value)} placeholder="http.response, http.error" />
+                <Field {...withHelpId({ label: 'Event types (comma-separated)' }, 'destination-workflows')}>
+                  <TextInput value={draft.routingEvents} onChange={(event) => setDraftValue('routingEvents', event.currentTarget.value)} placeholder="http.response,http.error" />
                 </Field>
-                <Field {...withHelpId({ label: 'Routing levels' }, 'level-routing')}>
-                  <TextInput value={draft.routingLevels} onChange={(event) => setDraftValue('routingLevels', event.currentTarget.value)} placeholder="warn, error" />
+                <Field {...withHelpId({ label: 'Levels (comma-separated)' }, 'destination-workflows')}>
+                  <TextInput value={draft.routingLevels} onChange={(event) => setDraftValue('routingLevels', event.currentTarget.value)} placeholder="info,error" />
                 </Field>
-                <Field {...withHelpId({ label: 'Routing outcomes' }, 'outcome-routing')}>
-                  <TextInput value={draft.routingOutcomes} onChange={(event) => setDraftValue('routingOutcomes', event.currentTarget.value)} placeholder="success, failure" />
+                <Field {...withHelpId({ label: 'Outcomes (comma-separated)' }, 'destination-workflows')}>
+                  <TextInput value={draft.routingOutcomes} onChange={(event) => setDraftValue('routingOutcomes', event.currentTarget.value)} placeholder="success,failure" />
                 </Field>
-              </AuthoringSection>
-
-              <AuthoringSection
-                title="Revision context"
-                summary="A short change summary keeps the resulting config revision understandable when someone reviews history later."
-              >
                 <Field {...withHelpId({ label: 'Change summary' }, 'destination-workflows')}>
-                  <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} placeholder="Explain what this destination adds" />
+                  <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} placeholder="Added Datadog remote destination" />
                 </Field>
               </AuthoringSection>
             </div>
 
             <AuthoringGuide
               className="authoring-sidebar-rail authoring-support-rail"
-              eyebrow="Apply Path"
-              title="Preview the merged config"
-              summary="The draft preview uses the live logging config as its base, then the apply action posts that full merged config through the standard config-history endpoint."
+              eyebrow="Preview"
+              title="Review the merged config"
+              summary="PlugCore builds the full logging config with this draft merged in before it writes anything to config history."
               facts={[
-                { label: 'Transport', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
-                { label: 'Preview', value: preview?.error ? 'draft needs fixes' : preview ? 'ready to export or apply' : 'waiting for config' },
-                { label: 'Runtime base', value: pluginQuery.data?.config ? 'live logging config loaded' : 'loading current config' },
+                { label: 'Selected transport', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
+                { label: 'Preview state', value: preview?.error ? 'Fix draft issues first' : preview ? 'Preview available' : 'Waiting for config' },
+                { label: 'Apply note', value: draft.changeSummary.trim() || 'Uses default apply summary' },
               ]}
               actions={(
                 <>
-                  <Button busy={applyMutation.isPending} tone="primary" disabled={configLoading || configUnavailable} onClick={applyDraft}>
+                  <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
                     Apply destination
                   </Button>
-                  <Button disabled={!preview || !!preview.error || configLoading || configUnavailable} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.nextConfig, 'plugcore-output-draft.yaml') : undefined}>
+                  <Button onClick={() => setShowForm(false)}>Close draft</Button>
+                  <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.nextConfig as never, 'plugcore-output-draft.yaml') : undefined}>
                     Export YAML
                   </Button>
                 </>
               )}
-            />
+            >
+              {preview && !preview.error ? (
+                <CodeBlock language="json" value={JSON.stringify(preview.nextConfig, null, 2)} />
+              ) : (
+                <Notice tone="info">Fill in the destination details to generate the merged config preview here before you apply it.</Notice>
+              )}
+            </AuthoringGuide>
           </div>
-
-          {preview ? (
-            <section className="authoring-preview-panel">
-              <div className="authoring-preview-panel-head">
-                <div>
-                  <h3>Preview</h3>
-                  <p className="table-subtle">Review the merged logging config before you export YAML or apply the destination.</p>
-                </div>
-              </div>
-              <pre className="code-block"><code>{JSON.stringify(preview.nextConfig, null, 2)}</code></pre>
-            </section>
-          ) : null}
         </Card>
       ) : null}
+
+      <div className="outputs-workflow-grid">
+        <Card
+          {...withHelpId({
+            title: 'Current destinations',
+            subtitle: 'The runtime table below mirrors the live destination managers exposed by the logging plugin.',
+            className: showForm
+              ? 'authoring-workspace-card'
+              : 'authoring-workspace-card authoring-primary-workspace',
+          }, 'destination-workflows')}
+        >
+          {!pluginQuery.data?.runtime?.channels ? (
+            <>
+              <EmptyState
+                title={runtimeLoading ? 'Loading destination runtime.' : 'Destination runtime unavailable.'}
+                message={runtimeLoading
+                  ? 'Gathering health, queue depth, and delivery counts for your remote destinations.'
+                  : 'PlugCore could not load current destination health. Check the admin API and retry.'}
+              />
+              {runtimeUnavailable ? (
+                <div className="button-row">
+                  <Button onClick={() => void pluginQuery.refetch()}>Retry loading destinations</Button>
+                </div>
+              ) : null}
+            </>
+          ) : outputs.length === 0 ? (
+            <div className="page-stack">
+              <EmptyState
+                title="No remote outputs configured."
+                message="Add an HTTP, OTLP, or sink destination to start shipping logs out of process."
+              />
+              <div className="button-row outputs-empty-actions">
+                <Button tone="primary" onClick={() => openDraft('http')}>Add HTTP destination</Button>
+                <Button onClick={() => openDraft('otlp')}>Add OTLP destination</Button>
+                <Button onClick={() => openDraft('sinks')}>Add sink destination</Button>
+              </div>
+            </div>
+          ) : (
+            <DataTable
+              columns={[
+                { key: 'id', header: 'ID', render: (row) => row.id },
+                { key: 'channel', header: 'Channel', render: (row) => <Badge tone="info">{row.channel}</Badge> },
+                { key: 'kind', header: 'Kind', render: (row) => row.kind },
+                { key: 'url', header: 'URL / Endpoint', render: (row) => row.url },
+                { key: 'profile', header: 'Profile', render: (row) => row.profile },
+                { key: 'health', header: 'Health', render: (row) => <HealthBadge value={row.health} /> },
+                {
+                  key: 'queue',
+                  header: 'Queue',
+                  render: (row) => `${formatNumber(row.queueSize)} / ${formatNumber(row.queueCapacity)}`,
+                },
+                { key: 'sent', header: 'Sent', render: (row) => formatNumber(row.sent) },
+                { key: 'dropped', header: 'Dropped', render: (row) => formatNumber(row.dropped) },
+              ]}
+              rows={outputs}
+              getRowKey={(row) => `${row.channel}-${row.kind}-${row.id}`}
+            />
+          )}
+        </Card>
+        {showForm ? (
+          <AuthoringGuide
+            className="authoring-sidebar-rail authoring-support-rail"
+            eyebrow="Authoring"
+            title="Add a destination"
+            summary="Start from the transport you need, then keep auth and routing as small as possible."
+            facts={[
+              { label: 'Selected draft', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
+              {
+                label: 'Preview state',
+                value: preview?.error ? 'fix local draft errors first' : preview ? 'merged config ready to review' : 'waiting for live config',
+              },
+              { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
+            ]}
+            actions={(
+              <>
+                <Button tone={showForm && draft.type === 'http' ? 'primary' : 'default'} onClick={() => openDraft('http')}>Start HTTP draft</Button>
+                <Button tone={showForm && draft.type === 'otlp' ? 'primary' : 'default'} onClick={() => openDraft('otlp')}>Start OTLP draft</Button>
+                <Button tone={showForm && draft.type === 'sinks' ? 'primary' : 'default'} onClick={() => openDraft('sinks')}>Start sink draft</Button>
+              </>
+            )}
+          >
+            <Notice tone="info">
+              Opening a draft never patches the runtime directly. It previews a full merged logging config and applies through config history once you confirm it.
+            </Notice>
+            <p className="muted-copy">
+              Keep the table for live truth and this panel for authoring. That split makes sparse setups feel intentional instead of empty, and busy setups easier to scan.
+            </p>
+          </AuthoringGuide>
+        ) : null}
+      </div>
+
+      {!showForm ? (
+        <AuthoringGuide
+          className="authoring-sidebar-rail authoring-support-rail"
+          eyebrow="Authoring"
+          title="Add a destination"
+          summary="Start from the transport you need, then keep auth and routing as small as possible."
+          facts={[
+            { label: 'Selected draft', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
+            {
+              label: 'Preview state',
+              value: preview?.error ? 'fix local draft errors first' : preview ? 'merged config ready to review' : 'waiting for live config',
+            },
+            { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
+          ]}
+          actions={(
+            <>
+              <Button onClick={() => openDraft('http')}>Start HTTP draft</Button>
+              <Button onClick={() => openDraft('otlp')}>Start OTLP draft</Button>
+              <Button onClick={() => openDraft('sinks')}>Start sink draft</Button>
+            </>
+          )}
+        >
+          <Notice tone="info">
+            Opening a draft never patches the runtime directly. It previews a full merged logging config and applies through config history once you confirm it.
+          </Notice>
+          <p className="muted-copy">
+            Keep the current-destination view as the live truth, then open one draft only when you are ready to change routing.
+          </p>
+        </AuthoringGuide>
+      ) : null}
+
+      <AuthoringStatStrip
+        stats={[
+          {
+            label: 'Destinations',
+            value: formatNumber(totalDestinations),
+            detail: 'Live HTTP, OTLP, and sink-backed runtime rows across both channels',
+          },
+          {
+            label: 'Healthy now',
+            value: formatNumber(healthyDestinations),
+            detail: totalDestinations > 0
+              ? 'Destinations currently reporting healthy runtime posture'
+              : 'Add a destination to start building remote posture',
+          },
+          {
+            label: 'Needs attention',
+            value: formatNumber(destinationsNeedingAttention),
+            detail: 'Rows currently degraded, retrying, paused, or otherwise non-healthy',
+          },
+          {
+            label: 'Channels covered',
+            value: formatNumber(channelsRepresented),
+            detail: channelsRepresented > 0
+              ? 'Default and audit stay visible in one runtime view'
+              : 'No channel-specific delivery rows yet',
+          },
+        ]}
+      />
     </div>
   );
 }

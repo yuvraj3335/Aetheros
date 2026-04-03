@@ -55,9 +55,14 @@
   17. **Core proxy/admin concurrency hardening (P85)** — CRITICAL: mutation lock race condition, SSE pump/close race, proxy stream truncation, request body listener memory leak, missing backpressure. Can parallel with P81.
   18. **Logging delivery reliability hardening (P86)** — CRITICAL: no circuit breaker, silent event drops, config hot-reload race, credential leak in errors, builtin ReDoS, sampling drops slow 5xx. Can parallel with P81.
   19. **SSRF and input validation hardening (P87)** — proxy/transport URLs not validated against private IPs, XFF log poisoning. Can parallel with P81/P85.
-  20. **React UI robustness and error resilience (P88)** — no error boundaries, no fetch timeout, unsafe API response access, SSE reconnection limits. Can parallel with P80.
-  20. **Enterprise reliability features (P40–P43)** — all done
-  21. **DX-first features (P44–P50)** — all done
+  20. **React UI robustness and error resilience (P88)** — no error boundaries, no fetch timeout, unsafe API response access, SSE reconnection limits. Can parallel with P81.
+  21. **⚠️ Dependency security patching (P94)** — 4 active npm vulnerabilities (path-to-regexp HIGH ReDoS, lodash HIGH code injection, fastify MODERATE, brace-expansion MODERATE). All fixable via `npm audit fix`. **CAN RUN IMMEDIATELY in parallel with P91** — no UI dependencies.
+  22. **Code quality and maintainability hardening (P95)** — rules engine ReDoS gap (`src/rules/matchers.ts:44`), codebase-wide `as unknown as T` cast audit (beyond P85-T4's scope), large file decomposition (5 files >1,000 LOC). After P88.
+  23. **Developer tooling and lint hardening (P96)** — ESLint missing React hooks rules (exhaustive-deps) and jsx-a11y, CLI 50+ console.log calls. After P95.
+  24. **Performance optimization (P97)** — policy resolution caching, empty `src/redis/` artifact removal. After P95 (can parallel with P96).
+  25. **Frontend polish for enterprise UX (P98)** — dark mode CSS, loading skeletons, API error shape standardization. After P93 + P81-T2.
+  26. ~~**Enterprise reliability features (P40–P43)** — all done~~
+  27. ~~**DX-first features (P44–P50)** — all done~~
 - Within the same priority tier, use phase number order then task number order.
 - A task is **blocked** if any of its dependencies have status other than `done`.
 - If the recommended "Next Recommended Task" is unblocked, start there.
@@ -78,7 +83,12 @@
 - `P84` (test expansion) depends on `P81-T1` for auth E2E. Consume: auth E2E (`P84-T1`) → broader route coverage (`P84-T2`) → WCAG foundation (`P84-T3`).
 - `P85` (core concurrency hardening) and `P86` (delivery reliability) are the highest-severity code-level fixes and can run in parallel with `P81`. They have no dependency on UI design work. Consume P85: mutation lock (`P85-T1`) → SSE race/timeout (`P85-T2`) → proxy stream/backpressure (`P85-T3`) → state atomicity/type safety (`P85-T4`). Consume P86: circuit breaker + alerting (`P86-T1`) → hot-reload atomicity + sink cleanup (`P86-T2`) → credential sanitization + ReDoS (`P86-T3`) → sampling + shutdown flush (`P86-T4`).
 - `P87` (SSRF hardening) can run in parallel with P85. Consume: SSRF URL validation (`P87-T1`) → XFF IP validation (`P87-T2`).
-- `P88` (UI robustness) can run in parallel with `P80`. Consume: error boundaries + fetch timeout (`P88-T1`) → API safety + SSE resilience (`P88-T2`).
+- `P88` (UI robustness) can run in parallel with `P81`. Consume: error boundaries + fetch timeout (`P88-T1`) → API safety + SSE resilience (`P88-T2`).
+- `P94` (dependency patching) can run **immediately in parallel with P91** — no UI dependencies, no code blockers. Consume: patch vulnerabilities (`P94-T1`) → add audit gate to CI (`P94-T2`).
+- `P95` (code quality hardening) can start after P88 completes. Consume: rules engine ReDoS + caching (`P95-T1`) → type cast audit (`P95-T2`) → large file decomposition (`P95-T3`).
+- `P96` (developer tooling) starts after P95. Consume: ESLint rule expansion (`P96-T1`) → CLI structured logging (`P96-T2`).
+- `P97` (performance) can run in parallel with P96 after P95. Consume: policy resolution cache (`P97-T1`) → remove empty src/redis/ artifact (`P97-T2`).
+- `P98` (frontend polish) starts after P93 and P81-T2. Consume: dark mode CSS (`P98-T1`) → loading skeletons (`P98-T2`) → API error standardization (`P98-T3`).
 
 ---
 

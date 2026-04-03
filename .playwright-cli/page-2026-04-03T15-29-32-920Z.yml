@@ -1,0 +1,249 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - generic [ref=e8]: /ui
+      - heading "Operator UI" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+    - navigation [ref=e12]:
+      - generic [ref=e13]:
+        - paragraph [ref=e14]: Overview
+        - generic [ref=e15]:
+          - link "Dashboard" [ref=e16] [cursor=pointer]:
+            - /url: /ui
+          - link "Capabilities" [ref=e17] [cursor=pointer]:
+            - /url: /ui/capabilities
+          - link "Setup" [ref=e18] [cursor=pointer]:
+            - /url: /ui/setup
+          - link "Recipes" [ref=e19] [cursor=pointer]:
+            - /url: /ui/recipes
+          - link "Learn" [ref=e20] [cursor=pointer]:
+            - /url: /ui/learn
+      - generic [ref=e21]:
+        - paragraph [ref=e22]: Runtime
+        - generic [ref=e23]:
+          - link "Channels" [ref=e24] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Outputs" [ref=e25] [cursor=pointer]:
+            - /url: /ui/outputs
+          - link "Event Inspector" [ref=e26] [cursor=pointer]:
+            - /url: /ui/events
+          - link "Payload Simulator" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+          - link "Delivery & Controls" [ref=e28] [cursor=pointer]:
+            - /url: /ui/delivery
+          - link "Spillover Ops" [ref=e29] [cursor=pointer]:
+            - /url: /ui/spillover
+          - link "Metrics & Alerts" [ref=e30] [cursor=pointer]:
+            - /url: /ui/metrics
+      - generic [ref=e31]:
+        - paragraph [ref=e32]: Configure
+        - generic [ref=e33]:
+          - link "Reusable Config" [ref=e34] [cursor=pointer]:
+            - /url: /ui/reuse
+          - link "Processing" [ref=e35] [cursor=pointer]:
+            - /url: /ui/processing
+          - link "Configuration" [ref=e36] [cursor=pointer]:
+            - /url: /ui/configuration
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - generic [ref=e39]: "Setup: 3/5"
+        - link "Setup wizard" [ref=e40] [cursor=pointer]:
+          - /url: /ui/setup
+      - paragraph [ref=e41]:
+        - generic [ref=e42]: Compatibility Alias
+        - text: "`/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI."
+  - main [ref=e43]:
+    - generic [ref=e44]:
+      - generic [ref=e46]:
+        - generic [ref=e47]: Up 6m 39s
+        - generic [ref=e48]: /
+        - generic [ref=e49]: Logging active
+      - generic [ref=e50]:
+        - 'link "Guide: Local Dev" [ref=e51] [cursor=pointer]':
+          - /url: /ui/learn#tutorial-local-dev
+        - link "API reference" [ref=e52] [cursor=pointer]:
+          - /url: /ui/learn#api-getRecentEvents
+        - link "API Docs" [ref=e53] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e55]:
+      - generic [ref=e56]:
+        - generic [ref=e57]:
+          - paragraph [ref=e59]: Live Buffer
+          - generic [ref=e60]:
+            - heading "Event Inspector" [level=1] [ref=e62]
+            - paragraph [ref=e64]: Inspect the recent canonical event buffer, search across shaped payloads, and verify redaction, enrichment, and routing behavior without leaving PlugCore.
+        - generic [ref=e65]:
+          - generic [ref=e67]:
+            - button "Pause Live" [ref=e68] [cursor=pointer]:
+              - generic [ref=e69]: Pause Live
+            - button "Clear Buffer" [ref=e70] [cursor=pointer]:
+              - generic [ref=e71]: Clear Buffer
+          - generic [ref=e72]:
+            - link "Learn more" [ref=e73] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-event-inspector
+            - button "Help for Live Event Inspector" [ref=e75] [cursor=pointer]: i
+      - generic [ref=e78]:
+        - generic [ref=e79]:
+          - generic [ref=e81]:
+            - heading "Matched Events" [level=3] [ref=e82]
+            - paragraph [ref=e83]: 3 event(s) ready for inspection.
+          - generic [ref=e84]:
+            - article [ref=e85]:
+              - button "#3 http.response GET /echo Apr 3, 2026, 8:55 PM • info • status 204 2 ms Show payload" [ref=e86] [cursor=pointer]:
+                - generic [ref=e87]:
+                  - generic [ref=e88]:
+                    - generic [ref=e89]: "#3"
+                    - generic [ref=e92]: http.response
+                    - generic [ref=e95]: GET
+                    - generic [ref=e96]: /echo
+                  - paragraph [ref=e97]: Apr 3, 2026, 8:55 PM • info • status 204
+                - generic [ref=e98]:
+                  - strong [ref=e99]: 2 ms
+                  - generic [ref=e100]: Show payload
+            - article [ref=e101]:
+              - button "#2 http.response GET /echo Apr 3, 2026, 8:55 PM • info • status 202 2 ms Show payload" [ref=e102] [cursor=pointer]:
+                - generic [ref=e103]:
+                  - generic [ref=e104]:
+                    - generic [ref=e105]: "#2"
+                    - generic [ref=e108]: http.response
+                    - generic [ref=e111]: GET
+                    - generic [ref=e112]: /echo
+                  - paragraph [ref=e113]: Apr 3, 2026, 8:55 PM • info • status 202
+                - generic [ref=e114]:
+                  - strong [ref=e115]: 2 ms
+                  - generic [ref=e116]: Show payload
+            - article [ref=e117]:
+              - button "#1 http.response GET /echo Apr 3, 2026, 8:55 PM • info • status 201 4 ms Show payload" [ref=e118] [cursor=pointer]:
+                - generic [ref=e119]:
+                  - generic [ref=e120]:
+                    - generic [ref=e121]: "#1"
+                    - generic [ref=e124]: http.response
+                    - generic [ref=e127]: GET
+                    - generic [ref=e128]: /echo
+                  - paragraph [ref=e129]: Apr 3, 2026, 8:55 PM • info • status 201
+                - generic [ref=e130]:
+                  - strong [ref=e131]: 4 ms
+                  - generic [ref=e132]: Show payload
+        - complementary [ref=e133]:
+          - generic [ref=e134]:
+            - generic [ref=e136]:
+              - heading "Search & Filters" [level=3] [ref=e137]
+              - paragraph [ref=e138]: Case-insensitive search across metadata and shaped payload fields.
+            - generic [ref=e139]:
+              - generic [ref=e140]:
+                - generic [ref=e143]: Live feed
+                - generic [ref=e146]: 3 source events
+                - generic [ref=e149]: No filters active
+              - paragraph [ref=e150]: Search stays client-side against the canonical event payload PlugCore actually emitted, so operators can verify shaped output without leaving the live runtime surface.
+            - generic [ref=e151]:
+              - generic [ref=e152]:
+                - generic [ref=e153]:
+                  - generic [ref=e154]: Search
+                  - button "Help for Search" [ref=e156] [cursor=pointer]: i
+                - textbox "Search" [ref=e158]:
+                  - /placeholder: status 500 checkout auth
+                - generic [ref=e159]: Case-insensitive search across metadata and event payload
+              - generic [ref=e160]:
+                - generic [ref=e161]:
+                  - generic [ref=e162]: Channel
+                  - button "Help for Channel" [ref=e164] [cursor=pointer]: i
+                - combobox "Channel" [ref=e166]:
+                  - option "All channels" [selected]
+                  - option "http"
+              - generic [ref=e167]:
+                - generic [ref=e168]:
+                  - generic [ref=e169]: Event type
+                  - button "Help for Event type" [ref=e171] [cursor=pointer]: i
+                - combobox "Event type" [ref=e173]:
+                  - option "All events" [selected]
+                  - option "http.response"
+              - generic [ref=e174]:
+                - generic [ref=e175]:
+                  - generic [ref=e176]: Level
+                  - button "Help for Level" [ref=e178] [cursor=pointer]: i
+                - combobox "Level" [ref=e180]:
+                  - option "All levels" [selected]
+                  - option "info"
+              - generic [ref=e181]:
+                - generic [ref=e182]:
+                  - generic [ref=e183]: Method
+                  - button "Help for Method" [ref=e185] [cursor=pointer]: i
+                - combobox "Method" [ref=e187]:
+                  - option "All methods" [selected]
+                  - option "GET"
+              - generic [ref=e188]:
+                - generic [ref=e189]:
+                  - generic [ref=e190]: Path contains
+                  - button "Help for Path contains" [ref=e192] [cursor=pointer]: i
+                - textbox "Path contains" [ref=e194]
+              - generic [ref=e195]:
+                - generic [ref=e196]:
+                  - generic [ref=e197]: Min status
+                  - button "Help for Min status" [ref=e199] [cursor=pointer]: i
+                - textbox "Min status" [ref=e201]:
+                  - /placeholder: "400"
+              - generic [ref=e202]:
+                - generic [ref=e203]:
+                  - generic [ref=e204]: Max status
+                  - button "Help for Max status" [ref=e206] [cursor=pointer]: i
+                - textbox "Max status" [ref=e208]:
+                  - /placeholder: "599"
+            - button "Reset Filters" [ref=e210] [cursor=pointer]:
+              - generic [ref=e211]: Reset Filters
+          - generic [ref=e212]:
+            - generic [ref=e214]:
+              - heading "Signal Slices" [level=3] [ref=e215]
+              - paragraph [ref=e216]: Quick counts from the current matched slice.
+            - generic [ref=e217]:
+              - generic [ref=e218]:
+                - heading "Failure classes" [level=3] [ref=e220]
+                - generic [ref=e222]:
+                  - strong [ref=e223]: 2xx
+                  - generic [ref=e224]: "3"
+              - generic [ref=e225]:
+                - heading "Channels" [level=3] [ref=e227]
+                - generic [ref=e229]:
+                  - strong [ref=e230]: http
+                  - generic [ref=e231]: "3"
+              - generic [ref=e232]:
+                - heading "Event types" [level=3] [ref=e234]
+                - generic [ref=e236]:
+                  - strong [ref=e237]: http.response
+                  - generic [ref=e238]: "3"
+              - generic [ref=e239]:
+                - heading "Levels" [level=3] [ref=e241]
+                - generic [ref=e243]:
+                  - strong [ref=e244]: info
+                  - generic [ref=e245]: "3"
+          - generic [ref=e246]:
+            - generic [ref=e248]:
+              - heading "Top Paths" [level=3] [ref=e249]
+              - paragraph [ref=e250]: The busiest matched request paths, ordered by event volume.
+            - article [ref=e252]:
+              - generic [ref=e253]:
+                - heading "/echo" [level=3] [ref=e254]
+                - generic [ref=e255]: 3 match(es)
+              - paragraph [ref=e256]: 0 failure event(s), max latency 4 ms
+      - generic [ref=e257]:
+        - article [ref=e258]:
+          - generic [ref=e259]:
+            - paragraph [ref=e260]: Matched Events
+            - generic [ref=e261]: "3"
+          - paragraph [ref=e262]: 3 event(s) currently buffered live
+        - article [ref=e263]:
+          - generic [ref=e264]:
+            - paragraph [ref=e265]: Failure Signals
+            - generic [ref=e266]: "0"
+          - paragraph [ref=e267]: 2xx is the loudest failure class in the current slice
+        - article [ref=e268]:
+          - generic [ref=e269]:
+            - paragraph [ref=e270]: Unique Paths
+            - generic [ref=e271]: "1"
+          - paragraph [ref=e272]: /echo is the busiest path in the matched buffer
+        - article [ref=e273]:
+          - generic [ref=e274]:
+            - paragraph [ref=e275]: Active Filters
+            - generic [ref=e276]: "0"
+          - paragraph [ref=e277]: Showing the full recent-event slice without additional filters

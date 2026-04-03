@@ -196,89 +196,7 @@ export function ReusePage(): JSX.Element {
         <EmptyState title={pluginQuery.isLoading ? 'Loading reusable config.' : 'Logging config unavailable.'} message="PlugCore has not exposed a logging config snapshot yet." />
       ) : (
         <>
-          <div className="authoring-workflow-grid">
-            <Card
-              {...withHelpId({
-                title: 'Reusable library',
-                subtitle: 'Review the live defaults and templates first, then open a focused draft when you need to change one.',
-                className: 'authoring-surface-card reuse-library-card authoring-workspace-card authoring-primary-workspace',
-              }, 'templates-defaults')}
-            >
-              <AuthoringStatStrip
-                stats={[
-                  {
-                    label: 'Remote defaults',
-                    value: countEntries(remoteDefaults),
-                    detail: 'Shared HTTP, OTLP, and sink defaults the runtime can fan out into concrete outputs.',
-                  },
-                  {
-                    label: 'Output templates',
-                    value: outputTemplateCount,
-                    detail: 'Named output building blocks currently available to guided destination workflows.',
-                  },
-                  {
-                    label: 'Delivery templates',
-                    value: countEntries(deliveryTemplates),
-                    detail: 'Shared queue, retry, and spillover defaults operators can apply consistently.',
-                  },
-                ]}
-              />
-
-              <div className="authoring-preview-stack">
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Remote defaults</h3>
-                      <p className="muted-copy">Live shared defaults resolved by outputs before explicit per-destination overrides.</p>
-                    </div>
-                  </div>
-                  <CodeBlock language="json" value={JSON.stringify(remoteDefaults, null, 2)} />
-                </section>
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Output templates</h3>
-                      <p className="muted-copy">Named HTTP, OTLP, and sink templates currently available to workflow authors.</p>
-                    </div>
-                  </div>
-                  <CodeBlock language="json" value={JSON.stringify(templateOutputs, null, 2)} />
-                </section>
-                <section className="authoring-preview-panel">
-                  <div className="authoring-preview-panel-head">
-                    <div>
-                      <h3>Delivery templates</h3>
-                      <p className="muted-copy">Shared delivery defaults used to keep queue, retry, and spillover posture consistent.</p>
-                    </div>
-                  </div>
-                  <CodeBlock language="json" value={JSON.stringify(deliveryTemplates, null, 2)} />
-                </section>
-              </div>
-            </Card>
-
-            <AuthoringGuide
-              eyebrow="Apply Path"
-              title="Draft reusable config"
-              summary="Build one reusable definition at a time, preview the merged logging config, then commit it through the same config-history path used by the rest of the authoring UI."
-              className="authoring-sidebar-rail authoring-support-rail"
-              facts={[
-                { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
-                { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },
-                { label: 'Preview status', value: preview?.error ? 'Needs fixes' : preview ? 'Ready to review' : 'Waiting for draft input' },
-                { label: 'Revision note', value: draft.changeSummary.trim() || 'Uses default apply summary' },
-              ]}
-            >
-              {preview?.error ? (
-                <Notice tone="danger">{preview.error}</Notice>
-              ) : (
-                <Notice tone="info">
-                  Keep shared defaults and templates intentionally narrow so operators can still understand what each
-                  reusable asset is responsible for at a glance.
-                </Notice>
-              )}
-            </AuthoringGuide>
-          </div>
-
-          <Card {...withHelpId({ title: 'Create or update reusable config', className: 'reuse-draft-card authoring-workspace-card' }, 'templates-defaults')}>
+          <Card {...withHelpId({ title: 'Create or update reusable config', className: 'reuse-draft-card authoring-workspace-card authoring-primary-workspace' }, 'templates-defaults')}>
             <div className="authoring-workflow-grid">
               <div className="authoring-section-stack authoring-primary-column">
                 <AuthoringSection
@@ -367,6 +285,88 @@ export function ReusePage(): JSX.Element {
               <Notice tone="info">Fill in the reusable definition to generate a merged config preview here before you apply it.</Notice>
             )}
           </Card>
+
+          <div className="authoring-workflow-grid">
+            <Card
+              {...withHelpId({
+                title: 'Reusable library',
+                subtitle: 'Review the live defaults and templates first, then open a focused draft when you need to change one.',
+                className: 'authoring-surface-card reuse-library-card authoring-workspace-card',
+              }, 'templates-defaults')}
+            >
+              <AuthoringStatStrip
+                stats={[
+                  {
+                    label: 'Remote defaults',
+                    value: countEntries(remoteDefaults),
+                    detail: 'Shared HTTP, OTLP, and sink defaults the runtime can fan out into concrete outputs.',
+                  },
+                  {
+                    label: 'Output templates',
+                    value: outputTemplateCount,
+                    detail: 'Named output building blocks currently available to guided destination workflows.',
+                  },
+                  {
+                    label: 'Delivery templates',
+                    value: countEntries(deliveryTemplates),
+                    detail: 'Shared queue, retry, and spillover defaults operators can apply consistently.',
+                  },
+                ]}
+              />
+
+              <div className="authoring-preview-stack">
+                <section className="authoring-preview-panel">
+                  <div className="authoring-preview-panel-head">
+                    <div>
+                      <h3>Remote defaults</h3>
+                      <p className="muted-copy">Live shared defaults resolved by outputs before explicit per-destination overrides.</p>
+                    </div>
+                  </div>
+                  <CodeBlock language="json" value={JSON.stringify(remoteDefaults, null, 2)} />
+                </section>
+                <section className="authoring-preview-panel">
+                  <div className="authoring-preview-panel-head">
+                    <div>
+                      <h3>Output templates</h3>
+                      <p className="muted-copy">Named HTTP, OTLP, and sink templates currently available to workflow authors.</p>
+                    </div>
+                  </div>
+                  <CodeBlock language="json" value={JSON.stringify(templateOutputs, null, 2)} />
+                </section>
+                <section className="authoring-preview-panel">
+                  <div className="authoring-preview-panel-head">
+                    <div>
+                      <h3>Delivery templates</h3>
+                      <p className="muted-copy">Shared delivery defaults used to keep queue, retry, and spillover posture consistent.</p>
+                    </div>
+                  </div>
+                  <CodeBlock language="json" value={JSON.stringify(deliveryTemplates, null, 2)} />
+                </section>
+              </div>
+            </Card>
+
+            <AuthoringGuide
+              eyebrow="Apply Path"
+              title="Draft reusable config"
+              summary="Build one reusable definition at a time, preview the merged logging config, then commit it through the same config-history path used by the rest of the authoring UI."
+              className="authoring-sidebar-rail authoring-support-rail"
+              facts={[
+                { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
+                { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },
+                { label: 'Preview status', value: preview?.error ? 'Needs fixes' : preview ? 'Ready to review' : 'Waiting for draft input' },
+                { label: 'Revision note', value: draft.changeSummary.trim() || 'Uses default apply summary' },
+              ]}
+            >
+              {preview?.error ? (
+                <Notice tone="danger">{preview.error}</Notice>
+              ) : (
+                <Notice tone="info">
+                  Keep shared defaults and templates intentionally narrow so operators can still understand what each
+                  reusable asset is responsible for at a glance.
+                </Notice>
+              )}
+            </AuthoringGuide>
+          </div>
 
           <Card
             {...withHelpId({

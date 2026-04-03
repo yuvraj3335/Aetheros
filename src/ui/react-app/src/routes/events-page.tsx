@@ -189,41 +189,6 @@ export function EventsPage(): JSX.Element {
         </Notice>
       ) : null}
 
-      <MetricGrid className="runtime-summary-grid">
-        <MetricCard
-          className="runtime-summary-card"
-          label="Matched Events"
-          value={formatNumber(summary.totalMatches)}
-          detail={paused
-            ? `${formatNumber(pausedSnapshot.length)} event(s) frozen in the paused snapshot`
-            : `${formatNumber(bufferCount)} event(s) currently buffered live`}
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Failure Signals"
-          value={formatNumber(failureMatches)}
-          detail={topStatusClass
-            ? `${topStatusClass.key} is the loudest failure class in the current slice`
-            : 'No failure-class matches in the current filter set'}
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Unique Paths"
-          value={formatNumber(uniquePathCount)}
-          detail={topPath
-            ? `${topPath.path} is the busiest path in the matched buffer`
-            : 'No matched paths yet'}
-        />
-        <MetricCard
-          className="runtime-summary-card"
-          label="Active Filters"
-          value={formatNumber(activeFilterCount)}
-          detail={activeFilterCount > 0
-            ? 'The list below is narrowed from the full live buffer'
-            : 'Showing the full recent-event slice without additional filters'}
-        />
-      </MetricGrid>
-
       <Card
         {...withHelpId({
           className: 'runtime-workspace-card runtime-inspector-card',
@@ -408,6 +373,41 @@ export function EventsPage(): JSX.Element {
           </aside>
         </div>
       </Card>
+
+      <MetricGrid className="runtime-summary-grid">
+        <MetricCard
+          className="runtime-summary-card"
+          label="Matched Events"
+          value={formatNumber(summary.totalMatches)}
+          detail={paused
+            ? `${formatNumber(pausedSnapshot.length)} event(s) frozen in the paused snapshot`
+            : `${formatNumber(bufferCount)} event(s) currently buffered live`}
+        />
+        <MetricCard
+          className="runtime-summary-card"
+          label="Failure Signals"
+          value={formatNumber(failureMatches)}
+          detail={topStatusClass
+            ? `${topStatusClass.key} is the loudest failure class in the current slice`
+            : 'No failure-class matches in the current filter set'}
+        />
+        <MetricCard
+          className="runtime-summary-card"
+          label="Unique Paths"
+          value={formatNumber(uniquePathCount)}
+          detail={topPath
+            ? `${topPath.path} is the busiest path in the matched buffer`
+            : 'No matched paths yet'}
+        />
+        <MetricCard
+          className="runtime-summary-card"
+          label="Active Filters"
+          value={formatNumber(activeFilterCount)}
+          detail={activeFilterCount > 0
+            ? 'The list below is narrowed from the full live buffer'
+            : 'Showing the full recent-event slice without additional filters'}
+        />
+      </MetricGrid>
     </div>
   );
 }

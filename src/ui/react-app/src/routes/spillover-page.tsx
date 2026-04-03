@@ -228,33 +228,6 @@ export function SpilloverPage(): JSX.Element {
         </>
       ) : (
         <>
-          <MetricGrid className="runtime-summary-grid">
-            <MetricCard
-              className="runtime-summary-card"
-              label="Tracked Destinations"
-              value={formatNumber(operations.summary.totalDestinations)}
-              detail="Destinations visible in spillover-aware runtime posture"
-            />
-            <MetricCard
-              className="runtime-summary-card"
-              label="Stores Enabled"
-              value={formatNumber(enabledDestinations.length)}
-              detail={`${formatNumber(dormantDestinations)} destination(s) currently rely on in-memory delivery only`}
-            />
-            <MetricCard
-              className="runtime-summary-card"
-              label="Backlog Items"
-              value={formatNumber(totalSpillItems)}
-              detail={`${formatNumber(operations.summary.backloggedDestinations)} destination(s) currently backlogged`}
-            />
-            <MetricCard
-              className="runtime-summary-card"
-              label="Backlog Footprint"
-              value={formatBytes(totalSpillBytes)}
-              detail="Total spillover bytes currently staged for recovery"
-            />
-          </MetricGrid>
-
           <Card
             title="Recovery workspace"
             subtitle="Aggregate posture, action guidance, and per-destination replay or purge controls stay in one calmer runtime surface."
@@ -425,6 +398,33 @@ export function SpilloverPage(): JSX.Element {
               </aside>
             </div>
           </Card>
+
+          <MetricGrid className="runtime-summary-grid">
+            <MetricCard
+              className="runtime-summary-card"
+              label="Tracked Destinations"
+              value={formatNumber(operations.summary.totalDestinations)}
+              detail="Destinations visible in spillover-aware runtime posture"
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Stores Enabled"
+              value={formatNumber(enabledDestinations.length)}
+              detail={`${formatNumber(dormantDestinations)} destination(s) currently rely on in-memory delivery only`}
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Backlog Items"
+              value={formatNumber(totalSpillItems)}
+              detail={`${formatNumber(operations.summary.backloggedDestinations)} destination(s) currently backlogged`}
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Backlog Footprint"
+              value={formatBytes(totalSpillBytes)}
+              detail="Total spillover bytes currently staged for recovery"
+            />
+          </MetricGrid>
         </>
       )}
     </div>

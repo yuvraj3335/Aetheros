@@ -1,0 +1,179 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - generic [ref=e8]: /ui
+      - heading "Operator UI" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+    - navigation [ref=e12]:
+      - generic [ref=e13]:
+        - paragraph [ref=e14]: Overview
+        - generic [ref=e15]:
+          - link "Dashboard" [ref=e16] [cursor=pointer]:
+            - /url: /ui
+          - link "Capabilities" [ref=e17] [cursor=pointer]:
+            - /url: /ui/capabilities
+          - link "Setup" [ref=e18] [cursor=pointer]:
+            - /url: /ui/setup
+          - link "Recipes" [ref=e19] [cursor=pointer]:
+            - /url: /ui/recipes
+          - link "Learn" [ref=e20] [cursor=pointer]:
+            - /url: /ui/learn
+      - generic [ref=e21]:
+        - paragraph [ref=e22]: Runtime
+        - generic [ref=e23]:
+          - link "Channels" [ref=e24] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Outputs" [ref=e25] [cursor=pointer]:
+            - /url: /ui/outputs
+          - link "Event Inspector" [ref=e26] [cursor=pointer]:
+            - /url: /ui/events
+          - link "Payload Simulator" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+          - link "Delivery & Controls" [ref=e28] [cursor=pointer]:
+            - /url: /ui/delivery
+          - link "Spillover Ops" [ref=e29] [cursor=pointer]:
+            - /url: /ui/spillover
+          - link "Metrics & Alerts" [ref=e30] [cursor=pointer]:
+            - /url: /ui/metrics
+      - generic [ref=e31]:
+        - paragraph [ref=e32]: Configure
+        - generic [ref=e33]:
+          - link "Reusable Config" [ref=e34] [cursor=pointer]:
+            - /url: /ui/reuse
+          - link "Processing" [ref=e35] [cursor=pointer]:
+            - /url: /ui/processing
+          - link "Configuration" [ref=e36] [cursor=pointer]:
+            - /url: /ui/configuration
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - generic [ref=e39]: "Setup: 1/5"
+        - link "Setup wizard" [ref=e40] [cursor=pointer]:
+          - /url: /ui/setup
+      - paragraph [ref=e41]:
+        - generic [ref=e42]: Compatibility Alias
+        - text: "`/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI."
+  - main [ref=e43]:
+    - generic [ref=e44]:
+      - generic [ref=e46]:
+        - generic [ref=e47]: Up 52s
+        - generic [ref=e48]: /
+        - generic [ref=e49]: Logging active
+      - generic [ref=e50]:
+        - 'link "Guide: Send to Datadog" [ref=e51] [cursor=pointer]':
+          - /url: /ui/learn#tutorial-datadog
+        - link "API reference" [ref=e52] [cursor=pointer]:
+          - /url: /ui/learn#api-runPluginRuntimeAction
+        - link "API Docs" [ref=e53] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e55]:
+      - generic [ref=e56]:
+        - generic [ref=e57]:
+          - paragraph [ref=e59]: Operations
+          - generic [ref=e60]:
+            - heading "Delivery & Controls" [level=1] [ref=e62]
+            - paragraph [ref=e64]: Inspect destination health across HTTP, OTLP, and sinks, then run runtime actions against the same delivery managers that ship your logs.
+        - generic [ref=e67]:
+          - button "Pause all" [disabled] [ref=e68]:
+            - generic [ref=e69]: Pause all
+          - button "Resume all" [disabled] [ref=e70]:
+            - generic [ref=e71]: Resume all
+          - button "Flush all" [disabled] [ref=e72]:
+            - generic [ref=e73]: Flush all
+      - generic [ref=e74]:
+        - generic [ref=e76]:
+          - heading "Channel delivery managers" [level=2] [ref=e77]
+          - paragraph [ref=e78]: Bulk actions stay in the page header while per-channel health, queue posture, and diagnostics share one continuous workspace.
+        - generic [ref=e80]:
+          - generic [ref=e81]:
+            - generic [ref=e82]:
+              - generic [ref=e83]:
+                - heading "Default channel" [level=3] [ref=e84]
+                - paragraph [ref=e85]: Primary delivery posture for request and response traffic.
+              - generic [ref=e86]:
+                - button "Test" [disabled] [ref=e87]:
+                  - generic [ref=e88]: Test
+                - button "Replay" [disabled] [ref=e89]:
+                  - generic [ref=e90]: Replay
+            - generic [ref=e91]:
+              - generic [ref=e92]:
+                - generic [ref=e95]: unconfigured
+                - generic [ref=e98]: 0 destinations
+                - generic [ref=e101]: 0 degraded
+              - paragraph [ref=e102]: Per-destination health and queue posture stay in one dense table instead of splitting the runtime story across multiple cards.
+            - generic [ref=e103]:
+              - article [ref=e104]:
+                - generic [ref=e105]:
+                  - paragraph [ref=e106]: Overall Health
+                  - generic [ref=e110]: unconfigured
+                - paragraph [ref=e111]: 0 degraded managers
+              - article [ref=e112]:
+                - generic [ref=e113]:
+                  - paragraph [ref=e114]: Queued
+                  - generic [ref=e115]: "0"
+                - paragraph [ref=e116]: Items waiting in memory right now
+              - article [ref=e117]:
+                - generic [ref=e118]:
+                  - paragraph [ref=e119]: Dropped
+                  - generic [ref=e120]: "0"
+                - paragraph [ref=e121]: Events already discarded for this channel
+            - generic [ref=e123]:
+              - heading "No rows" [level=3] [ref=e124]
+              - paragraph [ref=e125]: No remote destinations on this channel.
+          - generic [ref=e126]:
+            - generic [ref=e127]:
+              - generic [ref=e128]:
+                - heading "Audit channel" [level=3] [ref=e129]
+                - paragraph [ref=e130]: Audit delivery posture stays visible even when the audit channel is disabled.
+              - generic [ref=e131]:
+                - button "Test" [disabled] [ref=e132]:
+                  - generic [ref=e133]: Test
+                - button "Replay" [disabled] [ref=e134]:
+                  - generic [ref=e135]: Replay
+            - generic [ref=e136]:
+              - generic [ref=e137]:
+                - generic [ref=e140]: disabled
+                - generic [ref=e143]: 0 destinations
+                - generic [ref=e146]: 0 degraded
+              - paragraph [ref=e147]: Audit outputs remain listed here so operators can inspect dormant routing and run diagnostics before turning the channel on.
+            - generic [ref=e148]:
+              - article [ref=e149]:
+                - generic [ref=e150]:
+                  - paragraph [ref=e151]: Overall Health
+                  - generic [ref=e155]: disabled
+                - paragraph [ref=e156]: 0 degraded managers
+              - article [ref=e157]:
+                - generic [ref=e158]:
+                  - paragraph [ref=e159]: Queued
+                  - generic [ref=e160]: "0"
+                - paragraph [ref=e161]: Items waiting in memory right now
+              - article [ref=e162]:
+                - generic [ref=e163]:
+                  - paragraph [ref=e164]: Dropped
+                  - generic [ref=e165]: "0"
+                - paragraph [ref=e166]: Events already discarded for this channel
+            - generic [ref=e168]:
+              - heading "No rows" [level=3] [ref=e169]
+              - paragraph [ref=e170]: No remote destinations on this channel.
+      - generic [ref=e171]:
+        - article [ref=e172]:
+          - generic [ref=e173]:
+            - paragraph [ref=e174]: Tracked Destinations
+            - generic [ref=e175]: "0"
+          - paragraph [ref=e176]: HTTP, OTLP, and sink-backed managers currently exposed by the runtime
+        - article [ref=e177]:
+          - generic [ref=e178]:
+            - paragraph [ref=e179]: Retrying Or Degraded
+            - generic [ref=e180]: "0"
+          - paragraph [ref=e181]: Managers currently reporting delivery trouble
+        - article [ref=e182]:
+          - generic [ref=e183]:
+            - paragraph [ref=e184]: Queued Events
+            - generic [ref=e185]: "0"
+          - paragraph [ref=e186]: Live in-memory backlog across all configured managers
+        - article [ref=e187]:
+          - generic [ref=e188]:
+            - paragraph [ref=e189]: Dropped Events
+            - generic [ref=e190]: "0"
+          - paragraph [ref=e191]: Events already shed under the current fail-open pressure posture

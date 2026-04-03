@@ -170,29 +170,6 @@ export function ChannelsPage(): JSX.Element {
         </>
       ) : (
         <>
-          <MetricGrid className="runtime-summary-grid">
-            <MetricCard
-              className="runtime-summary-card"
-              label="Channels In View"
-              value={formatNumber(channelEntries.length)}
-              detail={`${formatNumber(localOutputsEnabled)} local output path${localOutputsEnabled === 1 ? '' : 's'} enabled`}
-            />
-            <MetricCard
-              className="runtime-summary-card"
-              label="Remote Destinations"
-              value={formatNumber(totalDestinations)}
-              detail="HTTP, OTLP, and sink-backed delivery targets across both channels"
-            />
-            <MetricCard
-              className="runtime-summary-card"
-              label="Highest Pressure"
-              value={<HealthBadge value={primaryHealth} />}
-              detail={nonHealthyChannels.length > 0
-                ? `${formatNumber(nonHealthyChannels.length)} channel${nonHealthyChannels.length === 1 ? '' : 's'} need attention`
-                : 'Both channels are currently reporting healthy runtime posture'}
-            />
-          </MetricGrid>
-
           <Card
             className="runtime-workspace-card runtime-comparison-card runtime-primary-workspace"
             title="Channel comparison"
@@ -237,6 +214,29 @@ export function ChannelsPage(): JSX.Element {
               ))}
             </div>
           </Card>
+
+          <MetricGrid className="runtime-summary-grid">
+            <MetricCard
+              className="runtime-summary-card"
+              label="Channels In View"
+              value={formatNumber(channelEntries.length)}
+              detail={`${formatNumber(localOutputsEnabled)} local output path${localOutputsEnabled === 1 ? '' : 's'} enabled`}
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Remote Destinations"
+              value={formatNumber(totalDestinations)}
+              detail="HTTP, OTLP, and sink-backed delivery targets across both channels"
+            />
+            <MetricCard
+              className="runtime-summary-card"
+              label="Highest Pressure"
+              value={<HealthBadge value={primaryHealth} />}
+              detail={nonHealthyChannels.length > 0
+                ? `${formatNumber(nonHealthyChannels.length)} channel${nonHealthyChannels.length === 1 ? '' : 's'} need attention`
+                : 'Both channels are currently reporting healthy runtime posture'}
+            />
+          </MetricGrid>
         </>
       )}
     </div>

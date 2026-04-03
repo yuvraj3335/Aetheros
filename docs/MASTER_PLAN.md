@@ -147,15 +147,20 @@ Client --------->| Ingress -> Logging Policy -> Proxy --|-----> Backend
 ```
 plugcore/
   src/
-    admin/
-    cli/
-    config/
-    core/
-    ui/
+    admin/         [Fastify admin API: routes, services, auth, SSE]
+    cli/           [command-line interface: start, config, plugins commands]
+    config/        [YAML/JSON config loading, validation, OTel/FluentBit interop]
+    core/          [HTTP proxy, request/response pipeline, body handling]
+    generated/     [auto-generated TypeScript types from openapi/admin-api.yaml]
     plugins/
       logging.plugin.ts
-      logging/
-    rules/
+      logging/     [logging plugin: delivery, masking, routing, sampling, preflight…]
+    [redis/]       [LEGACY ARTIFACT — deleted in 2026-04-03 codebase audit; grep P97-T2 for any remaining stale references]
+    rules/         [rule engine: glob/path/IP/header matchers, rule registry]
+    shared/        [shared types and API adapter utilities]
+    types/         [project-wide TypeScript type exports]
+    ui/            [Vite + React 19 operator UI (served at /ui by Fastify)]
+    utils/         [utility modules shared across src/]
   config/
     default.yaml
     schema/
@@ -165,11 +170,20 @@ plugcore/
   tests/
     unit/
     integration/
+    e2e/           [Playwright browser harness against real PlugCore/Admin stack]
     fixtures/
   docs/
     MASTER_PLAN.md
     PROGRESS_TRACKER.md
+    UI_BACKEND_ARCHITECTURE.md
+  openapi/
+    admin-api.yaml [canonical OpenAPI 3.1 contract — source of truth for admin API]
+  deploy/
+    docker-compose.sidecar.yaml
+    kubernetes-sidecar.yaml
   README.md
+  AGENTS.md
+  Dockerfile
 ```
 
 ## 8. Core Abstractions
@@ -1508,12 +1522,90 @@ This phase closes the critical gap between admin API authentication and the ship
 
 ---
 
+## Dependency Security Patching (P94)
+
+<!-- Changed 2026-04-03: seeded P94 after full codebase audit confirmed 4 active npm vulnerabilities (2 HIGH severity) that npm audit fix can resolve immediately. P82-T4 covers SBOM documentation for enterprise buyers; P94 covers actually patching the live vulnerabilities. P94 can run in parallel with any UI work since it has no code dependencies on UI tasks. -->
+
+> `npm audit` confirms 4 active vulnerabilities: **path-to-regexp** (HIGH: ReDoS via sequential optional groups and multiple wildcards, GHSA-27v5-c462-wpq7 + GHSA-j3q9-mxjg-w52f), **lodash** (HIGH: code injection via `_.template` + prototype pollution via `_.unset`, GHSA-r5fr-rjxr-66jc + GHSA-f23m-r3pf-42rh), **fastify** (MODERATE: request.protocol/host spoofable via X-Forwarded-Proto/Host headers from untrusted connections, GHSA-444r-cwp2-x5xf), **brace-expansion** (MODERATE: zero-step sequence causes process hang and memory exhaustion, GHSA-f886-m6hf-6m8v). All 4 are fixable via `npm audit fix` without breaking changes.
+
+### 15.79 Dependency Security Patching
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P94-T1 | Patch critical npm dependency vulnerabilities | — | Run `npm audit fix` to patch all 4 active vulnerabilities. Verify `npm audit` reports 0 high/critical findings after the fix. Confirm full test suite passes with no regressions introduced by version bumps. If any fix introduces a breaking change, resolve it before marking done. | `npm audit`, `npm run lint`, `npm run build`, `npm test`. |
+| P94-T2 | Add npm audit gate to CI/build pipeline | P94-T1 | Add `npm audit --audit-level=high` as a step in the build pipeline (package.json `pretest` or `prebuild` script, or CI YAML). Document the policy in SECURITY.md with instructions for how to handle fixable vs. accepted vulnerabilities. | Verify the audit script is invoked automatically during `npm test` or `npm run build`. |
+
+---
+
+## Code Quality and Maintainability Hardening (P95)
+
+<!-- Changed 2026-04-03: seeded P95 after full codebase audit identified a rules-engine ReDoS gap distinct from the masking ReDoS in P86-T3, a codebase-wide unsafe type cast pattern broader than the single location in P85-T4, and 5 files exceeding 1,000 LOC that increase maintenance risk. All three issues are absent from existing phases P81–P94. -->
+
+> The rules engine at `src/rules/matchers.ts:44` compiles user-supplied glob patterns to `new RegExp()` without ReDoS validation — unlike masking which uses `safe-regex2`. The same `as unknown as T` double-cast pattern that P85-T4 addresses in `src/admin/services/events.ts` also exists in at least 5 other locations across the codebase. Five files exceed 1,000 LOC with high cyclomatic complexity, increasing the risk of maintenance errors and making automated testing harder.
+
+### 15.80 Code Quality and Maintainability Hardening
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P95-T1 | Rules engine ReDoS validation and regex caching | P79-T3 | (1) Add `safe-regex2` validation at `src/rules/matchers.ts:44` before calling `new RegExp()` — throw a descriptive error if the compiled glob pattern is unsafe, matching the pattern already used in `src/plugins/logging/masking.ts:88`. (2) Cache compiled regex instances per pattern string so each unique glob pattern is compiled exactly once and reused across requests; invalidate the cache on rule configuration change. | Add focused regressions: verify unsafe glob patterns are rejected at rule compile time, verify regex cache hit/miss rates. `npm run lint`, `npm run build`, `npm test`. |
+| P95-T2 | Codebase-wide unsafe `as unknown as T` type cast audit | P85-T4 | (1) Audit and replace all remaining `as unknown as T` double casts outside of `src/admin/services/events.ts` (which P85-T4 covers): `src/ui/react-app/src/lib/runtime.ts` (3 occurrences), `src/config/interop/shared.ts`, `src/plugins/logging/runtime-state.ts`, `src/plugins/logging/config-resolution.ts`, `src/plugins/logging/simulation.ts`. (2) Replace each with a proper type guard, discriminated union, or schema-validated assertion. No `as unknown as` casts should exist anywhere in the codebase after this task. | `npm run lint`, `npm run build`, `npm test`. |
+| P95-T3 | Large file decomposition | P95-T2 | Decompose the 5 files exceeding 1,000 LOC: (1) `src/plugins/logging/preflight.ts` (1,367 LOC) — extract logical check groups into focused sub-modules. (2) `src/plugins/logging/simulation.ts` (1,317 LOC) — extract event transformation and rendering into sub-modules. (3) `src/plugins/logging/config-resolution.ts` (1,171 LOC) — extract per-transport resolution branches. (4) `src/ui/react-app/src/routes/setup-page.tsx` (1,693 LOC) — extract wizard steps into sub-components. (5) `src/ui/react-app/src/routes/configuration-page.tsx` (1,078 LOC) — extract editor and preview panels. Target: no file exceeds 600 LOC after decomposition. | `npm run lint`, `npm run build`, `npm test`. No behavioral changes — decomposition only. |
+
+---
+
+## Developer Tooling and Lint Hardening (P96)
+
+<!-- Changed 2026-04-03: seeded P96 after full codebase audit found ESLint is missing React hooks rules (exhaustive-deps catches real bugs), jsx-a11y rules (accessibility linting not configured anywhere), and that the CLI uses 50+ console.log calls despite pino already being a dependency — inconsistent with the product's identity as an observability tool. Neither gap appears in P81–P95. -->
+
+> `eslint.config.js` is bare-minimum: only `eslint.configs.recommended` + `tseslint.configs.recommended`. Critical missing rules include `react-hooks/exhaustive-deps` (catches missing useEffect dependencies, a common source of real bugs), `react-hooks/rules-of-hooks`, and `jsx-a11y/*` accessibility rules. The CLI (`src/cli/commands/`) has 50+ `console.log` calls — for an enterprise observability product, the CLI's own output should use structured logging; `pino` is already a project dependency.
+
+### 15.81 Developer Tooling and Lint Hardening
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P96-T1 | ESLint rule expansion for React, accessibility, and hooks | P88-T2 | (1) Add `eslint-plugin-react-hooks` to `eslint.config.js` with `react-hooks/recommended` rules, including `exhaustive-deps` set to `error`. (2) Add `eslint-plugin-jsx-a11y` with `jsx-a11y/recommended` rules. (3) Fix all new lint violations surfaced by the added rules — do not suppress with `eslint-disable` unless there is a documented reason. | `npm run lint` must pass with zero errors/warnings after fixes. `npm run build`, `npm test`. |
+| P96-T2 | CLI structured logging migration | P96-T1 | Replace all `console.log` / `console.error` calls in `src/cli/commands/plugins.ts` and `src/cli/commands/config.ts` with a pino logger instance configured for human-friendly terminal output (using `pino-pretty` in TTY contexts, plain JSON otherwise). The CLI logger must not interfere with the admin server's pino instance. | `npm run lint`, `npm run build`, `npm test`. Manually verify CLI output is still readable in a terminal. |
+
+---
+
+## Performance Optimization (P97)
+
+<!-- Changed 2026-04-03: seeded P97 after code audit found policy/config resolution runs synchronously on every proxied request with no caching (the config change invalidation signal already exists via SSE), and that src/redis/ is an empty directory from when PlugCore had Redis-backed dynamic config. Both gaps are absent from P81–P96. -->
+
+> Config policy resolution computes rule → policy mappings on each proxied HTTP request. Since the rule set only changes when the operator saves a new config, the computed mappings can be cached with simple invalidation on config change. The `src/redis/` directory is an empty artifact from when PlugCore had Redis-backed dynamic config — it should be removed to avoid confusion.
+
+### 15.82 Performance Optimization
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P97-T1 | Policy resolution caching with config-change invalidation | P86-T2 | Add an LRU cache for compiled rule-to-policy mappings in the policy resolution hot path. Cache key: config version hash or rule set hash. Invalidate on config change events (which already emit via SSE and trigger runtime reload). Target: repeated requests with the same rule context should hit the cache after the first evaluation. | Add a benchmark test confirming cache hit rate >95% under steady-state traffic with no config changes. `npm run lint`, `npm run build`, `npm test`. |
+| P97-T2 | Remove empty src/redis/ directory and stale references | — | Delete `src/redis/` (confirmed empty). Grep for any remaining references to `src/redis`, `redis/`, or `RedisConfig` across `src/`, `tests/`, `docs/`, `config/`, and `AGENTS.md`, and remove or update them. Update Section 7 of this document to remove the legacy note once the directory is gone. | `npm run lint`, `npm run build`, `npm test`. Confirm `ls src/redis` returns "No such file or directory". |
+
+---
+
+## Frontend Polish for Enterprise UX (P98)
+
+<!-- Changed 2026-04-03: seeded P98 after full codebase audit found: no dark mode CSS (enterprise teams frequently work in dark mode; absence signals immaturity), no loading skeleton placeholders (pages show blank state during fetch), and inconsistent API error shapes with no request ID propagation (operators cannot correlate UI failures to server logs). These gaps are absent from P81–P97. P81-T2 covers error serialization safety (preventing stack trace leaks); P98-T3 covers error shape standardization and request ID propagation, which are independent concerns. -->
+
+> The operator UI only supports light mode; there is no `@media (prefers-color-scheme: dark)` CSS. During data fetches, pages show blank state instead of skeleton placeholders, causing layout shift and a perception of slowness. Admin API error responses have inconsistent shapes with no error codes or request IDs, making it hard for operators to correlate UI failures to server-side log entries.
+
+### 15.83 Frontend Polish for Enterprise UX
+
+| Task ID | Title | Dependencies | Acceptance Criteria | Validation |
+|---------|-------|-------------|---------------------|------------|
+| P98-T1 | Dark mode CSS support | P92-T2 | (1) Add `@media (prefers-color-scheme: dark)` overrides for all CSS custom properties defined in `:root` in `src/ui/react-app/src/styles.css`. (2) Add a manual theme toggle in the shell that persists preference to `localStorage`. (3) Verify all 15 operator routes render correctly in dark mode with no text contrast failures (WCAG AA minimum). | Manual dark mode browser review of all 15 routes. `npm run lint`, `npm run build`, `npm test`. |
+| P98-T2 | Loading skeletons and progressive loading UX | P98-T1 | Add skeleton placeholder components for the 5 highest-traffic pages: Dashboard, Channels, Delivery, Metrics, and Events Inspector. Skeletons should match the layout shape of the loaded content to prevent layout shift. Use the existing CSS animation primitives already in `styles.css` where available. | `npm run lint`, `npm run build`, `npm test`. Manually verify skeleton renders during simulated slow network. |
+| P98-T3 | API error standardization and request ID propagation | P81-T2 | (1) Standardize all admin API error responses to a consistent shape: `{ error: { code: string, message: string, requestId: string } }`. (2) Include the existing `request.id` (UUID assigned at request entry in `src/core/server.ts`) in all error responses so operators can correlate UI failures to server log entries. (3) Define an enum of machine-readable error codes (e.g., `VALIDATION_ERROR`, `NOT_FOUND`, `INTERNAL_ERROR`, `RATE_LIMITED`) — P81-T2 prevents stack trace leaks; this task standardizes the positive shape. | Update OpenAPI spec in `openapi/admin-api.yaml` with the standardized error schema. `npm run lint`, `npm run build`, `npm test`. |
+
+---
+
 ## 16. Backend + UI Architecture Direction
 
 <!-- Changed 2026-03-29: Enterprise architecture and React pivot -->
 <!-- Changed 2026-03-29: P68 shipped the full React page migration, legacy renderer removal, and /ui-legacy compatibility alias -->
 <!-- Changed 2026-04-03: P80 seeded — UI Design Maturity and Premium Polish phase targeting enterprise-grade visual quality on the same React/OpenAPI/Fastify stack -->
 <!-- Changed 2026-04-03: P85-P88 seeded from comprehensive code audit covering concurrency bugs, delivery reliability gaps, SSRF vectors, and UI robustness issues -->
+<!-- Changed 2026-04-03: P94-P98 seeded from full codebase audit covering active npm vulnerabilities, rules engine ReDoS gap, unsafe type casts, large file decomposition, ESLint gaps, CLI logging, policy resolution caching, empty artifact cleanup, dark mode, loading skeletons, and API error standardization -->
 <!-- Changed 2026-04-03: P89-P92 seeded after live browser review of P80-T1/T2/T3 confirmed CSS-level polish did not fix deeper layout architecture, information density, typographic grid, and spatial composition problems -->
 <!-- Changed 2026-04-03: P80-T4 completed across Capabilities, Recipes, Learn, and the shell; P80 is now complete and P89 is the active deep-layout follow-up phase. -->
 <!-- Changed 2026-04-03: P90-T1 completed by enforcing the shared four-level typography scale across all routes and shell chrome; P90 remains active with alignment-grid enforcement in P90-T2 next. -->

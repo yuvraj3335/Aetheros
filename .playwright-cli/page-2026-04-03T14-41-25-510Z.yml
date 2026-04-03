@@ -1,0 +1,195 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - generic [ref=e8]: /ui
+      - heading "Operator UI" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+    - navigation [ref=e12]:
+      - generic [ref=e13]:
+        - paragraph [ref=e14]: Overview
+        - generic [ref=e15]:
+          - link "Dashboard" [ref=e16] [cursor=pointer]:
+            - /url: /ui
+          - link "Capabilities" [ref=e17] [cursor=pointer]:
+            - /url: /ui/capabilities
+          - link "Setup" [ref=e18] [cursor=pointer]:
+            - /url: /ui/setup
+          - link "Recipes" [ref=e19] [cursor=pointer]:
+            - /url: /ui/recipes
+          - link "Learn" [ref=e20] [cursor=pointer]:
+            - /url: /ui/learn
+      - generic [ref=e21]:
+        - paragraph [ref=e22]: Runtime
+        - generic [ref=e23]:
+          - link "Channels" [ref=e24] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Outputs" [ref=e25] [cursor=pointer]:
+            - /url: /ui/outputs
+          - link "Event Inspector" [ref=e26] [cursor=pointer]:
+            - /url: /ui/events
+          - link "Payload Simulator" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+          - link "Delivery & Controls" [ref=e28] [cursor=pointer]:
+            - /url: /ui/delivery
+          - link "Spillover Ops" [ref=e29] [cursor=pointer]:
+            - /url: /ui/spillover
+          - link "Metrics & Alerts" [ref=e30] [cursor=pointer]:
+            - /url: /ui/metrics
+      - generic [ref=e31]:
+        - paragraph [ref=e32]: Configure
+        - generic [ref=e33]:
+          - link "Reusable Config" [ref=e34] [cursor=pointer]:
+            - /url: /ui/reuse
+          - link "Processing" [ref=e35] [cursor=pointer]:
+            - /url: /ui/processing
+          - link "Configuration" [ref=e36] [cursor=pointer]:
+            - /url: /ui/configuration
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - generic [ref=e39]: "Setup: 0/5"
+        - link "Setup wizard" [ref=e40] [cursor=pointer]:
+          - /url: /ui/setup
+      - paragraph [ref=e41]:
+        - generic [ref=e42]: Compatibility Alias
+        - text: "`/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI."
+  - main [ref=e43]:
+    - generic [ref=e44]:
+      - generic [ref=e46]:
+        - generic [ref=e47]: Up 20s
+        - generic [ref=e48]: /
+        - generic [ref=e49]: Logging status loading...
+      - link "API Docs" [ref=e51] [cursor=pointer]:
+        - /url: /api-docs
+    - generic [ref=e53]:
+      - generic [ref=e54]:
+        - generic [ref=e55]:
+          - paragraph [ref=e57]: Runtime Overview
+          - generic [ref=e58]:
+            - heading "Dashboard" [level=1] [ref=e60]
+            - paragraph [ref=e62]: Start with the live delivery posture, keep the first captured event in view, and move into the next operator workflow without losing runtime context.
+        - generic [ref=e64]:
+          - link "Learn more" [ref=e65] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-guided-setup
+          - button "Help for Guided Setup" [ref=e67] [cursor=pointer]: i
+      - generic [ref=e68]:
+        - generic [ref=e69]:
+          - generic [ref=e70]:
+            - heading "Live command center" [level=2] [ref=e71]
+            - paragraph [ref=e72]: One workspace for the current runtime posture, the next operator step, and the latest delivery movement.
+          - generic [ref=e74]:
+            - link "Learn more" [ref=e75] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-guided-setup
+            - button "Help for Guided Setup" [ref=e77] [cursor=pointer]: i
+        - generic [ref=e79]:
+          - generic [ref=e80]:
+            - generic [ref=e81]:
+              - article [ref=e82]:
+                - generic [ref=e83]:
+                  - paragraph [ref=e84]: Delivery
+                  - generic [ref=e85]: Loading
+                - paragraph [ref=e86]: Loading delivery health
+              - article [ref=e87]:
+                - generic [ref=e88]:
+                  - paragraph [ref=e89]: Latest traffic
+                  - generic [ref=e90]: Waiting for traffic
+                - paragraph [ref=e91]: Send any request through PlugCore to confirm the upstream target.
+              - article [ref=e92]:
+                - generic [ref=e93]:
+                  - paragraph [ref=e94]: Alert posture
+                  - generic [ref=e95]: healthy
+                - paragraph [ref=e96]: healthy posture, not noisy
+            - generic [ref=e97]:
+              - generic [ref=e99]:
+                - heading "What's Next" [level=3] [ref=e100]
+                - paragraph [ref=e101]: The single highest-impact step based on the current config state.
+              - generic [ref=e103]:
+                - heading "Loading setup guidance" [level=3] [ref=e104]
+                - paragraph [ref=e105]: Pulling the current config, rules, and capability catalog to calculate the next recommended step.
+          - complementary [ref=e106]:
+            - generic [ref=e107]:
+              - generic [ref=e109]:
+                - heading "Quick paths" [level=3] [ref=e110]
+                - paragraph [ref=e111]: Jump straight into the operator workflow you need.
+              - generic [ref=e112]:
+                - link "Setup wizard" [ref=e113] [cursor=pointer]:
+                  - /url: /ui/setup
+                - link "Event Inspector" [ref=e114] [cursor=pointer]:
+                  - /url: /ui/events
+                - link "Outputs" [ref=e115] [cursor=pointer]:
+                  - /url: /ui/outputs
+                - link "Processing" [ref=e116] [cursor=pointer]:
+                  - /url: /ui/processing
+                - link "Metrics & Alerts" [ref=e117] [cursor=pointer]:
+                  - /url: /ui/metrics
+                - link "Configuration" [ref=e118] [cursor=pointer]:
+                  - /url: /ui/configuration
+            - generic [ref=e119]:
+              - generic [ref=e121]:
+                - heading "Channel posture" [level=3] [ref=e122]
+                - paragraph [ref=e123]: Default and audit runtime policy at a glance.
+              - generic [ref=e125]:
+                - heading "Loading channel posture" [level=3] [ref=e126]
+                - paragraph [ref=e127]: Fetching the default and audit channel runtime so you can confirm the live delivery posture.
+            - generic [ref=e128]:
+              - generic [ref=e130]:
+                - heading "Capability catalog" [level=3] [ref=e131]
+                - paragraph [ref=e132]: What PlugCore exposes through the operator surface today.
+              - generic [ref=e133]:
+                - generic [ref=e134]:
+                  - paragraph [ref=e135]: 11 categories · 45 capabilities
+                  - link "Open full catalog" [ref=e136] [cursor=pointer]:
+                    - /url: /ui/capabilities
+                - generic [ref=e137]:
+                  - generic [ref=e138]:
+                    - generic [ref=e139]:
+                      - strong [ref=e140]: Guided Workflows
+                      - paragraph [ref=e141]: Operator-first onboarding flows for setup, recipes, and config migration without YAML-first work.
+                    - generic [ref=e144]: 3 capabilities
+                  - generic [ref=e145]:
+                    - generic [ref=e146]:
+                      - strong [ref=e147]: HTTP Logging
+                      - paragraph [ref=e148]: Automatic structured logging for every request, response, and error flowing through the proxy.
+                    - generic [ref=e151]: 4 capabilities
+                  - generic [ref=e152]:
+                    - generic [ref=e153]:
+                      - strong [ref=e154]: Local Outputs
+                      - paragraph [ref=e155]: Write logs to stdout and rotating local files without any remote configuration.
+                    - generic [ref=e158]: 2 capabilities
+                  - generic [ref=e159]:
+                    - generic [ref=e160]:
+                      - strong [ref=e161]: Remote Delivery
+                      - paragraph [ref=e162]: Ship logs to any HTTP endpoint, OpenTelemetry collector, or custom sink with batching, retry, and fail-open semantics.
+                    - generic [ref=e165]: 5 capabilities
+      - generic [ref=e166]:
+        - article [ref=e167]:
+          - generic [ref=e168]:
+            - paragraph [ref=e169]: Admin API
+            - generic [ref=e170]: ok
+          - paragraph [ref=e171]: 1 plugin(s), up 20s
+        - article [ref=e172]:
+          - generic [ref=e173]:
+            - paragraph [ref=e174]: Logging Plugin
+            - generic [ref=e175]: Loading
+          - paragraph [ref=e176]: Waiting for plugin detail
+        - article [ref=e177]:
+          - generic [ref=e178]:
+            - paragraph [ref=e179]: Delivery Health
+            - generic [ref=e180]: Loading
+          - paragraph [ref=e181]: Loading delivery health
+        - article [ref=e182]:
+          - generic [ref=e183]:
+            - paragraph [ref=e184]: Rules
+            - generic [ref=e185]: Loading
+          - paragraph [ref=e186]: Loading rule match totals
+        - article [ref=e187]:
+          - generic [ref=e188]:
+            - paragraph [ref=e189]: Event Buffer
+            - generic [ref=e190]: Loading
+          - paragraph [ref=e191]: Loading inspector stats
+        - article [ref=e192]:
+          - generic [ref=e193]:
+            - paragraph [ref=e194]: Alerts
+            - generic [ref=e195]: "0"
+          - paragraph [ref=e196]: healthy posture, not noisy
