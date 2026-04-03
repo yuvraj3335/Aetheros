@@ -28,14 +28,15 @@ describe('React operator UI shell', () => {
     expect(screen.getByRole('link', { name: 'Recipes' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Learn' })).toBeInTheDocument();
     expect(screen.getByText(/\/ui-legacy/i).closest('.sidebar-footnote')).not.toBeNull();
-    expect(screen.getByText('Setup Progress').closest('.sidebar-progress-block')).not.toBeNull();
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     await screen.findByText('Quick paths');
     await waitFor(() => {
-      expect(screen.getByRole('progressbar', { name: /Setup progress 100% complete/i })).toBeInTheDocument();
+      const sidebarSetupLine = document.querySelector('.sidebar-setup-line');
+      expect(sidebarSetupLine).not.toBeNull();
+      expect(within(sidebarSetupLine as HTMLElement).getByText(/Setup:\s*5\/5/i)).toHaveClass('sidebar-setup-label');
+      expect(within(sidebarSetupLine as HTMLElement).getByRole('link', { name: 'Setup wizard' })).toHaveAttribute('href', '/ui/setup');
       expect(screen.getByText('Logging active')).toHaveClass('topbar-status-item');
-      expect(screen.getByText('100%')).toHaveClass('sidebar-progress-percent');
     });
   });
 
@@ -103,14 +104,12 @@ describe('React operator UI shell', () => {
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     await waitFor(() => {
-      const progressBar = screen.getByRole('progressbar', { name: /Setup progress 80% complete/i });
-      const sidebarProgress = progressBar.closest('.sidebar-progress-block');
-
-      expect(progressBar).toBeInTheDocument();
-      expect(sidebarProgress).not.toBeNull();
-      expect(within(sidebarProgress as HTMLElement).getByRole('link', { name: /^Remote destinations/i })).toHaveAttribute(
+      const sidebarSetupLine = document.querySelector('.sidebar-setup-line');
+      expect(sidebarSetupLine).not.toBeNull();
+      expect(within(sidebarSetupLine as HTMLElement).getByText(/Setup:\s*4\/5/i)).toHaveClass('sidebar-setup-label');
+      expect(within(sidebarSetupLine as HTMLElement).getByRole('link', { name: 'Setup wizard' })).toHaveAttribute(
         'href',
-        '/ui/outputs',
+        '/ui/setup',
       );
     });
   });
@@ -154,6 +153,14 @@ describe('React operator UI shell', () => {
     await screen.findByRole('heading', { name: 'Processing' });
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/ui-legacy');
     await screen.findByText('Create or update processing assets');
+  });
+
+  it('keeps discovery routes working under the /ui-legacy compatibility basename', async () => {
+    renderOperatorUiAt('/ui-legacy/learn');
+
+    await screen.findByRole('heading', { name: 'Learn' });
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/ui-legacy');
+    expect(screen.getByRole('heading', { name: 'Interactive API explorer' })).toBeInTheDocument();
   });
 
   it('applies SSE health updates through the TanStack Query cache', async () => {

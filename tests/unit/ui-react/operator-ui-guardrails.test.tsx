@@ -38,7 +38,7 @@ describe('React operator UI visual guardrails', () => {
       '.main-shell',
       '.topbar',
       '.page-shell',
-      '.sidebar-progress-block',
+      '.sidebar-setup-line',
       '.sidebar-footnote',
       '.topbar-status-item',
     ]);
@@ -98,6 +98,7 @@ describe('React operator UI visual guardrails', () => {
         '.runtime-summary-grid',
         '.runtime-workspace-card.runtime-inspector-card',
         '.runtime-inspector-workspace',
+        '.runtime-inspector-sidebar-rail',
         '.runtime-event-list',
       ],
     },
@@ -209,10 +210,11 @@ describe('React operator UI visual guardrails', () => {
       heading: 'Recipes',
       selectors: [
         '.discovery-stat-strip',
-        '.discovery-lead-layout',
-        '.recipe-workspace-layout',
+        '.discovery-primary-layout',
+        '.recipe-library-workspace',
         '.recipe-selection-list',
         '.recipe-preview-panel',
+        '.recipe-guide-rail',
       ],
     },
     {
@@ -220,9 +222,12 @@ describe('React operator UI visual guardrails', () => {
       heading: 'Learn',
       selectors: [
         '.discovery-stat-strip',
+        '.discovery-primary-layout',
+        '.learn-api-workspace',
         '.learn-search-panel',
-        '.discovery-lead-layout',
+        '.learn-support-rail',
         '.discovery-api-layout',
+        '.learn-tutorial-section',
       ],
     },
     {
@@ -230,7 +235,9 @@ describe('React operator UI visual guardrails', () => {
       heading: 'Capabilities',
       selectors: [
         '.discovery-stat-strip',
-        '.discovery-lead-layout',
+        '.discovery-primary-layout',
+        '.capabilities-catalog-workspace',
+        '.capabilities-guide-rail',
         '.discovery-catalog-stack',
         '.discovery-section-catalog',
         '.discovery-capability-list',
@@ -242,5 +249,19 @@ describe('React operator UI visual guardrails', () => {
     await screen.findByRole('heading', { name: heading });
 
     await expectGuardrails(container, selectors);
+  });
+
+  it('keeps the simulator on the dominant-result workspace layout', async () => {
+    const { container } = renderOperatorUiAt('/ui/simulator');
+
+    await screen.findByRole('heading', { name: 'Payload Simulator' });
+
+    await expectGuardrails(container, [
+      '.simulator-page',
+      '.simulator-layout',
+      '.simulator-empty-workspace',
+      '.simulator-support-rail',
+      '.simulator-input-card',
+    ]);
   });
 });

@@ -230,7 +230,55 @@ export function EventsPage(): JSX.Element {
         }, 'event-inspector')}
       >
         <div className="runtime-inspector-workspace">
-          <div className="runtime-inspector-sidebar">
+          <section className="runtime-inspector-main">
+            <div className="runtime-section-head">
+              <div className="runtime-section-copy">
+                <h3>Matched Events</h3>
+                <p className="table-subtle">{formatNumber(filteredEvents.length)} event(s) ready for inspection.</p>
+              </div>
+            </div>
+            {filteredEvents.length === 0 ? (
+              recentEventsUnavailable ? (
+                <EmptyState title="Recent events unavailable" message="PlugCore could not load the live event buffer. Retry once the admin API reconnects." />
+              ) : recentEventsLoading ? (
+                <EmptyState title="Loading recent events" message="PlugCore is fetching the current event buffer and preparing live updates." />
+              ) : (
+                <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
+              )
+            ) : (
+              <div className="runtime-event-list">
+                {filteredEvents.map((entry) => (
+                  <article key={entry.seq} className="runtime-event-card">
+                    <button
+                      aria-expanded={Boolean(openRows[entry.seq])}
+                      className="event-row runtime-event-row"
+                      type="button"
+                      onClick={() => setOpenRows((current) => ({ ...current, [entry.seq]: !current[entry.seq] }))}
+                    >
+                      <div className="runtime-event-main">
+                        <div className="runtime-pill-row">
+                          <span className="mono-text">#{entry.seq}</span>
+                          <Badge tone="default">{entry.eventType}</Badge>
+                          <Badge tone="info">{entry.method}</Badge>
+                          <span className="mono-text">{entry.path}</span>
+                        </div>
+                        <p className="runtime-event-meta">
+                          {formatTime(entry.capturedAt)} • {entry.level} • status {entry.statusCode ?? '-'}
+                        </p>
+                      </div>
+                      <div className="runtime-event-side">
+                        <strong>{entry.durationMs === null || entry.durationMs === undefined ? '-' : formatMs(entry.durationMs)}</strong>
+                        <span className="table-subtle">{openRows[entry.seq] ? 'Hide payload' : 'Show payload'}</span>
+                      </div>
+                    </button>
+                    {openRows[entry.seq] ? <CodeBlock language="json" value={safeJsonStringify(entry.event)} /> : null}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <aside className="runtime-inspector-sidebar runtime-inspector-sidebar-rail">
             <section className="runtime-support-section">
               <div className="runtime-section-head">
                 <div className="runtime-section-copy">
@@ -357,55 +405,7 @@ export function EventsPage(): JSX.Element {
                 <EmptyState title="No matching paths" message="Relax the filters or let more traffic pass through PlugCore." />
               )}
             </section>
-          </div>
-
-          <section className="runtime-inspector-main">
-            <div className="runtime-section-head">
-              <div className="runtime-section-copy">
-                <h3>Matched Events</h3>
-                <p className="table-subtle">{formatNumber(filteredEvents.length)} event(s) ready for inspection.</p>
-              </div>
-            </div>
-            {filteredEvents.length === 0 ? (
-              recentEventsUnavailable ? (
-                <EmptyState title="Recent events unavailable" message="PlugCore could not load the live event buffer. Retry once the admin API reconnects." />
-              ) : recentEventsLoading ? (
-                <EmptyState title="Loading recent events" message="PlugCore is fetching the current event buffer and preparing live updates." />
-              ) : (
-                <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
-              )
-            ) : (
-              <div className="runtime-event-list">
-                {filteredEvents.map((entry) => (
-                  <article key={entry.seq} className="runtime-event-card">
-                    <button
-                      aria-expanded={Boolean(openRows[entry.seq])}
-                      className="event-row runtime-event-row"
-                      type="button"
-                      onClick={() => setOpenRows((current) => ({ ...current, [entry.seq]: !current[entry.seq] }))}
-                    >
-                      <div className="runtime-event-main">
-                        <div className="runtime-pill-row">
-                          <span className="mono-text">#{entry.seq}</span>
-                          <Badge tone="default">{entry.eventType}</Badge>
-                          <Badge tone="info">{entry.method}</Badge>
-                          <span className="mono-text">{entry.path}</span>
-                        </div>
-                        <p className="runtime-event-meta">
-                          {formatTime(entry.capturedAt)} • {entry.level} • status {entry.statusCode ?? '-'}
-                        </p>
-                      </div>
-                      <div className="runtime-event-side">
-                        <strong>{entry.durationMs === null || entry.durationMs === undefined ? '-' : formatMs(entry.durationMs)}</strong>
-                        <span className="table-subtle">{openRows[entry.seq] ? 'Hide payload' : 'Show payload'}</span>
-                      </div>
-                    </button>
-                    {openRows[entry.seq] ? <CodeBlock language="json" value={safeJsonStringify(entry.event)} /> : null}
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
+          </aside>
         </div>
       </Card>
     </div>

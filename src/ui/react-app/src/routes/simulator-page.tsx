@@ -119,9 +119,160 @@ export function SimulatorPage(): JSX.Element {
   const simulation = mutation.data as SimulationPreview | undefined;
   const responseFieldsDisabled = sample.eventType === 'http.request';
   const runDisabled = mutation.isPending || (sourceType === 'recent' && (!selectedSeq || recentEventsLoading || recentEventsUnavailable));
+  const simulatorInput = (
+    <Card
+      {...withHelpId({
+        title: 'Simulator input',
+        className: simulation ? 'simulator-input-card simulator-input-card-rail' : 'simulator-input-card simulator-input-card-primary',
+      }, 'payload-simulator')}
+    >
+      <div className="form-grid">
+        <Field {...withHelpId({ label: 'Source type' }, 'payload-simulator')}>
+          <SelectInput value={sourceType} onChange={(event) => setSourceType(event.currentTarget.value as SimulatorSource)}>
+            <option value="recent">Recent event</option>
+            <option value="sample">Guided sample</option>
+          </SelectInput>
+        </Field>
+        <Field
+          {...withHelpId({
+            label: 'Target output / template',
+            hint: configUnavailable
+              ? 'Current config unavailable. Routing summary is still available while PlugCore reconnects.'
+              : undefined,
+          }, 'payload-simulator')}
+        >
+          <SelectInput value={target} onChange={(event) => setTarget(event.currentTarget.value)}>
+            {targetOptions.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </SelectInput>
+        </Field>
+      </div>
+
+      {sourceType === 'recent' ? (
+        <Field
+          {...withHelpId({
+            label: 'Recent event',
+            hint: recentEventsLoading
+              ? 'Loading recent events…'
+              : recentEventsUnavailable
+                ? 'Recent event replay is unavailable until the admin API reconnects.'
+                : recentEvents.length
+                  ? `Pick from ${recentEvents.length} buffered event(s).`
+                  : 'No recent events are buffered yet.',
+          }, 'payload-simulator')}
+        >
+          <SelectInput
+            disabled={recentEventsLoading || recentEventsUnavailable || recentEvents.length === 0}
+            value={selectedSeq}
+            onChange={(event) => setSelectedSeq(event.currentTarget.value)}
+          >
+            <option value="">Choose an event</option>
+            {recentEvents.map((entry) => (
+              <option key={entry.seq} value={String(entry.seq)}>
+                #{entry.seq} {entry.method} {entry.path} [{entry.eventType}]
+              </option>
+            ))}
+          </SelectInput>
+        </Field>
+      ) : (
+        <>
+          <div className="form-grid">
+            <Field {...withHelpId({ label: 'Event type' }, 'payload-simulator')}>
+              <SelectInput value={sample.eventType} onChange={(event) => setSample((current) => ({ ...current, eventType: event.currentTarget.value }))}>
+                <option value="http.request">http.request</option>
+                <option value="http.response">http.response</option>
+                <option value="http.error">http.error</option>
+              </SelectInput>
+            </Field>
+            <Field {...withHelpId({ label: 'Channel' }, 'payload-simulator')}>
+              <SelectInput value={sample.channel} onChange={(event) => setSample((current) => ({ ...current, channel: event.currentTarget.value }))}>
+                <option value="http">default</option>
+                <option value="audit">audit</option>
+              </SelectInput>
+            </Field>
+            <Field {...withHelpId({ label: 'Method' }, 'payload-simulator')}>
+              <TextInput value={sample.method} onChange={(event) => setSample((current) => ({ ...current, method: event.currentTarget.value }))} />
+            </Field>
+            <Field {...withHelpId({ label: 'Path' }, 'payload-simulator')}>
+              <TextInput value={sample.path} onChange={(event) => setSample((current) => ({ ...current, path: event.currentTarget.value }))} />
+            </Field>
+            <Field
+              {...withHelpId({
+                label: 'Status code',
+                hint: responseFieldsDisabled ? 'Ignored for request samples.' : 'Use an HTTP status code for response and error samples.',
+              }, 'payload-simulator')}
+            >
+              <TextInput
+                disabled={responseFieldsDisabled}
+                inputMode="numeric"
+                placeholder="200"
+                value={sample.statusCode}
+                onChange={(event) => setSample((current) => ({ ...current, statusCode: event.currentTarget.value }))}
+              />
+            </Field>
+          </div>
+          <div className="form-grid">
+            <Field {...withHelpId({ label: 'Request headers JSON' }, 'payload-simulator')}>
+              <TextArea rows={4} value={sample.requestHeaders} onChange={(event) => setSample((current) => ({ ...current, requestHeaders: event.currentTarget.value }))} />
+            </Field>
+            <Field
+              {...withHelpId({
+                label: 'Response headers JSON',
+                hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
+              }, 'payload-simulator')}
+            >
+              <TextArea
+                disabled={responseFieldsDisabled}
+                rows={4}
+                value={sample.responseHeaders}
+                onChange={(event) => setSample((current) => ({ ...current, responseHeaders: event.currentTarget.value }))}
+              />
+            </Field>
+            <Field {...withHelpId({ label: 'State JSON' }, 'payload-simulator')}>
+              <TextArea rows={4} value={sample.state} onChange={(event) => setSample((current) => ({ ...current, state: event.currentTarget.value }))} />
+            </Field>
+          </div>
+          <div className="form-grid">
+            <Field {...withHelpId({ label: 'Request body' }, 'payload-simulator')}>
+              <TextArea rows={5} value={sample.requestBody} onChange={(event) => setSample((current) => ({ ...current, requestBody: event.currentTarget.value }))} />
+            </Field>
+            <Field
+              {...withHelpId({
+                label: 'Response body',
+                hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
+              }, 'payload-simulator')}
+            >
+              <TextArea
+                disabled={responseFieldsDisabled}
+                rows={5}
+                value={sample.responseBody}
+                onChange={(event) => setSample((current) => ({ ...current, responseBody: event.currentTarget.value }))}
+              />
+            </Field>
+          </div>
+        </>
+      )}
+
+      <Field
+        {...withHelpId({
+          label: 'Config override JSON',
+          hint: 'Optional override config to simulate a proposed change without applying it.',
+        }, 'payload-simulator')}
+      >
+        <TextArea rows={8} value={overrideConfig} onChange={(event) => setOverrideConfig(event.currentTarget.value)} />
+      </Field>
+
+      <div className="button-row">
+        <Button tone="primary" disabled={runDisabled} onClick={() => mutation.mutate()}>
+          Run simulation
+        </Button>
+      </div>
+    </Card>
+  );
 
   return (
-    <div className="page-layout">
+    <div className="page-layout simulator-page">
       <PageHeader
         {...withHelpId({
           title: 'Payload Simulator',
@@ -161,190 +312,98 @@ export function SimulatorPage(): JSX.Element {
         ) : null
       ) : null}
 
-      <Card {...withHelpId({ title: 'Simulator input' }, 'payload-simulator')}>
-        <div className="form-grid">
-          <Field {...withHelpId({ label: 'Source type' }, 'payload-simulator')}>
-            <SelectInput value={sourceType} onChange={(event) => setSourceType(event.currentTarget.value as SimulatorSource)}>
-              <option value="recent">Recent event</option>
-              <option value="sample">Guided sample</option>
-            </SelectInput>
-          </Field>
-          <Field
-            {...withHelpId({
-              label: 'Target output / template',
-              hint: configUnavailable
-                ? 'Current config unavailable. Routing summary is still available while PlugCore reconnects.'
-                : undefined,
-            }, 'payload-simulator')}
-          >
-            <SelectInput value={target} onChange={(event) => setTarget(event.currentTarget.value)}>
-              {targetOptions.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </SelectInput>
-          </Field>
-        </div>
-
-        {sourceType === 'recent' ? (
-          <Field
-            {...withHelpId({
-              label: 'Recent event',
-              hint: recentEventsLoading
-                ? 'Loading recent events…'
-                : recentEventsUnavailable
-                  ? 'Recent event replay is unavailable until the admin API reconnects.'
-                  : recentEvents.length
-                    ? `Pick from ${recentEvents.length} buffered event(s).`
-                    : 'No recent events are buffered yet.',
-            }, 'payload-simulator')}
-          >
-            <SelectInput
-              disabled={recentEventsLoading || recentEventsUnavailable || recentEvents.length === 0}
-              value={selectedSeq}
-              onChange={(event) => setSelectedSeq(event.currentTarget.value)}
-            >
-              <option value="">Choose an event</option>
-              {recentEvents.map((entry) => (
-                <option key={entry.seq} value={String(entry.seq)}>
-                  #{entry.seq} {entry.method} {entry.path} [{entry.eventType}]
-                </option>
-              ))}
-            </SelectInput>
-          </Field>
-        ) : (
-          <>
-            <div className="form-grid">
-              <Field {...withHelpId({ label: 'Event type' }, 'payload-simulator')}>
-                <SelectInput value={sample.eventType} onChange={(event) => setSample((current) => ({ ...current, eventType: event.currentTarget.value }))}>
-                  <option value="http.request">http.request</option>
-                  <option value="http.response">http.response</option>
-                  <option value="http.error">http.error</option>
-                </SelectInput>
-              </Field>
-              <Field {...withHelpId({ label: 'Channel' }, 'payload-simulator')}>
-                <SelectInput value={sample.channel} onChange={(event) => setSample((current) => ({ ...current, channel: event.currentTarget.value }))}>
-                  <option value="http">default</option>
-                  <option value="audit">audit</option>
-                </SelectInput>
-              </Field>
-              <Field {...withHelpId({ label: 'Method' }, 'payload-simulator')}>
-                <TextInput value={sample.method} onChange={(event) => setSample((current) => ({ ...current, method: event.currentTarget.value }))} />
-              </Field>
-              <Field {...withHelpId({ label: 'Path' }, 'payload-simulator')}>
-                <TextInput value={sample.path} onChange={(event) => setSample((current) => ({ ...current, path: event.currentTarget.value }))} />
-              </Field>
-              <Field
-                {...withHelpId({
-                  label: 'Status code',
-                  hint: responseFieldsDisabled ? 'Ignored for request samples.' : 'Use an HTTP status code for response and error samples.',
-                }, 'payload-simulator')}
-              >
-                <TextInput
-                  disabled={responseFieldsDisabled}
-                  inputMode="numeric"
-                  placeholder="200"
-                  value={sample.statusCode}
-                  onChange={(event) => setSample((current) => ({ ...current, statusCode: event.currentTarget.value }))}
-                />
-              </Field>
-            </div>
-            <div className="form-grid">
-              <Field {...withHelpId({ label: 'Request headers JSON' }, 'payload-simulator')}>
-                <TextArea rows={4} value={sample.requestHeaders} onChange={(event) => setSample((current) => ({ ...current, requestHeaders: event.currentTarget.value }))} />
-              </Field>
-              <Field
-                {...withHelpId({
-                  label: 'Response headers JSON',
-                  hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
-                }, 'payload-simulator')}
-              >
-                <TextArea
-                  disabled={responseFieldsDisabled}
-                  rows={4}
-                  value={sample.responseHeaders}
-                  onChange={(event) => setSample((current) => ({ ...current, responseHeaders: event.currentTarget.value }))}
-                />
-              </Field>
-              <Field {...withHelpId({ label: 'State JSON' }, 'payload-simulator')}>
-                <TextArea rows={4} value={sample.state} onChange={(event) => setSample((current) => ({ ...current, state: event.currentTarget.value }))} />
-              </Field>
-            </div>
-            <div className="form-grid">
-              <Field {...withHelpId({ label: 'Request body' }, 'payload-simulator')}>
-                <TextArea rows={5} value={sample.requestBody} onChange={(event) => setSample((current) => ({ ...current, requestBody: event.currentTarget.value }))} />
-              </Field>
-              <Field
-                {...withHelpId({
-                  label: 'Response body',
-                  hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
-                }, 'payload-simulator')}
-              >
-                <TextArea
-                  disabled={responseFieldsDisabled}
-                  rows={5}
-                  value={sample.responseBody}
-                  onChange={(event) => setSample((current) => ({ ...current, responseBody: event.currentTarget.value }))}
-                />
-              </Field>
-            </div>
-          </>
-        )}
-
-        <Field
-          {...withHelpId({
-            label: 'Config override JSON',
-            hint: 'Optional override config to simulate a proposed change without applying it.',
-          }, 'payload-simulator')}
-        >
-          <TextArea rows={8} value={overrideConfig} onChange={(event) => setOverrideConfig(event.currentTarget.value)} />
-        </Field>
-
-        <div className="button-row">
-          <Button tone="primary" disabled={runDisabled} onClick={() => mutation.mutate()}>
-            Run simulation
-          </Button>
-        </div>
-      </Card>
-
       {!simulation ? (
-        <EmptyState title="No simulation run yet" message="Choose a recent event or guided sample and run the simulator." />
+        <div className="simulator-layout simulator-layout-empty">
+          <section className="discovery-focus-card simulator-empty-workspace">
+            <div className="discovery-section-heading">
+              <div>
+                <p className="eyebrow">Ready to simulate</p>
+                <h2>Run a recent event or guided sample</h2>
+                <p className="muted-copy">
+                  Choose the source on the right, then run the simulator to preview routing, canonical events, schema shaping, and destination payloads.
+                </p>
+              </div>
+            </div>
+            <EmptyState title="No simulation run yet" message="Choose a recent event or guided sample and run the simulator." />
+          </section>
+          <div className="simulator-support-rail">
+            {simulatorInput}
+          </div>
+        </div>
       ) : (
-        <>
-          <Card
-            {...withHelpId({
-              title: 'Routing summary',
-              subtitle: simulation.source?.summary,
-            }, 'payload-simulator')}
-          >
-            <CodeBlock language="json" value={safeJsonStringify(simulation.routing)} />
-          </Card>
-          {simulation.droppedByProcessor ? (
-            <Notice tone="warning">
-              A processor dropped this event before PlugCore emitted a canonical log event. Review the routing summary and processor result below before changing production config.
-            </Notice>
-          ) : null}
-          <Card {...withHelpId({ title: 'Canonical event preview' }, 'canonical-events')}>
-            {simulation.canonicalEvent ? (
-              <CodeBlock language="json" value={safeJsonStringify(simulation.canonicalEvent)} />
-            ) : (
-              <EmptyState title="No canonical event emitted" message="This simulation did not produce a canonical event preview." />
-            )}
-          </Card>
-          <Card {...withHelpId({ title: 'Schema-shaped preview' }, 'canonical-events')}>
-            {simulation.shapedEvent ? (
-              <CodeBlock language="json" value={safeJsonStringify(simulation.shapedEvent)} />
-            ) : (
-              <EmptyState title="No shaped preview available" message="PlugCore did not produce a schema-shaped event for this simulation." />
-            )}
-          </Card>
-          <Card {...withHelpId({ title: 'Destination payload preview' }, 'destination-workflows')}>
-            {simulation.targetPreview ? (
-              <CodeBlock language="json" value={safeJsonStringify(simulation.targetPreview)} />
-            ) : (
-              <EmptyState title="Routing summary only" message="Choose a target output or template to preview the final destination payload." />
-            )}
-          </Card>
-        </>
+        <div className="simulator-layout simulator-layout-results">
+          <section className="discovery-focus-card simulator-results-workspace">
+            <div className="discovery-section-heading">
+              <div>
+                <p className="eyebrow">Simulation result</p>
+                <h2>Routing and payload preview</h2>
+                <p className="muted-copy">{simulation.source?.summary ?? 'Inspect exactly how PlugCore would route and shape this event.'}</p>
+              </div>
+            </div>
+
+            {simulation.droppedByProcessor ? (
+              <Notice tone="warning">
+                A processor dropped this event before PlugCore emitted a canonical log event. Review the routing summary and processor result below before changing production config.
+              </Notice>
+            ) : null}
+
+            <section className="simulator-result-section">
+              <div className="runtime-section-head">
+                <div className="runtime-section-copy">
+                  <h3>Routing summary</h3>
+                  <p className="table-subtle">See the exact channel, destination, and template selection for this run.</p>
+                </div>
+              </div>
+              <CodeBlock language="json" value={safeJsonStringify(simulation.routing)} />
+            </section>
+
+            <section className="simulator-result-section">
+              <div className="runtime-section-head">
+                <div className="runtime-section-copy">
+                  <h3>Canonical event preview</h3>
+                  <p className="table-subtle">Inspect the emitted PlugCore event before schema shaping and delivery.</p>
+                </div>
+              </div>
+              {simulation.canonicalEvent ? (
+                <CodeBlock language="json" value={safeJsonStringify(simulation.canonicalEvent)} />
+              ) : (
+                <EmptyState title="No canonical event emitted" message="This simulation did not produce a canonical event preview." />
+              )}
+            </section>
+
+            <section className="simulator-result-section">
+              <div className="runtime-section-head">
+                <div className="runtime-section-copy">
+                  <h3>Schema-shaped preview</h3>
+                  <p className="table-subtle">Validate the payload after PlugCore applies the configured schema profile.</p>
+                </div>
+              </div>
+              {simulation.shapedEvent ? (
+                <CodeBlock language="json" value={safeJsonStringify(simulation.shapedEvent)} />
+              ) : (
+                <EmptyState title="No shaped preview available" message="PlugCore did not produce a schema-shaped event for this simulation." />
+              )}
+            </section>
+
+            <section className="simulator-result-section">
+              <div className="runtime-section-head">
+                <div className="runtime-section-copy">
+                  <h3>Destination payload preview</h3>
+                  <p className="table-subtle">Preview the final payload when you target a concrete output or reusable template.</p>
+                </div>
+              </div>
+              {simulation.targetPreview ? (
+                <CodeBlock language="json" value={safeJsonStringify(simulation.targetPreview)} />
+              ) : (
+                <EmptyState title="Routing summary only" message="Choose a target output or template to preview the final destination payload." />
+              )}
+            </section>
+          </section>
+
+          <div className="simulator-support-rail">
+            {simulatorInput}
+          </div>
+        </div>
       )}
     </div>
   );

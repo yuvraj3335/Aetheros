@@ -1,0 +1,143 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - generic [ref=e8]: /ui
+      - heading "Operator UI" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+    - navigation [ref=e12]:
+      - generic [ref=e13]:
+        - paragraph [ref=e14]: Overview
+        - generic [ref=e15]:
+          - link "Dashboard" [ref=e16] [cursor=pointer]:
+            - /url: /ui
+          - link "Capabilities" [ref=e17] [cursor=pointer]:
+            - /url: /ui/capabilities
+          - link "Setup" [ref=e18] [cursor=pointer]:
+            - /url: /ui/setup
+          - link "Recipes" [ref=e19] [cursor=pointer]:
+            - /url: /ui/recipes
+          - link "Learn" [ref=e20] [cursor=pointer]:
+            - /url: /ui/learn
+      - generic [ref=e21]:
+        - paragraph [ref=e22]: Runtime
+        - generic [ref=e23]:
+          - link "Channels" [ref=e24] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Outputs" [ref=e25] [cursor=pointer]:
+            - /url: /ui/outputs
+          - link "Event Inspector" [ref=e26] [cursor=pointer]:
+            - /url: /ui/events
+          - link "Payload Simulator" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+          - link "Delivery & Controls" [ref=e28] [cursor=pointer]:
+            - /url: /ui/delivery
+          - link "Spillover Ops" [ref=e29] [cursor=pointer]:
+            - /url: /ui/spillover
+          - link "Metrics & Alerts" [ref=e30] [cursor=pointer]:
+            - /url: /ui/metrics
+      - generic [ref=e31]:
+        - paragraph [ref=e32]: Configure
+        - generic [ref=e33]:
+          - link "Reusable Config" [ref=e34] [cursor=pointer]:
+            - /url: /ui/reuse
+          - link "Processing" [ref=e35] [cursor=pointer]:
+            - /url: /ui/processing
+          - link "Configuration" [ref=e36] [cursor=pointer]:
+            - /url: /ui/configuration
+    - generic [ref=e37]:
+      - region "Setup Progress" [ref=e38]:
+        - generic [ref=e39]:
+          - generic [ref=e40]:
+            - generic [ref=e41]:
+              - paragraph [ref=e42]: Setup Progress
+              - generic [ref=e43]: 1/5
+            - paragraph [ref=e44]: 1 of 5 onboarding milestones are configured.
+          - generic [ref=e45]: 20%
+        - progressbar "Setup progress 20% complete" [ref=e46]
+        - generic [ref=e48]:
+          - link "Local outputs Emit structured JSON or human-readable pretty-printed logs to standard output." [ref=e49] [cursor=pointer]:
+            - /url: /ui/setup
+            - strong [ref=e50]: Local outputs
+            - generic [ref=e51]: Emit structured JSON or human-readable pretty-printed logs to standard output.
+          - generic [ref=e52]:
+            - link "Remote destinations Add HTTP, OTLP, or sink destinations through the Setup and Outputs pages with guided forms, previews, and server-side validation." [ref=e53] [cursor=pointer]:
+              - /url: /ui/outputs
+              - strong [ref=e54]: Remote destinations
+              - generic [ref=e55]: Add HTTP, OTLP, or sink destinations through the Setup and Outputs pages with guided forms, previews, and server-side validation.
+            - link "Privacy & redaction Remove or replace sensitive headers, query parameters, and body fields before logging." [ref=e56] [cursor=pointer]:
+              - /url: /ui/processing
+              - strong [ref=e57]: Privacy & redaction
+              - generic [ref=e58]: Remove or replace sensitive headers, query parameters, and body fields before logging.
+            - link "Rules Override logging behavior per-request based on path, method, IP, or header matching with live match counters." [ref=e59] [cursor=pointer]:
+              - /url: /ui/configuration
+              - strong [ref=e60]: Rules
+              - generic [ref=e61]: Override logging behavior per-request based on path, method, IP, or header matching with live match counters.
+      - paragraph [ref=e62]:
+        - generic [ref=e63]: Compatibility Alias
+        - text: "`/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI."
+  - main [ref=e64]:
+    - generic [ref=e65]:
+      - generic [ref=e67]:
+        - generic [ref=e68]: Up 3m 44s
+        - generic [ref=e69]: /
+        - generic [ref=e70]: Logging active
+      - generic [ref=e71]:
+        - 'link "Guide: Send to OTLP Collector" [ref=e72] [cursor=pointer]':
+          - /url: /ui/learn#tutorial-otlp-collector
+        - link "API reference" [ref=e73] [cursor=pointer]:
+          - /url: /ui/learn#api-simulateEvent
+        - link "API Docs" [ref=e74] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e76]:
+      - generic [ref=e77]:
+        - generic [ref=e80]:
+          - heading "Payload Simulator" [level=1] [ref=e81]
+          - paragraph [ref=e82]: Run a recent event or a guided sample through PlugCore’s processing, shaping, and routing logic without performing real delivery.
+        - generic [ref=e84]:
+          - link "Learn more" [ref=e85] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-payload-simulator
+          - button "Help for Payload Simulator" [ref=e87] [cursor=pointer]: i
+      - generic [ref=e88]:
+        - generic [ref=e89]:
+          - heading "Simulator input" [level=2] [ref=e91]
+          - generic [ref=e93]:
+            - link "Learn more" [ref=e94] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-payload-simulator
+            - button "Help for Payload Simulator" [ref=e96] [cursor=pointer]: i
+        - generic [ref=e97]:
+          - generic [ref=e98]:
+            - generic [ref=e99]:
+              - generic [ref=e100]:
+                - generic [ref=e101]: Source type
+                - button "Help for Source type" [ref=e103] [cursor=pointer]: i
+              - combobox "Source type" [ref=e105]:
+                - option "Recent event" [selected]
+                - option "Guided sample"
+            - generic [ref=e106]:
+              - generic [ref=e107]:
+                - generic [ref=e108]: Target output / template
+                - button "Help for Target output / template" [ref=e110] [cursor=pointer]: i
+              - combobox "Target output / template" [ref=e112]:
+                - option "Routing summary only" [selected]
+          - generic [ref=e113]:
+            - generic [ref=e114]:
+              - generic [ref=e115]: Recent event
+              - button "Help for Recent event" [ref=e117] [cursor=pointer]: i
+            - combobox "Recent event" [ref=e119]:
+              - option "Choose an event" [selected]
+              - option "#2 GET /echo [http.response]"
+              - option "#1 GET /echo [http.response]"
+            - generic [ref=e120]: Pick from 2 buffered event(s).
+          - generic [ref=e121]:
+            - generic [ref=e122]:
+              - generic [ref=e123]: Config override JSON
+              - button "Help for Config override JSON" [ref=e125] [cursor=pointer]: i
+            - textbox "Config override JSON" [ref=e127]
+            - generic [ref=e128]: Optional override config to simulate a proposed change without applying it.
+          - button "Run simulation" [disabled] [ref=e130]:
+            - generic [ref=e131]: Run simulation
+      - generic [ref=e133]:
+        - heading "No simulation run yet" [level=3] [ref=e134]
+        - paragraph [ref=e135]: Choose a recent event or guided sample and run the simulator.

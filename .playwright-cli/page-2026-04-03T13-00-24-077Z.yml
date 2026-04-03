@@ -1,0 +1,126 @@
+- generic [ref=e3]:
+  - complementary "Primary" [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e7]: PlugCore
+        - generic [ref=e8]: /ui
+      - heading "Operator UI" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Live delivery, privacy, and event visibility for the sidecar you are operating right now.
+    - navigation [ref=e12]:
+      - generic [ref=e13]:
+        - paragraph [ref=e14]: Overview
+        - generic [ref=e15]:
+          - link "Dashboard" [ref=e16] [cursor=pointer]:
+            - /url: /ui
+          - link "Capabilities" [ref=e17] [cursor=pointer]:
+            - /url: /ui/capabilities
+          - link "Setup" [ref=e18] [cursor=pointer]:
+            - /url: /ui/setup
+          - link "Recipes" [ref=e19] [cursor=pointer]:
+            - /url: /ui/recipes
+          - link "Learn" [ref=e20] [cursor=pointer]:
+            - /url: /ui/learn
+      - generic [ref=e21]:
+        - paragraph [ref=e22]: Runtime
+        - generic [ref=e23]:
+          - link "Channels" [ref=e24] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Outputs" [ref=e25] [cursor=pointer]:
+            - /url: /ui/outputs
+          - link "Event Inspector" [ref=e26] [cursor=pointer]:
+            - /url: /ui/events
+          - link "Payload Simulator" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+          - link "Delivery & Controls" [ref=e28] [cursor=pointer]:
+            - /url: /ui/delivery
+          - link "Spillover Ops" [ref=e29] [cursor=pointer]:
+            - /url: /ui/spillover
+          - link "Metrics & Alerts" [ref=e30] [cursor=pointer]:
+            - /url: /ui/metrics
+      - generic [ref=e31]:
+        - paragraph [ref=e32]: Configure
+        - generic [ref=e33]:
+          - link "Reusable Config" [ref=e34] [cursor=pointer]:
+            - /url: /ui/reuse
+          - link "Processing" [ref=e35] [cursor=pointer]:
+            - /url: /ui/processing
+          - link "Configuration" [ref=e36] [cursor=pointer]:
+            - /url: /ui/configuration
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - generic [ref=e39]: "Setup: 1/5"
+        - link "Setup wizard" [ref=e40] [cursor=pointer]:
+          - /url: /ui/setup
+      - paragraph [ref=e41]:
+        - generic [ref=e42]: Compatibility Alias
+        - text: "`/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI."
+  - main [ref=e43]:
+    - generic [ref=e44]:
+      - generic [ref=e46]:
+        - generic [ref=e47]: Up 3m 15s
+        - generic [ref=e48]: /
+        - generic [ref=e49]: Logging active
+      - generic [ref=e50]:
+        - 'link "Guide: Send to OTLP Collector" [ref=e51] [cursor=pointer]':
+          - /url: /ui/learn#tutorial-otlp-collector
+        - link "API reference" [ref=e52] [cursor=pointer]:
+          - /url: /ui/learn#api-simulateEvent
+        - link "API Docs" [ref=e53] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e55]:
+      - generic [ref=e56]:
+        - generic [ref=e59]:
+          - heading "Payload Simulator" [level=1] [ref=e60]
+          - paragraph [ref=e61]: Run a recent event or a guided sample through PlugCore’s processing, shaping, and routing logic without performing real delivery.
+        - generic [ref=e63]:
+          - link "Learn more" [ref=e64] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-payload-simulator
+          - button "Help for Payload Simulator" [ref=e66] [cursor=pointer]: i
+      - generic [ref=e67]:
+        - generic [ref=e68]:
+          - generic [ref=e70]:
+            - paragraph [ref=e71]: Ready to simulate
+            - heading "Run a recent event or guided sample" [level=2] [ref=e72]
+            - paragraph [ref=e73]: Choose the source on the right, then run the simulator to preview routing, canonical events, schema shaping, and destination payloads.
+          - generic [ref=e75]:
+            - heading "No simulation run yet" [level=3] [ref=e76]
+            - paragraph [ref=e77]: Choose a recent event or guided sample and run the simulator.
+        - generic [ref=e79]:
+          - generic [ref=e80]:
+            - heading "Simulator input" [level=2] [ref=e82]
+            - generic [ref=e84]:
+              - link "Learn more" [ref=e85] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-payload-simulator
+              - button "Help for Payload Simulator" [ref=e87] [cursor=pointer]: i
+          - generic [ref=e88]:
+            - generic [ref=e89]:
+              - generic [ref=e90]:
+                - generic [ref=e91]:
+                  - generic [ref=e92]: Source type
+                  - button "Help for Source type" [ref=e94] [cursor=pointer]: i
+                - combobox "Source type" [ref=e96]:
+                  - option "Recent event" [selected]
+                  - option "Guided sample"
+              - generic [ref=e97]:
+                - generic [ref=e98]:
+                  - generic [ref=e99]: Target output / template
+                  - button "Help for Target output / template" [ref=e101] [cursor=pointer]: i
+                - combobox "Target output / template" [ref=e103]:
+                  - option "Routing summary only" [selected]
+            - generic [ref=e104]:
+              - generic [ref=e105]:
+                - generic [ref=e106]: Recent event
+                - button "Help for Recent event" [ref=e108] [cursor=pointer]: i
+              - combobox "Recent event" [ref=e110]:
+                - option "Choose an event" [selected]
+                - option "#2 GET /echo [http.response]"
+                - option "#1 GET /echo [http.response]"
+              - generic [ref=e111]: Pick from 2 buffered event(s).
+            - generic [ref=e112]:
+              - generic [ref=e113]:
+                - generic [ref=e114]: Config override JSON
+                - button "Help for Config override JSON" [ref=e116] [cursor=pointer]: i
+              - textbox "Config override JSON" [ref=e118]
+              - generic [ref=e119]: Optional override config to simulate a proposed change without applying it.
+            - button "Run simulation" [disabled] [ref=e121]:
+              - generic [ref=e122]: Run simulation

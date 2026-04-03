@@ -299,7 +299,7 @@ describe('shared UI components', () => {
     const discoveryFocusCardRule = extractStyleRule('discovery-focus-card');
     const discoverySurfaceCardRule = extractStyleRule('discovery-surface-card');
     const discoveryStatStripRule = extractStyleRule('discovery-stat-strip');
-    const sidebarProgressBlockRule = extractStyleRule('sidebar-progress-block');
+    const sidebarSetupLineRule = extractStyleRule('sidebar-setup-line');
     const topbarStatusItemRule = extractStyleRule('topbar-status-item');
     const badgeRule = extractStyleRule('badge');
     const statusDotRule = extractStyleRule('status-dot');
@@ -323,7 +323,7 @@ describe('shared UI components', () => {
     expect(discoverySurfaceCardRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(discoverySurfaceCardRule).toContain('background: transparent');
     expect(discoveryStatStripRule).toContain('border-bottom: 1px solid var(--border-subtle)');
-    expect(sidebarProgressBlockRule).toContain('border-top: 1px solid var(--border-subtle)');
+    expect(sidebarSetupLineRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(topbarStatusItemRule).toContain('display: inline-flex');
     expect(badgeRule).toContain('background: transparent');
     expect(badgeRule).toContain('border: 0');

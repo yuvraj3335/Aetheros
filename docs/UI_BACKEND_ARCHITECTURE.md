@@ -33,10 +33,12 @@
 <!-- Changed 2026-04-03: completed P80-T2 across Dashboard and the runtime routes, and advanced the active P80 slice to P80-T3 without changing the shipped React/OpenAPI/Fastify architecture. -->
 <!-- Changed 2026-04-03: completed P80-T3 across Setup, Outputs, Configuration, Reuse, and Processing, and advanced the active P80 slice to P80-T4 without changing the shipped React/OpenAPI/Fastify architecture. -->
 <!-- Changed 2026-04-03: completed P80-T4 across Capabilities, Recipes, Learn, and the shell; P80 is now complete and P89 is the active deep-layout follow-up on the same React/OpenAPI/Fastify stack. -->
+<!-- Changed 2026-04-03: completed P89-T3 across Capabilities, Recipes, Learn, Event Inspector, Payload Simulator, and the shell; P89 is now complete and P90 is the active deep-layout follow-up on the same React/OpenAPI/Fastify stack. -->
+<!-- Changed 2026-04-03: seeded P93 (Information Architecture and Navigation Rationalization) after full codebase and screenshot walkthrough confirmed P89–P92 visual architecture work leaves IA problems intact: navigation labels require product knowledge, Learn page serves 4 competing tools causing cross-page tutorial duplication, and there is no clear user journey from install to first log delivery. P93 must complete before P81 (auth integration) because P93 renames routes. Added Section 11.9. -->
 
 > **Version:** 2.4.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80 is complete**; and **P89 is now the active deep-layout phase on the same React/OpenAPI/Fastify stack.** See Section 11 for the enterprise design quality standards, the completed P80 CSS-level pass, and the active P89–P92 structural follow-up work.
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80 and P89 are complete**; **P90 is the active task group**; P91–P92 follow; and **P93 (Information Architecture) is seeded** to follow P92 and must complete before P81. See Section 11 for the enterprise design quality standards and Sections 11.7–11.9 for the active P90–P93 deep-architecture work.
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, design quality standards, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -552,7 +554,74 @@ In addition to the seven acceptance criteria in Section 11.3, all P89–P92 task
 
 **Reporting requirement:** When marking a P89–P92 task done, the agent must report specific measurements for each relevant depth criterion — not generic "passed criteria 1-7" statements. Example: "Dashboard has 4 top-level sections (D1 pass), dominant workspace occupies ~65% of viewport (D2 pass), zero duplicated content blocks (D3 pass)."
 
-**Playwright CLI requirement (mandatory):** Every P89–P92 task MUST use `playwright-cli` to take screenshots of all affected routes BEFORE making changes (baseline documentation) and AFTER changes (measurement verification). The agent must derive D1–D8 measurements from those screenshots. A task MUST NOT be marked done without Playwright CLI screenshot evidence. Read the skill at `/Users/yuvrajmuley/.codex/skills/playwright/SKILL.md` before starting any P89–P92 task.
+**Playwright CLI requirement (mandatory):** Every P89–P93 task MUST use `playwright-cli` to take screenshots of all affected routes and states BEFORE making changes (baseline documentation) and AFTER changes (measurement verification). The agent must derive D1–D8 measurements from those screenshots. A task MUST NOT be marked done without Playwright CLI screenshot evidence. Read the skill at `/Users/yuvrajmuley/.codex/skills/playwright/SKILL.md` before starting any P89–P93 task.
+
+**Complete UI surface coverage — no route or state left behind:**
+
+The following table defines the COMPLETE scope of the P89–P93 improvement programme. Every task must identify which surfaces it touches; P92-T2 (final premium audit) must screenshot every surface below.
+
+| Surface | Route Path | Dynamic States Required |
+|---------|-----------|------------------------|
+| Dashboard | `/` | First-run state (unconfigured); configured state (with traffic) |
+| Capabilities | `/capabilities` | Default list; `/capabilities#<capability-id>` (anchor scroll) |
+| Setup | `/setup` | Fresh/empty; `/setup?welcome=datadog`; `?welcome=elastic`; `?welcome=loki`; `?welcome=otlp`; `?welcome=local`; partially completed |
+| Recipes | `/recipes` | Default (first recipe selected); customize mode active; apply success |
+| Learn | `/learn` | Default; `/learn#tutorials`; `/learn#api-explorer`; tutorial preview loaded |
+| Channels | `/channels` | Default (loaded); empty/loading |
+| Outputs | `/outputs` | Empty (no destinations); with destinations; add-destination form open |
+| Event Inspector | `/events` | Empty (no events); with events captured; filter applied |
+| Payload Simulator | `/simulator` | Awaiting input; with simulation result |
+| Delivery & Controls | `/delivery` | Default; paused channel state |
+| Spillover Ops | `/spillover` | Healthy/idle; backlogged/recovering |
+| Metrics & Alerts | `/metrics` | Default; with active alerts |
+| Reusable Config | `/reuse` | Empty library; with templates defined |
+| Processing | `/processing` | Empty library; with processors defined |
+| Configuration | `/configuration` | Default editor; unsaved draft; validation errors |
+| Global shell | sidebar + topbar | Sidebar open (mobile overlay); sidebar closed (desktop) |
+| Legacy alias | `/ui-legacy/*` | `/ui-legacy/`, `/ui-legacy/setup`, `/ui-legacy/channels`, `/ui-legacy/learn` |
+
+### 11.9 P93 Information Architecture Standards
+
+<!-- Changed 2026-04-03: added after full codebase walkthrough and screenshot analysis confirmed that P89–P92 visual architecture work leaves a class of UX problems that visual criteria cannot detect or fix. -->
+
+P93 addresses the information architecture (IA) dimension of enterprise-grade UI quality — the complement to P89–P92's visual architecture work. Even after visual architecture is correct, the product fails the enterprise bar if navigation requires product knowledge, pages serve multiple competing jobs simultaneously, and there is no legible user journey.
+
+#### 11.9.1 IA Quality Criteria (P93)
+
+All P93 tasks must satisfy these criteria in addition to the P89–P92 visual criteria:
+
+| # | Criterion | Measurement | Pass Threshold |
+|---|-----------|-------------|----------------|
+| IA1 | **Nav label legibility** | Can a first-time user predict what a page does before clicking its nav label? | Yes for every nav item. No label may require product knowledge to decode. |
+| IA2 | **Page single purpose** | Does each page have exactly one primary job that can be stated in one sentence? | Yes for every page. A page that serves multiple distinct user jobs fails. |
+| IA3 | **Cross-page content duplication** | Does the same content (tutorials, recipes, capability listings) appear on more than one page? | Zero cross-page content duplication. If content is needed on two pages, one is canonical and the other links to it. |
+| IA4 | **User journey legibility** | Can a new user determine what to do next after completing the primary action on each key page? | Yes for Setup, Event Inspector, and Outputs — each must have an explicit in-page CTA pointing to the logical next step. |
+| IA5 | **First-run CTA clarity** | On the Dashboard first-run state, is there exactly one visually dominant primary action? | Yes. Exactly one primary CTA (Setup wizard). Partner paths are secondary. |
+
+#### 11.9.2 Navigation Constraints (P93-T1)
+
+- **URL paths do not change.** The 15 operator route paths (/reuse, /processing, /delivery, /spillover, etc.) remain unchanged for backward compatibility. Only display labels change: `NAV_ITEMS` label text, `<PageHeader>` title/eyebrow, and cross-page link display text.
+- Maximum 14 nav items in the sidebar after any merges
+- All nav labels must be self-explanatory without product context
+- Sidebar must not contain bordered card/panel elements after P89-T3 (confirmed by D7)
+- Sidebar's setup progress must be expressed as a single compact text indicator, not a multi-element dashboard widget
+- No compatibility footnotes or internal migration notes in the sidebar
+
+#### 11.9.3 Page Purpose Constraints (P93-T2)
+
+- The Learn page's sole purpose after P93-T2: answer "How do I...?" questions and expose the live API explorer
+- The Recipes page's sole purpose after P93-T2: let operators apply a scenario-backed config; tutorials are a subordinate secondary path, not a competing primary surface
+- No tutorial cards on the Learn page after P93-T2
+- API explorer occupies ≥60% of Learn page main content area (D2 pass)
+
+#### 11.9.4 User Journey Handoff Constraints (P93-T3)
+
+- Each of the following page states requires an explicit in-page CTA to the next logical step:
+  - Dashboard first-run state → Setup wizard (primary CTA, visually dominant)
+  - Setup final step success → send a test request (inline instruction with sample command)
+  - Event Inspector with captured traffic → add an output destination → Outputs
+  - Outputs with first destination configured → verify delivery posture → Channels
+- These CTAs must be in-page success-state elements, not hidden behind nav, sidebar, or topbar links
 
 ### 11.8 P89–P92 Implementation Phases (Deep UI Architecture Rework)
 
@@ -560,7 +629,8 @@ P89–P92 address the structural layout architecture and composition problems th
 
 | Phase | Tasks | Routes in Scope | Focus |
 |-------|-------|-----------------|-------|
-| P89 | 3 tasks | **T1:** Dashboard, Channels, Delivery & Controls, Spillover Ops, Metrics & Alerts. **T2:** Setup, Outputs, Configuration, Reusable Config, Processing. **T3:** Capabilities, Recipes, Learn, Event Inspector, Payload Simulator, global shell. | **Layout architecture reset** — reduce runtime surfaces to ≤5 sections, fix authoring two-column duplication, reset discovery/shell/sidebar layout |
+| P89 | 3 tasks | **T1:** Dashboard, Channels, Delivery & Controls, Spillover Ops, Metrics & Alerts. **T2:** Setup, Outputs, Configuration, Reusable Config, Processing. **T3:** Capabilities, Recipes, Learn, Event Inspector, Payload Simulator, global shell. | **Layout architecture reset** — reduce runtime surfaces to ≤5 sections, fix authoring two-column duplication, reset discovery/shell/sidebar layout. **Learn note:** API explorer becomes dominant workspace; tutorial grid stays on Learn but visually subordinate (full migration to Recipes is P93-T2). |
 | P90 | 2 tasks | All 16 routes | **Typographic/alignment grid** — strict four-level type scale, cross-page alignment grid enforcement across all routes |
 | P91 | 2 tasks | **T1:** All 16 routes. **T2:** Dashboard, Setup, Configuration, Outputs, Reuse, Processing, Event Inspector, Channels, Capabilities, Recipes, Learn. | **Content composition** — dominant workspace enforcement on every route, progressive disclosure for secondary content |
 | P92 | 2 tasks | All 16 routes | **Spacing + final audit** — spacing scale normalization, edge state refinement, comprehensive Playwright CLI screenshot audit at 1440px and 768px for every route |
+| P93 | 3 tasks | **T1:** Sidebar + all 15 nav items (renames + simplification). **T2:** Learn page (single-purpose redesign) + Recipes page (add tutorials section). **T3:** Dashboard (first-run CTA), Setup (final step handoff), Event Inspector (output CTA), Outputs (delivery CTA). | **Information architecture** — nav label rationalization so first-time users can navigate without product knowledge, Learn page single-purpose redesign (tutorials → Recipes, API explorer dominant), explicit user journey handoffs on key pages. Must complete before P81 (auth integration renames routes). |

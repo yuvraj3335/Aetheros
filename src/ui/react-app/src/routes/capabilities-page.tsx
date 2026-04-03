@@ -60,7 +60,7 @@ export function CapabilitiesPage(): JSX.Element {
       ) : (
         <>
           <AuthoringStatStrip
-            className="discovery-stat-strip"
+            className="discovery-stat-strip discovery-stat-strip-compact"
             stats={[
               {
                 label: 'Catalog categories',
@@ -80,110 +80,103 @@ export function CapabilitiesPage(): JSX.Element {
             ]}
           />
 
-          <section className="discovery-lead-layout">
-            <section className="discovery-focus-card discovery-lead-panel">
+          <section className="discovery-primary-layout capabilities-primary-layout">
+            <section className="discovery-focus-card capabilities-catalog-workspace">
               <div className="discovery-section-heading">
                 <div>
-                  <p className="eyebrow">Product map</p>
+                  <p className="eyebrow">Capability catalog</p>
                   <h2>{capabilitiesQuery.data.product.name}</h2>
                   <p className="page-subtitle">{capabilitiesQuery.data.product.tagline}</p>
                 </div>
+                <span className="discovery-inline-meta">{totalCapabilities} capabilities</span>
               </div>
-              <p className="muted-copy">{capabilitiesQuery.data.product.description}</p>
-              <ol className="discovery-sequence-list">
-                <li className="discovery-sequence-item">
-                  <strong>Start with the capability family</strong>
-                  <p className="muted-copy">Scan the categories below to see which workflow, runtime, or privacy surface owns a capability.</p>
-                </li>
-                <li className="discovery-sequence-item">
-                  <strong>Move into the right operator path</strong>
-                  <p className="muted-copy">Jump from discovery into Setup, Recipes, or Learn without leaving the product frame.</p>
-                </li>
-              </ol>
-              <div className="discovery-quick-links">
-                <Link className="docs-link" to="/setup">Open Setup</Link>
-                <Link className="button button-ghost" to="/recipes">Browse Recipes</Link>
-                <Link className="button button-ghost" to="/learn">Open Learn hub</Link>
+              <div className="capabilities-catalog-intro">
+                <p className="muted-copy">{capabilitiesQuery.data.product.description}</p>
+                <div className="discovery-map-links capabilities-map-links">
+                  {categories.map((category) => (
+                    <Link
+                      key={category.id}
+                      className="learn-more-link"
+                      to={{ pathname: '/capabilities', hash: `#${getCategoryAnchorId(category.id)}` }}
+                    >
+                      {category.name}
+                    </Link>
+                  ))}
+                </div>
               </div>
+              <section className="discovery-catalog-stack capabilities-catalog-stack">
+                {categories.map((category) => (
+                  <section
+                    key={category.id}
+                    className="discovery-section discovery-section-catalog"
+                    id={getCategoryAnchorId(category.id)}
+                  >
+                    <div className="discovery-section-heading">
+                      <div>
+                        <h2>{category.name}</h2>
+                        <p className="muted-copy">{category.description}</p>
+                      </div>
+                      <span className="discovery-inline-meta">{category.capabilities.length} capabilities</span>
+                    </div>
+                    <div className="discovery-capability-list">
+                      {category.capabilities.map((capability) => (
+                        <article
+                          key={capability.id}
+                          className={location.hash === `#${getCapabilityAnchorId(capability.id)}`
+                            ? 'discovery-capability-row capability-focus'
+                            : 'discovery-capability-row'}
+                          id={getCapabilityAnchorId(capability.id)}
+                        >
+                          <div className="discovery-capability-copy">
+                            <div className="discovery-capability-header">
+                              <strong>{capability.name}</strong>
+                              {capability.configHint ? <code className="discovery-inline-code">{capability.configHint}</code> : null}
+                            </div>
+                            <p className="muted-copy">{capability.summary}</p>
+                            <ul className="feature-list">
+                              {capability.details.map((detail) => (
+                                <li key={detail}>{detail}</li>
+                              ))}
+                            </ul>
+                            {capability.help ? (
+                              <div className="capability-help-copy">
+                                <p className="muted-copy"><strong>Why it matters:</strong> {capability.help.whyItMatters}</p>
+                                <p className="muted-copy"><strong>Example:</strong> {capability.help.example}</p>
+                              </div>
+                            ) : null}
+                          </div>
+                          <div className="discovery-capability-meta">
+                            <span className="discovery-inline-meta discovery-inline-meta-mono">{capability.id}</span>
+                            <Link className="learn-more-link" to="/learn">
+                              See guides
+                            </Link>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </section>
             </section>
 
             <AuthoringGuide
-              className="discovery-guide-rail"
-              eyebrow="Category navigator"
-              title="Jump to the right surface"
-              summary="Move directly to the product area you want to understand, then drill into the exact capability row."
+              className="capabilities-guide-rail"
+              eyebrow="Navigator"
+              title="Jump into the owning workflow"
+              summary="Use the catalog as the source of truth, then move into Setup, Recipes, or Learn once you know which surface owns the capability."
               facts={[
                 { label: 'Categories', value: categories.length },
                 { label: 'Capabilities', value: totalCapabilities },
+                { label: 'Path', value: 'Catalog -> Workflow' },
               ]}
-              actions={<Link className="button button-ghost" to="/learn">Open guides</Link>}
-            >
-              <div className="discovery-map-links discovery-map-links-stack">
-                {categories.map((category) => (
-                  <Link
-                    key={category.id}
-                    className="learn-more-link"
-                    to={{ pathname: '/capabilities', hash: `#${getCategoryAnchorId(category.id)}` }}
-                  >
-                    {category.name}
-                  </Link>
-                ))}
-              </div>
-            </AuthoringGuide>
-          </section>
-
-          <section className="discovery-catalog-stack">
-            {categories.map((category) => (
-              <section
-                key={category.id}
-                className="discovery-section discovery-section-catalog"
-                id={getCategoryAnchorId(category.id)}
-              >
-                <div className="discovery-section-heading">
-                  <div>
-                    <h2>{category.name}</h2>
-                    <p className="muted-copy">{category.description}</p>
-                  </div>
-                  <span className="discovery-inline-meta">{category.capabilities.length} capabilities</span>
-                </div>
-                <div className="discovery-capability-list">
-                  {category.capabilities.map((capability) => (
-                    <article
-                      key={capability.id}
-                      className={location.hash === `#${getCapabilityAnchorId(capability.id)}`
-                        ? 'discovery-capability-row capability-focus'
-                        : 'discovery-capability-row'}
-                      id={getCapabilityAnchorId(capability.id)}
-                    >
-                      <div className="discovery-capability-copy">
-                        <div className="discovery-capability-header">
-                          <strong>{capability.name}</strong>
-                          {capability.configHint ? <code className="discovery-inline-code">{capability.configHint}</code> : null}
-                        </div>
-                        <p className="muted-copy">{capability.summary}</p>
-                        <ul className="feature-list">
-                          {capability.details.map((detail) => (
-                            <li key={detail}>{detail}</li>
-                          ))}
-                        </ul>
-                        {capability.help ? (
-                          <div className="capability-help-copy">
-                            <p className="muted-copy"><strong>Why it matters:</strong> {capability.help.whyItMatters}</p>
-                            <p className="muted-copy"><strong>Example:</strong> {capability.help.example}</p>
-                          </div>
-                        ) : null}
-                      </div>
-                      <div className="discovery-capability-meta">
-                        <span className="discovery-inline-meta discovery-inline-meta-mono">{capability.id}</span>
-                        <Link className="learn-more-link" to="/learn">
-                          See guides
-                        </Link>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            ))}
+              actions={(
+                <>
+                  <Link className="docs-link" to="/setup">Open Setup</Link>
+                  <Link className="button button-ghost" to="/recipes">Browse Recipes</Link>
+                  <Link className="button button-ghost" to="/learn">Open Learn</Link>
+                </>
+              )}
+            />
           </section>
         </>
       )}

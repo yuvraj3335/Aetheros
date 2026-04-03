@@ -80,7 +80,6 @@ export function AppShell(): JSX.Element {
   });
   const tutorials = buildLearnTutorials(recipesQuery.data, capabilitiesQuery.data);
   const learnContext = getPageLearnContext(location.pathname, tutorials);
-  const nextMilestone = setupProgress.incompleteMilestones[0] ?? null;
   const sidebarId = 'operator-primary-sidebar';
   const healthStatus = healthQuery.data
     ? getTopbarHealthStatus(healthQuery.data.uptime)
@@ -95,6 +94,8 @@ export function AppShell(): JSX.Element {
       ? 'Logging status unavailable'
       : 'Logging status loading...';
   const liveUpdatesStatus = getLiveUpdatesStatus(liveUpdates.status);
+  const setupWizardRoute = '/setup';
+  const setupStatusLabel = `Setup: ${setupProgress.completedCount}/${setupProgress.totalCount}`;
   const closeSidebar = (options?: { restoreFocus?: boolean }) => {
     restoreMenuFocusRef.current = options?.restoreFocus ?? false;
     setSidebarOpen(false);
@@ -201,64 +202,16 @@ export function AppShell(): JSX.Element {
         </nav>
 
         <div className="sidebar-foot">
-          <section className="sidebar-progress-block" aria-labelledby="sidebar-progress-title">
-            <div className="sidebar-progress-header">
-              <div className="sidebar-progress-summary">
-                <div className="sidebar-progress-label-row">
-                  <p id="sidebar-progress-title" className="sidebar-status-label">Setup Progress</p>
-                  <span className="sidebar-progress-fact">
-                    {setupProgress.completedCount}/{setupProgress.totalCount}
-                  </span>
-                </div>
-                <p className="sidebar-progress-copy">
-                  {setupProgress.completedCount} of {setupProgress.totalCount} onboarding milestones are configured.
-                </p>
-              </div>
-              <span className="sidebar-progress-percent">{setupProgress.percentComplete}%</span>
-            </div>
-            <div
-              aria-label={`Setup progress ${setupProgress.percentComplete}% complete`}
-              aria-valuemax={100}
-              aria-valuemin={0}
-              aria-valuenow={setupProgress.percentComplete}
-              className="progress-bar"
-              role="progressbar"
+          <div className="sidebar-setup-line">
+            <span className="sidebar-setup-label">{setupStatusLabel}</span>
+            <NavLink
+              className="sidebar-setup-link"
+              onClick={() => closeSidebar()}
+              to={setupWizardRoute}
             >
-              <span className="progress-fill" style={{ width: `${setupProgress.percentComplete}%` }} />
-            </div>
-            {nextMilestone ? (
-              <div className="sidebar-progress-links">
-                <NavLink
-                  className="progress-link progress-link-primary"
-                  onClick={() => closeSidebar()}
-                  to={nextMilestone.route}
-                >
-                  <strong>{nextMilestone.label}</strong>
-                  <span>{nextMilestone.summary}</span>
-                </NavLink>
-                {setupProgress.incompleteMilestones.length > 1 ? (
-                  <div className="stack-list progress-list progress-list-secondary">
-                    {setupProgress.incompleteMilestones.slice(1, 4).map((milestone) => (
-                      <NavLink
-                        key={milestone.id}
-                        className="progress-link progress-link-secondary"
-                        onClick={() => closeSidebar()}
-                        to={milestone.route}
-                      >
-                        <strong>{milestone.label}</strong>
-                        <span>{milestone.summary}</span>
-                      </NavLink>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <p className="sidebar-progress-copy">
-                Core onboarding is in place. Use the dashboard and capabilities catalog to keep refining delivery and visibility.
-              </p>
-            )}
-          </section>
-
+              Setup wizard
+            </NavLink>
+          </div>
           <p className="sidebar-footnote">
             <span className="sidebar-callout-title">Compatibility Alias</span>
             `/ui-legacy` opens this same React interface, so older bookmarks still land in the migrated UI.

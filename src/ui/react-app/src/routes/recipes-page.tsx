@@ -116,7 +116,7 @@ export function RecipesPage(): JSX.Element {
       />
 
       <AuthoringStatStrip
-        className="discovery-stat-strip"
+        className="discovery-stat-strip discovery-stat-strip-compact"
         stats={[
           {
             label: 'Recipe paths',
@@ -143,52 +143,148 @@ export function RecipesPage(): JSX.Element {
         />
       ) : (
         <>
-          <section className="discovery-lead-layout">
-            <section className="discovery-focus-card discovery-lead-panel">
-              <div className="discovery-section-heading">
-                <div>
-                  <p className="eyebrow">Scenario library</p>
-                  <h2>Pick the outcome you want</h2>
+          <section className="discovery-primary-layout recipe-primary-layout">
+            <section className="discovery-focus-card recipe-library-workspace">
+              <section className="recipe-main-section recipe-selection-panel">
+                <div className="discovery-section-heading">
+                  <div>
+                    <p className="eyebrow">Scenario library</p>
+                    <h2>Compare starting points</h2>
+                    <p className="muted-copy">
+                      Start from the outcome you want, then inspect or customize the generated bundle before you apply it.
+                    </p>
+                  </div>
+                  <span className="discovery-inline-meta">{recipes.length} recipes</span>
                 </div>
-              </div>
-              <p className="muted-copy">
-                Choose a scenario, review the generated bundle, then apply or export it through the same
-                safe path as any other config change.
-              </p>
-              <ol className="discovery-sequence-list">
-                <li className="discovery-sequence-item">
-                  <strong>Start from the scenario, not from a blank config</strong>
-                  <p className="muted-copy">Datadog, Elastic, Loki, OTLP, audit, and local development bundles are ready to preview immediately.</p>
-                </li>
-                <li className="discovery-sequence-item">
-                  <strong>Inspect the exact bundle before you commit anything</strong>
-                  <p className="muted-copy">Stay on the shipped recipe, export it as YAML, or switch into JSON customization when you need to tune the starting point.</p>
-                </li>
-                <li className="discovery-sequence-item">
-                  <strong>Apply through the same audited workflow</strong>
-                  <p className="muted-copy">Recipe apply creates the same config-history record as a manual edit, so the workflow stays reviewable.</p>
-                </li>
-              </ol>
-              <div className="discovery-quick-links">
-                <Link className="docs-link" to="/setup">Open Setup</Link>
-                <Link className="button button-ghost" to="/outputs">Inspect Outputs</Link>
-                <Link className="button button-ghost" to="/learn">Open Learn hub</Link>
-              </div>
+                <div className="recipe-selection-list">
+                  {recipes.map((recipe) => {
+                    const selected = recipe.id === selectedRecipeId;
+
+                    return (
+                      <article
+                        key={recipe.id}
+                        className={selected ? 'recipe-selection-row recipe-selection-row-active' : 'recipe-selection-row'}
+                      >
+                        <div className="recipe-selection-main">
+                          <div className="recipe-selection-heading">
+                            <h3>{recipe.name}</h3>
+                            <span className="discovery-inline-meta">{selected ? 'Previewing' : 'Ready'}</span>
+                          </div>
+                          <p className="muted-copy">{recipe.description}</p>
+                          <ul className="feature-list">
+                            {recipe.enables.map((entry) => (
+                              <li key={entry}>{entry}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div className="button-row">
+                          <Button tone={selected ? 'primary' : 'default'} onClick={() => selectRecipe(recipe)}>
+                            Preview {recipe.name}
+                          </Button>
+                          <Button
+                            onClick={() => applyRecipe(recipe, false, defaultRecipeChangeSummary(recipe, false))}
+                            disabled={applyMutation.isPending}
+                          >
+                            Apply {recipe.name}
+                          </Button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {selectedRecipe ? (
+                <section className="recipe-main-section recipe-preview-panel">
+                  <div className="discovery-section-heading">
+                    <div>
+                      <p className="eyebrow">Selected preview</p>
+                      <h2>{selectedRecipe.name}</h2>
+                      <p className="muted-copy">{selectedRecipe.description}</p>
+                    </div>
+                  </div>
+                  <div className="discovery-preview-stack">
+                    <Notice tone="info">
+                      Quick apply keeps you on the stock recipe. Customize before applying opens the full JSON
+                      bundle so you can tweak it first.
+                    </Notice>
+
+                    <Field {...withHelpId({ label: 'Change summary' }, 'config-recipes')}>
+                      <TextInput
+                        value={changeSummary}
+                        onChange={(event) => setChangeSummary(event.currentTarget.value)}
+                        placeholder={`Apply ${selectedRecipe.name} recipe`}
+                      />
+                    </Field>
+
+                    {customizeMode ? (
+                      <Field {...withHelpId({ label: 'Recipe config JSON' }, 'config-recipes')}>
+                        <TextArea
+                          rows={20}
+                          value={configText}
+                          onChange={(event) => setConfigText(event.currentTarget.value)}
+                        />
+                      </Field>
+                    ) : (
+                      <CodeBlock language="json" value={JSON.stringify(selectedRecipe.config, null, 2)} />
+                    )}
+
+                    {preview && 'error' in preview ? (
+                      <Notice tone="danger">{preview.error}</Notice>
+                    ) : null}
+
+                    <div className="button-row">
+                      <Button onClick={() => setCustomizeMode((current) => !current)}>
+                        {customizeMode ? 'Use stock recipe preview' : 'Customize before applying'}
+                      </Button>
+                      <Button
+                        disabled={!preview || ('error' in preview)}
+                        onClick={() => {
+                          if (!preview || 'error' in preview) {
+                            return;
+                          }
+
+                          downloadLoggingConfig(
+                            cloneLoggingConfig(preview.config as never),
+                            `plugcore-${selectedRecipe.id}.yaml`,
+                          );
+                        }}
+                      >
+                        Export YAML
+                      </Button>
+                      <Button tone="primary" disabled={applyMutation.isPending} onClick={applySelectedRecipe}>
+                        {customizeMode
+                          ? `Apply customized ${selectedRecipe.name} from preview`
+                          : `Apply preview for ${selectedRecipe.name}`}
+                      </Button>
+                    </div>
+                  </div>
+                </section>
+              ) : null}
             </section>
 
             <AuthoringGuide
               eyebrow="Selected recipe"
               title={selectedRecipe?.name ?? 'Choose a scenario'}
               summary={selectedRecipe?.description ?? 'Select a recipe to review its full bundle, change summary, and export/apply path.'}
-              className="discovery-guide-rail"
+              className="recipe-guide-rail"
               facts={[
                 { label: 'Recipes', value: recipes.length },
                 { label: 'Mode', value: customizeMode ? 'Customized preview' : 'Stock preview' },
                 { label: 'Enables', value: selectedRecipe?.enables.length ?? 0 },
               ]}
               actions={selectedRecipe ? (
-                <Link className="button button-ghost" to="/configuration">Open Configuration</Link>
-              ) : undefined}
+                <>
+                  <Link className="docs-link" to="/setup">Open Setup</Link>
+                  <Link className="button button-ghost" to="/outputs">Inspect Outputs</Link>
+                  <Link className="button button-ghost" to="/configuration">Open Configuration</Link>
+                </>
+              ) : (
+                <>
+                  <Link className="docs-link" to="/setup">Open Setup</Link>
+                  <Link className="button button-ghost" to="/learn">Open Learn</Link>
+                </>
+              )}
             >
               {selectedRecipe ? (
                 <div className="discovery-inline-list">
@@ -198,122 +294,6 @@ export function RecipesPage(): JSX.Element {
                 </div>
               ) : null}
             </AuthoringGuide>
-          </section>
-
-          <section className="discovery-workspace-layout recipe-workspace-layout">
-            <section className="discovery-focus-card recipe-selection-panel">
-              <div className="discovery-section-heading">
-                <div>
-                  <p className="eyebrow">Scenario library</p>
-                  <h2>Compare starting points</h2>
-                </div>
-                <span className="discovery-inline-meta">{recipes.length} recipes</span>
-              </div>
-              <div className="recipe-selection-list">
-                {recipes.map((recipe) => {
-                  const selected = recipe.id === selectedRecipeId;
-
-                  return (
-                    <article
-                      key={recipe.id}
-                      className={selected ? 'recipe-selection-row recipe-selection-row-active' : 'recipe-selection-row'}
-                    >
-                      <div className="recipe-selection-main">
-                        <div className="recipe-selection-heading">
-                          <h3>{recipe.name}</h3>
-                          <span className="discovery-inline-meta">{selected ? 'Previewing' : 'Ready'}</span>
-                        </div>
-                        <p className="muted-copy">{recipe.description}</p>
-                        <ul className="feature-list">
-                          {recipe.enables.map((entry) => (
-                            <li key={entry}>{entry}</li>
-                          ))}
-                        </ul>
-                      </div>
-                      <div className="button-row">
-                        <Button tone={selected ? 'primary' : 'default'} onClick={() => selectRecipe(recipe)}>
-                          Preview {recipe.name}
-                        </Button>
-                        <Button
-                          onClick={() => applyRecipe(recipe, false, defaultRecipeChangeSummary(recipe, false))}
-                          disabled={applyMutation.isPending}
-                        >
-                          Apply {recipe.name}
-                        </Button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-
-            {selectedRecipe ? (
-              <section className="discovery-focus-card recipe-preview-panel">
-                <div className="discovery-section-heading">
-                  <div>
-                    <p className="eyebrow">Selected preview</p>
-                    <h2>{selectedRecipe.name}</h2>
-                    <p className="muted-copy">{selectedRecipe.description}</p>
-                  </div>
-                </div>
-                <div className="discovery-preview-stack">
-                  <Notice tone="info">
-                    Quick apply keeps you on the stock recipe. Customize before applying opens the full JSON
-                    bundle so you can tweak it first.
-                  </Notice>
-
-                  <Field {...withHelpId({ label: 'Change summary' }, 'config-recipes')}>
-                    <TextInput
-                      value={changeSummary}
-                      onChange={(event) => setChangeSummary(event.currentTarget.value)}
-                      placeholder={`Apply ${selectedRecipe.name} recipe`}
-                    />
-                  </Field>
-
-                  {customizeMode ? (
-                    <Field {...withHelpId({ label: 'Recipe config JSON' }, 'config-recipes')}>
-                      <TextArea
-                        rows={20}
-                        value={configText}
-                        onChange={(event) => setConfigText(event.currentTarget.value)}
-                      />
-                    </Field>
-                  ) : (
-                    <CodeBlock language="json" value={JSON.stringify(selectedRecipe.config, null, 2)} />
-                  )}
-
-                  {preview && 'error' in preview ? (
-                    <Notice tone="danger">{preview.error}</Notice>
-                  ) : null}
-
-                  <div className="button-row">
-                    <Button onClick={() => setCustomizeMode((current) => !current)}>
-                      {customizeMode ? 'Use stock recipe preview' : 'Customize before applying'}
-                    </Button>
-                    <Button
-                      disabled={!preview || ('error' in preview)}
-                      onClick={() => {
-                        if (!preview || 'error' in preview) {
-                          return;
-                        }
-
-                        downloadLoggingConfig(
-                          cloneLoggingConfig(preview.config as never),
-                          `plugcore-${selectedRecipe.id}.yaml`,
-                        );
-                      }}
-                    >
-                      Export YAML
-                    </Button>
-                    <Button tone="primary" disabled={applyMutation.isPending} onClick={applySelectedRecipe}>
-                      {customizeMode
-                        ? `Apply customized ${selectedRecipe.name} from preview`
-                        : `Apply preview for ${selectedRecipe.name}`}
-                    </Button>
-                  </div>
-                </div>
-              </section>
-            ) : null}
           </section>
         </>
       )}
