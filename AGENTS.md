@@ -192,6 +192,9 @@ For the Recovery II programme (`P110–P119`), this rule is stricter: do not def
    - Update "Next Recommended Task" to the next unblocked task
    - Add an entry to the "Completed Work Log"
 4. If the task is the last in a phase, update the phase status to `done` in the dashboard.
+5. **Commit your work:**
+   - **CRITICAL:** Your commit message MUST exactly match the Task ID and Title of the task you just completed (e.g., `agent[iter X]: P122-T1 — Migrate shell to shadcn/ui`).
+   - NEVER use a commit message for a task you did not actually work on. Double-check the Task ID before committing.
 
 ---
 
