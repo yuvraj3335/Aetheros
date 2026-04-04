@@ -608,6 +608,7 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Outputs' });
     expect(await screen.findByRole('heading', { name: 'No remote outputs configured.' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add destination' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add HTTP destination' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add OTLP destination' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add sink destination' })).toBeInTheDocument();

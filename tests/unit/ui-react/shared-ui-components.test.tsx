@@ -236,7 +236,7 @@ describe('shared UI components', () => {
     expect(authoringSection?.className).toContain('border-t');
     expect(authoringGuide?.className).toContain('border-t');
     expect(codeBlock?.className).toContain('border-[var(--accent-border)]');
-    expect(codeBlock?.className).toContain('bg-[linear-gradient');
+    expect(codeBlock?.className).toContain('bg-[hsl(204_66%_47%_/_0.04)]');
     expect(emptyState?.querySelector('[data-slot="empty-state-copy"]')).not.toBeNull();
   });
 

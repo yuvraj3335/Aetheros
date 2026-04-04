@@ -25,7 +25,7 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        'group/tabs-list inline-flex w-fit items-center gap-1 rounded-[min(var(--radius-md),12px)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-1 text-[var(--text-muted)]',
+        'group/tabs-list inline-flex w-fit items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-transparent p-1 text-[var(--text-muted)]',
         className,
       )}
       {...props}
@@ -41,7 +41,7 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-[min(var(--radius-md),12px)] px-3 py-1.5 text-sm font-medium text-[var(--text-muted)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] outline-none hover:text-[var(--text)] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--bg-panel)] data-[state=active]:text-[var(--text)] data-[state=active]:shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.72),0_0_0_1px_var(--border)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=\'size-\'])]:size-4',
+        'inline-flex items-center justify-center gap-2 rounded-[var(--radius-xs)] border border-transparent px-3 py-1.5 text-sm font-medium text-[var(--text-muted)] transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] outline-none hover:bg-[var(--surface-hover)] hover:text-[var(--text)] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-[var(--border)] data-[state=active]:bg-[var(--bg-panel)] data-[state=active]:text-[var(--text)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=\'size-\'])]:size-4',
         className,
       )}
       {...props}

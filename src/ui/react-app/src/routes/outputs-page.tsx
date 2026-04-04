@@ -269,6 +269,8 @@ export function OutputsPage(): JSX.Element {
       setDraft((current) => ({ ...current, type }));
     }
   };
+  const showHeaderDraftAction = showForm || outputs.length > 0;
+  const showGuideDraftActions = showForm || outputs.length > 0;
 
   const applyDraft = async () => {
     if (!pluginQuery.data?.config || !preview || preview.error) {
@@ -310,11 +312,13 @@ export function OutputsPage(): JSX.Element {
         { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
       ]}
       actions={(
-        <>
-          <Button tone={showForm && draft.type === 'http' ? 'primary' : 'default'} onClick={() => openDraft('http')}>Start HTTP draft</Button>
-          <Button tone={showForm && draft.type === 'otlp' ? 'primary' : 'default'} onClick={() => openDraft('otlp')}>Start OTLP draft</Button>
-          <Button tone={showForm && draft.type === 'sinks' ? 'primary' : 'default'} onClick={() => openDraft('sinks')}>Start sink draft</Button>
-        </>
+        showGuideDraftActions ? (
+          <>
+            <Button tone={showForm && draft.type === 'http' ? 'primary' : 'default'} onClick={() => openDraft('http')}>Start HTTP draft</Button>
+            <Button tone={showForm && draft.type === 'otlp' ? 'primary' : 'outline'} onClick={() => openDraft('otlp')}>Start OTLP draft</Button>
+            <Button tone={showForm && draft.type === 'sinks' ? 'primary' : 'outline'} onClick={() => openDraft('sinks')}>Start sink draft</Button>
+          </>
+        ) : undefined
       )}
     >
       <Notice tone="info">
@@ -638,11 +642,11 @@ export function OutputsPage(): JSX.Element {
                 through the same merged config-history path used everywhere else in the operator UI.
               </p>
             ),
-            actions: (
+            actions: showHeaderDraftAction ? (
               <Button tone="primary" disabled={configLoading || configUnavailable} onClick={() => setShowForm((current) => !current)}>
                 {configLoading ? 'Loading config...' : showForm ? 'Close draft' : 'Add destination'}
               </Button>
-            ),
+            ) : undefined,
           }, 'destination-workflows')}
         />
       )}
@@ -686,8 +690,8 @@ export function OutputsPage(): JSX.Element {
           actions={(
             <>
               <Button tone="primary" onClick={() => openDraft('http')}>Add HTTP destination</Button>
-              <Button onClick={() => openDraft('otlp')}>Add OTLP destination</Button>
-              <Button onClick={() => openDraft('sinks')}>Add sink destination</Button>
+              <Button tone="outline" onClick={() => openDraft('otlp')}>Add OTLP destination</Button>
+              <Button tone="outline" onClick={() => openDraft('sinks')}>Add sink destination</Button>
             </>
           )}
         />

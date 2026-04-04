@@ -32,9 +32,9 @@ export const INLINE_META_CLASS =
 export const MONO_TEXT_CLASS = `text-[var(--text-soft)] leading-[1.52] ${CODE_BASE_CLASS}`;
 export const TIMESTAMP_TEXT_CLASS = `text-[var(--text-soft)] leading-[1.45] ${CODE_BASE_CLASS}`;
 export const INLINE_CODE_CLASS =
-  'inline-flex max-w-full items-center rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.88)] px-2 py-1 text-[var(--type-supporting)] font-[var(--weight-role-code)] leading-[1.45] text-[var(--text-soft)] [font-family:var(--font-family-mono)] [overflow-wrap:anywhere]';
+  'inline-flex max-w-full items-center rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2 py-1 text-[var(--type-supporting)] font-[var(--weight-role-code)] leading-[1.45] text-[var(--text-soft)] [font-family:var(--font-family-mono)] [overflow-wrap:anywhere]';
 export const SURFACE_LINK_CLASS =
-  'inline-flex min-h-[2.65rem] items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.98)_0%,hsl(210_30%_97%)_100%)] px-4 text-[0.92rem] font-[640] tracking-[-0.01em] text-[var(--text-soft)] no-underline shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.85)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-strong)] hover:bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.98)_0%,var(--surface-hover)_100%)] hover:text-[var(--text)]';
+  'inline-flex min-h-[2.65rem] items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-panel)] px-4 text-[0.92rem] font-[640] tracking-[-0.01em] text-[var(--text-soft)] no-underline shadow-none transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]';
 export const TEXT_LINK_CLASS = 'font-semibold text-[var(--accent-deep)] no-underline hover:underline';
 export const PANEL_LINK_CLASS =
   'block border-b border-[var(--border-subtle)] py-4 font-semibold text-[var(--text)] no-underline transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-deep)]';
@@ -102,7 +102,7 @@ export const RUNTIME_ENDPOINT_LIST_CLASS = STACK_TIGHT_CLASS;
 export const RUNTIME_ENDPOINT_ROW_CLASS =
   'flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0';
 export const RUNTIME_CODE_BLOCK_CLASS =
-  'bg-[linear-gradient(180deg,hsl(206_42%_97%_/_0.96)_0%,hsl(210_35%_98%)_100%)]';
+  'bg-[var(--surface-code)]';
 export const RUNTIME_TABLE_INLINE_CLASS =
   'rounded-none border-0 bg-transparent shadow-none [&_[data-slot=table-head]]:bg-transparent [&_[data-slot=table-head]]:px-0 [&_[data-slot=table-head]:not(:last-child)]:pr-4 [&_[data-slot=table-cell]]:px-0 [&_[data-slot=table-cell]:not(:last-child)]:pr-4';
 
@@ -110,4 +110,4 @@ export const STRIP_METRIC_GRID_CLASS = RUNTIME_METRIC_STRIP_CLASS;
 export const STRIP_METRIC_CARD_CLASS = RUNTIME_METRIC_STRIP_CARD_CLASS;
 export const INLINE_TABLE_CLASS = RUNTIME_TABLE_INLINE_CLASS;
 export const EMPHASIS_CODE_BLOCK_CLASS =
-  'border-[var(--accent-border)] bg-[linear-gradient(180deg,hsl(204_66%_47%_/_0.08)_0%,hsl(210_38%_98%)_18%,var(--surface-code)_100%)]';
+  'border-[var(--accent-border)] bg-[hsl(204_66%_47%_/_0.04)]';

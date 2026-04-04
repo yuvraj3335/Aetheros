@@ -37,17 +37,17 @@ const SHELL_FOCUS_CLASS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]';
 const SR_ONLY_CLASS = 'absolute -m-px size-px overflow-hidden whitespace-nowrap border-0 p-0 [clip:rect(0,0,0,0)]';
 const TOPBAR_LINK_CLASS = cn(
-  'topbar-link inline-flex h-8 shrink-0 items-center rounded-full border border-transparent bg-transparent px-3 text-[0.85rem] font-medium tracking-[-0.01em] text-[var(--text-muted)] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-subtle)] hover:bg-[hsl(0_0%_100%_/_0.84)] hover:text-[var(--text)]',
+  'topbar-link inline-flex h-8 shrink-0 items-center rounded-[var(--radius-xs)] border border-transparent bg-transparent px-3 text-[0.85rem] font-medium tracking-[-0.01em] text-[var(--text-muted)] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-subtle)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
   SHELL_FOCUS_CLASS,
 );
 
 function contextualLinkClass({ isActive }: { isActive: boolean }): string {
   return cn(
-    'contextual-subnav-link inline-flex min-h-[1.7rem] shrink-0 items-center rounded-full border px-4 py-2 text-[0.84rem] font-[560] leading-[1.14] tracking-[-0.01em] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
+    'contextual-subnav-link inline-flex min-h-[1.7rem] shrink-0 items-center rounded-[var(--radius-xs)] border px-4 py-2 text-[0.84rem] font-[560] leading-[1.14] tracking-[-0.01em] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
     SHELL_FOCUS_CLASS,
     isActive
-      ? 'contextual-subnav-link-active border-[var(--accent-border)] bg-[var(--surface-accent-soft)] text-[var(--accent-deep)]'
-      : 'border-transparent text-[var(--text-muted)] hover:border-[var(--border-subtle)] hover:text-[var(--text)]',
+      ? 'contextual-subnav-link-active border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text)]'
+      : 'border-transparent text-[var(--text-muted)] hover:border-[var(--border-subtle)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
   );
 }
 
@@ -208,7 +208,7 @@ export function AppShell(): JSX.Element {
     <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
       <div className="app-shell min-h-screen bg-transparent lg:grid lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" data-slot="app-shell">
         <aside
-          className="sidebar hidden min-h-screen flex-col gap-4 border-r border-[var(--bg-sidebar-border)] bg-[hsl(204_34%_96%_/_0.9)] px-4 py-4 text-[var(--text-sidebar)] backdrop-blur-[18px] lg:flex"
+          className="sidebar hidden min-h-screen flex-col gap-4 border-r border-[var(--bg-sidebar-border)] bg-[var(--bg-sidebar)] px-4 py-4 text-[var(--text-sidebar)] backdrop-blur-[18px] lg:flex"
           data-slot="primary-sidebar"
         >
           <ShellSidebarContent
@@ -221,7 +221,7 @@ export function AppShell(): JSX.Element {
 
         <main className="main-shell flex min-h-screen min-w-0 flex-col bg-transparent">
           <header
-            className="topbar sticky top-0 z-[18] flex flex-col gap-2 border-b border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.72)] px-[var(--shell-inline-padding)] py-2 backdrop-blur-[18px] lg:h-[38px] lg:flex-row lg:items-center lg:justify-between lg:gap-3"
+            className="topbar sticky top-0 z-[18] flex flex-col gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-topbar)] px-[var(--shell-inline-padding)] py-2 backdrop-blur-[18px] lg:h-[38px] lg:flex-row lg:items-center lg:justify-between lg:gap-3"
             data-slot="shell-topbar"
           >
             <div className="topbar-leading flex min-w-0 flex-col gap-2 lg:flex-1 lg:flex-row lg:items-center lg:gap-3">
@@ -230,7 +230,7 @@ export function AppShell(): JSX.Element {
                   aria-controls="operator-mobile-navigation"
                   aria-expanded={sidebarOpen}
                   aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
-                  className="menu-button size-9 rounded-[min(var(--radius-md),12px)] border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.72)] px-0 py-0 text-[var(--text-soft)] shadow-none hover:border-[var(--border)] hover:bg-[hsl(0_0%_100%_/_0.92)] hover:text-[var(--text)] lg:hidden"
+                  className="menu-button size-9 rounded-[var(--radius-sm)] border-[var(--border-subtle)] bg-[var(--bg-panel)] px-0 py-0 text-[var(--text-soft)] shadow-none hover:border-[var(--border)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)] lg:hidden"
                   size="icon-sm"
                   type="button"
                   variant="ghost"
@@ -281,7 +281,7 @@ export function AppShell(): JSX.Element {
 
           {contextualNav ? (
             <div
-              className="contextual-subnav-shell flex min-w-0 flex-col gap-2 border-b border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.58)] px-[var(--shell-inline-padding)] py-2 backdrop-blur-[18px] sm:flex-row sm:items-center sm:gap-3 lg:h-[50px]"
+              className="contextual-subnav-shell flex min-w-0 flex-col gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-[var(--shell-inline-padding)] py-2 backdrop-blur-[18px] sm:flex-row sm:items-center sm:gap-3 lg:h-[50px]"
               data-slot="contextual-subnav"
             >
               <p className={cn(LABEL_TEXT_CLASS, 'shrink-0 whitespace-nowrap text-[var(--text-muted)]')}>
@@ -312,7 +312,7 @@ export function AppShell(): JSX.Element {
 
         <SheetContent
           id="operator-mobile-navigation"
-          className="border-r-[var(--bg-sidebar-border)] bg-[hsl(204_34%_96%_/_0.96)] p-0 text-[var(--text-sidebar)] backdrop-blur-[18px] lg:hidden"
+          className="border-r-[var(--bg-sidebar-border)] bg-[var(--bg-sidebar)] p-0 text-[var(--text-sidebar)] backdrop-blur-[18px] lg:hidden"
           side="left"
         >
           <SheetHeader className={SR_ONLY_CLASS}>

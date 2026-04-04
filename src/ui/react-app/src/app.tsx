@@ -64,7 +64,7 @@ const HTML_CHROME_CLASSES = [
 const BODY_CHROME_CLASSES = [
   'm-0',
   'min-h-screen',
-  'bg-[radial-gradient(circle_at_top_left,hsl(204_62%_90%_/_0.82),transparent_24rem),linear-gradient(180deg,hsl(204_42%_98%)_0%,var(--bg)_100%)]',
+  'bg-[linear-gradient(180deg,hsl(0_0%_100%)_0%,var(--bg)_100%)]',
   'text-[var(--text)]',
   '[font-family:var(--font-family-sans)]',
   'antialiased',

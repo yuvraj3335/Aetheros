@@ -75,7 +75,7 @@ export interface TableColumn<Row> {
 }
 
 type BadgeTone = 'muted' | 'success' | 'warning' | 'error' | 'info' | 'default' | 'danger';
-type ButtonTone = 'default' | 'primary' | 'success' | 'warning' | 'error' | 'danger' | 'ghost';
+type ButtonTone = 'default' | 'outline' | 'primary' | 'success' | 'warning' | 'error' | 'danger' | 'ghost';
 
 type SelectOptionDescriptor = {
   disabled: boolean;
@@ -93,11 +93,11 @@ const FIELD_LABEL_ROW_CLASS = 'grid items-start gap-2 min-[520px]:grid-cols-[min
 const FIELD_CONTROL_CLASS = 'block';
 const FIELD_HINT_CLASS = 'max-w-[42rem] text-[var(--text-muted)] text-[var(--type-role-body)] leading-[1.55] [text-wrap:pretty]';
 const NOTICE_BASE_CLASS =
-  'rounded-[var(--radius-lg)] border px-4 py-4 text-[var(--text)] leading-[1.5] shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.8)]';
+  'rounded-[var(--radius-md)] border px-4 py-4 text-[var(--text)] leading-[1.5] shadow-none';
 const CODE_BLOCK_CLASS =
-  'relative m-0 overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--border)] bg-[linear-gradient(180deg,hsl(210_38%_99%)_0%,var(--surface-code)_100%)] p-4 text-[var(--text)] shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.72)] [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]';
+  'relative m-0 overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-code)] p-4 text-[var(--text)] shadow-none [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]';
 const TEXT_AREA_CLASS =
-  'w-full min-w-0 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.98)_0%,hsl(210_34%_98%)_100%)] px-4 py-2 text-[var(--text-soft)] caret-[var(--accent)] shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.82)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] placeholder:text-[var(--text-placeholder)] hover:border-[var(--border-strong)] hover:bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.98)_0%,var(--surface-field-hover)_100%)] focus-visible:border-[var(--accent)] focus-visible:bg-[var(--bg-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none aria-invalid:border-[var(--error)] aria-invalid:ring-2 aria-invalid:ring-[var(--error-border)]';
+  'w-full min-w-0 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-field)] px-4 py-2 text-[var(--text-soft)] caret-[var(--accent)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] placeholder:text-[var(--text-placeholder)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent)] focus-visible:bg-[var(--bg-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none aria-invalid:border-[var(--error)] aria-invalid:ring-2 aria-invalid:ring-[var(--error-border)]';
 
 function normalizeBadgeTone(tone: BadgeTone): Exclude<BadgeTone, 'default' | 'danger'> {
   if (tone === 'default') {
@@ -134,7 +134,7 @@ function normalizeButtonTone(tone: ButtonTone): Exclude<ButtonTone, 'danger'> {
   return tone === 'danger' ? 'error' : tone;
 }
 
-function mapButtonToneToVariant(tone: Exclude<ButtonTone, 'danger'>): 'default' | 'primary' | 'success' | 'warning' | 'error' | 'ghost' {
+function mapButtonToneToVariant(tone: Exclude<ButtonTone, 'danger'>): 'default' | 'outline' | 'primary' | 'success' | 'warning' | 'error' | 'ghost' {
   return tone;
 }
 
@@ -480,7 +480,7 @@ export function CodeBlock({
       className={cn(
         CODE_BLOCK_CLASS,
         MONO_TEXT_CLASS,
-        language && 'pt-8 before:absolute before:left-4 before:top-3 before:rounded-[var(--radius-pill)] before:bg-[hsl(210_34%_94%_/_0.88)] before:px-2 before:py-0 before:text-[var(--type-role-label)] before:font-[var(--weight-role-label)] before:uppercase before:tracking-[0.11em] before:text-[var(--text-soft)] before:content-[attr(data-language)]',
+        language && 'pt-8 before:absolute before:left-4 before:top-3 before:rounded-[var(--radius-xs)] before:border before:border-[var(--border-subtle)] before:bg-[var(--surface-muted)] before:px-2 before:py-0 before:text-[var(--type-role-label)] before:font-[var(--weight-role-label)] before:uppercase before:tracking-[0.11em] before:text-[var(--text-soft)] before:content-[attr(data-language)]',
         className,
       )}
       data-language={language}

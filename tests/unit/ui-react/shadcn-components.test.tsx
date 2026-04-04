@@ -167,4 +167,19 @@ describe('shadcn component batch', () => {
     expect(screen.getByRole('dialog', { name: 'Admin auth' })).toBeInTheDocument();
     expect(screen.getByText('Store a browser-scoped key for this tab.')).toBeInTheDocument();
   });
+
+  it('keeps default and outline button variants visually distinct after the migration audit', () => {
+    const { rerender } = render(<Button type="button">Default action</Button>);
+
+    const defaultButton = screen.getByRole('button', { name: 'Default action' });
+    const defaultClassName = defaultButton.className;
+    expect(defaultButton).toHaveAttribute('data-variant', 'default');
+
+    rerender(<Button type="button" variant="outline">Outline action</Button>);
+
+    const outlineButton = screen.getByRole('button', { name: 'Outline action' });
+    expect(outlineButton).toHaveAttribute('data-variant', 'outline');
+    expect(outlineButton.className).not.toBe(defaultClassName);
+    expect(outlineButton.className).toContain('bg-transparent');
+  });
 });
