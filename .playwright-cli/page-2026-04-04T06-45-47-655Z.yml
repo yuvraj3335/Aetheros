@@ -1,0 +1,158 @@
+- generic [ref=e3]:
+  - complementary "Primary navigation" [ref=e4]:
+    - generic [ref=e5]:
+      - paragraph [ref=e7]: PlugCore
+      - heading "Operator UI" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Observe traffic, shape logs, and ship them from one workspace.
+    - navigation [ref=e11]:
+      - generic [ref=e12]:
+        - paragraph [ref=e13]: Start Here
+        - generic [ref=e14]:
+          - link "Dashboard" [ref=e15] [cursor=pointer]:
+            - /url: /ui
+            - generic [ref=e16]: Dashboard
+          - link "Setup" [ref=e17] [cursor=pointer]:
+            - /url: /ui/setup
+            - generic [ref=e18]: Setup
+            - generic [ref=e19]: 1/5 complete
+          - link "Starter recipes" [ref=e20] [cursor=pointer]:
+            - /url: /ui/recipes
+            - generic [ref=e21]: Starter recipes
+      - generic [ref=e22]:
+        - paragraph [ref=e23]: Inspect
+        - generic [ref=e24]:
+          - link "Live events" [ref=e25] [cursor=pointer]:
+            - /url: /ui/events
+            - generic [ref=e26]: Live events
+          - link "Payload tests" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+            - generic [ref=e28]: Payload tests
+          - link "Channel policy" [ref=e29] [cursor=pointer]:
+            - /url: /ui/channels
+            - generic [ref=e30]: Channel policy
+          - link "Metrics" [ref=e31] [cursor=pointer]:
+            - /url: /ui/metrics
+            - generic [ref=e32]: Metrics
+      - generic [ref=e33]:
+        - paragraph [ref=e34]: Ship
+        - generic [ref=e35]:
+          - link "Destinations" [ref=e36] [cursor=pointer]:
+            - /url: /ui/outputs
+            - generic [ref=e37]: Destinations
+          - link "Delivery" [ref=e38] [cursor=pointer]:
+            - /url: /ui/delivery
+            - generic [ref=e39]: Delivery
+          - link "Recovery queue" [ref=e40] [cursor=pointer]:
+            - /url: /ui/spillover
+            - generic [ref=e41]: Recovery queue
+      - generic [ref=e42]:
+        - paragraph [ref=e43]: Build
+        - generic [ref=e44]:
+          - link "Shared templates" [ref=e45] [cursor=pointer]:
+            - /url: /ui/reuse
+            - generic [ref=e46]: Shared templates
+          - link "Processing" [ref=e47] [cursor=pointer]:
+            - /url: /ui/processing
+            - generic [ref=e48]: Processing
+          - link "Advanced config" [ref=e49] [cursor=pointer]:
+            - /url: /ui/configuration
+            - generic [ref=e50]: Advanced config
+      - generic [ref=e51]:
+        - paragraph [ref=e52]: Reference
+        - generic [ref=e53]:
+          - link "Catalog" [ref=e54] [cursor=pointer]:
+            - /url: /ui/capabilities
+            - generic [ref=e55]: Catalog
+          - link "Guides & API" [ref=e56] [cursor=pointer]:
+            - /url: /ui/learn
+            - generic [ref=e57]: Guides & API
+  - main [ref=e58]:
+    - generic [ref=e59]:
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]: Runtime
+          - generic [ref=e63]:
+            - generic [ref=e64]: Admin up 2m 57s
+            - generic [ref=e65]: Logging active
+        - generic [ref=e66]:
+          - generic [ref=e67]: Current job
+          - paragraph [ref=e68]: Add and review remote outputs
+      - generic [ref=e69]:
+        - link "Open help" [ref=e70] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e71] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e73]:
+      - generic [ref=e74]:
+        - generic [ref=e76]:
+          - generic [ref=e77]:
+            - heading "Outputs" [level=1] [ref=e78]
+            - paragraph [ref=e79]: Remote HTTP, OTLP, and sink-backed destinations across both logging channels.
+          - paragraph [ref=e81]: Runtime destination health comes from the live logging plugin, while draft applies still flow through the same merged config-history path used everywhere else in the operator UI.
+        - generic [ref=e82]:
+          - button "Add destination" [ref=e84] [cursor=pointer]:
+            - generic [ref=e85]: Add destination
+          - generic [ref=e86]:
+            - link "Learn more" [ref=e87] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-destination-workflows
+            - button "Help for Destination Workflows" [ref=e89] [cursor=pointer]: i
+      - generic [ref=e90]:
+        - generic [ref=e91]:
+          - paragraph [ref=e92]: Start here
+          - generic [ref=e93]:
+            - heading "Create the first remote destination" [level=2] [ref=e94]
+            - paragraph [ref=e95]: Pick the transport that matches the system you want to send logs to first, then add channel policy once the remote path exists.
+          - generic [ref=e96]: All three paths still apply through config history, so even your first destination stays reviewable and reversible.
+        - generic [ref=e97]:
+          - button "Add HTTP destination" [ref=e98] [cursor=pointer]:
+            - generic [ref=e99]: Add HTTP destination
+          - button "Add OTLP destination" [ref=e100] [cursor=pointer]:
+            - generic [ref=e101]: Add OTLP destination
+          - button "Add sink destination" [ref=e102] [cursor=pointer]:
+            - generic [ref=e103]: Add sink destination
+      - generic [ref=e104]:
+        - generic [ref=e106]:
+          - generic [ref=e107]:
+            - generic [ref=e108]:
+              - heading "Current destinations" [level=2] [ref=e109]
+              - paragraph [ref=e110]: The runtime table below mirrors the live destination managers exposed by the logging plugin.
+            - generic [ref=e112]:
+              - link "Learn more" [ref=e113] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-destination-workflows
+              - button "Help for Destination Workflows" [ref=e115] [cursor=pointer]: i
+          - generic [ref=e119]:
+            - heading "No remote outputs configured." [level=3] [ref=e120]
+            - paragraph [ref=e121]: Add an HTTP, OTLP, or sink destination to start shipping logs out of process.
+        - complementary [ref=e122]:
+          - generic [ref=e123]:
+            - generic [ref=e125]:
+              - generic [ref=e126]:
+                - paragraph [ref=e127]: Authoring
+                - heading "Add a destination" [level=3] [ref=e128]
+                - paragraph [ref=e129]: Start from the transport you need, then keep auth and routing as small as possible.
+              - button "Show authoring guide" [ref=e132] [cursor=pointer]:
+                - generic [ref=e133]: Show authoring guide
+            - generic [ref=e134]:
+              - button "Start HTTP draft" [ref=e135] [cursor=pointer]:
+                - generic [ref=e136]: Start HTTP draft
+              - button "Start OTLP draft" [ref=e137] [cursor=pointer]:
+                - generic [ref=e138]: Start OTLP draft
+              - button "Start sink draft" [ref=e139] [cursor=pointer]:
+                - generic [ref=e140]: Start sink draft
+      - generic [ref=e141]:
+        - generic [ref=e142]:
+          - term [ref=e143]: Destinations
+          - definition [ref=e144]: "0"
+          - paragraph [ref=e145]: Live HTTP, OTLP, and sink-backed runtime rows across both channels
+        - generic [ref=e146]:
+          - term [ref=e147]: Healthy now
+          - definition [ref=e148]: "0"
+          - paragraph [ref=e149]: Add a destination to start building remote posture
+        - generic [ref=e150]:
+          - term [ref=e151]: Needs attention
+          - definition [ref=e152]: "0"
+          - paragraph [ref=e153]: Rows currently degraded, retrying, paused, or otherwise non-healthy
+        - generic [ref=e154]:
+          - term [ref=e155]: Channels covered
+          - definition [ref=e156]: "0"
+          - paragraph [ref=e157]: No channel-specific delivery rows yet
