@@ -1,8 +1,16 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+import { MenuIcon } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { AdminAuthAction } from './components/admin-auth.js';
+import { Button } from './components/ui/button.js';
 import {
-  AdminAuthAction,
-} from './components/admin-auth.js';
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from './components/ui/sheet.js';
 import {
   useCapabilitiesQuery,
   useConfigQuery,
@@ -13,6 +21,7 @@ import {
 import { formatUptime } from './lib/format.js';
 import { getPageLearnContext } from './lib/learn.js';
 import { buildSetupProgress } from './lib/setup-progress.js';
+import { cn } from './lib/utils.js';
 import {
   getOperatorContextualNav,
   getOperatorPrimaryNavDefinition,
@@ -22,12 +31,32 @@ import {
 } from './navigation-model.js';
 import { useOperatorUiState } from './lib/ui-state.js';
 
+const SHELL_SCROLLBAR_CLASS = '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+const SHELL_FOCUS_CLASS =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]';
+const TOPBAR_LINK_CLASS = cn(
+  'topbar-link inline-flex h-8 shrink-0 items-center rounded-full border border-transparent bg-transparent px-3 text-[0.85rem] font-medium tracking-[-0.01em] text-[var(--text-muted)] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-subtle)] hover:bg-[hsl(0_0%_100%_/_0.84)] hover:text-[var(--text)]',
+  SHELL_FOCUS_CLASS,
+);
+
 function contextualLinkClass({ isActive }: { isActive: boolean }): string {
-  return isActive ? 'contextual-subnav-link contextual-subnav-link-active' : 'contextual-subnav-link';
+  return cn(
+    'contextual-subnav-link inline-flex min-h-[1.7rem] shrink-0 items-center rounded-full border px-4 py-2 text-[0.84rem] font-[560] leading-[1.14] tracking-[-0.01em] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
+    SHELL_FOCUS_CLASS,
+    isActive
+      ? 'contextual-subnav-link-active border-[var(--accent-border)] bg-[var(--surface-accent-soft)] text-[var(--accent-deep)]'
+      : 'border-transparent text-[var(--text-muted)] hover:border-[var(--border-subtle)] hover:text-[var(--text)]',
+  );
 }
 
 function primaryLinkClass(isActive: boolean): string {
-  return isActive ? 'nav-link nav-link-active' : 'nav-link';
+  return cn(
+    'nav-link group grid min-h-[2.05rem] gap-0 rounded-none border-0 border-l-2 border-transparent bg-transparent py-2 pl-2 pr-0 text-left text-[0.93rem] font-semibold leading-[1.25] tracking-[-0.015em] no-underline transition-[border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
+    SHELL_FOCUS_CLASS,
+    isActive
+      ? 'nav-link-active border-l-[var(--accent)] text-[var(--text-sidebar)]'
+      : 'text-[var(--text-sidebar-muted)] hover:text-[var(--text-sidebar)]',
+  );
 }
 
 function getTopbarHealthStatus(uptime: number | null | undefined): string {
@@ -50,12 +79,88 @@ function getLiveUpdatesStatus(status: ReturnType<typeof useOperatorUiState>['liv
   return null;
 }
 
+function getStatusItemClassName(muted = false): string {
+  return cn(
+    'topbar-status-item inline-flex min-h-[1.1rem] shrink-0 items-center gap-2 whitespace-nowrap text-[var(--type-supporting-meta)] font-[var(--weight-role-meta)] leading-[1.18] tracking-[-0.01em] before:size-[0.45rem] before:rounded-full before:bg-current before:content-[""]',
+    muted
+      ? 'topbar-status-item-muted text-[var(--text-muted)] before:opacity-20 before:shadow-none'
+      : 'text-[var(--text-soft)] before:opacity-50 before:shadow-[0_0_0_0.22rem_hsl(210_34%_97%)]',
+  );
+}
+
+function ShellSidebarContent({
+  activePrimaryPath,
+  navLabel,
+  onNavigate,
+  primaryNavSections,
+  setupProgressLabel,
+}: {
+  activePrimaryPath?: string;
+  navLabel: string;
+  onNavigate?: () => void;
+  primaryNavSections: Array<{
+    key: string;
+    label: string;
+    items: Array<{
+      path: string;
+      navLabel: string;
+    }>;
+  }>;
+  setupProgressLabel: string;
+}): JSX.Element {
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-4">
+      <div className="sidebar-brand grid gap-2 border-b border-[var(--border-subtle)] pb-3">
+        <div className="sidebar-brand-row flex items-center gap-2">
+          <p className="eyebrow type-role-label m-0 text-[var(--text-sidebar-muted)]">PlugCore</p>
+        </div>
+        <div className="sidebar-brand-copy min-w-0">
+          <h1 className="type-role-section m-0 text-[var(--text-sidebar)]">Operator UI</h1>
+        </div>
+        <p className="sidebar-tagline m-0 hidden max-w-[13rem] text-[0.84rem] leading-[1.62] text-[var(--text-sidebar-muted)] lg:block">
+          Observe traffic, shape logs, and ship them from one workspace.
+        </p>
+      </div>
+
+      <nav
+        aria-label={navLabel}
+        className={cn('sidebar-nav flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1', SHELL_SCROLLBAR_CLASS)}
+      >
+        {primaryNavSections.map((group) => (
+          <div key={group.key} className="sidebar-nav-section grid gap-2" data-nav-group={group.key}>
+            <p className="sidebar-group-label m-0 text-[var(--text-sidebar-muted)] tracking-[0.11em]">{group.label}</p>
+            <div className="sidebar-nav-links grid gap-0">
+              {group.items.map((item) => {
+                const isActive = activePrimaryPath === item.path;
+
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={primaryLinkClass(isActive)}
+                    onClick={onNavigate}
+                  >
+                    <span className="nav-link-label block">{item.navLabel}</span>
+                    {item.path === '/setup' ? (
+                      <span aria-hidden="true" className="nav-link-meta text-[var(--text-sidebar-muted)] tracking-[0.08em] uppercase">
+                        {setupProgressLabel}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
 export function AppShell(): JSX.Element {
   const { liveUpdates, sidebarOpen, setSidebarOpen } = useOperatorUiState();
   const location = useLocation();
-  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
-  const sidebarRef = useRef<HTMLElement | null>(null);
-  const restoreMenuFocusRef = useRef(false);
   const healthQuery = useHealthQuery();
   const configQuery = useConfigQuery();
   const pluginQuery = useLoggingPluginQuery();
@@ -76,7 +181,6 @@ export function AppShell(): JSX.Element {
       items: OPERATOR_PRIMARY_NAV_ITEMS.filter((item) => item.group === group.key),
     }))
     .filter((group) => group.items.length > 0);
-  const sidebarId = 'operator-primary-sidebar';
   const healthStatus = healthQuery.data
     ? getTopbarHealthStatus(healthQuery.data.uptime)
     : healthQuery.isError
@@ -93,187 +197,137 @@ export function AppShell(): JSX.Element {
   const setupProgressLabel = setupProgress.completedCount >= setupProgress.totalCount
     ? 'Complete'
     : `${setupProgress.completedCount}/${setupProgress.totalCount} complete`;
-  const closeSidebar = (options?: { restoreFocus?: boolean }) => {
-    restoreMenuFocusRef.current = options?.restoreFocus ?? false;
-    setSidebarOpen(false);
-  };
-
-  const toggleSidebar = () => {
-    if (sidebarOpen) {
-      closeSidebar({ restoreFocus: false });
-      return;
-    }
-
-    restoreMenuFocusRef.current = false;
-    setSidebarOpen(true);
-  };
 
   useEffect(() => {
     setSidebarOpen(false);
   }, [location.pathname, setSidebarOpen]);
 
-  useEffect(() => {
-    if (!sidebarOpen) {
-      return undefined;
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    const focusSidebar = window.requestAnimationFrame(() => {
-      const firstFocusable = sidebarRef.current?.querySelector<HTMLElement>('.nav-link, button, a[href]');
-      firstFocusable?.focus();
-    });
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') {
-        return;
-      }
-
-      event.preventDefault();
-      restoreMenuFocusRef.current = true;
-      setSidebarOpen(false);
-    };
-
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.cancelAnimationFrame(focusSidebar);
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [sidebarOpen]);
-
-  useEffect(() => {
-    if (!sidebarOpen && restoreMenuFocusRef.current) {
-      restoreMenuFocusRef.current = false;
-      menuButtonRef.current?.focus();
-    }
-  }, [sidebarOpen]);
-
   return (
-    <div className="app-shell">
-      {sidebarOpen ? (
-        <button
-          aria-label="Dismiss navigation overlay"
-          className="sidebar-backdrop"
-          type="button"
-          onClick={() => closeSidebar({ restoreFocus: true })}
-        />
-      ) : null}
-      <aside
-        id={sidebarId}
-        className={sidebarOpen ? 'sidebar sidebar-open' : 'sidebar'}
-        aria-label="Primary navigation"
-        ref={sidebarRef}
-      >
-        <div className="sidebar-brand">
-          <div className="sidebar-brand-row">
-            <p className="eyebrow type-role-label">PlugCore</p>
-          </div>
-          <div className="sidebar-brand-copy">
-            <h1 className="type-role-section">Operator UI</h1>
-          </div>
-          <p className="sidebar-tagline">
-            Observe traffic, shape logs, and ship them from one workspace.
-          </p>
-        </div>
+    <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+      <div className="app-shell min-h-screen bg-transparent lg:grid lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" data-slot="app-shell">
+        <aside
+          className="sidebar hidden min-h-screen flex-col gap-4 border-r border-[var(--bg-sidebar-border)] bg-[hsl(204_34%_96%_/_0.9)] px-4 py-4 text-[var(--text-sidebar)] backdrop-blur-[18px] lg:flex"
+          data-slot="primary-sidebar"
+        >
+          <ShellSidebarContent
+            activePrimaryPath={activePrimaryRoute?.path}
+            navLabel="Primary navigation"
+            primaryNavSections={primaryNavSections}
+            setupProgressLabel={setupProgressLabel}
+          />
+        </aside>
 
-        <nav className="sidebar-nav">
-          {primaryNavSections.map((group) => (
-            <div key={group.key} className="sidebar-nav-section" data-nav-group={group.key}>
-              <p className="sidebar-group-label">{group.label}</p>
-              <div className="sidebar-nav-links">
-                {group.items.map((item) => {
-                  const isActive = activePrimaryRoute?.path === item.path;
-
-                  return (
-                    <Link
-                    key={item.path}
-                    to={item.path}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={primaryLinkClass(isActive)}
-                    onClick={() => closeSidebar()}
-                  >
-                    <span className="nav-link-label">{item.navLabel}</span>
-                    {item.path === '/setup' ? (
-                      <span aria-hidden="true" className="nav-link-meta">{setupProgressLabel}</span>
-                    ) : null}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
-      </aside>
-
-      <main className="main-shell">
-        <header className="topbar">
-          <div className="topbar-leading">
-            <button
-              className="menu-button"
-              type="button"
-              aria-controls={sidebarId}
-              aria-expanded={sidebarOpen}
-              aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
-              ref={menuButtonRef}
-              onClick={toggleSidebar}
-            >
-              ☰
-            </button>
-
-            <div aria-live="polite" className="topbar-status">
-              <span className="topbar-kicker type-role-label">Runtime</span>
-              <div className="topbar-status-list">
-                <span className="topbar-status-item">{healthStatus}</span>
-                <span className="topbar-status-item">{loggingStatus}</span>
-                {liveUpdatesStatus ? (
-                  <span className="topbar-status-item topbar-status-item-muted">{liveUpdatesStatus}</span>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="topbar-context">
-              <span className="topbar-kicker type-role-label">Current job</span>
-              <p className="topbar-context-copy type-role-meta">
-                {activeRoute?.purpose ?? 'Navigate the operator workspace'}
-              </p>
-            </div>
-          </div>
-
-          <div className="topbar-actions">
-            <AdminAuthAction />
-            {learnContext ? (
-              <Link className="topbar-link topbar-link-context" title={learnContext.helpLabel} to={learnContext.helpTo}>
-                Open help
-              </Link>
-            ) : null}
-            <a className="topbar-link topbar-link-utility" href="/api-docs">
-              API docs
-            </a>
-          </div>
-        </header>
-
-        {contextualNav ? (
-          <div className="contextual-subnav-shell">
-            <p className="contextual-subnav-label type-role-label">{contextualNav.definition.label}</p>
-            <nav aria-label={contextualNav.definition.ariaLabel} className="contextual-subnav">
-              {contextualNav.items.map((item) => (
-                <NavLink
-                  key={item.path}
-                  end={item.end}
-                  to={item.path}
-                  className={contextualLinkClass}
+        <main className="main-shell flex min-h-screen min-w-0 flex-col bg-transparent">
+          <header
+            className="topbar sticky top-0 z-[18] flex flex-col gap-2 border-b border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.72)] px-[var(--shell-inline-padding)] py-2 backdrop-blur-[18px] lg:h-[38px] lg:flex-row lg:items-center lg:justify-between lg:gap-3"
+            data-slot="shell-topbar"
+          >
+            <div className="topbar-leading flex min-w-0 flex-col gap-2 lg:flex-1 lg:flex-row lg:items-center lg:gap-3">
+              <SheetTrigger asChild>
+                <Button
+                  aria-controls="operator-mobile-navigation"
+                  aria-expanded={sidebarOpen}
+                  aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
+                  className="menu-button size-9 rounded-[min(var(--radius-md),12px)] border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.72)] px-0 py-0 text-[var(--text-soft)] shadow-none hover:border-[var(--border)] hover:bg-[hsl(0_0%_100%_/_0.92)] hover:text-[var(--text)] lg:hidden"
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
                 >
-                  <span className="contextual-subnav-link-label">{item.navLabel}</span>
-                </NavLink>
-              ))}
-            </nav>
-          </div>
-        ) : null}
+                  <MenuIcon />
+                </Button>
+              </SheetTrigger>
 
-        <div className="page-shell" data-route-template={activeRoute?.template}>
-          <Outlet />
-        </div>
-      </main>
-    </div>
+              <div aria-live="polite" className="topbar-status flex min-w-0 flex-col gap-2 text-[var(--text-muted)] sm:flex-row sm:items-center sm:gap-2 lg:flex-1">
+                <span className="topbar-kicker type-role-label shrink-0 text-[var(--text-muted)] tracking-[0.11em] uppercase">
+                  Runtime
+                </span>
+                <div className={cn('topbar-status-list flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto pb-2 sm:pb-0', SHELL_SCROLLBAR_CLASS)}>
+                  <span className={getStatusItemClassName()}>{healthStatus}</span>
+                  <span className={getStatusItemClassName()}>{loggingStatus}</span>
+                  {liveUpdatesStatus ? (
+                    <span className={getStatusItemClassName(true)}>{liveUpdatesStatus}</span>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="topbar-context flex min-w-0 flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3 sm:border-t-0 sm:pt-0 lg:flex-[0_1_19rem] lg:border-l lg:pl-3">
+                <span className="topbar-kicker type-role-label shrink-0 text-[var(--text-muted)] tracking-[0.11em] uppercase">
+                  Current job
+                </span>
+                <p className="topbar-context-copy type-role-meta m-0 min-w-0 text-[var(--text)] sm:flex-1 sm:truncate lg:max-w-none">
+                  {activeRoute?.purpose ?? 'Navigate the operator workspace'}
+                </p>
+              </div>
+            </div>
+
+            <div className={cn('topbar-actions flex w-full flex-nowrap items-center gap-2 overflow-x-auto pb-2 sm:w-auto lg:min-w-0 lg:justify-end lg:pb-0', SHELL_SCROLLBAR_CLASS)}>
+              <AdminAuthAction />
+              {learnContext ? (
+                <Link
+                  className={cn(TOPBAR_LINK_CLASS, 'topbar-link-context text-[var(--text-soft)]')}
+                  title={learnContext.helpLabel}
+                  to={learnContext.helpTo}
+                >
+                  Open help
+                </Link>
+              ) : null}
+              <a className={cn(TOPBAR_LINK_CLASS, 'topbar-link-utility')} href="/api-docs">
+                API docs
+              </a>
+            </div>
+          </header>
+
+          {contextualNav ? (
+            <div
+              className="contextual-subnav-shell flex min-w-0 flex-col gap-2 border-b border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.58)] px-[var(--shell-inline-padding)] py-2 backdrop-blur-[18px] sm:flex-row sm:items-center sm:gap-3 lg:h-[50px]"
+              data-slot="contextual-subnav"
+            >
+              <p className="contextual-subnav-label type-role-label m-0 shrink-0 whitespace-nowrap text-[var(--text-muted)] tracking-[0.11em] uppercase">
+                {contextualNav.definition.label}
+              </p>
+              <nav
+                aria-label={contextualNav.definition.ariaLabel}
+                className={cn('contextual-subnav flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto pb-2 sm:pb-0', SHELL_SCROLLBAR_CLASS)}
+              >
+                {contextualNav.items.map((item) => (
+                  <NavLink
+                    key={item.path}
+                    end={item.end}
+                    to={item.path}
+                    className={contextualLinkClass}
+                  >
+                    <span className="contextual-subnav-link-label whitespace-nowrap">{item.navLabel}</span>
+                  </NavLink>
+                ))}
+              </nav>
+            </div>
+          ) : null}
+
+          <div className="page-shell flex-1" data-route-template={activeRoute?.template}>
+            <Outlet />
+          </div>
+        </main>
+
+        <SheetContent
+          id="operator-mobile-navigation"
+          className="border-r-[var(--bg-sidebar-border)] bg-[hsl(204_34%_96%_/_0.96)] p-0 text-[var(--text-sidebar)] backdrop-blur-[18px] lg:hidden"
+          side="left"
+        >
+          <SheetHeader className="sr-only">
+            <SheetTitle>Primary navigation</SheetTitle>
+            <SheetDescription>Navigate between PlugCore operator routes and workspaces.</SheetDescription>
+          </SheetHeader>
+          <div className="flex h-full min-h-0 flex-col overflow-hidden px-4 py-4">
+            <ShellSidebarContent
+              activePrimaryPath={activePrimaryRoute?.path}
+              navLabel="Mobile primary navigation"
+              onNavigate={() => setSidebarOpen(false)}
+              primaryNavSections={primaryNavSections}
+              setupProgressLabel={setupProgressLabel}
+            />
+          </div>
+        </SheetContent>
+      </div>
+    </Sheet>
   );
 }

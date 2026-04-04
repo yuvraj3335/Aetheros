@@ -517,15 +517,6 @@ describe('shared UI components', () => {
     const panelLinkRule = extractStyleRule('panel-link');
     const wizardStepRule = extractStyleRule('wizard-step');
     const welcomePathCardRule = extractSelectorRule('.welcome-path-card');
-    const sidebarGroupLabelRule = extractStyleRule('sidebar-group-label');
-    const navLinkMetaRule = extractStyleRule('nav-link-meta');
-    const topbarKickerRule = extractStyleRule('topbar-kicker');
-    const topbarStatusRule = extractStyleRule('topbar-status');
-    const topbarStatusItemRule = extractStyleRule('topbar-status-item');
-    const topbarContextCopyRule = extractStyleRule('topbar-context-copy');
-    const topbarLinkRule = extractStyleRule('topbar-link');
-    const contextualSubnavLabelRule = extractStyleRule('contextual-subnav-label');
-    const contextualSubnavLinkRule = extractStyleRule('contextual-subnav-link');
     const authoringHeaderSubtitleTrimRule = extractSelectorRule(".page-template-authoring[data-has-lead='true'] > .page-header .page-subtitle");
     const reviewHeaderSubtitleTrimRule = extractSelectorRule(".page-template-review[data-has-lead='true'] > .page-header .page-subtitle");
     const railGuideSummaryTrimRule = extractSelectorRule(".page-template[data-has-rail='true'] .page-template-rail > .authoring-guide-card .workflow-guide-copy > .muted-copy");
@@ -595,23 +586,6 @@ describe('shared UI components', () => {
     expect(wizardStepRule).toContain('background: transparent');
     expect(welcomePathCardRule).toContain('border: 0');
     expect(welcomePathCardRule).toContain('background: transparent');
-    expect(sidebarGroupLabelRule).toContain('text-transform: none');
-    expect(navLinkMetaRule).toContain('font-size: var(--type-secondary-label)');
-    expect(navLinkMetaRule).toContain('text-transform: uppercase');
-    expect(topbarKickerRule).toContain('text-transform: uppercase');
-    expect(topbarStatusRule).toContain('line-height: 1.32');
-    expect(topbarStatusItemRule).toContain('display: inline-flex');
-    expect(topbarStatusItemRule).toContain('min-height: 1.1rem');
-    expect(topbarStatusItemRule).toContain('font-size: var(--type-supporting-meta)');
-    expect(topbarStatusItemRule).toContain('font-weight: var(--weight-role-meta)');
-    expect(topbarStatusItemRule).toContain('line-height: 1.18');
-    expect(topbarLinkRule).toContain('min-height: 1.4rem');
-    expect(topbarContextCopyRule).toContain('line-height: 1.24');
-    expect(topbarLinkRule).toContain('line-height: 1.22');
-    expect(contextualSubnavLabelRule).toContain('line-height: 1.05');
-    expect(contextualSubnavLinkRule).toContain('min-height: 1.7rem');
-    expect(contextualSubnavLinkRule).toContain('font-size: 0.84rem');
-    expect(contextualSubnavLinkRule).toContain('line-height: 1.14');
     expect(authoringHeaderSubtitleTrimRule).toContain('display: none');
     expect(reviewHeaderSubtitleTrimRule).toContain('display: none');
     expect(railGuideSummaryTrimRule).toContain('display: none');
@@ -652,11 +626,6 @@ describe('shared UI components', () => {
   it('guards the shared cross-page alignment grid CSS rules', () => {
     const rootRule = extractSelectorRule(':root');
     const pageShellRule = extractSelectorRule('.page-shell');
-    const topbarRule = extractSelectorRule('.topbar');
-    const topbarContextRule = extractSelectorRule('.topbar-context');
-    const topbarStatusListRule = extractSelectorRule('.topbar-status-list');
-    const contextualSubnavShellRule = extractSelectorRule('.contextual-subnav-shell');
-    const contextualSubnavRule = extractSelectorRule('.contextual-subnav');
     const pageHeaderRule = extractSelectorRule('.page-header');
     const pageTemplateSplitRule = extractSelectorRule('.page-template-split');
     const pageTemplateRailRule = extractSelectorRule('.page-template-split > .page-template-rail');
@@ -704,18 +673,6 @@ describe('shared UI components', () => {
     expect(rootRule).toContain('--alignment-action-width: 13rem');
 
     expect(pageShellRule).toContain('padding: 1.5rem var(--shell-inline-padding) 1.5rem');
-    expect(topbarRule).toContain('padding: 0.5rem var(--shell-inline-padding)');
-    expect(topbarRule).toContain('box-shadow: inset 0 -1px 0 var(--border-subtle)');
-    expect(topbarContextRule).toContain('display: flex');
-    expect(topbarContextRule).toContain('align-items: center');
-    expect(topbarStatusListRule).toContain('flex-wrap: nowrap');
-    expect(topbarStatusListRule).toContain('overflow-x: auto');
-    expect(contextualSubnavShellRule).toContain('display: flex');
-    expect(contextualSubnavShellRule).toContain('align-items: center');
-    expect(contextualSubnavShellRule).toContain('padding: 0.5rem var(--shell-inline-padding)');
-    expect(contextualSubnavShellRule).toContain('box-shadow: inset 0 -1px 0 var(--border-subtle)');
-    expect(contextualSubnavRule).toContain('flex-wrap: nowrap');
-    expect(contextualSubnavRule).toContain('overflow-x: auto');
     expect(pageHeaderRule).toContain('padding-inline: var(--route-content-inline)');
     expect(pageTemplateSplitRule).toContain('gap: 1rem');
     expect(pageTemplateRailRule).toContain('position: sticky');
@@ -816,7 +773,6 @@ describe('shared UI components', () => {
     const roleCodeRule = extractSelectorRule('.type-role-code');
     const roleCounterRule = extractSelectorRule('.type-role-counter');
     const pageTitleRule = extractSelectorRule('.page-header h1');
-    const shellSectionRule = extractSelectorRule('.sidebar-brand-copy h1');
     const pageSectionRule = extractSelectorRule('.page-shell h2');
     const primaryValueRule = extractSelectorRule('.metric-value');
     const authoringValueRule = extractSelectorRule('.authoring-stat dd');
@@ -826,7 +782,6 @@ describe('shared UI components', () => {
     const pageDescriptionRule = extractSelectorRule('.page-description');
     const pageSubtitleRule = extractSelectorRule('.page-subtitle');
     const supportingRule = extractSelectorRule('.muted-copy');
-    const topbarStatusRule = extractSelectorRule('.topbar-status');
     const codeBlockRule = extractSelectorRule('.code-block');
 
     expect(rootRule).toContain('--font-family-sans: "Geist Sans"');
@@ -859,7 +814,6 @@ describe('shared UI components', () => {
 
     expect(pageTitleRule).toContain('font-size: var(--type-role-page-title)');
     expect(pageTitleRule).toContain('font-weight: var(--weight-role-page-title)');
-    expect(shellSectionRule).toContain('font-size: var(--type-role-section)');
     expect(pageSectionRule).toContain('font-size: var(--type-role-section)');
 
     expect(primaryValueRule).toContain('font-size: var(--type-role-counter)');
@@ -876,7 +830,6 @@ describe('shared UI components', () => {
     expect(pageDescriptionRule).toContain('text-wrap: pretty');
     expect(pageSubtitleRule).toContain('font-size: var(--type-supporting)');
     expect(supportingRule).toContain('font-size: var(--type-role-body)');
-    expect(topbarStatusRule).toContain('font-size: var(--type-supporting-meta)');
     expect(codeBlockRule).toContain('font-family: var(--font-family-mono)');
     expect(codeBlockRule).toContain('font-size: var(--type-role-code)');
   });

@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from './ui/dialog.js';
+import { Button as ShadcnButton } from './ui/button.js';
 
 const AUTH_REFRESH_KEYS = [
   OPERATOR_QUERY_KEYS.health,
@@ -63,13 +64,15 @@ export function AdminAuthAction(): JSX.Element {
   const { apiKey } = useAdminAuthState();
 
   return (
-    <button
-      className="topbar-link topbar-link-utility topbar-link-button"
+    <ShadcnButton
+      className="topbar-link topbar-link-button topbar-link-utility h-8 shrink-0 rounded-full border-transparent bg-transparent px-3 py-0 text-[0.85rem] font-medium tracking-[-0.01em] text-[var(--text-muted)] shadow-none hover:border-[var(--border-subtle)] hover:bg-[hsl(0_0%_100%_/_0.84)] hover:text-[var(--text)]"
+      size="sm"
       type="button"
+      variant="ghost"
       onClick={() => openAdminAuthPrompt({ reason: 'manual' })}
     >
       {apiKey.length > 0 ? 'Admin key saved' : 'Admin auth'}
-    </button>
+    </ShadcnButton>
   );
 }
 

@@ -53,50 +53,67 @@ describe('React operator UI shell', () => {
     });
   });
 
-  it('opens and dismisses the mobile navigation overlay from the menu button', async () => {
+  it('keeps the shared shell chrome on Tailwind utility classes after the shadcn migration', async () => {
+    const { container } = renderOperatorUiAt('/ui/delivery');
+
+    await screen.findByRole('heading', { name: 'Delivery & Controls' });
+    const loggingStatus = await screen.findByText('Logging active');
+
+    const shellRoot = container.querySelector('.app-shell');
+    const topbar = container.querySelector('.topbar');
+    const contextualSubnav = container.querySelector('.contextual-subnav-shell');
+    const menuButton = screen.getByRole('button', { name: 'Open navigation' });
+    const activePrimaryLink = within(screen.getByLabelText('Primary navigation')).getByRole('link', { name: 'Delivery' });
+
+    expect(shellRoot?.className).toContain('lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]');
+    expect(topbar?.className).toContain('lg:h-[38px]');
+    expect(contextualSubnav?.className).toContain('lg:h-[50px]');
+    expect(menuButton.className).toContain('lg:hidden');
+    expect(activePrimaryLink.className).toContain('border-l-[var(--accent)]');
+    expect(loggingStatus.className).toContain('before:size-[0.45rem]');
+  });
+
+  it('opens and dismisses the mobile navigation drawer from the sheet overlay', async () => {
     renderOperatorUiAt('/ui/');
 
     await screen.findByRole('heading', { name: 'Dashboard' });
 
-    const sidebar = screen.getByLabelText('Primary navigation');
     const menuButton = screen.getByRole('button', { name: 'Open navigation' });
-
-    expect(sidebar).not.toHaveClass('sidebar-open');
+    expect(screen.queryByRole('dialog', { name: 'Primary navigation' })).not.toBeInTheDocument();
     expect(menuButton).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(menuButton);
 
-    expect(sidebar).toHaveClass('sidebar-open');
-    expect(document.body.style.overflow).toBe('hidden');
-    expect(screen.getByRole('button', { name: 'Dismiss navigation overlay' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Close navigation' })).toHaveAttribute('aria-expanded', 'true');
+    const drawer = await screen.findByRole('dialog', { name: 'Primary navigation' });
+    const mobileNav = within(drawer).getByLabelText('Mobile primary navigation');
+    expect(within(mobileNav).getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss navigation overlay' }));
+    const overlay = document.body.querySelector('[data-slot="sheet-overlay"]');
+    expect(overlay).not.toBeNull();
+    fireEvent.pointerDown(overlay as Element);
+    fireEvent.click(overlay as Element);
 
     await waitFor(() => {
-      expect(sidebar).not.toHaveClass('sidebar-open');
-      expect(document.body.style.overflow).toBe('');
+      expect(screen.queryByRole('dialog', { name: 'Primary navigation' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Open navigation' })).toHaveAttribute('aria-expanded', 'false');
     });
   });
 
-  it('closes the mobile navigation overlay with Escape and returns focus to the menu button', async () => {
+  it('closes the mobile navigation drawer with Escape and returns focus to the menu button', async () => {
     renderOperatorUiAt('/ui/');
 
     await screen.findByRole('heading', { name: 'Dashboard' });
 
-    const sidebar = screen.getByLabelText('Primary navigation');
     const menuButton = screen.getByRole('button', { name: 'Open navigation' });
 
     fireEvent.click(menuButton);
-    expect(sidebar).toHaveClass('sidebar-open');
-    expect(document.body.style.overflow).toBe('hidden');
+    const drawer = await screen.findByRole('dialog', { name: 'Primary navigation' });
 
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(drawer, { key: 'Escape' });
 
     await waitFor(() => {
-      expect(sidebar).not.toHaveClass('sidebar-open');
-      expect(document.body.style.overflow).toBe('');
+      expect(screen.queryByRole('dialog', { name: 'Primary navigation' })).not.toBeInTheDocument();
       expect(menuButton).toHaveFocus();
       expect(menuButton).toHaveAttribute('aria-expanded', 'false');
     });
