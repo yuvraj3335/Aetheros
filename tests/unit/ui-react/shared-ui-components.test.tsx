@@ -412,6 +412,7 @@ describe('shared UI components', () => {
   });
 
   it('guards anti-pattern-remediating shared CSS rules used by multiple routes', () => {
+    const buttonRule = extractStyleRule('button-link');
     const cardRule = extractStyleRule('card');
     const cardHeaderRule = extractSelectorRule('.card-with-header .card-header');
     const cardBodyRule = extractSelectorRule('.card-with-header .card-body');
@@ -453,6 +454,10 @@ describe('shared UI components', () => {
     const topbarKickerRule = extractStyleRule('topbar-kicker');
     const topbarStatusItemRule = extractStyleRule('topbar-status-item');
     const pageHeaderActionsRule = extractSelectorRule('.section-support-page-header.section-support-with-actions');
+    const disclosureToggleRule = extractStyleRule('disclosure-toggle');
+    const tableWrapRule = extractStyleRule('table-wrap');
+    const dataTableHeaderRule = extractSelectorRule('.data-table th');
+    const codeBlockRule = extractStyleRule('code-block');
     const badgeRule = extractStyleRule('badge');
     const statusDotRule = extractStyleRule('status-dot');
     const emptyStateRule = extractStyleRule('empty-state');
@@ -464,6 +469,8 @@ describe('shared UI components', () => {
 
     expect(cardRule).toContain('border: 0');
     expect(cardRule).toContain('background: transparent');
+    expect(buttonRule).toContain('border: 1px solid var(--border)');
+    expect(buttonRule).toContain('background: linear-gradient');
     expect(cardHeaderRule).toContain('padding-bottom: 1rem');
     expect(cardBodyRule).toContain('padding-top: 1rem');
     expect(metricRule).toContain('border: 0');
@@ -521,12 +528,23 @@ describe('shared UI components', () => {
     expect(navLinkMetaRule).toContain('text-transform: uppercase');
     expect(topbarKickerRule).toContain('text-transform: uppercase');
     expect(topbarStatusItemRule).toContain('display: inline-flex');
+    expect(topbarStatusItemRule).toContain('font-weight: 600');
     expect(pageHeaderActionsRule).toContain('position: static');
     expect(pageHeaderActionsRule).toContain('background: transparent');
+    expect(disclosureToggleRule).toContain('border: 1px solid var(--border)');
+    expect(disclosureToggleRule).toContain('background: linear-gradient');
+    expect(tableWrapRule).toContain('border: 1px solid var(--border)');
+    expect(tableWrapRule).toContain('background: linear-gradient');
+    expect(dataTableHeaderRule).toContain('background: linear-gradient');
+    expect(dataTableHeaderRule).toContain('box-shadow: inset 0 -1px 0 var(--border-subtle)');
+    expect(codeBlockRule).toContain('background: linear-gradient');
+    expect(codeBlockRule).toContain('box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.72)');
     expect(badgeRule).toContain('background: transparent');
     expect(badgeRule).toContain('border: 0');
+    expect(badgeRule).toContain('letter-spacing: 0.04em');
     expect(statusDotRule).toContain('display: inline-block');
     expect(statusDotRule).toContain('background: currentColor');
+    expect(statusDotRule).toContain('box-shadow: 0 0 0 0.16rem hsl(210 32% 96%)');
     expect(emptyStateRule).toContain('border: 0');
     expect(emptyStateRule).toContain('box-shadow: none');
     expect(emptyStateStatusRule).toContain('text-transform: uppercase');
@@ -534,9 +552,17 @@ describe('shared UI components', () => {
     expect(tableValueStackRule).toContain('display: grid');
     expect(timestampTextRule).toContain('font-family: var(--font-family-mono)');
     expect(timestampTextRule).toContain('font-size: var(--type-secondary-label)');
+    expect(timestampTextRule).toContain('color: var(--text-soft)');
     expect(codeBlockReviewRule).toContain('border-color: var(--accent-border)');
+    expect(codeBlockReviewRule).toContain('linear-gradient');
     expect(inlineCodeRule).toContain('font-family: var(--font-family-mono)');
     expect(inlineCodeRule).toContain('font-size: var(--type-secondary-label)');
+    expect(inlineCodeRule).toContain('border: 1px solid var(--border)');
+  });
+
+  it('does not reference removed focus or background placeholder tokens in shared CSS', () => {
+    expect(sharedStyles).not.toContain('var(--focus)');
+    expect(sharedStyles).not.toContain('var(--bg-subtle)');
   });
 
   it('guards the shared cross-page alignment grid CSS rules', () => {
@@ -595,6 +621,7 @@ describe('shared UI components', () => {
     expect(pageTemplateRailRule).toContain('position: sticky');
     expect(pageTemplateRailRule).toContain('top: calc(var(--sticky-top) + 0.2rem)');
     expect(pageTemplateRailRule).toContain('gap: 1rem');
+    expect(pageTemplateRailRule).toContain('border-left: 1px solid var(--border-subtle)');
     expect(discoveryPrimaryLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(learnSecondaryLayoutRule).toContain('grid-template-columns: 1fr');
     expect(setupFlowLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
