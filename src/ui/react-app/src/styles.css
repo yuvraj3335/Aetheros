@@ -564,6 +564,66 @@ textarea {
   color: var(--text-muted);
 }
 
+.topbar-link-button {
+  cursor: pointer;
+  font: inherit;
+}
+
+.admin-auth-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+.admin-auth-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: hsl(214 34% 16% / 0.34);
+}
+
+.admin-auth-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(32rem, calc(100vw - 2rem));
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(180deg, hsl(0 0% 100% / 0.98) 0%, hsl(210 34% 98%) 100%);
+  box-shadow: 0 1.5rem 4rem hsl(214 35% 18% / 0.24);
+}
+
+.admin-auth-copy {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.admin-auth-copy h2,
+.admin-auth-footnote {
+  margin: 0;
+}
+
+.admin-auth-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-auth-actions {
+  justify-content: flex-start;
+}
+
+.admin-auth-footnote {
+  color: var(--text-muted);
+  font-size: var(--type-supporting);
+  line-height: 1.5;
+}
+
 .learn-more-link {
   color: var(--accent-deep);
   text-decoration: none;

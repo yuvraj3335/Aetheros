@@ -47,6 +47,7 @@ import type {
   SimulateRequest,
   SimulateResponse,
 } from '../types/api.js';
+import { buildAdminAuthHeaders, openAdminAuthPrompt } from './admin-auth.js';
 import { queryKeys } from './query-keys.js';
 
 const LIVE_REFETCH_MS = 15_000;
@@ -99,17 +100,30 @@ function buildQueryString(params: Record<string, string | number | null | undefi
   return query ? `?${query}` : '';
 }
 
+function buildRequestHeaders(init?: RequestInit): Headers {
+  const headers = new Headers(init?.headers);
+  headers.set('accept', 'application/json');
+
+  if (init?.body && !headers.has('content-type')) {
+    headers.set('content-type', 'application/json');
+  }
+
+  buildAdminAuthHeaders().forEach((value, key) => {
+    if (!headers.has(key)) {
+      headers.set(key, value);
+    }
+  });
+
+  return headers;
+}
+
 async function requestJson<TResponse>(
   path: string,
   init?: RequestInit,
 ): Promise<TResponse> {
   const response = await fetch(path, {
-    headers: {
-      accept: 'application/json',
-      ...(init?.body ? { 'content-type': 'application/json' } : {}),
-      ...init?.headers,
-    },
     ...init,
+    headers: buildRequestHeaders(init),
   });
 
   const contentType = response.headers.get('content-type') ?? '';
@@ -119,6 +133,11 @@ async function requestJson<TResponse>(
     : null;
 
   if (!response.ok) {
+    if (response.status === 401) {
+      openAdminAuthPrompt({
+        message: (body as ApiErrorResponse | null)?.error ?? null,
+      });
+    }
     throw new ApiError(path, response.status, body as ApiErrorResponse | null);
   }
 

@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
+  AdminAuthAction,
+} from './components/admin-auth.js';
+import {
   useCapabilitiesQuery,
   useConfigQuery,
   useHealthQuery,
@@ -215,6 +218,7 @@ export function AppShell(): JSX.Element {
           </div>
 
           <div className="topbar-actions">
+            <AdminAuthAction />
             {learnContext ? (
               <Link className="topbar-link topbar-link-context" title={learnContext.helpLabel} to={learnContext.helpTo}>
                 Open help

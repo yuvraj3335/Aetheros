@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ADMIN_API_KEY_STORAGE_KEY } from '../../../src/ui/react-app/src/lib/admin-auth.js';
+import {
+  installOperatorUiMocks,
+  renderOperatorUiAt,
+  resetOperatorUiTestState,
+} from './test-helpers.js';
+
+function apiErrorResponse(message: string, status = 401): Response {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: {
+      'content-type': 'application/json',
+    },
+  });
+}
+
+function requireBrowserAdminKey(request: RequestInit | undefined, expectedKey: string): Response | null {
+  const headers = new Headers(request?.headers);
+  if (headers.get('x-api-key') === expectedKey) {
+    return null;
+  }
+
+  return apiErrorResponse('Admin API authentication required via API key');
+}
+
+describe('React operator UI admin auth', () => {
+  beforeEach(() => {
+    installOperatorUiMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+    resetOperatorUiTestState();
+  });
+
+  it('attaches a saved browser key to operator API requests', async () => {
+    window.sessionStorage.setItem(ADMIN_API_KEY_STORAGE_KEY, 'browser-admin-key');
+
+    renderOperatorUiAt('/ui/');
+    await screen.findByRole('heading', { name: 'Dashboard' });
+
+    const fetchSpy = vi.mocked(fetch);
+    await waitFor(() => {
+      const authenticatedHealthRequest = fetchSpy.mock.calls.some(([input, init]) => (
+        new URL(String(input), 'http://localhost').pathname === '/health'
+        && new Headers(init?.headers).get('x-api-key') === 'browser-admin-key'
+      ));
+
+      expect(authenticatedHealthRequest).toBe(true);
+    });
+  });
+
+  it('lets operators save a valid admin key before secured mutation flows', async () => {
+    installOperatorUiMocks(undefined, (requestUrl, method, init) => (
+      requestUrl.pathname === '/plugins/logging/config/history/apply' && method === 'POST'
+        ? requireBrowserAdminKey(init, 'browser-admin-key')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/setup');
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: 'Wizard Progress' });
+
+    fireEvent.click(screen.getByRole('button', { name: /Admin auth|Admin key saved/i }));
+    await screen.findByRole('dialog', { name: 'Admin authentication' });
+    fireEvent.change(screen.getByLabelText('Admin API key'), {
+      target: { value: 'browser-admin-key' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(ADMIN_API_KEY_STORAGE_KEY)).toBe('browser-admin-key');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Setup' }));
+
+    expect(await screen.findByRole('button', { name: 'Guided setup applied successfully' })).toBeInTheDocument();
+  });
+
+  it('prompts for credentials on 401 and recovers once a valid key is saved', async () => {
+    installOperatorUiMocks(undefined, (requestUrl, method, init) => (
+      requestUrl.pathname === '/plugins/logging/config/history/apply' && method === 'POST'
+        ? requireBrowserAdminKey(init, 'rotated-browser-key')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/setup');
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: 'Wizard Progress' });
+
+    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Setup' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Admin authentication required' });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText('Admin API authentication required via API key')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Admin API key'), {
+      target: { value: 'rotated-browser-key' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(ADMIN_API_KEY_STORAGE_KEY)).toBe('rotated-browser-key');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Setup' }));
+    expect(await screen.findByRole('button', { name: 'Guided setup applied successfully' })).toBeInTheDocument();
+  });
+});

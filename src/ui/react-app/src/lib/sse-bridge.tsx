@@ -6,6 +6,7 @@ import type {
   MetricsJsonResponse,
   OperatorUiSseEventMap,
 } from '../../../../shared/api-types.js';
+import { openAdminAuthPrompt, useAdminAuthState } from './admin-auth.js';
 import { OPERATOR_QUERY_KEYS } from './api.js';
 import { useOperatorUiState } from './ui-state.js';
 
@@ -104,8 +105,169 @@ function mergeTransitions(
   };
 }
 
+function parseAuthenticatedSseBlock(
+  rawBlock: string,
+  onEvent: (eventName: keyof OperatorUiSseEventMap, payload: OperatorUiSseEventMap[keyof OperatorUiSseEventMap]) => void,
+  onRetryMs: (retryMs: number) => void,
+): void {
+  const lines = rawBlock
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => line.length > 0);
+
+  let eventName: keyof OperatorUiSseEventMap | null = null;
+  const dataLines: string[] = [];
+
+  for (const line of lines) {
+    if (line.startsWith(':')) {
+      continue;
+    }
+
+    if (line.startsWith('retry:')) {
+      const retryMs = Number.parseInt(line.slice('retry:'.length).trim(), 10);
+      if (Number.isFinite(retryMs) && retryMs > 0) {
+        onRetryMs(retryMs);
+      }
+      continue;
+    }
+
+    if (line.startsWith('event:')) {
+      const nextEventName = line.slice('event:'.length).trim();
+      eventName = nextEventName as keyof OperatorUiSseEventMap;
+      continue;
+    }
+
+    if (line.startsWith('data:')) {
+      dataLines.push(line.slice('data:'.length).trimStart());
+    }
+  }
+
+  if (!eventName || dataLines.length === 0) {
+    return;
+  }
+
+  try {
+    const payload = JSON.parse(dataLines.join('\n')) as OperatorUiSseEventMap[keyof OperatorUiSseEventMap];
+    onEvent(eventName, payload);
+    if (eventName === 'ready' && typeof payload === 'object' && payload && 'retryMs' in payload) {
+      const retryMs = Number((payload as { retryMs?: unknown }).retryMs);
+      if (Number.isFinite(retryMs) && retryMs > 0) {
+        onRetryMs(retryMs);
+      }
+    }
+  } catch {
+    // Ignore malformed payloads and keep the bridge alive.
+  }
+}
+
+function connectAuthenticatedSse(options: {
+  apiKey: string;
+  onEvent: (eventName: keyof OperatorUiSseEventMap, payload: OperatorUiSseEventMap[keyof OperatorUiSseEventMap]) => void;
+  onOpen: () => void;
+  onError: () => void;
+  onUnsupported: () => void;
+}): () => void {
+  let closed = false;
+  let reconnectTimer: ReturnType<typeof window.setTimeout> | null = null;
+  let retryMs = 1000;
+  let abortController: AbortController | null = null;
+
+  const clearReconnectTimer = () => {
+    if (reconnectTimer !== null) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  };
+
+  const scheduleReconnect = () => {
+    if (closed) {
+      return;
+    }
+
+    clearReconnectTimer();
+    reconnectTimer = window.setTimeout(() => {
+      void open();
+    }, retryMs);
+  };
+
+  const open = async (): Promise<void> => {
+    abortController = new AbortController();
+
+    try {
+      const response = await fetch('/sse', {
+        headers: {
+          accept: 'text/event-stream',
+          'x-api-key': options.apiKey,
+        },
+        signal: abortController.signal,
+      });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          const body = await response.json().catch(() => null) as { error?: string } | null;
+          openAdminAuthPrompt({
+            message: body?.error ?? 'Admin API authentication required via API key',
+            reason: 'expired',
+          });
+        }
+        options.onError();
+        return;
+      }
+
+      if (!response.body) {
+        options.onUnsupported();
+        return;
+      }
+
+      options.onOpen();
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (!closed) {
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+
+        buffer += decoder.decode(value, { stream: true });
+        let delimiterIndex = buffer.indexOf('\n\n');
+        while (delimiterIndex >= 0) {
+          const rawBlock = buffer.slice(0, delimiterIndex).replaceAll('\r', '');
+          buffer = buffer.slice(delimiterIndex + 2);
+          parseAuthenticatedSseBlock(rawBlock, options.onEvent, (nextRetryMs) => {
+            retryMs = nextRetryMs;
+          });
+          delimiterIndex = buffer.indexOf('\n\n');
+        }
+      }
+
+      if (!closed) {
+        options.onError();
+        scheduleReconnect();
+      }
+    } catch {
+      if (closed || abortController.signal.aborted) {
+        return;
+      }
+
+      options.onError();
+      scheduleReconnect();
+    }
+  };
+
+  void open();
+
+  return () => {
+    closed = true;
+    clearReconnectTimer();
+    abortController?.abort();
+  };
+}
+
 export function OperatorSseBridge(): null {
   const queryClient = useQueryClient();
+  const { apiKey, promptOpen, promptReason } = useAdminAuthState();
   const { setLiveUpdatesStatus } = useOperatorUiState();
   const shouldResyncOnReconnect = useRef(false);
 
@@ -196,6 +358,21 @@ export function OperatorSseBridge(): null {
   });
 
   useEffect(() => {
+    if (promptOpen && promptReason !== 'manual') {
+      handleError();
+      return undefined;
+    }
+
+    if (apiKey.length > 0) {
+      return connectAuthenticatedSse({
+        apiKey,
+        onEvent: handleSseEvent,
+        onOpen: handleOpen,
+        onError: handleError,
+        onUnsupported: handleUnsupported,
+      });
+    }
+
     if (typeof EventSource === 'undefined') {
       handleUnsupported();
       return undefined;
@@ -241,7 +418,7 @@ export function OperatorSseBridge(): null {
       source.removeEventListener('error', errorListener);
       source.close();
     };
-  }, []);
+  }, [apiKey, promptOpen, promptReason]);
 
   return null;
 }

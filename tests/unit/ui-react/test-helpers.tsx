@@ -10,6 +10,7 @@ import { getBuiltInConfigRecipe, listBuiltInConfigRecipes } from '../../../src/a
 import { getConfigDiagnostics } from '../../../src/config/diagnostics.js';
 import { getCapabilityCatalog } from '../../../src/ui/capabilities.js';
 import { OperatorUiApp } from '../../../src/ui/react-app/src/app.js';
+import { resetAdminAuthStateForTests } from '../../../src/ui/react-app/src/lib/admin-auth.js';
 
 function clone<TValue>(value: TValue): TValue {
   return JSON.parse(JSON.stringify(value)) as TValue;
@@ -712,6 +713,21 @@ export function installOperatorUiMocks(
       return override;
     }
 
+    if (requestUrl.pathname === '/sse' && method === 'GET') {
+      const encoder = new TextEncoder();
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode('retry: 1000\n'));
+          controller.enqueue(encoder.encode('event: ready\n'));
+          controller.enqueue(encoder.encode('data: {"retryMs":1000}\n\n'));
+        },
+      }), {
+        headers: {
+          'content-type': 'text/event-stream',
+        },
+      });
+    }
+
     if (requestUrl.pathname === '/health' && method === 'GET') {
       return jsonResponse(fixtures.health);
     }
@@ -1217,6 +1233,8 @@ export function renderOperatorUiAt(pathname: string): RenderResult {
 export function resetOperatorUiTestState(): void {
   vi.unstubAllGlobals();
   window.localStorage.clear();
+  window.sessionStorage.clear();
+  resetAdminAuthStateForTests();
   window.history.replaceState({}, '', '/ui/');
 }
 

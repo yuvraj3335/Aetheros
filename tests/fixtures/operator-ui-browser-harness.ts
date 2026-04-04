@@ -26,6 +26,7 @@ interface LogIntakeHarness {
 
 export interface OperatorUiBrowserHarness {
   adminBaseUrl: string;
+  adminApiKey: string;
   uiBaseUrl: string;
   proxyBaseUrl: string;
   intakeUrl: string;
@@ -106,14 +107,24 @@ async function createLogIntake(status = 202): Promise<LogIntakeHarness> {
   };
 }
 
-async function requestJson<TResponse>(baseUrl: string, path: string, init?: RequestInit): Promise<TResponse> {
+async function requestJson<TResponse>(
+  baseUrl: string,
+  path: string,
+  init?: RequestInit,
+  adminApiKey?: string,
+): Promise<TResponse> {
+  const headers = new Headers(init?.headers);
+  headers.set('accept', 'application/json');
+  if (init?.body && !headers.has('content-type')) {
+    headers.set('content-type', 'application/json');
+  }
+  if (adminApiKey) {
+    headers.set('x-api-key', adminApiKey);
+  }
+
   const response = await fetch(new URL(path, baseUrl), {
-    headers: {
-      accept: 'application/json',
-      ...(init?.body ? { 'content-type': 'application/json' } : {}),
-      ...init?.headers,
-    },
     ...init,
+    headers,
   });
 
   const body = await response.json().catch(() => null) as TResponse | { error?: string } | null;
@@ -144,12 +155,16 @@ function withRemoteHttpOutput(config: LoggingConfig, intakeUrl: string): Logging
   return nextConfig;
 }
 
-export async function startOperatorUiBrowserHarness(): Promise<OperatorUiBrowserHarness> {
+export async function startOperatorUiBrowserHarness(options?: {
+  adminApiKey?: string;
+  requireAuthForReads?: boolean;
+}): Promise<OperatorUiBrowserHarness> {
   const logger = pino({ level: 'silent' });
   const backend = await createTestBackend();
   const intake = await createLogIntake();
   const registry = new PluginRegistry();
   registry.register(createLoggingPlugin());
+  const adminApiKey = options?.adminApiKey ?? 'browser-e2e-admin-key';
 
   const server = new PlugCoreServer({
     port: 0,
@@ -162,6 +177,15 @@ export async function startOperatorUiBrowserHarness(): Promise<OperatorUiBrowser
   await server.start();
 
   const config = createBaseConfig(backend.url);
+  config.admin.auth = {
+    apiKeys: [
+      {
+        name: 'browser-e2e',
+        value: adminApiKey,
+      },
+    ],
+    ...(options?.requireAuthForReads ? { requireAuthForReads: true } : {}),
+  };
   const admin = new AdminServer({
     port: 0,
     host: '127.0.0.1',
@@ -184,7 +208,12 @@ export async function startOperatorUiBrowserHarness(): Promise<OperatorUiBrowser
 
   const proxyBaseUrl = `http://127.0.0.1:${proxyAddress.port}`;
   const adminBaseUrl = `http://127.0.0.1:${adminAddress.port}`;
-  const history = await requestJson<PluginConfigHistoryListResponse>(adminBaseUrl, '/plugins/logging/config/history');
+  const history = await requestJson<PluginConfigHistoryListResponse>(
+    adminBaseUrl,
+    '/plugins/logging/config/history',
+    undefined,
+    adminApiKey,
+  );
   const initialRevisionId = history.currentRevisionId;
   if (!initialRevisionId) {
     throw new Error('Expected an initial logging config revision for browser E2E harness');
@@ -192,6 +221,7 @@ export async function startOperatorUiBrowserHarness(): Promise<OperatorUiBrowser
 
   return {
     adminBaseUrl,
+    adminApiKey,
     uiBaseUrl: `${adminBaseUrl}/ui`,
     proxyBaseUrl,
     intakeUrl: intake.url,
@@ -204,10 +234,20 @@ export async function startOperatorUiBrowserHarness(): Promise<OperatorUiBrowser
       };
     },
     async listConfigHistory() {
-      return await requestJson<PluginConfigHistoryListResponse>(adminBaseUrl, '/plugins/logging/config/history');
+      return await requestJson<PluginConfigHistoryListResponse>(
+        adminBaseUrl,
+        '/plugins/logging/config/history',
+        undefined,
+        adminApiKey,
+      );
     },
     async getLoggingPlugin() {
-      return await requestJson<LoggingPluginDetailResponse>(adminBaseUrl, '/plugins/logging');
+      return await requestJson<LoggingPluginDetailResponse>(
+        adminBaseUrl,
+        '/plugins/logging',
+        undefined,
+        adminApiKey,
+      );
     },
     async applyLoggingConfig(nextConfig, changeSummary) {
       return await requestJson<PluginConfigMutationResponse>(
@@ -221,10 +261,16 @@ export async function startOperatorUiBrowserHarness(): Promise<OperatorUiBrowser
             config: nextConfig,
           }),
         },
+        adminApiKey,
       );
     },
     async seedRemoteHttpOutput() {
-      const current = await requestJson<LoggingPluginDetailResponse>(adminBaseUrl, '/plugins/logging');
+      const current = await requestJson<LoggingPluginDetailResponse>(
+        adminBaseUrl,
+        '/plugins/logging',
+        undefined,
+        adminApiKey,
+      );
       await requestJson<PluginConfigMutationResponse>(
         adminBaseUrl,
         '/plugins/logging/config/history/apply',
@@ -236,9 +282,15 @@ export async function startOperatorUiBrowserHarness(): Promise<OperatorUiBrowser
             config: withRemoteHttpOutput(current.config, intake.url),
           }),
         },
+        adminApiKey,
       );
 
-      const updatedHistory = await requestJson<PluginConfigHistoryListResponse>(adminBaseUrl, '/plugins/logging/config/history');
+      const updatedHistory = await requestJson<PluginConfigHistoryListResponse>(
+        adminBaseUrl,
+        '/plugins/logging/config/history',
+        undefined,
+        adminApiKey,
+      );
       if (!updatedHistory.currentRevisionId) {
         throw new Error('Expected a current revision after seeding the remote output');
       }

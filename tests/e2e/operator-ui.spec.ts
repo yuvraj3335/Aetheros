@@ -6,6 +6,14 @@ async function goToUiRoute(page: Page, app: OperatorUiBrowserHarness, route = ''
   await page.goto(`${app.uiBaseUrl}${route}`);
 }
 
+async function saveAdminKey(page: Page, app: OperatorUiBrowserHarness): Promise<void> {
+  await page.getByRole('button', { name: /Admin auth|Admin key saved/i }).click();
+  await expect(page.getByRole('dialog', { name: /Admin authentication/i })).toBeVisible();
+  await page.getByLabel('Admin API key').fill(app.adminApiKey);
+  await page.getByRole('button', { name: 'Save key' }).click();
+  await expect(page.getByRole('dialog', { name: /Admin authentication/i })).toHaveCount(0);
+}
+
 test.describe('operator UI browser flows', () => {
   let app: OperatorUiBrowserHarness;
 
@@ -40,6 +48,7 @@ test.describe('operator UI browser flows', () => {
     await page.getByRole('link', { name: /Send to Datadog/i }).click();
 
     await expect(page.getByRole('heading', { name: 'Setup' })).toBeVisible();
+    await saveAdminKey(page, app);
     await expect(page.getByRole('heading', { name: 'Datadog path loaded' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Destination type' })).toHaveValue('http');
     await expect(page.getByRole('textbox', { name: 'Destination URL' })).toHaveValue('https://http-intake.logs.datadoghq.com/api/v2/logs');
@@ -77,6 +86,7 @@ test.describe('operator UI browser flows', () => {
     await goToUiRoute(page, app, '/configuration');
 
     await expect(page.getByRole('heading', { name: 'Configuration' })).toBeVisible();
+    await saveAdminKey(page, app);
     await page.getByRole('combobox', { name: 'Selected revision' }).selectOption(app.initialRevisionId);
     await page.getByRole('button', { name: 'Roll back' }).click();
 
@@ -87,5 +97,24 @@ test.describe('operator UI browser flows', () => {
 
     const history = await app.listConfigHistory();
     expect(history.currentRevisionId).not.toBe(app.initialRevisionId);
+  });
+
+  test('prompts for admin auth on missing credentials and recovers after saving a valid key', async ({ page }) => {
+    await goToUiRoute(page, app, '/setup');
+
+    await expect(page.getByRole('heading', { name: 'Setup' })).toBeVisible();
+    await page.getByRole('button', { name: /Review/i }).click();
+    await page.getByRole('button', { name: 'Apply Setup' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Admin authentication required' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Admin API authentication required via API key')).toBeVisible();
+
+    await page.getByLabel('Admin API key').fill(app.adminApiKey);
+    await page.getByRole('button', { name: 'Save key' }).click();
+    await expect(page.getByRole('dialog', { name: 'Admin authentication required' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Apply Setup' }).click();
+    await expect(page.getByText('Guided setup applied successfully')).toBeVisible();
   });
 });
