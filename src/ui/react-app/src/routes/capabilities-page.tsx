@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthoringGuide, AuthoringStatStrip } from '../components/authoring.js';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
-import { Button, EmptyState, PageHeader } from '../components/ui.js';
+import { Button, ButtonLink, EmptyState, PageHeader } from '../components/ui.js';
 import { getCapabilityAnchorId, getCategoryAnchorId } from '../lib/capability-help.js';
 import type { CapabilitiesResponse } from '../types/api.js';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
@@ -198,9 +198,7 @@ export function CapabilitiesPage(): JSX.Element {
                       >
                         {`Jump to ${category.name}`}
                       </Link>
-                      <Link className="button button-ghost" to={hint.primaryPath}>
-                        {hint.primaryLabel}
-                      </Link>
+                      <ButtonLink tone="ghost" to={hint.primaryPath}>{hint.primaryLabel}</ButtonLink>
                     </div>
                   </article>
                 );
@@ -238,9 +236,7 @@ export function CapabilitiesPage(): JSX.Element {
                       <Link className="docs-link" to={hint.primaryPath}>
                         {hint.primaryLabel}
                       </Link>
-                      <Link className="button button-ghost" to="/learn">
-                        {`Open ${getOperatorRouteLabel('/learn')}`}
-                      </Link>
+                      <ButtonLink tone="ghost" to="/learn">{`Open ${getOperatorRouteLabel('/learn')}`}</ButtonLink>
                     </div>
                   </div>
 
@@ -326,8 +322,8 @@ export function CapabilitiesPage(): JSX.Element {
           actions={(
             <>
               <Link className="docs-link" to="/setup">{`Open ${getOperatorRouteLabel('/setup')}`}</Link>
-              <Link className="button button-ghost" to="/recipes">{`Browse ${getOperatorRouteLabel('/recipes')}`}</Link>
-              <Link className="button button-ghost" to="/learn">{`Open ${getOperatorRouteLabel('/learn')}`}</Link>
+              <ButtonLink tone="ghost" to="/recipes">{`Browse ${getOperatorRouteLabel('/recipes')}`}</ButtonLink>
+              <ButtonLink tone="ghost" to="/learn">{`Open ${getOperatorRouteLabel('/learn')}`}</ButtonLink>
             </>
           )}
         />

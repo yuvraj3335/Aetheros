@@ -3,7 +3,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthoringGuide, AuthoringStatStrip } from '../components/authoring.js';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
-import { Button, CodeBlock, EmptyState, Field, Notice, PageHeader, TextArea, TextInput } from '../components/ui.js';
+import {
+  Button,
+  ButtonAnchor,
+  ButtonLink,
+  CodeBlock,
+  EmptyState,
+  Field,
+  Notice,
+  PageHeader,
+  TextArea,
+  TextInput,
+} from '../components/ui.js';
 import { useCapabilitiesQuery, useOpenApiQuery, useRecipesQuery } from '../hooks/use-operator-data.js';
 import {
   buildLearnApiOperations,
@@ -321,13 +332,13 @@ export function LearnPage(): JSX.Element {
                           {entry.primaryLabel}
                         </Link>
                         {entry.secondaryLabel && entry.secondaryTo ? (
-                          <Link
-                            className="button button-ghost"
+                          <ButtonLink
+                            tone="ghost"
                             to={entry.secondaryTo}
                             onClick={() => focusOperation(getHashTarget(entry.secondaryTo))}
                           >
                             {entry.secondaryLabel}
-                          </Link>
+                          </ButtonLink>
                         ) : null}
                       </div>
                     </article>
@@ -488,9 +499,7 @@ export function LearnPage(): JSX.Element {
                   </div>
 
                   <div className="button-row docs-action-row">
-                    <a className="button button-ghost" href="/api-docs">
-                      Open Swagger UI
-                    </a>
+                    <ButtonAnchor href="/api-docs" tone="ghost">Open Swagger UI</ButtonAnchor>
                     <Button
                       tone="primary"
                       aria-label={`Try ${activeOperation.label}`}
@@ -538,9 +547,9 @@ export function LearnPage(): JSX.Element {
           actions={(
             <>
               <Link className="docs-link" to={{ pathname: '/learn', hash: '#question-index' }}>Open question index</Link>
-              <a className="button button-ghost" href="/api-docs">Open Swagger UI</a>
-              <Link className="button button-ghost" to="/recipes">{`Open ${getOperatorRouteLabel('/recipes')}`}</Link>
-              <Link className="button button-ghost" to="/capabilities">{`Open ${getOperatorRouteLabel('/capabilities')}`}</Link>
+              <ButtonAnchor href="/api-docs" tone="ghost">Open Swagger UI</ButtonAnchor>
+              <ButtonLink tone="ghost" to="/recipes">{`Open ${getOperatorRouteLabel('/recipes')}`}</ButtonLink>
+              <ButtonLink tone="ghost" to="/capabilities">{`Open ${getOperatorRouteLabel('/capabilities')}`}</ButtonLink>
             </>
           )}
         />

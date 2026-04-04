@@ -4,6 +4,7 @@ import { AuthoringGuide, AuthoringLeadBand, AuthoringStatStrip } from '../compon
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import {
   Button,
+  ButtonLink,
   CodeBlock,
   DisclosureSection,
   EmptyState,
@@ -535,15 +536,15 @@ export function RecipesPage(): JSX.Element {
               actions={selectedTutorial ? (
                 <>
                   <Link className="docs-link" to={selectedTutorial.routeTo}>{selectedTutorial.routeLabel}</Link>
-                  <Link className="button button-ghost" to={{ pathname: '/learn', hash: '#question-index' }}>
+                  <ButtonLink tone="ghost" to={{ pathname: '/learn', hash: '#question-index' }}>
                     Open API & help
-                  </Link>
-                  <Link className="button button-ghost" to={selectedVerification.to}>{selectedVerification.label}</Link>
+                  </ButtonLink>
+                  <ButtonLink tone="ghost" to={selectedVerification.to}>{selectedVerification.label}</ButtonLink>
                 </>
               ) : (
                 <>
                   <Link className="docs-link" to={selectedVerification.to}>{selectedVerification.label}</Link>
-                  <Link className="button button-ghost" to="/configuration">{`Open ${getOperatorRouteLabel('/configuration')}`}</Link>
+                  <ButtonLink tone="ghost" to="/configuration">{`Open ${getOperatorRouteLabel('/configuration')}`}</ButtonLink>
                 </>
               )}
             >

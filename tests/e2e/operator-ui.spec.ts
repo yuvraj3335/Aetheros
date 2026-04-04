@@ -14,6 +14,15 @@ async function saveAdminKey(page: Page, app: OperatorUiBrowserHarness): Promise<
   await expect(page.getByRole('dialog', { name: /Admin authentication/i })).toHaveCount(0);
 }
 
+async function chooseComboboxOption(
+  page: Page,
+  label: string | RegExp,
+  optionName: string | RegExp,
+): Promise<void> {
+  await page.getByRole('combobox', { name: label }).click();
+  await page.getByRole('option', { name: optionName }).click();
+}
+
 test.describe('operator UI browser flows', () => {
   let app: OperatorUiBrowserHarness;
 
@@ -50,13 +59,13 @@ test.describe('operator UI browser flows', () => {
     await expect(page.getByRole('heading', { name: 'Setup' })).toBeVisible();
     await saveAdminKey(page, app);
     await expect(page.getByRole('heading', { name: 'Datadog path loaded' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Destination type' })).toHaveValue('http');
+    await expect(page.getByRole('combobox', { name: 'Destination type' })).toContainText('HTTP');
     await expect(page.getByRole('textbox', { name: 'Destination URL' })).toHaveValue('https://http-intake.logs.datadoghq.com/api/v2/logs');
 
     await page.getByRole('textbox', { name: 'Destination URL' }).fill(app.intakeUrl);
     await page.getByRole('textbox', { name: 'Profile or sink type' }).fill('generic');
     await page.getByRole('button', { name: 'Show authentication' }).click();
-    await page.getByRole('combobox', { name: 'Auth type' }).selectOption('none');
+    await chooseComboboxOption(page, 'Auth type', 'none');
 
     for (let count = 0; count < 4; count += 1) {
       await page.getByRole('button', { name: 'Next' }).click();
@@ -87,7 +96,7 @@ test.describe('operator UI browser flows', () => {
 
     await expect(page.getByRole('heading', { name: 'Configuration' })).toBeVisible();
     await saveAdminKey(page, app);
-    await page.getByRole('combobox', { name: 'Selected revision' }).selectOption(app.initialRevisionId);
+    await chooseComboboxOption(page, 'Selected revision', new RegExp(app.initialRevisionId));
     await page.getByRole('button', { name: 'Roll back' }).click();
 
     await expect(page.getByText('Rollback applied.')).toBeVisible();

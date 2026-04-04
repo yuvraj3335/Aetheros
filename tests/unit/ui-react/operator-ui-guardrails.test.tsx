@@ -17,6 +17,13 @@ async function expectGuardrails(container: HTMLElement, selectors: string[]): Pr
   });
 }
 
+async function chooseComboboxOption(label: string | RegExp, optionName: string | RegExp): Promise<void> {
+  const combobox = screen.getByRole('combobox', { name: label });
+  await waitFor(() => expect(combobox).toBeEnabled());
+  fireEvent.pointerDown(combobox, { button: 0, ctrlKey: false, pointerId: 1, pointerType: 'mouse' });
+  fireEvent.click(await screen.findByRole('option', { name: optionName }));
+}
+
 describe('React operator UI visual guardrails', () => {
   beforeEach(() => {
     installOperatorUiMocks();
@@ -415,7 +422,7 @@ describe('React operator UI visual guardrails', () => {
     const { container } = renderOperatorUiAt('/ui/simulator');
 
     await screen.findByRole('heading', { name: 'Payload Simulator' });
-    await screen.findByRole('option', { name: /#103 POST \/checkout \[http.response\]/i });
+    await chooseComboboxOption('Recent event', /#103 POST \/checkout \[http.response\]/i);
 
     await expectGuardrails(container, [
       '.page-template-operations',
@@ -427,8 +434,7 @@ describe('React operator UI visual guardrails', () => {
       '.simulator-input-card',
     ]);
 
-    fireEvent.change(screen.getByLabelText('Recent event'), { target: { value: '103' } });
-    fireEvent.change(screen.getByLabelText('Target output / template'), { target: { value: 'output|http|primary-http' } });
+    await chooseComboboxOption('Target output / template', /HTTP output: primary-http/i);
     fireEvent.click(screen.getByRole('button', { name: 'Run simulation' }));
 
     await expectGuardrails(container, [

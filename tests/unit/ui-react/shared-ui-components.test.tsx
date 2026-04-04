@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MemoryRouter } from 'react-router-dom';
 import { AuthoringGuide, AuthoringLeadBand, AuthoringSection, AuthoringStatStrip } from '../../../src/ui/react-app/src/components/authoring.js';
 import {
   Button,
+  ButtonLink,
   Card,
   CodeBlock,
   DataTable,
@@ -15,7 +17,9 @@ import {
   EmptyState,
   Field,
   Badge,
+  HealthBadge,
   PageHeader,
+  SelectInput,
   TextInput,
   ToastViewport,
 } from '../../../src/ui/react-app/src/components/ui.js';
@@ -337,10 +341,10 @@ describe('shared UI components', () => {
     expect(pageHeader?.querySelector('.section-support-page-header')).not.toBeNull();
     expect(card?.querySelector('.card-header-copy')).not.toBeNull();
     expect(card?.querySelector('.type-role-section')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Review changes' })).toHaveClass('button-primary');
+    expect(screen.getByRole('button', { name: 'Review changes' })).toHaveAttribute('data-variant', 'primary');
     expect(container.querySelector('.eyebrow.type-role-label')).not.toBeNull();
     expect(container.querySelector('.field-label.type-role-label')).not.toBeNull();
-    expect(fieldControl?.querySelector('.text-input')).not.toBeNull();
+    expect(fieldControl?.querySelector('[data-slot="input"]')).not.toBeNull();
     expect(tableWrap).not.toBeNull();
     expect(screen.getByRole('columnheader', { name: 'Destination' })).toBeInTheDocument();
     expect(authoringStatStrip).not.toBeNull();
@@ -360,7 +364,7 @@ describe('shared UI components', () => {
     const button = screen.getByRole('button', { name: 'Apply draft' });
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(button).toHaveAttribute('data-busy', 'true');
-    expect(button.querySelector('.button-spinner')).not.toBeNull();
+    expect(button.querySelector('[data-slot="button-spinner"]')).not.toBeNull();
   });
 
   it('renders shared edge-state variants without decorative chrome and keeps retry actions attached to the state copy', () => {
@@ -404,13 +408,67 @@ describe('shared UI components', () => {
       </div>,
     );
 
-    const badges = container.querySelectorAll('.badge');
+    const badges = container.querySelectorAll('[data-slot="badge"]');
     expect(badges).toHaveLength(5);
-    expect(badges[0].querySelector('.status-dot-muted')).not.toBeNull();
-    expect(badges[1].querySelector('.status-dot-success')).not.toBeNull();
-    expect(badges[2].querySelector('.status-dot-warning')).not.toBeNull();
-    expect(badges[3].querySelector('.status-dot-error')).not.toBeNull();
-    expect(badges[4].querySelector('.status-dot-info')).not.toBeNull();
+    expect(badges[0]?.querySelector('[data-slot="status-dot"][data-tone="muted"]')).not.toBeNull();
+    expect(badges[1]?.querySelector('[data-slot="status-dot"][data-tone="success"]')).not.toBeNull();
+    expect(badges[2]?.querySelector('[data-slot="status-dot"][data-tone="warning"]')).not.toBeNull();
+    expect(badges[3]?.querySelector('[data-slot="status-dot"][data-tone="error"]')).not.toBeNull();
+    expect(badges[4]?.querySelector('[data-slot="status-dot"][data-tone="info"]')).not.toBeNull();
+  });
+
+  it('keeps button links on the shared shadcn button wrapper while preserving link semantics', () => {
+    render(
+      <MemoryRouter>
+        <ButtonLink to="/outputs" tone="ghost">
+          Open Outputs
+        </ButtonLink>
+      </MemoryRouter>,
+    );
+
+    const link = screen.getByRole('link', { name: 'Open Outputs' });
+    expect(link).toHaveAttribute('href', '/outputs');
+    expect(link).toHaveAttribute('data-slot', 'button');
+    expect(link).toHaveAttribute('data-variant', 'ghost');
+  });
+
+  it('keeps select wrappers labelable while preserving currentTarget.value semantics', async () => {
+    let selectedValue = 'create';
+
+    render(
+      <Field label="Mode">
+        <SelectInput
+          onChange={(event) => {
+            selectedValue = event.currentTarget.value;
+          }}
+          value={selectedValue}
+        >
+          <option value="create">Create</option>
+          <option value="update">Update</option>
+        </SelectInput>
+      </Field>,
+    );
+
+    const combobox = screen.getByRole('combobox', { name: 'Mode' });
+    expect(combobox).toHaveTextContent('Create');
+
+    fireEvent.pointerDown(combobox, { button: 0, ctrlKey: false, pointerId: 1, pointerType: 'mouse' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Update' }));
+
+    expect(selectedValue).toBe('update');
+  });
+
+  it('maps specialized health badges through the shared badge tone system', () => {
+    render(
+      <div>
+        <HealthBadge value="healthy" />
+        <HealthBadge value="paused" />
+      </div>,
+    );
+
+    const badges = screen.getAllByText(/healthy|paused/i).map((text) => text.closest('[data-slot="badge"]'));
+    expect(badges[0]?.querySelector('[data-slot="status-dot"][data-tone="success"]')).not.toBeNull();
+    expect(badges[1]?.querySelector('[data-slot="status-dot"][data-tone="info"]')).not.toBeNull();
   });
 
   it('lets shared code blocks opt into review variants while keeping language metadata attached', () => {
@@ -423,7 +481,6 @@ describe('shared UI components', () => {
   });
 
   it('guards anti-pattern-remediating shared CSS rules used by multiple routes', () => {
-    const buttonRule = extractStyleRule('button-link');
     const cardRule = extractStyleRule('card');
     const cardHeaderRule = extractSelectorRule('.card-with-header .card-header');
     const cardBodyRule = extractSelectorRule('.card-with-header .card-body');
@@ -485,8 +542,6 @@ describe('shared UI components', () => {
     const tableWrapRule = extractStyleRule('table-wrap');
     const dataTableHeaderRule = extractSelectorRule('.data-table th');
     const codeBlockRule = extractStyleRule('code-block');
-    const badgeRule = extractStyleRule('badge');
-    const statusDotRule = extractStyleRule('status-dot');
     const emptyStateRule = extractStyleRule('empty-state');
     const emptyStateStatusRule = extractStyleRule('empty-state-status');
     const tableValueStackRule = extractStyleRule('table-value-stack');
@@ -496,8 +551,6 @@ describe('shared UI components', () => {
 
     expect(cardRule).toContain('border: 0');
     expect(cardRule).toContain('background: transparent');
-    expect(buttonRule).toContain('border: 1px solid var(--border)');
-    expect(buttonRule).toContain('background: linear-gradient');
     expect(cardHeaderRule).toContain('padding-bottom: 1rem');
     expect(cardBodyRule).toContain('padding-top: 1rem');
     expect(metricRule).toContain('border: 0');
@@ -588,12 +641,6 @@ describe('shared UI components', () => {
     expect(dataTableHeaderRule).toContain('box-shadow: inset 0 -1px 0 var(--border-subtle)');
     expect(codeBlockRule).toContain('background: linear-gradient');
     expect(codeBlockRule).toContain('box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.72)');
-    expect(badgeRule).toContain('background: transparent');
-    expect(badgeRule).toContain('border: 0');
-    expect(badgeRule).toContain('letter-spacing: 0.04em');
-    expect(statusDotRule).toContain('display: inline-block');
-    expect(statusDotRule).toContain('background: currentColor');
-    expect(statusDotRule).toContain('box-shadow: 0 0 0 0.16rem hsl(210 32% 96%)');
     expect(emptyStateRule).toContain('border: 0');
     expect(emptyStateRule).toContain('box-shadow: none');
     expect(emptyStateStatusRule).toContain('text-transform: uppercase');
@@ -788,7 +835,6 @@ describe('shared UI components', () => {
     const secondaryLabelRule = extractSelectorRule('.eyebrow');
     const compareLabelRule = extractSelectorRule('.runtime-compare-label');
     const fieldLabelRule = extractSelectorRule('.field-label');
-    const badgeRule = extractSelectorRule('.badge');
     const pageDescriptionRule = extractSelectorRule('.page-description');
     const pageSubtitleRule = extractSelectorRule('.page-subtitle');
     const supportingRule = extractSelectorRule('.muted-copy');
@@ -837,7 +883,6 @@ describe('shared UI components', () => {
     expect(compareLabelRule).toContain('font-size: var(--type-secondary-label)');
     expect(fieldLabelRule).toContain('font-size: var(--type-role-label)');
     expect(fieldLabelRule).toContain('text-transform: uppercase');
-    expect(badgeRule).toContain('font-size: var(--type-role-label)');
 
     expect(pageDescriptionRule).toContain('font-size: var(--type-supporting)');
     expect(pageDescriptionRule).toContain('text-wrap: pretty');

@@ -1,9 +1,19 @@
-import { cloneElement, isValidElement, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
 import { buildCapabilityLearnMoreTo, findCapabilityHelp } from '../lib/capability-help.js';
 import { cn, formatMs, formatNumber, formatPercent } from '../lib/format.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
+import { Badge as ShadcnBadge } from './ui/badge.js';
+import { Button as ShadcnButton } from './ui/button.js';
+import { Input as ShadcnInput } from './ui/input.js';
+import {
+  Select as ShadcnSelect,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select.js';
 
 export interface TableColumn<Row> {
   key: string;
@@ -13,19 +23,114 @@ export interface TableColumn<Row> {
   className?: string;
 }
 
+type BadgeTone = 'muted' | 'success' | 'warning' | 'error' | 'info' | 'default' | 'danger';
+type ButtonTone = 'default' | 'primary' | 'success' | 'warning' | 'error' | 'danger' | 'ghost';
+
+type SelectOptionDescriptor = {
+  disabled: boolean;
+  label: ReactNode;
+  value: string;
+};
+
+const EMPTY_SELECT_VALUE = '__plugcore_empty_select__';
+
+function normalizeBadgeTone(tone: BadgeTone): Exclude<BadgeTone, 'default' | 'danger'> {
+  if (tone === 'default') {
+    return 'muted';
+  }
+
+  if (tone === 'danger') {
+    return 'error';
+  }
+
+  return tone;
+}
+
+function mapBadgeToneToVariant(tone: Exclude<BadgeTone, 'default' | 'danger'>): 'default' | 'success' | 'warning' | 'error' | 'info' {
+  return tone === 'muted' ? 'default' : tone;
+}
+
+function getBadgeDotClassName(tone: Exclude<BadgeTone, 'default' | 'danger'>): string {
+  switch (tone) {
+    case 'info':
+      return 'shadow-[0_0_0_0.16rem_hsl(204_66%_47%_/_0.1)]';
+    case 'success':
+      return 'shadow-[0_0_0_0.16rem_hsl(155_57%_35%_/_0.12)]';
+    case 'warning':
+      return 'shadow-[0_0_0_0.16rem_hsl(34_82%_38%_/_0.12)]';
+    case 'error':
+      return 'shadow-[0_0_0_0.16rem_hsl(5_63%_46%_/_0.12)]';
+    default:
+      return 'shadow-[0_0_0_0.16rem_hsl(210_32%_96%)]';
+  }
+}
+
+function normalizeButtonTone(tone: ButtonTone): Exclude<ButtonTone, 'danger'> {
+  return tone === 'danger' ? 'error' : tone;
+}
+
+function mapButtonToneToVariant(tone: Exclude<ButtonTone, 'danger'>): 'default' | 'primary' | 'success' | 'warning' | 'error' | 'ghost' {
+  return tone;
+}
+
+function encodeSelectValue(value: string): string {
+  return value === '' ? EMPTY_SELECT_VALUE : value;
+}
+
+function decodeSelectValue(value: string): string {
+  return value === EMPTY_SELECT_VALUE ? '' : value;
+}
+
+function extractSelectOptions(children: ReactNode): SelectOptionDescriptor[] {
+  return Children.toArray(children).flatMap((child) => {
+    if (!isValidElement(child)) {
+      return [];
+    }
+
+    if (child.type === 'option') {
+      const props = child.props as {
+        children?: ReactNode;
+        disabled?: boolean;
+        value?: string | number | readonly string[];
+      };
+      const value = Array.isArray(props.value)
+        ? props.value.join(',')
+        : props.value == null
+          ? ''
+          : String(props.value);
+
+      return [{
+        disabled: Boolean(props.disabled),
+        label: props.children ?? value,
+        value,
+      }];
+    }
+
+    const props = child.props as { children?: ReactNode };
+    return extractSelectOptions(props.children);
+  });
+}
+
 export function Badge({
   children,
   tone = 'muted',
+  className,
 }: {
   children: ReactNode;
-  tone?: 'muted' | 'success' | 'warning' | 'error' | 'info' | 'default' | 'danger';
+  tone?: BadgeTone;
+  className?: string;
 }): JSX.Element {
-  const normalizedTone = tone === 'default' ? 'muted' : tone === 'danger' ? 'error' : tone;
+  const normalizedTone = normalizeBadgeTone(tone);
   return (
-    <span className={cn('badge', `badge-${normalizedTone}`)}>
-      <span className={cn('status-dot', `status-dot-${normalizedTone}`)} aria-hidden="true" />
-      <span className="badge-text">{children}</span>
-    </span>
+    <ShadcnBadge className={className} variant={mapBadgeToneToVariant(normalizedTone)}>
+      <span
+        aria-hidden="true"
+        className={cn('inline-block size-[0.48rem] shrink-0 rounded-full bg-current', getBadgeDotClassName(normalizedTone))}
+        data-slot="status-dot"
+        data-tone={normalizedTone}
+      />
+      <span data-slot="badge-label">{children}</span>
+    </ShadcnBadge>
   );
 }
 
@@ -350,11 +455,70 @@ export function Field({
 }
 
 export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>): JSX.Element {
-  return <input {...props} className={cn('text-input', props.className)} />;
+  return <ShadcnInput {...props} />;
 }
 
-export function SelectInput(props: React.SelectHTMLAttributes<HTMLSelectElement>): JSX.Element {
-  return <select {...props} className={cn('select-input', props.className)} />;
+export function SelectInput({
+  children,
+  className,
+  defaultValue,
+  disabled,
+  id,
+  onChange,
+  value,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+  'aria-label': ariaLabel,
+}: React.SelectHTMLAttributes<HTMLSelectElement>): JSX.Element {
+  const options = useMemo(() => extractSelectOptions(children), [children]);
+  const currentValue = value == null
+    ? undefined
+    : Array.isArray(value)
+      ? value[0]
+      : String(value);
+  const fallbackValue = defaultValue == null
+    ? undefined
+    : Array.isArray(defaultValue)
+      ? defaultValue[0]
+      : String(defaultValue);
+  const selectedValue = currentValue ?? fallbackValue;
+  const internalValue = selectedValue == null ? undefined : encodeSelectValue(selectedValue);
+
+  return (
+    <ShadcnSelect
+      defaultValue={currentValue == null ? internalValue : undefined}
+      disabled={disabled}
+      onValueChange={(nextValue) => {
+        const resolvedValue = decodeSelectValue(nextValue);
+        onChange?.({
+          currentTarget: { value: resolvedValue },
+          target: { value: resolvedValue },
+        } as React.ChangeEvent<HTMLSelectElement>);
+      }}
+      value={currentValue == null ? undefined : internalValue}
+    >
+      <SelectTrigger
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={ariaInvalid}
+        aria-label={ariaLabel}
+        className={className}
+        id={id}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem
+            disabled={option.disabled}
+            key={`${option.value || 'empty'}-${String(option.label)}`}
+            value={encodeSelectValue(option.value)}
+          >
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </ShadcnSelect>
+  );
 }
 
 export function TextArea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>): JSX.Element {
@@ -368,23 +532,30 @@ export function Button({
   className,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  tone?: 'default' | 'primary' | 'success' | 'warning' | 'error' | 'danger' | 'ghost';
+  tone?: ButtonTone;
   busy?: boolean;
 }): JSX.Element {
-  const normalizedTone = tone === 'danger' ? 'error' : tone;
+  const normalizedTone = normalizeButtonTone(tone);
   const isDisabled = props.disabled || busy;
   return (
-    <button
+    <ShadcnButton
       {...props}
       aria-busy={busy || undefined}
-      className={cn('button', normalizedTone !== 'default' && `button-${normalizedTone}`, className)}
+      className={className}
       data-busy={busy ? 'true' : undefined}
       disabled={isDisabled}
       type={props.type ?? 'button'}
+      variant={mapButtonToneToVariant(normalizedTone)}
     >
-      {busy ? <span className="button-spinner" aria-hidden="true" /> : null}
-      <span className="button-label">{children}</span>
-    </button>
+      {busy ? (
+        <span
+          aria-hidden="true"
+          className="size-[0.9rem] shrink-0 rounded-full border-2 border-current border-r-transparent animate-spin"
+          data-slot="button-spinner"
+        />
+      ) : null}
+      <span data-slot="button-label">{children}</span>
+    </ShadcnButton>
   );
 }
 
@@ -394,16 +565,30 @@ export function ButtonLink({
   className,
   ...props
 }: LinkProps & {
-  tone?: 'default' | 'primary' | 'success' | 'warning' | 'error' | 'danger' | 'ghost';
+  tone?: ButtonTone;
 }): JSX.Element {
-  const normalizedTone = tone === 'danger' ? 'error' : tone;
+  const normalizedTone = normalizeButtonTone(tone);
   return (
-    <Link
-      {...props}
-      className={cn('button-link', normalizedTone !== 'default' && `button-${normalizedTone}`, className)}
-    >
-      {children}
-    </Link>
+    <ShadcnButton asChild className={className} variant={mapButtonToneToVariant(normalizedTone)}>
+      <Link {...props}>{children}</Link>
+    </ShadcnButton>
+  );
+}
+
+export function ButtonAnchor({
+  children,
+  tone = 'default',
+  className,
+  ...props
+}: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+  tone?: ButtonTone;
+}): JSX.Element {
+  const normalizedTone = normalizeButtonTone(tone);
+
+  return (
+    <ShadcnButton asChild className={className} variant={mapButtonToneToVariant(normalizedTone)}>
+      <a {...props}>{children}</a>
+    </ShadcnButton>
   );
 }
 

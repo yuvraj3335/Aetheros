@@ -30,6 +30,23 @@ function expandDisclosure(name: string | RegExp, scope?: HTMLElement): void {
   }
 }
 
+function expectComboboxSelection(name: string | RegExp, text: string | RegExp, scope?: HTMLElement): void {
+  const queries = scope ? within(scope) : screen;
+  expect(queries.getByRole('combobox', { name })).toHaveTextContent(text);
+}
+
+async function chooseComboboxOption(
+  name: string | RegExp,
+  optionName: string | RegExp,
+  scope?: HTMLElement,
+): Promise<void> {
+  const queries = scope ? within(scope) : screen;
+  const combobox = queries.getByRole('combobox', { name });
+  await waitFor(() => expect(combobox).toBeEnabled());
+  fireEvent.pointerDown(combobox, { button: 0, ctrlKey: false, pointerId: 1, pointerType: 'mouse' });
+  fireEvent.click(await screen.findByRole('option', { name: optionName }));
+}
+
 describe('React operator UI pages', () => {
   beforeEach(() => {
     installOperatorUiMocks();
@@ -161,7 +178,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Wizard Progress' });
 
     fireEvent.click(screen.getByRole('button', { name: /Remote Destination/i }));
-    expect(screen.getByLabelText('Destination type')).toHaveValue('http');
+    expectComboboxSelection('Destination type', 'HTTP');
     expect(screen.getByLabelText('Destination id')).toHaveValue('primary-http');
     expect(screen.getByLabelText('Destination URL')).toHaveValue('https://logs.example.com/v1/input');
 
@@ -292,9 +309,9 @@ describe('React operator UI pages', () => {
     fireEvent.click(screen.getByRole('button', { name: /Audit/i }));
     expandDisclosure('Show capture posture');
 
-    fireEvent.change(screen.getByLabelText('Audit channel enabled'), { target: { value: 'yes' } });
-    fireEvent.change(screen.getByLabelText('Capture response bodies'), { target: { value: 'yes' } });
-    fireEvent.change(screen.getByLabelText('Capture error details'), { target: { value: 'no' } });
+    await chooseComboboxOption('Audit channel enabled', 'yes');
+    await chooseComboboxOption('Capture response bodies', 'yes');
+    await chooseComboboxOption('Capture error details', 'no');
 
     fireEvent.click(screen.getByRole('button', { name: /Review/i }));
 
@@ -328,7 +345,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Setup' });
     await screen.findByRole('heading', { name: 'Wizard Progress' });
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
-    fireEvent.change(screen.getByLabelText('File logging enabled'), { target: { value: 'no' } });
+    await chooseComboboxOption('File logging enabled', 'no');
     fireEvent.click(screen.getByRole('button', { name: /Review/i }));
 
     const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
@@ -373,7 +390,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Setup' });
     await screen.findByRole('heading', { name: 'Wizard Progress' });
     fireEvent.click(screen.getByRole('button', { name: /Audit/i }));
-    fireEvent.change(screen.getByLabelText('Audit channel enabled'), { target: { value: 'no' } });
+    await chooseComboboxOption('Audit channel enabled', 'no');
     fireEvent.click(screen.getByRole('button', { name: /Review/i }));
 
     const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
@@ -482,7 +499,7 @@ describe('React operator UI pages', () => {
     expect(await screen.findByRole('heading', { name: 'Datadog path loaded' })).toBeInTheDocument();
     expect(screen.getAllByText(/remote-destination step is prefilled with the Datadog profile/i)[0]).toBeInTheDocument();
     expect(screen.getAllByText('Step 3 of 7')[0]).toBeInTheDocument();
-    expect(screen.getByLabelText('Destination type')).toHaveValue('http');
+    expectComboboxSelection('Destination type', 'HTTP');
     expect(screen.getByLabelText('Destination URL')).toHaveValue('https://http-intake.logs.datadoghq.com/api/v2/logs');
     expect(screen.getByDisplayValue('datadog')).toBeInTheDocument();
     expect(screen.getByDisplayValue('dd-api-key')).toBeInTheDocument();
@@ -599,7 +616,7 @@ describe('React operator UI pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add OTLP destination' }));
 
     expect(await screen.findByRole('heading', { name: 'Add destination draft' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Destination type')).toHaveValue('otlp');
+    expectComboboxSelection('Destination type', 'OTLP destination');
   });
 
   it('applies a destination draft from the outputs route', async () => {
@@ -686,7 +703,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Payload Simulator' });
     expect(screen.getByText('Simulator input')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Replay live traffic or shape a guided sample' })).toBeInTheDocument();
-    expect(await screen.findByRole('option', { name: /HTTP output: primary-http/i })).toBeInTheDocument();
+    expectComboboxSelection('Target output / template', /Routing summary only/i);
     expect(screen.getByRole('button', { name: 'Run simulation' })).toBeInTheDocument();
   });
 
@@ -724,6 +741,9 @@ describe('React operator UI pages', () => {
       },
     });
 
+    const recentEventCombobox = screen.getByRole('combobox', { name: 'Recent event' });
+    await waitFor(() => expect(recentEventCombobox).toBeEnabled());
+    fireEvent.pointerDown(recentEventCombobox, { button: 0, ctrlKey: false, pointerId: 1, pointerType: 'mouse' });
     await waitFor(() => {
       expect(screen.getByRole('option', { name: /#104 GET \/orders \[http.response\]/i })).toBeInTheDocument();
     });
@@ -732,11 +752,8 @@ describe('React operator UI pages', () => {
   it('renders simulator previews from the runtime response payload', async () => {
     renderOperatorUiAt('/ui/simulator');
     await screen.findByRole('heading', { name: 'Payload Simulator' });
-    await screen.findByRole('option', { name: /#103 POST \/checkout \[http.response\]/i });
-    await screen.findByRole('option', { name: /HTTP output: primary-http/i });
-
-    fireEvent.change(screen.getByLabelText('Recent event'), { target: { value: '103' } });
-    fireEvent.change(screen.getByLabelText('Target output / template'), { target: { value: 'output|http|primary-http' } });
+    await chooseComboboxOption('Recent event', /#103 POST \/checkout \[http.response\]/i);
+    await chooseComboboxOption('Target output / template', /HTTP output: primary-http/i);
     fireEvent.click(screen.getByRole('button', { name: 'Run simulation' }));
 
     expect(await screen.findByRole('heading', { name: 'Run facts' })).toBeInTheDocument();
@@ -1063,11 +1080,7 @@ describe('React operator UI pages', () => {
     const exportSection = screen.getByRole('heading', { name: 'Export preview' }).closest('section');
     expect(exportSection).not.toBeNull();
     expandDisclosure('Show export details', exportSection as HTMLElement);
-    fireEvent.change(within(exportSection as HTMLElement).getByRole('combobox'), {
-      target: {
-        value: 'json',
-      },
-    });
+    await chooseComboboxOption('Export format', 'PlugCore JSON', exportSection as HTMLElement);
     expect(await within(exportSection as HTMLElement).findByText(/"preset": "service"/)).toBeInTheDocument();
     expect(exportSection?.querySelector('.code-block-review')).not.toBeNull();
   });
@@ -1317,11 +1330,7 @@ describe('React operator UI pages', () => {
         }, null, 2),
       },
     });
-    fireEvent.change(screen.getByLabelText('Selected revision'), {
-      target: {
-        value: 'logging-cfg-2',
-      },
-    });
+    await chooseComboboxOption('Selected revision', /#2 logging-cfg-2/i);
 
     fireEvent.click(screen.getByRole('button', { name: 'Roll back' }));
 
@@ -1336,11 +1345,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/configuration');
 
     await screen.findByRole('heading', { name: 'Configuration' });
-    fireEvent.change(screen.getByLabelText('Mode'), {
-      target: {
-        value: 'update',
-      },
-    });
+    await chooseComboboxOption('Mode', 'Update');
 
     expect(screen.getByText('Update mode needs a Rule ID before PlugCore can send the request.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Update rule' })).toBeDisabled();
@@ -1371,12 +1376,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/configuration');
 
     await screen.findByRole('heading', { name: 'Configuration' });
-    await screen.findByRole('option', { name: /#3 logging-cfg-3 \(current\)/i });
-    fireEvent.change(screen.getByLabelText('Selected revision'), {
-      target: {
-        value: 'logging-cfg-3',
-      },
-    });
+    await chooseComboboxOption('Selected revision', /#3 logging-cfg-3 \(current\)/i);
     fireEvent.click(screen.getByRole('button', { name: 'View revision' }));
 
     expect(await screen.findByText('revision preview unavailable. Choose another revision or retry once the admin API responds again.')).toBeInTheDocument();
@@ -1390,11 +1390,7 @@ describe('React operator UI pages', () => {
       expect(document.querySelector('.configuration-history-card .timestamp-text')).not.toBeNull();
     });
 
-    fireEvent.change(screen.getByLabelText('Selected revision'), {
-      target: {
-        value: 'logging-cfg-3',
-      },
-    });
+    await chooseComboboxOption('Selected revision', /#3 logging-cfg-3 \(current\)/i);
     fireEvent.click(screen.getByRole('button', { name: 'View revision' }));
 
     await waitFor(() => {
