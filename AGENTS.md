@@ -25,7 +25,8 @@
 1. **Read these files in order:**
    - `AGENTS.md` (this file)
    - `docs/MASTER_PLAN.md` (architecture, abstractions, task details)
-   - `docs/PROGRESS_TRACKER.md` (current status, task table, blockers)
+   - `docs/PROGRESS_TRACKER.md` (current status, active task table, blockers)
+   - `docs/PROGRESS_ARCHIVE.md` (historical completed/superseded task detail when you need older roadmap context)
    - `docs/UI_BACKEND_ARCHITECTURE.md` (if your task touches admin API or operator UI — architecture direction, migration phases P59–P63, and reusable agent prompt)
    - `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` (required for any operator-UI, navigation, layout, typography, workflow, or visual-quality task — **read Section 9 in full for any P124 or P114–P119 task; it contains the owner's blunt diagnosis of every systemic problem that must be fixed**)
 
@@ -52,37 +53,39 @@
   13. ~~**Enterprise UI Recovery II: Shell navigation and route architecture recovery (P111)** — done.~~
   14. ~~**Enterprise UI Recovery II: Typography and alignment system replacement (P112)** — done.~~
   15. ~~**Enterprise UI Recovery II: Shell/page-template/container reset (P113)** — done.~~
-  16. **shadcn/ui + Tailwind migration: Infrastructure setup (P120)** — install Tailwind CSS v4 + shadcn/ui CLI; no visual changes; `cn()` utility added. **Active UI path starts here.**
-  17. **shadcn/ui + Tailwind migration: Atomic component migration (P121)** — migrate Badge, Button, Input, Select, Table, Card, Dialog, Tabs to shadcn/ui.
-  18. **shadcn/ui + Tailwind migration: Shell and layout migration (P122)** — migrate shell.tsx and page-templates.tsx to Tailwind utilities + shadcn Sheet.
-  19. **shadcn/ui + Tailwind migration: CSS cleanup and certification (P123)** — strip styles.css to token layer; all component CSS deleted; migration certified.
-  20. **Post-migration standards re-audit and visual alignment (P124)** — re-verify P111–P113 standards (nav, typography, containers, shell chrome) survived the migration; bring the full UI to the Vercel/GitHub/Linear minimal enterprise aesthetic; **bold improvements beyond P111–P113 baselines are explicitly permitted** — product is in active development.
-  21. **Enterprise UI Recovery II: Dashboard first-impression rebuild (P114)** — one dominant CTA (no-traffic), one primary evidence block (with-traffic). **Uses shadcn/ui; begins after P124.**
-  22. **Enterprise UI Recovery II: Runtime operations surface recovery (P115)** — evidence-first events, row-first channels, denser delivery/spillover/metrics/simulator. Uses shadcn/ui.
-  23. **Enterprise UI Recovery II: Guided workflow recovery (P116)** — one authoring column, summary-before-code review, separate output templates. Uses shadcn/ui.
-  24. **Enterprise UI Recovery II: Policy library and config-review recovery (P117)** — editor above fold, library-first reuse/processing. Uses shadcn/ui.
-  25. **Enterprise UI Recovery II: Discovery, catalog, and help recovery (P118)** — category-led capabilities, compare/select recipes, single-purpose learn. Uses shadcn/ui.
-  26. **Enterprise UI Recovery II: Final certification (P119)** — route-by-route R1–R8 certification. Final UI gate.
-  27. **Enterprise security posture and IAM foundation (P82)** — secure-by-default evaluation, RBAC, CSRF threat model, SBOM. Can parallel with the UI migration (P120–P124) and content rebuild (P114–P119) tracks.
-  28. **Documentation consistency and staleness cleanup (P83)** — stale V1 problem statements, obsolete agent prompt references, cross-reference numbering. After P119.
-  29. **Test coverage expansion for enterprise scenarios (P84)** — auth E2E, broader route coverage, WCAG accessibility foundation.
-  30. **Core proxy/admin concurrency hardening (P85)** — CRITICAL: mutation lock race condition, SSE pump/close race, proxy stream truncation, memory leaks, backpressure, timer/promise leak, rule count limit. Can parallel with the UI migration and content rebuild tracks.
-  31. **Logging delivery reliability hardening (P86)** — CRITICAL: no circuit breaker, silent event drops, config hot-reload race, credential leak in errors, ReDoS, sampling drops, spillover deadlock, HTTP sink state race, inspector overflow. Can parallel with the UI migration and content rebuild tracks.
-  32. **SSRF and input validation hardening (P87)** — proxy/transport URLs not validated against private IPs, XFF log poisoning, config file path traversal, CRLF header injection. Can parallel with P85.
-  33. **React UI robustness and error resilience (P88)** — no error boundaries, no fetch timeout, unsafe API response access, SSE reconnection limits, no destructive action confirmation dialogs, no form validation, hard-coded event limit. Can parallel with the UI migration and content rebuild tracks.
-  34. **⚠️ Dependency security patching (P94)** — 4 active npm vulnerabilities. **CAN RUN IMMEDIATELY in parallel** — no UI dependencies.
-  35. **Code quality and maintainability hardening (P95)** — rules engine ReDoS gap, type cast audit, large file decomposition. After P88.
-  36. **Developer tooling and lint hardening (P96)** — ESLint React hooks + jsx-a11y, CLI structured logging. After P95.
-  37. **Performance optimization (P97)** — policy resolution caching, benchmarking suite. After P95 (can parallel with P96).
-  38. **Frontend polish for enterprise UX (P98)** — dark mode CSS, loading skeletons, API error shape, syntax highlighting. After P119 + P81-T2.
-  39. **Observability metrics and monitoring foundation (P107)** — proxy/plugin/rule metrics. After P85-T5.
-  40. **Deployment manifest and build hardening (P108)** — K8s, Vite code splitting, Docker multi-stage. **CAN RUN IN PARALLEL** — no UI dependencies.
-  41. **Config validation and input safety hardening (P109)** — numeric range validation, API key checks, CLI TLS verification. After P79-T3.
+  16. ~~**Operational doc maintenance (P125)** — done. Historical tracker detail now lives in `docs/PROGRESS_ARCHIVE.md`; `docs/PROGRESS_TRACKER.md` is kept under the agent-readable size target.~~
+  17. ~~**shadcn/ui + Tailwind migration: Infrastructure setup (P120)** — DONE (both T1 and T2 complete).~~
+  18. ~~**shadcn/ui + Tailwind migration: Atomic component migration (P121)** — DONE (both T1 Badge/Button/Input/Select and T2 Card/Table/Dialog/Tabs complete).~~
+  19. **shadcn/ui + Tailwind migration: Shell and layout migration (P122)** — migrate shell.tsx and page-templates.tsx to Tailwind utilities + shadcn Sheet. **← ACTIVE UI TASK (P122-T1)**
+  20. **shadcn/ui + Tailwind migration: CSS cleanup and certification (P123)** — strip styles.css to token layer; all component CSS deleted; migration certified.
+  21. **Post-migration standards re-audit and visual alignment (P124)** — re-verify P111–P113 standards (nav, typography, containers, shell chrome) survived the migration; bring the full UI to the Vercel/GitHub/Linear minimal enterprise aesthetic; **bold improvements beyond P111–P113 baselines are explicitly permitted** — product is in active development.
+  22. **Enterprise UI Recovery II: Dashboard first-impression rebuild (P114)** — one dominant CTA (no-traffic), one primary evidence block (with-traffic). **Uses shadcn/ui; begins after P124.**
+  23. **Enterprise UI Recovery II: Runtime operations surface recovery (P115)** — evidence-first events, row-first channels, denser delivery/spillover/metrics/simulator. Uses shadcn/ui.
+  24. **Enterprise UI Recovery II: Guided workflow recovery (P116)** — one authoring column, summary-before-code review, separate output templates. Uses shadcn/ui.
+  25. **Enterprise UI Recovery II: Policy library and config-review recovery (P117)** — editor above fold, library-first reuse/processing. Uses shadcn/ui.
+  26. **Enterprise UI Recovery II: Discovery, catalog, and help recovery (P118)** — category-led capabilities, compare/select recipes, single-purpose learn. Uses shadcn/ui.
+  27. **Enterprise UI Recovery II: Final certification (P119)** — route-by-route R1–R8 certification. Final UI gate.
+  28. **Enterprise security posture and IAM foundation (P82)** — secure-by-default evaluation, RBAC, CSRF threat model, SBOM. Can parallel with the UI migration (P120–P124) and content rebuild (P114–P119) tracks.
+  29. **Documentation consistency and staleness cleanup (P83)** — stale V1 problem statements, obsolete agent prompt references, cross-reference numbering. After P119.
+  30. **Test coverage expansion for enterprise scenarios (P84)** — auth E2E, broader route coverage, WCAG accessibility foundation.
+  31. **Core proxy/admin concurrency hardening (P85)** — CRITICAL: mutation lock race condition, SSE pump/close race, proxy stream truncation, memory leaks, backpressure, timer/promise leak, rule count limit, HTTP agent keepAliveTimeout. Can parallel with the UI migration and content rebuild tracks.
+  32. **Logging delivery reliability hardening (P86)** — CRITICAL: no circuit breaker, silent event drops, config hot-reload race, credential leak in errors, ReDoS, sampling drops, spillover deadlock, HTTP sink state race, inspector overflow. Can parallel with the UI migration and content rebuild tracks.
+  33. **SSRF and input validation hardening (P87)** — proxy/transport URLs not validated against private IPs, XFF log poisoning, config file path traversal, CRLF header injection, YAML anchor alias DoS. Can parallel with P85.
+  34. **React UI robustness and error resilience (P88)** — no error boundaries, no fetch timeout, unsafe API response access, SSE reconnection limits, SSE buffer size cap, React Query retry count, no destructive action confirmation dialogs, no form validation, hard-coded event limit. Can parallel with the UI migration and content rebuild tracks.
+  35. **⚠️ Dependency security patching (P94)** — 4 active npm vulnerabilities. **CAN RUN IMMEDIATELY in parallel** — no UI dependencies.
+  36. **Code quality and maintainability hardening (P95)** — rules engine ReDoS gap, type cast audit, large file decomposition. After P88.
+  37. **Developer tooling and lint hardening (P96)** — ESLint React hooks + jsx-a11y, CLI structured logging. After P95.
+  38. **Performance optimization (P97)** — policy resolution caching, benchmarking suite. After P95 (can parallel with P96).
+  39. **Frontend polish for enterprise UX (P98)** — dark mode CSS, loading skeletons, API error shape, syntax highlighting. After P119 + P81-T2.
+  40. **Observability metrics and monitoring foundation (P107)** — proxy/plugin/rule metrics. After P85-T5.
+  41. **Deployment manifest and build hardening (P108)** — K8s, Vite code splitting, Docker multi-stage. **CAN RUN IN PARALLEL** — no UI dependencies.
+  42. **Config validation and input safety hardening (P109)** — numeric range validation, API key checks, CLI TLS verification. After P79-T3.
   42. ~~**Enterprise reliability features (P40–P43)** — all done.~~
   43. ~~**DX-first features (P44–P50)** — all done.~~
 - Within the same priority tier, use phase number order then task number order.
 - A task is **blocked** if any of its dependencies have status other than `done`.
 - If the recommended "Next Recommended Task" is unblocked, start there.
+- If the tracker header counts do not match the Status Dashboard counts, flag the mismatch before selecting a task. Do not trust the next-task pointer until the count drift is resolved.
 - If the user specifies a task ID (e.g., "do P2-T3"), work on that task regardless of order.
 - **Never start a new feature task (P40+) while any code-health fix (P54–P57) or shipped-code improvement (P51–P53) task is still pending and unblocked.**
 - **Never start a redesign task (P72+) while the operator-UI bug-hardening task `P71-T1` is still pending and unblocked.**
@@ -224,7 +227,7 @@ Sometimes implementation reveals that the plan is wrong or incomplete. This is e
 
 ```
 Start work:
-  1. Read AGENTS.md, MASTER_PLAN.md, PROGRESS_TRACKER.md
+  1. Read AGENTS.md, MASTER_PLAN.md, PROGRESS_TRACKER.md, and PROGRESS_ARCHIVE.md when historical completed-task context is needed
   2. Pick task (user-specified or highest-priority unblocked)
   3. Restate task ID + acceptance criteria
   4. Code + test
