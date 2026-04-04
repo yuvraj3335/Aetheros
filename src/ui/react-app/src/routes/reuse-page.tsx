@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
+import { AuthoringGuide, AuthoringLeadBand, AuthoringSection } from '../components/authoring.js';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import { Badge, Button, Card, CodeBlock, DisclosureSection, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import { Button, Card, CodeBlock, DisclosureSection, EmptyState, Field, KeyValueList, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 type ReuseKind =
   | 'remote-http-default'
@@ -39,6 +39,25 @@ function isReuseDraftPristine(draft: ReuseDraft): boolean {
 
 function requiresReuseDraftName(kind: ReuseKind): boolean {
   return kind !== 'remote-http-default' && kind !== 'remote-otlp-default';
+}
+
+function getReuseKindLabel(kind: ReuseKind): string {
+  switch (kind) {
+    case 'remote-http-default':
+      return 'Remote default: HTTP';
+    case 'remote-otlp-default':
+      return 'Remote default: OTLP';
+    case 'remote-sink-default':
+      return 'Remote default: sink type';
+    case 'template-http':
+      return 'Template: HTTP output';
+    case 'template-otlp':
+      return 'Template: OTLP output';
+    case 'template-sink':
+      return 'Template: sink output';
+    case 'delivery-template':
+      return 'Template: delivery';
+  }
 }
 
 function applyReuseDraft(
@@ -131,11 +150,126 @@ export function ReusePage(): JSX.Element {
   const config = pluginQuery.data?.config as Record<string, unknown> | undefined;
   const preview = useMemo(() => (config ? applyReuseDraft(config, draft) : null), [config, draft]);
   const remoteDefaults = (config?.remoteDefaults as Record<string, unknown> | undefined) ?? {};
+  const remoteSinkDefaults = (remoteDefaults.sinks as Record<string, unknown> | undefined) ?? {};
   const templateOutputs = ((config?.templates as Record<string, unknown> | undefined)?.outputs as Record<string, unknown> | undefined) ?? {};
+  const httpTemplates = (templateOutputs.http as Record<string, unknown> | undefined) ?? {};
+  const otlpTemplates = (templateOutputs.otlp as Record<string, unknown> | undefined) ?? {};
+  const sinkTemplates = (templateOutputs.sinks as Record<string, unknown> | undefined) ?? {};
   const deliveryTemplates = ((config?.templates as Record<string, unknown> | undefined)?.delivery as Record<string, unknown> | undefined) ?? {};
-  const outputTemplateCount = Object.values(templateOutputs).reduce((total, entry) => (
-    total + countEntries(entry as Record<string, unknown> | undefined)
-  ), 0);
+  const remoteDefaultCount = Number(Boolean(remoteDefaults.http)) + Number(Boolean(remoteDefaults.otlp)) + countEntries(remoteSinkDefaults);
+  const outputTemplateCount = countEntries(httpTemplates) + countEntries(otlpTemplates) + countEntries(sinkTemplates);
+  const totalReusableEntries = remoteDefaultCount + outputTemplateCount + countEntries(deliveryTemplates);
+  const draftKindLabel = getReuseKindLabel(draft.kind);
+  const previewStatus = preview?.error
+    ? 'Needs fixes'
+    : preview
+      ? 'Ready to review'
+      : 'Waiting for draft input';
+  const deleteRows = [
+    ...(remoteDefaults.http ? [{
+      key: 'remote-default-http',
+      kind: 'Remote default',
+      actionKind: 'remote-http-default' as ReuseKind,
+      name: 'http',
+      detail: 'Shared HTTP defaults applied before per-destination overrides.',
+    }] : []),
+    ...(remoteDefaults.otlp ? [{
+      key: 'remote-default-otlp',
+      kind: 'Remote default',
+      actionKind: 'remote-otlp-default' as ReuseKind,
+      name: 'otlp',
+      detail: 'Shared OTLP defaults applied before per-destination overrides.',
+    }] : []),
+    ...Object.keys(remoteSinkDefaults).map((name) => ({
+      key: `remote-sink-${name}`,
+      kind: 'Remote sink default',
+      actionKind: 'remote-sink-default' as ReuseKind,
+      name,
+      detail: 'Shared sink-type defaults available to downstream sink definitions.',
+    })),
+    ...Object.keys(deliveryTemplates).map((name) => ({
+      key: `delivery-${name}`,
+      kind: 'Delivery template',
+      actionKind: 'delivery-template' as ReuseKind,
+      name,
+      detail: 'Shared queue, retry, and spillover defaults for delivery policy.',
+    })),
+    ...Object.keys(httpTemplates).map((name) => ({
+      key: `http-${name}`,
+      kind: 'HTTP output template',
+      actionKind: 'template-http' as ReuseKind,
+      name,
+      detail: 'Reusable HTTP destination template.',
+    })),
+    ...Object.keys(otlpTemplates).map((name) => ({
+      key: `otlp-${name}`,
+      kind: 'OTLP output template',
+      actionKind: 'template-otlp' as ReuseKind,
+      name,
+      detail: 'Reusable OTLP destination template.',
+    })),
+    ...Object.keys(sinkTemplates).map((name) => ({
+      key: `sink-${name}`,
+      kind: 'Sink output template',
+      actionKind: 'template-sink' as ReuseKind,
+      name,
+      detail: 'Reusable sink-backed destination template.',
+    })),
+  ];
+  const librarySections = [
+    {
+      key: 'remote-defaults',
+      title: 'Remote defaults',
+      summary: 'Shared HTTP, OTLP, and sink defaults resolved before any concrete destination overrides.',
+      count: remoteDefaultCount,
+      items: [
+        ...(remoteDefaults.http ? [{ key: 'remote-http', name: 'http', detail: 'HTTP remote default' }] : []),
+        ...(remoteDefaults.otlp ? [{ key: 'remote-otlp', name: 'otlp', detail: 'OTLP remote default' }] : []),
+        ...Object.keys(remoteSinkDefaults).map((name) => ({
+          key: `remote-sink-default-${name}`,
+          name,
+          detail: 'Sink-type remote default',
+        })),
+      ],
+      previewValue: remoteDefaults,
+    },
+    {
+      key: 'output-templates',
+      title: 'Output templates',
+      summary: 'Named HTTP, OTLP, and sink templates downstream authors can resolve into concrete outputs.',
+      count: outputTemplateCount,
+      items: [
+        ...Object.keys(httpTemplates).map((name) => ({
+          key: `template-http-${name}`,
+          name,
+          detail: 'HTTP output template',
+        })),
+        ...Object.keys(otlpTemplates).map((name) => ({
+          key: `template-otlp-${name}`,
+          name,
+          detail: 'OTLP output template',
+        })),
+        ...Object.keys(sinkTemplates).map((name) => ({
+          key: `template-sink-${name}`,
+          name,
+          detail: 'Sink output template',
+        })),
+      ],
+      previewValue: templateOutputs,
+    },
+    {
+      key: 'delivery-templates',
+      title: 'Delivery templates',
+      summary: 'Shared queue, retry, and spillover defaults that keep delivery posture consistent across channels.',
+      count: countEntries(deliveryTemplates),
+      items: Object.keys(deliveryTemplates).map((name) => ({
+        key: `delivery-template-${name}`,
+        name,
+        detail: 'Delivery template',
+      })),
+      previewValue: deliveryTemplates,
+    },
+  ];
   const setDraftValue = <Key extends keyof ReuseDraft>(key: Key, value: ReuseDraft[Key]) => {
     setDraft((current) => ({ ...current, [key]: value }));
   };
@@ -178,6 +312,208 @@ export function ReusePage(): JSX.Element {
     }
   };
 
+  const draftCard = (
+    <Card
+      {...withHelpId({
+        title: 'Create or update reusable config',
+        subtitle: 'Move one shared default or template from a narrow draft into the reusable library without letting raw JSON dominate the page.',
+        className: 'authoring-workspace-card authoring-primary-workspace',
+      }, 'templates-defaults')}
+    >
+      <section className="reuse-draft-stage">
+        <div className="reuse-draft-stage-copy">
+          <p className="eyebrow">Reusable asset draft</p>
+          <h3>Shape one shared definition before it joins the reusable library</h3>
+          <p className="muted-copy">
+            Keep the current draft primary here. The live library moves below as supporting reference so operators can
+            compare scope and naming without bouncing between competing JSON blocks.
+          </p>
+        </div>
+        <div className="reuse-draft-stage-side">
+          <p className="eyebrow">Draft scope</p>
+          <KeyValueList
+            entries={[
+              { label: 'Selected kind', value: draftKindLabel },
+              { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },
+              { label: 'Merge model', value: 'Live config + one reusable draft' },
+            ]}
+          />
+        </div>
+      </section>
+
+      <div className="authoring-section-stack authoring-primary-column">
+        <AuthoringSection
+          title="Definition details"
+          summary="Choose the reusable asset type first, then name it clearly so outputs and delivery policies can reference it without guesswork."
+        >
+          <Field {...withHelpId({ label: 'Kind' }, 'templates-defaults')}>
+            <SelectInput
+              value={draft.kind}
+              onChange={(event) => setDraftValue('kind', event.currentTarget.value as ReuseKind)}
+            >
+              <option value="remote-http-default">Remote default: HTTP</option>
+              <option value="remote-otlp-default">Remote default: OTLP</option>
+              <option value="remote-sink-default">Remote default: sink type</option>
+              <option value="template-http">Template: HTTP output</option>
+              <option value="template-otlp">Template: OTLP output</option>
+              <option value="template-sink">Template: sink output</option>
+              <option value="delivery-template">Template: delivery</option>
+            </SelectInput>
+          </Field>
+          <Field
+            {...withHelpId({
+              label: 'Name / type',
+              hint: 'Required for sink defaults and named templates.',
+            }, 'templates-defaults')}
+          >
+            <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
+          </Field>
+          <Field {...withHelpId({ label: 'Change summary' }, 'templates-defaults')}>
+            <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
+          </Field>
+        </AuthoringSection>
+
+        <AuthoringSection
+          title="Reusable config JSON"
+          summary="Paste the exact remote-default, output-template, or delivery-template payload you want the runtime to resolve."
+          layout="stack"
+        >
+          <Field {...withHelpId({ label: 'Reusable config JSON' }, 'templates-defaults')}>
+            <TextArea
+              rows={14}
+              value={draft.json}
+              onChange={(event) => setDraftValue('json', event.currentTarget.value)}
+              placeholder='{"headers":{"x-env":"prod"},"timeoutMs":2000}'
+            />
+          </Field>
+        </AuthoringSection>
+
+        <DisclosureSection
+          className="authoring-review-disclosure reuse-review-disclosure"
+          defaultOpen={Boolean(preview?.error)}
+          meta={previewStatus}
+          openLabel="Show merged config preview"
+          closeLabel="Hide merged config preview"
+          summary="Review the merged config that will be applied through config history."
+          title="Preview"
+        >
+          {preview?.error ? (
+            <Notice tone="danger">{preview.error}</Notice>
+          ) : preview ? (
+            <CodeBlock className="code-block-review" language="json" value={JSON.stringify(preview.config, null, 2)} />
+          ) : (
+            <Notice tone="info">Fill in the reusable definition to generate a merged config preview here before you apply it.</Notice>
+          )}
+        </DisclosureSection>
+      </div>
+
+      <div className="button-row workflow-action-row">
+        <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
+          Apply reusable config
+        </Button>
+        <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-reuse-draft.yaml') : undefined}>
+          Export YAML
+        </Button>
+      </div>
+    </Card>
+  );
+
+  const libraryCard = (
+    <Card
+      {...withHelpId({
+        title: 'Reusable library',
+        subtitle: 'Review the live defaults and templates as supporting reference while the active draft stays in the main workspace above.',
+        className: 'authoring-summary-card reuse-library-card',
+      }, 'templates-defaults')}
+    >
+      {totalReusableEntries === 0 ? (
+        <EmptyState
+          title="No reusable definitions live yet."
+          message="Create a shared default or template above to start building a reusable library for outputs and delivery policy."
+        />
+      ) : (
+        <div className="authoring-library-shell">
+          {librarySections.map((section) => (
+            <section key={section.key} className="authoring-library-row">
+              <div className="authoring-library-row-head">
+                <div className="authoring-library-row-copy">
+                  <h3>{section.title}</h3>
+                  <p className="muted-copy">{section.summary}</p>
+                </div>
+                <div className="authoring-library-row-meta">
+                  <p className="eyebrow">{section.count} live</p>
+                  <p className="muted-copy">Supporting reference</p>
+                </div>
+              </div>
+
+              {section.items.length > 0 ? (
+                <div className="stack-list authoring-library-index">
+                  {section.items.map((item) => (
+                    <div key={item.key} className="list-row">
+                      <div className="list-row-wrap">
+                        <strong>{item.name}</strong>
+                        <p className="muted-copy">{item.detail}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <Notice tone="info">No {section.title.toLowerCase()} are configured yet.</Notice>
+              )}
+
+              <DisclosureSection
+                className="authoring-preview-panel authoring-library-disclosure"
+                defaultOpen={false}
+                openLabel="Show resolved JSON"
+                closeLabel="Hide resolved JSON"
+                meta={`${section.count} live`}
+                summary="Open the raw JSON only when you need to verify exact shape or copy a definition into a new draft."
+                title="Resolved JSON"
+              >
+                {section.count > 0 ? (
+                  <CodeBlock className="code-block-review" language="json" value={JSON.stringify(section.previewValue, null, 2)} />
+                ) : (
+                  <Notice tone="info">There is no live JSON to review for this library section yet.</Notice>
+                )}
+              </DisclosureSection>
+            </section>
+          ))}
+
+          <section className="authoring-library-row authoring-library-row-compact">
+            <div className="authoring-library-row-head">
+              <div className="authoring-library-row-copy">
+                <h3>Remove definitions</h3>
+                <p className="muted-copy">
+                  Trim the live reusable library by name without giving deletions equal weight to the main authoring draft.
+                </p>
+              </div>
+              <div className="authoring-library-row-meta">
+                <p className="eyebrow">{deleteRows.length} removable</p>
+                <p className="muted-copy">Use with care</p>
+              </div>
+            </div>
+
+            {deleteRows.length > 0 ? (
+              <div className="stack-list authoring-library-index">
+                {deleteRows.map((row) => (
+                  <div key={row.key} className="list-row">
+                    <div className="list-row-wrap">
+                      <strong>{row.name}</strong>
+                      <p className="muted-copy">{row.kind}. {row.detail}</p>
+                    </div>
+                    <Button tone="danger" onClick={() => handleDelete(row.actionKind, row.name)}>Remove</Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Notice tone="info">No reusable entries are available for removal yet.</Notice>
+            )}
+          </section>
+        </div>
+      )}
+    </Card>
+  );
+
   return (
     <AuthoringPageTemplate
       header={(
@@ -194,6 +530,39 @@ export function ReusePage(): JSX.Element {
           }, 'templates-defaults')}
         />
       )}
+      lead={(
+        <AuthoringLeadBand
+          eyebrow="Reusable authoring"
+          title="Build one shared default or template at a time"
+          summary="Keep the current reusable draft in one dominant workspace, then use the library below as supporting evidence instead of letting every JSON block compete for attention."
+          stats={[
+            {
+              label: 'Remote defaults',
+              value: remoteDefaultCount,
+              detail: 'Shared HTTP, OTLP, and sink defaults the runtime resolves before explicit per-destination overrides.',
+            },
+            {
+              label: 'Output templates',
+              value: outputTemplateCount,
+              detail: 'Named HTTP, OTLP, and sink templates available to guided destination workflows.',
+            },
+            {
+              label: 'Delivery templates',
+              value: countEntries(deliveryTemplates),
+              detail: 'Shared queue, retry, and spillover defaults operators can reuse consistently.',
+            },
+          ]}
+          sideEyebrow="Current draft"
+          sideTitle="Keep the reusable story narrow"
+          sideSummary="Type, name, and merged-config evidence should all describe one reusable asset before it lands in the shared library."
+          sideFacts={[
+            { label: 'Selected kind', value: draftKindLabel },
+            { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },
+            { label: 'Preview status', value: previewStatus },
+            { label: 'Library footprint', value: totalReusableEntries > 0 ? `${totalReusableEntries} live definitions` : 'Library is still empty' },
+          ]}
+        />
+      )}
       bodyClassName="authoring-workflow-grid"
       mainClassName="page-stack"
       main={!config ? (
@@ -203,167 +572,29 @@ export function ReusePage(): JSX.Element {
           message="PlugCore has not exposed a logging config snapshot yet."
           tone={pluginQuery.isLoading ? 'loading' : 'error'}
         />
-      ) : (
-        <>
-          <Card {...withHelpId({ title: 'Create or update reusable config', className: 'reuse-draft-card authoring-workspace-card authoring-primary-workspace' }, 'templates-defaults')}>
-            <div className="authoring-section-stack authoring-primary-column">
-              <AuthoringSection
-                title="Definition details"
-                summary="Choose the reusable asset type first, then name it clearly so outputs and delivery policies can reference it without guesswork."
-              >
-                <Field {...withHelpId({ label: 'Kind' }, 'templates-defaults')}>
-                  <SelectInput
-                    value={draft.kind}
-                    onChange={(event) => setDraftValue('kind', event.currentTarget.value as ReuseKind)}
-                  >
-                    <option value="remote-http-default">Remote default: HTTP</option>
-                    <option value="remote-otlp-default">Remote default: OTLP</option>
-                    <option value="remote-sink-default">Remote default: sink type</option>
-                    <option value="template-http">Template: HTTP output</option>
-                    <option value="template-otlp">Template: OTLP output</option>
-                    <option value="template-sink">Template: sink output</option>
-                    <option value="delivery-template">Template: delivery</option>
-                  </SelectInput>
-                </Field>
-                <Field
-                  {...withHelpId({
-                    label: 'Name / type',
-                    hint: 'Required for sink defaults and named templates.',
-                  }, 'templates-defaults')}
-                >
-                  <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
-                </Field>
-                <Field {...withHelpId({ label: 'Change summary' }, 'templates-defaults')}>
-                  <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
-                </Field>
-              </AuthoringSection>
-
-              <AuthoringSection
-                title="Reusable config JSON"
-                summary="Paste the exact remote-default, output-template, or delivery-template payload you want the runtime to resolve."
-                layout="stack"
-              >
-                <Field {...withHelpId({ label: 'Reusable config JSON' }, 'templates-defaults')}>
-                  <TextArea
-                    rows={14}
-                    value={draft.json}
-                    onChange={(event) => setDraftValue('json', event.currentTarget.value)}
-                    placeholder='{"headers":{"x-env":"prod"},"timeoutMs":2000}'
-                  />
-                </Field>
-              </AuthoringSection>
-            </div>
-
-            {preview?.error ? (
-              <Notice tone="danger">{preview.error}</Notice>
-            ) : preview ? (
-              <section className="authoring-preview-panel">
-                <div className="authoring-preview-panel-head">
-                  <div>
-                    <h3>Preview</h3>
-                    <p className="table-subtle">Review the merged config that will be applied through config history.</p>
-                  </div>
-                </div>
-                <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
-              </section>
-            ) : (
-              <Notice tone="info">Fill in the reusable definition to generate a merged config preview here before you apply it.</Notice>
-            )}
-          </Card>
-
-          <Card
-            {...withHelpId({
-              title: 'Reusable library',
-              subtitle: 'Review the live defaults and templates first, then open a focused draft when you need to change one.',
-              className: 'authoring-surface-card reuse-library-card authoring-workspace-card',
-            }, 'templates-defaults')}
-          >
-            <AuthoringStatStrip
-              stats={[
-                {
-                  label: 'Remote defaults',
-                  value: countEntries(remoteDefaults),
-                  detail: 'Shared HTTP, OTLP, and sink defaults the runtime can fan out into concrete outputs.',
-                },
-                {
-                  label: 'Output templates',
-                  value: outputTemplateCount,
-                  detail: 'Named output building blocks currently available to guided destination workflows.',
-                },
-                {
-                  label: 'Delivery templates',
-                  value: countEntries(deliveryTemplates),
-                  detail: 'Shared queue, retry, and spillover defaults operators can apply consistently.',
-                },
-              ]}
-            />
-
-            <div className="authoring-preview-stack">
-              <DisclosureSection
-                className="authoring-preview-panel"
-                defaultOpen={false}
-                openLabel="Show remote defaults"
-                closeLabel="Hide remote defaults"
-                summary="Live shared defaults resolved by outputs before explicit per-destination overrides."
-                title="Remote defaults"
-              >
-                <CodeBlock language="json" value={JSON.stringify(remoteDefaults, null, 2)} />
-              </DisclosureSection>
-              <DisclosureSection
-                className="authoring-preview-panel"
-                defaultOpen={false}
-                openLabel="Show output templates"
-                closeLabel="Hide output templates"
-                summary="Named HTTP, OTLP, and sink templates currently available to workflow authors."
-                title="Output templates"
-              >
-                <CodeBlock language="json" value={JSON.stringify(templateOutputs, null, 2)} />
-              </DisclosureSection>
-              <DisclosureSection
-                className="authoring-preview-panel"
-                defaultOpen={false}
-                openLabel="Show delivery templates"
-                closeLabel="Hide delivery templates"
-                summary="Shared delivery defaults used to keep queue, retry, and spillover posture consistent."
-                title="Delivery templates"
-              >
-                <CodeBlock language="json" value={JSON.stringify(deliveryTemplates, null, 2)} />
-              </DisclosureSection>
-            </div>
-          </Card>
-        </>
-      )}
+      ) : draftCard}
       rail={config ? (
         <AuthoringGuide
           eyebrow="Apply Path"
           title="Draft reusable config"
-          summary="Build one reusable definition at a time, preview the merged logging config, then commit it through the same config-history path used by the rest of the authoring UI."
+          summary="Build one reusable definition at a time, review one merged config, then commit it through the same config-history path used by the rest of the authoring UI."
           className="authoring-sidebar-rail authoring-support-rail"
           collapsible
           defaultOpen={false}
           openLabel="Show reusable-config guide"
           closeLabel="Hide reusable-config guide"
           facts={[
-            { label: 'Selected kind', value: draft.kind.replaceAll('-', ' ') },
+            { label: 'Selected kind', value: draftKindLabel },
             { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },
-            { label: 'Preview status', value: preview?.error ? 'Needs fixes' : preview ? 'Ready to review' : 'Waiting for draft input' },
+            { label: 'Preview status', value: previewStatus },
             { label: 'Revision note', value: draft.changeSummary.trim() || 'Uses default apply summary' },
+            { label: 'Library scope', value: totalReusableEntries > 0 ? `${totalReusableEntries} live definitions` : 'No live definitions yet' },
           ]}
-          actions={(
-            <>
-              <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
-                Apply reusable config
-              </Button>
-              <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-reuse-draft.yaml') : undefined}>
-                Export YAML
-              </Button>
-            </>
-          )}
         >
           {preview?.error ? (
             <Notice tone="danger">{preview.error}</Notice>
-          ) : preview && !preview.error ? (
-            <Badge tone="success">Preview ready</Badge>
+          ) : preview ? (
+            <Notice tone="info">Review the merged config inside the draft workspace before you apply or export it.</Notice>
           ) : (
             <Notice tone="info">
               Keep shared defaults and templates intentionally narrow so operators can still understand what each
@@ -372,36 +603,7 @@ export function ReusePage(): JSX.Element {
           )}
         </AuthoringGuide>
       ) : undefined}
-      sections={config ? (
-        <Card
-          {...withHelpId({
-            title: 'Quick deletes',
-            subtitle: 'Remove a reusable definition by name from the current config.',
-            className: 'reuse-delete-card authoring-workspace-card',
-          }, 'templates-defaults')}
-        >
-          <div className="stack-list">
-            {Object.keys((config.templates as Record<string, unknown> | undefined)?.delivery as Record<string, unknown> ?? {}).map((name) => (
-              <div key={`delivery-${name}`} className="list-row">
-                <div>
-                  <strong>{name}</strong>
-                  <p className="muted-copy">Delivery template</p>
-                </div>
-                <Button tone="danger" onClick={() => handleDelete('delivery-template', name)}>Delete</Button>
-              </div>
-            ))}
-            {Object.keys((((config.templates as Record<string, unknown> | undefined)?.outputs as Record<string, unknown> | undefined)?.http as Record<string, unknown> | undefined) ?? {}).map((name) => (
-              <div key={`http-${name}`} className="list-row">
-                <div>
-                  <strong>{name}</strong>
-                  <p className="muted-copy">HTTP output template</p>
-                </div>
-                <Button tone="danger" onClick={() => handleDelete('template-http', name)}>Delete</Button>
-              </div>
-            ))}
-          </div>
-        </Card>
-      ) : undefined}
+      sections={config ? libraryCard : undefined}
     />
   );
 }

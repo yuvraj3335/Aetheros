@@ -639,7 +639,7 @@ describe('React operator UI pages', () => {
       },
     });
 
-    const previewCard = (await screen.findByRole('heading', { name: 'Review the merged config' })).closest('.authoring-guide-card');
+    const previewCard = (await screen.findByRole('heading', { name: 'Review the merged config' })).closest('.disclosure-section');
     expect(previewCard).not.toBeNull();
     expandDisclosure('Show merged config preview', previewCard as HTMLElement);
     expect(previewCard).toHaveTextContent(/backup-http/);
@@ -943,7 +943,8 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/reuse');
     await screen.findByRole('heading', { name: 'Reusable Config' });
     await screen.findByText('Create or update reusable config');
-    expect(screen.getByText('Quick deletes')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Reusable library' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Remove definitions' })).toBeInTheDocument();
   });
 
   it('keeps reusable-config apply actions disabled until the draft has a valid name and JSON body', async () => {
@@ -951,7 +952,6 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Reusable Config' });
     await screen.findByText('Create or update reusable config');
-    expect(screen.queryByRole('heading', { name: 'Preview' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('Reusable config JSON'), {
@@ -997,7 +997,6 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Processing' });
     await screen.findByText('Create or update processing assets');
-    expect(screen.queryByRole('heading', { name: 'Preview' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('Template / profile JSON'), {

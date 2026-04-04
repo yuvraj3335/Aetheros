@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../../../src/ui/react-app/src/components/authoring.js';
+import { AuthoringGuide, AuthoringLeadBand, AuthoringSection, AuthoringStatStrip } from '../../../src/ui/react-app/src/components/authoring.js';
 import {
   Button,
   Card,
@@ -189,6 +189,24 @@ function SharedPrimitiveHarness(): JSX.Element {
         description={<p>Calmer shared styles should still preserve the same reusable structure.</p>}
         actions={<Button tone="primary">Review changes</Button>}
       />
+      <AuthoringLeadBand
+        eyebrow="Authoring focus"
+        title="Keep one workspace primary"
+        summary="Lead bands keep the page focused on the active authoring flow before operators inspect supporting evidence."
+        stats={[
+          {
+            label: 'Live assets',
+            value: '4',
+            detail: 'Reference the library without letting it overpower the current draft.',
+          },
+        ]}
+        sideEyebrow="Review posture"
+        sideTitle="Supporting evidence stays secondary"
+        sideSummary="Action rails and supporting sections should reinforce the draft, not compete with it."
+        sideFacts={[
+          { label: 'Preview', value: 'Ready' },
+        ]}
+      />
       <Card
         title="Runtime summary"
         subtitle="Key signals stay grouped under the same shared card header structure."
@@ -303,6 +321,7 @@ describe('shared UI components', () => {
     const fieldControl = container.querySelector('.field-control');
     const tableWrap = container.querySelector('.table-wrap');
     const emptyState = screen.getByRole('heading', { name: 'No spillover backlog' }).closest('.empty-state');
+    const authoringLeadBand = screen.getByRole('heading', { name: 'Keep one workspace primary' }).closest('.authoring-focus-band');
     const authoringSection = screen.getByRole('heading', { name: 'Draft details' }).closest('.workflow-section');
     const authoringGuide = screen.getByRole('heading', { name: 'Preview before apply' }).closest('.authoring-guide-card');
     const authoringStatStrip = container.querySelector('.authoring-stat-strip');
@@ -316,6 +335,8 @@ describe('shared UI components', () => {
     expect(tableWrap).not.toBeNull();
     expect(screen.getByRole('columnheader', { name: 'Destination' })).toBeInTheDocument();
     expect(authoringStatStrip).not.toBeNull();
+    expect(authoringLeadBand?.querySelector('.authoring-focus-band-main')).not.toBeNull();
+    expect(authoringLeadBand?.querySelector('.authoring-focus-band-side')).not.toBeNull();
     expect(authoringSection).not.toBeNull();
     expect(authoringGuide?.querySelector('.workflow-guide-copy')).not.toBeNull();
     expect(authoringGuide).toHaveClass('authoring-sidebar-rail');
@@ -402,6 +423,8 @@ describe('shared UI components', () => {
     const nestedCardRule = extractStyleRule('nested-card');
     const authoringWorkspaceCardRule = extractStyleRule('authoring-workspace-card');
     const authoringSidebarRailRule = extractStyleRule('authoring-sidebar-rail');
+    const authoringFocusBandRule = extractStyleRule('authoring-focus-band');
+    const authoringLibraryRowRule = extractStyleRule('authoring-library-row');
     const workflowFormGridRule = extractStyleRule('workflow-form-grid');
     const configurationInteropGridRule = extractStyleRule('configuration-interop-grid');
     const outputsWorkflowGridRule = extractStyleRule('outputs-workflow-grid');
@@ -454,6 +477,9 @@ describe('shared UI components', () => {
     expect(authoringWorkspaceCardRule).toContain('background: transparent');
     expect(authoringSidebarRailRule).toContain('padding: 1rem var(--route-content-inline)');
     expect(authoringSidebarRailRule).toContain('border: 0');
+    expect(authoringFocusBandRule).toContain('grid-template-columns: minmax(0, 1.2fr) minmax(16rem, 0.8fr)');
+    expect(authoringFocusBandRule).toContain('border-bottom: 1px solid var(--border-subtle)');
+    expect(authoringLibraryRowRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(workflowFormGridRule).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
     expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(outputsWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
@@ -519,6 +545,7 @@ describe('shared UI components', () => {
     const discoveryFocusCardRule = extractSelectorRule('.discovery-focus-card');
     const workflowGuideRule = extractSelectorRule('.workflow-guide-card');
     const authoringWorkflowGridRule = extractSelectorRule('.authoring-workflow-grid');
+    const authoringFocusBandRule = extractSelectorRule('.authoring-focus-band');
     const authoringHeaderRule = extractSelectorRule('.authoring-workspace-card .card-header');
     const authoringBodyRule = extractSelectorRule('.authoring-workspace-card .card-body');
     const authoringSidebarRailRule = extractSelectorRule('.authoring-sidebar-rail');
@@ -562,6 +589,7 @@ describe('shared UI components', () => {
     expect(discoveryFocusCardRule).toContain('padding: 0 var(--route-content-inline)');
     expect(workflowGuideRule).toContain('padding: 1rem var(--route-content-inline)');
     expect(authoringWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(authoringFocusBandRule).toContain('padding: 0 var(--route-content-inline) 1rem');
     expect(authoringHeaderRule).toContain('padding-inline: var(--route-content-inline)');
     expect(authoringBodyRule).toContain('padding-inline: var(--route-content-inline)');
     expect(authoringSidebarRailRule).toContain('padding: 1rem var(--route-content-inline)');

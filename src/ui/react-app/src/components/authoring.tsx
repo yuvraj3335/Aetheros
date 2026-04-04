@@ -150,3 +150,49 @@ export function AuthoringStatStrip({
     </dl>
   );
 }
+
+export function AuthoringLeadBand({
+  eyebrow,
+  title,
+  summary,
+  stats,
+  sideEyebrow,
+  sideTitle,
+  sideSummary,
+  sideFacts,
+  sideActions,
+  className,
+}: {
+  eyebrow?: string;
+  title: string;
+  summary: string;
+  stats?: Array<{ label: string; value: ReactNode; detail?: ReactNode }>;
+  sideEyebrow?: string;
+  sideTitle?: string;
+  sideSummary?: string;
+  sideFacts?: Array<{ label: string; value: ReactNode }>;
+  sideActions?: ReactNode;
+  className?: string;
+}): JSX.Element {
+  return (
+    <section className={cn('authoring-focus-band', className)}>
+      <div className="authoring-focus-band-main">
+        <div className="authoring-focus-band-copy">
+          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+          <h2>{title}</h2>
+          <p className="muted-copy">{summary}</p>
+        </div>
+        {stats?.length ? <AuthoringStatStrip className="authoring-focus-stats" stats={stats} /> : null}
+      </div>
+      {(sideTitle || sideSummary || sideFacts?.length || sideActions) ? (
+        <div className="authoring-focus-band-side">
+          {sideEyebrow ? <p className="eyebrow">{sideEyebrow}</p> : null}
+          {sideTitle ? <h3>{sideTitle}</h3> : null}
+          {sideSummary ? <p className="muted-copy">{sideSummary}</p> : null}
+          {sideFacts?.length ? <KeyValueList entries={sideFacts} /> : null}
+          {sideActions ? <div className="button-row workflow-action-row">{sideActions}</div> : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}

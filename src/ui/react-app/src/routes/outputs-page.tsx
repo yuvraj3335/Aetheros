@@ -1,21 +1,22 @@
 import { useMemo, useState } from 'react';
 import type { LoggingPluginDetailResponse } from '../../../../shared/api-types.js';
-import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
+import { AuthoringGuide, AuthoringLeadBand, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { formatNumber } from '../lib/format.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseCommaList, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import {
-  Badge,
   Button,
   ButtonLink,
   Card,
   CodeBlock,
   DataTable,
+  DisclosureSection,
   EmptyState,
   Field,
   HealthBadge,
+  KeyValueList,
   Notice,
   PageHeader,
   SelectInput,
@@ -74,6 +75,10 @@ function createInitialDraft(): AddDestinationDraft {
     sinkConfigJson: '',
     changeSummary: '',
   };
+}
+
+function getDestinationTypeLabel(type: AddDestinationType): string {
+  return type === 'sinks' ? 'Sink' : type.toUpperCase();
 }
 
 function collectOutputs(plugin: LoggingPluginDetailResponse | undefined) {
@@ -238,6 +243,12 @@ export function OutputsPage(): JSX.Element {
   const healthyDestinations = outputs.filter((output) => output.health === 'healthy').length;
   const destinationsNeedingAttention = outputs.filter((output) => output.health !== 'healthy').length;
   const channelsRepresented = new Set(outputs.map((output) => output.channel)).size;
+  const draftTypeLabel = getDestinationTypeLabel(draft.type);
+  const previewStatus = preview?.error
+    ? 'Needs fixes'
+    : preview
+      ? 'Ready to review'
+      : 'Waiting for live config';
   const setDraftValue = <Key extends keyof AddDestinationDraft>(key: Key, value: AddDestinationDraft[Key]) => {
     setDraft((current) => ({ ...current, [key]: value }));
   };
@@ -280,7 +291,7 @@ export function OutputsPage(): JSX.Element {
       openLabel="Show authoring guide"
       closeLabel="Hide authoring guide"
       facts={[
-        { label: 'Selected draft', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
+        { label: 'Selected draft', value: draftTypeLabel },
         {
           label: 'Preview state',
           value: preview?.error ? 'fix local draft errors first' : preview ? 'merged config ready to review' : 'waiting for live config',
@@ -306,6 +317,305 @@ export function OutputsPage(): JSX.Element {
     </AuthoringGuide>
   );
 
+  const draftGuide = (
+    <AuthoringGuide
+      className="authoring-sidebar-rail authoring-support-rail"
+      eyebrow="Apply path"
+      title="Apply destination draft"
+      summary="Keep the draft narrow, review one merged config, then commit it through config history once it reads clearly."
+      collapsible
+      defaultOpen={false}
+      openLabel="Show destination apply guide"
+      closeLabel="Hide destination apply guide"
+      facts={[
+        { label: 'Selected transport', value: draftTypeLabel },
+        { label: 'Preview state', value: previewStatus },
+        { label: 'Live destinations', value: formatNumber(totalDestinations) },
+        { label: 'Apply note', value: draft.changeSummary.trim() || 'Uses default apply summary' },
+      ]}
+    >
+      {preview?.error ? (
+        <Notice tone="danger">{preview.error}</Notice>
+      ) : preview ? (
+        <Notice tone="info">Review the merged config below before you apply or export this destination draft.</Notice>
+      ) : (
+        <p className="muted-copy">
+          Fill in the transport basics first, then open the merged config preview when you are ready to review.
+        </p>
+      )}
+    </AuthoringGuide>
+  );
+
+  const inventoryCard = (
+    <Card
+      {...withHelpId({
+        title: showForm ? 'Live destination inventory' : 'Current destinations',
+        subtitle: showForm
+          ? 'Keep the runtime table close while you draft so you can compare the current topology against the proposed change.'
+          : 'The runtime table below mirrors the live destination managers exposed by the logging plugin.',
+        className: showForm
+          ? 'authoring-summary-card'
+          : 'authoring-workspace-card authoring-primary-workspace',
+      }, 'destination-workflows')}
+    >
+      {!pluginQuery.data?.runtime?.channels ? (
+        <EmptyState
+          actions={runtimeUnavailable ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading destinations</Button> : undefined}
+          title={runtimeLoading ? 'Loading destination runtime.' : 'Destination runtime unavailable.'}
+          message={runtimeLoading
+            ? 'Gathering health, queue depth, and delivery counts for your remote destinations.'
+            : 'PlugCore could not load current destination health. Check the admin API and retry.'}
+          tone={runtimeLoading ? 'loading' : 'error'}
+        />
+      ) : outputs.length === 0 ? (
+        <div className="page-stack">
+          <EmptyState
+            title="No remote outputs configured."
+            message="Add an HTTP, OTLP, or sink destination to start shipping logs out of process."
+          />
+        </div>
+      ) : (
+        <DataTable
+          columns={[
+            {
+              key: 'id',
+              header: 'ID',
+              render: (row) => (
+                <div className="table-value-stack">
+                  <span className="mono-text">{row.id}</span>
+                  <span className="table-subtle">{row.kind}</span>
+                </div>
+              ),
+            },
+            { key: 'channel', header: 'Channel', render: (row) => <span className="table-subtle">{row.channel}</span> },
+            { key: 'kind', header: 'Kind', render: (row) => <span className="table-primary">{row.kind}</span> },
+            {
+              key: 'url',
+              header: 'URL / Endpoint',
+              render: (row) => <span className="mono-text">{row.url}</span>,
+            },
+            { key: 'profile', header: 'Profile', render: (row) => <span className="table-primary">{row.profile}</span> },
+            { key: 'health', header: 'Health', render: (row) => <HealthBadge value={row.health} /> },
+            {
+              key: 'queue',
+              header: 'Queue',
+              render: (row) => (
+                <div className="table-metric-stack">
+                  <span className="table-primary">{formatNumber(row.queueSize)} / {formatNumber(row.queueCapacity)}</span>
+                  <span className="table-subtle">queued now / capacity</span>
+                </div>
+              ),
+            },
+            { key: 'sent', header: 'Sent', render: (row) => <span className="table-primary">{formatNumber(row.sent)}</span> },
+            { key: 'dropped', header: 'Dropped', render: (row) => <span className="table-primary">{formatNumber(row.dropped)}</span> },
+          ]}
+          rows={outputs}
+          getRowKey={(row) => `${row.channel}-${row.kind}-${row.id}`}
+        />
+      )}
+    </Card>
+  );
+
+  const draftCard = (
+    <Card
+      {...withHelpId({
+        title: 'Add destination draft',
+        subtitle: 'Move one transport draft from endpoint details to merged-config review without losing the live destination context.',
+        className: 'authoring-workspace-card authoring-primary-workspace',
+      }, 'destination-workflows')}
+    >
+      {configLoading ? (
+        <Notice tone="info">Loading the current logging config before building this destination draft.</Notice>
+      ) : null}
+      {configUnavailable ? (
+        <Notice tone="danger">
+          PlugCore could not load the current logging config. Retry before adding a destination so the preview stays accurate.
+          <div className="button-row">
+            <Button onClick={() => void pluginQuery.refetch()}>Retry loading config</Button>
+          </div>
+        </Notice>
+      ) : null}
+      {preview?.error ? <Notice tone="danger">{preview.error}</Notice> : null}
+
+      <section className="outputs-draft-stage">
+        <div className="outputs-draft-stage-copy">
+          <p className="eyebrow">Draft in progress</p>
+          <h3>Build one {draftTypeLabel.toLowerCase()} destination, then compare it to the live inventory</h3>
+          <p className="muted-copy">
+            Keep the destination draft focused here. The runtime table moves below as supporting truth so the page no longer asks you to parse two equally loud workspaces at once.
+          </p>
+        </div>
+        <div className="outputs-draft-stage-side">
+          <p className="eyebrow">Before you apply</p>
+          <KeyValueList
+            entries={[
+              { label: 'Selected transport', value: draftTypeLabel },
+              { label: 'Review state', value: previewStatus },
+              { label: 'Merge model', value: 'Live config + one destination draft' },
+            ]}
+          />
+        </div>
+      </section>
+
+      <div className="authoring-section-stack authoring-primary-column">
+        <AuthoringSection
+          title="Destination basics"
+          summary="Start with the transport, endpoint, and template so operators can see the topology before the details."
+        >
+          <Field {...withHelpId({ label: 'Destination type' }, 'destination-workflows')}>
+            <SelectInput value={draft.type} onChange={(event) => setDraftValue('type', event.currentTarget.value as AddDestinationType)}>
+              <option value="http">HTTP destination</option>
+              <option value="otlp">OTLP destination</option>
+              <option value="sinks">Sink destination</option>
+            </SelectInput>
+          </Field>
+          <Field {...withHelpId({ label: 'Destination ID' }, 'destination-workflows')}>
+            <TextInput value={draft.id} onChange={(event) => setDraftValue('id', event.currentTarget.value)} />
+          </Field>
+          <Field {...withHelpId({ label: 'Reusable template' }, 'templates-defaults')}>
+            <TextInput value={draft.template} onChange={(event) => setDraftValue('template', event.currentTarget.value)} />
+          </Field>
+          {draft.type !== 'sinks' ? (
+            <Field {...withHelpId({ label: 'Destination URL' }, 'destination-workflows')}>
+              <TextInput value={draft.url} onChange={(event) => setDraftValue('url', event.currentTarget.value)} />
+            </Field>
+          ) : null}
+          {draft.type === 'http' ? (
+            <Field {...withHelpId({ label: 'HTTP profile' }, 'destination-workflows')}>
+              <TextInput value={draft.profile} onChange={(event) => setDraftValue('profile', event.currentTarget.value)} placeholder="generic / datadog / elastic / loki / splunk-hec" />
+            </Field>
+          ) : null}
+          {draft.type === 'sinks' ? (
+            <>
+              <Field {...withHelpId({ label: 'Sink type' }, 'destination-workflows')}>
+                <TextInput value={draft.sinkType} onChange={(event) => setDraftValue('sinkType', event.currentTarget.value)} placeholder="buffered-http" />
+              </Field>
+              <Field {...withHelpId({ label: 'Sink profile' }, 'destination-workflows')}>
+                <TextInput value={draft.sinkProfile} onChange={(event) => setDraftValue('sinkProfile', event.currentTarget.value)} />
+              </Field>
+            </>
+          ) : null}
+        </AuthoringSection>
+
+        {draft.type === 'otlp' ? (
+          <AuthoringSection
+            title="OTLP transport details"
+            summary="Keep the OTLP protocol and resource metadata together so collector-specific tweaks stay readable."
+            collapsible
+            defaultOpen={false}
+            openLabel="Show OTLP details"
+            closeLabel="Hide OTLP details"
+          >
+            <Field {...withHelpId({ label: 'Protocol' }, 'destination-workflows')}>
+              <SelectInput value={draft.otlpProtocol} onChange={(event) => setDraftValue('otlpProtocol', event.currentTarget.value)}>
+                <option value="http/json">OTLP/HTTP JSON</option>
+              </SelectInput>
+            </Field>
+            <Field {...withHelpId({ label: 'Compression' }, 'destination-workflows')}>
+              <SelectInput value={draft.otlpCompression} onChange={(event) => setDraftValue('otlpCompression', event.currentTarget.value)}>
+                <option value="">Runtime default</option>
+                <option value="none">none</option>
+                <option value="gzip">gzip</option>
+              </SelectInput>
+            </Field>
+            <Field {...withHelpId({ label: 'Scope name' }, 'destination-workflows')}>
+              <TextInput value={draft.otlpScopeName} onChange={(event) => setDraftValue('otlpScopeName', event.currentTarget.value)} />
+            </Field>
+            <Field {...withHelpId({ label: 'Scope version' }, 'destination-workflows')}>
+              <TextInput value={draft.otlpScopeVersion} onChange={(event) => setDraftValue('otlpScopeVersion', event.currentTarget.value)} />
+            </Field>
+            <Field {...withHelpId({ label: 'OTLP resource attributes JSON' }, 'destination-workflows')}>
+              <TextArea value={draft.otlpResourceAttributes} rows={5} onChange={(event) => setDraftValue('otlpResourceAttributes', event.currentTarget.value)} placeholder='{"service.name":"orders-api","deployment.environment":"prod"}' />
+            </Field>
+          </AuthoringSection>
+        ) : null}
+
+        <AuthoringSection
+          title={draft.type === 'sinks' ? 'Sink config and auth' : 'Auth and credentials'}
+          summary={draft.type === 'sinks'
+            ? 'Sink drafts keep their nested config JSON visible because that is where the concrete transport details live.'
+            : 'Auth stays optional here. If you need it, keep it in the logging transport-auth shape so the server-side validator stays authoritative.'}
+          layout="stack"
+          collapsible
+          defaultOpen={Boolean(draft.authJson.trim() || draft.sinkConfigJson.trim())}
+          openLabel={draft.type === 'sinks' ? 'Show sink config and auth' : 'Show auth and credentials'}
+          closeLabel={draft.type === 'sinks' ? 'Hide sink config and auth' : 'Hide auth and credentials'}
+        >
+          <Field
+            {...withHelpId({
+              label: 'Auth JSON',
+              hint: 'Optional auth object that matches the logging transport-auth shape.',
+            }, 'transport-auth')}
+          >
+            <TextArea value={draft.authJson} rows={5} onChange={(event) => setDraftValue('authJson', event.currentTarget.value)} placeholder='{"type":"bearer","tokenEnv":"DD_API_KEY"}' />
+          </Field>
+
+          {draft.type === 'sinks' ? (
+            <Field {...withHelpId({ label: 'Sink config JSON' }, 'destination-workflows')}>
+              <TextArea value={draft.sinkConfigJson} rows={6} onChange={(event) => setDraftValue('sinkConfigJson', event.currentTarget.value)} placeholder='{"url":"https://logs.example","auth":{"type":"bearer","tokenEnv":"LOG_TOKEN"}}' />
+            </Field>
+          ) : null}
+        </AuthoringSection>
+
+        <AuthoringSection
+          title="Routing filters"
+          summary="Only add filters if this destination should diverge from the default channel or event mix."
+          collapsible
+          defaultOpen={Boolean(
+            draft.routingChannels.trim()
+            || draft.routingEvents.trim()
+            || draft.routingLevels.trim()
+            || draft.routingOutcomes.trim(),
+          )}
+          openLabel="Show routing filters"
+          closeLabel="Hide routing filters"
+        >
+          <Field {...withHelpId({ label: 'Channels (comma-separated)' }, 'destination-workflows')}>
+            <TextInput value={draft.routingChannels} onChange={(event) => setDraftValue('routingChannels', event.currentTarget.value)} placeholder="default,audit" />
+          </Field>
+          <Field {...withHelpId({ label: 'Event types (comma-separated)' }, 'destination-workflows')}>
+            <TextInput value={draft.routingEvents} onChange={(event) => setDraftValue('routingEvents', event.currentTarget.value)} placeholder="http.response,http.error" />
+          </Field>
+          <Field {...withHelpId({ label: 'Levels (comma-separated)' }, 'destination-workflows')}>
+            <TextInput value={draft.routingLevels} onChange={(event) => setDraftValue('routingLevels', event.currentTarget.value)} placeholder="info,error" />
+          </Field>
+          <Field {...withHelpId({ label: 'Outcomes (comma-separated)' }, 'destination-workflows')}>
+            <TextInput value={draft.routingOutcomes} onChange={(event) => setDraftValue('routingOutcomes', event.currentTarget.value)} placeholder="success,failure" />
+          </Field>
+          <Field {...withHelpId({ label: 'Change summary' }, 'destination-workflows')}>
+            <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} placeholder="Added Datadog remote destination" />
+          </Field>
+        </AuthoringSection>
+
+        <DisclosureSection
+          className="authoring-review-disclosure outputs-review-disclosure"
+          defaultOpen={Boolean(preview?.error)}
+          meta={previewStatus}
+          openLabel="Show merged config preview"
+          closeLabel="Hide merged config preview"
+          summary="PlugCore builds the full logging config with this draft merged in before it writes anything to config history."
+          title="Review the merged config"
+        >
+          {preview && !preview.error ? (
+            <CodeBlock className="code-block-review" language="json" value={JSON.stringify(preview.nextConfig, null, 2)} />
+          ) : (
+            <Notice tone="info">Fill in the destination details to generate the merged config preview here before you apply it.</Notice>
+          )}
+        </DisclosureSection>
+      </div>
+
+      <div className="button-row workflow-action-row">
+        <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
+          Apply destination
+        </Button>
+        <Button onClick={() => setShowForm(false)}>Close draft</Button>
+        <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.nextConfig as never, 'plugcore-output-draft.yaml') : undefined}>
+          Export YAML
+        </Button>
+      </div>
+    </Card>
+  );
+
   return (
     <AuthoringPageTemplate
       header={(
@@ -327,7 +637,52 @@ export function OutputsPage(): JSX.Element {
           }, 'destination-workflows')}
         />
       )}
-      lead={outputs.length > 0 && !showForm ? (
+      lead={showForm ? (
+        <AuthoringLeadBand
+          eyebrow="Destination draft"
+          title={`Shape one ${draftTypeLabel.toLowerCase()} destination before it joins the live topology`}
+          summary="Use the authoring workspace to define the transport, then compare it against the live destination inventory below instead of juggling two equally loud surfaces."
+          stats={[
+            {
+              label: 'Selected transport',
+              value: draftTypeLabel,
+              detail: 'Switch the draft type in Destination basics if you need a different transport.',
+            },
+            {
+              label: 'Preview state',
+              value: previewStatus,
+              detail: preview?.error ? 'Resolve the draft issues before you apply.' : 'Keep raw config as supporting evidence, not the main surface.',
+            },
+            {
+              label: 'Live destinations',
+              value: formatNumber(totalDestinations),
+              detail: totalDestinations > 0 ? 'Compare this draft against the runtime inventory below.' : 'This draft will define the first remote delivery path.',
+            },
+          ]}
+          sideEyebrow="What to verify now"
+          sideTitle="Keep one change under review"
+          sideSummary="Transport, auth, routing, and merged-config evidence should all point to the same destination story before you apply."
+          sideFacts={[
+            { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
+            { label: 'Inventory posture', value: totalDestinations > 0 ? `${formatNumber(destinationsNeedingAttention)} need attention` : 'No live destinations yet' },
+          ]}
+        />
+      ) : outputs.length === 0 ? (
+        <WorkflowHandoff
+          className="workflow-handoff-surface"
+          eyebrow="Start here"
+          title="Create the first remote destination"
+          summary="Pick the transport that matches the system you want to send logs to first, then add channel policy once the remote path exists."
+          detail="All three paths still apply through config history, so even your first destination stays reviewable and reversible."
+          actions={(
+            <>
+              <Button tone="primary" onClick={() => openDraft('http')}>Add HTTP destination</Button>
+              <Button onClick={() => openDraft('otlp')}>Add OTLP destination</Button>
+              <Button onClick={() => openDraft('sinks')}>Add sink destination</Button>
+            </>
+          )}
+        />
+      ) : (
         <WorkflowHandoff
           className="workflow-handoff-surface"
           eyebrow="Next move"
@@ -347,276 +702,13 @@ export function OutputsPage(): JSX.Element {
             </>
           )}
         />
-      ) : undefined}
+      )}
       bodyClassName="outputs-workflow-grid"
       mainClassName="page-stack"
-      main={(
-        <>
-          {showForm ? (
-            <Card
-              {...withHelpId({
-                title: 'Add destination draft',
-                subtitle: 'Break the destination into smaller sections, then preview the merged logging config before apply.',
-                className: 'authoring-workspace-card authoring-primary-workspace',
-              }, 'destination-workflows')}
-            >
-              {configLoading ? (
-                <Notice tone="info">Loading the current logging config before building this destination draft.</Notice>
-              ) : null}
-              {configUnavailable ? (
-                <Notice tone="danger">
-                  PlugCore could not load the current logging config. Retry before adding a destination so the preview stays accurate.
-                  <div className="button-row">
-                    <Button onClick={() => void pluginQuery.refetch()}>Retry loading config</Button>
-                  </div>
-                </Notice>
-              ) : null}
-              {preview?.error ? <Notice tone="danger">{preview.error}</Notice> : null}
-
-              <div className="outputs-draft-layout">
-                <div className="workflow-section-stack authoring-primary-column">
-                  <AuthoringSection
-                    title="Destination basics"
-                    summary="Start with the transport, endpoint, and template so operators can see the topology before the details."
-                  >
-                    <Field {...withHelpId({ label: 'Destination type' }, 'destination-workflows')}>
-                      <SelectInput value={draft.type} onChange={(event) => setDraftValue('type', event.currentTarget.value as AddDestinationType)}>
-                        <option value="http">HTTP destination</option>
-                        <option value="otlp">OTLP destination</option>
-                        <option value="sinks">Sink destination</option>
-                      </SelectInput>
-                    </Field>
-                    <Field {...withHelpId({ label: 'Destination ID' }, 'destination-workflows')}>
-                      <TextInput value={draft.id} onChange={(event) => setDraftValue('id', event.currentTarget.value)} />
-                    </Field>
-                    <Field {...withHelpId({ label: 'Reusable template' }, 'templates-defaults')}>
-                      <TextInput value={draft.template} onChange={(event) => setDraftValue('template', event.currentTarget.value)} />
-                    </Field>
-                    {draft.type !== 'sinks' ? (
-                      <Field {...withHelpId({ label: 'Destination URL' }, 'destination-workflows')}>
-                        <TextInput value={draft.url} onChange={(event) => setDraftValue('url', event.currentTarget.value)} />
-                      </Field>
-                    ) : null}
-                    {draft.type === 'http' ? (
-                      <Field {...withHelpId({ label: 'HTTP profile' }, 'destination-workflows')}>
-                        <TextInput value={draft.profile} onChange={(event) => setDraftValue('profile', event.currentTarget.value)} placeholder="generic / datadog / elastic / loki / splunk-hec" />
-                      </Field>
-                    ) : null}
-                    {draft.type === 'sinks' ? (
-                      <>
-                        <Field {...withHelpId({ label: 'Sink type' }, 'destination-workflows')}>
-                          <TextInput value={draft.sinkType} onChange={(event) => setDraftValue('sinkType', event.currentTarget.value)} placeholder="buffered-http" />
-                        </Field>
-                        <Field {...withHelpId({ label: 'Sink profile' }, 'destination-workflows')}>
-                          <TextInput value={draft.sinkProfile} onChange={(event) => setDraftValue('sinkProfile', event.currentTarget.value)} />
-                        </Field>
-                      </>
-                    ) : null}
-                  </AuthoringSection>
-
-                  {draft.type === 'otlp' ? (
-                    <AuthoringSection
-                      title="OTLP transport details"
-                      summary="Keep the OTLP protocol and resource metadata together so collector-specific tweaks stay readable."
-                      collapsible
-                      defaultOpen={false}
-                      openLabel="Show OTLP details"
-                      closeLabel="Hide OTLP details"
-                    >
-                      <Field {...withHelpId({ label: 'Protocol' }, 'destination-workflows')}>
-                        <SelectInput value={draft.otlpProtocol} onChange={(event) => setDraftValue('otlpProtocol', event.currentTarget.value)}>
-                          <option value="http/json">OTLP/HTTP JSON</option>
-                        </SelectInput>
-                      </Field>
-                      <Field {...withHelpId({ label: 'Compression' }, 'destination-workflows')}>
-                        <SelectInput value={draft.otlpCompression} onChange={(event) => setDraftValue('otlpCompression', event.currentTarget.value)}>
-                          <option value="">Runtime default</option>
-                          <option value="none">none</option>
-                          <option value="gzip">gzip</option>
-                        </SelectInput>
-                      </Field>
-                      <Field {...withHelpId({ label: 'Scope name' }, 'destination-workflows')}>
-                        <TextInput value={draft.otlpScopeName} onChange={(event) => setDraftValue('otlpScopeName', event.currentTarget.value)} />
-                      </Field>
-                      <Field {...withHelpId({ label: 'Scope version' }, 'destination-workflows')}>
-                        <TextInput value={draft.otlpScopeVersion} onChange={(event) => setDraftValue('otlpScopeVersion', event.currentTarget.value)} />
-                      </Field>
-                      <Field {...withHelpId({ label: 'OTLP resource attributes JSON' }, 'destination-workflows')}>
-                        <TextArea value={draft.otlpResourceAttributes} rows={5} onChange={(event) => setDraftValue('otlpResourceAttributes', event.currentTarget.value)} placeholder='{"service.name":"orders-api","deployment.environment":"prod"}' />
-                      </Field>
-                    </AuthoringSection>
-                  ) : null}
-
-                  <AuthoringSection
-                    title={draft.type === 'sinks' ? 'Sink config and auth' : 'Auth and credentials'}
-                    summary={draft.type === 'sinks'
-                      ? 'Sink drafts keep their nested config JSON visible because that is where the concrete transport details live.'
-                      : 'Auth stays optional here. If you need it, keep it in the logging transport-auth shape so the server-side validator stays authoritative.'}
-                    layout="stack"
-                    collapsible
-                    defaultOpen={Boolean(draft.authJson.trim() || draft.sinkConfigJson.trim())}
-                    openLabel={draft.type === 'sinks' ? 'Show sink config and auth' : 'Show auth and credentials'}
-                    closeLabel={draft.type === 'sinks' ? 'Hide sink config and auth' : 'Hide auth and credentials'}
-                  >
-                    <Field
-                      {...withHelpId({
-                        label: 'Auth JSON',
-                        hint: 'Optional auth object that matches the logging transport-auth shape.',
-                      }, 'transport-auth')}
-                    >
-                      <TextArea value={draft.authJson} rows={5} onChange={(event) => setDraftValue('authJson', event.currentTarget.value)} placeholder='{"type":"bearer","tokenEnv":"DD_API_KEY"}' />
-                    </Field>
-
-                    {draft.type === 'sinks' ? (
-                      <Field {...withHelpId({ label: 'Sink config JSON' }, 'destination-workflows')}>
-                        <TextArea value={draft.sinkConfigJson} rows={6} onChange={(event) => setDraftValue('sinkConfigJson', event.currentTarget.value)} placeholder='{"url":"https://logs.example","auth":{"type":"bearer","tokenEnv":"LOG_TOKEN"}}' />
-                      </Field>
-                    ) : null}
-                  </AuthoringSection>
-
-                  <AuthoringSection
-                    title="Routing filters"
-                    summary="Only add filters if this destination should diverge from the default channel or event mix."
-                    collapsible
-                    defaultOpen={Boolean(
-                      draft.routingChannels.trim()
-                      || draft.routingEvents.trim()
-                      || draft.routingLevels.trim()
-                      || draft.routingOutcomes.trim(),
-                    )}
-                    openLabel="Show routing filters"
-                    closeLabel="Hide routing filters"
-                  >
-                    <Field {...withHelpId({ label: 'Channels (comma-separated)' }, 'destination-workflows')}>
-                      <TextInput value={draft.routingChannels} onChange={(event) => setDraftValue('routingChannels', event.currentTarget.value)} placeholder="default,audit" />
-                    </Field>
-                    <Field {...withHelpId({ label: 'Event types (comma-separated)' }, 'destination-workflows')}>
-                      <TextInput value={draft.routingEvents} onChange={(event) => setDraftValue('routingEvents', event.currentTarget.value)} placeholder="http.response,http.error" />
-                    </Field>
-                    <Field {...withHelpId({ label: 'Levels (comma-separated)' }, 'destination-workflows')}>
-                      <TextInput value={draft.routingLevels} onChange={(event) => setDraftValue('routingLevels', event.currentTarget.value)} placeholder="info,error" />
-                    </Field>
-                    <Field {...withHelpId({ label: 'Outcomes (comma-separated)' }, 'destination-workflows')}>
-                      <TextInput value={draft.routingOutcomes} onChange={(event) => setDraftValue('routingOutcomes', event.currentTarget.value)} placeholder="success,failure" />
-                    </Field>
-                    <Field {...withHelpId({ label: 'Change summary' }, 'destination-workflows')}>
-                      <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} placeholder="Added Datadog remote destination" />
-                    </Field>
-                  </AuthoringSection>
-                </div>
-
-                <AuthoringGuide
-                  className="authoring-sidebar-rail authoring-support-rail"
-                  eyebrow="Preview"
-                  title="Review the merged config"
-                  summary="PlugCore builds the full logging config with this draft merged in before it writes anything to config history."
-                  collapsible
-                  defaultOpen={false}
-                  openLabel="Show merged config preview"
-                  closeLabel="Hide merged config preview"
-                  facts={[
-                    { label: 'Selected transport', value: draft.type === 'sinks' ? 'sink' : draft.type.toUpperCase() },
-                    { label: 'Preview state', value: preview?.error ? 'Fix draft issues first' : preview ? 'Preview available' : 'Waiting for config' },
-                    { label: 'Apply note', value: draft.changeSummary.trim() || 'Uses default apply summary' },
-                  ]}
-                  actions={(
-                    <>
-                      <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
-                        Apply destination
-                      </Button>
-                      <Button onClick={() => setShowForm(false)}>Close draft</Button>
-                      <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.nextConfig as never, 'plugcore-output-draft.yaml') : undefined}>
-                        Export YAML
-                      </Button>
-                    </>
-                  )}
-                >
-                  {preview && !preview.error ? (
-                    <CodeBlock className="code-block-review" language="json" value={JSON.stringify(preview.nextConfig, null, 2)} />
-                  ) : (
-                    <Notice tone="info">Fill in the destination details to generate the merged config preview here before you apply it.</Notice>
-                  )}
-                </AuthoringGuide>
-              </div>
-            </Card>
-          ) : null}
-
-          <Card
-            {...withHelpId({
-              title: 'Current destinations',
-              subtitle: 'The runtime table below mirrors the live destination managers exposed by the logging plugin.',
-              className: showForm
-                ? 'authoring-workspace-card'
-                : 'authoring-workspace-card authoring-primary-workspace',
-            }, 'destination-workflows')}
-          >
-            {!pluginQuery.data?.runtime?.channels ? (
-              <EmptyState
-                actions={runtimeUnavailable ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading destinations</Button> : undefined}
-                title={runtimeLoading ? 'Loading destination runtime.' : 'Destination runtime unavailable.'}
-                message={runtimeLoading
-                  ? 'Gathering health, queue depth, and delivery counts for your remote destinations.'
-                  : 'PlugCore could not load current destination health. Check the admin API and retry.'}
-                tone={runtimeLoading ? 'loading' : 'error'}
-              />
-            ) : outputs.length === 0 ? (
-              <div className="page-stack">
-                <EmptyState
-                  actions={(
-                    <>
-                      <Button tone="primary" onClick={() => openDraft('http')}>Add HTTP destination</Button>
-                      <Button onClick={() => openDraft('otlp')}>Add OTLP destination</Button>
-                      <Button onClick={() => openDraft('sinks')}>Add sink destination</Button>
-                    </>
-                  )}
-                  title="No remote outputs configured."
-                  message="Add an HTTP, OTLP, or sink destination to start shipping logs out of process."
-                />
-              </div>
-            ) : (
-              <DataTable
-                columns={[
-                  {
-                    key: 'id',
-                    header: 'ID',
-                    render: (row) => (
-                      <div className="table-value-stack">
-                        <span className="mono-text">{row.id}</span>
-                        <span className="table-subtle">{row.kind}</span>
-                      </div>
-                    ),
-                  },
-                  { key: 'channel', header: 'Channel', render: (row) => <Badge tone="info">{row.channel}</Badge> },
-                  { key: 'kind', header: 'Kind', render: (row) => <span className="table-primary">{row.kind}</span> },
-                  {
-                    key: 'url',
-                    header: 'URL / Endpoint',
-                    render: (row) => <span className="mono-text">{row.url}</span>,
-                  },
-                  { key: 'profile', header: 'Profile', render: (row) => <span className="table-primary">{row.profile}</span> },
-                  { key: 'health', header: 'Health', render: (row) => <HealthBadge value={row.health} /> },
-                  {
-                    key: 'queue',
-                    header: 'Queue',
-                    render: (row) => (
-                      <div className="table-metric-stack">
-                        <span className="table-primary">{formatNumber(row.queueSize)} / {formatNumber(row.queueCapacity)}</span>
-                        <span className="table-subtle">queued now / capacity</span>
-                      </div>
-                    ),
-                  },
-                  { key: 'sent', header: 'Sent', render: (row) => <span className="table-primary">{formatNumber(row.sent)}</span> },
-                  { key: 'dropped', header: 'Dropped', render: (row) => <span className="table-primary">{formatNumber(row.dropped)}</span> },
-                ]}
-                rows={outputs}
-                getRowKey={(row) => `${row.channel}-${row.kind}-${row.id}`}
-              />
-            )}
-          </Card>
-        </>
-      )}
-      rail={destinationGuide}
-      summary={(
+      main={showForm ? draftCard : inventoryCard}
+      rail={showForm ? draftGuide : destinationGuide}
+      sections={showForm ? inventoryCard : undefined}
+      summary={!showForm ? (
         <AuthoringStatStrip
           stats={[
             {
@@ -645,7 +737,7 @@ export function OutputsPage(): JSX.Element {
             },
           ]}
         />
-      )}
+      ) : undefined}
     />
   );
 }
