@@ -383,17 +383,16 @@ describe('React operator UI pages', () => {
     expect(jsonPreview).toHaveTextContent(/"preset": "compliance"/);
   });
 
-  it('renders the recipes route with scenario cards and a preview panel', async () => {
+  it('renders the recipes route with category-led comparison and one review workspace', async () => {
     renderOperatorUiAt('/ui/recipes');
 
     await screen.findByRole('heading', { name: 'Recipes' });
-    expect(await screen.findByRole('heading', { name: 'Compare starting points' })).toBeInTheDocument();
-    expect((await screen.findAllByRole('heading', { name: 'Local Dev' })).length).toBeGreaterThan(0);
-    expect(await screen.findByText('Send to Datadog')).toBeInTheDocument();
-    expect((await screen.findAllByRole('heading', { name: 'Local Dev' })).length).toBeGreaterThan(1);
-    expect(screen.getByText('Selected recipe')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Customize before applying' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Apply Local Dev' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Pick the job before you inspect the JSON' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Compare the shortlist before you apply' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reviewing now' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Customize JSON before applying' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Check the generated bundle in one place' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open full guide' })).toHaveAttribute('href', '/ui/learn#tutorial-local-dev');
   });
 
   it('renders the Learn route with generated tutorials and previews expected output', async () => {
@@ -471,6 +470,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/recipes');
 
     await screen.findByRole('heading', { name: 'Recipes' });
+    fireEvent.click(await screen.findByRole('button', { name: /Ship to a destination/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Apply Send to Datadog' }));
 
     expect(await screen.findByRole('button', { name: 'Send to Datadog recipe applied.' })).toBeInTheDocument();

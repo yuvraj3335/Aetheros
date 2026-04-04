@@ -562,7 +562,12 @@ describe('shared UI components', () => {
     const configurationReviewLayoutRule = extractSelectorRule('.configuration-review-layout');
     const configurationReviewStageRule = extractSelectorRule('.configuration-review-stage');
     const configurationInteropGridRule = extractSelectorRule('.configuration-interop-grid');
+    const recipeCollectionGridRule = extractSelectorRule('.recipe-collection-grid');
+    const recipeCollectionCardRule = extractSelectorRule('.recipe-collection-card');
+    const recipeCollectionCardActiveRule = extractSelectorRule('.recipe-collection-card-active');
     const recipeSelectionRowRule = extractSelectorRule('.recipe-selection-row');
+    const recipeReviewStageRule = extractSelectorRule('.recipe-review-stage');
+    const recipeGuideDisclosureRule = extractSelectorRule('.recipe-guide-disclosure');
     const docsSearchRowRule = extractSelectorRule('.docs-search-row');
     const docsApiItemHeadingRule = extractSelectorRule('.docs-api-item-heading');
     const fieldLabelRowRule = extractSelectorRule('.field-label-row');
@@ -606,12 +611,19 @@ describe('shared UI components', () => {
     expect(configurationReviewLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(configurationReviewStageRule).toContain('grid-template-columns: minmax(0, 1.15fr) minmax(14rem, 0.85fr)');
     expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(recipeCollectionGridRule).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
+    expect(recipeCollectionCardRule).toContain('padding: 1rem 0');
+    expect(recipeCollectionCardRule).toContain('background: transparent');
     expect(recipeSelectionRowRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(11.5rem, var(--alignment-action-width))');
+    expect(recipeReviewStageRule).toContain('padding-top: 1rem');
+    expect(recipeReviewStageRule).toContain('border-top: 1px solid var(--border-subtle)');
+    expect(recipeGuideDisclosureRule).toContain('padding-top: 1rem');
     expect(docsSearchRowRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(10rem, var(--alignment-action-width))');
     expect(docsApiItemHeadingRule).toContain('grid-template-columns: minmax(4.75rem, 5.5rem) minmax(0, 1fr)');
     expect(fieldLabelRowRule).toContain('grid-template-columns: minmax(0, 1fr) auto');
     expect(fieldLabelRowRule).toContain('column-gap: 0.5rem');
 
+    expect(recipeCollectionCardActiveRule).toContain('box-shadow: inset 2px 0 0 var(--accent)');
     expect(recipeSelectionActiveRule).not.toContain('padding-left');
     expect(docsApiItemActiveRule).not.toContain('padding-left');
     expect(capabilityFocusRule).toContain('padding: 1rem 0');

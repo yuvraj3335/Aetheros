@@ -357,9 +357,13 @@ describe('React operator UI visual guardrails', () => {
         '.discovery-stat-strip',
         '.discovery-primary-layout',
         '.recipe-library-workspace',
+        '.recipe-collection-grid',
         '.recipe-selection-list',
         '.recipe-preview-panel',
+        '.recipe-review-band',
+        '.recipe-review-stage',
         '.recipe-guide-rail',
+        '.recipe-guide-disclosure',
       ],
     },
     {

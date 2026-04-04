@@ -881,6 +881,45 @@ textarea {
   border-top: 1px solid var(--border-subtle);
 }
 
+.recipe-collection-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.recipe-collection-card {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+
+.recipe-collection-card-active {
+  border-color: var(--accent-border);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.recipe-collection-card-header {
+  display: flex;
+  gap: 1rem;
+  align-items: start;
+  justify-content: space-between;
+}
+
+.recipe-collection-card h3 {
+  margin: 0;
+}
+
 .learn-primary-layout {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -1177,6 +1216,60 @@ textarea {
 
 .recipe-selection-heading h3 {
   margin: 0;
+}
+
+.recipe-selection-compare-list {
+  gap: 0.5rem 1rem;
+}
+
+.recipe-review-workspace {
+  gap: 1.5rem;
+}
+
+.recipe-review-band {
+  padding-bottom: 0;
+}
+
+.recipe-review-tags {
+  gap: 0.5rem;
+}
+
+.recipe-review-stage,
+.recipe-code-stage {
+  display: grid;
+  gap: 1rem;
+}
+
+.recipe-review-stage {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.recipe-code-stage {
+  min-width: 0;
+}
+
+.recipe-code-block {
+  max-height: 28rem;
+  overflow: auto;
+}
+
+.recipe-config-editor {
+  min-height: 24rem;
+  font-family: var(--font-family-mono);
+}
+
+.recipe-review-actions {
+  align-items: stretch;
+}
+
+.recipe-guide-disclosure {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.recipe-guide-disclosure .disclosure-panel {
+  gap: 1rem;
 }
 
 .discovery-capability-list {
@@ -4458,7 +4551,12 @@ textarea {
     grid-template-columns: 1fr;
   }
 
+  .recipe-collection-grid {
+    grid-template-columns: 1fr;
+  }
+
   .capabilities-category-card-header,
+  .recipe-collection-card-header,
   .capabilities-category-card-actions,
   .capabilities-category-actions,
   .capabilities-capability-footer {
