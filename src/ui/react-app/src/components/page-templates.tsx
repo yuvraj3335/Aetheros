@@ -29,7 +29,10 @@ export function OverviewPageTemplate({
   summary?: ReactNode;
 }): JSX.Element {
   return (
-    <div className={cn('page-layout', 'page-template', 'page-template-overview', className)}>
+    <div
+      className={cn('page-layout', 'page-template', 'page-template-overview', className)}
+      data-has-summary={summary ? 'true' : 'false'}
+    >
       {header}
       {notices}
       {workspace}
@@ -51,7 +54,11 @@ export function OperationsPageTemplate({
   summary?: ReactNode;
 }): JSX.Element {
   return (
-    <div className={cn('page-stack', 'page-template', 'page-template-operations', className)}>
+    <div
+      className={cn('page-stack', 'page-template', 'page-template-operations', className)}
+      data-has-lead={lead ? 'true' : 'false'}
+      data-has-summary={summary ? 'true' : 'false'}
+    >
       {header}
       {notices}
       {lead}
@@ -81,7 +88,12 @@ export function DiscoveryPageTemplate({
   );
 
   return (
-    <div className={cn('page-layout', 'page-template', 'page-template-discovery', className)}>
+    <div
+      className={cn('page-layout', 'page-template', 'page-template-discovery', className)}
+      data-has-lead={lead ? 'true' : 'false'}
+      data-has-rail={rail ? 'true' : 'false'}
+      data-has-summary={summary ? 'true' : 'false'}
+    >
       {header}
       {notices}
       {lead}
@@ -115,7 +127,13 @@ export function AuthoringPageTemplate({
   );
 
   return (
-    <div className={cn('page-layout', 'page-template', 'page-template-authoring', className)}>
+    <div
+      className={cn('page-layout', 'page-template', 'page-template-authoring', className)}
+      data-has-lead={lead ? 'true' : 'false'}
+      data-has-rail={rail ? 'true' : 'false'}
+      data-has-sections={sections ? 'true' : 'false'}
+      data-has-summary={summary ? 'true' : 'false'}
+    >
       {header}
       {notices}
       {lead}
@@ -159,7 +177,13 @@ export function ReviewPageTemplate({
   );
 
   return (
-    <div className={cn('page-layout', 'page-template', 'page-template-review', className)}>
+    <div
+      className={cn('page-layout', 'page-template', 'page-template-review', className)}
+      data-has-lead={lead ? 'true' : 'false'}
+      data-has-rail={rail ? 'true' : 'false'}
+      data-has-sections={sections ? 'true' : 'false'}
+      data-has-summary={summary ? 'true' : 'false'}
+    >
       {header}
       {notices}
       {lead}

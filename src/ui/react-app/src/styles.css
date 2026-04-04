@@ -468,8 +468,8 @@ textarea {
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.5rem var(--shell-inline-padding);
-  border-bottom: 1px solid var(--border-subtle);
   background: hsl(0 0% 100% / 0.72);
+  box-shadow: inset 0 -1px 0 var(--border-subtle);
   backdrop-filter: blur(18px);
   position: sticky;
   top: 0;
@@ -502,7 +502,7 @@ textarea {
   color: var(--text-muted);
   font-size: var(--type-supporting-meta);
   font-weight: var(--weight-role-meta);
-  line-height: 1.45;
+  line-height: 1.32;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -523,7 +523,7 @@ textarea {
   color: var(--text);
   font-size: var(--type-supporting-meta);
   font-weight: var(--weight-role-meta);
-  line-height: 1.38;
+  line-height: 1.24;
   letter-spacing: -0.012em;
   max-width: none;
   white-space: nowrap;
@@ -555,9 +555,10 @@ textarea {
   align-items: center;
   gap: 0.5rem;
   color: var(--text-soft);
-  min-height: 1.2rem;
+  min-height: 1.1rem;
   font-size: var(--type-supporting-meta);
   font-weight: var(--weight-role-meta);
+  line-height: 1.18;
   letter-spacing: -0.01em;
 }
 
@@ -583,7 +584,7 @@ textarea {
 .topbar-link {
   display: inline-flex;
   align-items: center;
-  min-height: 1.5rem;
+  min-height: 1.4rem;
   padding: 0;
   border-radius: 0;
   border: 0;
@@ -592,7 +593,7 @@ textarea {
   text-decoration: none;
   font-weight: var(--weight-role-meta);
   font-size: var(--type-supporting-meta);
-  line-height: 1.4;
+  line-height: 1.22;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
@@ -627,8 +628,8 @@ textarea {
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem var(--shell-inline-padding);
-  border-bottom: 1px solid var(--border-subtle);
   background: hsl(0 0% 100% / 0.58);
+  box-shadow: inset 0 -1px 0 var(--border-subtle);
   min-width: 0;
 }
 
@@ -639,6 +640,7 @@ textarea {
   letter-spacing: 0.11em;
   font-size: var(--type-secondary-label);
   font-weight: var(--weight-secondary-label);
+  line-height: 1.05;
   flex: 0 0 auto;
   white-space: nowrap;
 }
@@ -658,15 +660,16 @@ textarea {
 .contextual-subnav-link {
   display: inline-flex;
   align-items: center;
-  min-height: 1.85rem;
+  min-height: 1.7rem;
   padding: 0.5rem 1rem;
   border-radius: var(--radius-pill);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
   text-decoration: none;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 560;
+  line-height: 1.14;
   letter-spacing: -0.01em;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
@@ -1986,6 +1989,16 @@ textarea {
 .page-header .button {
   min-height: 2.4rem;
   padding: 0.5rem 1rem;
+}
+
+.page-template-authoring[data-has-lead='true'] > .page-header .page-subtitle,
+.page-template-review[data-has-lead='true'] > .page-header .page-subtitle {
+  display: none;
+}
+
+.page-template[data-has-rail='true'] .page-template-rail > .authoring-guide-card .workflow-guide-copy > .muted-copy,
+.dashboard-primary-rail > .authoring-guide-card .workflow-guide-copy > .muted-copy {
+  display: none;
 }
 
 .metric-grid,
@@ -3591,6 +3604,16 @@ textarea {
 .authoring-focus-band-side {
   padding-left: 1rem;
   border-left: 1px solid var(--border-subtle);
+}
+
+.authoring-focus-band-side > .muted-copy,
+.setup-journey-band-side > .muted-copy,
+.setup-stage-frame-copy > .muted-copy,
+.setup-stage-card .card-header .table-subtle,
+.configuration-review-card .card-header .table-subtle,
+.configuration-review-stage-copy > .muted-copy,
+.recipe-selection-panel > .discovery-section-heading > div > .muted-copy {
+  display: none;
 }
 
 .authoring-focus-band-side .workflow-action-row {

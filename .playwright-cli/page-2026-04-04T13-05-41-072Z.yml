@@ -1,0 +1,213 @@
+- generic [ref=e3]:
+  - complementary "Primary navigation" [ref=e4]:
+    - generic [ref=e5]:
+      - paragraph [ref=e7]: PlugCore
+      - heading "Operator UI" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Observe traffic, shape logs, and ship them from one workspace.
+    - navigation [ref=e11]:
+      - generic [ref=e12]:
+        - paragraph [ref=e13]: Start Here
+        - generic [ref=e14]:
+          - link "Dashboard" [ref=e15] [cursor=pointer]:
+            - /url: /ui
+            - generic [ref=e16]: Dashboard
+          - link "Setup" [ref=e17] [cursor=pointer]:
+            - /url: /ui/setup
+            - generic [ref=e18]: Setup
+            - generic [ref=e19]: 1/5 complete
+          - link "Starter recipes" [ref=e20] [cursor=pointer]:
+            - /url: /ui/recipes
+            - generic [ref=e21]: Starter recipes
+      - generic [ref=e22]:
+        - paragraph [ref=e23]: Inspect
+        - generic [ref=e24]:
+          - link "Live events" [ref=e25] [cursor=pointer]:
+            - /url: /ui/events
+            - generic [ref=e26]: Live events
+          - link "Payload tests" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+            - generic [ref=e28]: Payload tests
+      - generic [ref=e29]:
+        - paragraph [ref=e30]: Ship
+        - generic [ref=e31]:
+          - link "Destinations" [ref=e32] [cursor=pointer]:
+            - /url: /ui/outputs
+            - generic [ref=e33]: Destinations
+          - link "Delivery" [ref=e34] [cursor=pointer]:
+            - /url: /ui/delivery
+            - generic [ref=e35]: Delivery
+      - generic [ref=e36]:
+        - paragraph [ref=e37]: Reference
+        - generic [ref=e38]:
+          - link "Catalog" [ref=e39] [cursor=pointer]:
+            - /url: /ui/capabilities
+            - generic [ref=e40]: Catalog
+          - link "Guides & API" [ref=e41] [cursor=pointer]:
+            - /url: /ui/learn
+            - generic [ref=e42]: Guides & API
+  - main [ref=e43]:
+    - generic [ref=e44]:
+      - generic [ref=e45]:
+        - generic [ref=e46]:
+          - generic [ref=e47]: Runtime
+          - generic [ref=e48]:
+            - generic [ref=e49]: Admin up 21s
+            - generic [ref=e50]: Logging active
+        - generic [ref=e51]:
+          - generic [ref=e52]: Current job
+          - paragraph [ref=e53]: Build a safe logging draft
+      - generic [ref=e54]:
+        - button "Admin auth" [ref=e55] [cursor=pointer]
+        - link "Open help" [ref=e56] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e57] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e59]:
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - paragraph [ref=e63]: Start Here
+          - heading "Setup" [level=1] [ref=e66]
+        - generic [ref=e68]:
+          - link "Learn more" [ref=e69] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-guided-setup
+          - button "Help for Guided Setup" [ref=e71] [cursor=pointer]: i
+      - generic [ref=e72]:
+        - generic [ref=e73]:
+          - generic [ref=e74]:
+            - paragraph [ref=e75]: Guided setup
+            - heading "Move one safe draft from posture to review" [level=2] [ref=e76]
+            - paragraph [ref=e77]: Each stage merges onto the live logging config so you can tune posture, delivery, privacy, and audit behavior without replacing the rest of the running sidecar.
+          - generic [ref=e78]:
+            - generic [ref=e79]:
+              - term [ref=e80]: Current step
+              - definition [ref=e81]: 1/7
+              - paragraph [ref=e82]: Basics
+            - generic [ref=e83]:
+              - term [ref=e84]: Draft state
+              - definition [ref=e85]: Live config synced
+              - paragraph [ref=e86]: Run preflight on the review step when ready
+            - generic [ref=e87]:
+              - term [ref=e88]: Remote target
+              - definition [ref=e89]: No remote destination selected
+              - paragraph [ref=e90]: Adjust it in Remote Destination when you reach that step
+        - generic [ref=e91]:
+          - paragraph [ref=e92]: What to verify now
+          - heading "Choose the default posture first" [level=3] [ref=e93]
+          - generic [ref=e94]:
+            - generic [ref=e95]:
+              - term [ref=e96]: Preset
+              - definition [ref=e97]: service
+            - generic [ref=e98]:
+              - term [ref=e99]: Schema
+              - definition [ref=e100]: plugcore
+            - generic [ref=e101]:
+              - term [ref=e102]: Sampling
+              - definition [ref=e103]: 1/1/1
+      - generic [ref=e104]:
+        - generic [ref=e106]:
+          - generic [ref=e107]:
+            - heading "Basics" [level=2] [ref=e109]
+            - generic [ref=e111]:
+              - link "Learn more" [ref=e112] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-guided-setup
+              - button "Help for Guided Setup" [ref=e114] [cursor=pointer]: i
+          - generic [ref=e115]:
+            - generic [ref=e116]:
+              - generic [ref=e117]:
+                - paragraph [ref=e118]: Step 1 of 7
+                - heading "Choose the default posture first" [level=3] [ref=e119]
+              - generic [ref=e120]:
+                - paragraph [ref=e121]: Operator checklist
+                - list [ref=e122]:
+                  - listitem [ref=e123]: Presets keep the five-minute path short by seeding the most common capture and output expectations.
+                  - listitem [ref=e124]: Schema profile changes the shape operators and downstream tools will see everywhere.
+            - generic [ref=e125]:
+              - generic [ref=e126]:
+                - generic [ref=e128]:
+                  - heading "Default policy" [level=3] [ref=e129]
+                  - paragraph [ref=e130]: Choose the baseline preset, level, and schema operators should expect everywhere.
+                - generic [ref=e131]:
+                  - generic [ref=e132]:
+                    - generic [ref=e133]:
+                      - generic [ref=e134]: Preset
+                      - button "Help for Preset" [ref=e136] [cursor=pointer]: i
+                    - combobox "Preset" [ref=e138]:
+                      - option "Service" [selected]
+                      - option "Development"
+                      - option "High Volume"
+                      - option "Compliance"
+                    - generic [ref=e139]: Controls PlugCore's default local outputs and capture posture.
+                  - generic [ref=e140]:
+                    - generic [ref=e141]:
+                      - generic [ref=e142]: Log level
+                      - button "Help for Log level" [ref=e144] [cursor=pointer]: i
+                    - combobox "Log level" [ref=e146]:
+                      - option "debug"
+                      - option "info" [selected]
+                      - option "warn"
+                      - option "error"
+                  - generic [ref=e147]:
+                    - generic [ref=e148]:
+                      - generic [ref=e149]: Schema profile
+                      - button "Help for Schema profile" [ref=e151] [cursor=pointer]: i
+                    - combobox "Schema profile" [ref=e153]:
+                      - option "plugcore" [selected]
+                      - option "ecs"
+                      - option "otel-flat"
+              - generic [ref=e155]:
+                - generic [ref=e156]:
+                  - heading "Sampling posture" [level=3] [ref=e157]
+                  - paragraph [ref=e158]: Keep these defaults readable so operators understand what gets through before route-level overrides exist.
+                - button "Show sampling posture" [ref=e161] [cursor=pointer]:
+                  - generic [ref=e162]: Show sampling posture
+            - button "Next" [ref=e164] [cursor=pointer]:
+              - generic [ref=e165]: Next
+        - complementary [ref=e166]:
+          - complementary [ref=e167]:
+            - generic [ref=e168]:
+              - paragraph [ref=e169]: Guided setup
+              - heading "Wizard Progress" [level=3] [ref=e170]
+              - generic [ref=e171]:
+                - generic [ref=e172]:
+                  - term [ref=e173]: Current step
+                  - definition [ref=e174]: Basics
+                - generic [ref=e175]:
+                  - term [ref=e176]: Merge model
+                  - definition [ref=e177]: Preserve existing outputs and policy
+                - generic [ref=e178]:
+                  - term [ref=e179]: Next action
+                  - definition [ref=e180]: Continue to Local Outputs
+            - generic [ref=e181]:
+              - generic [ref=e182]:
+                - 'button "Step 1 of 7: Basics" [ref=e183] [cursor=pointer]':
+                  - generic [ref=e184]: "1"
+                  - strong [ref=e185]: Basics
+                - 'button "Step 2 of 7: Local Outputs" [ref=e186] [cursor=pointer]':
+                  - generic [ref=e187]: "2"
+                  - strong [ref=e188]: Local Outputs
+                - 'button "Step 3 of 7: Remote Destination" [ref=e189] [cursor=pointer]':
+                  - generic [ref=e190]: "3"
+                  - strong [ref=e191]: Remote Destination
+                - 'button "Step 4 of 7: Delivery" [ref=e192] [cursor=pointer]':
+                  - generic [ref=e193]: "4"
+                  - strong [ref=e194]: Delivery
+                - 'button "Step 5 of 7: Privacy" [ref=e195] [cursor=pointer]':
+                  - generic [ref=e196]: "5"
+                  - strong [ref=e197]: Privacy
+                - 'button "Step 6 of 7: Audit" [ref=e198] [cursor=pointer]':
+                  - generic [ref=e199]: "6"
+                  - strong [ref=e200]: Audit
+                - 'button "Step 7 of 7: Review" [ref=e201] [cursor=pointer]':
+                  - generic [ref=e202]: "7"
+                  - strong [ref=e203]: Review
+              - generic [ref=e205]:
+                - generic [ref=e206]:
+                  - paragraph [ref=e207]: Step 1 of 7
+                  - heading "Choose the default posture first" [level=3] [ref=e208]
+                  - paragraph [ref=e209]: Use the current-step checklist without leaving the active form.
+                - generic [ref=e210]:
+                  - generic [ref=e212]:
+                    - generic [ref=e215]: Basics
+                    - generic [ref=e218]: Live-config merge
+                  - button "Show checklist" [ref=e220] [cursor=pointer]:
+                    - generic [ref=e221]: Show checklist
