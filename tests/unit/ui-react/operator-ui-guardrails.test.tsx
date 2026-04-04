@@ -261,7 +261,7 @@ describe('React operator UI visual guardrails', () => {
       'section[aria-labelledby="dashboard-latest-evidence-title"]',
       '[data-slot="metric-grid"]',
       '[data-slot="metric-card"]',
-      '[data-slot="code-block"]',
+      '[data-slot="disclosure-section"]',
     ]);
   });
 

@@ -27,6 +27,7 @@ import {
   EYEBROW_CLASS,
   FEATURE_LIST_CLASS,
   MUTED_COPY_CLASS,
+  SECTION_TITLE_CLASS,
   TABLE_SUBTLE_CLASS,
   TEXT_LINK_CLASS,
 } from '../lib/ui-classnames.js';
@@ -81,27 +82,27 @@ const RECIPE_VERIFY_FALLBACKS: Record<string, { label: string; to: string }> = {
   'compliance-audit': { label: `Open ${getOperatorRouteLabel('/processing')}`, to: '/processing' },
   'high-volume-production': { label: `Open ${getOperatorRouteLabel('/channels')}`, to: '/channels' },
 };
-const WORKSPACE_CLASS = 'grid min-w-0 gap-4 px-[var(--route-content-inline)]';
-const SECTION_CLASS = 'grid gap-4';
+const WORKSPACE_CLASS = 'grid min-w-0 gap-6 px-[var(--route-content-inline)]';
+const SECTION_CLASS = 'grid gap-5';
 const SECTION_HEADER_CLASS =
   'flex flex-col gap-4 min-[721px]:flex-row min-[721px]:items-end min-[721px]:justify-between';
 const COLLECTION_GRID_CLASS = 'grid gap-4 min-[721px]:grid-cols-3';
 const COLLECTION_CARD_CLASS =
-  'grid w-full gap-4 border-t border-[var(--border-subtle)] bg-transparent py-4 text-left transition-[border-color,box-shadow,color]';
+  'grid w-full gap-4 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-5 py-5 text-left shadow-none ring-1 ring-[var(--border-subtle)]/60 transition-[border-color,background-color,box-shadow,color]';
 const COLLECTION_CARD_ACTIVE_CLASS =
-  `${COLLECTION_CARD_CLASS} border-[var(--accent-border)] shadow-[inset_2px_0_0_var(--accent)]`;
+  `${COLLECTION_CARD_CLASS} bg-[var(--surface-accent-soft)] ring-[var(--accent-border)] shadow-[inset_2px_0_0_var(--accent)]`;
 const SELECTION_LIST_CLASS = 'grid gap-4';
 const SELECTION_ROW_CLASS =
-  'grid items-start gap-4 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-2 min-[961px]:grid-cols-[minmax(0,1fr)_minmax(11.5rem,var(--alignment-action-width))]';
+  'grid items-start gap-4 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-5 py-5 shadow-none ring-1 ring-[var(--border-subtle)]/60 min-[961px]:grid-cols-[minmax(0,1fr)_minmax(11.5rem,var(--alignment-action-width))]';
 const SELECTION_ROW_ACTIVE_CLASS =
-  `${SELECTION_ROW_CLASS} border-[var(--accent-border)] shadow-[inset_2px_0_0_var(--accent)]`;
+  `${SELECTION_ROW_CLASS} bg-[var(--surface-accent-soft)] ring-[var(--accent-border)] shadow-[inset_2px_0_0_var(--accent)]`;
 const SELECTION_MAIN_CLASS = 'grid min-w-0 gap-4';
 const SELECTION_HEADING_CLASS = 'flex flex-wrap items-start justify-between gap-2';
 const SELECTION_COMPARE_LIST_CLASS = 'flex flex-wrap items-center gap-x-4 gap-y-2';
 const SELECTION_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-start justify-start [&>*]:w-full`;
 const REVIEW_WORKSPACE_CLASS = 'grid gap-6';
 const REVIEW_TAGS_CLASS = DISCOVERY_INLINE_LIST_CLASS;
-const REVIEW_STAGE_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
+const REVIEW_STAGE_CLASS = 'grid gap-5 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-5 py-5 shadow-none ring-1 ring-[var(--border-subtle)]/60';
 const CODE_STAGE_CLASS = 'grid min-w-0 gap-4';
 const CODE_PREVIEW_CLASS = 'max-h-[28rem] overflow-auto';
 const CONFIG_EDITOR_CLASS = 'min-h-[24rem] [font-family:var(--font-family-mono)]';
@@ -331,7 +332,7 @@ export function RecipesPage(): JSX.Element {
             <div className={SECTION_HEADER_CLASS}>
               <div>
                 <p className={EYEBROW_CLASS}>Comparison flow</p>
-                <h2>Pick the job before you inspect the JSON</h2>
+                <h2 className={SECTION_TITLE_CLASS}>Pick the job before you inspect the JSON</h2>
                 <p className={MUTED_COPY_CLASS}>
                   Narrow the library by outcome first, then move one shortlisted recipe into the review surface below.
                 </p>
@@ -355,7 +356,7 @@ export function RecipesPage(): JSX.Element {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
-                        <h3>{collection.title}</h3>
+                        <h3 className={SECTION_TITLE_CLASS}>{collection.title}</h3>
                         <p className={MUTED_COPY_CLASS}>{collection.summary}</p>
                       </div>
                       <span className={DISCOVERY_INLINE_META_CLASS}>{collection.recipes.length} recipes</span>
@@ -376,7 +377,7 @@ export function RecipesPage(): JSX.Element {
               <div className={SECTION_HEADER_CLASS}>
                 <div>
                   <p className={EYEBROW_CLASS}>{selectedCollection.title}</p>
-                  <h2>Compare the shortlist before you apply</h2>
+                  <h2 className={SECTION_TITLE_CLASS}>Compare the shortlist before you apply</h2>
                 </div>
                 <span className={DISCOVERY_INLINE_META_CLASS}>{selectedCollection.recipes.length} options in view</span>
               </div>
@@ -394,7 +395,7 @@ export function RecipesPage(): JSX.Element {
                     >
                       <div className={SELECTION_MAIN_CLASS}>
                         <div className={SELECTION_HEADING_CLASS}>
-                          <h3>{recipe.name}</h3>
+                          <h3 className={SECTION_TITLE_CLASS}>{recipe.name}</h3>
                           <span className={DISCOVERY_INLINE_META_CLASS}>{selected ? 'In review' : 'Ready to review'}</span>
                         </div>
                         <p className={MUTED_COPY_CLASS}>{recipe.description}</p>
@@ -475,7 +476,7 @@ export function RecipesPage(): JSX.Element {
                 <div className={SECTION_HEADER_CLASS}>
                   <div>
                     <p className={EYEBROW_CLASS}>Review before apply</p>
-                    <h2>Check the generated bundle in one place</h2>
+                    <h2 className={SECTION_TITLE_CLASS}>Check the generated bundle in one place</h2>
                     <p className={MUTED_COPY_CLASS}>
                       Keep raw JSON as supporting evidence. The decision-making path lives in the selected recipe summary,
                       the change summary, and the shared config-history apply action below.

@@ -89,20 +89,20 @@ const CATEGORY_WORKFLOW_HINTS: Record<string, CategoryWorkflowHint> = {
 };
 
 const BODY_LAYOUT_CLASS =
-  'grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]';
-const WORKSPACE_CLASS = 'grid gap-6 px-[var(--route-content-inline)]';
-const OVERVIEW_GRID_CLASS = 'grid items-start gap-4 min-[960px]:grid-cols-[minmax(0,1.08fr)_minmax(280px,0.92fr)]';
-const OVERVIEW_METRICS_CLASS = 'grid gap-4 min-[960px]:grid-cols-3';
-const METRIC_PANEL_CLASS = 'grid gap-2 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
-const CATEGORY_GRID_CLASS = 'grid gap-4 min-[960px]:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]';
-const CATEGORY_CARD_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
-const CATALOG_STACK_CLASS = 'grid gap-6';
+  'grid items-start gap-6 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]';
+const WORKSPACE_CLASS = 'grid gap-8 px-[var(--route-content-inline)]';
+const OVERVIEW_GRID_CLASS = 'grid items-start gap-6 border-b border-[var(--border-subtle)] pb-6 min-[960px]:grid-cols-[minmax(0,1.12fr)_minmax(18rem,0.88fr)]';
+const OVERVIEW_METRICS_CLASS = 'grid gap-3 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-4 py-4 shadow-none ring-1 ring-[var(--border-subtle)]/60';
+const METRIC_PANEL_CLASS = 'grid gap-2 border-l border-[var(--border-subtle)] pl-4 first:border-l-0 first:pl-0';
+const CATEGORY_GRID_CLASS = 'grid gap-4 min-[960px]:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]';
+const CATEGORY_CARD_CLASS = 'grid gap-4 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-5 py-5 shadow-none ring-1 ring-[var(--border-subtle)]/60';
+const CATALOG_STACK_CLASS = 'grid gap-8';
 const CATEGORY_SECTION_CLASS =
-  'grid items-start gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0 min-[1101px]:grid-cols-[minmax(220px,0.34fr)_minmax(0,1fr)]';
+  'grid items-start gap-6 border-t border-[var(--border-subtle)] pt-6 first:border-t-0 first:pt-0 min-[1101px]:grid-cols-[minmax(220px,0.34fr)_minmax(0,1fr)]';
 const CAPABILITY_LIST_CLASS = 'grid gap-0';
 const CAPABILITY_ROW_CLASS =
-  'grid items-start gap-4 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-2 last:pb-2 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(8.5rem,var(--alignment-meta-width))]';
-const CAPABILITY_ROW_FOCUS_CLASS = 'border-[var(--accent-border)] shadow-[inset_2px_0_0_var(--accent)]';
+  'grid items-start gap-5 border-t border-[var(--border-subtle)] py-5 first:border-t-0 first:pt-2 last:pb-2 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(9rem,var(--alignment-meta-width))]';
+const CAPABILITY_ROW_FOCUS_CLASS = 'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)]';
 
 function countCapabilities(
   categories: CapabilitiesResponse['categories'] | undefined,
@@ -317,7 +317,7 @@ export function CapabilitiesPage(): JSX.Element {
                               <p className={DISCOVERY_INLINE_META_CLASS}>{`+${remainingDetails} more shipped details in ${category.name}`}</p>
                             ) : null}
                           </div>
-                          <div className="grid min-w-0 content-start justify-items-start gap-2">
+                          <div className="grid min-w-0 content-start justify-items-start gap-2 min-[1101px]:border-l min-[1101px]:border-[var(--border-subtle)] min-[1101px]:pl-4">
                             <span className={DISCOVERY_INLINE_META_MONO_CLASS}>{capability.id}</span>
                             <span className={DISCOVERY_INLINE_META_CLASS}>{category.name}</span>
                             <Link className={SURFACE_LINK_CLASS} to={hint.primaryPath}>

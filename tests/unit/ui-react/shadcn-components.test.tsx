@@ -182,4 +182,19 @@ describe('shadcn component batch', () => {
     expect(outlineButton.className).not.toBe(defaultClassName);
     expect(outlineButton.className).toContain('bg-transparent');
   });
+
+  it('keeps destructive and error button variants visually distinct for destructive operator actions', () => {
+    const { rerender } = render(<Button type="button" variant="error">Inline error</Button>);
+
+    const errorButton = screen.getByRole('button', { name: 'Inline error' });
+    const errorClassName = errorButton.className;
+    expect(errorButton).toHaveAttribute('data-variant', 'error');
+
+    rerender(<Button type="button" variant="destructive">Delete revision</Button>);
+
+    const destructiveButton = screen.getByRole('button', { name: 'Delete revision' });
+    expect(destructiveButton).toHaveAttribute('data-variant', 'destructive');
+    expect(destructiveButton.className).not.toBe(errorClassName);
+    expect(destructiveButton.className).toContain('bg-[var(--error)]');
+  });
 });

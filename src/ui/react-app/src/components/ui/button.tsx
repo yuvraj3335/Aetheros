@@ -9,19 +9,19 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
+          'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-soft)] hover:border-[var(--border)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
         outline:
-          'border-[var(--border-subtle)] bg-transparent text-[var(--text-soft)] hover:border-[var(--border)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
+          'border-[var(--border)] bg-transparent text-[var(--text-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
         secondary:
           'border-[var(--border-subtle)] bg-[var(--surface-muted)] text-[var(--text-soft)] hover:border-[var(--border)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
         primary:
-          'border-[var(--accent)] bg-[var(--accent)] text-[var(--text-on-accent)] shadow-[0_12px_24px_-20px_hsl(204_74%_41%_/_0.55)] hover:border-[var(--accent-deep)] hover:bg-[var(--accent-deep)] hover:text-[var(--text-on-accent)]',
+          'border-[var(--accent)] bg-[var(--accent)] text-[var(--text-on-accent)] shadow-[0_14px_30px_-24px_hsl(212_82%_42%_/_0.5)] hover:border-[var(--accent-deep)] hover:bg-[var(--accent-deep)] hover:text-[var(--text-on-accent)]',
         success:
           'border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success)] hover:border-[var(--success)] hover:bg-[hsl(155_57%_35%_/_0.14)] hover:text-[var(--success)]',
         warning:
           'border-[var(--warning-border)] bg-[var(--warning-soft)] text-[var(--warning)] hover:border-[var(--warning)] hover:bg-[hsl(34_82%_38%_/_0.14)] hover:text-[var(--warning)]',
         destructive:
-          'border-[var(--error-border)] bg-[var(--error-soft)] text-[var(--error)] hover:border-[var(--error)] hover:bg-[hsl(5_63%_46%_/_0.14)] hover:text-[var(--error)]',
+          'border-[var(--error)] bg-[var(--error)] text-[var(--text-on-accent)] shadow-[0_14px_30px_-24px_hsl(5_63%_46%_/_0.55)] hover:border-[hsl(5_69%_38%)] hover:bg-[hsl(5_69%_38%)] hover:text-[var(--text-on-accent)]',
         error:
           'border-[var(--error-border)] bg-[var(--error-soft)] text-[var(--error)] hover:border-[var(--error)] hover:bg-[hsl(5_63%_46%_/_0.14)] hover:text-[var(--error)]',
         ghost:

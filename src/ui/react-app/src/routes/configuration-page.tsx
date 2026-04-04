@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import type { LoggingConfig } from '../../../../shared/api-types.js';
 import { useDeleteRuleMutation, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
 import { useApplyLoggingConfigMutation, useCreateRuleMutation, useRollbackLoggingConfigMutation, useTestRuleMutation, useUpdateRuleMutation } from '../hooks/use-operator-data.js';
-import { AuthoringGuide, AuthoringLeadBand, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
+import { AuthoringGuide, AuthoringLeadBand, AuthoringSection } from '../components/authoring.js';
 import { ReviewPageTemplate } from '../components/page-templates.js';
 import { api } from '../lib/api.js';
 import { cloneLoggingConfig, downloadLoggingConfig, downloadTextFile, parseJsonText } from '../lib/logging-config.js';
@@ -12,7 +12,6 @@ import {
   BODY_TEXT_CLASS,
   BUTTON_ROW_CLASS,
   EMPHASIS_CODE_BLOCK_CLASS,
-  EYEBROW_CLASS,
   MONO_TEXT_CLASS,
   MUTED_COPY_CLASS,
   SECTION_TITLE_CLASS,
@@ -25,7 +24,7 @@ import {
 } from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import type { ConfigExportResponse, ConfigImportResponse, ConfigValidationResponse } from '../types/api.js';
-import { Badge, Button, Card, CodeBlock, DataTable, Field, KeyValueList, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import { Badge, Button, Card, CodeBlock, DataTable, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 interface RuleDraft {
   mode: 'create' | 'update';
@@ -68,11 +67,6 @@ const OTEL_EXPORTABLE_HTTP_PROFILES = new Set(['datadog', 'splunk-hec', 'elastic
 const MAIN_CARD_CLASS = `${SURFACE_CARD_CLASS} min-w-0 [&_[data-slot=card-content]]:gap-6`;
 const SUPPORT_CARD_CLASS =
   'border-0 bg-transparent shadow-none [&_[data-slot=card-header]]:px-[var(--route-content-inline)] [&_[data-slot=card-content]]:gap-6 [&_[data-slot=card-content]]:px-[var(--route-content-inline)]';
-const REVIEW_STAGE_CLASS =
-  'grid items-start gap-4 border-b border-[var(--border-subtle)] pb-4 pt-2 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(14rem,0.85fr)]';
-const REVIEW_STAGE_META_CLASS =
-  'grid min-w-0 content-start gap-4 min-[960px]:border-l min-[960px]:border-[var(--border-subtle)] min-[960px]:pl-4';
-const REVIEW_STATS_CLASS = '[grid-template-columns:repeat(auto-fit,minmax(160px,1fr))]';
 const PRIMARY_COLUMN_CLASS = 'grid min-w-0 gap-4';
 const SUPPORT_STACK_CLASS = 'grid gap-6';
 const SPLIT_SUPPORT_LAYOUT_CLASS =
@@ -626,37 +620,9 @@ export function ConfigurationPage(): JSX.Element {
             </Notice>
           ) : null}
 
-          <section className={REVIEW_STAGE_CLASS}>
-            <div className="min-w-0">
-              <p className={EYEBROW_CLASS}>Review before apply</p>
-              <h3>Keep the JSON draft, diagnostics, and revision note in one workspace</h3>
-              <p className={MUTED_COPY_CLASS}>
-                The live config stays editable here, server validation stays attached to the same draft, and config history remains the only write path when you confirm the revision.
-              </p>
-              <AuthoringStatStrip className={REVIEW_STATS_CLASS} stats={reviewStageStats} />
-            </div>
-            <div className={REVIEW_STAGE_META_CLASS}>
-              <p className={EYEBROW_CLASS}>Before you apply</p>
-              <KeyValueList
-                entries={[
-                  {
-                    label: 'Change record',
-                    value: changeSummary.trim() || 'Uses default apply summary',
-                  },
-                  {
-                    label: 'Merge model',
-                    value: 'Live config snapshot + one JSON draft',
-                  },
-                  {
-                    label: 'History posture',
-                    value: currentRevisionId
-                      ? `Apply writes a new revision after ${currentRevisionId}`
-                      : 'Apply writes the first stored revision',
-                  },
-                ]}
-              />
-            </div>
-          </section>
+          <Notice tone="info">
+            Keep the draft summary, live JSON, validation review, and config-history actions in one place. The route still applies through the same revision workflow, but raw config no longer has to carry the whole decision surface by itself.
+          </Notice>
 
           <div className={PRIMARY_COLUMN_CLASS}>
             <AuthoringSection
@@ -898,7 +864,7 @@ export function ConfigurationPage(): JSX.Element {
               <section className={PRIMARY_COLUMN_CLASS}>
                 <div className={PREVIEW_PANEL_HEAD_CLASS}>
                   <div>
-                    <h2>Import preview</h2>
+                    <h2 className={SECTION_TITLE_CLASS}>Import preview</h2>
                     <p className={MUTED_COPY_CLASS}>Translate external config into a PlugCore draft before you load it into the live editor.</p>
                   </div>
                 </div>
@@ -1027,7 +993,7 @@ export function ConfigurationPage(): JSX.Element {
               <section className={SUPPORT_RAIL_CLASS}>
                 <div className={PREVIEW_PANEL_HEAD_CLASS}>
                   <div>
-                    <h2>Export preview</h2>
+                    <h2 className={SECTION_TITLE_CLASS}>Export preview</h2>
                     <p className={MUTED_COPY_CLASS}>Render the persisted config into a shareable format without mixing in unsaved editor state.</p>
                   </div>
                 </div>

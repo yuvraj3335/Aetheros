@@ -93,7 +93,7 @@ const FIELD_LABEL_ROW_CLASS = 'grid items-start gap-2 min-[520px]:grid-cols-[min
 const FIELD_CONTROL_CLASS = 'block';
 const FIELD_HINT_CLASS = 'max-w-[42rem] text-[var(--text-muted)] text-[var(--type-role-body)] leading-[1.55] [text-wrap:pretty]';
 const NOTICE_BASE_CLASS =
-  'rounded-[var(--radius-md)] border px-4 py-4 text-[var(--text)] leading-[1.5] shadow-none';
+  'rounded-[var(--radius-md)] border-l-2 border-y-0 border-r-0 bg-transparent px-0 py-1 pl-4 text-[var(--text)] leading-[1.5] shadow-none';
 const CODE_BLOCK_CLASS =
   'relative m-0 overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-code)] p-4 text-[var(--text)] shadow-none [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]';
 const TEXT_AREA_CLASS =
@@ -130,12 +130,8 @@ function getBadgeDotClassName(tone: Exclude<BadgeTone, 'default' | 'danger'>): s
   }
 }
 
-function normalizeButtonTone(tone: ButtonTone): Exclude<ButtonTone, 'danger'> {
-  return tone === 'danger' ? 'error' : tone;
-}
-
-function mapButtonToneToVariant(tone: Exclude<ButtonTone, 'danger'>): 'default' | 'outline' | 'primary' | 'success' | 'warning' | 'error' | 'ghost' {
-  return tone;
+function mapButtonToneToVariant(tone: ButtonTone): 'default' | 'outline' | 'primary' | 'success' | 'warning' | 'error' | 'destructive' | 'ghost' {
+  return tone === 'danger' ? 'destructive' : tone;
 }
 
 function encodeSelectValue(value: string): string {
@@ -322,11 +318,11 @@ export function Card({
 }): JSX.Element {
   const hasHeader = Boolean(title || actions);
   const toneClassName = tone === 'warning'
-    ? 'border-t border-[var(--warning-border)] bg-[linear-gradient(180deg,var(--bg-panel)_0%,hsl(34_82%_38%_/_0.04)_100%)]'
+    ? 'border-t-2 border-[var(--warning-border)]'
     : tone === 'error'
-      ? 'border-t border-[var(--error-border)] bg-[linear-gradient(180deg,var(--bg-panel)_0%,hsl(5_63%_46%_/_0.04)_100%)]'
+      ? 'border-t-2 border-[var(--error-border)]'
       : tone === 'info'
-        ? 'border-t border-[var(--accent-border)] bg-[linear-gradient(180deg,var(--bg-panel)_0%,hsl(204_66%_47%_/_0.04)_100%)]'
+        ? 'border-t-2 border-[var(--accent-border)]'
         : undefined;
 
   return (
@@ -368,7 +364,7 @@ export function MetricCard({
   className?: string;
 }): JSX.Element {
   return (
-    <article className={cn('grid gap-2 px-4 py-2', className)} data-slot="metric-card">
+    <article className={cn('grid gap-3 border-t border-[var(--border-subtle)] px-0 pt-4 first:border-t-0 first:pt-0', className)} data-slot="metric-card">
       <div className="grid gap-2" data-slot="metric-card-copy">
         <p className={cn(LABEL_TEXT_CLASS, 'text-[var(--text-muted)] tracking-[0.08em]')} data-slot="metric-label">
           {label}
@@ -399,7 +395,7 @@ export function MetricGrid({
   className?: string;
 }): JSX.Element {
   return (
-    <div className={cn('grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]', className)} data-slot="metric-grid">
+    <div className={cn('grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]', className)} data-slot="metric-grid">
       {children}
     </div>
   );
@@ -684,7 +680,6 @@ export function Button({
   tone?: ButtonTone;
   busy?: boolean;
 }): JSX.Element {
-  const normalizedTone = normalizeButtonTone(tone);
   const isDisabled = props.disabled || busy;
   return (
     <ShadcnButton
@@ -694,7 +689,7 @@ export function Button({
       data-busy={busy ? 'true' : undefined}
       disabled={isDisabled}
       type={props.type ?? 'button'}
-      variant={mapButtonToneToVariant(normalizedTone)}
+      variant={mapButtonToneToVariant(tone)}
     >
       {busy ? (
         <span
@@ -716,9 +711,8 @@ export function ButtonLink({
 }: LinkProps & {
   tone?: ButtonTone;
 }): JSX.Element {
-  const normalizedTone = normalizeButtonTone(tone);
   return (
-    <ShadcnButton asChild className={className} variant={mapButtonToneToVariant(normalizedTone)}>
+    <ShadcnButton asChild className={className} variant={mapButtonToneToVariant(tone)}>
       <Link {...props}>{children}</Link>
     </ShadcnButton>
   );
@@ -732,10 +726,8 @@ export function ButtonAnchor({
 }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
   tone?: ButtonTone;
 }): JSX.Element {
-  const normalizedTone = normalizeButtonTone(tone);
-
   return (
-    <ShadcnButton asChild className={className} variant={mapButtonToneToVariant(normalizedTone)}>
+    <ShadcnButton asChild className={className} variant={mapButtonToneToVariant(tone)}>
       <a {...props}>{children}</a>
     </ShadcnButton>
   );
@@ -753,9 +745,9 @@ export function Notice({
     <div
       className={cn(
         NOTICE_BASE_CLASS,
-        normalizedTone === 'info' && 'border-[var(--accent-border)] bg-[hsl(204_66%_47%_/_0.06)]',
-        normalizedTone === 'warning' && 'border-[var(--warning-border)] bg-[var(--warning-soft)]',
-        normalizedTone === 'error' && 'border-[var(--error-border)] bg-[var(--error-soft)]',
+        normalizedTone === 'info' && 'border-[var(--accent-border)] text-[var(--text-soft)]',
+        normalizedTone === 'warning' && 'border-[var(--warning-border)] text-[var(--text-soft)]',
+        normalizedTone === 'error' && 'border-[var(--error-border)] text-[var(--text-soft)]',
       )}
       data-slot="notice"
     >
@@ -900,10 +892,10 @@ export function DisclosureSection({
               aria-expanded={expanded}
               className={cn(
                 LABEL_SOFT_CLASS,
-                'inline-flex min-h-[2.1rem] items-center justify-center rounded-full border px-4 py-2 shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.82)] transition-[border-color,background-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
+                'inline-flex min-h-[2rem] items-center justify-center rounded-[var(--radius-pill)] border px-3.5 py-1.5 transition-[border-color,background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
                 expanded
-                  ? 'border-[var(--accent-border)] bg-[linear-gradient(180deg,hsl(204_66%_47%_/_0.1)_0%,hsl(204_66%_47%_/_0.05)_100%)] text-[var(--accent-deep)]'
-                  : 'border-[var(--border)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(210_30%_97%)_100%)] text-[var(--text-soft)] hover:border-[var(--border-strong)] hover:bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.98)_0%,var(--surface-hover)_100%)]',
+                  ? 'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] text-[var(--accent-deep)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-soft)] hover:border-[var(--border)] hover:bg-[var(--surface-hover)]',
                 ICON_BUTTON_FOCUS_CLASS,
               )}
               onClick={toggle}

@@ -46,18 +46,18 @@ function contextualLinkClass({ isActive }: { isActive: boolean }): string {
     'contextual-subnav-link inline-flex min-h-[1.7rem] shrink-0 items-center rounded-[var(--radius-xs)] border px-4 py-2 text-[0.84rem] font-[560] leading-[1.14] tracking-[-0.01em] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
     SHELL_FOCUS_CLASS,
     isActive
-      ? 'contextual-subnav-link-active border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text)]'
+      ? 'contextual-subnav-link-active border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
       : 'border-transparent text-[var(--text-muted)] hover:border-[var(--border-subtle)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
   );
 }
 
 function primaryLinkClass(isActive: boolean): string {
   return cn(
-    'nav-link group grid min-h-[2.05rem] gap-0 rounded-none border-0 border-l-2 border-transparent bg-transparent py-2 pl-2 pr-0 text-left text-[0.93rem] font-semibold leading-[1.25] tracking-[-0.015em] no-underline transition-[border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
+    'nav-link group grid min-h-[2.3rem] gap-1 rounded-r-[var(--radius-sm)] border-0 border-l-2 border-transparent bg-transparent py-2 pl-3 pr-3 text-left text-[0.93rem] font-semibold leading-[1.2] tracking-[-0.015em] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
     SHELL_FOCUS_CLASS,
     isActive
-      ? 'nav-link-active border-l-[var(--accent)] text-[var(--text-sidebar)]'
-      : 'text-[var(--text-sidebar-muted)] hover:text-[var(--text-sidebar)]',
+      ? 'nav-link-active border-l-[var(--accent)] bg-[linear-gradient(90deg,hsl(212_82%_42%_/_0.1)_0%,transparent_72%)] text-[var(--text-sidebar)]'
+      : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-sidebar)]',
   );
 }
 
@@ -112,7 +112,7 @@ function ShellSidebarContent({
 }): JSX.Element {
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
-      <div className="sidebar-brand grid gap-2 border-b border-[var(--border-subtle)] pb-3">
+      <div className="sidebar-brand grid gap-3 border-b border-[var(--border-subtle)] pb-4">
         <div className="sidebar-brand-row flex items-center gap-2">
           <p className={cn(EYEBROW_CLASS, 'text-[var(--text-sidebar-muted)]')}>PlugCore</p>
         </div>
@@ -126,11 +126,11 @@ function ShellSidebarContent({
 
       <nav
         aria-label={navLabel}
-        className={cn('sidebar-nav flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1', SHELL_SCROLLBAR_CLASS)}
+        className={cn('sidebar-nav flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1', SHELL_SCROLLBAR_CLASS)}
       >
         {primaryNavSections.map((group) => (
           <div key={group.key} className="sidebar-nav-section grid gap-2" data-nav-group={group.key}>
-            <p className="sidebar-group-label m-0 text-[var(--text-sidebar-muted)] tracking-[0.11em]">{group.label}</p>
+            <p className="sidebar-group-label m-0 text-[0.69rem] font-semibold uppercase text-[var(--text-sidebar-muted)] tracking-[0.12em]">{group.label}</p>
             <div className="sidebar-nav-links grid gap-0">
               {group.items.map((item) => {
                 const isActive = activePrimaryPath === item.path;
@@ -208,7 +208,7 @@ export function AppShell(): JSX.Element {
     <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
       <div className="app-shell min-h-screen bg-transparent lg:grid lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" data-slot="app-shell">
         <aside
-          className="sidebar hidden min-h-screen flex-col gap-4 border-r border-[var(--bg-sidebar-border)] bg-[var(--bg-sidebar)] px-4 py-4 text-[var(--text-sidebar)] backdrop-blur-[18px] lg:flex"
+          className="sidebar hidden min-h-screen flex-col gap-4 border-r border-[var(--bg-sidebar-border)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.86)_0%,var(--bg-sidebar)_100%)] px-4 py-5 text-[var(--text-sidebar)] lg:flex"
           data-slot="primary-sidebar"
         >
           <ShellSidebarContent
@@ -221,7 +221,7 @@ export function AppShell(): JSX.Element {
 
         <main className="main-shell flex min-h-screen min-w-0 flex-col bg-transparent">
           <header
-            className="topbar sticky top-0 z-[18] flex flex-col gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-topbar)] px-[var(--shell-inline-padding)] py-2 backdrop-blur-[18px] lg:h-[38px] lg:flex-row lg:items-center lg:justify-between lg:gap-3"
+            className="topbar sticky top-0 z-[18] flex flex-col gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-topbar)] px-[var(--shell-inline-padding)] py-2 backdrop-blur-[14px] lg:h-[40px] lg:flex-row lg:items-center lg:justify-between lg:gap-3"
             data-slot="shell-topbar"
           >
             <div className="topbar-leading flex min-w-0 flex-col gap-2 lg:flex-1 lg:flex-row lg:items-center lg:gap-3">
@@ -281,7 +281,7 @@ export function AppShell(): JSX.Element {
 
           {contextualNav ? (
             <div
-              className="contextual-subnav-shell flex min-w-0 flex-col gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-panel)] px-[var(--shell-inline-padding)] py-2 backdrop-blur-[18px] sm:flex-row sm:items-center sm:gap-3 lg:h-[50px]"
+              className="contextual-subnav-shell flex min-w-0 flex-col gap-2 border-b border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.9)] px-[var(--shell-inline-padding)] py-2 sm:flex-row sm:items-center sm:gap-3 lg:h-[50px]"
               data-slot="contextual-subnav"
             >
               <p className={cn(LABEL_TEXT_CLASS, 'shrink-0 whitespace-nowrap text-[var(--text-muted)]')}>

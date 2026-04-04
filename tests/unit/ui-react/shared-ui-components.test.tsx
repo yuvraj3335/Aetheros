@@ -393,9 +393,9 @@ describe('shared UI components', () => {
     expect(rootBlock).toContain('--space-4: 2rem');
     expect(rootBlock).toContain('--space-6: 3rem');
     expect(rootBlock).toContain('--shell-inline-padding: var(--space-4)');
-    expect(rootBlock).toContain('--route-content-inline: var(--space-2)');
-    expect(rootBlock).toContain('--support-rail-min: 12rem');
-    expect(rootBlock).toContain('--support-rail-max: 13rem');
+    expect(rootBlock).toContain('--route-content-inline: var(--space-3)');
+    expect(rootBlock).toContain('--support-rail-min: 12.5rem');
+    expect(rootBlock).toContain('--support-rail-max: 14rem');
     expect(rootBlock).toContain('--type-role-page-title:');
     expect(rootBlock).toContain('--type-role-section:');
     expect(rootBlock).toContain('--type-role-body:');

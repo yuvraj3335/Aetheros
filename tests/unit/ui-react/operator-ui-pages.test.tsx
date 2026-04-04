@@ -477,7 +477,7 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Guides & API' });
     expect(await screen.findByRole('heading', { name: 'Live API metadata unavailable' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Retry loading API endpoints' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Retry loading API endpoints' })).toHaveLength(1);
   });
 
   it('applies a recipe from the recipes route', async () => {
@@ -1050,7 +1050,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Configuration' });
     expect(screen.getByText('Keep one logging revision under review')).toBeInTheDocument();
     expect(screen.getByText('Logging config editor')).toBeInTheDocument();
-    expect(screen.getByText('Keep the JSON draft, diagnostics, and revision note in one workspace')).toBeInTheDocument();
+    expect(screen.getByText(/Keep the draft summary, live JSON, validation review, and config-history actions in one place/i)).toBeInTheDocument();
     expect((await screen.findAllByText('rule-checkout')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('logging-cfg-3')).length).toBeGreaterThan(0);
     expect(screen.getByText('Revision controls')).toBeInTheDocument();

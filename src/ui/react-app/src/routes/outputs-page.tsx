@@ -13,6 +13,7 @@ import {
   EYEBROW_CLASS,
   KEY_VALUE_STACK_CLASS,
   MONO_TEXT_CLASS,
+  SECTION_TITLE_CLASS,
   SURFACE_CARD_CLASS,
   TABLE_PRIMARY_CLASS,
   TABLE_SUBTLE_CLASS,
@@ -426,6 +427,35 @@ export function OutputsPage(): JSX.Element {
           getRowKey={(row) => `${row.channel}-${row.kind}-${row.id}`}
         />
       )}
+      <AuthoringStatStrip
+        className="border-t border-[var(--border-subtle)] pt-4 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]"
+        stats={[
+          {
+            label: 'Destinations',
+            value: formatNumber(totalDestinations),
+            detail: 'Live HTTP, OTLP, and sink-backed runtime rows across both channels',
+          },
+          {
+            label: 'Healthy now',
+            value: formatNumber(healthyDestinations),
+            detail: totalDestinations > 0
+              ? 'Destinations currently reporting healthy runtime posture'
+              : 'Add a destination to start building remote posture',
+          },
+          {
+            label: 'Needs attention',
+            value: formatNumber(destinationsNeedingAttention),
+            detail: 'Rows currently degraded, retrying, paused, or otherwise non-healthy',
+          },
+          {
+            label: 'Channels covered',
+            value: formatNumber(channelsRepresented),
+            detail: channelsRepresented > 0
+              ? 'Default and audit stay visible in one runtime view'
+              : 'No channel-specific delivery rows yet',
+          },
+        ]}
+      />
     </Card>
   );
 
@@ -453,7 +483,7 @@ export function OutputsPage(): JSX.Element {
       <section className="grid items-start gap-4 border-b border-[var(--border-subtle)] pb-4 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(14rem,0.85fr)]">
         <div className="min-w-0">
           <p className={EYEBROW_CLASS}>Draft in progress</p>
-          <h3>Build one {draftTypeLabel.toLowerCase()} destination, then compare it to the live inventory</h3>
+          <h3 className={SECTION_TITLE_CLASS}>Build one {draftTypeLabel.toLowerCase()} destination, then compare it to the live inventory</h3>
           <p className={BODY_TEXT_CLASS}>
             Keep the destination draft focused here. The runtime table moves below as supporting truth so the page no longer asks you to parse two equally loud workspaces at once.
           </p>
@@ -721,36 +751,6 @@ export function OutputsPage(): JSX.Element {
       main={showForm ? draftCard : inventoryCard}
       rail={showForm ? draftGuide : destinationGuide}
       sections={showForm ? inventoryCard : undefined}
-      summary={!showForm ? (
-        <AuthoringStatStrip
-          stats={[
-            {
-              label: 'Destinations',
-              value: formatNumber(totalDestinations),
-              detail: 'Live HTTP, OTLP, and sink-backed runtime rows across both channels',
-            },
-            {
-              label: 'Healthy now',
-              value: formatNumber(healthyDestinations),
-              detail: totalDestinations > 0
-                ? 'Destinations currently reporting healthy runtime posture'
-                : 'Add a destination to start building remote posture',
-            },
-            {
-              label: 'Needs attention',
-              value: formatNumber(destinationsNeedingAttention),
-              detail: 'Rows currently degraded, retrying, paused, or otherwise non-healthy',
-            },
-            {
-              label: 'Channels covered',
-              value: formatNumber(channelsRepresented),
-              detail: channelsRepresented > 0
-                ? 'Default and audit stay visible in one runtime view'
-                : 'No channel-specific delivery rows yet',
-            },
-          ]}
-        />
-      ) : undefined}
     />
   );
 }

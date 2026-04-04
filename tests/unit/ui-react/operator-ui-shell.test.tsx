@@ -66,7 +66,7 @@ describe('React operator UI shell', () => {
     const activePrimaryLink = within(screen.getByLabelText('Primary navigation')).getByRole('link', { name: 'Delivery' });
 
     expect(shellRoot?.className).toContain('lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]');
-    expect(topbar?.className).toContain('lg:h-[38px]');
+    expect(topbar?.className).toContain('lg:h-[40px]');
     expect(contextualSubnav?.className).toContain('lg:h-[50px]');
     expect(menuButton.className).toContain('lg:hidden');
     expect(activePrimaryLink.className).toContain('border-l-[var(--accent)]');

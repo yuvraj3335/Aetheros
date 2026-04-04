@@ -35,6 +35,7 @@ import {
   EMPHASIS_CODE_BLOCK_CLASS,
   EYEBROW_CLASS,
   MUTED_COPY_CLASS,
+  SECTION_TITLE_CLASS,
   SUPPORT_RAIL_CLASS,
   SURFACE_CARD_CLASS,
 } from '../lib/ui-classnames.js';
@@ -59,13 +60,13 @@ const STEP_FACTS_CLASS = 'grid gap-2';
 const COMPACT_LIST_CLASS = 'm-0 mt-2 list-disc grid gap-2 pl-4 text-[var(--text-muted)]';
 const STEP_CARD_CLASS = `${SURFACE_CARD_CLASS} min-w-0`;
 const JOURNEY_BAND_CLASS =
-  'grid items-start gap-4 border-y border-[var(--border-subtle)] px-[var(--route-content-inline)] py-4 min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]';
+  'grid items-start gap-5 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-[var(--route-content-inline)] py-5 shadow-none ring-1 ring-[var(--border-subtle)]/60 min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]';
 const JOURNEY_BAND_MAIN_CLASS = 'grid min-w-0 gap-4';
 const JOURNEY_BAND_COPY_CLASS = 'min-w-0';
 const JOURNEY_STATS_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
-const JOURNEY_BAND_SIDE_CLASS = 'grid min-w-0 gap-4';
+const JOURNEY_BAND_SIDE_CLASS = 'grid min-w-0 gap-4 border-l border-[var(--border-subtle)] pl-5';
 const STEP_FRAME_CLASS =
-  'grid items-start gap-4 border-b border-[var(--border-subtle)] pb-4 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(14rem,0.85fr)]';
+  'grid items-start gap-4 border-b border-[var(--border-subtle)] pb-5 min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(14rem,0.8fr)]';
 const STEP_FRAME_COPY_CLASS = 'min-w-0';
 const STEP_FRAME_SIDE_CLASS = 'grid min-w-0 gap-4';
 const ACTION_ROW_CLASS = `${BUTTON_ROW_CLASS} pt-2`;
@@ -79,9 +80,9 @@ const PROGRESS_STACK_CLASS = 'mt-4 grid gap-4';
 const PATH_CALLOUT_CLASS = 'grid gap-2';
 const WIZARD_STEPS_CLASS = 'grid gap-2';
 const WIZARD_STEP_BASE_CLASS =
-  'grid gap-2 border-t border-[var(--border-subtle)] bg-transparent px-0 py-4 text-left transition-[border-color,color] first:border-t-0 first:pt-0 hover:border-[var(--border-strong)] hover:text-[var(--accent-deep)]';
+  'grid gap-2 border-t border-[var(--border-subtle)] bg-transparent px-0 py-4 text-left transition-[border-color,color,background-color] first:border-t-0 first:pt-0 hover:border-[var(--border)] hover:bg-[var(--surface-hover)] hover:text-[var(--accent-deep)]';
 const WIZARD_STEP_ACTIVE_CLASS =
-  `${WIZARD_STEP_BASE_CLASS} border-[var(--accent-border)] text-[var(--accent-deep)] shadow-[inset_2px_0_0_var(--accent)]`;
+  `${WIZARD_STEP_BASE_CLASS} border-[var(--accent-border)] bg-[var(--surface-accent-soft)] text-[var(--accent-deep)] shadow-[inset_2px_0_0_var(--accent)]`;
 const WIZARD_STEP_COMPLETE_CLASS = `${WIZARD_STEP_BASE_CLASS} text-[var(--text-soft)]`;
 
 type WelcomeSetupPath = 'datadog' | 'elastic' | 'loki' | 'otlp' | 'local';
@@ -786,7 +787,7 @@ export function SetupPage(): JSX.Element {
           <div className={JOURNEY_BAND_MAIN_CLASS}>
             <div className={JOURNEY_BAND_COPY_CLASS}>
               <p className={EYEBROW_CLASS}>{welcomePath ? `${getWelcomePathLabel(welcomePath)} path` : 'Guided setup'}</p>
-              <h2>{welcomePath ? 'Review the partner-aware path before you apply it' : 'Move one safe draft from posture to review'}</h2>
+              <h2 className={SECTION_TITLE_CLASS}>{welcomePath ? 'Review the partner-aware path before you apply it' : 'Move one safe draft from posture to review'}</h2>
               <p className={MUTED_COPY_CLASS}>
                 {welcomePath
                   ? describeWelcomePath(welcomePath)
@@ -816,7 +817,7 @@ export function SetupPage(): JSX.Element {
           </div>
           <div className={JOURNEY_BAND_SIDE_CLASS}>
             <p className={EYEBROW_CLASS}>What to verify now</p>
-            <h3>{stepGuide.title}</h3>
+            <h3 className={SECTION_TITLE_CLASS}>{stepGuide.title}</h3>
             <p className={MUTED_COPY_CLASS}>{stepGuide.summary}</p>
             <KeyValueList entries={stepGuide.facts} />
           </div>
@@ -833,7 +834,7 @@ export function SetupPage(): JSX.Element {
           <section className={STEP_FRAME_CLASS}>
             <div className={STEP_FRAME_COPY_CLASS}>
               <p className={EYEBROW_CLASS}>Step {step + 1} of {STEPS.length}</p>
-              <h3>{stepGuide.title}</h3>
+              <h3 className={SECTION_TITLE_CLASS}>{stepGuide.title}</h3>
               <p className={MUTED_COPY_CLASS}>{stepGuide.summary}</p>
             </div>
             <div className={STEP_FRAME_SIDE_CLASS}>
@@ -908,7 +909,7 @@ export function SetupPage(): JSX.Element {
             {welcomePath ? (
               <section className={PATH_CALLOUT_CLASS}>
                 <p className={EYEBROW_CLASS}>First-run path</p>
-                <h4>{`${getWelcomePathLabel(welcomePath)} path loaded`}</h4>
+                <h4 className={SECTION_TITLE_CLASS}>{`${getWelcomePathLabel(welcomePath)} path loaded`}</h4>
                 <p className={MUTED_COPY_CLASS}>{describeWelcomePath(welcomePath)}</p>
               </section>
             ) : null}
@@ -1423,7 +1424,7 @@ function renderReviewStep(
         <section className={PREVIEW_PANEL_CLASS}>
           <div className={PREVIEW_PANEL_HEAD_CLASS}>
             <div>
-              <h3>JSON Preview</h3>
+              <h3 className={SECTION_TITLE_CLASS}>JSON Preview</h3>
               <p className={MUTED_COPY_CLASS}>The exact merged logging config payload that the setup apply path sends to the admin API.</p>
             </div>
           </div>

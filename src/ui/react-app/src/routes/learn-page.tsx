@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { AuthoringGuide, AuthoringStatStrip } from '../components/authoring.js';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import {
+  DisclosureSection,
   Button,
   ButtonAnchor,
   ButtonLink,
@@ -46,7 +47,7 @@ const BODY_LAYOUT_CLASS =
   'grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]';
 const WORKSPACE_CLASS = 'grid gap-6 px-[var(--route-content-inline)]';
 const HEADING_CLASS = 'flex flex-wrap items-start justify-between gap-4';
-const WORKBENCH_CLASS = 'grid gap-4 min-[1101px]:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)]';
+const WORKBENCH_CLASS = 'grid gap-6 min-[1101px]:grid-cols-[minmax(0,1.14fr)_minmax(0,0.86fr)]';
 const QUESTION_ROW_CLASS =
   'grid items-start gap-4 border-b border-[var(--border-subtle)] py-4 last:border-b-0 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(10rem,var(--alignment-action-width))]';
 const ACTION_COLUMN_CLASS = 'items-stretch justify-start [&>*]:w-full';
@@ -57,6 +58,7 @@ const API_ITEM_ACTIVE_CLASS = 'border-[var(--accent-border)] shadow-[inset_2px_0
 const API_ITEM_HEADING_CLASS = 'grid items-start gap-2 min-[720px]:grid-cols-[minmax(4.75rem,5.5rem)_minmax(0,1fr)]';
 const CODE_GRID_CLASS = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]';
 const RESPONSE_BLOCK_CLASS = 'grid gap-4';
+const ENDPOINT_WORKSPACE_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
 
 function buildRequestPreview(selectedMethod: string, selectedPath: string, draft: LearnApiDraft): string {
   const parts = [`${selectedMethod} ${selectedPath}`];
@@ -132,6 +134,7 @@ export function LearnPage(): JSX.Element {
   const [showAllQuestions, setShowAllQuestions] = useState(false);
   const [apiSearch, setApiSearch] = useState('');
   const [selectedOperationId, setSelectedOperationId] = useState('');
+  const [endpointListOpen, setEndpointListOpen] = useState(false);
   const [draft, setDraft] = useState<LearnApiDraft>({
     pathParamsText: '',
     queryText: '',
@@ -201,6 +204,12 @@ export function LearnPage(): JSX.Element {
 
     setShowAllQuestions(false);
   }, [howToSearch]);
+
+  useEffect(() => {
+    if (apiSearch.trim().length > 0) {
+      setEndpointListOpen(true);
+    }
+  }, [apiSearch]);
 
   const apiExecutionMutation = useMutation({
     mutationFn: async () => {
@@ -377,84 +386,84 @@ export function LearnPage(): JSX.Element {
                   </Button>
                 </div>
               ) : null}
-
-              <section className="grid gap-4">
-                <div className={HEADING_CLASS}>
-                  <div className="grid min-w-0 gap-2">
-                    <p className={DISCOVERY_INLINE_META_CLASS}>Live endpoint list</p>
-                    <h3 className={SECTION_TITLE_CLASS}>Inspect the live admin endpoint</h3>
-                    <p className={MUTED_COPY_CLASS}>
-                      Filter the OpenAPI-backed route list and keep one endpoint selected while you adjust request inputs or switch
-                      between read and mutating operations.
-                    </p>
-                  </div>
-                  <span className={DISCOVERY_INLINE_META_CLASS}>{filteredOperations.length} visible</span>
-                </div>
-
-                <Field label="Filter live endpoints">
-                  <TextInput
-                    placeholder="health metrics events rules"
-                    value={apiSearch}
-                    onChange={(event) => setApiSearch(event.currentTarget.value)}
-                  />
-                </Field>
-
-                {apiExplorerLoading ? (
-                  <EmptyState
-                    title="Loading API endpoints"
-                    message="OpenAPI metadata is still loading from /api-docs/json."
-                    tone="loading"
-                  />
-                ) : apiExplorerUnavailable ? (
-                  <EmptyState
-                    actions={<Button onClick={() => void openApiQuery.refetch()}>Retry loading API endpoints</Button>}
-                    title="Live API metadata unavailable"
-                    message="Question routing is still available, but the OpenAPI contract endpoint is not responding yet."
-                    tone="error"
-                  />
-                ) : apiFilterEmpty ? (
-                  <EmptyState
-                    title="No matching endpoints"
-                    message="Clear the filter or try health, metrics, events, or rules."
-                  />
-                ) : (
-                  <div className={API_LIST_CLASS}>
-                    {filteredOperations.map((operation) => (
-                      <button
-                        key={operation.id}
-                        className={cn(API_ITEM_CLASS, operation.id === activeOperation?.id && API_ITEM_ACTIVE_CLASS)}
-                        id={operation.anchorId}
-                        onClick={() => setSelectedOperationId(operation.id)}
-                        type="button"
-                      >
-                        <div className={API_ITEM_HEADING_CLASS}>
-                          <span className={DISCOVERY_INLINE_META_CLASS}>{operation.method}</span>
-                          <span>{operation.path}</span>
-                        </div>
-                        <p className={MUTED_COPY_CLASS}>{operation.description}</p>
-                        <p className={TABLE_SUBTLE_CLASS}>{operation.tag}</p>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </section>
             </section>
 
             <section className="grid gap-4">
-              {apiExplorerUnavailable ? (
+              <div className={HEADING_CLASS}>
+                <div className="grid min-w-0 gap-2">
+                  <p className={DISCOVERY_INLINE_META_CLASS}>Live endpoint workspace</p>
+                  <h3 className={SECTION_TITLE_CLASS}>Inspect the live admin endpoint</h3>
+                  <p className={MUTED_COPY_CLASS}>
+                    Keep the question desk primary, then use one quieter endpoint workspace for contract previews, Try It calls,
+                    and request overrides only when you need them.
+                  </p>
+                </div>
+                <span className={DISCOVERY_INLINE_META_CLASS}>{filteredOperations.length} visible</span>
+              </div>
+
+              <Field label="Filter live endpoints">
+                <TextInput
+                  placeholder="health metrics events rules"
+                  value={apiSearch}
+                  onChange={(event) => setApiSearch(event.currentTarget.value)}
+                />
+              </Field>
+
+              {apiExplorerLoading ? (
+                <EmptyState
+                  title="Loading API endpoints"
+                  message="OpenAPI metadata is still loading from /api-docs/json."
+                  tone="loading"
+                />
+              ) : apiExplorerUnavailable ? (
                 <EmptyState
                   actions={<Button onClick={() => void openApiQuery.refetch()}>Retry loading API endpoints</Button>}
-                  title="No endpoint selected"
+                  title="Live API metadata unavailable"
                   message="The OpenAPI document is unavailable, so the live request preview cannot load yet."
                   tone="error"
                 />
               ) : apiFilterEmpty ? (
-                <EmptyState
-                  title="Filter hides every endpoint"
-                  message="Clear the endpoint filter to restore the live request preview and Try It controls."
-                />
+                <>
+                  <EmptyState
+                    title="No matching endpoints"
+                    message="Clear the filter or try health, metrics, events, or rules."
+                  />
+                  <EmptyState
+                    title="Filter hides every endpoint"
+                    message="Clear the endpoint filter to restore the live request preview and Try It controls."
+                  />
+                </>
               ) : activeOperation ? (
                 <>
+                  <DisclosureSection
+                    title="Switch endpoint"
+                    summary="Keep the full route list tucked behind one control until you need a different live contract."
+                    meta={`${filteredOperations.length} visible`}
+                    open={endpointListOpen}
+                    onOpenChange={setEndpointListOpen}
+                    openLabel="Show endpoint list"
+                    closeLabel="Hide endpoint list"
+                  >
+                    <div className={API_LIST_CLASS}>
+                      {filteredOperations.map((operation) => (
+                        <button
+                          key={operation.id}
+                          className={cn(API_ITEM_CLASS, operation.id === activeOperation?.id && API_ITEM_ACTIVE_CLASS)}
+                          id={operation.anchorId}
+                          onClick={() => setSelectedOperationId(operation.id)}
+                          type="button"
+                        >
+                          <div className={API_ITEM_HEADING_CLASS}>
+                            <span className={DISCOVERY_INLINE_META_CLASS}>{operation.method}</span>
+                            <span>{operation.path}</span>
+                          </div>
+                          <p className={MUTED_COPY_CLASS}>{operation.description}</p>
+                          <p className={TABLE_SUBTLE_CLASS}>{operation.tag}</p>
+                        </button>
+                      ))}
+                    </div>
+                  </DisclosureSection>
+
                   <div className={HEADING_CLASS}>
                     <div className="grid min-w-0 gap-2">
                       <p className={DISCOVERY_INLINE_META_CLASS}>Selected endpoint</p>
@@ -475,37 +484,6 @@ export function LearnPage(): JSX.Element {
                   </Notice>
 
                   <div className={CODE_GRID_CLASS}>
-                    <Field label="Path params JSON">
-                      <TextArea
-                        rows={4}
-                        value={draft.pathParamsText}
-                        onChange={(event) => setDraftValue('pathParamsText', event.currentTarget.value)}
-                      />
-                    </Field>
-                    <Field label="Query params JSON">
-                      <TextArea
-                        rows={4}
-                        value={draft.queryText}
-                        onChange={(event) => setDraftValue('queryText', event.currentTarget.value)}
-                      />
-                    </Field>
-                    <Field label="Headers JSON">
-                      <TextArea
-                        rows={4}
-                        value={draft.headersText}
-                        onChange={(event) => setDraftValue('headersText', event.currentTarget.value)}
-                      />
-                    </Field>
-                    <Field label="Request body JSON">
-                      <TextArea
-                        rows={8}
-                        value={draft.bodyText}
-                        onChange={(event) => setDraftValue('bodyText', event.currentTarget.value)}
-                      />
-                    </Field>
-                  </div>
-
-                  <div className={CODE_GRID_CLASS}>
                     <div>
                       <p className={TABLE_SUBTLE_CLASS}>Request preview</p>
                       <CodeBlock
@@ -521,6 +499,46 @@ export function LearnPage(): JSX.Element {
                       />
                     </div>
                   </div>
+
+                  <DisclosureSection
+                    className={ENDPOINT_WORKSPACE_CLASS}
+                    title="Request inputs"
+                    summary="Only open the raw JSON inputs when you want to override the selected endpoint's example request."
+                    defaultOpen={false}
+                    openLabel="Show request inputs"
+                    closeLabel="Hide request inputs"
+                  >
+                    <div className={CODE_GRID_CLASS}>
+                      <Field label="Path params JSON">
+                        <TextArea
+                          rows={4}
+                          value={draft.pathParamsText}
+                          onChange={(event) => setDraftValue('pathParamsText', event.currentTarget.value)}
+                        />
+                      </Field>
+                      <Field label="Query params JSON">
+                        <TextArea
+                          rows={4}
+                          value={draft.queryText}
+                          onChange={(event) => setDraftValue('queryText', event.currentTarget.value)}
+                        />
+                      </Field>
+                      <Field label="Headers JSON">
+                        <TextArea
+                          rows={4}
+                          value={draft.headersText}
+                          onChange={(event) => setDraftValue('headersText', event.currentTarget.value)}
+                        />
+                      </Field>
+                      <Field label="Request body JSON">
+                        <TextArea
+                          rows={8}
+                          value={draft.bodyText}
+                          onChange={(event) => setDraftValue('bodyText', event.currentTarget.value)}
+                        />
+                      </Field>
+                    </div>
+                  </DisclosureSection>
 
                   <div className={BUTTON_ROW_CLASS}>
                     <ButtonAnchor href="/api-docs" tone="ghost">Open Swagger UI</ButtonAnchor>

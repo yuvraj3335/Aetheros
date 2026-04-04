@@ -9,7 +9,7 @@ function TableContainer({
     <div
       data-slot="table-container"
       className={cn(
-        'relative overflow-auto rounded-[var(--radius-lg)] border border-[var(--border)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.98)_0%,hsl(210_38%_98%_/_0.96)_100%)] shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.72),var(--shadow-soft)] [scrollbar-width:thin] [overscroll-behavior-x:contain] [-webkit-overflow-scrolling:touch]',
+        'relative overflow-auto rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-panel)] shadow-none [scrollbar-width:thin] [overscroll-behavior-x:contain] [-webkit-overflow-scrolling:touch]',
         className,
       )}
       {...props}
@@ -76,7 +76,7 @@ function TableRow({
   return (
     <tr
       data-slot="table-row"
-      className={cn('transition-colors last:[&>td]:border-b-0 hover:[&>td]:bg-[hsl(206_52%_96%_/_0.72)]', className)}
+      className={cn('transition-colors last:[&>td]:border-b-0 hover:[&>td]:bg-[hsl(214_36%_96%_/_0.72)]', className)}
       {...props}
     />
   );
@@ -90,7 +90,7 @@ function TableHead({
     <th
       data-slot="table-head"
       className={cn(
-        'sticky top-0 z-10 min-w-0 [overflow-wrap:anywhere] border-b border-[var(--border-subtle)] bg-[linear-gradient(180deg,hsl(210_40%_97%)_0%,hsl(210_30%_96%)_100%)] px-4 py-4 text-left align-top text-[var(--text-muted)] [font-size:var(--type-secondary-label)] [font-weight:var(--weight-secondary-label)] uppercase tracking-[0.1em] shadow-[inset_0_-1px_0_var(--border-subtle)]',
+        'sticky top-0 z-10 min-w-0 [overflow-wrap:anywhere] border-b border-[var(--border-subtle)] bg-[var(--surface-muted)] px-4 py-4 text-left align-top text-[var(--text-muted)] [font-size:var(--type-secondary-label)] [font-weight:var(--weight-secondary-label)] uppercase tracking-[0.1em]',
         className,
       )}
       {...props}

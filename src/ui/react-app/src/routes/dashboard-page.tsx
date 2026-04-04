@@ -9,8 +9,10 @@ import {
   ButtonLink,
   Card,
   CodeBlock,
+  DisclosureSection,
   EmptyState,
   HealthBadge,
+  KeyValueList,
   MetricCard,
   MetricGrid,
   Notice,
@@ -37,6 +39,7 @@ import {
   PANEL_LINK_CLASS,
   RUNTIME_CODE_BLOCK_CLASS,
   RUNTIME_WORKSPACE_CARD_CLASS,
+  SECTION_TITLE_CLASS,
   STRIP_METRIC_GRID_CLASS,
   TABLE_SUBTLE_CLASS,
 } from '../lib/ui-classnames.js';
@@ -124,7 +127,6 @@ const CHECK_COPY_CLASS = 'grid min-w-0 gap-2';
 const CHECK_ACTIONS_CLASS = 'flex flex-wrap items-center justify-start gap-2 min-[721px]:justify-end';
 const FIRST_LOG_PANEL_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
 const EVIDENCE_SURFACE_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
-
 function countDestinations(runtime: NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime'] | undefined): number {
   if (!runtime?.channels) {
     return 0;
@@ -336,7 +338,29 @@ export function DashboardPage(): JSX.Element {
       tone="error"
     />
   ) : latestEvent ? (
-    <CodeBlock className={RUNTIME_CODE_BLOCK_CLASS} language="json" value={safeJsonStringify(latestEvent)} />
+    <div className="grid gap-4">
+      <KeyValueList
+        entries={[
+          { label: 'Event type', value: latestEvent.eventType },
+          { label: 'Channel', value: latestEvent.channel },
+          { label: 'Request', value: `${latestEvent.method.toUpperCase()} ${latestEvent.path}` },
+          { label: 'Captured', value: formatRelativeTime(latestEvent.capturedAt) },
+        ]}
+      />
+      <DisclosureSection
+        title="Raw canonical event"
+        summary="Keep the JSON payload as supporting evidence after you confirm the event type, channel, and request facts above."
+        defaultOpen={false}
+        openLabel="Show event JSON"
+        closeLabel="Hide event JSON"
+      >
+        <CodeBlock
+          className={`${RUNTIME_CODE_BLOCK_CLASS} max-h-[24rem]`}
+          language="json"
+          value={safeJsonStringify(latestEvent)}
+        />
+      </DisclosureSection>
+    </div>
   ) : (
     <EmptyState
       title={recentEventsLoading ? 'Loading recent events' : 'No live events yet'}
@@ -395,7 +419,7 @@ export function DashboardPage(): JSX.Element {
       <section className={GUIDE_SECTION_CLASS}>
         <div className={GUIDE_COPY_CLASS}>
           <p className={EYEBROW_CLASS}>Quick paths</p>
-          <h3>Quick paths</h3>
+          <h3 className={SECTION_TITLE_CLASS}>Quick paths</h3>
           <p className={MUTED_COPY_CLASS}>Jump straight into the operator workflow you need.</p>
         </div>
         <div className={QUICK_LINK_GRID_CLASS}>
@@ -410,7 +434,7 @@ export function DashboardPage(): JSX.Element {
       <section className={GUIDE_SECTION_CLASS}>
         <div className={GUIDE_COPY_CLASS}>
           <p className={EYEBROW_CLASS}>Channel posture</p>
-          <h3>Channel posture</h3>
+          <h3 className={SECTION_TITLE_CLASS}>Channel posture</h3>
           <p className={MUTED_COPY_CLASS}>Default and audit runtime policy at a glance.</p>
         </div>
         {!runtime?.channels ? (
@@ -449,7 +473,7 @@ export function DashboardPage(): JSX.Element {
         <div className={CAPABILITY_SUMMARY_CLASS}>
           <div className={GUIDE_COPY_CLASS}>
             <p className={EYEBROW_CLASS}>Capability catalog</p>
-            <h3>Capability catalog</h3>
+            <h3 className={SECTION_TITLE_CLASS}>Capability catalog</h3>
             <p className={MUTED_COPY_CLASS}>What PlugCore exposes through the operator surface today.</p>
           </div>
           <Link className={PANEL_LINK_CLASS} to="/capabilities">
@@ -486,7 +510,7 @@ export function DashboardPage(): JSX.Element {
         <section className={FIRST_RUN_PATHS_CLASS}>
           <div className={GUIDE_COPY_CLASS}>
             <p className={EYEBROW_CLASS}>Optional presets</p>
-            <h3>Start Setup with a prefilled partner path</h3>
+            <h3 className={SECTION_TITLE_CLASS}>Start Setup with a prefilled partner path</h3>
             <p className={MUTED_COPY_CLASS}>
               These shortcuts open the existing setup wizard with partner-specific defaults so you can review, tweak,
               and apply without starting from a blank form.
@@ -525,7 +549,7 @@ export function DashboardPage(): JSX.Element {
       <div className={SECTION_HEADER_CLASS}>
         <div className={SECTION_COPY_CLASS}>
           <p className={EYEBROW_CLASS}>Next recommended workflow</p>
-          <h3>{setupProgress.recommendation.title}</h3>
+          <h3 className={SECTION_TITLE_CLASS}>{setupProgress.recommendation.title}</h3>
           <p className={MUTED_COPY_CLASS}>{setupProgress.recommendation.message}</p>
         </div>
         <Badge tone="info">{setupProgress.percentComplete}% complete</Badge>
@@ -557,7 +581,7 @@ export function DashboardPage(): JSX.Element {
     <section className={NEXT_STEP_PANEL_CLASS}>
       <div className={SECTION_COPY_CLASS}>
         <p className={EYEBROW_CLASS}>Next recommended workflow</p>
-        <h3>Core onboarding is complete</h3>
+        <h3 className={SECTION_TITLE_CLASS}>Core onboarding is complete</h3>
         <p className={MUTED_COPY_CLASS}>
           Use PlugCore&apos;s runtime pages to keep tuning delivery, privacy, and rule-driven behavior now that the baseline setup is in place.
         </p>
@@ -595,7 +619,7 @@ export function DashboardPage(): JSX.Element {
                       <div className={SECTION_COPY_CLASS}>
                         <p className={EYEBROW_CLASS}>First Run</p>
                         <div className="grid gap-2">
-                          <h2>Get Started</h2>
+                          <h2 className={SECTION_TITLE_CLASS}>Get Started</h2>
                           <p className={MUTED_COPY_CLASS}>
                             PlugCore is still on the zero-config local defaults. Confirm the upstream target, watch
                             the first live event arrive, and then choose the delivery path you want to ship next.
@@ -710,7 +734,7 @@ export function DashboardPage(): JSX.Element {
                       <div className={SECTION_HEADER_CLASS}>
                         <div className={SECTION_COPY_CLASS}>
                           <p className={EYEBROW_CLASS}>{latestEvent ? 'Live evidence' : 'Configured'}</p>
-                          <h2>{configuredStoryTitle}</h2>
+                          <h2 className={SECTION_TITLE_CLASS}>{configuredStoryTitle}</h2>
                           <p className={`${MUTED_COPY_CLASS} ${STAGE_SUMMARY_CLASS}`}>{configuredStorySummary}</p>
                         </div>
                         <div className={STAGE_STATUS_CLASS}>
@@ -773,7 +797,7 @@ export function DashboardPage(): JSX.Element {
                       <section className={NEXT_STEP_PANEL_CLASS}>
                         <div className={SECTION_COPY_CLASS}>
                           <p className={EYEBROW_CLASS}>Delivery movement</p>
-                          <h3>Recent health transitions</h3>
+                          <h3 className={SECTION_TITLE_CLASS}>Recent health transitions</h3>
                           <p className={MUTED_COPY_CLASS}>Latest destination health changes from the delivery plane.</p>
                         </div>
                         <div className={LIST_STACK_CLASS}>

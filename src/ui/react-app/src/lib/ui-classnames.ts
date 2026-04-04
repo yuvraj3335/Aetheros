@@ -34,10 +34,10 @@ export const TIMESTAMP_TEXT_CLASS = `text-[var(--text-soft)] leading-[1.45] ${CO
 export const INLINE_CODE_CLASS =
   'inline-flex max-w-full items-center rounded-[var(--radius-xs)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2 py-1 text-[var(--type-supporting)] font-[var(--weight-role-code)] leading-[1.45] text-[var(--text-soft)] [font-family:var(--font-family-mono)] [overflow-wrap:anywhere]';
 export const SURFACE_LINK_CLASS =
-  'inline-flex min-h-[2.65rem] items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-panel)] px-4 text-[0.92rem] font-[640] tracking-[-0.01em] text-[var(--text-soft)] no-underline shadow-none transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]';
+  'inline-flex min-h-[2.5rem] items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 text-[0.92rem] font-[640] tracking-[-0.01em] text-[var(--text-soft)] no-underline shadow-none transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]';
 export const TEXT_LINK_CLASS = 'font-semibold text-[var(--accent-deep)] no-underline hover:underline';
 export const PANEL_LINK_CLASS =
-  'block border-b border-[var(--border-subtle)] py-4 font-semibold text-[var(--text)] no-underline transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-deep)]';
+  'block border-b border-[var(--border-subtle)] py-4 font-semibold text-[var(--text)] no-underline transition-colors hover:border-[var(--border)] hover:text-[var(--accent-deep)]';
 
 export const BUTTON_ROW_CLASS = 'flex flex-wrap items-center gap-2 [&>*]:max-w-full';
 export const ICON_BUTTON_FOCUS_CLASS =
@@ -49,7 +49,7 @@ export const STACK_PANEL_CLASS = STACK_CLASS;
 export const STACK_LIST_CLASS = STACK_TIGHT_CLASS;
 
 export const SURFACE_CARD_CLASS =
-  'border-0 bg-transparent shadow-none [&_[data-slot=card-header]]:border-b-0 [&_[data-slot=card-header]]:px-[var(--route-content-inline)] [&_[data-slot=card-header]]:pb-4 [&_[data-slot=card-content]]:gap-4 [&_[data-slot=card-content]]:px-[var(--route-content-inline)] [&_[data-slot=card-content]]:pt-4';
+  'border-0 bg-transparent shadow-none [&_[data-slot=card-header]]:border-b-0 [&_[data-slot=card-header]]:px-[var(--route-content-inline)] [&_[data-slot=card-header]]:pb-5 [&_[data-slot=card-content]]:gap-5 [&_[data-slot=card-content]]:px-[var(--route-content-inline)] [&_[data-slot=card-content]]:pt-4';
 export const SUPPORT_RAIL_CLASS = 'grid content-start gap-4';
 export const SURFACE_PANEL_CLASS = 'grid min-w-0 gap-4';
 export const SURFACE_SECTION_CLASS =
