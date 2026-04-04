@@ -267,7 +267,7 @@ export function LearnPage(): JSX.Element {
         </Notice>
       ) : undefined}
       bodyClassName="discovery-primary-layout learn-primary-layout"
-      mainClassName="page-stack"
+      mainClassName="page-stack grid gap-4"
       main={(
         <section className="discovery-focus-card learn-api-workspace" id="api-explorer">
           <div className="discovery-section-heading">

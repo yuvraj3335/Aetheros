@@ -672,7 +672,7 @@ export function ProcessingPage(): JSX.Element {
         />
       )}
       bodyClassName="authoring-workflow-grid"
-      mainClassName="page-stack"
+      mainClassName="page-stack grid gap-4"
       main={!config ? (
         <EmptyState
           actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading processing config</Button> : undefined}
@@ -712,7 +712,7 @@ export function ProcessingPage(): JSX.Element {
         </AuthoringGuide>
       ) : undefined}
       sections={config ? (
-        <div className="page-stack">
+        <div className="page-stack grid gap-4">
           {libraryCard}
           {privacyPreviewCard}
         </div>

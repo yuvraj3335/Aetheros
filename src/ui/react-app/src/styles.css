@@ -244,43 +244,6 @@ textarea {
   padding: 1.5rem var(--shell-inline-padding) 1.5rem;
 }
 
-.page-template {
-  width: 100%;
-}
-
-.page-template-overview,
-.page-template-operations,
-.page-template-discovery,
-.page-template-authoring,
-.page-template-review {
-  min-width: 0;
-}
-
-.page-template-split {
-  display: grid;
-  align-items: start;
-  gap: 1rem;
-}
-
-.page-template-split.page-template-split-no-rail {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.page-template-main,
-.page-template-rail {
-  min-width: 0;
-}
-
-.page-template-split > .page-template-rail {
-  display: grid;
-  gap: 0.5rem;
-  align-content: start;
-  position: sticky;
-  top: calc(var(--sticky-top) + 0.2rem);
-  align-self: start;
-  padding-inline-start: var(--route-content-inline);
-}
-
 .learn-more-link {
   color: var(--accent-deep);
   text-decoration: none;
@@ -1262,16 +1225,6 @@ textarea {
 .button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-.page-stack {
-  display: grid;
-  gap: 1rem;
-}
-
-.page-layout {
-  display: grid;
-  gap: 1.5rem;
 }
 
 .workflow-handoff,
@@ -3981,7 +3934,6 @@ textarea {
   }
 
   .section-support-page-header.section-support-with-actions,
-  .page-template-split > .page-template-rail,
   .authoring-workflow-grid > :last-child,
   .outputs-draft-layout > :last-child,
   .configuration-interop-grid > :last-child,
@@ -4011,10 +3963,6 @@ textarea {
   .simulator-support-rail {
     position: static;
     top: auto;
-  }
-
-  .page-template-split > .page-template-rail {
-    border-left: 0;
   }
 }
 
@@ -4047,7 +3995,6 @@ textarea {
     flex: 1 1 calc(50% - 0.5rem);
   }
 
-  .setup-flow-main,
   .authoring-workflow-grid > :first-child,
   .outputs-workflow-grid > :first-child,
   .outputs-draft-layout > :first-child,
@@ -4057,18 +4004,12 @@ textarea {
     order: 2;
   }
 
-  .setup-flow-sidebar,
-  .page-template-split > .page-template-rail,
   .authoring-workflow-grid > :last-child,
   .outputs-draft-layout > :last-child,
   .configuration-interop-grid > :last-child,
   .configuration-rules-layout > :last-child,
   .configuration-history-layout > :last-child {
     order: 1;
-  }
-
-  .page-template-split > .page-template-rail {
-    border-left: 0;
   }
 
   .welcome-grid {

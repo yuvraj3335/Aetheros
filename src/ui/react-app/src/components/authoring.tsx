@@ -39,7 +39,7 @@ export function AuthoringSection({
         onOpenChange={onOpenChange}
         open={open}
         openLabel={openLabel}
-        panelClassName={layout === 'grid' ? 'workflow-form-grid workflow-section-fields' : 'page-stack workflow-section-fields'}
+        panelClassName={layout === 'grid' ? 'workflow-form-grid workflow-section-fields' : 'page-stack grid gap-4 workflow-section-fields'}
         summary={summary}
         title={title}
       >
@@ -56,7 +56,7 @@ export function AuthoringSection({
           <p className="muted-copy type-role-body">{summary}</p>
         </div>
       </div>
-      <div className={layout === 'grid' ? 'workflow-form-grid workflow-section-fields' : 'page-stack'}>
+      <div className={layout === 'grid' ? 'workflow-form-grid workflow-section-fields' : 'page-stack grid gap-4'}>
         {children}
       </div>
     </section>
@@ -105,7 +105,7 @@ export function AuthoringGuide({
           onOpenChange={onOpenChange}
           open={open}
           openLabel={openLabel}
-          panelClassName="page-stack authoring-guide-panel"
+          panelClassName="page-stack grid gap-4 authoring-guide-panel"
           summary={summary}
           title={title}
         >

@@ -627,8 +627,6 @@ describe('shared UI components', () => {
     const rootRule = extractSelectorRule(':root');
     const pageShellRule = extractSelectorRule('.page-shell');
     const pageHeaderRule = extractSelectorRule('.page-header');
-    const pageTemplateSplitRule = extractSelectorRule('.page-template-split');
-    const pageTemplateRailRule = extractSelectorRule('.page-template-split > .page-template-rail');
     const discoveryPrimaryLayoutRule = extractSelectorRule('.discovery-primary-layout');
     const learnSecondaryLayoutRule = extractSelectorRule('.learn-secondary-layout');
     const setupFlowLayoutRule = extractSelectorRule('.setup-flow-layout');
@@ -674,11 +672,6 @@ describe('shared UI components', () => {
 
     expect(pageShellRule).toContain('padding: 1.5rem var(--shell-inline-padding) 1.5rem');
     expect(pageHeaderRule).toContain('padding-inline: var(--route-content-inline)');
-    expect(pageTemplateSplitRule).toContain('gap: 1rem');
-    expect(pageTemplateRailRule).toContain('position: sticky');
-    expect(pageTemplateRailRule).toContain('top: calc(var(--sticky-top) + 0.2rem)');
-    expect(pageTemplateRailRule).toContain('gap: 0.5rem');
-    expect(pageTemplateRailRule).toContain('padding-inline-start: var(--route-content-inline)');
     expect(discoveryPrimaryLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(learnSecondaryLayoutRule).toContain('grid-template-columns: 1fr');
     expect(setupFlowLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');

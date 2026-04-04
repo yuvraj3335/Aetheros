@@ -565,7 +565,7 @@ export function ConfigurationPage(): JSX.Element {
         />
       )}
       bodyClassName="configuration-review-layout"
-      mainClassName="page-stack"
+      mainClassName="page-stack grid gap-4"
       main={(
         <Card
           {...withHelpId({
@@ -741,7 +741,7 @@ export function ConfigurationPage(): JSX.Element {
         </AuthoringGuide>
       )}
       sections={(
-        <div className="page-stack configuration-support-stack">
+        <div className="page-stack grid gap-4 configuration-support-stack">
           <Card
             {...withHelpId({
               title: 'Config history',

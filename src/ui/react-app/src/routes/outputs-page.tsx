@@ -368,7 +368,7 @@ export function OutputsPage(): JSX.Element {
           tone={runtimeLoading ? 'loading' : 'error'}
         />
       ) : outputs.length === 0 ? (
-        <div className="page-stack">
+        <div className="page-stack grid gap-4">
           <EmptyState
             title="No remote outputs configured."
             message="Add an HTTP, OTLP, or sink destination to start shipping logs out of process."
@@ -704,7 +704,7 @@ export function OutputsPage(): JSX.Element {
         />
       )}
       bodyClassName="outputs-workflow-grid"
-      mainClassName="page-stack"
+      mainClassName="page-stack grid gap-4"
       main={showForm ? draftCard : inventoryCard}
       rail={showForm ? draftGuide : destinationGuide}
       sections={showForm ? inventoryCard : undefined}

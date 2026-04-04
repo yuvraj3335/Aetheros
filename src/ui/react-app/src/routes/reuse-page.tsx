@@ -564,7 +564,7 @@ export function ReusePage(): JSX.Element {
         />
       )}
       bodyClassName="authoring-workflow-grid"
-      mainClassName="page-stack"
+      mainClassName="page-stack grid gap-4"
       main={!config ? (
         <EmptyState
           actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading reusable config</Button> : undefined}
