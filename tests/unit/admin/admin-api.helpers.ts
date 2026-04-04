@@ -66,6 +66,7 @@ export interface AdminApiHarness {
   adminLogger: {
     info: ReturnType<typeof vi.fn>;
     warn: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
   };
   get updatedRules(): PlugCoreConfig['rules'];
   set updatedRules(rules: PlugCoreConfig['rules']);
@@ -85,6 +86,7 @@ export async function createAdminApiHarness(): Promise<AdminApiHarness> {
   const adminLogger = {
     info: vi.fn(),
     warn: vi.fn(),
+    error: vi.fn(),
   };
 
   const state = {

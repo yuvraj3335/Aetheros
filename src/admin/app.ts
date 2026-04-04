@@ -31,7 +31,7 @@ export function createAdminApp(options: CreateAdminAppOptions): AdminAppRuntime 
   });
 
   options.lifecycleTracker.attach(app.server);
-  configureAdminValidationErrors(app);
+  configureAdminValidationErrors(app, options.logger);
   registerAdminSecurity(app, {
     getAdminConfig: options.getAdminConfig,
     logger: options.logger,
@@ -45,8 +45,11 @@ export function createAdminApp(options: CreateAdminAppOptions): AdminAppRuntime 
   };
 }
 
-function configureAdminValidationErrors(app: FastifyInstance): void {
-  app.setErrorHandler((error, _request, reply) => {
+function configureAdminValidationErrors(
+  app: FastifyInstance,
+  logger?: Logger,
+): void {
+  app.setErrorHandler((error, request, reply) => {
     const fastifyError = error as FastifyError & {
       validation?: Array<{
         instancePath?: string;
@@ -121,6 +124,16 @@ function configureAdminValidationErrors(app: FastifyInstance): void {
       return;
     }
 
-    reply.send(error);
+    logger?.error?.({
+      err: error,
+      requestId: request.id,
+      method: request.method,
+      route: request.routeOptions.url,
+      url: request.url,
+    }, 'Unhandled admin API error');
+
+    reply.status(500).send({
+      error: 'Internal server error',
+    });
   });
 }

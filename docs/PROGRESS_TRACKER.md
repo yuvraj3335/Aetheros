@@ -65,10 +65,11 @@
 <!-- Changed 2026-04-04: completed P106-T1 by refining the shared control, table, code/config, inline-status, metadata, and support-rail token layer across the recovered UI, capturing representative Playwright before/after evidence under output/playwright/p106-t1/, and advancing the active recovery slice to the final certification audit in P106-T2. -->
 <!-- Changed 2026-04-04: completed P106-T2 by running the final desktop/mobile certification audit across all operator routes and major states, capturing evidence plus a per-route report under output/playwright/p106-t2/, confirming no additional UI code changes were required, closing P106, and advancing the next recommended task to P81-T1. -->
 <!-- Changed 2026-04-04: completed P81-T1 by shipping browser-scoped React admin auth integration with sessionStorage-backed API-key entry, explicit X-API-Key request attachment, auth-aware SSE recovery, auth-enabled browser harness coverage, and advancing the active security roadmap slice to P81-T2 while leaving P94 available in parallel. -->
+<!-- Changed 2026-04-04: completed P81-T2 by sanitizing uncaught admin errors to a generic 500 response, logging full server-side error context, preserving validation-error formatting, and advancing the active security roadmap slice to P81-T3 while leaving P94 available in parallel. -->
 > **Last Updated:** 2026-04-04
 > **Current Phase:** P81 — Admin auth + UI integration and enterprise security hardening
-> **Current Task:** P81-T2 — Admin error serialization safety
-> **Overall Status:** PlugCore has broad functional coverage and a shipped React operator UI, and the 2026-04-03 enterprise recovery audit has now been fully closed out: `P99` documented the real UI gap, `P100` recovered shell navigation and handoffs, `P101` restored typography/density/alignment, `P102` reset containers and page templates, `P103` rebuilt dashboard/runtime surfaces, `P104` rebuilt guided workflow and review surfaces, `P105` rebuilt discovery/catalog/learning surfaces, and `P106` finished with shared token refinement plus a full desktop/mobile certification audit. The narrower `P93` plan remains superseded. **The pre-auth UI recovery programme is complete, `P81-T1` shipped browser-scoped admin auth integration for the React UI with explicit `X-API-Key` headers plus auth-aware SSE recovery, `P81-T2` is now the active hardening follow-up, and `P94` remains available to run in parallel because dependency patching has no UI coupling.**
+> **Current Task:** P81-T3 — Admin rate limiting and abuse controls
+> **Overall Status:** PlugCore has broad functional coverage and a shipped React operator UI, and the 2026-04-03 enterprise recovery audit has now been fully closed out: `P99` documented the real UI gap, `P100` recovered shell navigation and handoffs, `P101` restored typography/density/alignment, `P102` reset containers and page templates, `P103` rebuilt dashboard/runtime surfaces, `P104` rebuilt guided workflow and review surfaces, `P105` rebuilt discovery/catalog/learning surfaces, and `P106` finished with shared token refinement plus a full desktop/mobile certification audit. The narrower `P93` plan remains superseded. **The pre-auth UI recovery programme is complete, `P81-T1` shipped browser-scoped admin auth integration for the React UI with explicit `X-API-Key` headers plus auth-aware SSE recovery, `P81-T2` now prevents uncaught admin errors from leaking stack traces or Fastify internals to clients, `P81-T3` is the active hardening follow-up, and `P94` remains available to run in parallel because dependency patching has no UI coupling.**
 
 ---
 
@@ -167,7 +168,7 @@
 | P105 | Discovery, catalog, and learning surface recovery | done | 3 | 3 |
 | P106 | Visual token refinement and final enterprise certification | done | 2 | 2 |
 | | **--- Admin Auth + UI Integration and Enterprise Security Hardening ---** | | | |
-| P81 | Admin auth + UI integration and security hardening | pending | 6 | 1 |
+| P81 | Admin auth + UI integration and security hardening | pending | 6 | 2 |
 | | **--- Enterprise Security Posture and IAM Foundation ---** | | | |
 | P82 | Enterprise security posture and IAM foundation | pending | 4 | 0 |
 | | **--- Documentation Consistency and Staleness Cleanup ---** | | | |
@@ -195,7 +196,7 @@
 | P108 | Deployment manifest and build hardening | pending | 2 | 0 |
 | | **--- Config Validation and Input Safety Hardening ---** | | | |
 | P109 | Config validation and input safety hardening | pending | 2 | 0 |
-| **Total** | | | **232** | **175** |
+| **Total** | | | **232** | **176** |
 
 ---
 
@@ -664,6 +665,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-04-04 | P81-T2 | Completed the admin error-serialization hardening slice by replacing the Fastify fallback `reply.send(error)` path with explicit server-side error logging plus a generic `{ error: "Internal server error" }` 500 response for uncaught admin exceptions, while preserving the existing PlugCore-formatted validation diagnostics. Added a focused regression that injects an uncaught route error, asserts the client never sees leaked stack/internal fields, and verifies the original error is logged server-side. Re-ran focused admin regressions, `npm run lint`, `npm run build`, and full `npm test` successfully (86 Vitest files, 916 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P81-T1 | Completed the highest-severity post-recovery auth gap by wiring the React operator UI to browser-scoped admin credentials: added a topbar auth entry point plus recovery prompt, stored the operator-supplied API key in `sessionStorage`, attached explicit `X-API-Key` headers on admin requests, preserved mTLS/proxy-auth deployments that do not need a stored browser key, taught the SSE bridge to switch to authenticated fetch-based streaming when a key is present, enabled the Playwright browser harness under admin auth, and added regressions for missing-key 401s plus successful recovery. Re-ran focused UI auth/unit coverage, auth-enabled browser E2E, `npm run lint`, `npm run build`, and `npm test` successfully (86 Vitest files, 915 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P106-T2 | Completed the final enterprise UI certification gate as an audit-only pass: captured comprehensive desktop/mobile Playwright evidence for every operator route plus major first-run/configured states under `output/playwright/p106-t2/{before,after}/`, wrote the route-by-route certification report in `output/playwright/p106-t2/certification-report.md`, confirmed the recovered shell, discovery, workflow, review, and runtime surfaces no longer read as boxy, cluttered, or under-designed, and re-ran the full validation stack successfully with `npm run lint`, `npm run build`, and `npm test` (85 Vitest files, 912 tests, and 3 Playwright browser flows passing). No additional UI code changes were required in this final gate. | Codex GPT-5 |
 | 2026-04-04 | P106-T1 | Completed the shared visual-token refinement slice for the React operator UI: retuned the shared CSS token layer so controls, tables, code/config blocks, inline status, dense metadata, and support rails now read as one calmer but more confident enterprise surface without changing any admin/runtime/config behavior. Captured Playwright CLI before/after screenshots under `output/playwright/p106-t1/{before,after}/` for Dashboard, Metrics, Event Inspector, Capabilities, Learn, Outputs, and Configuration; visually verified clearer button hierarchy, stronger table/code framing, a more legible rail boundary, and tighter status/metadata treatment across the representative overview, operations, discovery, authoring, and review templates; then re-ran focused UI regressions plus full `npm run lint`, `npm run build`, and `npm test` successfully (85 Vitest files, 912 tests, and 3 Playwright browser flows passing). | Codex GPT-5 |
@@ -983,7 +985,7 @@
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
 | P81-T1 | React UI admin auth integration | done | P106-T2 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `src/ui/react-app/src/{app.tsx,shell.tsx,styles.css,components/admin-auth.tsx,lib/{admin-auth.ts,api.ts,sse-bridge.tsx}}`, `tests/{e2e/operator-ui.spec.ts,fixtures/operator-ui-browser-harness.ts,unit/ui-react/{operator-ui-auth.test.tsx,test-helpers.tsx}}` | `npx vitest run tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npx playwright test tests/e2e/operator-ui.spec.ts`; `npm run lint`; `npm run build`; `npm test` | Added browser-scoped React admin auth with a topbar entry and recovery prompt, stored API keys in `sessionStorage`, attached explicit `X-API-Key` headers to admin requests, preserved no-stored-key flows for mTLS/proxy-auth deployments, and upgraded the operator SSE bridge plus browser harness coverage to handle auth and 401 recovery cleanly. |
-| P81-T2 | Admin error serialization safety | pending | P81-T1 | — | — | — | — | — | `src/admin/app.ts` line 124: `reply.send(error)` for non-validation errors may leak stack traces. Map unknown errors to generic message. |
+| P81-T2 | Admin error serialization safety | done | P81-T1 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `src/admin/app.ts`, `tests/unit/admin/{admin-api.control-plane,admin-api.helpers}.test.ts` | `npx vitest run tests/unit/admin/admin-api.control-plane.test.ts tests/unit/admin/openapi.test.ts`, `npm run lint`, `npm run build`, `npm test` | Replaced the uncaught-admin-error fallback with server-side logging plus a generic 500 JSON response, preserved the existing validation formatter, and added a focused regression that proves leaked stack/internal fields stay server-side only. |
 | P81-T3 | Admin rate limiting and abuse controls | pending | P81-T2 | — | — | — | — | — | No rate limiting exists anywhere in `src/`. Add per-IP auth failure throttling and global admin request rate limiting. |
 | P81-T4 | mTLS `rejectUnauthorized: false` auditor documentation | pending | P81-T3 | — | — | — | — | — | `src/admin/auth.ts` line 374 sets `rejectUnauthorized: false`. Correct pattern but needs explicit auditor narrative in docs and a focused unit test. |
 | P81-T5 | Admin API HTTP hardening: CORS, security headers, and body limits | pending | P81-T4 | — | — | — | — | — | **Zero** CORS configuration, **zero** HTTP security headers (no X-Frame-Options, CSP, HSTS, X-Content-Type-Options), and **no Fastify bodyLimit** on the admin API. Add `@fastify/cors` with restrictive defaults, standard security headers, and a configurable body limit (default 1MB). |
@@ -1114,14 +1116,14 @@
 
 ## Next Recommended Task
 
-**P81-T2** — Admin error serialization safety (see Phase 81 above plus the admin error-handling gap analysis in `docs/MASTER_PLAN.md`).
+**P81-T3** — Admin rate limiting and abuse controls (see Phase 81 above plus the admin rate-limit gap analysis in `docs/MASTER_PLAN.md`).
 
-`P99`, `P100`, `P101`, `P102`, `P103`, `P104`, `P105`, and `P106` are complete, and `P81-T1` is now complete with browser-scoped admin auth, explicit request headers, and auth-aware SSE recovery recorded in the React UI plus browser harness/test stack.
+`P99`, `P100`, `P101`, `P102`, `P103`, `P104`, `P105`, and `P106` are complete, `P81-T1` shipped browser-scoped admin auth, and `P81-T2` now prevents uncaught admin errors from leaking stack traces or Fastify internals to API clients.
 
-**Parallel-safe follow-up:** `P94-T1` can still run immediately alongside `P81-T2` because dependency patching has no UI or auth-flow coupling.
+**Parallel-safe follow-up:** `P94-T1` can still run immediately alongside `P81-T3` because dependency patching has no UI or auth-flow coupling.
 
 **After P106:** The roadmap continues with enterprise-hardening phases:
-- **P81** (Admin Auth + UI Integration) — active. `P81-T1` shipped the browser auth flow, explicit `X-API-Key` headers, and 401 recovery for the React UI. The remaining slice covers admin error serialization safety, rate limiting, mTLS audit documentation, HTTP hardening, and auth-event audit logging.
+- **P81** (Admin Auth + UI Integration) — active. `P81-T1` shipped the browser auth flow, explicit `X-API-Key` headers, and 401 recovery for the React UI; `P81-T2` now sanitizes uncaught admin errors. The remaining slice covers rate limiting, mTLS audit documentation, HTTP hardening, and auth-event audit logging.
 - **P82** (Enterprise Security Posture) — secure-by-default evaluation, RBAC foundation, CSRF threat model, supply chain/SBOM.
 - **P83** (Documentation Cleanup) — stale V1 problem statements, obsolete agent prompt, cross-reference numbering, comment log consolidation.
 - **P84** (Test Coverage Expansion) — E2E under admin auth, broader route coverage, WCAG accessibility foundation.
@@ -1178,7 +1180,7 @@
 > 18. **Guided workflow and config-review recovery `P104`** — COMPLETE.
 > 19. **Discovery, catalog, and learning surface recovery `P105`** — COMPLETE.
 > 20. **Visual token refinement and final enterprise certification `P106`** — COMPLETE.
-> 21. **Admin auth + UI integration and security hardening `P81`** — PENDING. Critical: the shipped React UI still has no auth integration and is now the highest-priority follow-up after `P106`.
+> 21. **Admin auth + UI integration and security hardening `P81`** — PENDING. Browser-scoped React admin auth and uncaught-error sanitization are now shipped; rate limiting, mTLS audit docs, HTTP hardening, and auth-event logging remain.
 > 22. **Enterprise security posture and IAM foundation `P82`** — PENDING.
 > 23. **Documentation consistency and staleness cleanup `P83`** — PENDING. Can run in parallel with P81/P82 after `P106`.
 > 24. **Test coverage expansion for enterprise scenarios `P84`** — PENDING. Depends on P81-T1 for auth E2E.

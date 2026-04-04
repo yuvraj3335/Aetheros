@@ -486,4 +486,44 @@ service:
 
     expect(res.statusCode).toBe(400);
   });
+
+  it('sanitizes uncaught admin errors and logs the original error server-side', async () => {
+    harness.admin.fastify.get('/__test/unhandled-error', async () => {
+      const error = new Error('database password leaked');
+      Object.assign(error, {
+        statusCode: 418,
+        internalField: 'super-secret',
+      });
+      throw error;
+    });
+
+    const res = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/__test/unhandled-error',
+    });
+
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({
+      error: 'Internal server error',
+    });
+    expect(res.body).not.toContain('database password leaked');
+    expect(res.body).not.toContain('super-secret');
+    expect(res.body).not.toContain('internalField');
+    expect(res.body).not.toContain('statusCode');
+
+    expect(harness.adminLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        err: expect.objectContaining({
+          message: 'database password leaked',
+          statusCode: 418,
+          internalField: 'super-secret',
+        }),
+        method: 'GET',
+        route: '/__test/unhandled-error',
+        url: '/__test/unhandled-error',
+        requestId: expect.any(String),
+      }),
+      'Unhandled admin API error',
+    );
+  });
 });
