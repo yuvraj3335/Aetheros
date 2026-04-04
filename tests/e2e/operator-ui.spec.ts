@@ -39,21 +39,21 @@ test.describe('operator UI browser flows', () => {
 
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Get Started' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Send to Datadog/i })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Just local logs/i })).toBeVisible();
-
-    const confirmCard = page.locator('article', { hasText: '1. Confirm the upstream target' });
-    const firstLogCard = page.locator('article', { hasText: '2. Watch your first log' });
+    await expect(page.getByRole('button', { name: 'Show partner presets' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open Setup' })).toBeVisible();
 
     const proxyResponse = await app.requestProxy('/echo?status=202', { method: 'GET' });
     expect(proxyResponse.status).toBe(202);
 
-    await expect(confirmCard).toContainText('Confirmed', { timeout: 5000 });
-    await expect(firstLogCard).toContainText('/echo', { timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Traffic is flowing through PlugCore' })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Latest captured event' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Latest captured event' }).getByText('GET /echo', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open Setup' }).first()).toBeVisible();
   });
 
   test('runs the welcome-path setup onboarding and applies a real remote destination', async ({ page }) => {
     await goToUiRoute(page, app);
+    await page.getByRole('button', { name: 'Show partner presets' }).click();
     await page.getByRole('link', { name: /Send to Datadog/i }).click();
 
     await expect(page.getByRole('heading', { name: 'Setup' })).toBeVisible();

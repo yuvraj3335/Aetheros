@@ -4,6 +4,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createFirstRunOperatorUiFixtures,
+  createFirstRunNoTrafficOperatorUiFixtures,
   createOperatorUiFixtures,
   getLatestEventSource,
   installOperatorUiMocks,
@@ -64,25 +65,27 @@ describe('React operator UI pages', () => {
     expect(screen.getByRole('heading', { name: 'Traffic is flowing through PlugCore' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Latest captured event' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Core onboarding is complete' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Live events' })).toHaveAttribute('href', '/ui/events');
     expect(screen.getByText('Event Buffer')).toBeInTheDocument();
   });
 
   it('renders the first-run welcome when only local defaults are configured', async () => {
-    installOperatorUiMocks(createFirstRunOperatorUiFixtures());
+    installOperatorUiMocks(createFirstRunNoTrafficOperatorUiFixtures());
 
     renderOperatorUiAt('/ui/');
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     expect(await screen.findByRole('heading', { name: 'Get Started' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Send to Datadog/i })).toHaveAttribute('href', '/ui/setup?welcome=datadog');
-    expect(screen.getByText(/Target:/)).toHaveTextContent('http://127.0.0.1:8080');
-    expect(screen.getByRole('heading', { name: 'Open Setup to choose where logs go next' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Start Setup with a prefilled partner path' })).toBeInTheDocument();
+    expect(screen.getByText('Upstream target')).toBeInTheDocument();
+    expect(screen.getByText('http://127.0.0.1:8080')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your first log' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show partner presets' })).toBeInTheDocument();
+    expandDisclosure('Show partner presets');
+    expect(screen.getByRole('link', { name: /Send to Datadog/i })).toHaveAttribute('href', '/ui/setup?welcome=datadog');
     expect(screen.getByRole('link', { name: 'Open Setup' })).toHaveAttribute('href', '/ui/setup');
   });
 
-  it('keeps the welcome upstream check in a warning state when the newest traffic is still failing', async () => {
+  it('keeps first evidence in focus when the newest captured event is still failing', async () => {
     const fixtures = createFirstRunOperatorUiFixtures();
     fixtures.recentEvents.events = [
       {
@@ -97,23 +100,24 @@ describe('React operator UI pages', () => {
     installOperatorUiMocks(fixtures);
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Get Started' });
+    await screen.findByRole('heading', { name: 'Traffic is flowing through PlugCore' });
 
-    const upstreamStep = screen.getByText('1. Confirm the upstream target').closest('article');
-    expect(upstreamStep).not.toBeNull();
-    expect(within(upstreamStep as HTMLElement).getByText('Waiting')).toBeInTheDocument();
-    expect(within(upstreamStep as HTMLElement).getByText(/has not returned a successful response yet/i)).toBeInTheDocument();
-    expect(within(upstreamStep as HTMLElement).queryByText('Confirmed')).not.toBeInTheDocument();
+    const evidencePanel = screen.getByRole('heading', { name: 'Latest captured event' }).closest('section');
+    expect(evidencePanel).not.toBeNull();
+    expect(within(evidencePanel as HTMLElement).getByText(/POST \/checkout -> 502 \(http.error\)/i)).toBeInTheDocument();
+    expect(within(evidencePanel as HTMLElement).getByText('http.error')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Open Setup' }).every((link) => link.getAttribute('href') === '/ui/setup')).toBe(true);
   });
 
   it('dismisses the first-run welcome and keeps it hidden after rerender', async () => {
-    installOperatorUiMocks(createFirstRunOperatorUiFixtures());
+    installOperatorUiMocks(createFirstRunNoTrafficOperatorUiFixtures());
 
     renderOperatorUiAt('/ui/');
 
     await screen.findByRole('heading', { name: 'Get Started' });
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss welcome' }));
     expect(screen.queryByRole('heading', { name: 'Get Started' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Shipping is configured. Confirm live traffic next' })).toBeInTheDocument();
 
     cleanup();
     renderOperatorUiAt('/ui/');
@@ -517,6 +521,7 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     expect(await screen.findByRole('heading', { name: 'Channel posture' })).toBeInTheDocument();
+    expandDisclosure('Show channel posture');
     expect(await screen.findByText(/could not load default and audit channel posture/i, {}, { timeout: 4_000 })).toBeInTheDocument();
 
     const loggingMetric = screen.getByText('Logging Plugin').closest('article');
@@ -526,7 +531,7 @@ describe('React operator UI pages', () => {
   });
 
   it('shows a clear recent-event error state in the first-run welcome when the buffer request fails', async () => {
-    installOperatorUiMocks(createFirstRunOperatorUiFixtures(), (requestUrl, method) => (
+    installOperatorUiMocks(createFirstRunNoTrafficOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/events/recent' && method === 'GET'
         ? apiErrorResponse('recent events unavailable')
         : null
@@ -536,11 +541,11 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Get Started' });
 
-    expect(await screen.findByText('Recent events unavailable')).toBeInTheDocument();
-    expect(screen.getAllByText(/could not load the recent-event buffer/i).length).toBeGreaterThan(0);
-    const firstLogStep = screen.getByText('2. Watch your first log').closest('article');
-    expect(firstLogStep).not.toBeNull();
-    expect(within(firstLogStep as HTMLElement).getByText('Unavailable')).toBeInTheDocument();
+    const firstLogPanel = screen.getByRole('heading', { name: 'Your first log' }).closest('section');
+    expect(firstLogPanel).not.toBeNull();
+    expect(await within(firstLogPanel as HTMLElement).findByText('Recent events unavailable')).toBeInTheDocument();
+    expect(within(firstLogPanel as HTMLElement).getByText('Attention needed')).toBeInTheDocument();
+    expect(within(firstLogPanel as HTMLElement).getByRole('button', { name: 'Retry loading preview' })).toBeInTheDocument();
   });
 
   it('renders the channels route', async () => {

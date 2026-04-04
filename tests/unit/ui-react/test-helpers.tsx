@@ -665,6 +665,28 @@ export function createFirstRunOperatorUiFixtures(): FixtureResponses {
   return fixtures;
 }
 
+export function createFirstRunNoTrafficOperatorUiFixtures(): FixtureResponses {
+  const fixtures = createFirstRunOperatorUiFixtures();
+
+  fixtures.recentEvents.events = [];
+  fixtures.recentEvents.stats = {
+    ...fixtures.recentEvents.stats,
+    currentCount: 0,
+    totalCaptured: 0,
+    oldestSeq: null,
+    newestSeq: null,
+  };
+  fixtures.plugin.runtime.inspector = {
+    ...fixtures.plugin.runtime.inspector,
+    currentCount: 0,
+    totalCaptured: 0,
+    oldestSeq: null,
+    newestSeq: null,
+  };
+
+  return fixtures;
+}
+
 function appendConfigHistoryRevision(
   fixtures: FixtureResponses,
   nextConfig: typeof BASE_FIXTURE_RESPONSES.plugin.config,

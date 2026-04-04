@@ -1,0 +1,175 @@
+### Page
+- Page URL: http://127.0.0.1:59436/ui
+- Page Title: PlugCore Operator UI
+- Console: 1 errors, 0 warnings
+### Snapshot
+```yaml
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e8]: PlugCore
+        - heading "Operator UI" [level=1] [ref=e10]
+        - paragraph [ref=e11]: Observe traffic, shape logs, and ship them from one workspace.
+      - navigation "Primary navigation" [ref=e12]:
+        - generic [ref=e13]:
+          - paragraph [ref=e14]: Start Here
+          - generic [ref=e15]:
+            - link "Dashboard" [ref=e16] [cursor=pointer]:
+              - /url: /ui
+              - generic [ref=e17]: Dashboard
+            - link "Setup" [ref=e18] [cursor=pointer]:
+              - /url: /ui/setup
+              - generic [ref=e19]: Setup
+              - generic [ref=e20]: 1/5 complete
+            - link "Starter recipes" [ref=e21] [cursor=pointer]:
+              - /url: /ui/recipes
+              - generic [ref=e22]: Starter recipes
+        - generic [ref=e23]:
+          - paragraph [ref=e24]: Inspect
+          - generic [ref=e25]:
+            - link "Live events" [ref=e26] [cursor=pointer]:
+              - /url: /ui/events
+              - generic [ref=e27]: Live events
+            - link "Payload tests" [ref=e28] [cursor=pointer]:
+              - /url: /ui/simulator
+              - generic [ref=e29]: Payload tests
+        - generic [ref=e30]:
+          - paragraph [ref=e31]: Ship
+          - generic [ref=e32]:
+            - link "Destinations" [ref=e33] [cursor=pointer]:
+              - /url: /ui/outputs
+              - generic [ref=e34]: Destinations
+            - link "Delivery" [ref=e35] [cursor=pointer]:
+              - /url: /ui/delivery
+              - generic [ref=e36]: Delivery
+        - generic [ref=e37]:
+          - paragraph [ref=e38]: Reference
+          - generic [ref=e39]:
+            - link "Catalog" [ref=e40] [cursor=pointer]:
+              - /url: /ui/capabilities
+              - generic [ref=e41]: Catalog
+            - link "Guides & API" [ref=e42] [cursor=pointer]:
+              - /url: /ui/learn
+              - generic [ref=e43]: Guides & API
+  - main [ref=e44]:
+    - generic [ref=e45]:
+      - generic [ref=e46]:
+        - generic [ref=e47]:
+          - generic [ref=e48]: Runtime
+          - generic [ref=e49]:
+            - generic [ref=e50]: Admin up 31s
+            - generic [ref=e51]: Logging active
+        - generic [ref=e52]:
+          - generic [ref=e53]: Current job
+          - paragraph [ref=e54]: Confirm first evidence
+      - generic [ref=e55]:
+        - button "Admin auth" [ref=e56]
+        - link "Open help" [ref=e57] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e58] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e60]:
+      - generic [ref=e61]:
+        - generic [ref=e62]:
+          - paragraph [ref=e64]: Start Here
+          - generic [ref=e66]:
+            - heading "Dashboard" [level=1] [ref=e67]
+            - paragraph [ref=e68]: Check live posture, confirm first evidence, and move to the next operator workflow.
+        - generic [ref=e70]:
+          - link "Learn more" [ref=e71] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-guided-setup
+          - button "Help for Guided Setup" [ref=e73]: i
+      - generic [ref=e74]:
+        - generic [ref=e76]:
+          - generic [ref=e77]:
+            - generic [ref=e78]:
+              - generic [ref=e171]:
+                - paragraph [ref=e79]: First Run
+                - heading "Get Started" [level=2] [ref=e172]
+                - paragraph [ref=e81]: PlugCore is still on the zero-config local defaults. Confirm the upstream target once, then move into Setup when you are ready to choose where logs go.
+              - generic [ref=e82]:
+                - generic [ref=e85]: Waiting for traffic
+                - paragraph [ref=e86]: Local-only defaults active
+                - button "Dismiss welcome" [ref=e173]:
+                  - generic [ref=e174]: Dismiss
+            - generic [ref=e87]:
+              - generic [ref=e88]:
+                - term [ref=e89]: Upstream target
+                - definition [ref=e90]: http://127.0.0.1:59432
+              - generic [ref=e175]:
+                - term [ref=e176]: Current mode
+                - definition [ref=e177]: Local-only defaults
+            - paragraph [ref=e94]: Send any request through PlugCore to confirm the upstream target.
+            - link "Open Setup" [ref=e178] [cursor=pointer]:
+              - /url: /ui/setup
+          - region "Your first log" [ref=e97]:
+            - generic [ref=e98]:
+              - paragraph [ref=e99]: Live preview
+              - heading "Your first log" [level=3] [ref=e100]
+              - paragraph [ref=e101]: This evidence panel stays quiet until PlugCore captures the first canonical event.
+            - generic [ref=e103]:
+              - heading "Waiting for the first captured event" [level=3] [ref=e179]
+              - paragraph [ref=e105]: Send a request through PlugCore and this panel becomes the first canonical event you can inspect before choosing where logs ship.
+        - complementary [ref=e106]:
+          - generic [ref=e108]:
+            - paragraph [ref=e109]: Secondary context
+            - heading "Keep supporting tools parked until the story changes." [level=3] [ref=e110]
+            - paragraph [ref=e111]: Quick paths, channel posture, and the catalog stay behind disclosures so the dashboard can keep one clear next move in focus.
+          - generic [ref=e112]:
+            - generic [ref=e113]:
+              - paragraph [ref=e114]: Supporting disclosures
+              - heading "Keep the surrounding operator context within reach." [level=3] [ref=e115]
+              - paragraph [ref=e116]: Quick paths, live channel posture, and catalog context stay available without competing with the dashboard's main proof surface.
+            - generic [ref=e117]:
+              - generic [ref=e119]:
+                - generic [ref=e120]:
+                  - heading "Quick paths" [level=3] [ref=e121]
+                  - paragraph [ref=e122]: Jump straight into another operator workflow without promoting shortcuts over the main dashboard story.
+                - button "Show quick paths" [ref=e125]:
+                  - generic [ref=e126]: Show quick paths
+              - generic [ref=e128]:
+                - generic [ref=e129]:
+                  - heading "Channel posture" [level=3] [ref=e130]
+                  - paragraph [ref=e131]: Default and audit runtime policy stay available as a secondary check instead of competing for primary attention.
+                - button "Show channel posture" [ref=e134]:
+                  - generic [ref=e135]: Show channel posture
+              - generic [ref=e137]:
+                - generic [ref=e138]:
+                  - heading "Capability catalog" [level=3] [ref=e139]
+                  - paragraph [ref=e140]: Keep the catalog one disclosure away so it helps when needed without taking over the route.
+                - button "Show catalog context" [ref=e143]:
+                  - generic [ref=e144]: Show catalog context
+              - generic [ref=e181]:
+                - generic [ref=e182]:
+                  - heading "Partner presets" [level=3] [ref=e183]
+                  - paragraph [ref=e184]: Keep prefilled Setup entry points nearby without letting them compete with the one dominant next step.
+                - button "Show partner presets" [ref=e187]:
+                  - generic [ref=e188]: Show partner presets
+      - generic [ref=e145]:
+        - article [ref=e146]:
+          - generic [ref=e147]:
+            - paragraph [ref=e148]: Admin API
+            - generic [ref=e149]: ok
+          - paragraph [ref=e150]: 1 plugin(s), up 31s
+        - article [ref=e151]:
+          - generic [ref=e152]:
+            - paragraph [ref=e153]: Logging Plugin
+            - generic [ref=e154]: Active
+          - paragraph [ref=e155]: v4.0.0
+        - article [ref=e156]:
+          - generic [ref=e157]:
+            - paragraph [ref=e158]: Rules
+            - generic [ref=e159]: "0"
+          - paragraph [ref=e160]: 0 total matches
+        - article [ref=e161]:
+          - generic [ref=e162]:
+            - paragraph [ref=e163]: Event Buffer
+            - generic [ref=e164]: 0 / 200
+          - paragraph [ref=e165]: 0 captured overall
+        - article [ref=e166]:
+          - generic [ref=e167]:
+            - paragraph [ref=e168]: Alerts
+            - generic [ref=e169]: "0"
+          - paragraph [ref=e170]: healthy posture, not noisy
+```

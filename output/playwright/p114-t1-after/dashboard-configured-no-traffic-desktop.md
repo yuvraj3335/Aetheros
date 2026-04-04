@@ -1,0 +1,166 @@
+### Page
+- Page URL: http://127.0.0.1:59436/ui
+- Page Title: PlugCore Operator UI
+### Snapshot
+```yaml
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e8]: PlugCore
+        - heading "Operator UI" [level=1] [ref=e10]
+        - paragraph [ref=e11]: Observe traffic, shape logs, and ship them from one workspace.
+      - navigation "Primary navigation" [ref=e12]:
+        - generic [ref=e13]:
+          - paragraph [ref=e14]: Start Here
+          - generic [ref=e15]:
+            - link "Dashboard" [ref=e16] [cursor=pointer]:
+              - /url: /ui
+              - generic [ref=e17]: Dashboard
+            - link "Setup" [ref=e18] [cursor=pointer]:
+              - /url: /ui/setup
+              - generic [ref=e19]: Setup
+              - generic [ref=e20]: 3/5 complete
+            - link "Starter recipes" [ref=e21] [cursor=pointer]:
+              - /url: /ui/recipes
+              - generic [ref=e22]: Starter recipes
+        - generic [ref=e23]:
+          - paragraph [ref=e24]: Inspect
+          - generic [ref=e25]:
+            - link "Live events" [ref=e26] [cursor=pointer]:
+              - /url: /ui/events
+              - generic [ref=e27]: Live events
+            - link "Payload tests" [ref=e28] [cursor=pointer]:
+              - /url: /ui/simulator
+              - generic [ref=e29]: Payload tests
+        - generic [ref=e30]:
+          - paragraph [ref=e31]: Ship
+          - generic [ref=e32]:
+            - link "Destinations" [ref=e33] [cursor=pointer]:
+              - /url: /ui/outputs
+              - generic [ref=e34]: Destinations
+            - link "Delivery" [ref=e35] [cursor=pointer]:
+              - /url: /ui/delivery
+              - generic [ref=e36]: Delivery
+        - generic [ref=e37]:
+          - paragraph [ref=e38]: Reference
+          - generic [ref=e39]:
+            - link "Catalog" [ref=e40] [cursor=pointer]:
+              - /url: /ui/capabilities
+              - generic [ref=e41]: Catalog
+            - link "Guides & API" [ref=e42] [cursor=pointer]:
+              - /url: /ui/learn
+              - generic [ref=e43]: Guides & API
+  - main [ref=e44]:
+    - generic [ref=e45]:
+      - generic [ref=e46]:
+        - generic [ref=e47]:
+          - generic [ref=e48]: Runtime
+          - generic [ref=e49]:
+            - generic [ref=e50]: Admin up 54s
+            - generic [ref=e51]: Logging active
+        - generic [ref=e52]:
+          - generic [ref=e53]: Current job
+          - paragraph [ref=e54]: Confirm first evidence
+      - generic [ref=e55]:
+        - button "Admin auth" [ref=e56]
+        - link "Open help" [ref=e57] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e58] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e60]:
+      - generic [ref=e61]:
+        - generic [ref=e62]:
+          - paragraph [ref=e64]: Start Here
+          - generic [ref=e66]:
+            - heading "Dashboard" [level=1] [ref=e67]
+            - paragraph [ref=e68]: Check live posture, confirm first evidence, and move to the next operator workflow.
+        - generic [ref=e70]:
+          - link "Learn more" [ref=e71] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-guided-setup
+          - button "Help for Guided Setup" [ref=e73]: i
+      - generic [ref=e74]:
+        - generic [ref=e76]:
+          - generic [ref=e77]:
+            - generic [ref=e78]:
+              - generic [ref=e79]:
+                - paragraph [ref=e80]: Configured
+                - heading "Shipping is configured. Confirm live traffic next" [level=2] [ref=e81]
+                - paragraph [ref=e82]: Remote delivery is configured. Send one request through PlugCore so this page can switch from waiting state into the same fact-first evidence view.
+              - generic [ref=e83]:
+                - generic [ref=e86]: healthy
+                - paragraph [ref=e87]: Remote delivery is ready for live verification
+            - generic [ref=e88]:
+              - generic [ref=e89]:
+                - term [ref=e90]: Upstream target
+                - definition [ref=e91]: http://127.0.0.1:59432
+              - generic [ref=e92]:
+                - term [ref=e93]: Destinations
+                - definition [ref=e94]: "2"
+            - paragraph [ref=e95]: Send any request through PlugCore to confirm the upstream target.
+            - link "Open Live events" [ref=e97] [cursor=pointer]:
+              - /url: /ui/events
+          - region "Your first log" [ref=e98]:
+            - generic [ref=e99]:
+              - paragraph [ref=e100]: Live preview
+              - heading "Your first log" [level=3] [ref=e101]
+              - paragraph [ref=e102]: This evidence panel stays quiet until PlugCore captures the first canonical event.
+            - generic [ref=e104]:
+              - heading "Waiting for live traffic" [level=3] [ref=e105]
+              - paragraph [ref=e106]: Send a request through PlugCore and this panel will switch to the latest captured canonical event automatically.
+        - complementary [ref=e107]:
+          - generic [ref=e109]:
+            - paragraph [ref=e110]: Secondary context
+            - heading "Keep supporting tools parked until the story changes." [level=3] [ref=e111]
+            - paragraph [ref=e112]: Quick paths, channel posture, and the catalog stay behind disclosures so the dashboard can keep one clear next move in focus.
+          - generic [ref=e113]:
+            - generic [ref=e114]:
+              - paragraph [ref=e115]: Supporting disclosures
+              - heading "Keep the surrounding operator context within reach." [level=3] [ref=e116]
+              - paragraph [ref=e117]: Quick paths, live channel posture, and catalog context stay available without competing with the dashboard's main proof surface.
+            - generic [ref=e118]:
+              - generic [ref=e120]:
+                - generic [ref=e121]:
+                  - heading "Quick paths" [level=3] [ref=e122]
+                  - paragraph [ref=e123]: Jump straight into another operator workflow without promoting shortcuts over the main dashboard story.
+                - button "Show quick paths" [ref=e126]:
+                  - generic [ref=e127]: Show quick paths
+              - generic [ref=e129]:
+                - generic [ref=e130]:
+                  - heading "Channel posture" [level=3] [ref=e131]
+                  - paragraph [ref=e132]: Default and audit runtime policy stay available as a secondary check instead of competing for primary attention.
+                - button "Show channel posture" [ref=e135]:
+                  - generic [ref=e136]: Show channel posture
+              - generic [ref=e138]:
+                - generic [ref=e139]:
+                  - heading "Capability catalog" [level=3] [ref=e140]
+                  - paragraph [ref=e141]: Keep the catalog one disclosure away so it helps when needed without taking over the route.
+                - button "Show catalog context" [ref=e144]:
+                  - generic [ref=e145]: Show catalog context
+      - generic [ref=e146]:
+        - article [ref=e147]:
+          - generic [ref=e148]:
+            - paragraph [ref=e149]: Admin API
+            - generic [ref=e150]: ok
+          - paragraph [ref=e151]: 1 plugin(s), up 54s
+        - article [ref=e152]:
+          - generic [ref=e153]:
+            - paragraph [ref=e154]: Logging Plugin
+            - generic [ref=e155]: Active
+          - paragraph [ref=e156]: v4.0.0
+        - article [ref=e157]:
+          - generic [ref=e158]:
+            - paragraph [ref=e159]: Rules
+            - generic [ref=e160]: "0"
+          - paragraph [ref=e161]: 0 total matches
+        - article [ref=e162]:
+          - generic [ref=e163]:
+            - paragraph [ref=e164]: Event Buffer
+            - generic [ref=e165]: 0 / 200
+          - paragraph [ref=e166]: 0 captured overall
+        - article [ref=e167]:
+          - generic [ref=e168]:
+            - paragraph [ref=e169]: Alerts
+            - generic [ref=e170]: "0"
+          - paragraph [ref=e171]: healthy posture, not noisy
+```

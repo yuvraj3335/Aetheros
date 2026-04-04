@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  createFirstRunOperatorUiFixtures,
+  createFirstRunNoTrafficOperatorUiFixtures,
   installOperatorUiMocks,
   renderOperatorUiAt,
   resetOperatorUiTestState,
@@ -236,17 +236,18 @@ describe('React operator UI visual guardrails', () => {
   });
 
   it('keeps the first-run dashboard hero and quieter operator rail layout hooks', async () => {
-    installOperatorUiMocks(createFirstRunOperatorUiFixtures());
+    installOperatorUiMocks(createFirstRunNoTrafficOperatorUiFixtures());
 
     const { container } = renderOperatorUiAt('/ui/');
 
     await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('button', { name: 'Show partner presets' });
 
     await expectGuardrails(container, [
       '[data-slot="page-template-overview"]',
-      '[data-slot="workflow-handoff"]',
+      'button[aria-label="Dismiss welcome"]',
       'section[aria-labelledby="dashboard-first-log-title"]',
-      'a[href="/ui/setup?welcome=datadog"]',
+      'button[aria-expanded="false"][aria-controls]',
       '[data-slot="metric-grid"]',
     ]);
   });

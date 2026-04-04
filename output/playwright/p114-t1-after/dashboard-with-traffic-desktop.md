@@ -1,0 +1,184 @@
+### Page
+- Page URL: http://127.0.0.1:59436/ui
+- Page Title: PlugCore Operator UI
+### Snapshot
+```yaml
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e8]: PlugCore
+        - heading "Operator UI" [level=1] [ref=e10]
+        - paragraph [ref=e11]: Observe traffic, shape logs, and ship them from one workspace.
+      - navigation "Primary navigation" [ref=e12]:
+        - generic [ref=e13]:
+          - paragraph [ref=e14]: Start Here
+          - generic [ref=e15]:
+            - link "Dashboard" [ref=e16] [cursor=pointer]:
+              - /url: /ui
+              - generic [ref=e17]: Dashboard
+            - link "Setup" [ref=e18] [cursor=pointer]:
+              - /url: /ui/setup
+              - generic [ref=e19]: Setup
+              - generic [ref=e20]: 3/5 complete
+            - link "Starter recipes" [ref=e21] [cursor=pointer]:
+              - /url: /ui/recipes
+              - generic [ref=e22]: Starter recipes
+        - generic [ref=e23]:
+          - paragraph [ref=e24]: Inspect
+          - generic [ref=e25]:
+            - link "Live events" [ref=e26] [cursor=pointer]:
+              - /url: /ui/events
+              - generic [ref=e27]: Live events
+            - link "Payload tests" [ref=e28] [cursor=pointer]:
+              - /url: /ui/simulator
+              - generic [ref=e29]: Payload tests
+        - generic [ref=e30]:
+          - paragraph [ref=e31]: Ship
+          - generic [ref=e32]:
+            - link "Destinations" [ref=e33] [cursor=pointer]:
+              - /url: /ui/outputs
+              - generic [ref=e34]: Destinations
+            - link "Delivery" [ref=e35] [cursor=pointer]:
+              - /url: /ui/delivery
+              - generic [ref=e36]: Delivery
+        - generic [ref=e37]:
+          - paragraph [ref=e38]: Reference
+          - generic [ref=e39]:
+            - link "Catalog" [ref=e40] [cursor=pointer]:
+              - /url: /ui/capabilities
+              - generic [ref=e41]: Catalog
+            - link "Guides & API" [ref=e42] [cursor=pointer]:
+              - /url: /ui/learn
+              - generic [ref=e43]: Guides & API
+  - main [ref=e44]:
+    - generic [ref=e45]:
+      - generic [ref=e46]:
+        - generic [ref=e47]:
+          - generic [ref=e48]: Runtime
+          - generic [ref=e49]:
+            - generic [ref=e50]: Admin up 1m 11s
+            - generic [ref=e51]: Logging active
+        - generic [ref=e52]:
+          - generic [ref=e53]: Current job
+          - paragraph [ref=e54]: Confirm first evidence
+      - generic [ref=e55]:
+        - button "Admin auth" [ref=e56]
+        - link "Open help" [ref=e57] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e58] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e60]:
+      - generic [ref=e61]:
+        - generic [ref=e62]:
+          - paragraph [ref=e64]: Start Here
+          - generic [ref=e66]:
+            - heading "Dashboard" [level=1] [ref=e67]
+            - paragraph [ref=e68]: Check live posture, confirm first evidence, and move to the next operator workflow.
+        - generic [ref=e70]:
+          - link "Learn more" [ref=e71] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-guided-setup
+          - button "Help for Guided Setup" [ref=e73]: i
+      - generic [ref=e74]:
+        - generic [ref=e76]:
+          - generic [ref=e77]:
+            - generic [ref=e78]:
+              - paragraph [ref=e79]: Live evidence
+              - heading "Traffic is flowing through PlugCore" [level=2] [ref=e80]
+              - paragraph [ref=e81]: The dashboard now keeps one captured event in focus so you can verify exactly what PlugCore is shaping before you branch into deeper runtime tools.
+            - generic [ref=e82]:
+              - generic [ref=e85]: Live evidence
+              - paragraph [ref=e86]: 2 destinations ready for live verification
+              - link "Open Live events" [ref=e88] [cursor=pointer]:
+                - /url: /ui/events
+          - region "Latest captured event" [ref=e89]:
+            - generic [ref=e90]:
+              - generic [ref=e91]:
+                - paragraph [ref=e92]: Evidence
+                - heading "Latest captured event" [level=3] [ref=e93]
+                - paragraph [ref=e94]: 9 seconds ago · GET /echo -> 201 (http.response)
+              - generic [ref=e95]:
+                - generic [ref=e98]: healthy
+                - paragraph [ref=e99]: 1 buffered event
+            - generic [ref=e100]:
+              - generic [ref=e101]:
+                - generic [ref=e102]:
+                  - term [ref=e103]: Event type
+                  - definition [ref=e104]: http.response
+                - generic [ref=e105]:
+                  - term [ref=e106]: Channel
+                  - definition [ref=e107]: http
+                - generic [ref=e108]:
+                  - term [ref=e109]: Request
+                  - definition [ref=e110]: GET /echo
+                - generic [ref=e111]:
+                  - term [ref=e112]: Captured
+                  - definition [ref=e113]: 9 seconds ago
+              - generic [ref=e115]:
+                - generic [ref=e116]:
+                  - heading "Raw canonical event" [level=3] [ref=e117]
+                  - paragraph [ref=e118]: Keep the JSON payload as supporting evidence after you confirm the event type, channel, and request facts above.
+                - button "Show event JSON" [ref=e121]:
+                  - generic [ref=e122]: Show event JSON
+        - complementary [ref=e123]:
+          - generic [ref=e124]:
+            - generic [ref=e125]:
+              - generic [ref=e126]:
+                - paragraph [ref=e127]: Next recommended workflow
+                - heading "Privacy & redaction" [level=3] [ref=e128]
+                - paragraph [ref=e129]: Add redaction or masking so sensitive fields are protected before logs leave the sidecar.
+              - generic [ref=e132]: 60% complete
+            - paragraph [ref=e133]: Remove or replace sensitive headers, query parameters, and body fields before logging.
+            - link "Open Processing" [ref=e135] [cursor=pointer]:
+              - /url: /ui/processing
+          - generic [ref=e136]:
+            - generic [ref=e137]:
+              - paragraph [ref=e138]: Supporting disclosures
+              - heading "Keep the surrounding operator context within reach." [level=3] [ref=e139]
+              - paragraph [ref=e140]: Quick paths, live channel posture, and catalog context stay available without competing with the dashboard's main proof surface.
+            - generic [ref=e141]:
+              - generic [ref=e143]:
+                - generic [ref=e144]:
+                  - heading "Quick paths" [level=3] [ref=e145]
+                  - paragraph [ref=e146]: Jump straight into another operator workflow without promoting shortcuts over the main dashboard story.
+                - button "Show quick paths" [ref=e149]:
+                  - generic [ref=e150]: Show quick paths
+              - generic [ref=e152]:
+                - generic [ref=e153]:
+                  - heading "Channel posture" [level=3] [ref=e154]
+                  - paragraph [ref=e155]: Default and audit runtime policy stay available as a secondary check instead of competing for primary attention.
+                - button "Show channel posture" [ref=e158]:
+                  - generic [ref=e159]: Show channel posture
+              - generic [ref=e161]:
+                - generic [ref=e162]:
+                  - heading "Capability catalog" [level=3] [ref=e163]
+                  - paragraph [ref=e164]: Keep the catalog one disclosure away so it helps when needed without taking over the route.
+                - button "Show catalog context" [ref=e167]:
+                  - generic [ref=e168]: Show catalog context
+      - generic [ref=e169]:
+        - article [ref=e170]:
+          - generic [ref=e171]:
+            - paragraph [ref=e172]: Admin API
+            - generic [ref=e173]: ok
+          - paragraph [ref=e174]: 1 plugin(s), up 1m 11s
+        - article [ref=e175]:
+          - generic [ref=e176]:
+            - paragraph [ref=e177]: Logging Plugin
+            - generic [ref=e178]: Active
+          - paragraph [ref=e179]: v4.0.0
+        - article [ref=e180]:
+          - generic [ref=e181]:
+            - paragraph [ref=e182]: Rules
+            - generic [ref=e183]: "0"
+          - paragraph [ref=e184]: 0 total matches
+        - article [ref=e185]:
+          - generic [ref=e186]:
+            - paragraph [ref=e187]: Event Buffer
+            - generic [ref=e188]: 1 / 200
+          - paragraph [ref=e189]: 1 captured overall
+        - article [ref=e190]:
+          - generic [ref=e191]:
+            - paragraph [ref=e192]: Alerts
+            - generic [ref=e193]: "0"
+          - paragraph [ref=e194]: healthy posture, not noisy
+```
