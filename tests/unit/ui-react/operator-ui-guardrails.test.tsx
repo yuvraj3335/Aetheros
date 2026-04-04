@@ -57,10 +57,31 @@ describe('React operator UI visual guardrails', () => {
     await expectGuardrails(container, [
       '.dashboard-primary-workspace',
       '.dashboard-primary-layout',
+      '.dashboard-story-shell',
+      '.dashboard-story-main',
+      '.dashboard-story-side',
       '.dashboard-first-run-hero',
       '.dashboard-first-log-panel',
       '.dashboard-first-run-paths',
       '.dashboard-primary-rail',
+      '.dashboard-status-strip',
+    ]);
+  });
+
+  it('keeps the configured dashboard runtime story and evidence layout hooks', async () => {
+    const { container } = renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+
+    await expectGuardrails(container, [
+      '.dashboard-primary-workspace',
+      '.dashboard-primary-layout',
+      '.dashboard-story-shell.dashboard-runtime-shell',
+      '.dashboard-story-main',
+      '.dashboard-story-side',
+      '.dashboard-story-stage',
+      '.dashboard-evidence-surface',
+      '.dashboard-next-step-panel',
       '.dashboard-status-strip',
     ]);
   });

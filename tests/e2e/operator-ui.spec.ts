@@ -68,6 +68,8 @@ test.describe('operator UI browser flows', () => {
 
     await goToUiRoute(page, app);
     await expect(page.getByRole('heading', { name: 'Get Started' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Traffic is flowing through PlugCore' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Latest captured event' })).toBeVisible();
   });
 
   test('rolls back configuration history through the browser workspace', async ({ page }) => {

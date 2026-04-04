@@ -242,6 +242,68 @@ export function DashboardPage(): JSX.Element {
       : proxyTarget
         ? `Send any request through PlugCore to confirm ${proxyTarget}.`
         : 'Send any request through PlugCore to confirm the upstream target.';
+  const firstRunTrafficTone = upstreamConfirmed
+    ? 'success'
+    : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error'
+      ? 'warning'
+      : 'info';
+  const firstRunTrafficLabel = upstreamConfirmed
+    ? 'Upstream confirmed'
+    : recentEventsUnavailable
+      ? 'Preview unavailable'
+      : latestReachabilityEvent?.eventType === 'http.error'
+        ? 'Traffic waiting'
+        : recentEventsLoading
+          ? 'Loading traffic'
+          : 'Waiting for traffic';
+  const firstRunPreviewTone = latestEvent
+    ? 'success'
+    : recentEventsUnavailable
+      ? 'warning'
+      : 'info';
+  const firstRunPreviewLabel = latestEvent
+    ? 'Live'
+    : recentEventsUnavailable
+      ? 'Unavailable'
+      : recentEventsLoading
+        ? 'Loading'
+        : 'Waiting';
+  const deliveryHealthLabel = runtime?.deliveryHealth?.overallHealth ?? (pluginQuery.isError ? 'Unavailable' : 'Loading');
+  const alertsStatusLabel = alertsSummary
+    ? alertsSummary.status
+    : alertsQuery.isError
+      ? 'Unavailable'
+      : 'Loading';
+  const latestEvidencePanel = recentEventsUnavailable ? (
+    <EmptyState
+      actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading preview</Button>}
+      title="Recent events unavailable"
+      message="PlugCore could not load the recent-event buffer. Check the admin API or inspector status, then retry."
+      tone="error"
+    />
+  ) : latestEvent ? (
+    <CodeBlock className="dashboard-evidence-code" language="json" value={safeJsonStringify(latestEvent)} />
+  ) : (
+    <EmptyState
+      title={recentEventsLoading ? 'Loading recent events' : 'No live events yet'}
+      message={recentEventsLoading
+        ? 'Connecting to the recent-event buffer so this panel can show the first captured canonical event.'
+        : 'Send a request through PlugCore and this panel will fill with the first captured canonical event.'}
+      tone={recentEventsLoading ? 'loading' : 'default'}
+    />
+  );
+  const recommendedRouteLabel = setupProgress.recommendation
+    ? getOperatorRouteLabel(setupProgress.recommendation.route, 'workflow')
+    : null;
+  const configuredStoryTitle = latestEvent
+    ? 'Traffic is flowing through PlugCore'
+    : 'Shipping is configured. Confirm live traffic next';
+  const configuredStorySummary = latestEvent
+    ? 'The dashboard now centers on current delivery posture plus the latest captured event so you can verify exactly what PlugCore is shaping before you branch into deeper runtime tools.'
+    : 'Remote delivery is configured. Send one request through PlugCore so this page can confirm the latest evidence before you tune the rest of the runtime.';
+  const configuredStoryMeta = runtime?.inspector
+    ? `${deliveryHealthDetail} · ${formatNumber(runtime.inspector.currentCount)} buffered event${runtime.inspector.currentCount === 1 ? '' : 's'}`
+    : deliveryHealthDetail;
 
   const dismissWelcome = (): void => {
     try {
@@ -362,27 +424,7 @@ export function DashboardPage(): JSX.Element {
     </>
   );
 
-  const recommendationContent = showWelcome ? (
-    <div className="dashboard-guidance-stack">
-      <div className="dashboard-guidance-primary">
-        <div>
-          <strong>Guided setup</strong>
-          <p className="muted-copy">
-            Open Setup to choose a delivery path, review the merged draft, and apply without leaving the first-run story.
-          </p>
-        </div>
-        <Badge tone="info">Primary path</Badge>
-      </div>
-      <p className="muted-copy">
-        The partner shortcuts below are optional. The setup wizard is the main handoff once the first event appears.
-      </p>
-      <div className="button-row">
-        <ButtonLink to="/setup" tone="primary">
-          Open Setup
-        </ButtonLink>
-      </div>
-    </div>
-  ) : setupGuidanceLoading ? (
+  const nextStepPanel = setupGuidanceLoading ? (
     <EmptyState
       title="Loading setup guidance"
       message="Pulling the current config, rules, and capability catalog to calculate the next recommended step."
@@ -393,17 +435,18 @@ export function DashboardPage(): JSX.Element {
       PlugCore could not load {setupGuidanceUnavailable.join(', ')}. Setup guidance will return once the admin API responds again.
     </Notice>
   ) : setupProgress.recommendation ? (
-    <div className="dashboard-guidance-stack">
-      <div className="dashboard-guidance-primary">
-        <div>
-          <strong>{setupProgress.recommendation.title}</strong>
+    <section className="dashboard-next-step-panel">
+      <div className="dashboard-next-step-header">
+        <div className="dashboard-next-step-copy">
+          <p className="eyebrow">Next recommended workflow</p>
+          <h3>{setupProgress.recommendation.title}</h3>
           <p className="muted-copy">{setupProgress.recommendation.message}</p>
         </div>
         <Badge tone="info">{setupProgress.percentComplete}% complete</Badge>
       </div>
-      <p className="muted-copy">{setupProgress.recommendation.summary}</p>
+      <p className="table-subtle">{setupProgress.recommendation.summary}</p>
       {setupProgress.recommendation.whyItMatters ? (
-        <Notice tone="info">{setupProgress.recommendation.whyItMatters}</Notice>
+        <p className="muted-copy">{setupProgress.recommendation.whyItMatters}</p>
       ) : null}
       {setupProgress.recommendation.example ? (
         <p className="muted-copy">{setupProgress.recommendation.example}</p>
@@ -419,15 +462,29 @@ export function DashboardPage(): JSX.Element {
         </div>
       ) : null}
       <div className="button-row">
-        <Link className="panel-link" to={setupProgress.recommendation.route}>
-          Open recommended workflow
-        </Link>
+        <ButtonLink to={setupProgress.recommendation.route} tone="primary">
+          {`Open ${recommendedRouteLabel ?? 'workflow'}`}
+        </ButtonLink>
       </div>
-    </div>
+    </section>
   ) : (
-    <Notice tone="info">
-      Core onboarding steps are complete. Use PlugCore’s runtime pages to keep tuning delivery, privacy, and rule-driven behavior.
-    </Notice>
+    <section className="dashboard-next-step-panel">
+      <div className="dashboard-next-step-copy">
+        <p className="eyebrow">Next recommended workflow</p>
+        <h3>Core onboarding is complete</h3>
+        <p className="muted-copy">
+          Use PlugCore&apos;s runtime pages to keep tuning delivery, privacy, and rule-driven behavior now that the baseline setup is in place.
+        </p>
+      </div>
+      <div className="button-row">
+        <ButtonLink to="/delivery" tone="primary">
+          Open Delivery
+        </ButtonLink>
+        <ButtonLink to="/events">
+          {`Open ${getOperatorRouteLabel('/events')}`}
+        </ButtonLink>
+      </div>
+    </section>
   );
 
   return (
@@ -443,19 +500,12 @@ export function DashboardPage(): JSX.Element {
       )}
       notices={healthQuery.isError ? <Notice tone="danger">The admin API health request failed. Some data on this page may be stale.</Notice> : undefined}
       workspace={(
-        <Card
-          title={showWelcome ? 'First log workspace' : 'Live command center'}
-          subtitle={showWelcome
-            ? 'Confirm the upstream target, see the first captured event, and choose the next delivery path without splitting the story across separate panels.'
-            : 'One workspace for the current runtime posture, the next operator step, and the latest delivery movement.'}
-          helpId={setupProgress.recommendation?.capabilityId ?? 'guided-setup'}
-          className="runtime-workspace-card runtime-primary-workspace dashboard-primary-workspace"
-        >
+        <Card className="runtime-workspace-card runtime-primary-workspace dashboard-primary-workspace">
           {showWelcome ? (
             <div className="dashboard-primary-layout">
               <div className="dashboard-primary-main">
-                <div className="dashboard-first-run-hero">
-                  <div className="dashboard-first-run-main">
+                <div className="dashboard-story-shell dashboard-first-run-hero">
+                  <div className="dashboard-first-run-main dashboard-story-main">
                     <div className="dashboard-first-run-header">
                       <div className="dashboard-first-run-copy">
                         <p className="eyebrow">First Run</p>
@@ -467,10 +517,13 @@ export function DashboardPage(): JSX.Element {
                           </p>
                         </div>
                       </div>
-                      <div className="dashboard-first-run-actions">
-                        <Badge tone={upstreamConfirmed ? 'success' : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error' ? 'warning' : 'info'}>
-                          {upstreamConfirmed ? 'Upstream confirmed' : recentEventsUnavailable ? 'Preview unavailable' : latestReachabilityEvent?.eventType === 'http.error' ? 'Traffic waiting' : recentEventsLoading ? 'Loading traffic' : 'Waiting for traffic'}
+                      <div className="dashboard-stage-status dashboard-first-run-actions">
+                        <Badge tone={firstRunTrafficTone}>
+                          {firstRunTrafficLabel}
                         </Badge>
+                        <p className="dashboard-stage-meta">
+                          {proxyTarget ? `Target ${proxyTarget}` : 'Waiting for proxy target'} · local-only mode
+                        </p>
                         <Button aria-label="Dismiss welcome" tone="ghost" onClick={dismissWelcome}>
                           Dismiss
                         </Button>
@@ -486,7 +539,7 @@ export function DashboardPage(): JSX.Element {
                             {reachabilitySummary}
                           </p>
                         </div>
-                        <Badge tone={upstreamConfirmed ? 'success' : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error' ? 'warning' : 'info'}>
+                        <Badge tone={firstRunTrafficTone}>
                           {upstreamConfirmed ? 'Confirmed' : recentEventsUnavailable ? 'Unavailable' : latestReachabilityEvent?.eventType === 'http.error' ? 'Waiting' : recentEventsLoading ? 'Loading' : 'Pending'}
                         </Badge>
                       </article>
@@ -505,8 +558,8 @@ export function DashboardPage(): JSX.Element {
                           </p>
                         </div>
                         <div className="dashboard-check-actions">
-                          <Badge tone={latestEvent ? 'success' : recentEventsUnavailable ? 'warning' : 'info'}>
-                            {latestEvent ? 'Live' : recentEventsUnavailable ? 'Unavailable' : recentEventsLoading ? 'Loading' : 'Waiting'}
+                          <Badge tone={firstRunPreviewTone}>
+                            {firstRunPreviewLabel}
                           </Badge>
                           <Link className="panel-link dashboard-inline-link" to="/events">
                             {`Open ${getOperatorRouteLabel('/events')}`}
@@ -514,69 +567,51 @@ export function DashboardPage(): JSX.Element {
                         </div>
                       </article>
                     </div>
+
+                    <WorkflowHandoff
+                      className="dashboard-first-run-handoff"
+                      eyebrow="Primary path"
+                      title="Open Setup to choose where logs go next"
+                      titleLevel="h3"
+                      summary="The guided setup keeps destination choice, review, and apply in one place before you leave the first-run story."
+                      detail="Use the preset shortcuts only when you want the same wizard prefilled for a specific partner path."
+                      actions={(
+                        <>
+                          <ButtonLink to="/setup" tone="primary">
+                            Open Setup
+                          </ButtonLink>
+                          <ButtonLink to="/events">
+                            {`Open ${getOperatorRouteLabel('/events')}`}
+                          </ButtonLink>
+                        </>
+                      )}
+                    />
                   </div>
 
-                  <section className="dashboard-first-log-panel" aria-labelledby="dashboard-first-log-title">
-                    <div className="dashboard-first-log-header">
-                      <div className="dashboard-first-log-copy">
-                        <p className="eyebrow">Live preview</p>
-                        <h2 id="dashboard-first-log-title">Your first log</h2>
-                        <p className="muted-copy">
-                          {recentEventsUnavailable
-                            ? 'Recent event preview unavailable'
-                            : latestEvent
-                              ? `${formatRelativeTime(latestEvent.capturedAt)} · live preview`
-                              : recentEventsLoading
-                                ? 'Loading the recent-event buffer'
-                                : 'Waiting for the first captured event'}
-                        </p>
+                  <aside className="dashboard-story-side">
+                    <section className="dashboard-first-log-panel" aria-labelledby="dashboard-first-log-title">
+                      <div className="dashboard-first-log-header">
+                        <div className="dashboard-first-log-copy">
+                          <p className="eyebrow">Live preview</p>
+                          <h2 id="dashboard-first-log-title">Your first log</h2>
+                          <p className="muted-copy">
+                            {recentEventsUnavailable
+                              ? 'Recent event preview unavailable'
+                              : latestEvent
+                                ? `${formatRelativeTime(latestEvent.capturedAt)} · live preview`
+                                : recentEventsLoading
+                                  ? 'Loading the recent-event buffer'
+                                  : 'Waiting for the first captured event'}
+                          </p>
+                        </div>
                       </div>
-                    </div>
 
-                    {recentEventsUnavailable ? (
-                      <EmptyState
-                        actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading preview</Button>}
-                        title="Recent events unavailable"
-                        message="PlugCore could not load the recent-event buffer. Check the admin API or inspector status, then retry."
-                        tone="error"
-                      />
-                    ) : latestEvent ? (
-                      <CodeBlock language="json" value={safeJsonStringify(latestEvent)} />
-                    ) : (
-                      <EmptyState
-                        title={recentEventsLoading ? 'Loading recent events' : 'No live events yet'}
-                        message={recentEventsLoading
-                          ? 'Connecting to the recent-event buffer so this panel can show the first captured canonical event.'
-                          : 'Send a request through PlugCore and this panel will fill with the first captured canonical event.'}
-                        tone={recentEventsLoading ? 'loading' : 'default'}
-                      />
-                    )}
-                  </section>
+                      {latestEvidencePanel}
+                    </section>
+                  </aside>
                 </div>
 
                 <section className="dashboard-first-run-paths">
-                  <WorkflowHandoff
-                    className="dashboard-first-run-handoff"
-                    eyebrow="Next move"
-                    title="Open Setup to choose where logs go next"
-                    titleLevel="h3"
-                    summary="The guided setup keeps destination choice, review, and apply in one place before you leave the first-run flow."
-                    actions={(
-                      <>
-                        <ButtonLink to="/setup" tone="primary">
-                          Open Setup
-                        </ButtonLink>
-                        <ButtonLink to="/events">
-                          {`Open ${getOperatorRouteLabel('/events')}`}
-                        </ButtonLink>
-                      </>
-                    )}
-                  >
-                    <p className="muted-copy">
-                      Need a quicker starting point? Use one of the optional presets below to open the same wizard with partner defaults already loaded.
-                    </p>
-                  </WorkflowHandoff>
-
                   <div className="dashboard-first-run-paths-copy">
                     <p className="eyebrow">Optional presets</p>
                     <h3>Start Setup with a prefilled partner path</h3>
@@ -602,83 +637,104 @@ export function DashboardPage(): JSX.Element {
               </div>
 
               <aside className="dashboard-primary-rail">
-                <DisclosureSection
-                  className="runtime-support-section dashboard-compact-section"
-                  defaultOpen={false}
-                  meta={setupProgress.recommendation ? `${setupProgress.percentComplete}% complete` : 'Ready'}
-                  openLabel="Show next step"
-                  closeLabel="Hide next step"
-                  summary="The single highest-impact operator step after the first log appears."
-                  title="What&apos;s Next"
-                >
-                  {recommendationContent}
-                </DisclosureSection>
                 {dashboardSupportRail}
               </aside>
             </div>
           ) : (
             <div className="dashboard-primary-layout">
               <div className="dashboard-primary-main">
-                <div className="dashboard-live-grid">
-                  <MetricCard
-                    className="dashboard-live-card"
-                    label="Delivery"
-                    value={deliveryHealthValue}
-                    detail={deliveryHealthDetail}
-                  />
-                  <MetricCard
-                    className="dashboard-live-card"
-                    label="Latest traffic"
-                    value={latestEvent ? latestTrafficSummary : 'Waiting for traffic'}
-                    detail={reachabilitySummary}
-                  />
-                  <MetricCard
-                    className="dashboard-live-card"
-                    label="Alert posture"
-                    value={alertsSummary ? alertsSummary.status : alertsQuery.isError ? 'Unavailable' : 'Loading'}
-                    detail={alertsMetricDetail}
-                    tone={alertsSummary?.status === 'critical' ? 'error' : alertsSummary?.status === 'warning' ? 'warning' : 'default'}
-                  />
-                </div>
-
-                <section className="runtime-section">
-                  <div className="runtime-section-head">
-                    <div className="runtime-section-copy">
-                      <h3>What&apos;s Next</h3>
-                      <p className="table-subtle">The single highest-impact step based on the current config state.</p>
-                    </div>
-                  </div>
-                  {recommendationContent}
-                </section>
-
-                {recentTransitions.length > 0 ? (
-                  <section className="runtime-section">
-                    <div className="runtime-section-head">
-                      <div className="runtime-section-copy">
-                        <h3>Recent health transitions</h3>
-                        <p className="table-subtle">Latest destination health changes from the delivery plane.</p>
+                <div className="dashboard-story-shell dashboard-runtime-shell">
+                  <div className="dashboard-story-main">
+                    <div className="dashboard-story-stage">
+                      <div className="dashboard-next-step-copy">
+                        <p className="eyebrow">{latestEvent ? 'Live evidence' : 'Configured'}</p>
+                        <h2>{configuredStoryTitle}</h2>
+                        <p className="muted-copy dashboard-stage-summary">{configuredStorySummary}</p>
+                      </div>
+                      <div className="dashboard-stage-status">
+                        {runtime?.deliveryHealth ? <HealthBadge value={runtime.deliveryHealth.overallHealth} /> : <span>{deliveryHealthLabel}</span>}
+                        <p className="dashboard-stage-meta">{configuredStoryMeta}</p>
                       </div>
                     </div>
-                    <div className="stack-list">
-                      {recentTransitions.map((transition) => (
-                        <div key={`${transition.timestamp}-${transition.destinationId}-${transition.to}`} className="list-row">
-                          <div>
-                            <strong>{transition.destinationId}</strong>
-                            <p className="muted-copy">
-                              {transition.channel} / {transition.transport} · {formatRelativeTime(transition.timestamp)}
-                            </p>
-                          </div>
-                          <div className="list-row-tags">
-                            <Badge tone="default">{transition.from}</Badge>
-                            <Badge tone={transition.to === 'healthy' ? 'success' : transition.to === 'degraded' ? 'warning' : 'danger'}>
-                              {transition.to}
-                            </Badge>
-                          </div>
-                        </div>
-                      ))}
+
+                    <div className="dashboard-live-grid">
+                      <MetricCard
+                        className="dashboard-live-card"
+                        label="Delivery"
+                        value={deliveryHealthValue}
+                        detail={deliveryHealthDetail}
+                      />
+                      <MetricCard
+                        className="dashboard-live-card"
+                        label="Latest traffic"
+                        value={latestEvent ? latestTrafficSummary : 'Waiting for traffic'}
+                        detail={reachabilitySummary}
+                      />
+                      <MetricCard
+                        className="dashboard-live-card"
+                        label="Alert posture"
+                        value={alertsStatusLabel}
+                        detail={alertsMetricDetail}
+                        tone={alertsSummary?.status === 'critical' ? 'error' : alertsSummary?.status === 'warning' ? 'warning' : 'default'}
+                      />
                     </div>
-                  </section>
-                ) : null}
+
+                    <section className="dashboard-evidence-surface" aria-labelledby="dashboard-latest-evidence-title">
+                      <div className="dashboard-evidence-header">
+                        <div className="dashboard-next-step-copy">
+                          <p className="eyebrow">Evidence</p>
+                          <h3 id="dashboard-latest-evidence-title">{latestEvent ? 'Latest captured event' : 'Waiting for live traffic'}</h3>
+                          <p className="muted-copy">
+                            {recentEventsUnavailable
+                              ? 'Recent event preview unavailable'
+                              : latestEvent
+                                ? `${formatRelativeTime(latestEvent.capturedAt)} · ${latestTrafficSummary}`
+                                : reachabilitySummary}
+                          </p>
+                        </div>
+                        <div className="button-row">
+                          <ButtonLink to="/events" tone="primary">
+                            {`Open ${getOperatorRouteLabel('/events')}`}
+                          </ButtonLink>
+                        </div>
+                      </div>
+
+                      {latestEvidencePanel}
+                    </section>
+                  </div>
+
+                  <aside className="dashboard-story-side">
+                    {nextStepPanel}
+
+                    {recentTransitions.length > 0 ? (
+                      <section className="dashboard-next-step-panel dashboard-transition-panel">
+                        <div className="dashboard-next-step-copy">
+                          <p className="eyebrow">Delivery movement</p>
+                          <h3>Recent health transitions</h3>
+                          <p className="muted-copy">Latest destination health changes from the delivery plane.</p>
+                        </div>
+                        <div className="stack-list">
+                          {recentTransitions.map((transition) => (
+                            <div key={`${transition.timestamp}-${transition.destinationId}-${transition.to}`} className="list-row">
+                              <div>
+                                <strong>{transition.destinationId}</strong>
+                                <p className="muted-copy">
+                                  {transition.channel} / {transition.transport} · {formatRelativeTime(transition.timestamp)}
+                                </p>
+                              </div>
+                              <div className="list-row-tags">
+                                <Badge tone="default">{transition.from}</Badge>
+                                <Badge tone={transition.to === 'healthy' ? 'success' : transition.to === 'degraded' ? 'warning' : 'danger'}>
+                                  {transition.to}
+                                </Badge>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    ) : null}
+                  </aside>
+                </div>
               </div>
 
               <aside className="dashboard-primary-rail">
@@ -701,11 +757,6 @@ export function DashboardPage(): JSX.Element {
             value={loggingPluginStatus}
             detail={pluginQuery.data?.version ? `v${pluginQuery.data.version}` : pluginQuery.isError ? 'Runtime detail unavailable while the admin API reconnects.' : 'Waiting for plugin detail'}
             tone={pluginQuery.data?.enabled ? 'success' : pluginQuery.isError ? 'warning' : 'default'}
-          />
-          <MetricCard
-            label="Delivery Health"
-            value={deliveryHealthValue}
-            detail={deliveryHealthDetail}
           />
           <MetricCard
             label="Rules"

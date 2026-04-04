@@ -44,7 +44,9 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/');
     await screen.findByRole('heading', { name: 'Dashboard' });
     await screen.findByText('Quick paths');
-    expect(screen.getByRole('heading', { name: "What's Next" })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Traffic is flowing through PlugCore' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Latest captured event' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Core onboarding is complete' })).toBeInTheDocument();
     expect(screen.getByText('Event Buffer')).toBeInTheDocument();
   });
 
@@ -55,17 +57,12 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     expect(await screen.findByRole('heading', { name: 'Get Started' })).toBeInTheDocument();
-    const recommendationCard = screen.getByRole('heading', { name: "What's Next" }).closest('section');
-    expect(recommendationCard).not.toBeNull();
-    expandDisclosure('Show next step', recommendationCard as HTMLElement);
-    expect(within(recommendationCard as HTMLElement).getByText('Guided setup')).toBeInTheDocument();
-    expect(within(recommendationCard as HTMLElement).getByText(/choose a delivery path, review the merged draft, and apply/i)).toBeInTheDocument();
-    expect(within(recommendationCard as HTMLElement).getByRole('link', { name: 'Open Setup' })).toHaveAttribute('href', '/ui/setup');
     expect(screen.getByRole('link', { name: /Send to Datadog/i })).toHaveAttribute('href', '/ui/setup?welcome=datadog');
     expect(screen.getByText(/Target:/)).toHaveTextContent('http://127.0.0.1:8080');
     expect(screen.getByRole('heading', { name: 'Open Setup to choose where logs go next' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Start Setup with a prefilled partner path' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your first log' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Setup' })).toHaveAttribute('href', '/ui/setup');
   });
 
   it('keeps the welcome upstream check in a warning state when the newest traffic is still failing', async () => {

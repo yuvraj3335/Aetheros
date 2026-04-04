@@ -1922,6 +1922,96 @@ textarea {
   padding: 0;
 }
 
+.dashboard-story-shell,
+.dashboard-story-main,
+.dashboard-story-side,
+.dashboard-story-stage,
+.dashboard-next-step-panel,
+.dashboard-next-step-copy,
+.dashboard-evidence-surface {
+  display: grid;
+  gap: 1rem;
+}
+
+.dashboard-runtime-shell {
+  grid-template-columns: minmax(0, 1.42fr) minmax(280px, 0.78fr);
+  align-items: start;
+}
+
+.dashboard-story-side {
+  align-content: start;
+  gap: 1rem;
+}
+
+.dashboard-story-stage,
+.dashboard-next-step-header,
+.dashboard-evidence-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.dashboard-story-stage,
+.dashboard-evidence-surface,
+.dashboard-next-step-panel {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dashboard-story-stage:first-child,
+.dashboard-evidence-surface:first-child,
+.dashboard-next-step-panel:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.dashboard-next-step-copy,
+.dashboard-first-run-copy,
+.dashboard-first-log-copy {
+  min-width: 0;
+}
+
+.dashboard-next-step-copy h2,
+.dashboard-next-step-copy h3,
+.dashboard-first-run-heading h2,
+.dashboard-first-log-copy h2 {
+  margin: 0;
+}
+
+.dashboard-stage-status {
+  display: grid;
+  justify-items: end;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.dashboard-stage-meta,
+.dashboard-stage-summary {
+  margin: 0;
+}
+
+.dashboard-stage-meta {
+  color: var(--text-muted);
+  font-size: var(--type-secondary-label);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+}
+
+.dashboard-stage-summary {
+  max-width: 48rem;
+}
+
+.dashboard-evidence-header {
+  padding-bottom: 0.5rem;
+}
+
+.dashboard-evidence-code {
+  margin: 0;
+}
+
 .runtime-recovery-overview,
 .runtime-metrics-overview {
   grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), 20rem);
@@ -3571,6 +3661,7 @@ textarea {
 
   .dashboard-command-layout,
   .dashboard-primary-layout,
+  .dashboard-runtime-shell,
   .discovery-primary-layout,
   .runtime-primary-layout,
   .runtime-inspector-workspace,
@@ -3690,6 +3781,7 @@ textarea {
   .dashboard-command-layout,
   .dashboard-primary-layout,
   .dashboard-first-run-hero,
+  .dashboard-runtime-shell,
   .discovery-primary-layout,
   .discovery-lead-layout,
   .discovery-workspace-layout,
@@ -3729,6 +3821,9 @@ textarea {
   .dashboard-guidance-primary,
   .dashboard-capability-summary,
   .dashboard-first-log-header,
+  .dashboard-story-stage,
+  .dashboard-next-step-header,
+  .dashboard-evidence-header,
   .discovery-section-heading,
   .discovery-capability-header {
     flex-direction: column;
@@ -3746,6 +3841,7 @@ textarea {
   }
 
   .dashboard-first-run-actions,
+  .dashboard-stage-status,
   .setup-context-badges,
   .setup-step-rail-head .workflow-stage-pills,
   .workflow-stage-pills,
@@ -3753,6 +3849,11 @@ textarea {
   .recipe-selection-heading,
   .discovery-capability-meta {
     justify-content: flex-start;
+  }
+
+  .dashboard-stage-status {
+    justify-items: start;
+    text-align: left;
   }
 
   .discovery-capability-meta {
