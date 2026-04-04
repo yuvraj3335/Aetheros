@@ -114,12 +114,16 @@ describe('React operator UI pages', () => {
   it('renders the capabilities route', async () => {
     renderOperatorUiAt('/ui/capabilities');
     await screen.findByRole('heading', { name: 'Capabilities' });
-    expect(await screen.findByRole('heading', { name: 'Jump into the owning workflow' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Browse Starter recipes' })).toHaveAttribute('href', '/ui/recipes');
-    expect(screen.getByRole('link', { name: 'Open Guides & API' })).toHaveAttribute('href', '/ui/learn');
-    await screen.findByRole('heading', { name: 'Guided Workflows' });
-    await screen.findByRole('heading', { name: 'HTTP Logging' });
+    expect(await screen.findByRole('heading', { name: 'Use the catalog to leave the catalog' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Choose a product area first' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Jump to Guided Workflows' })).toHaveAttribute('href', '/ui/capabilities#category-guided-workflows');
+    expect(screen.getAllByRole('link', { name: 'Open Setup' }).every((link) => link.getAttribute('href') === '/ui/setup')).toBe(true);
+    expect(screen.getAllByRole('link', { name: 'Browse Starter recipes' }).every((link) => link.getAttribute('href') === '/ui/recipes')).toBe(true);
+    expect(screen.getAllByRole('link', { name: 'Open Guides & API' }).every((link) => link.getAttribute('href') === '/ui/learn')).toBe(true);
+    expect(await screen.findAllByRole('heading', { name: 'Guided Workflows' })).not.toHaveLength(0);
+    expect(await screen.findAllByRole('heading', { name: 'HTTP Logging' })).not.toHaveLength(0);
     expect(screen.getByText(/Guided setup keeps the five-minute promise/i)).toBeInTheDocument();
+    expect(screen.getByText('Most dense area')).toBeInTheDocument();
     expect(screen.getByText('event-inspector')).toBeInTheDocument();
   });
 
