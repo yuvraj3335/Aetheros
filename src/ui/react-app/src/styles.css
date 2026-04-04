@@ -62,8 +62,8 @@
   --sidebar-width: 216px;
   --shell-inline-padding: var(--space-4);
   --route-content-inline: var(--space-2);
-  --support-rail-min: 18rem;
-  --support-rail-max: 20rem;
+  --support-rail-min: 12rem;
+  --support-rail-max: 13rem;
   --alignment-meta-width: 10.5rem;
   --alignment-action-width: 13rem;
   --font-family-sans: "Geist Sans", "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif;
@@ -443,6 +443,10 @@ textarea {
   gap: 1rem;
 }
 
+.page-template-split.page-template-split-no-rail {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .page-template-main,
 .page-template-rail {
   min-width: 0;
@@ -450,12 +454,12 @@ textarea {
 
 .page-template-split > .page-template-rail {
   display: grid;
-  gap: 1rem;
+  gap: 0.5rem;
   align-content: start;
   position: sticky;
   top: calc(var(--sticky-top) + 0.2rem);
   align-self: start;
-  border-left: 1px solid var(--border-subtle);
+  padding-inline-start: var(--route-content-inline);
 }
 
 .topbar {
@@ -1067,10 +1071,14 @@ textarea {
 }
 
 .capabilities-guide-rail,
-.recipe-guide-rail,
 .learn-guide-rail {
   border-top: 0;
   padding-top: 0;
+}
+
+.recipe-guide-rail {
+  display: grid;
+  gap: 1rem;
 }
 
 .recipe-main-section {
@@ -2229,7 +2237,7 @@ textarea {
 }
 
 .dashboard-primary-layout {
-  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), 19.5rem);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max));
 }
 
 .runtime-primary-main,
@@ -2242,7 +2250,7 @@ textarea {
 .runtime-primary-rail,
 .dashboard-primary-rail {
   display: grid;
-  gap: 0.5rem;
+  gap: 1rem;
   align-content: start;
 }
 
@@ -3304,6 +3312,33 @@ textarea {
   gap: 0.5rem;
 }
 
+.dashboard-primary-guide {
+  display: grid;
+  gap: 1rem;
+}
+
+.dashboard-primary-guide .workflow-guide-copy,
+.dashboard-guide-section-copy {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.dashboard-guide-section {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dashboard-guide-section:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.dashboard-primary-guide .dashboard-first-run-paths {
+  margin-top: 0;
+}
+
 .setup-context-panel {
   padding: 0.5rem 0 0;
   border-radius: 0;
@@ -3892,6 +3927,26 @@ textarea {
 
 .setup-review-disclosure .disclosure-panel {
   gap: 1rem;
+}
+
+.setup-progress-guide {
+  display: grid;
+  gap: 1rem;
+}
+
+.setup-progress-stack {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.setup-path-callout {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.setup-path-callout h4 {
+  margin: 0;
 }
 
 .setup-step-rail-head {

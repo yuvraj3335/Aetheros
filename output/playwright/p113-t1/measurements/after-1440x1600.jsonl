@@ -1,0 +1,12 @@
+{\"route\":\"dashboard\",\"containerSelector\":\".dashboard-primary-layout\",\"railSelector\":\".dashboard-primary-rail\",\"gridTemplateColumns\":\"664px 208px\",\"containerWidth\":888,\"mainWidth\":664,\"railWidth\":208,\"railRatio\":0.2342,\"railBelowMain\":false}
+
+{\"route\":\"setup\",\"containerSelector\":\".setup-flow-layout\",\"railSelector\":\".setup-flow-sidebar\",\"gridTemplateColumns\":\"696px 208px\",\"containerWidth\":920,\"mainWidth\":696,\"railWidth\":208,\"railRatio\":0.2261,\"railBelowMain\":false}
+
+{\"route\":\"configuration\",\"containerSelector\":\".configuration-review-layout\",\"railSelector\":\".page-template-rail\",\"gridTemplateColumns\":\"696px 208px\",\"containerWidth\":920,\"mainWidth\":696,\"railWidth\":208,\"railRatio\":0.2261,\"railBelowMain\":false}
+
+{\"route\":\"capabilities\",\"containerSelector\":\".discovery-primary-layout\",\"railSelector\":\".page-template-rail\",\"gridTemplateColumns\":\"696px 208px\",\"containerWidth\":920,\"mainWidth\":696,\"railWidth\":208,\"railRatio\":0.2261,\"railBelowMain\":false}
+
+{\"route\":\"recipes\",\"containerSelector\":\".recipe-primary-layout\",\"railSelector\":\"\",\"gridTemplateColumns\":\"920px\",\"containerWidth\":920,\"mainWidth\":920,\"railWidth\":null,\"railRatio\":null,\"railBelowMain\":null}
+
+{\"route\":\"learn\",\"containerSelector\":\".learn-primary-layout\",\"railSelector\":\".page-template-rail\",\"gridTemplateColumns\":\"920px\",\"containerWidth\":920,\"mainWidth\":920,\"railWidth\":920,\"railRatio\":1,\"railBelowMain\":true}
+

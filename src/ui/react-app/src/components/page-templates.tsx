@@ -73,12 +73,19 @@ export function DiscoveryPageTemplate({
   mainClassName,
   railClassName,
 }: SplitTemplateProps): JSX.Element {
+  const bodyClasses = cn(
+    'page-template-split',
+    'page-template-discovery-body',
+    !rail && 'page-template-split-no-rail',
+    bodyClassName,
+  );
+
   return (
     <div className={cn('page-layout', 'page-template', 'page-template-discovery', className)}>
       {header}
       {notices}
       {lead}
-      <section className={cn('page-template-split', 'page-template-discovery-body', bodyClassName)}>
+      <section className={bodyClasses}>
         <div className={cn('page-template-main', mainClassName)}>{main}</div>
         {rail ? <aside className={cn('page-template-rail', railClassName)}>{rail}</aside> : null}
       </section>
@@ -100,12 +107,19 @@ export function AuthoringPageTemplate({
   mainClassName,
   railClassName,
 }: SplitTemplateProps): JSX.Element {
+  const bodyClasses = cn(
+    'page-template-split',
+    'page-template-authoring-body',
+    !rail && 'page-template-split-no-rail',
+    bodyClassName,
+  );
+
   return (
     <div className={cn('page-layout', 'page-template', 'page-template-authoring', className)}>
       {header}
       {notices}
       {lead}
-      <section className={cn('page-template-split', 'page-template-authoring-body', bodyClassName)}>
+      <section className={bodyClasses}>
         <div className={cn('page-template-main', mainClassName)}>{main}</div>
         {rail ? <aside className={cn('page-template-rail', railClassName)}>{rail}</aside> : null}
       </section>
@@ -137,12 +151,19 @@ export function ReviewPageTemplate({
   mainClassName?: string;
   railClassName?: string;
 }): JSX.Element {
+  const bodyClasses = cn(
+    'page-template-split',
+    'page-template-review-body',
+    !rail && 'page-template-split-no-rail',
+    bodyClassName,
+  );
+
   return (
     <div className={cn('page-layout', 'page-template', 'page-template-review', className)}>
       {header}
       {notices}
       {lead}
-      <section className={cn('page-template-split', 'page-template-review-body', bodyClassName)}>
+      <section className={bodyClasses}>
         <div className={cn('page-template-main', mainClassName)}>{main}</div>
         {rail ? <aside className={cn('page-template-rail', railClassName)}>{rail}</aside> : null}
       </section>

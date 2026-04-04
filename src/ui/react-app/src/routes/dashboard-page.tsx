@@ -2,13 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { CapturedEvent, LoggingConfig } from '../../../../shared/api-types.js';
+import { AuthoringGuide } from '../components/authoring.js';
 import {
   Badge,
   Button,
   ButtonLink,
   Card,
   CodeBlock,
-  DisclosureSection,
   EmptyState,
   HealthBadge,
   MetricCard,
@@ -148,7 +148,7 @@ export function DashboardPage(): JSX.Element {
     rules: rulesQuery.data,
     capabilities: capabilitiesQuery.data,
   });
-  const capabilityHighlights = capabilitiesQuery.data?.categories.slice(0, 4) ?? [];
+  const capabilityHighlights = capabilitiesQuery.data?.categories.slice(0, 3) ?? [];
   const totalCapabilities = countCapabilities(capabilitiesQuery.data?.categories);
   const recentTransitions = metricsQuery.data?.recentTransitions.slice(-6).reverse() ?? [];
   const recentEventsUnavailable = recentEventsQuery.isError && !recentEventsQuery.data;
@@ -316,16 +316,34 @@ export function DashboardPage(): JSX.Element {
   };
 
   const dashboardSupportRail = (
-    <>
-      <DisclosureSection
-        className="runtime-support-section dashboard-compact-section"
-        defaultOpen={false}
-        meta={`${DASHBOARD_QUICK_PATHS.length} routes`}
-        openLabel="Show quick paths"
-        closeLabel="Hide quick paths"
-        summary="Jump straight into the operator workflow you need."
-        title="Quick paths"
-      >
+    <AuthoringGuide
+      eyebrow={showWelcome ? 'First-run shortcuts' : 'Operator shortcuts'}
+      title={showWelcome ? 'Choose one next move' : 'Keep the next workflow within reach'}
+      summary={showWelcome
+        ? 'Setup stays primary. This guide keeps the quick route list, live channel posture, and optional partner presets in one supporting surface.'
+        : 'Quick route links, live channel posture, and catalog context stay connected to the same dashboard evidence instead of breaking into separate side panels.'}
+      className="dashboard-primary-guide authoring-sidebar-rail authoring-support-rail"
+      facts={[
+        {
+          label: 'Delivery',
+          value: runtime?.deliveryHealth ? <HealthBadge value={runtime.deliveryHealth.overallHealth} /> : deliveryHealthLabel,
+        },
+        {
+          label: 'Destinations',
+          value: runtime?.deliveryHealth ? formatNumber(remoteDestinations) : pluginQuery.isError ? 'Unavailable' : 'Loading',
+        },
+        {
+          label: 'Catalog',
+          value: capabilitiesQuery.data ? formatNumber(totalCapabilities) : capabilitiesQuery.isError ? 'Unavailable' : 'Loading',
+        },
+      ]}
+    >
+      <section className="dashboard-guide-section">
+        <div className="dashboard-guide-section-copy">
+          <p className="eyebrow">Quick paths</p>
+          <h3>Quick paths</h3>
+          <p className="muted-copy">Jump straight into the operator workflow you need.</p>
+        </div>
         <div className="dashboard-quick-links">
           {DASHBOARD_QUICK_PATHS.map((link) => (
             <Link key={link.to} className="panel-link" to={link.to}>
@@ -333,26 +351,20 @@ export function DashboardPage(): JSX.Element {
             </Link>
           ))}
         </div>
-      </DisclosureSection>
+      </section>
 
-      <DisclosureSection
-        className="runtime-support-section dashboard-compact-section"
-        defaultOpen={false}
-        meta={runtime?.channels ? '2 channels' : pluginQuery.isError ? 'Unavailable' : 'Loading'}
-        openLabel="Show channel posture"
-        closeLabel="Hide channel posture"
-        summary="Default and audit runtime policy at a glance."
-        title="Channel posture"
-      >
+      <section className="dashboard-guide-section">
+        <div className="dashboard-guide-section-copy">
+          <p className="eyebrow">Channel posture</p>
+          <h3>Channel posture</h3>
+          <p className="muted-copy">Default and audit runtime policy at a glance.</p>
+        </div>
         {!runtime?.channels ? (
-          <EmptyState
-            actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading channel posture</Button> : undefined}
-            title={pluginQuery.isError ? 'Channel posture unavailable' : 'Loading channel posture'}
-            message={pluginQuery.isError
-              ? 'PlugCore could not load default and audit channel runtime details. Check the admin API and retry.'
-              : 'Fetching the default and audit channel runtime so you can confirm the live delivery posture.'}
-            tone={pluginQuery.isError ? 'error' : 'loading'}
-          />
+          <p className="muted-copy">
+            {pluginQuery.isError
+              ? 'PlugCore could not load default and audit channel posture. Retry after the admin API reconnects.'
+              : 'Loading default and audit channel runtime.'}
+          </p>
         ) : (
           <div className="stack-list">
             {(['default', 'audit'] as const).map((channelName) => {
@@ -377,36 +389,30 @@ export function DashboardPage(): JSX.Element {
             })}
           </div>
         )}
-      </DisclosureSection>
+      </section>
 
-      <DisclosureSection
-        className="runtime-support-section dashboard-compact-section"
-        defaultOpen={false}
-        meta={capabilitiesQuery.data ? `${formatNumber(totalCapabilities)} capabilities` : capabilitiesQuery.isError ? 'Unavailable' : 'Loading'}
-        openLabel="Show capability catalog"
-        closeLabel="Hide capability catalog"
-        summary="What PlugCore exposes through the operator surface today."
-        title="Capability catalog"
-      >
+      <section className="dashboard-guide-section">
+        <div className="dashboard-capability-summary">
+          <div className="dashboard-guide-section-copy">
+            <p className="eyebrow">Capability catalog</p>
+            <h3>Capability catalog</h3>
+            <p className="muted-copy">What PlugCore exposes through the operator surface today.</p>
+          </div>
+          <Link className="panel-link dashboard-inline-link" to="/capabilities">
+            Open full catalog
+          </Link>
+        </div>
         {!capabilitiesQuery.data ? (
-          <EmptyState
-            actions={capabilitiesQuery.isError ? <Button onClick={() => void capabilitiesQuery.refetch()}>Retry loading capability catalog</Button> : undefined}
-            title={capabilitiesQuery.isError ? 'Capability catalog unavailable' : 'Loading capability catalog'}
-            message={capabilitiesQuery.isError
-              ? 'PlugCore could not load the capability catalog. Inline help links will return once the admin API responds again.'
+          <p className="muted-copy">
+            {capabilitiesQuery.isError
+              ? 'PlugCore could not load the capability catalog. Inline help links will return when the admin API responds again.'
               : 'Pulling the current guided workflows and help content from the admin API.'}
-            tone={capabilitiesQuery.isError ? 'error' : 'loading'}
-          />
+          </p>
         ) : (
           <div className="dashboard-capability-stack">
-            <div className="dashboard-capability-summary">
-              <p className="muted-copy">
-                {formatNumber(capabilitiesQuery.data.categories.length)} categories · {formatNumber(totalCapabilities)} capabilities
-              </p>
-              <Link className="panel-link dashboard-inline-link" to="/capabilities">
-                Open full catalog
-              </Link>
-            </div>
+            <p className="muted-copy">
+              {formatNumber(capabilitiesQuery.data.categories.length)} categories · {formatNumber(totalCapabilities)} capabilities
+            </p>
             <div className="stack-list">
               {capabilityHighlights.map((category) => (
                 <div key={category.id} className="list-row">
@@ -420,8 +426,34 @@ export function DashboardPage(): JSX.Element {
             </div>
           </div>
         )}
-      </DisclosureSection>
-    </>
+      </section>
+
+      {showWelcome ? (
+        <section className="dashboard-first-run-paths">
+          <div className="dashboard-first-run-paths-copy">
+            <p className="eyebrow">Optional presets</p>
+            <h3>Start Setup with a prefilled partner path</h3>
+            <p className="muted-copy">
+              These shortcuts open the existing setup wizard with partner-specific defaults so you can review, tweak,
+              and apply without starting from a blank form.
+            </p>
+          </div>
+
+          <div className="welcome-path-grid">
+            {FIRST_RUN_PATHS.map((path) => (
+              <Link
+                key={path.id}
+                className="welcome-path-card"
+                to={{ pathname: '/setup', search: `?welcome=${path.id}` }}
+              >
+                <strong>{path.label}</strong>
+                <p>{path.summary}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </AuthoringGuide>
   );
 
   const nextStepPanel = setupGuidanceLoading ? (
@@ -611,29 +643,6 @@ export function DashboardPage(): JSX.Element {
                   </aside>
                 </div>
 
-                <section className="dashboard-first-run-paths">
-                  <div className="dashboard-first-run-paths-copy">
-                    <p className="eyebrow">Optional presets</p>
-                    <h3>Start Setup with a prefilled partner path</h3>
-                    <p className="muted-copy">
-                      These shortcuts open the existing setup wizard with partner-specific defaults so you can review,
-                      tweak, and apply without starting from a blank form.
-                    </p>
-                  </div>
-
-                  <div className="welcome-path-grid">
-                    {FIRST_RUN_PATHS.map((path) => (
-                      <Link
-                        key={path.id}
-                        className="welcome-path-card"
-                        to={{ pathname: '/setup', search: `?welcome=${path.id}` }}
-                      >
-                        <strong>{path.label}</strong>
-                        <p>{path.summary}</p>
-                      </Link>
-                    ))}
-                  </div>
-                </section>
               </div>
 
               <aside className="dashboard-primary-rail">

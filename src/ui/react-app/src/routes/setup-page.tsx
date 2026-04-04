@@ -3,7 +3,7 @@ import { dump as toYaml } from 'js-yaml';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { ConfigResponse, LoggingConfig } from '../../../../shared/api-types.js';
-import { AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
+import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
 import {
   Badge,
@@ -849,41 +849,37 @@ export function SetupPage(): JSX.Element {
         </Card>
       )}
       rail={(
-        <>
-          <DisclosureSection
-            className="setup-context-panel workflow-rail-card authoring-rail-card"
-            defaultOpen={false}
-            eyebrow={welcomePath ? 'First-run path' : 'Guided setup'}
-            openLabel="Show setup context"
-            closeLabel="Hide setup context"
-            summary={welcomePath
-              ? describeWelcomePath(welcomePath)
-              : 'Each step starts from the live logging config so previews, preflight checks, and applies preserve the rest of the running sidecar unless you change it here.'}
-            title={welcomePath ? `${getWelcomePathLabel(welcomePath)} path loaded` : 'Safe merged workflow'}
-          >
-            <KeyValueList
-              entries={[
-                { label: 'Current step', value: STEPS[step] },
-                { label: 'Merge model', value: 'Preserve existing outputs and policy' },
-                {
-                  label: welcomePath ? 'Loaded path' : 'Next action',
-                  value: welcomePath
-                    ? getWelcomePathLabel(welcomePath)
-                    : step < STEPS.length - 1
-                      ? `Continue to ${STEPS[step + 1]}`
-                      : 'Preflight or apply the merged draft',
-                },
-              ]}
-            />
-          </DisclosureSection>
+        <AuthoringGuide
+          {...withHelpId({
+            eyebrow: welcomePath ? 'First-run path' : 'Guided setup',
+            title: 'Wizard Progress',
+            summary: welcomePath
+              ? `${describeWelcomePath(welcomePath)} Keep the current-step checklist and review path in the same surface while you move through the wizard.`
+              : 'Track the sequence, keep the current-step checklist close, and preserve the live-config merge model without leaving the active form.',
+            className: 'setup-context-panel setup-progress-guide workflow-rail-card authoring-sidebar-rail authoring-support-rail',
+          }, 'guided-setup')}
+          facts={[
+            { label: 'Current step', value: STEPS[step] },
+            { label: 'Merge model', value: 'Preserve existing outputs and policy' },
+            {
+              label: welcomePath ? 'Loaded path' : 'Next action',
+              value: welcomePath
+                ? getWelcomePathLabel(welcomePath)
+                : step < STEPS.length - 1
+                  ? `Continue to ${STEPS[step + 1]}`
+                  : 'Preflight or apply the merged draft',
+            },
+          ]}
+        >
+          <div className="setup-progress-stack">
+            {welcomePath ? (
+              <section className="setup-path-callout">
+                <p className="eyebrow">First-run path</p>
+                <h4>{`${getWelcomePathLabel(welcomePath)} path loaded`}</h4>
+                <p className="muted-copy">{describeWelcomePath(welcomePath)}</p>
+              </section>
+            ) : null}
 
-          <Card
-            {...withHelpId({
-              title: 'Wizard Progress',
-              subtitle: 'Track the sequence and use the current-step checklist without leaving the active form.',
-              className: 'authoring-rail-card setup-progress-card',
-            }, 'guided-setup')}
-          >
             <div className="wizard-steps">
               {STEPS.map((label, index) => (
                 <button
@@ -908,8 +904,8 @@ export function SetupPage(): JSX.Element {
               guide={stepGuide}
               welcomePath={welcomePath}
             />
-          </Card>
-        </>
+          </div>
+        </AuthoringGuide>
       )}
     />
   );

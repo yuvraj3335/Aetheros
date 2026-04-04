@@ -43,7 +43,7 @@ describe('React operator UI pages', () => {
   it('renders the dashboard route', async () => {
     renderOperatorUiAt('/ui/');
     await screen.findByRole('heading', { name: 'Dashboard' });
-    await screen.findByText('Quick paths');
+    await screen.findByRole('heading', { name: 'Quick paths' });
     expect(screen.getByRole('heading', { name: 'Traffic is flowing through PlugCore' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Latest captured event' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Core onboarding is complete' })).toBeInTheDocument();
@@ -499,10 +499,8 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/');
 
     await screen.findByRole('heading', { name: 'Dashboard' });
-    expandDisclosure('Show channel posture');
     expect(await screen.findByRole('heading', { name: 'Channel posture' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Channel posture unavailable' }, { timeout: 4_000 })).toBeInTheDocument();
-    expect(await screen.findByText(/default and audit channel runtime details/i, {}, { timeout: 4_000 })).toBeInTheDocument();
+    expect(await screen.findByText(/could not load default and audit channel posture/i, {}, { timeout: 4_000 })).toBeInTheDocument();
 
     const loggingMetric = screen.getByText('Logging Plugin').closest('article');
     expect(loggingMetric).not.toBeNull();

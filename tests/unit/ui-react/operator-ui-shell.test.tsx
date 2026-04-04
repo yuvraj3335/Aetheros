@@ -43,7 +43,7 @@ describe('React operator UI shell', () => {
     expect(screen.queryByText(/\/ui-legacy/i)).not.toBeInTheDocument();
 
     await screen.findByRole('heading', { name: 'Dashboard' });
-    await screen.findByText('Quick paths');
+    await screen.findByRole('heading', { name: 'Quick paths' });
     await waitFor(() => {
       const setupLink = within(primaryNav).getByRole('link', { name: 'Setup' });
       expect(setupLink).toHaveAttribute('href', '/ui/setup');

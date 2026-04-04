@@ -519,95 +519,98 @@ export function RecipesPage(): JSX.Element {
           ) : null}
         </section>
       )}
-      rail={recipes.length > 0 && selectedRecipe ? (
-        <AuthoringGuide
-          eyebrow="Selection summary"
-          title={selectedRecipe.name}
-          summary="Keep the rollout checklist, env requirements, and next verification route close while the generated bundle stays dominant in the main workspace."
-          className="recipe-guide-rail"
-          facts={[
-            { label: 'Collection', value: selectedCollection?.title ?? 'Recipe library' },
-            { label: 'Needs', value: formatEnvRequirement(selectedTutorial) },
-            { label: 'Verify next', value: selectedVerification.label.replace(/^Open /, '') },
-          ]}
-          actions={selectedTutorial ? (
-            <>
-              <Link className="docs-link" to={selectedTutorial.routeTo}>{selectedTutorial.routeLabel}</Link>
-              <Link className="button button-ghost" to={{ pathname: '/learn', hash: '#question-index' }}>
-                Open API & help
-              </Link>
-              <Link className="button button-ghost" to={selectedVerification.to}>{selectedVerification.label}</Link>
-            </>
-          ) : (
-            <>
-              <Link className="docs-link" to={selectedVerification.to}>{selectedVerification.label}</Link>
-              <Link className="button button-ghost" to="/configuration">{`Open ${getOperatorRouteLabel('/configuration')}`}</Link>
-            </>
-          )}
-        >
-          <div className="recipe-guide-disclosure">
-            {selectedTutorial ? (
-              <DisclosureSection
-                title="Guided path companion"
-                summary="Use the guided checklist only when it helps the selected recipe move into rollout. It stays secondary to the recipe review surface."
-                meta={selectedTutorial.title}
-                defaultOpen={false}
-                openLabel="Show guided path"
-                closeLabel="Hide guided path"
-              >
-                <ol className="docs-step-list">
-                  {buildGuidedCompanionSteps(selectedTutorial).map((step) => (
-                    <li key={`${selectedTutorial.id}:${step.title}`} className="docs-step-item">
-                      <div>
-                        <strong>{step.title}</strong>
-                        <p className="muted-copy">{step.description}</p>
-                      </div>
-                      <Link className="learn-more-link" to={step.to}>
-                        {step.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ol>
-
-                <div className="discovery-inline-list">
-                  {selectedTutorial.envVars.length > 0 ? (
-                    selectedTutorial.envVars.map((entry) => (
-                      <span key={entry} className="discovery-inline-meta discovery-inline-meta-mono">{entry}</span>
-                    ))
-                  ) : (
-                    <span className="discovery-inline-meta">No extra env vars</span>
-                  )}
-                </div>
-              </DisclosureSection>
-            ) : (
-              <Notice tone="info">
-                This recipe keeps the journey centered on the generated config preview instead of introducing a parallel tutorial surface.
-              </Notice>
-            )}
-          </div>
-        </AuthoringGuide>
-      ) : undefined}
       summary={recipes.length > 0 ? (
-        <AuthoringStatStrip
-          className="discovery-stat-strip discovery-stat-strip-compact"
-          stats={[
-            {
-              label: 'Recipe collections',
-              value: recipeCollections.length,
-              detail: 'One comparison flow for first-log proof, managed delivery, and production hardening.',
-            },
-            {
-              label: 'Guided companions',
-              value: recipeTutorials.length,
-              detail: 'Compact step-by-step helpers stay subordinate to the selected recipe instead of competing as a second primary surface.',
-            },
-            {
-              label: 'Apply safety',
-              value: 'Config history',
-              detail: 'Recipe apply still runs through PlugCore\'s normal validation and revision trail instead of a side path.',
-            },
-          ]}
-        />
+        <>
+          {selectedRecipe ? (
+            <AuthoringGuide
+              eyebrow="Selection summary"
+              title={selectedRecipe.name}
+              summary="Keep the rollout checklist, env requirements, and next verification route close after the review workspace instead of splitting attention with a detached side rail."
+              className="recipe-guide-rail"
+              facts={[
+                { label: 'Collection', value: selectedCollection?.title ?? 'Recipe library' },
+                { label: 'Needs', value: formatEnvRequirement(selectedTutorial) },
+                { label: 'Verify next', value: selectedVerification.label.replace(/^Open /, '') },
+              ]}
+              actions={selectedTutorial ? (
+                <>
+                  <Link className="docs-link" to={selectedTutorial.routeTo}>{selectedTutorial.routeLabel}</Link>
+                  <Link className="button button-ghost" to={{ pathname: '/learn', hash: '#question-index' }}>
+                    Open API & help
+                  </Link>
+                  <Link className="button button-ghost" to={selectedVerification.to}>{selectedVerification.label}</Link>
+                </>
+              ) : (
+                <>
+                  <Link className="docs-link" to={selectedVerification.to}>{selectedVerification.label}</Link>
+                  <Link className="button button-ghost" to="/configuration">{`Open ${getOperatorRouteLabel('/configuration')}`}</Link>
+                </>
+              )}
+            >
+              <div className="recipe-guide-disclosure">
+                {selectedTutorial ? (
+                  <DisclosureSection
+                    title="Guided path companion"
+                    summary="Use the guided checklist only when it helps the selected recipe move into rollout. It stays secondary to the recipe review surface."
+                    meta={selectedTutorial.title}
+                    defaultOpen={false}
+                    openLabel="Show guided path"
+                    closeLabel="Hide guided path"
+                  >
+                    <ol className="docs-step-list">
+                      {buildGuidedCompanionSteps(selectedTutorial).map((step) => (
+                        <li key={`${selectedTutorial.id}:${step.title}`} className="docs-step-item">
+                          <div>
+                            <strong>{step.title}</strong>
+                            <p className="muted-copy">{step.description}</p>
+                          </div>
+                          <Link className="learn-more-link" to={step.to}>
+                            {step.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ol>
+
+                    <div className="discovery-inline-list">
+                      {selectedTutorial.envVars.length > 0 ? (
+                        selectedTutorial.envVars.map((entry) => (
+                          <span key={entry} className="discovery-inline-meta discovery-inline-meta-mono">{entry}</span>
+                        ))
+                      ) : (
+                        <span className="discovery-inline-meta">No extra env vars</span>
+                      )}
+                    </div>
+                  </DisclosureSection>
+                ) : (
+                  <Notice tone="info">
+                    This recipe keeps the journey centered on the generated config preview instead of introducing a parallel tutorial surface.
+                  </Notice>
+                )}
+              </div>
+            </AuthoringGuide>
+          ) : null}
+
+          <AuthoringStatStrip
+            className="discovery-stat-strip discovery-stat-strip-compact"
+            stats={[
+              {
+                label: 'Recipe collections',
+                value: recipeCollections.length,
+                detail: 'One comparison flow for first-log proof, managed delivery, and production hardening.',
+              },
+              {
+                label: 'Guided companions',
+                value: recipeTutorials.length,
+                detail: 'Compact step-by-step helpers stay subordinate to the selected recipe instead of competing as a second primary surface.',
+              },
+              {
+                label: 'Apply safety',
+                value: 'Config history',
+                detail: 'Recipe apply still runs through PlugCore\'s normal validation and revision trail instead of a side path.',
+              },
+            ]}
+          />
+        </>
       ) : undefined}
     />
   );

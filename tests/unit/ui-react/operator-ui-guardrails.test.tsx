@@ -184,8 +184,8 @@ describe('React operator UI visual guardrails', () => {
       selectors: [
         '.page-template-discovery',
         '.page-template-split',
+        '.page-template-split-no-rail',
         '.page-template-main',
-        '.page-template-rail',
         '.page-header',
         '.recipe-library-workspace',
       ],

@@ -622,8 +622,8 @@ describe('shared UI components', () => {
     expect(rootRule).toContain('--space-6: 3rem');
     expect(rootRule).toContain('--shell-inline-padding: var(--space-4)');
     expect(rootRule).toContain('--route-content-inline: var(--space-2)');
-    expect(rootRule).toContain('--support-rail-min: 18rem');
-    expect(rootRule).toContain('--support-rail-max: 20rem');
+    expect(rootRule).toContain('--support-rail-min: 12rem');
+    expect(rootRule).toContain('--support-rail-max: 13rem');
     expect(rootRule).toContain('--alignment-meta-width: 10.5rem');
     expect(rootRule).toContain('--alignment-action-width: 13rem');
 
@@ -642,8 +642,8 @@ describe('shared UI components', () => {
     expect(pageTemplateSplitRule).toContain('gap: 1rem');
     expect(pageTemplateRailRule).toContain('position: sticky');
     expect(pageTemplateRailRule).toContain('top: calc(var(--sticky-top) + 0.2rem)');
-    expect(pageTemplateRailRule).toContain('gap: 1rem');
-    expect(pageTemplateRailRule).toContain('border-left: 1px solid var(--border-subtle)');
+    expect(pageTemplateRailRule).toContain('gap: 0.5rem');
+    expect(pageTemplateRailRule).toContain('padding-inline-start: var(--route-content-inline)');
     expect(discoveryPrimaryLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(learnSecondaryLayoutRule).toContain('grid-template-columns: 1fr');
     expect(setupFlowLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
