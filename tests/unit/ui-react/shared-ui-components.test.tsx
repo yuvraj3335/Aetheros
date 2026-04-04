@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthoringGuide, AuthoringLeadBand, AuthoringSection, AuthoringStatStrip } from '../../../src/ui/react-app/src/components/authoring.js';
 import {
+  Badge,
   Button,
   ButtonLink,
   Card,
@@ -16,13 +17,13 @@ import {
   DisclosureSection,
   EmptyState,
   Field,
-  Badge,
   HealthBadge,
   PageHeader,
   SelectInput,
   TextInput,
   ToastViewport,
 } from '../../../src/ui/react-app/src/components/ui.js';
+import { EMPHASIS_CODE_BLOCK_CLASS } from '../../../src/ui/react-app/src/lib/ui-classnames.js';
 import { OperatorUiStateProvider, useOperatorUiState } from '../../../src/ui/react-app/src/lib/ui-state.js';
 
 const sharedStyles = readFileSync(
@@ -30,149 +31,24 @@ const sharedStyles = readFileSync(
   'utf8',
 );
 
-type CssRule = {
-  selector: string;
-  body: string;
-};
-
-function parseCssRules(css: string): CssRule[] {
-  const rules: CssRule[] = [];
-
-  const skipComment = (start: number): number => {
-    const commentEnd = css.indexOf('*/', start + 2);
-    return commentEnd < 0 ? css.length : commentEnd + 2;
-  };
-
-  const scan = (block: string): void => {
-    let i = 0;
-    let selectorStart = 0;
-
-    while (i < block.length) {
-      const char = block[i];
-
-      if (char === '/' && block[i + 1] === '*') {
-        i = skipComment(i);
-        selectorStart = i;
-        continue;
-      }
-
-      if (char === '{') {
-        const rawSelector = block.slice(selectorStart, i).trim();
-        i += 1;
-
-        let depth = 1;
-        const bodyStart = i;
-        while (i < block.length && depth > 0) {
-          if (block[i] === '/' && block[i + 1] === '*') {
-            i = skipComment(i);
-            continue;
-          }
-          if (block[i] === '{') {
-            depth += 1;
-          } else if (block[i] === '}') {
-            depth -= 1;
-          }
-          i += 1;
-        }
-
-        const body = block.slice(bodyStart, i - 1);
-        const selector = rawSelector.trim();
-        if (selector && !selector.startsWith('@import') && !selector.startsWith('@charset')) {
-          if (selector.startsWith('@media') || selector.startsWith('@supports')) {
-            scan(body);
-          } else {
-            rules.push({ selector, body });
-          }
-        }
-
-        selectorStart = i;
-        continue;
-      }
-
-      if (char === ';') {
-        selectorStart = i + 1;
-      }
-
-      i += 1;
-    }
-  };
-
-  scan(css);
-  return rules;
+function getLegacySelectorMatches(css: string): string[] {
+  return Array.from(
+    css.matchAll(/^\s*(?:\.|#|\*|html\b|body\b|#root\b|a\b|button\b|input\b|select\b|textarea\b|@media\b|@supports\b).*$/gm),
+    (match) => match[0].trim(),
+  );
 }
 
-function splitSelectorList(selectorText: string): string[] {
-  return selectorText
-    .split(',')
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0);
-}
+function getRootDeclarations(css: string): string[] {
+  const rootMatch = css.match(/:root\s*\{([\s\S]*?)\}/);
 
-function hasTokenMatch(selectorText: string, token: string): boolean {
-  return splitSelectorList(selectorText).some((selector) => {
-    if (selector === token) {
-      return true;
-    }
-
-    if (!selector.startsWith(token)) {
-      return false;
-    }
-
-    const suffix = selector.slice(token.length);
-    return /^[\\s:.>#~+\\[,[]/.test(suffix);
-  });
-}
-
-function extractStyleRule(selector: string): string {
-  const selectorText = `.${selector}`;
-  const rules = parseCssRules(sharedStyles);
-  const exactMatches = rules.filter((rule) => splitSelectorList(rule.selector).includes(selectorText));
-
-  if (exactMatches.length > 0) {
-    const directMatch = exactMatches.find((rule) => splitSelectorList(rule.selector).length === 1);
-    return (directMatch ?? exactMatches[0]).body;
+  if (!rootMatch) {
+    throw new Error('Missing :root token block in styles.css');
   }
 
-  const fallbackMatch = rules.find((rule) => hasTokenMatch(rule.selector, selectorText));
-
-  if (!fallbackMatch) {
-    throw new Error(`Missing shared style rule for .${selector}`);
-  }
-
-  return fallbackMatch.body;
-}
-
-function extractSelectorRule(selectorText: string): string {
-  const rules = parseCssRules(sharedStyles);
-  const matches = rules
-    .filter((rule) => splitSelectorList(rule.selector).includes(selectorText))
-    .map((rule) => rule.body.trim());
-
-  if (matches.length === 0) {
-    throw new Error(`Missing shared style rule for selector ${selectorText}`);
-  }
-
-  return matches.join('\n');
-}
-
-const APPROVED_REM_SPACING_VALUES = new Set(['0.5rem', '1rem', '1.5rem', '2rem', '3rem']);
-const APPROVED_SPACING_VARS = new Set(['var(--route-content-inline)', 'var(--shell-inline-padding)']);
-
-function collectExactSpacingDeclarations(css: string): Array<{ selector: string; property: string; value: string }> {
-  const declarations: Array<{ selector: string; property: string; value: string }> = [];
-  const pattern = /^\s*(margin(?:-(?:top|right|bottom|left|inline|block|inline-start|inline-end|block-start|block-end))?|padding(?:-(?:top|right|bottom|left|inline|block|inline-start|inline-end|block-start|block-end))?|gap|row-gap|column-gap):\s*([^;]+);/gm;
-
-  for (const rule of parseCssRules(css)) {
-    for (const match of rule.body.matchAll(pattern)) {
-      declarations.push({
-        selector: rule.selector,
-        property: match[1],
-        value: match[2].trim(),
-      });
-    }
-  }
-
-  return declarations;
+  return rootMatch[1]
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
 }
 
 function ToastHarness(): JSX.Element {
@@ -268,7 +144,7 @@ function SharedPrimitiveHarness(): JSX.Element {
           actions={<Button tone="primary">Apply draft</Button>}
         />
       </div>
-      <CodeBlock className="code-block-review" language="json" value={'{"ready":true}'} />
+      <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={'{"ready":true}'} />
       <EmptyState title="No spillover backlog" message="Everything is flowing normally right now." />
     </div>
   );
@@ -321,7 +197,7 @@ describe('shared UI components', () => {
     expect(await screen.findByRole('button', { name: 'Saved config' })).toBeInTheDocument();
   });
 
-  it('renders shared layout primitives with the structural hooks the calmer visual system styles rely on', () => {
+  it('renders shared layout primitives with the structural hooks and Tailwind utility classes the migrated UI depends on', () => {
     const { container } = render(<SharedPrimitiveHarness />);
 
     const pageHeader = container.querySelector('[data-slot="page-header"]');
@@ -332,15 +208,18 @@ describe('shared UI components', () => {
     const authoringSection = screen.getByRole('heading', { name: 'Draft details' }).closest('section');
     const authoringGuide = screen.getByRole('heading', { name: 'Preview before apply' }).closest('aside');
     const authoringStatStrip = screen.getByText('Live assets').closest('dl');
+    const codeBlock = container.querySelector('[data-slot="code-block"]');
 
     expect(pageHeader?.querySelector('[data-slot="page-header-heading"]')).not.toBeNull();
     expect(pageHeader?.querySelector('[data-slot="page-header-main"]')).not.toBeNull();
     expect(pageHeader?.querySelector('[data-slot="page-subtitle"]')).not.toBeNull();
     expect(pageHeader?.querySelector('[data-slot="section-support"]')).not.toBeNull();
+    expect(pageHeader?.className).toContain('border-b');
+    expect(pageHeader?.className).toContain('px-[var(--route-content-inline)]');
     expect(card).not.toBeNull();
     expect(card).toHaveAttribute('data-slot', 'surface-card');
+    expect(card?.className).toContain('bg-transparent');
     expect(card?.querySelector('[data-slot="card-header-copy"]')).not.toBeNull();
-    expect(card?.querySelector('h2')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Review changes' })).toHaveAttribute('data-variant', 'primary');
     expect(screen.getByText('Authoring focus')).toBeInTheDocument();
     expect(screen.getByText('Destination URL')).toBeInTheDocument();
@@ -356,7 +235,8 @@ describe('shared UI components', () => {
     expect(authoringSection).not.toBeNull();
     expect(authoringSection?.className).toContain('border-t');
     expect(authoringGuide?.className).toContain('border-t');
-    expect(container.querySelector('[data-slot="code-block"]')).not.toBeNull();
+    expect(codeBlock?.className).toContain('border-[var(--accent-border)]');
+    expect(codeBlock?.className).toContain('bg-[linear-gradient');
     expect(emptyState?.querySelector('[data-slot="empty-state-copy"]')).not.toBeNull();
   });
 
@@ -380,6 +260,7 @@ describe('shared UI components', () => {
     );
 
     const emptyState = screen.getByRole('heading', { name: 'Loading channel runtime.' }).closest('[data-slot="empty-state"]');
+    expect(emptyState?.className).toContain('shadow-none');
     expect(emptyState?.querySelector('[data-slot="empty-state-status"]')).not.toBeNull();
     expect(emptyState?.querySelector('[data-slot="empty-state-spinner"]')).not.toBeNull();
     expect(emptyState?.querySelector('[data-slot="empty-state-actions"]')).not.toBeNull();
@@ -473,355 +354,57 @@ describe('shared UI components', () => {
     expect(badges[1]?.querySelector('[data-slot="status-dot"][data-tone="info"]')).not.toBeNull();
   });
 
-  it('lets shared code blocks opt into review variants while keeping language metadata attached', () => {
-    const { container } = render(<CodeBlock className="code-block-review" language="yaml" value={'outputs:\n  http: []'} />);
+  it('keeps code blocks utility-driven after deleting the old review selector variants', () => {
+    const { container } = render(<CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="yaml" value={'outputs:\n  http: []'} />);
 
-    const codeBlock = container.querySelector('[data-slot="code-block"].code-block-review');
+    const codeBlock = container.querySelector('[data-slot="code-block"]');
     expect(codeBlock).not.toBeNull();
     expect(codeBlock).toHaveAttribute('data-language', 'yaml');
+    expect(codeBlock?.className).toContain('border-[var(--accent-border)]');
     expect(codeBlock?.querySelector('code')?.textContent).toContain('outputs:');
   });
 
-  it('guards anti-pattern-remediating shared CSS rules used by multiple routes', () => {
-    const metricRule = extractStyleRule('metric-card');
-    const runtimePanelRule = extractStyleRule('runtime-detail-panel');
-    const runtimePathRule = extractStyleRule('runtime-path-card');
-    const runtimeWorkspaceCardRule = extractStyleRule('runtime-workspace-card');
-    const dashboardFirstLogPanelRule = extractStyleRule('dashboard-first-log-panel');
-    const nestedCardRule = extractStyleRule('nested-card');
-    const authoringWorkspaceCardRule = extractStyleRule('authoring-workspace-card');
-    const authoringSidebarRailRule = extractStyleRule('authoring-sidebar-rail');
-    const authoringFocusBandRule = extractStyleRule('authoring-focus-band');
-    const authoringLibraryRowRule = extractStyleRule('authoring-library-row');
-    const workflowFormGridRule = extractStyleRule('workflow-form-grid');
-    const configurationReviewLayoutRule = extractSelectorRule('.configuration-review-layout');
-    const configurationReviewStageRule = extractSelectorRule('.configuration-review-stage');
-    const configurationReviewMetaRule = extractStyleRule('configuration-review-stage-meta');
-    const configurationInteropGridRule = extractStyleRule('configuration-interop-grid');
-    const outputsWorkflowGridRule = extractStyleRule('outputs-workflow-grid');
-    const authoringPreviewPanelRule = extractStyleRule('authoring-preview-panel');
-    const authoringStatStripRule = extractStyleRule('authoring-stat-strip');
-    const discoveryFocusCardRule = extractStyleRule('discovery-focus-card');
-    const discoverySurfaceCardRule = extractStyleRule('discovery-surface-card');
-    const discoveryStatStripRule = extractStyleRule('discovery-stat-strip');
-    const simulatorInputCardRule = extractStyleRule('simulator-input-card');
-    const simulatorSupportRailRule = extractStyleRule('simulator-support-rail');
-    const simulatorContextGridRule = extractStyleRule('simulator-context-grid');
-    const workflowHandoffSurfaceRule = extractStyleRule('workflow-handoff-surface');
-    const setupJourneyBandRule = extractStyleRule('setup-journey-band');
-    const setupStageFrameRule = extractStyleRule('setup-stage-frame');
-    const setupContextPanelRule = extractStyleRule('setup-context-panel');
-    const setupReviewDisclosureRule = extractStyleRule('setup-review-disclosure');
-    const panelLinkRule = extractStyleRule('panel-link');
-    const wizardStepRule = extractStyleRule('wizard-step');
-    const welcomePathCardRule = extractSelectorRule('.welcome-path-card');
-    const authoringHeaderSubtitleTrimRule = extractSelectorRule(".page-template-authoring[data-has-lead='true'] > .page-header .page-subtitle");
-    const reviewHeaderSubtitleTrimRule = extractSelectorRule(".page-template-review[data-has-lead='true'] > .page-header .page-subtitle");
-    const railGuideSummaryTrimRule = extractSelectorRule(".page-template[data-has-rail='true'] .page-template-rail > .authoring-guide-card .workflow-guide-copy > .muted-copy");
-    const dashboardRailSummaryTrimRule = extractSelectorRule('.dashboard-primary-rail > .authoring-guide-card .workflow-guide-copy > .muted-copy');
-    const authoringLeadSideSummaryTrimRule = extractSelectorRule('.authoring-focus-band-side > .muted-copy');
-    const setupJourneySideSummaryTrimRule = extractSelectorRule('.setup-journey-band-side > .muted-copy');
-    const setupStageSummaryTrimRule = extractSelectorRule('.setup-stage-frame-copy > .muted-copy');
-    const setupStageCardSubtitleTrimRule = extractSelectorRule('.setup-stage-card .card-header .table-subtle');
-    const configurationCardSubtitleTrimRule = extractSelectorRule('.configuration-review-card .card-header .table-subtle');
-    const configurationStageSummaryTrimRule = extractSelectorRule('.configuration-review-stage-copy > .muted-copy');
-    const recipeSelectionSummaryTrimRule = extractSelectorRule('.recipe-selection-panel > .discovery-section-heading > div > .muted-copy');
-    const pageHeaderActionsRule = extractSelectorRule('.section-support-page-header.section-support-with-actions');
-    const disclosureToggleRule = extractStyleRule('disclosure-toggle');
-    const codeBlockRule = extractStyleRule('code-block');
-    const emptyStateRule = extractStyleRule('empty-state');
-    const emptyStateStatusRule = extractStyleRule('empty-state-status');
-    const tableValueStackRule = extractStyleRule('table-value-stack');
-    const timestampTextRule = extractStyleRule('timestamp-text');
-    const codeBlockReviewRule = extractStyleRule('code-block-review');
-    const inlineCodeRule = extractStyleRule('inline-code');
-
-    expect(metricRule).toContain('border: 0');
-    expect(metricRule).toContain('background: transparent');
-    expect(runtimePanelRule).toContain('border: 0');
-    expect(runtimePanelRule).toContain('padding: 0');
-    expect(runtimePathRule).toContain('background: transparent');
-    expect(runtimeWorkspaceCardRule).toContain('background: transparent');
-    expect(runtimeWorkspaceCardRule).toContain('border: 0');
-    expect(dashboardFirstLogPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
-    expect(dashboardFirstLogPanelRule).toContain('background: transparent');
-    expect(nestedCardRule).toContain('background: transparent');
-    expect(authoringWorkspaceCardRule).toContain('border: 0');
-    expect(authoringWorkspaceCardRule).toContain('background: transparent');
-    expect(authoringSidebarRailRule).toContain('padding: 1rem var(--route-content-inline)');
-    expect(authoringSidebarRailRule).toContain('border: 0');
-    expect(authoringFocusBandRule).toContain('grid-template-columns: minmax(0, 1.2fr) minmax(16rem, 0.8fr)');
-    expect(authoringFocusBandRule).toContain('border-bottom: 1px solid var(--border-subtle)');
-    expect(authoringLibraryRowRule).toContain('border-top: 1px solid var(--border-subtle)');
-    expect(workflowFormGridRule).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
-    expect(configurationReviewLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(configurationReviewStageRule).toContain('grid-template-columns: minmax(0, 1.15fr) minmax(14rem, 0.85fr)');
-    expect(configurationReviewStageRule).toContain('border-bottom: 1px solid var(--border-subtle)');
-    expect(configurationReviewMetaRule).toContain('border-left: 1px solid var(--border-subtle)');
-    expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(outputsWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(authoringPreviewPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
-    expect(authoringStatStripRule).toContain('grid-template-columns');
-    expect(discoveryFocusCardRule).toContain('border: 0');
-    expect(discoveryFocusCardRule).toContain('background: transparent');
-    expect(discoverySurfaceCardRule).toContain('border-top: 1px solid var(--border-subtle)');
-    expect(discoverySurfaceCardRule).toContain('background: transparent');
-    expect(discoveryStatStripRule).toContain('border-bottom: 1px solid var(--border-subtle)');
-    expect(simulatorInputCardRule).toContain('border: 1px solid var(--border-subtle)');
-    expect(simulatorInputCardRule).toContain('background: hsl(0 0% 100% / 0.9)');
-    expect(simulatorSupportRailRule).toContain('position: sticky');
-    expect(simulatorContextGridRule).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
-    expect(workflowHandoffSurfaceRule).toContain('background: transparent');
-    expect(setupJourneyBandRule).toContain('border-top: 1px solid var(--border-subtle)');
-    expect(setupJourneyBandRule).toContain('border-bottom: 1px solid var(--border-subtle)');
-    expect(setupStageFrameRule).toContain('border-bottom: 1px solid var(--border-subtle)');
-    expect(setupContextPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
-    expect(setupContextPanelRule).toContain('background: transparent');
-    expect(setupReviewDisclosureRule).toContain('border-top: 1px solid var(--border-subtle)');
-    expect(panelLinkRule).toContain('border-bottom: 1px solid var(--border-subtle)');
-    expect(panelLinkRule).toContain('border-radius: 0');
-    expect(wizardStepRule).toContain('border-top: 1px solid var(--border-subtle)');
-    expect(wizardStepRule).toContain('background: transparent');
-    expect(welcomePathCardRule).toContain('border: 0');
-    expect(welcomePathCardRule).toContain('background: transparent');
-    expect(authoringHeaderSubtitleTrimRule).toContain('display: none');
-    expect(reviewHeaderSubtitleTrimRule).toContain('display: none');
-    expect(railGuideSummaryTrimRule).toContain('display: none');
-    expect(dashboardRailSummaryTrimRule).toContain('display: none');
-    expect(authoringLeadSideSummaryTrimRule).toContain('display: none');
-    expect(setupJourneySideSummaryTrimRule).toContain('display: none');
-    expect(setupStageSummaryTrimRule).toContain('display: none');
-    expect(setupStageCardSubtitleTrimRule).toContain('display: none');
-    expect(configurationCardSubtitleTrimRule).toContain('display: none');
-    expect(configurationStageSummaryTrimRule).toContain('display: none');
-    expect(recipeSelectionSummaryTrimRule).toContain('display: none');
-    expect(pageHeaderActionsRule).toContain('position: static');
-    expect(pageHeaderActionsRule).toContain('background: transparent');
-    expect(disclosureToggleRule).toContain('border: 1px solid var(--border)');
-    expect(disclosureToggleRule).toContain('background: linear-gradient');
-    expect(codeBlockRule).toContain('background: linear-gradient');
-    expect(codeBlockRule).toContain('box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.72)');
-    expect(emptyStateRule).toContain('border: 0');
-    expect(emptyStateRule).toContain('box-shadow: none');
-    expect(emptyStateStatusRule).toContain('text-transform: uppercase');
-    expect(emptyStateStatusRule).toContain('font-size: var(--type-secondary-label)');
-    expect(tableValueStackRule).toContain('display: grid');
-    expect(timestampTextRule).toContain('font-family: var(--font-family-mono)');
-    expect(timestampTextRule).toContain('font-size: var(--type-role-code)');
-    expect(timestampTextRule).toContain('color: var(--text-soft)');
-    expect(codeBlockReviewRule).toContain('border-color: var(--accent-border)');
-    expect(codeBlockReviewRule).toContain('linear-gradient');
-    expect(inlineCodeRule).toContain('font-family: var(--font-family-mono)');
-    expect(inlineCodeRule).toContain('font-size: var(--type-role-code)');
-    expect(inlineCodeRule).toContain('border: 1px solid var(--border)');
+  it('certifies styles.css as Tailwind imports plus token variables only', () => {
+    expect(sharedStyles).toContain('@import "tailwindcss/theme.css" layer(theme);');
+    expect(sharedStyles).toContain('@import "tailwindcss/preflight.css" layer(base);');
+    expect(sharedStyles).toContain('@import "tailwindcss/utilities.css" layer(utilities);');
+    expect(sharedStyles).toContain(':root {');
+    expect(sharedStyles).not.toContain('.wizard-step');
+    expect(sharedStyles).not.toContain('.page-header');
+    expect(sharedStyles).not.toContain('.metric-card');
+    expect(sharedStyles).not.toContain('.toast-viewport');
+    expect(getLegacySelectorMatches(sharedStyles)).toEqual([]);
   });
 
-  it('does not reference removed focus or background placeholder tokens in shared CSS', () => {
-    expect(sharedStyles).not.toContain('var(--focus)');
-    expect(sharedStyles).not.toContain('var(--bg-subtle)');
+  it('keeps only custom-property declarations inside the root token block', () => {
+    const rootDeclarations = getRootDeclarations(sharedStyles);
+
+    expect(rootDeclarations.every((line) => line.startsWith('--') && line.endsWith(';'))).toBe(true);
   });
 
-  it('guards the shared cross-page alignment grid CSS rules', () => {
-    const rootRule = extractSelectorRule(':root');
-    const pageShellRule = extractSelectorRule('.page-shell');
-    const pageHeaderRule = extractSelectorRule('.page-header');
-    const discoveryPrimaryLayoutRule = extractSelectorRule('.discovery-primary-layout');
-    const learnSecondaryLayoutRule = extractSelectorRule('.learn-secondary-layout');
-    const setupFlowLayoutRule = extractSelectorRule('.setup-flow-layout');
-    const discoveryFocusCardRule = extractSelectorRule('.discovery-focus-card');
-    const workflowGuideRule = extractSelectorRule('.workflow-guide-card');
-    const authoringWorkflowGridRule = extractSelectorRule('.authoring-workflow-grid');
-    const authoringFocusBandRule = extractSelectorRule('.authoring-focus-band');
-    const authoringHeaderRule = extractSelectorRule('.authoring-workspace-card .card-header');
-    const authoringBodyRule = extractSelectorRule('.authoring-workspace-card .card-body');
-    const authoringSidebarRailRule = extractSelectorRule('.authoring-sidebar-rail');
-    const setupJourneyBandRule = extractSelectorRule('.setup-journey-band');
-    const setupStageFrameRule = extractSelectorRule('.setup-stage-frame');
-    const outputsWorkflowGridRule = extractSelectorRule('.outputs-workflow-grid');
-    const configurationReviewLayoutRule = extractSelectorRule('.configuration-review-layout');
-    const configurationReviewStageRule = extractSelectorRule('.configuration-review-stage');
-    const configurationInteropGridRule = extractSelectorRule('.configuration-interop-grid');
-    const channelsSurfaceGridRule = extractSelectorRule('.channels-surface-grid');
-    const recipeCollectionGridRule = extractSelectorRule('.recipe-collection-grid');
-    const recipeCollectionCardRule = extractSelectorRule('.recipe-collection-card');
-    const recipeCollectionCardActiveRule = extractSelectorRule('.recipe-collection-card-active');
-    const recipeSelectionRowRule = extractSelectorRule('.recipe-selection-row');
-    const recipeReviewStageRule = extractSelectorRule('.recipe-review-stage');
-    const recipeGuideDisclosureRule = extractSelectorRule('.recipe-guide-disclosure');
-    const docsSearchRowRule = extractSelectorRule('.docs-search-row');
-    const docsApiItemHeadingRule = extractSelectorRule('.docs-api-item-heading');
-    const fieldLabelRowRule = extractSelectorRule('.field-label-row');
-    const recipeSelectionActiveRule = extractSelectorRule('.recipe-selection-row-active');
-    const docsApiItemActiveRule = extractSelectorRule('.docs-api-item-active');
-    const capabilityFocusRule = extractSelectorRule('.capability-focus');
-    const kvRowRule = extractSelectorRule('.kv-row');
+  it('keeps the shared design tokens available for the Tailwind utility layer', () => {
+    const rootBlock = getRootDeclarations(sharedStyles).join('\n');
 
-    expect(rootRule).toContain('--space-1: 0.5rem');
-    expect(rootRule).toContain('--space-2: 1rem');
-    expect(rootRule).toContain('--space-3: 1.5rem');
-    expect(rootRule).toContain('--space-4: 2rem');
-    expect(rootRule).toContain('--space-6: 3rem');
-    expect(rootRule).toContain('--shell-inline-padding: var(--space-4)');
-    expect(rootRule).toContain('--route-content-inline: var(--space-2)');
-    expect(rootRule).toContain('--support-rail-min: 12rem');
-    expect(rootRule).toContain('--support-rail-max: 13rem');
-    expect(rootRule).toContain('--alignment-meta-width: 10.5rem');
-    expect(rootRule).toContain('--alignment-action-width: 13rem');
-
-    expect(pageShellRule).toContain('padding: 1.5rem var(--shell-inline-padding) 1.5rem');
-    expect(pageHeaderRule).toContain('padding-inline: var(--route-content-inline)');
-    expect(discoveryPrimaryLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(learnSecondaryLayoutRule).toContain('grid-template-columns: 1fr');
-    expect(setupFlowLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(setupJourneyBandRule).toContain('grid-template-columns: minmax(0, 1.2fr) minmax(16rem, 0.8fr)');
-    expect(setupStageFrameRule).toContain('grid-template-columns: minmax(0, 1.15fr) minmax(14rem, 0.85fr)');
-    expect(discoveryFocusCardRule).toContain('padding: 0 var(--route-content-inline)');
-    expect(workflowGuideRule).toContain('padding: 1rem var(--route-content-inline)');
-    expect(authoringWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(authoringFocusBandRule).toContain('padding: 0 var(--route-content-inline) 1rem');
-    expect(authoringHeaderRule).toContain('padding-inline: var(--route-content-inline)');
-    expect(authoringBodyRule).toContain('padding-inline: var(--route-content-inline)');
-    expect(authoringSidebarRailRule).toContain('padding: 1rem var(--route-content-inline)');
-    expect(outputsWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(configurationReviewLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(configurationReviewStageRule).toContain('grid-template-columns: minmax(0, 1.15fr) minmax(14rem, 0.85fr)');
-    expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(channelsSurfaceGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(channelsSurfaceGridRule).toContain('gap: 1rem');
-    expect(recipeCollectionGridRule).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
-    expect(recipeCollectionCardRule).toContain('padding: 1rem 0');
-    expect(recipeCollectionCardRule).toContain('background: transparent');
-    expect(recipeSelectionRowRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(11.5rem, var(--alignment-action-width))');
-    expect(recipeReviewStageRule).toContain('padding-top: 1rem');
-    expect(recipeReviewStageRule).toContain('border-top: 1px solid var(--border-subtle)');
-    expect(recipeGuideDisclosureRule).toContain('padding-top: 1rem');
-    expect(docsSearchRowRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(10rem, var(--alignment-action-width))');
-    expect(docsApiItemHeadingRule).toContain('grid-template-columns: minmax(4.75rem, 5.5rem) minmax(0, 1fr)');
-    expect(fieldLabelRowRule).toContain('grid-template-columns: minmax(0, 1fr) auto');
-    expect(fieldLabelRowRule).toContain('column-gap: 0.5rem');
-
-    expect(recipeCollectionCardActiveRule).toContain('box-shadow: inset 2px 0 0 var(--accent)');
-    expect(recipeSelectionActiveRule).not.toContain('padding-left');
-    expect(docsApiItemActiveRule).not.toContain('padding-left');
-    expect(capabilityFocusRule).toContain('padding: 1rem 0');
-    expect(capabilityFocusRule).toContain('box-shadow: inset 2px 0 0 var(--accent)');
-    expect(kvRowRule).toContain('grid-template-columns: minmax(0, 160px) 1fr');
-  });
-
-  it('keeps margin, padding, and gap declarations on the shared 8px spacing scale', () => {
-    const unexpectedSpacing = collectExactSpacingDeclarations(sharedStyles)
-      .map((declaration) => {
-        const remTokens = declaration.value.match(/-?\d*\.?\d+rem/g) ?? [];
-        const pxTokens = declaration.value.match(/-?\d*\.?\d+px/g) ?? [];
-        const variableTokens = declaration.value.match(/var\(--[^)]+\)/g) ?? [];
-        const negativeRemTokens = remTokens.filter((token) => token.startsWith('-'));
-        const nonScaleRemTokens = remTokens.filter((token) => !APPROVED_REM_SPACING_VALUES.has(token));
-        const unexpectedPxTokens = pxTokens.filter((token) => (
-          token !== '0px'
-          && (
-          !(token === '-1px' && declaration.selector === '.sr-only' && declaration.property === 'margin')
-          )
-        ));
-        const unexpectedVars = variableTokens.filter((token) => !APPROVED_SPACING_VARS.has(token));
-
-        if (
-          negativeRemTokens.length === 0
-          && nonScaleRemTokens.length === 0
-          && unexpectedPxTokens.length === 0
-          && unexpectedVars.length === 0
-        ) {
-          return null;
-        }
-
-        return {
-          ...declaration,
-          negativeRemTokens,
-          nonScaleRemTokens,
-          unexpectedPxTokens,
-          unexpectedVars,
-        };
-      })
-      .filter((declaration): declaration is {
-        selector: string;
-        property: string;
-        value: string;
-        negativeRemTokens: string[];
-        nonScaleRemTokens: string[];
-        unexpectedPxTokens: string[];
-        unexpectedVars: string[];
-      } => declaration !== null);
-
-    expect(unexpectedSpacing).toEqual([]);
-  });
-
-  it('guards the shared Geist Sans role-based typography system across shell and content primitives', () => {
-    const rootRule = extractSelectorRule(':root');
-    const rolePageTitleRule = extractSelectorRule('.type-role-page-title');
-    const roleSectionRule = extractSelectorRule('.type-role-section');
-    const roleBodyRule = extractSelectorRule('.type-role-body');
-    const roleMetaRule = extractSelectorRule('.type-role-meta');
-    const roleLabelRule = extractSelectorRule('.type-role-label');
-    const roleCodeRule = extractSelectorRule('.type-role-code');
-    const roleCounterRule = extractSelectorRule('.type-role-counter');
-    const pageTitleRule = extractSelectorRule('.page-header h1');
-    const pageSectionRule = extractSelectorRule('.page-shell h2');
-    const primaryValueRule = extractSelectorRule('.metric-value');
-    const authoringValueRule = extractSelectorRule('.authoring-stat dd');
-    const secondaryLabelRule = extractSelectorRule('.eyebrow');
-    const compareLabelRule = extractSelectorRule('.runtime-compare-label');
-    const fieldLabelRule = extractSelectorRule('.field-label');
-    const pageDescriptionRule = extractSelectorRule('.page-description');
-    const pageSubtitleRule = extractSelectorRule('.page-subtitle');
-    const supportingRule = extractSelectorRule('.muted-copy');
-    const codeBlockRule = extractSelectorRule('.code-block');
-
-    expect(rootRule).toContain('--font-family-sans: "Geist Sans"');
-    expect(rootRule).toContain('--font-family-mono:');
-    expect(rootRule).toContain('--type-role-page-title:');
-    expect(rootRule).toContain('--type-role-section:');
-    expect(rootRule).toContain('--type-role-body:');
-    expect(rootRule).toContain('--type-role-meta:');
-    expect(rootRule).toContain('--type-role-label:');
-    expect(rootRule).toContain('--type-role-code:');
-    expect(rootRule).toContain('--type-role-counter:');
-    expect(rootRule).toContain('--type-supporting-meta: var(--type-role-meta)');
-    expect(rootRule).toContain('--type-page-title:');
-    expect(rootRule).toContain('--type-section-title:');
-    expect(rootRule).toContain('--type-primary-value:');
-    expect(rootRule).toContain('--type-secondary-label:');
-    expect(rootRule).toContain('--type-supporting:');
-    expect(rootRule).toContain('font-family: var(--font-family-sans)');
-
-    expect(rolePageTitleRule).toContain('font-size: var(--type-role-page-title)');
-    expect(rolePageTitleRule).toContain('font-weight: var(--weight-role-page-title)');
-    expect(roleSectionRule).toContain('font-size: var(--type-role-section)');
-    expect(roleSectionRule).toContain('font-weight: var(--weight-role-section)');
-    expect(roleBodyRule).toContain('font-size: var(--type-role-body)');
-    expect(roleMetaRule).toContain('font-size: var(--type-role-meta)');
-    expect(roleLabelRule).toContain('font-size: var(--type-role-label)');
-    expect(roleCodeRule).toContain('font-family: var(--font-family-mono)');
-    expect(roleCodeRule).toContain('font-size: var(--type-role-code)');
-    expect(roleCounterRule).toContain('font-size: var(--type-role-counter)');
-
-    expect(pageTitleRule).toContain('font-size: var(--type-role-page-title)');
-    expect(pageTitleRule).toContain('font-weight: var(--weight-role-page-title)');
-    expect(pageSectionRule).toContain('font-size: var(--type-role-section)');
-
-    expect(primaryValueRule).toContain('font-size: var(--type-role-counter)');
-    expect(primaryValueRule).toContain('font-weight: var(--weight-role-counter)');
-    expect(authoringValueRule).toContain('font-size: var(--type-role-counter)');
-
-    expect(secondaryLabelRule).toContain('font-size: var(--type-role-label)');
-    expect(secondaryLabelRule).toContain('font-weight: var(--weight-role-label)');
-    expect(compareLabelRule).toContain('font-size: var(--type-secondary-label)');
-    expect(fieldLabelRule).toContain('font-size: var(--type-role-label)');
-    expect(fieldLabelRule).toContain('text-transform: uppercase');
-
-    expect(pageDescriptionRule).toContain('font-size: var(--type-supporting)');
-    expect(pageDescriptionRule).toContain('text-wrap: pretty');
-    expect(pageSubtitleRule).toContain('font-size: var(--type-supporting)');
-    expect(supportingRule).toContain('font-size: var(--type-role-body)');
-    expect(codeBlockRule).toContain('font-family: var(--font-family-mono)');
-    expect(codeBlockRule).toContain('font-size: var(--type-role-code)');
+    expect(rootBlock).toContain('--font-family-sans: "Geist Sans"');
+    expect(rootBlock).toContain('--font-family-mono:');
+    expect(rootBlock).toContain('--space-1: 0.5rem');
+    expect(rootBlock).toContain('--space-2: 1rem');
+    expect(rootBlock).toContain('--space-3: 1.5rem');
+    expect(rootBlock).toContain('--space-4: 2rem');
+    expect(rootBlock).toContain('--space-6: 3rem');
+    expect(rootBlock).toContain('--shell-inline-padding: var(--space-4)');
+    expect(rootBlock).toContain('--route-content-inline: var(--space-2)');
+    expect(rootBlock).toContain('--support-rail-min: 12rem');
+    expect(rootBlock).toContain('--support-rail-max: 13rem');
+    expect(rootBlock).toContain('--type-role-page-title:');
+    expect(rootBlock).toContain('--type-role-section:');
+    expect(rootBlock).toContain('--type-role-body:');
+    expect(rootBlock).toContain('--type-role-meta:');
+    expect(rootBlock).toContain('--type-role-label:');
+    expect(rootBlock).toContain('--type-role-code:');
+    expect(rootBlock).toContain('--type-role-counter:');
+    expect(rootBlock).not.toContain('font-family:');
+    expect(rootBlock).not.toContain('background:');
+    expect(rootBlock).not.toContain('color:');
   });
 });

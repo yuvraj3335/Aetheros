@@ -414,7 +414,7 @@ export function SpilloverPage(): JSX.Element {
                 <p className={BODY_TEXT_CLASS}>
                   Bulk replay and purge stay in the page header so operators can act immediately without losing sight of the spill backlog or per-destination gating.
                 </p>
-                <ul className="m-0 grid gap-2 pl-4 text-[var(--text-muted)]">
+                <ul className="m-0 list-disc grid gap-2 pl-4 text-[var(--text-muted)]">
                   {operations.summary.guidance.map((item) => (
                     <li key={item}>{item}</li>
                   ))}

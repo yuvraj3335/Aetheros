@@ -73,6 +73,18 @@ describe('React operator UI shell', () => {
     expect(loggingStatus.className).toContain('before:size-[0.45rem]');
   });
 
+  it('applies document-level chrome through React now that styles.css is token-only', async () => {
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Dashboard' });
+
+    expect(document.documentElement.className).toContain('scroll-pt-24');
+    expect(document.documentElement.className).toContain('[color-scheme:light]');
+    expect(document.body.className).toContain('m-0');
+    expect(document.body.className).toContain('text-[var(--text)]');
+    expect(document.body.className).toContain('[font-family:var(--font-family-sans)]');
+  });
+
   it('opens and dismisses the mobile navigation drawer from the sheet overlay', async () => {
     renderOperatorUiAt('/ui/');
 

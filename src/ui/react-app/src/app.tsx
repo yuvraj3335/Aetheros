@@ -5,7 +5,7 @@ import '@fontsource/geist-sans/latin-700.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { AdminAuthPrompt } from './components/admin-auth.js';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ToastViewport } from './components/ui.js';
@@ -56,6 +56,37 @@ function createQueryClient(): QueryClient {
   });
 }
 
+const HTML_CHROME_CLASSES = [
+  'scroll-pt-24',
+  '[color-scheme:light]',
+] as const;
+
+const BODY_CHROME_CLASSES = [
+  'm-0',
+  'min-h-screen',
+  'bg-[radial-gradient(circle_at_top_left,hsl(204_62%_90%_/_0.82),transparent_24rem),linear-gradient(180deg,hsl(204_42%_98%)_0%,var(--bg)_100%)]',
+  'text-[var(--text)]',
+  '[font-family:var(--font-family-sans)]',
+  'antialiased',
+  '[font-synthesis:none]',
+  '[font-kerning:normal]',
+  '[text-rendering:optimizeLegibility]',
+] as const;
+
+function OperatorUiDocumentChrome(): null {
+  useLayoutEffect(() => {
+    document.documentElement.classList.add(...HTML_CHROME_CLASSES);
+    document.body.classList.add(...BODY_CHROME_CLASSES);
+
+    return () => {
+      document.documentElement.classList.remove(...HTML_CHROME_CLASSES);
+      document.body.classList.remove(...BODY_CHROME_CLASSES);
+    };
+  }, []);
+
+  return null;
+}
+
 export function OperatorUiApp(): JSX.Element {
   const [queryClient] = useState(() => createQueryClient());
   const basename = getRouterBasename();
@@ -63,6 +94,7 @@ export function OperatorUiApp(): JSX.Element {
   return (
     <QueryClientProvider client={queryClient}>
       <OperatorUiStateProvider>
+        <OperatorUiDocumentChrome />
         <OperatorSseBridge />
         <BrowserRouter basename={basename}>
           <Routes>

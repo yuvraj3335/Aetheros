@@ -108,7 +108,7 @@ const CONFIG_EDITOR_CLASS = 'min-h-[24rem] [font-family:var(--font-family-mono)]
 const REVIEW_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-stretch`;
 const GUIDE_RAIL_CLASS = 'grid gap-4';
 const GUIDE_DISCLOSURE_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
-const DOC_STEP_LIST_CLASS = 'm-0 grid gap-4 pl-4';
+const DOC_STEP_LIST_CLASS = 'm-0 list-decimal grid gap-4 pl-4';
 const DOC_STEP_ITEM_CLASS = 'grid gap-2';
 const STAT_STRIP_CLASS =
   'grid gap-4 border-b border-[var(--border-subtle)] pb-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]';

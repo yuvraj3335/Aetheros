@@ -115,23 +115,35 @@ describe('shared UI helpers', () => {
     expect(screen.getByRole('columnheader', { name: 'Name' })).toHaveAttribute('scope', 'col');
   });
 
-  it('keeps a visible focus ring selector for the setup wizard stepper', () => {
+  it('certifies styles.css as Tailwind imports plus token variables only', () => {
     const styles = readFileSync(
       path.resolve(process.cwd(), 'src/ui/react-app/src/styles.css'),
       'utf8',
     );
 
-    expect(styles).toContain('.wizard-step:focus-visible');
+    expect(styles).toContain('@import "tailwindcss/theme.css" layer(theme);');
+    expect(styles).toContain('@import "tailwindcss/preflight.css" layer(base);');
+    expect(styles).toContain('@import "tailwindcss/utilities.css" layer(utilities);');
+    expect(styles).toContain(':root {');
+    expect(styles).not.toContain('.wizard-step');
+    expect(styles).not.toContain('.topbar');
+    expect(styles).not.toContain('@media (max-width: 1100px)');
   });
 
-  it('moves narrow-screen shell scrolling into Tailwind while keeping setup actions sticky in CSS', () => {
+  it('keeps only custom-property declarations inside the root token block', () => {
     const styles = readFileSync(
       path.resolve(process.cwd(), 'src/ui/react-app/src/styles.css'),
       'utf8',
     );
+    const rootMatch = styles.match(/:root\s*\{([\s\S]*?)\}/);
 
-    expect(styles).not.toContain('.topbar-status,\n  .topbar-actions');
-    expect(styles).toContain('.setup-stage-card .workflow-action-row');
-    expect(styles).toContain('env(safe-area-inset-bottom, 0px)');
+    expect(rootMatch).not.toBeNull();
+
+    const rootLines = (rootMatch?.[1] ?? '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+
+    expect(rootLines.every((line) => line.startsWith('--') && line.endsWith(';'))).toBe(true);
   });
 });

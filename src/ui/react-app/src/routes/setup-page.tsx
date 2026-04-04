@@ -56,7 +56,7 @@ const WORKFLOW_SECTION_STACK_CLASS = 'grid gap-4';
 const STEP_RAIL_CLASS = 'grid gap-2 border-t border-[var(--border-subtle)] pt-2';
 const STEP_PILLS_CLASS = 'flex flex-wrap items-center justify-end gap-2';
 const STEP_FACTS_CLASS = 'grid gap-2';
-const COMPACT_LIST_CLASS = 'm-0 mt-2 grid gap-2 pl-4 text-[var(--text-muted)]';
+const COMPACT_LIST_CLASS = 'm-0 mt-2 list-disc grid gap-2 pl-4 text-[var(--text-muted)]';
 const STEP_CARD_CLASS = `${SURFACE_CARD_CLASS} min-w-0`;
 const JOURNEY_BAND_CLASS =
   'grid items-start gap-4 border-y border-[var(--border-subtle)] px-[var(--route-content-inline)] py-4 min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]';

@@ -74,7 +74,7 @@ export const METRIC_STACK_CLASS = KEY_VALUE_STACK_CLASS;
 export const TABLE_VALUE_STACK_CLASS = KEY_VALUE_STACK_CLASS;
 export const TABLE_METRIC_STACK_CLASS = KEY_VALUE_STACK_CLASS;
 export const LABEL_VALUE_STACK_CLASS = 'grid min-w-[5.5rem] gap-2';
-export const FEATURE_LIST_CLASS = 'm-0 grid gap-2 pl-4 text-[var(--text-muted)]';
+export const FEATURE_LIST_CLASS = 'm-0 list-disc grid gap-2 pl-4 text-[var(--text-muted)]';
 export const SECTION_COPY_CLASS = SURFACE_COPY_CLASS;
 
 export const RUNTIME_PAGE_CLASS = 'grid gap-6';

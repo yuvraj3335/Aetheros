@@ -80,7 +80,7 @@ const SPLIT_SUPPORT_LAYOUT_CLASS =
 const NESTED_CARD_CLASS =
   'grid gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0';
 const NESTED_CARD_HEADER_CLASS = 'flex flex-wrap items-center justify-between gap-4';
-const COMPACT_LIST_CLASS = 'm-0 mt-2 grid gap-2 pl-4 text-[var(--text-muted)]';
+const COMPACT_LIST_CLASS = 'm-0 mt-2 list-disc grid gap-2 pl-4 text-[var(--text-muted)]';
 const PREVIEW_PANEL_HEAD_CLASS = 'flex flex-wrap items-start justify-between gap-4';
 const PREVIEW_GRID_CLASS = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]';
 const SR_ONLY_CLASS =

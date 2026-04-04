@@ -7,12 +7,13 @@
 <!-- Changed 2026-04-04: completed P122-T1 by migrating the shared shell chrome onto Tailwind utilities plus an owned shadcn sheet, preserving the 9-destination primary nav plus contextual deep-link model, removing shell CSS blocks from styles.css, validating lint/build/test plus Playwright before/after evidence under output/playwright/p122-t1-{before,after}/, and advancing the active UI path to P122-T2 while leaving P82-T4 available in parallel. -->
 <!-- Changed 2026-04-04: completed P122-T2 by rewriting the shared page-template/layout primitives in Tailwind, moving the support-rail cap to `max-w-[13rem]`, removing the shared page-template/page-layout CSS blocks from styles.css, validating lint/build/test plus all-route desktop/mobile Playwright evidence under output/playwright/p122-t2-{before,after}/, closing P122, and advancing the active UI path to P123-T1 while leaving P82-T4 available in parallel. -->
 <!-- Changed 2026-04-04: completed P123-T1 by converting the remaining route-level legacy class consumers onto shared Tailwind utility constants, refreshing the migrated guardrail/page tests around stable data-slot hooks, validating lint/build/full test plus a no-orphaned-selector audit, capturing a 15-route Playwright CLI screenshot sweep under output/playwright/p123-t1/.playwright-cli/, and advancing the active UI path to P123-T2 while leaving P82-T4 available in parallel. -->
+<!-- Changed 2026-04-05: completed P123-T2 by stripping src/ui/react-app/src/styles.css to Tailwind theme/preflight/utilities imports plus the shared :root token layer, moving document-level chrome and preflight-sensitive list behavior into React/Tailwind, validating lint/build/full test, capturing 15-route desktop/mobile Playwright CLI evidence under output/playwright/p123-t2/, closing P123, and advancing the active UI path to P124-T1 while leaving P82-T4 available in parallel. -->
 <!-- Changed 2026-04-04: full codebase audit seeded P125 plus P85-T6, P87-T4, and P88-T4. P125 later corrected the stale dashboard totals from 266/191 to the manually recounted 264 total tasks with 197 done, 63 pending, and 4 superseded. -->
 <!-- Changed 2026-04-04: completed P125-T1 and P125-T2 by archiving historical tracker detail into docs/PROGRESS_ARCHIVE.md, shrinking docs/PROGRESS_TRACKER.md below 100KB, reconciling AGENTS.md and MASTER_PLAN.md with the archival workflow, and revalidating dashboard/header counts. -->
-> **Last Updated:** 2026-04-04
-> **Current Phase:** P123 — CSS cleanup and migration certification (UI framework migration) / P82 — Enterprise security posture and IAM foundation (security path)
-> **Current Task:** P123-T2 — Strip `styles.css` to token layer and certify migration
-> **Overall Status:** 264 total tasks; 200 done; 60 pending; 4 superseded. PlugCore has broad functional coverage, the 2026-04-04 UI re-audit remains the current truth, historical task detail now lives in `docs/PROGRESS_ARCHIVE.md`, and `P123-T2` is the next recommended implementation task while `P82-T4`, `P94-T1`, and `P108-T1` remain parallel candidates.
+> **Last Updated:** 2026-04-05
+> **Current Phase:** P124 — Post-migration standards re-audit and visual alignment (UI framework migration) / P82 — Enterprise security posture and IAM foundation (security path)
+> **Current Task:** P124-T1 — Post-migration R1–R8 standards re-audit and regression fix
+> **Overall Status:** 264 total tasks; 201 done; 59 pending; 4 superseded. PlugCore has broad functional coverage, the 2026-04-04 UI re-audit remains the current truth, historical task detail now lives in `docs/PROGRESS_ARCHIVE.md`, and `P124-T1` is the next recommended implementation task while `P82-T4`, `P94-T1`, and `P108-T1` remain parallel candidates.
 
 ---
 
@@ -150,7 +151,7 @@
 | P120 | Tailwind + shadcn/ui infrastructure setup | done | 2 | 2 |
 | P121 | Atomic component migration | done | 2 | 2 |
 | P122 | Shell and layout migration | done | 2 | 2 |
-| P123 | CSS cleanup and migration certification | pending | 2 | 1 |
+| P123 | CSS cleanup and migration certification | done | 2 | 2 |
 | P124 | Post-migration standards re-audit and visual alignment | pending | 2 | 0 |
 | | **--- Enterprise UI Recovery II (Content Rebuilds, after P124) ---** | | | |
 | P114 | Dashboard first-impression rebuild | pending | 1 | 0 |
@@ -159,7 +160,7 @@
 | P117 | Policy library and config-review recovery | pending | 2 | 0 |
 | P118 | Discovery, catalog, and help recovery | pending | 2 | 0 |
 | P119 | Final token polish, responsive hardening, and certification | pending | 2 | 0 |
-| **Total** | | | **264** | **200** |
+| **Total** | | | **264** | **201** |
 
 ---
 
@@ -311,7 +312,7 @@
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
 | P123-T1 | Convert remaining route-level custom CSS to Tailwind utilities | done | P122-T2 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `output/playwright/p123-t1/.playwright-cli/*`, `src/ui/react-app/src/{components/{admin-auth,authoring,page-templates,ui.tsx,ui/{card,dialog,sheet}.tsx},lib/ui-classnames.ts,routes/{capabilities,channels,configuration,dashboard,delivery,events,learn,metrics,outputs,processing,recipes,reuse,setup,simulator,spillover}.tsx,shell.tsx}`, `tests/unit/ui-react/{operator-ui-guardrails,operator-ui-pages,operator-ui-shell,page-templates,shared-ui-components}.test.tsx` | `npm run lint`; `npm run build`; `npm test`; route selector audit script (no legacy route-level selectors found); Playwright CLI 15-route screenshot sweep under `output/playwright/p123-t1/.playwright-cli/` | Replaced the remaining route-level legacy class hooks with shared Tailwind utility constants, finished migrating the route guardrails/pages tests to stable `data-slot`/template selectors, and verified every operator route renders through the migrated shell without orphaned `styles.css` component selectors left behind in `.tsx` files. |
-| P123-T2 | Strip `styles.css` to token layer and certify migration | pending | P123-T1 | — | — | — | — | — | `styles.css` contains only `:root` CSS variables plus the Tailwind imports required by the certified component system. All component-level rules deleted. Architecture and agent docs updated to reflect shadcn/ui + Tailwind as the approved stack. |
+| P123-T2 | Strip `styles.css` to token layer and certify migration | done | P123-T1 | Codex GPT-5 | 2026-04-05 | 2026-04-05 | `AGENTS.md`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `output/playwright/p123-t2/{desktop,mobile}/.playwright-cli/*`, `src/ui/react-app/src/{app.tsx,styles.css,lib/ui-classnames.ts,routes/{configuration-page,recipes-page,setup-page,spillover-page}.tsx}`, `tests/unit/ui-react/{operator-ui-shell,shared-ui-components}.test.tsx`, `tests/unit/ui-react/shared-ui-helpers.test.ts` | `npx vitest run tests/unit/ui-react/shared-ui-helpers.test.ts tests/unit/ui-react/shared-ui-components.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npm run lint`; `npm run build`; `npm test`; Playwright CLI 15-route screenshot sweep at `1440x1600` and `430x1200` under `output/playwright/p123-t2/{desktop,mobile}/.playwright-cli/` | Stripped the stylesheet to Tailwind theme/preflight/utilities imports plus the shared `:root` token layer, moved document-level chrome into React so portal-based shadcn surfaces inherit the correct typography/backgrounds, made preflight-sensitive list markers explicit in route utilities, and certified the migration with desktop/mobile route screenshots (only the expected `/favicon.ico` 404 appeared in the browser console logs). |
 
 ### Phase 124: Post-Migration Standards Re-Audit and Visual Alignment
 
@@ -367,6 +368,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-04-05 | P123-T2 | Completed the final shadcn/Tailwind migration slice by stripping `src/ui/react-app/src/styles.css` down to Tailwind theme/preflight/utilities imports plus the shared `:root` token layer, moving document-level chrome into React/Tailwind so portal-based shadcn surfaces inherit the correct typography/backgrounds, making the remaining preflight-sensitive list markers explicit in route utilities, and rewriting the CSS-era guardrail tests into token-layer certification checks. Re-ran the focused UI suites plus `npm run lint`, `npm run build`, and full `npm test` successfully (91 Vitest files, 951 tests, and 4 Playwright browser flows passing), then captured a 15-route Playwright CLI desktop/mobile screenshot sweep under `output/playwright/p123-t2/{desktop,mobile}/.playwright-cli/` and advanced the active UI path to `P124-T1`. | Codex GPT-5 |
 | 2026-04-04 | P123-T1 | Converted the remaining route-level legacy class consumers onto shared Tailwind utility constants, added `src/ui/react-app/src/lib/ui-classnames.ts` as the migration contract for reused utility bundles, refreshed the migrated route guardrails/page assertions around stable `data-slot` and route-template hooks, re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (91 Vitest files, 952 tests, and 4 Playwright browser flows passing), confirmed the route selector audit reports no legacy route-level selectors, and captured a 15-route Playwright CLI screenshot sweep under `output/playwright/p123-t1/.playwright-cli/`. | Codex GPT-5 |
 | 2026-04-04 | P122-T2 | Migrated the shared page-template/layout primitives from legacy CSS classes to Tailwind utilities, moved the support-rail cap onto the Tailwind wrapper as `max-w-[13rem]`, deleted the shared `page-template` / `page-layout` / `page-stack` layout blocks from `styles.css`, updated the affected authoring/review/discovery consumers plus new template guardrails, re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (91 Vitest files, 958 tests, and 4 Playwright browser flows passing), and captured before/after desktop/mobile Playwright evidence for all 15 operator routes under `output/playwright/p122-t2-{before,after}/` while preserving the split-template R3 baseline. | Codex GPT-5 |
 | 2026-04-04 | P122-T1 | Migrated the shared shell topbar/sidebar from legacy CSS classes to Tailwind utilities, added an owned shadcn `sheet` primitive for the mobile navigation drawer, updated the admin-auth topbar action to match the new shell treatment, removed the shell-owned CSS blocks from `styles.css`, refreshed the shell/unit guardrails, validated `npm run lint`, `npm run build`, and full `npm test` successfully (90 Vitest files, 956 tests, and 4 Playwright browser flows passing), and captured before/after Playwright evidence for desktop/mobile dashboard plus delivery under `output/playwright/p122-t1-{before,after}/` while preserving the shell chrome budgets at `38px` non-contextual and `87–88px` contextual chrome (well within the `≤96px` cap). | Codex GPT-5 |
@@ -388,7 +390,7 @@
 
 ## Next Recommended Task
 
-**P123-T2** — Strip `styles.css` to token layer and certify migration. `P123-T1` is now complete, so the next highest-priority unblocked roadmap task stays in the migration cleanup/certification phase and moves to the final token-layer cutover.
+**P124-T1** — Post-migration R1–R8 standards re-audit and regression fix. `P123` is now complete, so the next highest-priority unblocked roadmap task advances to the first post-migration audit gate before any Recovery II content rebuild work starts.
 
 **Parallel security track:** `P82-T4` (supply chain and SBOM documentation) remains active. `P94-T1` and `P108-T1` still can run in parallel with both tracks.
 
@@ -403,6 +405,6 @@
 > 4. Read `docs/PROGRESS_ARCHIVE.md` when you need historical completed-task detail or older tracker context.
 > 5. Read `docs/UI_BACKEND_ARCHITECTURE.md` for admin/UI work and `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` Section 8 for `P110–P124`/`P114–P119` UI tasks.
 >
-> **Current state:** 264 total tasks; 200 done; 60 pending; 4 superseded. The active implementation path is `P123–P124` followed by the Recovery II content rebuilds `P114–P119`. `P82-T4`, `P94-T1`, and `P108-T1` remain valid parallel tracks. Historical completed detail that used to bloat this tracker now lives in `docs/PROGRESS_ARCHIVE.md`.
+> **Current state:** 264 total tasks; 201 done; 59 pending; 4 superseded. The active implementation path is `P124` followed by the Recovery II content rebuilds `P114–P119`. `P82-T4`, `P94-T1`, and `P108-T1` remain valid parallel tracks. Historical completed detail that used to bloat this tracker now lives in `docs/PROGRESS_ARCHIVE.md`.
 >
-> **Roadmap note:** `P100–P106` remain historical partial success after the 2026-04-04 re-audit invalidated `P106-T2` certification. `P110–P113` are complete structural Recovery II phases. `P120`, `P121`, and `P122` are complete migration phases. `P123-T2` is the next recommended task.
+> **Roadmap note:** `P100–P106` remain historical partial success after the 2026-04-04 re-audit invalidated `P106-T2` certification. `P110–P113` are complete structural Recovery II phases. `P120`, `P121`, `P122`, and `P123` are complete migration phases. `P124-T1` is the next recommended task.
