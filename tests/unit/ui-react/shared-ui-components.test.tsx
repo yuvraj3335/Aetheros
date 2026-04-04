@@ -411,6 +411,9 @@ describe('shared UI components', () => {
     const discoverySurfaceCardRule = extractStyleRule('discovery-surface-card');
     const discoveryStatStripRule = extractStyleRule('discovery-stat-strip');
     const simulatorInputCardRule = extractStyleRule('simulator-input-card');
+    const simulatorSupportRailRule = extractStyleRule('simulator-support-rail');
+    const simulatorContextGridRule = extractStyleRule('simulator-context-grid');
+    const simulatorEvidenceTabRule = extractStyleRule('simulator-evidence-tab');
     const workflowHandoffSurfaceRule = extractStyleRule('workflow-handoff-surface');
     const setupContextPanelRule = extractStyleRule('setup-context-panel');
     const panelLinkRule = extractStyleRule('panel-link');
@@ -460,6 +463,10 @@ describe('shared UI components', () => {
     expect(discoveryStatStripRule).toContain('border-bottom: 1px solid var(--border-subtle)');
     expect(simulatorInputCardRule).toContain('border: 1px solid var(--border-subtle)');
     expect(simulatorInputCardRule).toContain('background: hsl(0 0% 100% / 0.9)');
+    expect(simulatorSupportRailRule).toContain('position: sticky');
+    expect(simulatorContextGridRule).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
+    expect(simulatorEvidenceTabRule).toContain('border-top: 1px solid var(--border-subtle)');
+    expect(simulatorEvidenceTabRule).toContain('background: transparent');
     expect(workflowHandoffSurfaceRule).toContain('background: transparent');
     expect(setupContextPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(setupContextPanelRule).toContain('background: transparent');

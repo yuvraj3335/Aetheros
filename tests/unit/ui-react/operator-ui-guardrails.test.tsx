@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createFirstRunOperatorUiFixtures,
@@ -388,14 +388,26 @@ describe('React operator UI visual guardrails', () => {
     const { container } = renderOperatorUiAt('/ui/simulator');
 
     await screen.findByRole('heading', { name: 'Payload Simulator' });
+    await screen.findByRole('option', { name: /#103 POST \/checkout \[http.response\]/i });
 
     await expectGuardrails(container, [
       '.page-template-operations',
       '.simulator-page',
       '.simulator-layout',
       '.simulator-empty-workspace',
+      '.simulator-empty-sequence',
       '.simulator-support-rail',
       '.simulator-input-card',
+    ]);
+
+    fireEvent.change(screen.getByLabelText('Recent event'), { target: { value: '103' } });
+    fireEvent.change(screen.getByLabelText('Target output / template'), { target: { value: 'output|http|primary-http' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Run simulation' }));
+
+    await expectGuardrails(container, [
+      '.simulator-context-grid',
+      '.simulator-evidence-stage',
+      '.simulator-evidence-tab',
     ]);
   });
 });

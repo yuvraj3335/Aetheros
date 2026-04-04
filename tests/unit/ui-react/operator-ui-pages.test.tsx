@@ -684,6 +684,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/simulator');
     await screen.findByRole('heading', { name: 'Payload Simulator' });
     expect(screen.getByText('Simulator input')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Replay live traffic or shape a guided sample' })).toBeInTheDocument();
     expect(await screen.findByRole('option', { name: /HTTP output: primary-http/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run simulation' })).toBeInTheDocument();
   });
@@ -737,17 +738,19 @@ describe('React operator UI pages', () => {
     fireEvent.change(screen.getByLabelText('Target output / template'), { target: { value: 'output|http|primary-http' } });
     fireEvent.click(screen.getByRole('button', { name: 'Run simulation' }));
 
-    const canonicalCard = (await screen.findByRole('heading', { name: 'Canonical event preview' })).closest('section');
-    expect(canonicalCard).not.toBeNull();
-    expect(canonicalCard).toHaveTextContent(/"message": "checkout completed"/);
+    expect(await screen.findByRole('heading', { name: 'Run facts' })).toBeInTheDocument();
 
-    const shapedCard = screen.getByRole('heading', { name: 'Schema-shaped preview' }).closest('section');
-    expect(shapedCard).not.toBeNull();
-    expect(shapedCard).toHaveTextContent(/"request": \{/);
+    const tabPanel = await screen.findByRole('tabpanel');
+    expect(screen.getByRole('tab', { name: /Destination payload/i })).toHaveAttribute('aria-selected', 'true');
+    expect(tabPanel).toHaveTextContent(/primary-http/);
 
-    const targetCard = screen.getByRole('heading', { name: 'Destination payload preview' }).closest('section');
-    expect(targetCard).not.toBeNull();
-    expect(targetCard).toHaveTextContent(/primary-http/);
+    fireEvent.click(screen.getByRole('tab', { name: /Canonical event/i }));
+    expect(await screen.findByRole('heading', { name: 'Canonical event preview' })).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel')).toHaveTextContent(/"message": "checkout completed"/);
+
+    fireEvent.click(screen.getByRole('tab', { name: /Schema-shaped event/i }));
+    expect(await screen.findByRole('heading', { name: 'Schema-shaped preview' })).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel')).toHaveTextContent(/"request": \{/);
   });
 
   it('surfaces clear-buffer failures on the event inspector instead of showing a success toast', async () => {

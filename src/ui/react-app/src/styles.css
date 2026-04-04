@@ -777,14 +777,12 @@ textarea {
   padding-top: 0;
 }
 
-.recipe-main-section,
-.simulator-result-section {
+.recipe-main-section {
   display: grid;
   gap: 1rem;
 }
 
-.recipe-main-section + .recipe-main-section,
-.simulator-result-section + .simulator-result-section {
+.recipe-main-section + .recipe-main-section {
   padding-top: 1rem;
   border-top: 1px solid var(--border-subtle);
 }
@@ -819,16 +817,17 @@ textarea {
 }
 
 .simulator-layout-empty {
-  grid-template-columns: minmax(0, 1.68fr) minmax(240px, 0.32fr);
+  grid-template-columns: minmax(0, 1.74fr) minmax(280px, 0.26fr);
 }
 
 .simulator-layout-results {
-  grid-template-columns: minmax(0, 1.62fr) minmax(240px, 0.38fr);
+  grid-template-columns: minmax(0, 1.76fr) minmax(300px, 0.24fr);
 }
 
 .simulator-empty-workspace {
-  min-height: clamp(31rem, calc(100vh - 20rem), 40rem);
+  min-height: clamp(25rem, calc(100vh - 22rem), 34rem);
   align-content: start;
+  gap: 1.5rem;
 }
 
 /* Enclosed frames are reserved for live input and evidence surfaces that benefit
@@ -851,8 +850,131 @@ textarea {
   gap: 1rem;
 }
 
-.simulator-results-workspace {
+.simulator-input-disclosure {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.simulator-input-disclosure-panel {
   gap: 1rem;
+}
+
+.simulator-support-rail {
+  position: sticky;
+  top: 1rem;
+  align-content: start;
+}
+
+.simulator-results-workspace {
+  gap: 1.5rem;
+}
+
+.simulator-lead-strip {
+  gap: 1rem;
+}
+
+.simulator-empty-sequence,
+.simulator-context-grid {
+  display: grid;
+  gap: 1rem 1.5rem;
+}
+
+.simulator-empty-sequence {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+
+.simulator-empty-step,
+.simulator-context-section,
+.simulator-evidence-stage {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.simulator-empty-step h3,
+.simulator-context-section h3,
+.simulator-evidence-stage h3 {
+  margin: 0;
+}
+
+.simulator-context-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.simulator-context-section .kv-list {
+  gap: 1rem;
+}
+
+.simulator-context-section .kv-row {
+  grid-template-columns: minmax(0, 138px) 1fr;
+  gap: 1rem;
+}
+
+.simulator-evidence-stage {
+  gap: 1rem;
+}
+
+.simulator-evidence-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+}
+
+.simulator-evidence-tab {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.simulator-evidence-tab:hover {
+  border-color: var(--border-strong);
+  color: var(--accent-deep);
+}
+
+.simulator-evidence-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.simulator-evidence-tab-active {
+  border-color: var(--accent-border);
+  background: hsl(204 66% 47% / 0.05);
+  color: var(--accent-deep);
+}
+
+.simulator-evidence-tab-label {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.simulator-evidence-tab-meta {
+  color: var(--text-muted);
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
+  letter-spacing: 0.1em;
+  line-height: 1.45;
+  text-transform: uppercase;
+}
+
+.simulator-evidence-panel {
+  min-width: 0;
+}
+
+.simulator-evidence-panel .code-block {
+  min-height: 22rem;
 }
 
 .discovery-section-heading {
@@ -3795,6 +3917,8 @@ textarea {
   .dashboard-runtime-shell,
   .channels-surface-grid,
   .discovery-primary-layout,
+  .simulator-empty-sequence,
+  .simulator-context-grid,
   .runtime-primary-layout,
   .runtime-inspector-workspace,
   .runtime-metrics-workspace,
@@ -3802,6 +3926,11 @@ textarea {
   .runtime-recovery-overview,
   .simulator-layout {
     grid-template-columns: 1fr;
+  }
+
+  .simulator-support-rail {
+    position: static;
+    top: auto;
   }
 }
 
@@ -3918,6 +4047,8 @@ textarea {
   .discovery-primary-layout,
   .discovery-lead-layout,
   .discovery-workspace-layout,
+  .simulator-context-grid,
+  .simulator-empty-sequence,
   .workflow-form-grid,
   .authoring-workflow-grid,
   .configuration-history-layout,
@@ -3943,6 +4074,11 @@ textarea {
 
   .runtime-compare-spacer {
     display: none;
+  }
+
+  .simulator-context-section .kv-row {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
   }
 
   .dashboard-check-item {

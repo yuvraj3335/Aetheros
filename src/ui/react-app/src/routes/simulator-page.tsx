@@ -1,14 +1,30 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { asConfigSnapshot, configQueryOptions, recentEventsQueryOptions } from '../lib/api.js';
+import { formatNumber, parseJsonObject, safeJsonStringify } from '../lib/format.js';
 import { buildSimulationTargetOptions, getLoggingConfig, parseSimulationTargetValue } from '../lib/runtime.js';
-import { parseJsonObject, safeJsonStringify } from '../lib/format.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import { Button, Card, CodeBlock, EmptyState, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import {
+  Button,
+  Card,
+  CodeBlock,
+  DisclosureSection,
+  EmptyState,
+  Field,
+  KeyValueList,
+  MetricCard,
+  MetricGrid,
+  Notice,
+  PageHeader,
+  SelectInput,
+  TextArea,
+  TextInput,
+} from '../components/ui.js';
 import { api } from '../lib/api.js';
 
 type SimulatorSource = 'recent' | 'sample';
+type EvidenceViewId = 'target' | 'shaped' | 'canonical' | 'routing';
 
 interface SimulatorSample {
   eventType: string;
@@ -40,6 +56,38 @@ interface SimulationPreview {
   source?: {
     type?: string;
     summary?: string;
+    seq?: number;
+    eventType?: string;
+    channel?: string;
+    method?: string;
+    path?: string;
+    statusCode?: number;
+  };
+  policy?: {
+    schemaProfile?: string;
+    enrichmentProfiles?: string[];
+    processorTemplates?: string[];
+    processors?: Array<{
+      id?: string;
+      name?: string;
+      type?: string;
+    }>;
+    privacy?: {
+      redaction?: {
+        profile?: string;
+        template?: string;
+        headers?: string[];
+        queryParams?: string[];
+        bodyFields?: string[];
+      };
+      masking?: {
+        enabled?: boolean;
+        template?: string;
+        builtinPatterns?: unknown[];
+        customPatterns?: string[];
+        maskFields?: string[];
+      };
+    };
   };
   baseEvent?: unknown;
   canonicalEvent?: unknown | null;
@@ -47,6 +95,27 @@ interface SimulationPreview {
   droppedByProcessor?: unknown | null;
   routing?: unknown;
   targetPreview?: unknown | null;
+}
+
+interface SimulationRoutingEntry {
+  id?: string;
+  label?: string;
+  transport?: string;
+  matched?: boolean;
+  profile?: string;
+  template?: string;
+}
+
+interface EvidenceView {
+  id: EvidenceViewId;
+  tabLabel: string;
+  stageTitle: string;
+  stageSummary: string;
+  value: unknown | null;
+  codeClassName: string;
+  emptyTitle: string;
+  emptyMessage: string;
+  meta: string;
 }
 
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
@@ -62,6 +131,7 @@ export function SimulatorPage(): JSX.Element {
   const [target, setTarget] = useState('');
   const [overrideConfig, setOverrideConfig] = useState('');
   const [sample, setSample] = useState<SimulatorSample>(DEFAULT_SAMPLE);
+  const [selectedEvidenceView, setSelectedEvidenceView] = useState<EvidenceViewId>('routing');
 
   const loggingConfig = getLoggingConfig(asConfigSnapshot(configQuery.data));
   const targetOptions = buildSimulationTargetOptions(loggingConfig);
@@ -117,13 +187,30 @@ export function SimulatorPage(): JSX.Element {
       pushToast('Simulation preview ready', 'success');
     },
   });
+
   const simulation = mutation.data as SimulationPreview | undefined;
   const responseFieldsDisabled = sample.eventType === 'http.request';
   const runDisabled = mutation.isPending || (sourceType === 'recent' && (!selectedSeq || recentEventsLoading || recentEventsUnavailable));
+  const routingEntries = getRoutingEntries(simulation);
+  const evidenceViews = buildEvidenceViews(simulation, routingEntries);
+  const activeEvidence = evidenceViews.find((view) => view.id === selectedEvidenceView) ?? evidenceViews[0];
+  const matchedRouteCount = routingEntries.filter((entry) => entry.matched).length;
+  const targetOptionCount = Math.max(targetOptions.length - 1, 0);
+  const sourceSummary = simulation?.source?.summary ?? buildSimulationSourceSummary(simulation?.source);
+  const processorCount = simulation?.policy?.processors?.length ?? 0;
+  const payloadDetailsMeta = responseFieldsDisabled ? 'Request sample' : 'Request + response';
+
+  useEffect(() => {
+    setSelectedEvidenceView(getDefaultEvidenceView(simulation));
+  }, [simulation]);
+
   const simulatorInput = (
     <Card
       {...withHelpId({
-        title: 'Simulator input',
+        title: simulation ? 'Adjust and rerun' : 'Simulator input',
+        subtitle: simulation
+          ? 'Keep the result in view while you tweak the source, target, or override config.'
+          : 'Choose the source and target that should drive the preview.',
         className: simulation ? 'simulator-input-card simulator-input-card-rail' : 'simulator-input-card simulator-input-card-primary',
       }, 'payload-simulator')}
     >
@@ -213,56 +300,81 @@ export function SimulatorPage(): JSX.Element {
               />
             </Field>
           </div>
-          <div className="form-grid">
-            <Field {...withHelpId({ label: 'Request headers JSON' }, 'payload-simulator')}>
-              <TextArea rows={4} value={sample.requestHeaders} onChange={(event) => setSample((current) => ({ ...current, requestHeaders: event.currentTarget.value }))} />
-            </Field>
-            <Field
-              {...withHelpId({
-                label: 'Response headers JSON',
-                hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
-              }, 'payload-simulator')}
-            >
-              <TextArea
-                disabled={responseFieldsDisabled}
-                rows={4}
-                value={sample.responseHeaders}
-                onChange={(event) => setSample((current) => ({ ...current, responseHeaders: event.currentTarget.value }))}
-              />
-            </Field>
-            <Field {...withHelpId({ label: 'State JSON' }, 'payload-simulator')}>
-              <TextArea rows={4} value={sample.state} onChange={(event) => setSample((current) => ({ ...current, state: event.currentTarget.value }))} />
-            </Field>
-          </div>
-          <div className="form-grid">
-            <Field {...withHelpId({ label: 'Request body' }, 'payload-simulator')}>
-              <TextArea rows={5} value={sample.requestBody} onChange={(event) => setSample((current) => ({ ...current, requestBody: event.currentTarget.value }))} />
-            </Field>
-            <Field
-              {...withHelpId({
-                label: 'Response body',
-                hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
-              }, 'payload-simulator')}
-            >
-              <TextArea
-                disabled={responseFieldsDisabled}
-                rows={5}
-                value={sample.responseBody}
-                onChange={(event) => setSample((current) => ({ ...current, responseBody: event.currentTarget.value }))}
-              />
-            </Field>
-          </div>
+
+          <DisclosureSection
+            key={`simulator-payload-details-${simulation ? 'result' : 'empty'}`}
+            className="simulator-input-disclosure"
+            panelClassName="simulator-input-disclosure-panel"
+            title="Payload details"
+            summary="Headers, bodies, and runtime state stay available here without crowding the main evaluation surface."
+            meta={payloadDetailsMeta}
+            defaultOpen={!simulation}
+            openLabel="Show payload details"
+            closeLabel="Hide payload details"
+          >
+            <div className="form-grid">
+              <Field {...withHelpId({ label: 'Request headers JSON' }, 'payload-simulator')}>
+                <TextArea rows={4} value={sample.requestHeaders} onChange={(event) => setSample((current) => ({ ...current, requestHeaders: event.currentTarget.value }))} />
+              </Field>
+              <Field
+                {...withHelpId({
+                  label: 'Response headers JSON',
+                  hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
+                }, 'payload-simulator')}
+              >
+                <TextArea
+                  disabled={responseFieldsDisabled}
+                  rows={4}
+                  value={sample.responseHeaders}
+                  onChange={(event) => setSample((current) => ({ ...current, responseHeaders: event.currentTarget.value }))}
+                />
+              </Field>
+              <Field {...withHelpId({ label: 'State JSON' }, 'payload-simulator')}>
+                <TextArea rows={4} value={sample.state} onChange={(event) => setSample((current) => ({ ...current, state: event.currentTarget.value }))} />
+              </Field>
+            </div>
+            <div className="form-grid">
+              <Field {...withHelpId({ label: 'Request body' }, 'payload-simulator')}>
+                <TextArea rows={5} value={sample.requestBody} onChange={(event) => setSample((current) => ({ ...current, requestBody: event.currentTarget.value }))} />
+              </Field>
+              <Field
+                {...withHelpId({
+                  label: 'Response body',
+                  hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
+                }, 'payload-simulator')}
+              >
+                <TextArea
+                  disabled={responseFieldsDisabled}
+                  rows={5}
+                  value={sample.responseBody}
+                  onChange={(event) => setSample((current) => ({ ...current, responseBody: event.currentTarget.value }))}
+                />
+              </Field>
+            </div>
+          </DisclosureSection>
         </>
       )}
 
-      <Field
-        {...withHelpId({
-          label: 'Config override JSON',
-          hint: 'Optional override config to simulate a proposed change without applying it.',
-        }, 'payload-simulator')}
+      <DisclosureSection
+        key={`simulator-override-${simulation ? 'result' : 'empty'}-${overrideConfig.trim() ? 'override' : 'persisted'}`}
+        className="simulator-input-disclosure"
+        panelClassName="simulator-input-disclosure-panel"
+        title="Override config"
+        summary="Inject a draft logging config when you want the simulator to evaluate a proposed change before you apply it."
+        meta={overrideConfig.trim() ? 'Draft loaded' : 'Using persisted config'}
+        defaultOpen={!simulation || overrideConfig.trim().length > 0}
+        openLabel="Show override config"
+        closeLabel="Hide override config"
       >
-        <TextArea rows={8} value={overrideConfig} onChange={(event) => setOverrideConfig(event.currentTarget.value)} />
-      </Field>
+        <Field
+          {...withHelpId({
+            label: 'Config override JSON',
+            hint: 'Optional override config to simulate a proposed change without applying it.',
+          }, 'payload-simulator')}
+        >
+          <TextArea rows={8} value={overrideConfig} onChange={(event) => setOverrideConfig(event.currentTarget.value)} />
+        </Field>
+      </DisclosureSection>
 
       <div className="button-row">
         <Button tone="primary" disabled={runDisabled} onClick={() => mutation.mutate()}>
@@ -282,6 +394,75 @@ export function SimulatorPage(): JSX.Element {
             subtitle: 'Run a recent event or a guided sample through PlugCore’s processing, shaping, and routing logic without performing real delivery.',
           }, 'payload-simulator')}
         />
+      )}
+      lead={simulation ? (
+        <MetricGrid className="runtime-ops-strip simulator-lead-strip">
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Source"
+            value={simulation.source?.type === 'recent'
+              ? `Recent #${simulation.source?.seq ?? '?'}`
+              : 'Guided sample'}
+            detail={buildLeadSourceDetail(simulation.source)}
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Primary Evidence"
+            value={activeEvidence?.tabLabel ?? 'Routing summary'}
+            detail={activeEvidence?.meta ?? 'Review the currently selected evidence stage.'}
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Matched Routes"
+            value={routingEntries.length > 0 ? `${formatNumber(matchedRouteCount)} / ${formatNumber(routingEntries.length)}` : '0'}
+            detail={buildMatchedRouteDetail(routingEntries)}
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Schema Profile"
+            value={simulation.policy?.schemaProfile ?? 'plugcore'}
+            detail={simulation.droppedByProcessor
+              ? `Processor dropped the event${typeof simulation.droppedByProcessor === 'string' ? ` (${simulation.droppedByProcessor})` : ''} before emission.`
+              : `${formatNumber(processorCount)} processor${processorCount === 1 ? '' : 's'} active in the simulated path`}
+          />
+        </MetricGrid>
+      ) : (
+        <MetricGrid className="runtime-ops-strip simulator-lead-strip">
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Source Mode"
+            value={sourceType === 'recent' ? 'Recent event' : 'Guided sample'}
+            detail={sourceType === 'recent'
+              ? `${formatNumber(recentEvents.length)} buffered event(s) are currently available for replay.`
+              : 'Shape a request or response manually before traffic exists.'}
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Replay Buffer"
+            value={recentEventsUnavailable ? 'Unavailable' : formatNumber(recentEvents.length)}
+            detail={recentEventsUnavailable
+              ? 'The live recent-event buffer is unavailable until the admin API reconnects.'
+              : recentEventsLoading
+                ? 'Loading the recent-event buffer for replay.'
+                : 'The simulator uses the same live buffer as Live events.'}
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Preview Targets"
+            value={configUnavailable ? 'Loading' : formatNumber(targetOptionCount)}
+            detail={configUnavailable
+              ? 'Routing-only previews remain available while PlugCore reloads config.'
+              : 'Concrete outputs and reusable templates appear here when the live config exposes them.'}
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Override Config"
+            value={overrideConfig.trim() ? 'Loaded' : 'Off'}
+            detail={overrideConfig.trim()
+              ? 'The next run will simulate against the draft override JSON in the rail.'
+              : 'Runs currently use the persisted config unless you add an override.'}
+          />
+        </MetricGrid>
       )}
       notices={(
         <>
@@ -330,7 +511,30 @@ export function SimulatorPage(): JSX.Element {
                 </p>
               </div>
             </div>
-            <EmptyState title="No simulation run yet" message="Choose a recent event or guided sample and run the simulator." />
+
+            <div className="simulator-empty-sequence">
+              <section className="simulator-empty-step">
+                <p className="eyebrow">1. Start with a believable input</p>
+                <h3>Replay live traffic or shape a guided sample</h3>
+                <p className="muted-copy">
+                  Recent-event mode reuses the same buffered traffic shown in Live events. Guided samples stay useful when you need to prove a change before traffic exists.
+                </p>
+              </section>
+              <section className="simulator-empty-step">
+                <p className="eyebrow">2. Promote one primary outcome</p>
+                <h3>Review the evidence that matters most first</h3>
+                <p className="muted-copy">
+                  Each run promotes one dominant evidence stage, then keeps routing, canonical, schema-shaped, and destination payload views available without stacking them all at once.
+                </p>
+              </section>
+              <section className="simulator-empty-step">
+                <p className="eyebrow">3. Confirm before you ship</p>
+                <h3>Check targeting, privacy, and processor posture</h3>
+                <p className="muted-copy">
+                  The summary layer calls out route coverage, schema profile, processor involvement, and privacy posture before you trust the final payload.
+                </p>
+              </section>
+            </div>
           </section>
           <div className="simulator-support-rail">
             {simulatorInput}
@@ -343,7 +547,7 @@ export function SimulatorPage(): JSX.Element {
               <div>
                 <p className="eyebrow">Simulation result</p>
                 <h2>Routing and payload preview</h2>
-                <p className="muted-copy">{simulation.source?.summary ?? 'Inspect exactly how PlugCore would route and shape this event.'}</p>
+                <p className="muted-copy">{sourceSummary}</p>
               </div>
             </div>
 
@@ -353,56 +557,68 @@ export function SimulatorPage(): JSX.Element {
               </Notice>
             ) : null}
 
-            <section className="simulator-result-section">
-              <div className="runtime-section-head">
-                <div className="runtime-section-copy">
-                  <h3>Routing summary</h3>
-                  <p className="table-subtle">See the exact channel, destination, and template selection for this run.</p>
+            <div className="simulator-context-grid">
+              <section className="simulator-context-section">
+                <div className="runtime-section-head">
+                  <div className="runtime-section-copy">
+                    <h3>Run facts</h3>
+                    <p className="table-subtle">Keep the operator decision points visible before you dive into the full JSON evidence.</p>
+                  </div>
                 </div>
-              </div>
-              <CodeBlock language="json" value={safeJsonStringify(simulation.routing)} />
-            </section>
+                <KeyValueList entries={buildRunFactEntries(simulation, routingEntries, getTargetLabel(target, targetOptions))} />
+              </section>
 
-            <section className="simulator-result-section">
-              <div className="runtime-section-head">
-                <div className="runtime-section-copy">
-                  <h3>Canonical event preview</h3>
-                  <p className="table-subtle">Inspect the emitted PlugCore event before schema shaping and delivery.</p>
+              <section className="simulator-context-section">
+                <div className="runtime-section-head">
+                  <div className="runtime-section-copy">
+                    <h3>Policy context</h3>
+                    <p className="table-subtle">Schema, processors, enrichment, and privacy posture that shaped this preview.</p>
+                  </div>
                 </div>
-              </div>
-              {simulation.canonicalEvent ? (
-                <CodeBlock language="json" value={safeJsonStringify(simulation.canonicalEvent)} />
-              ) : (
-                <EmptyState title="No canonical event emitted" message="This simulation did not produce a canonical event preview." />
-              )}
-            </section>
+                <KeyValueList entries={buildPolicyEntries(simulation.policy)} />
+              </section>
+            </div>
 
-            <section className="simulator-result-section">
+            <section className="simulator-evidence-stage">
               <div className="runtime-section-head">
                 <div className="runtime-section-copy">
-                  <h3>Schema-shaped preview</h3>
-                  <p className="table-subtle">Validate the payload after PlugCore applies the configured schema profile.</p>
+                  <h3>{activeEvidence?.stageTitle ?? 'Routing summary'}</h3>
+                  <p className="table-subtle">{activeEvidence?.stageSummary ?? 'Inspect the exact routing outcome for this simulation.'}</p>
                 </div>
               </div>
-              {simulation.shapedEvent ? (
-                <CodeBlock language="json" value={safeJsonStringify(simulation.shapedEvent)} />
-              ) : (
-                <EmptyState title="No shaped preview available" message="PlugCore did not produce a schema-shaped event for this simulation." />
-              )}
-            </section>
 
-            <section className="simulator-result-section">
-              <div className="runtime-section-head">
-                <div className="runtime-section-copy">
-                  <h3>Destination payload preview</h3>
-                  <p className="table-subtle">Preview the final payload when you target a concrete output or reusable template.</p>
-                </div>
+              <div className="simulator-evidence-tabs" role="tablist" aria-label="Simulation evidence views">
+                {evidenceViews.map((view) => (
+                  <button
+                    key={view.id}
+                    aria-controls={`simulation-evidence-panel-${view.id}`}
+                    aria-selected={activeEvidence?.id === view.id}
+                    className={`simulator-evidence-tab${activeEvidence?.id === view.id ? ' simulator-evidence-tab-active' : ''}`}
+                    id={`simulation-evidence-tab-${view.id}`}
+                    onClick={() => setSelectedEvidenceView(view.id)}
+                    role="tab"
+                    type="button"
+                  >
+                    <span className="simulator-evidence-tab-label">{view.tabLabel}</span>
+                    <span className="simulator-evidence-tab-meta">{view.meta}</span>
+                  </button>
+                ))}
               </div>
-              {simulation.targetPreview ? (
-                <CodeBlock language="json" value={safeJsonStringify(simulation.targetPreview)} />
-              ) : (
-                <EmptyState title="Routing summary only" message="Choose a target output or template to preview the final destination payload." />
-              )}
+
+              {activeEvidence ? (
+                <div
+                  aria-labelledby={`simulation-evidence-tab-${activeEvidence.id}`}
+                  className="simulator-evidence-panel"
+                  id={`simulation-evidence-panel-${activeEvidence.id}`}
+                  role="tabpanel"
+                >
+                  {activeEvidence.value ? (
+                    <CodeBlock className={activeEvidence.codeClassName} language="json" value={safeJsonStringify(activeEvidence.value)} />
+                  ) : (
+                    <EmptyState title={activeEvidence.emptyTitle} message={activeEvidence.emptyMessage} />
+                  )}
+                </div>
+              ) : null}
             </section>
           </section>
 
@@ -427,4 +643,223 @@ function parseOptionalStatusCode(value: string): number | undefined {
   }
 
   return parsed;
+}
+
+function getRoutingEntries(simulation: SimulationPreview | undefined): SimulationRoutingEntry[] {
+  return Array.isArray(simulation?.routing)
+    ? simulation.routing as SimulationRoutingEntry[]
+    : [];
+}
+
+function getDefaultEvidenceView(simulation: SimulationPreview | undefined): EvidenceViewId {
+  if (simulation?.targetPreview) {
+    return 'target';
+  }
+  if (simulation?.shapedEvent) {
+    return 'shaped';
+  }
+  if (simulation?.canonicalEvent) {
+    return 'canonical';
+  }
+  return 'routing';
+}
+
+function buildEvidenceViews(
+  simulation: SimulationPreview | undefined,
+  routingEntries: SimulationRoutingEntry[],
+): EvidenceView[] {
+  const matchedRouteCount = routingEntries.filter((entry) => entry.matched).length;
+
+  return [
+    {
+      id: 'target',
+      tabLabel: 'Destination payload',
+      stageTitle: 'Destination payload preview',
+      stageSummary: 'Inspect the final request body PlugCore would deliver after schema shaping, routing, and target-specific payload formatting.',
+      value: simulation?.targetPreview ?? null,
+      codeClassName: 'code-block-review',
+      emptyTitle: 'Routing summary only',
+      emptyMessage: 'Choose a concrete output or reusable template to preview the final destination payload.',
+      meta: getTargetPreviewMeta(simulation?.targetPreview),
+    },
+    {
+      id: 'shaped',
+      tabLabel: 'Schema-shaped event',
+      stageTitle: 'Schema-shaped preview',
+      stageSummary: 'Validate the event after PlugCore applies the active schema profile and before any target-specific serialization kicks in.',
+      value: simulation?.shapedEvent ?? null,
+      codeClassName: 'code-block-runtime',
+      emptyTitle: 'No shaped preview available',
+      emptyMessage: 'PlugCore did not produce a schema-shaped event for this simulation.',
+      meta: simulation?.policy?.schemaProfile ?? 'Schema profile',
+    },
+    {
+      id: 'canonical',
+      tabLabel: 'Canonical event',
+      stageTitle: 'Canonical event preview',
+      stageSummary: 'Inspect the emitted PlugCore event before schema shaping or delivery-specific transformations change the payload.',
+      value: simulation?.canonicalEvent ?? null,
+      codeClassName: 'code-block-runtime',
+      emptyTitle: 'No canonical event emitted',
+      emptyMessage: 'This simulation did not produce a canonical event preview.',
+      meta: simulation?.droppedByProcessor ? 'Dropped before emission' : 'Pre-schema evidence',
+    },
+    {
+      id: 'routing',
+      tabLabel: 'Routing summary',
+      stageTitle: 'Routing summary',
+      stageSummary: 'See which configured outputs or templates matched this event before you inspect the payload details.',
+      value: simulation?.routing ?? null,
+      codeClassName: 'code-block-runtime',
+      emptyTitle: 'No routing summary available',
+      emptyMessage: 'PlugCore did not return routing details for this simulation.',
+      meta: routingEntries.length > 0
+        ? `${formatNumber(matchedRouteCount)} of ${formatNumber(routingEntries.length)} matched`
+        : 'No outputs configured',
+    },
+  ];
+}
+
+function buildSimulationSourceSummary(source: SimulationPreview['source']): string {
+  if (!source) {
+    return 'Inspect exactly how PlugCore would route and shape this event.';
+  }
+
+  const sourceLabel = source.type === 'recent'
+    ? `Recent event #${source.seq ?? '?'}`
+    : 'Guided sample';
+  const routeLabel = [source.method, source.path].filter(Boolean).join(' ');
+  const statusLabel = typeof source.statusCode === 'number' ? ` -> ${source.statusCode}` : '';
+  const channelLabel = source.channel ? ` on the ${source.channel} channel` : '';
+
+  return `${sourceLabel}${routeLabel ? ` replaying ${routeLabel}` : ''}${statusLabel}${channelLabel}.`;
+}
+
+function buildLeadSourceDetail(source: SimulationPreview['source']): string {
+  const routeLabel = [source?.method, source?.path].filter(Boolean).join(' ');
+  const channelLabel = source?.channel ? `${source.channel} channel` : 'Runtime source';
+  if (!routeLabel) {
+    return channelLabel;
+  }
+  if (typeof source?.statusCode === 'number') {
+    return `${routeLabel} -> ${source.statusCode} on the ${channelLabel}`;
+  }
+  return `${routeLabel} on the ${channelLabel}`;
+}
+
+function buildMatchedRouteDetail(routingEntries: SimulationRoutingEntry[]): string {
+  const matchedLabels = routingEntries
+    .filter((entry) => entry.matched)
+    .map((entry) => entry.label ?? entry.id ?? 'matched output');
+
+  if (matchedLabels.length === 0) {
+    return routingEntries.length > 0
+      ? 'Configured outputs stay visible even when none of them matched this event.'
+      : 'Routing-only preview until the live config exposes outputs or templates.';
+  }
+
+  return summarizeList(matchedLabels, 'Matched outputs');
+}
+
+function buildRunFactEntries(
+  simulation: SimulationPreview,
+  routingEntries: SimulationRoutingEntry[],
+  targetLabel: string,
+): Array<{ label: string; value: string }> {
+  const matchedRouteCount = routingEntries.filter((entry) => entry.matched).length;
+  const routeLabel = [simulation.source?.method, simulation.source?.path].filter(Boolean).join(' ');
+  const statusLabel = typeof simulation.source?.statusCode === 'number'
+    ? ` -> ${simulation.source.statusCode}`
+    : '';
+
+  return [
+    {
+      label: 'Source',
+      value: simulation.source?.type === 'recent'
+        ? `Recent event #${simulation.source?.seq ?? '?'}`
+        : 'Guided sample',
+    },
+    {
+      label: 'Route',
+      value: routeLabel ? `${routeLabel}${statusLabel}` : 'Route unavailable',
+    },
+    {
+      label: 'Target',
+      value: targetLabel,
+    },
+    {
+      label: 'Result',
+      value: simulation.droppedByProcessor
+        ? `Dropped by ${String(simulation.droppedByProcessor)}`
+        : `${formatNumber(matchedRouteCount)} of ${formatNumber(routingEntries.length)} route${routingEntries.length === 1 ? '' : 's'} matched`,
+    },
+  ];
+}
+
+function buildPolicyEntries(
+  policy: SimulationPreview['policy'],
+): Array<{ label: string; value: string }> {
+  const enrichmentProfiles = summarizeList(policy?.enrichmentProfiles, 'None');
+  const processorLabels = summarizeList(
+    policy?.processors?.map((processor) => processor.name ?? processor.id ?? processor.type ?? 'processor'),
+    'No processors',
+  );
+  const redactionLabel = policy?.privacy?.redaction?.template
+    ?? policy?.privacy?.redaction?.profile
+    ?? 'Default redaction';
+  const maskingLabel = policy?.privacy?.masking?.enabled
+    ? policy.privacy.masking.template ?? `${formatNumber(policy.privacy.masking.maskFields?.length ?? 0)} masked field rule(s)`
+    : 'Masking disabled';
+
+  return [
+    {
+      label: 'Schema profile',
+      value: policy?.schemaProfile ?? 'plugcore',
+    },
+    {
+      label: 'Enrichment',
+      value: enrichmentProfiles,
+    },
+    {
+      label: 'Processors',
+      value: processorLabels,
+    },
+    {
+      label: 'Privacy',
+      value: `${redactionLabel} / ${maskingLabel}`,
+    },
+  ];
+}
+
+function getTargetLabel(value: string, options: Array<{ value: string; label: string }>): string {
+  const selectedOption = options.find((option) => option.value === value);
+  return selectedOption?.label ?? 'Routing summary only';
+}
+
+function getTargetPreviewMeta(targetPreview: unknown): string {
+  if (!targetPreview || typeof targetPreview !== 'object') {
+    return 'No target selected';
+  }
+
+  const previewRecord = targetPreview as Record<string, unknown>;
+  const transport = typeof previewRecord.transport === 'string' ? previewRecord.transport.toUpperCase() : 'Target';
+  const label = typeof previewRecord.label === 'string'
+    ? previewRecord.label
+    : typeof previewRecord.id === 'string'
+      ? previewRecord.id
+      : 'preview';
+
+  return `${transport} · ${label}`;
+}
+
+function summarizeList(values: string[] | undefined, emptyLabel: string, limit = 2): string {
+  if (!values || values.length === 0) {
+    return emptyLabel;
+  }
+
+  if (values.length <= limit) {
+    return values.join(', ');
+  }
+
+  return `${values.slice(0, limit).join(', ')} +${values.length - limit} more`;
 }
