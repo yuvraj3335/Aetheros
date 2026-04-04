@@ -23,21 +23,29 @@ describe('React operator UI shell', () => {
   it('renders the React shell with job-based nav groups and inline setup progress', async () => {
     renderOperatorUiAt('/ui/');
 
+    const primaryNav = screen.getByLabelText('Primary navigation');
+
     expect(screen.getByRole('heading', { name: 'Operator UI' })).toBeInTheDocument();
     expect(screen.getAllByText('Start Here')[0]).toBeInTheDocument();
     expect(screen.getByText('Inspect')).toBeInTheDocument();
     expect(screen.getByText('Ship')).toBeInTheDocument();
-    expect(screen.getByText('Build')).toBeInTheDocument();
     expect(screen.getByText('Reference')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Starter recipes' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Guides & API' })).toBeInTheDocument();
+    expect(within(primaryNav).getAllByRole('link')).toHaveLength(9);
+    expect(within(primaryNav).getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(within(primaryNav).getByRole('link', { name: 'Starter recipes' })).toBeInTheDocument();
+    expect(within(primaryNav).getByRole('link', { name: 'Guides & API' })).toBeInTheDocument();
+    expect(within(primaryNav).queryByRole('link', { name: 'Channel policy' })).not.toBeInTheDocument();
+    expect(within(primaryNav).queryByRole('link', { name: 'Metrics' })).not.toBeInTheDocument();
+    expect(within(primaryNav).queryByRole('link', { name: 'Recovery queue' })).not.toBeInTheDocument();
+    expect(within(primaryNav).queryByRole('link', { name: 'Shared templates' })).not.toBeInTheDocument();
+    expect(within(primaryNav).queryByRole('link', { name: 'Processing' })).not.toBeInTheDocument();
+    expect(within(primaryNav).queryByRole('link', { name: 'Advanced config' })).not.toBeInTheDocument();
     expect(screen.queryByText(/\/ui-legacy/i)).not.toBeInTheDocument();
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     await screen.findByText('Quick paths');
     await waitFor(() => {
-      const setupLink = screen.getByRole('link', { name: 'Setup' });
+      const setupLink = within(primaryNav).getByRole('link', { name: 'Setup' });
       expect(setupLink).toHaveAttribute('href', '/ui/setup');
       expect(within(setupLink).getByText('Complete')).toHaveClass('nav-link-meta');
       expect(screen.getByText('Logging active')).toHaveClass('topbar-status-item');
@@ -103,6 +111,38 @@ describe('React operator UI shell', () => {
     expect(await screen.findByRole('link', { name: 'API docs' })).toHaveAttribute('href', '/api-docs');
   });
 
+  it('shows delivery contextual tabs while keeping Delivery active in the primary nav on secondary runtime routes', async () => {
+    renderOperatorUiAt('/ui/channels');
+
+    const primaryNav = screen.getByLabelText('Primary navigation');
+
+    await screen.findByRole('heading', { name: 'Channels' });
+    expect(within(primaryNav).queryByRole('link', { name: 'Channel policy' })).not.toBeInTheDocument();
+    expect(within(primaryNav).getByRole('link', { name: 'Delivery' })).toHaveAttribute('aria-current', 'page');
+
+    const contextualNav = screen.getByRole('navigation', { name: 'Delivery workspace navigation' });
+    expect(within(contextualNav).getByRole('link', { name: 'Delivery' })).toHaveAttribute('href', '/ui/delivery');
+    expect(within(contextualNav).getByRole('link', { name: 'Channel policy' })).toHaveAttribute('aria-current', 'page');
+    expect(within(contextualNav).getByRole('link', { name: 'Metrics' })).toHaveAttribute('href', '/ui/metrics');
+    expect(within(contextualNav).getByRole('link', { name: 'Recovery queue' })).toHaveAttribute('href', '/ui/spillover');
+  });
+
+  it('shows configuration contextual tabs while keeping Destinations active in the primary nav on secondary authoring routes', async () => {
+    renderOperatorUiAt('/ui/configuration');
+
+    const primaryNav = screen.getByLabelText('Primary navigation');
+
+    await screen.findByRole('heading', { name: 'Configuration' });
+    expect(within(primaryNav).queryByRole('link', { name: 'Advanced config' })).not.toBeInTheDocument();
+    expect(within(primaryNav).getByRole('link', { name: 'Destinations' })).toHaveAttribute('aria-current', 'page');
+
+    const contextualNav = screen.getByRole('navigation', { name: 'Configuration workspace navigation' });
+    expect(within(contextualNav).getByRole('link', { name: 'Destinations' })).toHaveAttribute('href', '/ui/outputs');
+    expect(within(contextualNav).getByRole('link', { name: 'Shared templates' })).toHaveAttribute('href', '/ui/reuse');
+    expect(within(contextualNav).getByRole('link', { name: 'Processing' })).toHaveAttribute('href', '/ui/processing');
+    expect(within(contextualNav).getByRole('link', { name: 'Advanced config' })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('shows incomplete setup progress on the setup nav destination', async () => {
     installOperatorUiMocks(createFirstRunOperatorUiFixtures());
 
@@ -110,7 +150,7 @@ describe('React operator UI shell', () => {
 
     await screen.findByRole('heading', { name: 'Dashboard' });
     await waitFor(() => {
-      const setupLink = screen.getByRole('link', { name: 'Setup' });
+      const setupLink = within(screen.getByLabelText('Primary navigation')).getByRole('link', { name: 'Setup' });
       expect(setupLink).toHaveAttribute('href', '/ui/setup');
       expect(within(setupLink).getByText('4/5 complete')).toHaveClass('nav-link-meta');
     });
@@ -133,26 +173,34 @@ describe('React operator UI shell', () => {
   });
 
   it.each([
-    ['/ui/', 'Dashboard'],
-    ['/ui/capabilities', 'Catalog'],
-    ['/ui/setup', 'Setup'],
-    ['/ui/recipes', 'Starter recipes'],
-    ['/ui/learn', 'Guides & API'],
-    ['/ui/channels', 'Channel policy'],
-    ['/ui/outputs', 'Destinations'],
-    ['/ui/events', 'Live events'],
-    ['/ui/simulator', 'Payload tests'],
-    ['/ui/delivery', 'Delivery'],
-    ['/ui/spillover', 'Recovery queue'],
-    ['/ui/metrics', 'Metrics'],
-    ['/ui/reuse', 'Shared templates'],
-    ['/ui/processing', 'Processing'],
-    ['/ui/configuration', 'Advanced config'],
-  ])('marks %s as the active navigation destination', async (pathname, label) => {
+    { pathname: '/ui/', primaryLabel: 'Dashboard' },
+    { pathname: '/ui/capabilities', primaryLabel: 'Catalog' },
+    { pathname: '/ui/setup', primaryLabel: 'Setup' },
+    { pathname: '/ui/recipes', primaryLabel: 'Starter recipes' },
+    { pathname: '/ui/learn', primaryLabel: 'Guides & API' },
+    { pathname: '/ui/outputs', primaryLabel: 'Destinations', contextualLabel: 'Destinations', contextualNavLabel: 'Configuration workspace navigation' },
+    { pathname: '/ui/events', primaryLabel: 'Live events' },
+    { pathname: '/ui/simulator', primaryLabel: 'Payload tests' },
+    { pathname: '/ui/delivery', primaryLabel: 'Delivery', contextualLabel: 'Delivery', contextualNavLabel: 'Delivery workspace navigation' },
+    { pathname: '/ui/channels', primaryLabel: 'Delivery', contextualLabel: 'Channel policy', contextualNavLabel: 'Delivery workspace navigation' },
+    { pathname: '/ui/spillover', primaryLabel: 'Delivery', contextualLabel: 'Recovery queue', contextualNavLabel: 'Delivery workspace navigation' },
+    { pathname: '/ui/metrics', primaryLabel: 'Delivery', contextualLabel: 'Metrics', contextualNavLabel: 'Delivery workspace navigation' },
+    { pathname: '/ui/reuse', primaryLabel: 'Destinations', contextualLabel: 'Shared templates', contextualNavLabel: 'Configuration workspace navigation' },
+    { pathname: '/ui/processing', primaryLabel: 'Destinations', contextualLabel: 'Processing', contextualNavLabel: 'Configuration workspace navigation' },
+    { pathname: '/ui/configuration', primaryLabel: 'Destinations', contextualLabel: 'Advanced config', contextualNavLabel: 'Configuration workspace navigation' },
+  ])('marks %s as the active navigation destination', async ({ pathname, primaryLabel, contextualLabel, contextualNavLabel }) => {
     renderOperatorUiAt(pathname);
 
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
+      expect(within(screen.getByLabelText('Primary navigation')).getByRole('link', { name: primaryLabel })).toHaveAttribute('aria-current', 'page');
+
+      if (!contextualLabel || !contextualNavLabel) {
+        return;
+      }
+
+      expect(
+        within(screen.getByRole('navigation', { name: contextualNavLabel })).getByRole('link', { name: contextualLabel }),
+      ).toHaveAttribute('aria-current', 'page');
     });
   });
 
@@ -162,7 +210,10 @@ describe('React operator UI shell', () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe('/ui/configuration');
     });
-    expect(screen.getByRole('link', { name: 'Advanced config' })).toHaveAttribute('aria-current', 'page');
+    expect(within(screen.getByLabelText('Primary navigation')).getByRole('link', { name: 'Destinations' })).toHaveAttribute('aria-current', 'page');
+    expect(
+      within(screen.getByRole('navigation', { name: 'Configuration workspace navigation' })).getByRole('link', { name: 'Advanced config' }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 
   it('supports deep links under the /ui-legacy compatibility basename', async () => {

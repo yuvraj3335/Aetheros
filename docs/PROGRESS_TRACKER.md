@@ -75,10 +75,11 @@
 <!-- Changed 2026-04-04: completed P82-T3 by documenting the browser-auth CSRF threat model in docs/SECURITY_HARDENING.md plus docs/plugcore-threat-model.md, confirming the shipped PlugCore-owned browser flow uses sessionStorage-backed explicit headers instead of PlugCore-issued cookies/sessions, and advancing the next recommended task to P82-T4 while leaving P94 available in parallel. -->
 <!-- Changed 2026-04-04: 2026-04-04 re-audit found P100–P106 materially improved the UI but did not certify it as enterprise-grade. P106-T2 certification invalidated. P100–P106 reclassified as partial success. Seeded Recovery II programme P110–P119 as the active UI path. P110-T1 (truth reset) is the next recommended task for UI work. P82-T4 remains active for security work. Total task count updated to 251. -->
 <!-- Changed 2026-04-04: completed P110-T1 by reconciling the audit, architecture, roadmap, tracker, and agent docs around the 2026-04-04 re-audit, explicitly invalidating P106-T2 certification claims, closing Phase 110, and advancing the active UI path to P111-T1 without changing product code. -->
+<!-- Changed 2026-04-04: completed P111-T1 by reducing the desktop primary sidebar to 9 destinations, moving the 6 secondary routes into delivery/configuration contextual subnavs while preserving deep-link aliases, capturing full desktop/mobile Playwright evidence under output/playwright/p111-t1/, and advancing the active UI path to P111-T2. -->
 > **Last Updated:** 2026-04-04
 > **Current Phase:** P111 — Shell navigation and route architecture recovery (UI path) / P82 — Enterprise security posture and IAM foundation (security path)
-> **Current Task:** P111-T1 — Primary nav reduction and contextual subnav
-> **Overall Status:** PlugCore has broad functional coverage and a shipped React operator UI. The 2026-04-04 re-audit remains the current UI truth: `P100–P106` materially improved the product but did not certify it as enterprise-grade, and `P106-T2`'s "no further UI changes required" conclusion is invalidated. `P110` has now completed the docs-only truth reset, so Recovery II implementation begins at `P111` with measurable R1–R8 criteria defined in `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.11.7. `P82-T4` remains the active security follow-up. `P94` and `P108` can run in parallel (no UI dependencies).
+> **Current Task:** P111-T2 — Mobile drawer hierarchy and shell chrome budget
+> **Overall Status:** PlugCore has broad functional coverage and a shipped React operator UI. The 2026-04-04 re-audit remains the current UI truth: `P100–P106` materially improved the product but did not certify it as enterprise-grade, and `P106-T2`'s "no further UI changes required" conclusion is invalidated. `P110` completed the docs-only truth reset, and `P111-T1` has now shipped the first Recovery II shell slice by cutting desktop primary navigation from 15 destinations to 9 and introducing contextual delivery/configuration subnavs for the preserved secondary routes. `P111-T2` is now the active UI follow-up for the mobile drawer and shell-chrome budget, `P82-T4` remains the active security follow-up, and `P94` plus `P108` can still run in parallel (no UI dependencies).
 
 ---
 
@@ -207,7 +208,7 @@
 | P109 | Config validation and input safety hardening | pending | 2 | 0 |
 | | **--- Enterprise UI Recovery II (Active UI Path) ---** | | | |
 | P110 | Truth reset and roadmap correction | done | 1 | 1 |
-| P111 | Shell navigation and route architecture recovery | pending | 2 | 0 |
+| P111 | Shell navigation and route architecture recovery | pending | 2 | 1 |
 | P112 | Typography and alignment system replacement | pending | 2 | 0 |
 | P113 | Shell/page-template/container reset | pending | 2 | 0 |
 | P114 | Dashboard first-impression rebuild | pending | 1 | 0 |
@@ -216,7 +217,7 @@
 | P117 | Policy library and config-review recovery | pending | 2 | 0 |
 | P118 | Discovery, catalog, and help recovery | pending | 2 | 0 |
 | P119 | Final token polish, responsive hardening, and certification | pending | 2 | 0 |
-| **Total** | | | **251** | **183** |
+| **Total** | | | **251** | **184** |
 
 ---
 
@@ -685,6 +686,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-04-04 | P111-T1 | Completed the first Recovery II shell-navigation slice by reducing the desktop primary sidebar from 15 destinations to 9, preserving `/channels`, `/metrics`, `/spillover`, `/reuse`, `/processing`, and `/configuration` as direct deep-link routes surfaced through delivery/configuration contextual subnavs instead of top-level sidebar items, and capturing before/after desktop/mobile Playwright evidence under `output/playwright/p111-t1/`. Re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 939 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P110-T1 | Completed the docs-only Recovery II truth reset by reconciling `AGENTS.md`, `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`, `docs/MASTER_PLAN.md`, `docs/PROGRESS_TRACKER.md`, and `docs/UI_BACKEND_ARCHITECTURE.md` around the 2026-04-04 re-audit, reclassifying `P100–P106` as partial success, explicitly invalidating the `P106-T2` certification claims, closing Phase 110, and moving the active UI path to `P111-T1`. Verified the five planning docs are consistent and that no application code changed. | Codex GPT-5 |
 | 2026-04-04 | P82-T3 | Completed the browser-auth CSRF hardening slice by documenting the shipped threat model in `docs/SECURITY_HARDENING.md` plus `docs/plugcore-threat-model.md`, confirming PlugCore's first-party browser auth stays on sessionStorage-backed explicit headers rather than PlugCore-issued cookies or server-side sessions, and capturing the residual CSRF responsibility for upstream cookie- or cert-backed browser auth outside PlugCore. Re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 937 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P82-T2 | Completed the RBAC foundation slice by adding `admin` and `viewer` roles to admin API keys with default-`admin` compatibility, enforcing viewer `403` responses on mutating admin operations while preserving authenticated read access, aligning the OpenAPI/bootstrap schema/generated types with the new role contract, and documenting recommended admin/viewer key usage in `docs/SECURITY_HARDENING.md`. Re-ran focused admin/config regressions, `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 937 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
@@ -1150,7 +1152,7 @@
 
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
-| P111-T1 | Primary nav reduction and contextual subnav | pending | P110-T1 | — | — | — | — | — | Desktop primary nav capped at 10 destinations. `/channels`, `/metrics`, `/spillover`, `/reuse`, `/processing`, `/configuration` become deep-link aliases or contextual tabs. R1 must pass. |
+| P111-T1 | Primary nav reduction and contextual subnav | done | P110-T1 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `src/ui/react-app/src/{navigation-model,shell}.ts{x}`, `src/ui/react-app/src/styles.css`, `tests/unit/ui-react/{operator-ui-shell,operator-ui-guardrails}.test.tsx`, `output/playwright/p111-t1/{before,after}/**` | `Playwright before/after at 1440x1600 and 430x1200 under output/playwright/p111-t1/`; measured desktop primary-nav count from 15 to 9 with contextual delivery/configuration subnavs preserving all 6 secondary deep-link routes; `npm run lint`; `npm run build`; `npm test` | Reduced the desktop primary nav to 9 destinations, removed `/channels`, `/metrics`, `/spillover`, `/reuse`, `/processing`, and `/configuration` from the sidebar, surfaced them through contextual subnavs tied to `Delivery` and `Destinations`, preserved `/config -> /configuration` plus `/ui-legacy/*` compatibility, and kept all existing route labels/deep links working. |
 | P111-T2 | Mobile drawer hierarchy and shell chrome budget | pending | P111-T1 | — | — | — | — | — | Mobile drawer fits one screen before scroll (R7). Shell chrome ≤96px on desktop (R2). |
 
 ### Phase 112: Typography and Alignment System Replacement (Recovery II)
@@ -1212,7 +1214,7 @@
 
 ## Next Recommended Task
 
-**P111-T1** — Primary nav reduction and contextual subnav (see Phase 111 above). This is the active UI path.
+**P111-T2** — Mobile drawer hierarchy and shell chrome budget (see Phase 111 above). This is the active UI path.
 
 **Parallel security track:** `P82-T4` (supply chain and SBOM documentation) remains active. `P94-T1` can run in parallel with both tracks.
 
@@ -1220,7 +1222,7 @@
 
 **Active UI path (P110–P119):**
 - **P110** (Truth Reset) — complete; docs-only roadmap correction.
-- **P111** (Shell Navigation) — primary nav capped at 10, contextual subnav, mobile drawer one-screen. Active now.
+- **P111** (Shell Navigation) — `P111-T1` complete; `P111-T2` now active for mobile drawer one-screen and shell chrome budget.
 - **P112** (Typography) — `Geist Sans` primary face, explicit type roles, one left-edge grid.
 - **P113** (Page Templates) — ≤4 above-the-fold modules, support rails ≤24%, no nested chrome.
 - **P114** (Dashboard) — one dominant CTA (no-traffic), one primary evidence block (with-traffic).
@@ -1263,7 +1265,7 @@
 >
 > **Product identity:** PlugCore is a **drop-in observability sidecar** that competes on Developer Experience and time-to-first-log, not raw proxy throughput. The UI is the primary configuration surface; YAML is the advanced escape hatch.
 >
-> **Current state (183 tasks done, remaining roadmap work concentrated in Recovery II implementation and enterprise hardening, 4 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, partner profiles, reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, config history/rollback, event inspector search, payload simulation, guided onboarding, a focused admin service layer, SSE-driven runtime updates with `ETag` support, a Vite-built React operator UI served at `/ui`, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, default-enabled in-memory admin rate limiting, structured auth audit logging, loopback-only admin binding by default, admin/viewer RBAC, and the documented browser-auth CSRF threat model. The product is functionally broad, but the 2026-04-04 re-audit reset the UI truth: `P100–P106` materially improved the interface without certifying it, `P110` has now reconciled the planning docs to that truth, and `P111` is the next UI implementation slice. `P82-T4` remains the parallel security follow-up, `P94-T1` and `P108-T1` still can run in parallel, and `P98` now depends on the stabilized post-`P119` visual system.
+> **Current state (184 tasks done, remaining roadmap work concentrated in Recovery II implementation and enterprise hardening, 4 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, partner profiles, reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, config history/rollback, event inspector search, payload simulation, guided onboarding, a focused admin service layer, SSE-driven runtime updates with `ETag` support, a Vite-built React operator UI served at `/ui`, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, default-enabled in-memory admin rate limiting, structured auth audit logging, loopback-only admin binding by default, admin/viewer RBAC, and the documented browser-auth CSRF threat model. The product is functionally broad, but the 2026-04-04 re-audit reset the UI truth: `P100–P106` materially improved the interface without certifying it, `P110` reconciled the planning docs to that truth, and `P111-T1` has now shipped the first shell-navigation recovery slice. `P111-T2` is the next UI implementation slice, `P82-T4` remains the parallel security follow-up, `P94-T1` and `P108-T1` still can run in parallel, and `P98` now depends on the stabilized post-`P119` visual system.
 >
 > **PRIORITY ORDER (strictly enforced):**
 >

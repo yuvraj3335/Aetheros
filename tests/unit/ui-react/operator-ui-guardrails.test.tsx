@@ -131,6 +131,8 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/configuration',
       heading: 'Configuration',
       selectors: [
+        '.contextual-subnav-shell',
+        '.contextual-subnav',
         '.page-template-review',
         '.page-template-split',
         '.page-template-main',
@@ -143,6 +145,8 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/channels',
       heading: 'Channels',
       selectors: [
+        '.contextual-subnav-shell',
+        '.contextual-subnav',
         '.page-template-operations',
         '.page-header',
         '.runtime-workspace-card.runtime-comparison-card',
@@ -152,6 +156,8 @@ describe('React operator UI visual guardrails', () => {
       pathname: '/ui/outputs',
       heading: 'Outputs',
       selectors: [
+        '.contextual-subnav-shell',
+        '.contextual-subnav',
         '.page-template-authoring',
         '.page-template-split',
         '.page-template-main',

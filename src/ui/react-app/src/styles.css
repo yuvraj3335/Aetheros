@@ -374,6 +374,7 @@ textarea {
 }
 
 .nav-link:focus-visible,
+.contextual-subnav-link:focus-visible,
 .topbar-link:focus-visible,
 .docs-link:focus-visible,
 .button:focus-visible,
@@ -567,6 +568,75 @@ textarea {
 .topbar-link-button {
   cursor: pointer;
   font: inherit;
+}
+
+.contextual-subnav-shell {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem var(--shell-inline-padding);
+  border-bottom: 1px solid var(--border-subtle);
+  background: hsl(0 0% 100% / 0.58);
+}
+
+.contextual-subnav-label {
+  margin: 0;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  font-size: var(--type-secondary-label);
+  font-weight: var(--weight-secondary-label);
+}
+
+.contextual-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.contextual-subnav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.contextual-subnav-link:hover {
+  color: var(--text);
+  border-color: var(--border-subtle);
+  text-decoration: none;
+}
+
+.contextual-subnav-link:active {
+  transform: translateY(0);
+}
+
+.contextual-subnav-link-active {
+  color: var(--accent-deep);
+  border-color: var(--accent-border);
+  background: var(--surface-accent-soft);
+}
+
+.contextual-subnav-link-active:hover {
+  color: var(--accent-deep);
+  border-color: var(--accent-border);
+}
+
+.contextual-subnav-link-label {
+  white-space: nowrap;
 }
 
 .admin-auth-layer {
@@ -4569,10 +4639,27 @@ textarea {
     display: none;
   }
 
+  .contextual-subnav-shell {
+    padding: 1rem;
+  }
+
+  .contextual-subnav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.5rem;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .contextual-subnav::-webkit-scrollbar {
+    display: none;
+  }
+
   .topbar-status-list {
     flex-wrap: nowrap;
   }
 
+  .contextual-subnav-link,
   .topbar-kicker,
   .topbar-status-item,
   .topbar-link {

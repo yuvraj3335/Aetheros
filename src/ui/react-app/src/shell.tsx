@@ -13,10 +13,20 @@ import {
 import { formatUptime } from './lib/format.js';
 import { getPageLearnContext } from './lib/learn.js';
 import { buildSetupProgress } from './lib/setup-progress.js';
-import { getOperatorRouteDefinition, OPERATOR_NAV_GROUPS, OPERATOR_NAV_ITEMS } from './navigation-model.js';
+import {
+  getOperatorContextualNav,
+  getOperatorPrimaryNavDefinition,
+  getOperatorRouteDefinition,
+  OPERATOR_NAV_GROUPS,
+  OPERATOR_PRIMARY_NAV_ITEMS,
+} from './navigation-model.js';
 import { useOperatorUiState } from './lib/ui-state.js';
 
-function linkClass({ isActive }: { isActive: boolean }): string {
+function contextualLinkClass({ isActive }: { isActive: boolean }): string {
+  return isActive ? 'contextual-subnav-link contextual-subnav-link-active' : 'contextual-subnav-link';
+}
+
+function primaryLinkClass(isActive: boolean): string {
   return isActive ? 'nav-link nav-link-active' : 'nav-link';
 }
 
@@ -58,6 +68,14 @@ export function AppShell(): JSX.Element {
   });
   const learnContext = getPageLearnContext(location.pathname);
   const activeRoute = getOperatorRouteDefinition(location.pathname);
+  const activePrimaryRoute = getOperatorPrimaryNavDefinition(location.pathname);
+  const contextualNav = getOperatorContextualNav(location.pathname);
+  const primaryNavSections = OPERATOR_NAV_GROUPS
+    .map((group) => ({
+      ...group,
+      items: OPERATOR_PRIMARY_NAV_ITEMS.filter((item) => item.group === group.key),
+    }))
+    .filter((group) => group.items.length > 0);
   const sidebarId = 'operator-primary-sidebar';
   const healthStatus = healthQuery.data
     ? getTopbarHealthStatus(healthQuery.data.uptime)
@@ -159,24 +177,28 @@ export function AppShell(): JSX.Element {
         </div>
 
         <nav className="sidebar-nav">
-          {OPERATOR_NAV_GROUPS.map((group) => (
+          {primaryNavSections.map((group) => (
             <div key={group.key} className="sidebar-nav-section" data-nav-group={group.key}>
               <p className="sidebar-group-label">{group.label}</p>
               <div className="sidebar-nav-links">
-                {OPERATOR_NAV_ITEMS.filter((item) => item.group === group.key).map((item) => (
-                  <NavLink
+                {group.items.map((item) => {
+                  const isActive = activePrimaryRoute?.path === item.path;
+
+                  return (
+                    <Link
                     key={item.path}
-                    end={item.end}
                     to={item.path}
-                    className={linkClass}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={primaryLinkClass(isActive)}
                     onClick={() => closeSidebar()}
                   >
                     <span className="nav-link-label">{item.navLabel}</span>
                     {item.path === '/setup' ? (
                       <span aria-hidden="true" className="nav-link-meta">{setupProgressLabel}</span>
                     ) : null}
-                  </NavLink>
-                ))}
+                    </Link>
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -229,6 +251,24 @@ export function AppShell(): JSX.Element {
             </a>
           </div>
         </header>
+
+        {contextualNav ? (
+          <div className="contextual-subnav-shell">
+            <p className="contextual-subnav-label">{contextualNav.definition.label}</p>
+            <nav aria-label={contextualNav.definition.ariaLabel} className="contextual-subnav">
+              {contextualNav.items.map((item) => (
+                <NavLink
+                  key={item.path}
+                  end={item.end}
+                  to={item.path}
+                  className={contextualLinkClass}
+                >
+                  <span className="contextual-subnav-link-label">{item.navLabel}</span>
+                </NavLink>
+              ))}
+            </nav>
+          </div>
+        ) : null}
 
         <div className="page-shell" data-route-template={activeRoute?.template}>
           <Outlet />
