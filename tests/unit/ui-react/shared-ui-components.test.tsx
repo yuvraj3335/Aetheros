@@ -569,6 +569,10 @@ describe('shared UI components', () => {
     const rootRule = extractSelectorRule(':root');
     const pageShellRule = extractSelectorRule('.page-shell');
     const topbarRule = extractSelectorRule('.topbar');
+    const topbarContextRule = extractSelectorRule('.topbar-context');
+    const topbarStatusListRule = extractSelectorRule('.topbar-status-list');
+    const contextualSubnavShellRule = extractSelectorRule('.contextual-subnav-shell');
+    const contextualSubnavRule = extractSelectorRule('.contextual-subnav');
     const pageHeaderRule = extractSelectorRule('.page-header');
     const pageTemplateSplitRule = extractSelectorRule('.page-template-split');
     const pageTemplateRailRule = extractSelectorRule('.page-template-split > .page-template-rail');
@@ -615,7 +619,16 @@ describe('shared UI components', () => {
     expect(rootRule).toContain('--alignment-action-width: 13rem');
 
     expect(pageShellRule).toContain('padding: 1.5rem var(--shell-inline-padding) 1.5rem');
-    expect(topbarRule).toContain('padding: 1rem var(--shell-inline-padding)');
+    expect(topbarRule).toContain('padding: 0.5rem var(--shell-inline-padding)');
+    expect(topbarContextRule).toContain('display: flex');
+    expect(topbarContextRule).toContain('align-items: center');
+    expect(topbarStatusListRule).toContain('flex-wrap: nowrap');
+    expect(topbarStatusListRule).toContain('overflow-x: auto');
+    expect(contextualSubnavShellRule).toContain('display: flex');
+    expect(contextualSubnavShellRule).toContain('align-items: center');
+    expect(contextualSubnavShellRule).toContain('padding: 0.5rem var(--shell-inline-padding)');
+    expect(contextualSubnavRule).toContain('flex-wrap: nowrap');
+    expect(contextualSubnavRule).toContain('overflow-x: auto');
     expect(pageHeaderRule).toContain('padding-inline: var(--route-content-inline)');
     expect(pageTemplateSplitRule).toContain('gap: 1rem');
     expect(pageTemplateRailRule).toContain('position: sticky');
