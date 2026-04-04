@@ -73,10 +73,11 @@
 <!-- Changed 2026-04-04: completed P112-T1 on the same React/OpenAPI/Fastify architecture by bundling Geist Sans into the shipped operator UI, defining explicit page-title/section/body/meta/label/code roles across shared React surfaces, capturing representative desktop/mobile Playwright evidence under output/playwright/p112-t1/, and advancing the active typography/alignment slice to P112-T2 without changing route/data-flow architecture. -->
 <!-- Changed 2026-04-04: completed P112-T2 on the same React/OpenAPI/Fastify architecture by tightening the shared support-rail width token to `20rem`, converting Channels to the shared dominant main/support grid, capturing full desktop/mobile Playwright evidence under output/playwright/p112-t2/, closing P112 with measured R3 evidence, and advancing the active typography/container follow-up to P113-T1 without changing route/data-flow architecture. -->
 <!-- Changed 2026-04-04: completed P113-T2 on the same React/OpenAPI/Fastify architecture by enforcing the desktop shell chrome budget at `95px` on contextual routes and `38–46px` on non-contextual routes, trimming duplicate above-fold summary copy across the audited authoring/discovery/support surfaces, capturing desktop/mobile Playwright evidence plus R2/R4 measurements under output/playwright/p113-t2/, closing P113, and advancing the active Recovery II follow-up to P114-T1 without changing route/data-flow architecture. -->
+<!-- Changed 2026-04-04: completed P120-T1 on the same React/OpenAPI/Fastify architecture by wiring Tailwind CSS v4 into Vite, adding the shared `cn()` utility, and locking the coexistence-phase Tailwind imports to theme + utilities without preflight so the legacy UI stays visually unchanged until P123 removes the old class system. -->
 
 > **Version:** 2.5.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80 and P89–P92 are historically shipped but were not sufficient to reach the enterprise UI bar**; `P99` is complete; `P100–P106` are historically complete as **partial success** after the 2026-04-04 re-audit invalidated `P106-T2`'s certification; `P110` is now complete as the docs-only truth reset; `P111` is complete after contextual-route shell chrome dropped to `92px`; `P112` is now complete after shipping `Geist Sans`, explicit text-role definitions, and measured R3 left-edge alignment across the audited authoring/review and ops routes; and `P113` is now complete after enforcing a `95px` contextual-route shell budget plus zero targeted duplicate-summary blocks above the fold on the audited authoring/discovery/support surfaces. `P114-T1` is the active Recovery II UI implementation slice. `P81` is complete with browser-scoped React admin auth, uncaught admin-error sanitization, in-memory admin rate limiting and abuse controls, the admin mTLS auditor narrative, explicit admin HTTP hardening, and structured auth audit logging, while `P82-T1` through `P82-T3` are complete and `P82-T4` is the active next hardening phase. The narrower `P93` plan remains superseded. See Section 11 plus `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`.
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80 and P89–P92 are historically shipped but were not sufficient to reach the enterprise UI bar**; `P99` is complete; `P100–P106` are historically complete as **partial success** after the 2026-04-04 re-audit invalidated `P106-T2`'s certification; `P110` is now complete as the docs-only truth reset; `P111` is complete after contextual-route shell chrome dropped to `92px`; `P112` is now complete after shipping `Geist Sans`, explicit text-role definitions, and measured R3 left-edge alignment across the audited authoring/review and ops routes; `P113` is now complete after enforcing a `95px` contextual-route shell budget plus zero targeted duplicate-summary blocks above the fold on the audited authoring/discovery/support surfaces; and `P120-T1` is now complete after wiring Tailwind CSS v4 into the Vite pipeline while intentionally omitting Tailwind preflight during coexistence so the legacy UI stays visually unchanged. `P120-T2` is the active UI implementation slice. `P81` is complete with browser-scoped React admin auth, uncaught admin-error sanitization, in-memory admin rate limiting and abuse controls, the admin mTLS auditor narrative, explicit admin HTTP hardening, and structured auth audit logging, while `P82-T1` through `P82-T3` are complete and `P82-T4` is the active next hardening phase. The narrower `P93` plan remains superseded. See Section 11 plus `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`.
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, design quality standards, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -420,6 +421,26 @@ These are explicit architectural non-goals for the V2 migration. If a future tas
 | **Vue, Svelte, or Angular** | React has the largest ecosystem, the most hiring pool, and the best TypeScript tooling. For a product targeting enterprise teams, React is the safest choice. |
 | **Hand-rolling another custom rendering layer** | The V1 experiment proved that custom rendering layers create scaling problems. Use the ecosystem. |
 | **Keeping `src/shared/api-types.ts` alongside OpenAPI** | Two sources of truth for the API contract will drift. The OpenAPI spec is the single source; TypeScript types are generated from it. |
+| **Writing new custom CSS component classes after P120** | The 2026-04-04 decision replaced `styles.css` hand-rolled components with shadcn/ui + Tailwind. New UI styles go in Tailwind utility classes or shadcn component variants — not in `styles.css`. The only exception is `:root` CSS variable token definitions. |
+
+---
+
+## 8a. Approved UI Component Layer (2026-04-04 decision)
+
+<!-- Added 2026-04-04: User decision to replace hand-rolled styles.css + ui.tsx with shadcn/ui + Tailwind CSS v4. -->
+
+The hand-rolled `styles.css` (5,185 lines) and custom `ui.tsx` component library are being replaced by:
+
+| Layer | Library | Notes |
+|-------|---------|-------|
+| **Utility CSS** | **Tailwind CSS v4** | Replaces all custom component CSS classes. During the coexistence phase (`P120–P122`), `styles.css` imports Tailwind theme + utilities without preflight so the legacy UI surfaces stay visually unchanged while old classes still exist. |
+| **UI primitives** | **shadcn/ui** | Components you own (not a runtime dependency) built on Radix UI. Accessible, unstyled-to-start, styled with Tailwind variants. Lives in `src/ui/react-app/src/components/ui/`. |
+| **Class merging** | `clsx` + `tailwind-merge` via `cn()` | Utility in `src/ui/react-app/src/lib/utils.ts`. |
+| **Design tokens** | CSS variables in `:root` | The only content that remains in `styles.css` after P123. |
+
+**Migration programme:** `P120` (infrastructure) → `P121` (atomic components) → `P122` (shell/layout) → `P123` (CSS cleanup + certification). After P123, all new UI code uses shadcn/ui + Tailwind exclusively.
+
+**Why shadcn/ui over MUI / Chakra / Ant Design:** Components are copied into the repo (you own them), built on accessible Radix primitives, styled with Tailwind (no CSS-in-JS runtime), easy to customize per-component without fighting a library's override system.
 
 ---
 
@@ -435,6 +456,7 @@ These are explicit architectural non-goals for the V2 migration. If a future tas
 | API key auth over OAuth/OIDC | Simplest secure option for a sidecar admin API. OAuth/OIDC can be added later if needed for SSO integration. |
 | Interface boundaries over direct plugin access | Enables testing without full plugin instantiation, prevents plugin internal changes from breaking the API surface, and documents the contract between layers. |
 | Enterprise docs phase (P69) | Compliance and security reviews require these artifacts. Shipping them alongside the technical changes prevents a documentation bottleneck at adoption time. |
+| shadcn/ui + Tailwind CSS v4 over hand-rolled CSS (2026-04-04) | 5,185-line custom `styles.css` had scaled to a maintenance burden and required every new UI pattern to be built from scratch. shadcn/ui gives accessible Radix-based primitives you own; Tailwind eliminates bespoke CSS class proliferation. Migration programme is P120–P123. |
 | V1 migration preserved, not reverted | The service layer (P60) and SSE infrastructure (P61) remain valid. Only the UI rendering layer (P62–P63) and shared types (P59) are replaced. |
 
 ---

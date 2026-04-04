@@ -1,9 +1,9 @@
 # Enterprise UI Recovery Audit
 
-> **Date:** 2026-04-03 (initial), 2026-04-04 (re-audit)
+> **Date:** 2026-04-03 (initial), 2026-04-04 (re-audit), 2026-04-04 (pre-migration diagnosis — Section 9)
 > **Scope:** Full operator UI audit across all reachable routes and major states
 > **Evidence:** `output/playwright/ui-recovery-audit-2026-04-03/` (initial), `output/playwright/ui-recovery-audit-2026-04-04/` (re-audit)
-> **Related planning phases:** `P99` complete, `P100–P106` historically complete (partial success), `P110` complete, `P111–P119` active
+> **Related planning phases:** `P99` complete, `P100–P106` historically complete (partial success), `P110–P113` complete, `P120–P123` active (framework migration), `P124` pending (post-migration re-audit), `P114–P119` pending (content rebuilds)
 
 ---
 
@@ -289,3 +289,158 @@ Every `P111–P119` task must:
 - Measure against R1–R8 criteria where applicable
 - Preserve backend/API behavior and existing route URLs
 - When the sidebar is simplified, old paths become deep-link aliases or contextual tabs rather than breaking links
+
+---
+
+## 9. Pre-Migration Comprehensive UI Diagnosis (2026-04-04)
+
+<!-- Added 2026-04-04: This section records the owner's full diagnosis of the current UI state, captured immediately before the shadcn/ui + Tailwind migration (P120–P123). Agents executing P124, P114–P119, and any subsequent UI task MUST read this section in full and treat every problem listed here as a mandatory fix target. Do not rationalize weak design choices. Do not claim the UI is good enough if these problems are still visible. -->
+
+> **Mandatory reading for:** P124-T1, P124-T2, P114–P119 (all tasks), P98.
+> **Instruction:** This is a blunt, honest diagnosis. Agents must not rationalize or minimize these findings. Every item is a fix target. The goal is a complete transformation of the UI quality to Vercel / GitHub / Linear aesthetic standards — clean, minimal, confident, data-forward — while preserving 100% of the existing features and backend API connections.
+
+---
+
+### 9.1 Core Problem Statement
+
+The UI still does **not** feel like a polished enterprise product. Despite structural improvements in P111–P113, the operator UI currently feels:
+
+- too boxy
+- too flat in the wrong way
+- too text-heavy
+- too spread out
+- too hard to scan
+- too hard to navigate
+- too weak in hierarchy
+- too inconsistent in alignment
+- too visually passive
+- too dense in some places and too empty in others
+- too amateur in composition for an enterprise observability/operator surface
+
+**The verdict: the product still looks ugly, bulky, confusing, and non-premium.** This is not acceptable. A complete visual revamp is explicitly approved. The product is under active development and trial — no design decision is locked.
+
+---
+
+### 9.2 Eight Systemic Problems (Required Fix Targets)
+
+Every one of these problems must be addressed in P124-T2 and the P114–P119 content rebuilds. Agents must audit against this list, not just R1–R8, when marking tasks done.
+
+#### Problem 1 — Navigation is weak and confusing
+
+- The left sidebar feels cramped, overlong, and poorly grouped.
+- Section labels like "Overview / Runtime / Configure" are not creating a strong enough mental model.
+- The navigation lacks rhythm, emphasis, and clear prioritization.
+- Important workflows are not surfaced strongly enough.
+- The product still feels hard to read spatially.
+
+**Required fix:** Navigation must feel like a Vercel or Linear-style sidebar — tight, purposeful, scannable in one glance, with strong visual hierarchy between primary and secondary destinations. Every destination must earn its place.
+
+#### Problem 2 — Pages are over-framed and full of heavy containers
+
+- Too many bordered boxes, panels, and enclosed regions on every page.
+- Large rectangular containers dominate and make everything feel bloated.
+- Sections do not breathe in a premium way; they feel trapped inside generic component shells.
+- This is the "fat ugly component box" problem — it has not been solved.
+
+**Required fix:** Eliminate gratuitous borders and box-shadow containers. Use whitespace, typography, and subtle dividers to create structure. shadcn/ui components must be configured to feel open and breathable, not closed and heavy. Think GitHub PR view, not typical admin panel.
+
+#### Problem 3 — Typography is not at enterprise quality
+
+- The font does not feel premium or distinctive enough.
+- Heading scale, label scale, metadata scale, and body scale are not working together cleanly.
+- Too much text has similar visual weight — hierarchy is weak.
+- Small labels, counters, helper text, and status text often feel misaligned or arbitrary.
+- Long text blocks become tiring because the typographic hierarchy is too weak.
+
+**Required fix:** Define and enforce a strict type scale using Tailwind + Geist Sans. Every text element must sit in an explicit role: page title, section heading, primary label, secondary label, body copy, metadata/muted, code. No ad-hoc sizing. The type system must look deliberate, not assembled.
+
+#### Problem 4 — Alignment is inconsistent throughout
+
+- Tags, headings, actions, counters, metadata, and supporting text do not sit on a disciplined visual grid.
+- Right-column actions and summaries often feel detached from the main content.
+- Multi-column layouts do not feel optically balanced.
+- Cards and list rows do not align tightly across sections.
+
+**Required fix:** All content must align to a single left edge. Right-column elements must optically relate to the main content, not float independently. Row-level alignment must be pixel-consistent across sections. Tailwind's spacing scale must be applied systematically, not opportunistically.
+
+#### Problem 5 — Pages feel simultaneously empty and crowded
+
+- Too much unused canvas in some places (large dead zones, thin forms in wide containers).
+- Other places cram too many text blocks into framed sections.
+- The composition does not properly control density.
+- The result is a UI that feels stretched and unintentional rather than purposeful.
+
+**Required fix:** Each route must have a deliberate density target. High-information surfaces (Events, Channels, Delivery) should be compact and information-dense. Guidance surfaces (Learn, Setup) should breathe more. No surface should have large blank areas adjacent to cramped text blocks.
+
+#### Problem 6 — Capabilities and Recipes are especially poor
+
+- These pages look like long, weakly structured documentation tables — not designed product surfaces.
+- Content scanning is poor.
+- Rows do not create enough rhythm or hierarchy.
+- Right-side contextual actions feel disconnected and weak.
+- The pages need a more opinionated information architecture, not cosmetic cleanup.
+
+**Required fix:** Capabilities must read like a product catalog (think Vercel's integrations page or Linear's feature list) — category-led, scan-optimized, with grouped CTAs that feel purposeful. Recipes must read like a comparison and selection tool — one dominant workspace, clear decision flow.
+
+#### Problem 7 — Setup flow is clunky and over-exposed
+
+- The setup page has too much empty space and a weak central composition.
+- The right rail adds structure, but the main form area still feels unfinished and under-designed.
+- Form controls are visually generic and not integrated into a strong page system.
+- The workflow still feels like a rough internal tool rather than a premium guided enterprise setup experience.
+
+**Required fix:** Setup must feel like a premium onboarding product — tight, guided, purposeful, with strong visual framing at each step. Form controls must look like first-class shadcn/ui components, not browser defaults. The review stage must feel like a confidence-building approval surface, not a JSON dump.
+
+#### Problem 8 — Preview and config screens are functionally useful but visually poor
+
+- Large JSON/config blocks dominate the screen without compositional control.
+- Supporting actions and summary information feel bolted on rather than integrated.
+- The page lacks a refined review-before-apply experience.
+- It needs stronger framing, hierarchy, code-view treatment, and decision-support structure.
+
+**Required fix:** Config/review screens must present a clear decision narrative: summary of what will change → human-readable impact → code evidence (collapsible or secondary) → confirm action. The code block should never be the first visual element. Use shadcn `card`, `collapsible`, and strong typographic hierarchy to frame the review surface.
+
+---
+
+### 9.3 Target Aesthetic: Vercel / GitHub / Linear
+
+The aesthetic target for the rebuilt UI is:
+
+| Dimension | Target |
+|-----------|--------|
+| **Overall feel** | Clean, minimal, confident — professional without being sterile |
+| **Colour palette** | Near-monochromatic neutral base with a single purposeful accent colour. No rainbow status badges without strong purpose. |
+| **Borders and containers** | Rare. Use whitespace and typography to separate regions, not boxes. When a border is used, it is a single 1px neutral line, never a heavy card shadow wall. |
+| **Spacing** | Generous and consistent. The 8px grid is non-negotiable. Every spacing decision uses the Tailwind scale — no arbitrary values. |
+| **Typography** | Strong hierarchy. Page titles are unmistakably titles. Section heads are clearly secondary. Metadata is clearly subordinate. There is never ambiguity about what level of the hierarchy a text element occupies. |
+| **Data surfaces** | Dense, row-first, left-aligned. Data should feel like it belongs in a professional tool, not a consumer app. Think GitHub commit list, Linear issue table, Vercel deployment log. |
+| **Navigation** | Short, purposeful, never more than 10 primary destinations. Secondary surfaces are tabs or contextual subnavs — never top-level. |
+| **Empty states** | Never "just blank". Every empty state has a clear single CTA and a one-line explanation of what this surface does. |
+| **Actions** | Placed where the eye already is, not bolted to corners. Destructive actions are clearly distinguished. |
+| **Status** | Communicated via small, purposeful badges with a neutral baseline. Healthy/normal states do not create visual noise. Only anomalies should stand out. |
+
+---
+
+### 9.4 Non-Negotiable Preservation Requirements
+
+A complete UI revamp is approved and encouraged. However, the following must be preserved without exception:
+
+1. **All 15 operator routes** must remain reachable at their existing URLs (or as deep-link aliases). No route may be silently removed.
+2. **All existing features** must remain functional — every form, every action, every API-connected data surface, every real-time update (SSE), every config operation.
+3. **Backend API connections** must not be broken. The TanStack Query hooks, SSE bridge, and API calls in `lib/api.ts` must continue to work.
+4. **Admin auth** (P81) must remain intact — the `AuthGate` component and admin API key flows must not be bypassed or removed.
+5. **Accessibility baseline** — shadcn/ui components are built on Radix UI primitives with accessible keyboard navigation. Do not override or remove ARIA roles.
+6. **Test coverage** — UI tests in `tests/unit/ui-react/` must pass after every task. Add or update tests if component APIs change.
+
+---
+
+### 9.5 What Agents Must Do Before Claiming P124-T2 or Any P114–P119 Task Done
+
+Agents must not claim a UI task is done because it "looks cleaner" or "passes R1–R8". For every UI task in P124 and P114–P119, agents must:
+
+1. **Run Playwright screenshots** at `1440x1600` and `430x1200` for all affected routes.
+2. **Check against Section 9.2** — explicitly state which of the 8 problems the task addresses and how.
+3. **Check against Section 9.3** — explicitly confirm the aesthetic reads as Vercel/GitHub/Linear-calibre, not as a generic admin panel.
+4. **Check against Section 9.4** — explicitly confirm all features, routes, and backend connections are preserved.
+5. **Report R1–R8 measurements** for the affected routes.
+6. **Do not rationalize.** If a section still looks like a "fat ugly component box", fix it before marking done.

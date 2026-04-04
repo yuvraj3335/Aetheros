@@ -1,5 +1,8 @@
-export function cn(...values: Array<string | false | null | undefined>): string {
-  return values.filter(Boolean).join(' ');
+import type { ClassValue } from 'clsx';
+import { cn as mergeClasses } from './utils.js';
+
+export function cn(...values: ClassValue[]): string {
+  return mergeClasses(...values);
 }
 
 export const classNames = cn;

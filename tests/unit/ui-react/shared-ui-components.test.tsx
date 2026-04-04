@@ -85,6 +85,10 @@ function parseCssRules(css: string): CssRule[] {
         continue;
       }
 
+      if (char === ';') {
+        selectorStart = i + 1;
+      }
+
       i += 1;
     }
   };

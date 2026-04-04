@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
@@ -23,7 +24,7 @@ const ADMIN_PROXY_PATHS = [
 export default defineConfig({
   root: UI_ROOT,
   base: '/ui/',
-  plugins: [react()],
+  plugins: [tailwindcss(), react()],
   server: {
     fs: {
       allow: [ROOT_DIR],

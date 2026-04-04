@@ -26,4 +26,16 @@ describe('React operator UI Vite config', () => {
     ]);
     expect(viteConfig.server?.fs?.allow).toContain(path.resolve(ROOT_DIR, '../../..'));
   });
+
+  it('registers the Tailwind CSS Vite plugin alongside React', () => {
+    const pluginNames = (viteConfig.plugins ?? [])
+      .flatMap((plugin) => Array.isArray(plugin) ? plugin : [plugin])
+      .map((plugin) => typeof plugin === 'object' && plugin ? plugin.name : String(plugin));
+
+    expect(pluginNames).toEqual(expect.arrayContaining([
+      '@tailwindcss/vite:scan',
+      '@tailwindcss/vite:generate:build',
+      'vite:react-babel',
+    ]));
+  });
 });

@@ -81,10 +81,11 @@
 <!-- Changed 2026-04-04: completed P112-T2 by tightening the shared support-rail width token to `20rem`, converting Channels to the same dominant main/support grid as the other operator surfaces, capturing full 15-route desktop/mobile Playwright evidence under output/playwright/p112-t2/, validating R3 measurements across the authoring/review and ops routes, closing Phase 112, and advancing the active UI path to P113-T1. -->
 <!-- Changed 2026-04-04: completed P113-T1 by consolidating Dashboard and Setup support content into single calmer guide surfaces, dropping Recipes onto a no-rail full-width review layout, tightening shared support rails to `13rem` max (`208px` at the audited 1440px routes), capturing Recovery II desktop/mobile Playwright before/after evidence under output/playwright/p113-t1/, and advancing the active UI path to P113-T2. -->
 <!-- Changed 2026-04-04: completed P113-T2 by enforcing the desktop shell chrome budget at `95px` on contextual routes, trimming non-contextual routes to `38–46px`, hiding duplicated above-fold summary copy across the audited authoring/discovery/support surfaces, capturing Recovery II desktop/mobile Playwright evidence plus R2/R4 measurements under output/playwright/p113-t2/, closing P113, and advancing the active UI path to P114-T1. -->
+<!-- Changed 2026-04-04: completed P120-T1 by wiring Tailwind CSS v4 into Vite, adding the shared `cn()` utility, and documenting a coexistence-phase correction: import Tailwind theme + utilities without preflight so the legacy CSS-driven UI remains visually unchanged until P123 removes the old class system. P120 remains active with P120-T2 next. -->
 > **Last Updated:** 2026-04-04
-> **Current Phase:** P114 — Dashboard first-impression rebuild (UI path) / P82 — Enterprise security posture and IAM foundation (security path)
-> **Current Task:** P114-T1 — Dashboard no-traffic and with-traffic rebuild
-> **Overall Status:** PlugCore has broad functional coverage and a shipped React operator UI. The 2026-04-04 re-audit remains the current UI truth: `P100–P106` materially improved the product but did not certify it as enterprise-grade, and `P106-T2`'s "no further UI changes required" conclusion is invalidated. `P110` completed the docs-only truth reset, Phase `P111` reduced desktop primary navigation from 15 destinations to 9 while keeping the mobile drawer within one screen at `430x1200`, and Phase `P112` completed the shared left-edge grid reset. Phase `P113` is now complete after cutting the Recovery II shell chrome to `95px` on the audited contextual routes (`/ui/configuration`, `/ui/channels`) and `38–46px` on the audited non-contextual routes, while driving targeted duplicate-summary selectors to `0` visible above-fold instances across Dashboard, Setup, Configuration, Recipes, Learn, and the shared support rails with desktop/mobile Playwright evidence under `output/playwright/p113-t2/`. `P114-T1` is now the active UI follow-up, `P82-T4` remains the active security follow-up, and `P94` plus `P108` can still run in parallel (no UI dependencies).
+> **Current Phase:** P120 — shadcn/ui + Tailwind infrastructure setup (UI framework migration) / P82 — Enterprise security posture and IAM foundation (security path)
+> **Current Task:** P120-T2 — Initialize shadcn/ui CLI and add first component batch
+> **Overall Status:** PlugCore has broad functional coverage and a shipped React operator UI. The 2026-04-04 re-audit remains the current UI truth: `P100–P106` materially improved the product but did not certify it as enterprise-grade, and `P106-T2`'s "no further UI changes required" conclusion is invalidated. `P110–P113` completed the structural shell/typography/container recovery. **2026-04-04 framework decision:** the hand-rolled 5,185-line `styles.css` + custom component library (`ui.tsx`) is being replaced with **shadcn/ui** (Radix UI primitives you own) + **Tailwind CSS v4**. `P120-T1` is now complete after wiring Tailwind v4 into Vite with coexistence-phase theme/utilities imports that intentionally omit preflight so the legacy UI stays visually unchanged, `P120-T2` is next, `P114–P119` continue after `P123` implementing their content changes using shadcn/ui components from day one, `P82-T4` remains the active security follow-up, and `P94` plus `P108` can still run in parallel (no UI dependencies).
 
 ---
 
@@ -211,18 +212,25 @@
 | P108 | Deployment manifest and build hardening | pending | 2 | 0 |
 | | **--- Config Validation and Input Safety Hardening ---** | | | |
 | P109 | Config validation and input safety hardening | pending | 2 | 0 |
-| | **--- Enterprise UI Recovery II (Active UI Path) ---** | | | |
+| | **--- Enterprise UI Recovery II (Structural Recovery) ---** | | | |
 | P110 | Truth reset and roadmap correction | done | 1 | 1 |
 | P111 | Shell navigation and route architecture recovery | done | 2 | 2 |
 | P112 | Typography and alignment system replacement | done | 2 | 2 |
 | P113 | Shell/page-template/container reset | done | 2 | 2 |
+| | **--- shadcn/ui + Tailwind Migration (Active UI Path) ---** | | | |
+| P120 | Tailwind + shadcn/ui infrastructure setup | pending | 2 | 1 |
+| P121 | Atomic component migration | pending | 2 | 0 |
+| P122 | Shell and layout migration | pending | 2 | 0 |
+| P123 | CSS cleanup and migration certification | pending | 2 | 0 |
+| P124 | Post-migration standards re-audit and visual alignment | pending | 2 | 0 |
+| | **--- Enterprise UI Recovery II (Content Rebuilds, after P124) ---** | | | |
 | P114 | Dashboard first-impression rebuild | pending | 1 | 0 |
 | P115 | Runtime operations surface recovery | pending | 2 | 0 |
 | P116 | Guided workflow recovery | pending | 2 | 0 |
 | P117 | Policy library and config-review recovery | pending | 2 | 0 |
 | P118 | Discovery, catalog, and help recovery | pending | 2 | 0 |
 | P119 | Final token polish, responsive hardening, and certification | pending | 2 | 0 |
-| **Total** | | | **251** | **187** |
+| **Total** | | | **261** | **188** |
 
 ---
 
@@ -691,6 +699,9 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-04-04 | P120-T1 | Completed the first shadcn/Tailwind migration slice by installing Tailwind CSS v4 plus the Vite plugin, adding the shared `cn()` helper from `clsx` + `tailwind-merge`, updating the Vite/config guardrails, and validating `npm run lint`, `npm run build`, and full `npm test` successfully (89 Vitest files, 947 tests, and 4 Playwright browser flows passing). A clean-`HEAD` Playwright screenshot comparison on `/ui/capabilities` showed direct Tailwind preflight changed the legacy UI during coexistence, so the task records the evidence-backed plan correction to import Tailwind theme + utilities without preflight until P123 removes the old class system. | Codex GPT-5 |
+| 2026-04-04 | Planning | **UI diagnosis recorded:** Owner provided a comprehensive blunt diagnosis of 8 systemic UI problems (boxy containers, weak typography hierarchy, inconsistent alignment, empty-plus-crowded paradox, weak navigation, poor Capabilities/Recipes pages, clunky Setup flow, poor config/review surfaces). Aesthetic target defined as Vercel/GitHub/Linear minimal enterprise style. Full diagnosis recorded in `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` Section 9. Mandatory reading for P124 and all P114–P119 tasks. Complete UI revamp explicitly approved — product is under active development, no design decision is frozen, all existing features must be preserved. | Claude Sonnet 4.6 |
+| 2026-04-04 | Planning | **Framework decision:** Adopted shadcn/ui + Tailwind CSS v4 to replace the hand-rolled `styles.css` (5,185 lines) and custom `ui.tsx` component library. Seeded migration programme `P120–P123` (infrastructure → atomic components → shell/layout → CSS cleanup) as the new active UI path. Updated `AGENTS.md`, `docs/MASTER_PLAN.md`, `docs/PROGRESS_TRACKER.md`, and `docs/UI_BACKEND_ARCHITECTURE.md` to reflect the decision. `P114–P119` content rebuilds now depend on `P123` and will use shadcn/ui exclusively. | Claude Sonnet 4.6 |
 | 2026-04-04 | P113-T2 | Completed the second Recovery II container-reset slice by trimming the shared topbar/contextual-subnav chrome to a measured `95px` on the audited contextual routes and `38–46px` on the audited non-contextual routes, replacing layout-affecting shell dividers with inset shadows, hiding duplicate above-fold summary copy across Dashboard, Setup, Configuration, Recipes, Learn, and shared support rails, and capturing desktop/mobile Playwright before/after evidence plus R2/R4 measurements under `output/playwright/p113-t2/`. Re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 944 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P113-T1 | Completed the first Recovery II container-reset slice by consolidating Dashboard and Setup support content into single calmer guide modules, moving Recipes onto a no-rail full-width review layout, tightening the shared support-rail cap from `20rem` to `13rem`, and capturing desktop/mobile Playwright before/after evidence for Dashboard, Setup, Configuration, Capabilities, Recipes, and Learn under `output/playwright/p113-t1/`. Measured rails moved from `312px` (`35.14%`) to `208px` (`23.42%`) on Dashboard and from `320px` (`34.78%`) to `208px` (`22.61%`) on Setup/Configuration/Capabilities, while Recipes now has no detached side rail and Learn keeps a stacked single-column help rail. Re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 939 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P112-T2 | Completed the second Recovery II typography/alignment slice by tightening the shared support-rail max width from `21.5rem` to `20rem`, converting Channels from an equal two-column grid into the shared dominant main/support layout, capturing full desktop/mobile Playwright evidence for all 15 operator routes under `output/playwright/p112-t2/`, and recording R3 measurements in `output/playwright/p112-t2/measurements/r3-summary.json` showing authoring/review rails at `27.97%`, Event Inspector at `28.06%`, Channels/Spillover/Metrics at `28.78%`, and Simulator at `24.48%`. Re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 939 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
@@ -1126,8 +1137,8 @@
 
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
-| P98-T1 | Dark mode CSS support | pending | P119-T2 | — | — | — | — | — | No `@media (prefers-color-scheme: dark)` rules exist anywhere in `src/ui/react-app/src/styles.css`. Only light theme in `:root`. Add dark theme overrides for all CSS custom properties and a manual theme toggle in the shell persisting to localStorage. Verify WCAG AA contrast for all 15 routes in dark mode after the recovery programme stabilizes the shared visual tokens. |
-| P98-T2 | Loading skeletons and progressive loading UX | pending | P98-T1 | — | — | — | — | — | All pages show blank/empty state during data fetch with no loading placeholder. Add skeleton components for the 5 highest-traffic pages: Dashboard, Channels, Delivery, Metrics, Events Inspector. Prevents layout shift and improves perceived performance. |
+| P98-T1 | Dark mode support | pending | P119-T2 | — | — | — | — | — | After P123, styles.css is token-only. Dark mode via Tailwind `dark:` class strategy (`darkMode: 'class'`), not CSS media query overrides. Add dark: variants to shadcn/ui components and page templates, shell toggle persisting to localStorage, WCAG AA contrast verification on all 15 routes. |
+| P98-T2 | Loading skeletons and progressive loading UX | pending | P98-T1 | — | — | — | — | — | Use shadcn `skeleton` component (Tailwind animate-pulse) — not styles.css animation primitives (removed in P123). Add skeletons for Dashboard, Channels, Delivery, Metrics, Events Inspector. |
 | P98-T3 | API error standardization and request ID propagation | pending | P81-T2 | — | — | — | — | — | Admin API returns inconsistent error shapes. Standardize to `{ error: { code: string, message: string, requestId: string } }`. Include the existing `request.id` UUID in all error responses for log correlation. P81-T2 prevents stack trace leaks; this task standardizes the positive error shape and adds machine-readable codes. Update OpenAPI spec. |
 | P98-T4 | Code/config syntax highlighting in operator UI | pending | P98-T3 | — | — | — | — | — | `CodeBlock` in `ui.tsx:232-244` has `data-language` attr but **no syntax highlighting library** — all JSON/YAML/config renders as plain monospace. Add lightweight highlighting (highlight.js or shiki) for JSON, YAML, and bash. |
 
@@ -1179,11 +1190,48 @@
 | P113-T1 | Above-the-fold module budget and support-rail width | done | P112-T2 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `src/ui/react-app/src/{components/page-templates.tsx,routes/dashboard-page.tsx,routes/setup-page.tsx,routes/recipes-page.tsx,styles.css}`, `tests/unit/ui-react/{operator-ui-guardrails.test.tsx,operator-ui-pages.test.tsx,operator-ui-shell.test.tsx,shared-ui-components.test.tsx}`, `output/playwright/p113-t1/{before,after,measurements}` | `output/playwright/p113-t1/` desktop/mobile before+after screenshots at `1440x1600` and `430x1200`; `output/playwright/p113-t1/measurements/{before,after}-1440x1600.jsonl`; `npm run lint`; `npm run build`; `npm test` | R5 evidence: Dashboard = 4 above-fold modules (header, story workspace, support guide, status strip); Setup = 4 (header, journey band, stage, combined progress guide); Configuration = 4 (header, review lead band, review stage, support rail); Capabilities = 4 (header, overview, category catalog, guide rail); Recipes = 4 (header, collection comparison, shortlist, review workspace) with no detached rail; Learn stays within 4 with a stacked single-column help rail. R3 evidence: Dashboard rail `312px → 208px` (`35.14% → 23.42%`); Setup/Configuration/Capabilities `320px → 208px` (`34.78% → 22.61%`); Recipes detached rail removed; Learn rail stacked below main (`railBelowMain: true`). Nested chrome reduced by collapsing Dashboard/Setup support content into single guide surfaces and removing Recipes' detached review rail. |
 | P113-T2 | Shell chrome height budget enforcement | done | P113-T1 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `src/ui/react-app/src/{components/page-templates.tsx,styles.css}`, `tests/unit/ui-react/{operator-ui-shell.test.tsx,shared-ui-components.test.tsx}`, `output/playwright/p113-t2/{before,after,measurements.md}` | `output/playwright/p113-t2/` desktop/mobile before+after screenshots at `1440x1600` and `430x1200` for Dashboard, Setup, Configuration, Capabilities, Recipes, Learn, and Channels; `output/playwright/p113-t2/measurements.md` confirming `shellHeight` at `95px` on `/ui/configuration` and `/ui/channels`, `38px` on `/ui/` and `/ui/setup`, `46px` on `/ui/capabilities`, `/ui/recipes`, and `/ui/learn`, plus `0` visible duplicate-summary blocks above the fold on all audited routes; `npm run lint`; `npm run build`; `npm test` | Added template metadata for lead/rail-aware shell guardrails, tightened shell typography and control sizing, moved the topbar/subnav separators to inset shadows so the layout chrome no longer consumes budget, and hid duplicated summary copy on the authoring/review/discovery/support surfaces that were still stacking repeated framing above the fold. |
 
-### Phase 114: Dashboard First-Impression Rebuild (Recovery II)
+### Phase 120: Tailwind + shadcn/ui Infrastructure Setup
+
+<!-- Added 2026-04-04: Framework decision — replace hand-rolled styles.css + ui.tsx with shadcn/ui + Tailwind CSS v4. -->
 
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
-| P114-T1 | Dashboard no-traffic and with-traffic rebuild | pending | P113-T2 | — | — | — | — | — | No-traffic: one dominant CTA (R8). With-traffic: one primary evidence block. No duplicated summary facts above fold (R4). |
+| P120-T1 | Install Tailwind CSS v4 and configure Vite | done | P113-T2 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `package{,-lock}.json`, `vite.config.ts`, `src/ui/react-app/src/lib/{format,utils}.ts`, `src/ui/react-app/src/styles.css`, `tests/unit/ui-react/{shared-ui-components,utils,vite-config}.test.{ts,tsx}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `output/playwright/p120-t1-*.png` | `npm run lint`; `npm run build`; `npm test`; Playwright screenshot comparison against a clean `HEAD` worktree baseline (`output/playwright/p120-t1-{baseline,current}-capabilities-stable*.png`) showing baseline-vs-current variance stayed in the same narrow range as repeated same-page captures after fonts were ready and animations/carets were disabled | Installed Tailwind CSS v4 with the Vite plugin, added the shared `cn()` helper from `clsx` + `tailwind-merge`, and landed a coexistence-phase correction after evidence showed Tailwind preflight changed the legacy CSS-driven UI: `styles.css` now imports Tailwind theme + utilities without preflight so all existing routes keep their current visual presentation while P120–P122 coexist with the old class system. |
+| P120-T2 | Initialize shadcn/ui CLI and add first component batch | pending | P120-T1 | — | — | — | — | — | `components.json` initialized. First batch: `button`, `badge`, `input`, `select`, `separator`, `tooltip`, `label`. Components importable but not yet wired into routes. |
+
+### Phase 121: Atomic Component Migration
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P121-T1 | Migrate primitive display and form components | pending | P120-T2 | — | — | — | — | — | Badge variants, Button-like controls, Input/Select migrated to shadcn equivalents. No custom CSS classes remain for these primitives. Re-export wrappers acceptable. |
+| P121-T2 | Migrate data display components (Table, Card, Dialog, Tabs) | pending | P121-T1 | — | — | — | — | — | `table`, `card`, `dialog`, `tabs`, `tooltip` added via CLI and wired in. Old custom component CSS removed. |
+
+### Phase 122: Shell and Layout Migration
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P122-T1 | Migrate shell (topbar, sidebar, mobile drawer) to shadcn/ui | pending | P121-T2 | — | — | — | — | — | Topbar/sidebar rebuilt in Tailwind; mobile drawer rebuilt using shadcn `sheet`. Shell chrome budgets (≤96px contextual, ≤46px non-contextual) maintained. |
+| P122-T2 | Migrate page templates and layout grid to Tailwind | pending | P122-T1 | — | — | — | — | — | `page-templates.tsx` rewritten with Tailwind utilities. Support-rail token becomes `max-w-[13rem]`. Custom layout CSS class blocks removed from `styles.css`. |
+
+### Phase 123: CSS Cleanup and Migration Certification
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P123-T1 | Convert remaining route-level custom CSS to Tailwind utilities | pending | P122-T2 | — | — | — | — | — | All `.tsx` files converted from custom CSS class names to Tailwind utilities. No orphaned selectors. All 15 routes pass Playwright visual check. |
+| P123-T2 | Strip `styles.css` to token layer and certify migration | pending | P123-T1 | — | — | — | — | — | `styles.css` contains only `:root` CSS variables plus the Tailwind imports required by the certified component system. All component-level rules deleted. Architecture and agent docs updated to reflect shadcn/ui + Tailwind as the approved stack. |
+
+### Phase 124: Post-Migration Standards Re-Audit and Visual Alignment
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P124-T1 | Post-migration R1–R8 standards re-audit and regression fix | pending | P123-T2 | — | — | — | — | — | Verify all 15 routes still pass P111–P113 standards after migration. Read `ENTERPRISE_UI_RECOVERY_AUDIT.md` Section 9 — audit against the 8 systemic problems (not just R1–R8). Fix regressions. Full Playwright measurements at 1440x1600 and 430x1200 required. |
+| P124-T2 | Vercel/GitHub aesthetic alignment and full systemic problem resolution | pending | P124-T1 | — | — | — | — | — | Fix all 8 systemic problems from Section 9.2. Target: Vercel/GitHub/Linear aesthetic (Section 9.3). Preserve all features and backend connections (Section 9.4). Product is under dev/trial — complete revamp approved. Written per-route assessment mapping each Section 9.2 problem to the fix applied. |
+
+### Phase 114: Dashboard First-Impression Rebuild (Recovery II — using shadcn/ui)
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P114-T1 | Dashboard no-traffic and with-traffic rebuild | pending | P124-T2 | — | — | — | — | — | No-traffic: one dominant CTA (R8). With-traffic: one primary evidence block. No duplicated summary facts above fold (R4). All new UI uses shadcn/ui components — no custom CSS additions. |
 
 ### Phase 115: Runtime Operations Surface Recovery (Recovery II)
 
@@ -1224,22 +1272,28 @@
 
 ## Next Recommended Task
 
-**P114-T1** — Dashboard no-traffic and with-traffic rebuild (see Phase 114 above). This is the active UI path.
+**P120-T2** — Initialize shadcn/ui CLI and add the first component batch. Tailwind/Vite infrastructure is now in place, so the next slice seeds the owned shadcn primitives without wiring them into routes yet.
 
 **Parallel security track:** `P82-T4` (supply chain and SBOM documentation) remains active. `P94-T1` can run in parallel with both tracks.
 
-**Planning correction (2026-04-04):** The 2026-04-04 re-audit found that `P100–P106` materially improved the product but did not certify it as enterprise-grade. `P106-T2`'s "no further UI changes required" conclusion is **invalidated**. `P100–P106` are reclassified as **partial success**. `P110` completed the docs-only truth reset, `P111–P113` have now landed the shell/typography/container recovery slices with measured R1–R5 evidence, and the active implementation path now continues at **`P114–P119`**.
+**2026-04-04 framework decision:** The hand-rolled `styles.css` (5,185 lines) + custom `ui.tsx` component library is being replaced with **shadcn/ui + Tailwind CSS v4**. `P120–P123` migrate the UI foundation first; `P114–P119` then implement their content changes using shadcn/ui components from day one. This avoids writing more custom CSS that would need to be migrated later.
 
-**Active UI path (P110–P119):**
-- **P110** (Truth Reset) — complete; docs-only roadmap correction.
-- **P111** (Shell Navigation) — complete; desktop nav is capped at 9 primary destinations and contextual shell chrome now measures `92px` on the audited secondary routes.
-- **P112** (Typography) — complete; `Geist Sans`, explicit text roles, and measured R3 left-edge alignment are now in place across the audited authoring/review and ops routes.
-- **P113** (Page Templates) — complete; support rails are ≤24%, shell chrome is `95px` or less on the audited desktop routes, and the targeted duplicate-summary blocks are removed above the fold.
-- **P114** (Dashboard) — active; one dominant CTA (no-traffic), one primary evidence block (with-traffic).
-- **P115** (Runtime Ops) — evidence-first events, row-first channels, denser delivery/spillover/metrics/simulator.
-- **P116** (Guided Workflows) — one authoring column, summary-before-code review, separate output templates.
-- **P117** (Config Review) — editor above fold, library-first reuse/processing.
-- **P118** (Discovery) — category-led capabilities, compare/select recipes, single-purpose learn.
+**Active UI path:**
+- **P110** (Truth Reset) — complete.
+- **P111** (Shell Navigation) — complete; 9 primary destinations, `92px` contextual chrome.
+- **P112** (Typography) — complete; `Geist Sans`, explicit text roles, R3 left-edge alignment.
+- **P113** (Page Templates) — complete; support rails ≤24%, shell chrome ≤95px, zero duplicate-summary blocks above fold.
+- **P120** (Tailwind + shadcn/ui infrastructure) — **active**; install Tailwind v4 + shadcn/ui CLI, no visual changes yet.
+  Tailwind coexistence note: `P120-T1` intentionally imports Tailwind theme + utilities without preflight because direct preflight changed the legacy CSS-driven UI during the coexistence phase.
+- **P121** (Atomic component migration) — migrate Badge, Button, Table, Card, Dialog, Tabs to shadcn.
+- **P122** (Shell + layout migration) — migrate shell.tsx and page-templates.tsx to Tailwind + shadcn Sheet.
+- **P123** (CSS cleanup + certification) — strip styles.css to token layer only; certify migration complete.
+- **P124** (Post-migration re-audit + visual alignment) — re-verify R1–R8 standards survived migration; bring UI to Vercel/GitHub minimal aesthetic; **bold improvements explicitly permitted**.
+- **P114** (Dashboard rebuild) — one dominant CTA / one evidence block; **uses shadcn/ui components**.
+- **P115** (Runtime Ops) — evidence-first events, row-first channels, denser ops surfaces; **uses shadcn/ui**.
+- **P116** (Guided Workflows) — one authoring column, summary-before-code review; **uses shadcn/ui**.
+- **P117** (Config Review) — editor above fold, library-first reuse/processing; **uses shadcn/ui**.
+- **P118** (Discovery) — category-led capabilities, compare/select recipes; **uses shadcn/ui**.
 - **P119** (Final Certification) — route-by-route R1–R8 certification.
 
 **Active security path:**
@@ -1275,7 +1329,7 @@
 >
 > **Product identity:** PlugCore is a **drop-in observability sidecar** that competes on Developer Experience and time-to-first-log, not raw proxy throughput. The UI is the primary configuration surface; YAML is the advanced escape hatch.
 >
-> **Current state (189 tasks done, remaining roadmap work concentrated in Recovery II implementation and enterprise hardening, 4 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, partner profiles, reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, config history/rollback, event inspector search, payload simulation, guided onboarding, a focused admin service layer, SSE-driven runtime updates with `ETag` support, a Vite-built React operator UI served at `/ui`, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, default-enabled in-memory admin rate limiting, structured auth audit logging, loopback-only admin binding by default, admin/viewer RBAC, and the documented browser-auth CSRF threat model. The product is functionally broad, but the 2026-04-04 re-audit reset the UI truth: `P100–P106` materially improved the interface without certifying it, `P110` reconciled the planning docs to that truth, Phase `P111` shipped both shell-recovery slices, Phase `P112` enforced the shared left-edge grid, and Phase `P113` is now complete after bringing the audited Dashboard/Setup/Configuration/Capabilities support rails down to `208px` (`22.61–23.42%`), removing the detached Recipes rail, trimming contextual shell chrome to `95px`, and eliminating the targeted duplicated summary blocks above the fold. `P114-T1` is the next UI implementation slice, `P82-T4` remains the parallel security follow-up, `P94-T1` and `P108-T1` still can run in parallel, and `P98` now depends on the stabilized post-`P119` visual system.
+> **Current state (188 tasks done, remaining roadmap work concentrated in Recovery II implementation and enterprise hardening, 4 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, partner profiles, reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, config history/rollback, event inspector search, payload simulation, guided onboarding, a focused admin service layer, SSE-driven runtime updates with `ETag` support, a Vite-built React operator UI served at `/ui`, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, default-enabled in-memory admin rate limiting, structured auth audit logging, loopback-only admin binding by default, admin/viewer RBAC, and the documented browser-auth CSRF threat model. The product is functionally broad, but the 2026-04-04 re-audit reset the UI truth: `P100–P106` materially improved the interface without certifying it, `P110` reconciled the planning docs to that truth, Phase `P111` shipped both shell-recovery slices, Phase `P112` enforced the shared left-edge grid, Phase `P113` completed the shell/page-template reset, and `P120-T1` has now landed Tailwind + Vite infrastructure with a documented no-preflight coexistence path that keeps the legacy UI visually stable while the old class system still exists. `P120-T2` is the next UI implementation slice before the P121–P124 migration/re-audit work continues. `P82-T4` remains the parallel security follow-up, `P94-T1` and `P108-T1` still can run in parallel, and `P98` now depends on the stabilized post-`P119` visual system.
 >
 > **PRIORITY ORDER (strictly enforced):**
 >
@@ -1304,28 +1358,33 @@
 > 23. ~~**Enterprise UI Recovery II: Shell navigation `P111`** — done.~~
 > 24. ~~**Enterprise UI Recovery II: Typography replacement `P112`** — done.~~
 > 25. ~~**Enterprise UI Recovery II: Page-template/container reset `P113`** — done.~~
-> 26. **Enterprise UI Recovery II: Dashboard rebuild `P114`** — PENDING. Active UI path starts here.
-> 27. **Enterprise UI Recovery II: Runtime ops recovery `P115`** — PENDING.
-> 28. **Enterprise UI Recovery II: Guided workflow recovery `P116`** — PENDING.
-> 29. **Enterprise UI Recovery II: Policy library/config-review `P117`** — PENDING.
-> 30. **Enterprise UI Recovery II: Discovery/catalog/help `P118`** — PENDING.
-> 31. **Enterprise UI Recovery II: Final certification `P119`** — PENDING.
-> 32. **Enterprise security posture and IAM foundation `P82`** — PENDING. Can run in parallel with P110–P119.
-> 33. **Documentation consistency and staleness cleanup `P83`** — PENDING. After P119.
-> 34. **Test coverage expansion for enterprise scenarios `P84`** — PENDING. Depends on P81-T1.
-> 35. **Core proxy/admin concurrency hardening `P85`** — PENDING. CRITICAL. Can parallel with P110–P119.
-> 36. **Logging delivery reliability hardening `P86`** — PENDING. CRITICAL. Can parallel with P110–P119.
-> 37. **SSRF and input validation hardening `P87`** — PENDING. Can parallel with P85.
-> 38. **React UI robustness and error resilience `P88`** — PENDING. Can parallel with P110–P119.
-> 39. **Dependency security patching `P94`** — PENDING. ⚠️ CAN RUN IMMEDIATELY in parallel — no UI dependencies.
-> 40. **Code quality and maintainability hardening `P95`** — PENDING. After P88.
-> 41. **Developer tooling and lint hardening `P96`** — PENDING. After P95.
-> 42. **Performance optimization `P97`** — PENDING. After P95.
-> 43. **Frontend polish for enterprise UX `P98`** — PENDING. After `P119` + P81-T2.
-> 44. **Deployment hardening `P108`** — PENDING. CAN RUN IN PARALLEL — no UI dependencies.
-> 45. ~~**Enterprise reliability P40–P43** — all done.~~
-> 46. ~~**Architecture migration P59–P64** — done.~~
-> 47. ~~**Enterprise architecture P69** — done.~~
-> 48. ~~**DX-first extension P44–P50** — all done.~~
+> 26. **shadcn/ui + Tailwind migration: Infrastructure setup `P120`** — PENDING. **Active UI path starts here.**
+> 27. **shadcn/ui + Tailwind migration: Atomic component migration `P121`** — PENDING.
+> 28. **shadcn/ui + Tailwind migration: Shell and layout migration `P122`** — PENDING.
+> 29. **shadcn/ui + Tailwind migration: CSS cleanup and certification `P123`** — PENDING.
+> 30. **Post-migration standards re-audit and visual alignment `P124`** — PENDING. Re-verify R1–R8; bring UI to Vercel/GitHub minimal aesthetic; bold improvements permitted.
+> 31. **Enterprise UI Recovery II: Dashboard rebuild `P114`** — PENDING. Implements using shadcn/ui; begins after P124.
+> 32. **Enterprise UI Recovery II: Runtime ops recovery `P115`** — PENDING.
+> 33. **Enterprise UI Recovery II: Guided workflow recovery `P116`** — PENDING.
+> 34. **Enterprise UI Recovery II: Policy library/config-review `P117`** — PENDING.
+> 35. **Enterprise UI Recovery II: Discovery/catalog/help `P118`** — PENDING.
+> 36. **Enterprise UI Recovery II: Final certification `P119`** — PENDING.
+> 37. **Enterprise security posture and IAM foundation `P82`** — PENDING. Can run in parallel with the UI migration (P120–P124) and content rebuild (P114–P119) tracks.
+> 38. **Documentation consistency and staleness cleanup `P83`** — PENDING. After P119.
+> 39. **Test coverage expansion for enterprise scenarios `P84`** — PENDING. Depends on P81-T1.
+> 40. **Core proxy/admin concurrency hardening `P85`** — PENDING. CRITICAL. Can parallel with UI migration and content rebuild tracks.
+> 41. **Logging delivery reliability hardening `P86`** — PENDING. CRITICAL. Can parallel with UI migration and content rebuild tracks.
+> 42. **SSRF and input validation hardening `P87`** — PENDING. Can parallel with P85.
+> 43. **React UI robustness and error resilience `P88`** — PENDING. Can parallel with UI migration and content rebuild tracks.
+> 44. **Dependency security patching `P94`** — PENDING. ⚠️ CAN RUN IMMEDIATELY in parallel — no UI dependencies.
+> 45. **Code quality and maintainability hardening `P95`** — PENDING. After P88.
+> 46. **Developer tooling and lint hardening `P96`** — PENDING. After P95.
+> 47. **Performance optimization `P97`** — PENDING. After P95.
+> 48. **Frontend polish for enterprise UX `P98`** — PENDING. After `P119` + P81-T2.
+> 49. **Deployment hardening `P108`** — PENDING. CAN RUN IN PARALLEL — no UI dependencies.
+> 50. ~~**Enterprise reliability P40–P43** — all done.~~
+> 51. ~~**Architecture migration P59–P64** — done.~~
+> 52. ~~**Enterprise architecture P69** — done.~~
+> 53. ~~**DX-first extension P44–P50** — all done.~~
 >
 > The roadmap is now seeded through `P119` plus hardening phases. `P100–P106` materially improved the product but the 2026-04-04 re-audit found they did not certify it. `P110` completed the docs-only truth reset, and **`P111–P119` (Recovery II) is the active UI path.** `P82` (security), `P85–P86` (concurrency/reliability), and `P94` (dependency patching) can run in parallel. `P83` documentation cleanup should follow after `P119`. `P98` (frontend polish) now depends on the stabilized post-`P119` visual system.

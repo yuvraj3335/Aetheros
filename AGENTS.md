@@ -27,7 +27,7 @@
    - `docs/MASTER_PLAN.md` (architecture, abstractions, task details)
    - `docs/PROGRESS_TRACKER.md` (current status, task table, blockers)
    - `docs/UI_BACKEND_ARCHITECTURE.md` (if your task touches admin API or operator UI — architecture direction, migration phases P59–P63, and reusable agent prompt)
-   - `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` (required for any operator-UI, navigation, layout, typography, workflow, or visual-quality task)
+   - `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` (required for any operator-UI, navigation, layout, typography, workflow, or visual-quality task — **read Section 9 in full for any P124 or P114–P119 task; it contains the owner's blunt diagnosis of every systemic problem that must be fixed**)
 
 2. **Understand the current state** before writing any code.
 
@@ -49,32 +49,37 @@
   10. ~~**Enterprise UI recovery programme (P100–P106)** — PARTIAL SUCCESS. P106-T2 certification invalidated by 2026-04-04 re-audit.~~
   11. ~~**Admin auth + UI integration and security hardening (P81)** — COMPLETE.~~
   12. ~~**Enterprise UI Recovery II: Truth reset and roadmap correction (P110)** — done.~~
-  13. **Enterprise UI Recovery II: Shell navigation and route architecture recovery (P111)** — primary nav ≤10 destinations, contextual subnav for secondary routes, mobile drawer one-screen, shell chrome ≤96px. Active UI path starts here.
-  14. **Enterprise UI Recovery II: Typography and alignment system replacement (P112)** — `Geist Sans` primary face, explicit type roles, one left-edge grid.
-  15. **Enterprise UI Recovery II: Shell/page-template/container reset (P113)** — ≤4 above-the-fold modules, support rails ≤24%, no nested chrome.
-  16. **Enterprise UI Recovery II: Dashboard first-impression rebuild (P114)** — one dominant CTA (no-traffic), one primary evidence block (with-traffic).
-  17. **Enterprise UI Recovery II: Runtime operations surface recovery (P115)** — evidence-first events, row-first channels, denser delivery/spillover/metrics/simulator.
-  18. **Enterprise UI Recovery II: Guided workflow recovery (P116)** — one authoring column, summary-before-code review, separate output templates.
-  19. **Enterprise UI Recovery II: Policy library and config-review recovery (P117)** — editor above fold, library-first reuse/processing.
-  20. **Enterprise UI Recovery II: Discovery, catalog, and help recovery (P118)** — category-led capabilities, compare/select recipes, single-purpose learn.
-  21. **Enterprise UI Recovery II: Final certification (P119)** — route-by-route R1–R8 certification. Final UI gate.
-  22. **Enterprise security posture and IAM foundation (P82)** — secure-by-default evaluation, RBAC, CSRF threat model, SBOM. Can parallel with P110–P119.
-  23. **Documentation consistency and staleness cleanup (P83)** — stale V1 problem statements, obsolete agent prompt references, cross-reference numbering. After P119.
-  24. **Test coverage expansion for enterprise scenarios (P84)** — auth E2E, broader route coverage, WCAG accessibility foundation.
-  25. **Core proxy/admin concurrency hardening (P85)** — CRITICAL: mutation lock race condition, SSE pump/close race, proxy stream truncation, memory leaks, backpressure, timer/promise leak, rule count limit. Can parallel with P110–P119.
-  26. **Logging delivery reliability hardening (P86)** — CRITICAL: no circuit breaker, silent event drops, config hot-reload race, credential leak in errors, ReDoS, sampling drops, spillover deadlock, HTTP sink state race, inspector overflow. Can parallel with P110–P119.
-  27. **SSRF and input validation hardening (P87)** — proxy/transport URLs not validated against private IPs, XFF log poisoning, config file path traversal, CRLF header injection. Can parallel with P85.
-  28. **React UI robustness and error resilience (P88)** — no error boundaries, no fetch timeout, unsafe API response access, SSE reconnection limits, no destructive action confirmation dialogs, no form validation, hard-coded event limit. Can parallel with P110–P119.
-  29. **⚠️ Dependency security patching (P94)** — 4 active npm vulnerabilities. **CAN RUN IMMEDIATELY in parallel** — no UI dependencies.
-  30. **Code quality and maintainability hardening (P95)** — rules engine ReDoS gap, type cast audit, large file decomposition. After P88.
-  31. **Developer tooling and lint hardening (P96)** — ESLint React hooks + jsx-a11y, CLI structured logging. After P95.
-  32. **Performance optimization (P97)** — policy resolution caching, benchmarking suite. After P95 (can parallel with P96).
-  33. **Frontend polish for enterprise UX (P98)** — dark mode CSS, loading skeletons, API error shape, syntax highlighting. After P119 + P81-T2.
-  34. **Observability metrics and monitoring foundation (P107)** — proxy/plugin/rule metrics. After P85-T5.
-  35. **Deployment manifest and build hardening (P108)** — K8s, Vite code splitting, Docker multi-stage. **CAN RUN IN PARALLEL** — no UI dependencies.
-  36. **Config validation and input safety hardening (P109)** — numeric range validation, API key checks, CLI TLS verification. After P79-T3.
-  37. ~~**Enterprise reliability features (P40–P43)** — all done.~~
-  38. ~~**DX-first features (P44–P50)** — all done.~~
+  13. ~~**Enterprise UI Recovery II: Shell navigation and route architecture recovery (P111)** — done.~~
+  14. ~~**Enterprise UI Recovery II: Typography and alignment system replacement (P112)** — done.~~
+  15. ~~**Enterprise UI Recovery II: Shell/page-template/container reset (P113)** — done.~~
+  16. **shadcn/ui + Tailwind migration: Infrastructure setup (P120)** — install Tailwind CSS v4 + shadcn/ui CLI; no visual changes; `cn()` utility added. **Active UI path starts here.**
+  17. **shadcn/ui + Tailwind migration: Atomic component migration (P121)** — migrate Badge, Button, Input, Select, Table, Card, Dialog, Tabs to shadcn/ui.
+  18. **shadcn/ui + Tailwind migration: Shell and layout migration (P122)** — migrate shell.tsx and page-templates.tsx to Tailwind utilities + shadcn Sheet.
+  19. **shadcn/ui + Tailwind migration: CSS cleanup and certification (P123)** — strip styles.css to token layer; all component CSS deleted; migration certified.
+  20. **Post-migration standards re-audit and visual alignment (P124)** — re-verify P111–P113 standards (nav, typography, containers, shell chrome) survived the migration; bring the full UI to the Vercel/GitHub/Linear minimal enterprise aesthetic; **bold improvements beyond P111–P113 baselines are explicitly permitted** — product is in active development.
+  21. **Enterprise UI Recovery II: Dashboard first-impression rebuild (P114)** — one dominant CTA (no-traffic), one primary evidence block (with-traffic). **Uses shadcn/ui; begins after P124.**
+  22. **Enterprise UI Recovery II: Runtime operations surface recovery (P115)** — evidence-first events, row-first channels, denser delivery/spillover/metrics/simulator. Uses shadcn/ui.
+  23. **Enterprise UI Recovery II: Guided workflow recovery (P116)** — one authoring column, summary-before-code review, separate output templates. Uses shadcn/ui.
+  24. **Enterprise UI Recovery II: Policy library and config-review recovery (P117)** — editor above fold, library-first reuse/processing. Uses shadcn/ui.
+  25. **Enterprise UI Recovery II: Discovery, catalog, and help recovery (P118)** — category-led capabilities, compare/select recipes, single-purpose learn. Uses shadcn/ui.
+  26. **Enterprise UI Recovery II: Final certification (P119)** — route-by-route R1–R8 certification. Final UI gate.
+  27. **Enterprise security posture and IAM foundation (P82)** — secure-by-default evaluation, RBAC, CSRF threat model, SBOM. Can parallel with the UI migration (P120–P124) and content rebuild (P114–P119) tracks.
+  28. **Documentation consistency and staleness cleanup (P83)** — stale V1 problem statements, obsolete agent prompt references, cross-reference numbering. After P119.
+  29. **Test coverage expansion for enterprise scenarios (P84)** — auth E2E, broader route coverage, WCAG accessibility foundation.
+  30. **Core proxy/admin concurrency hardening (P85)** — CRITICAL: mutation lock race condition, SSE pump/close race, proxy stream truncation, memory leaks, backpressure, timer/promise leak, rule count limit. Can parallel with the UI migration and content rebuild tracks.
+  31. **Logging delivery reliability hardening (P86)** — CRITICAL: no circuit breaker, silent event drops, config hot-reload race, credential leak in errors, ReDoS, sampling drops, spillover deadlock, HTTP sink state race, inspector overflow. Can parallel with the UI migration and content rebuild tracks.
+  32. **SSRF and input validation hardening (P87)** — proxy/transport URLs not validated against private IPs, XFF log poisoning, config file path traversal, CRLF header injection. Can parallel with P85.
+  33. **React UI robustness and error resilience (P88)** — no error boundaries, no fetch timeout, unsafe API response access, SSE reconnection limits, no destructive action confirmation dialogs, no form validation, hard-coded event limit. Can parallel with the UI migration and content rebuild tracks.
+  34. **⚠️ Dependency security patching (P94)** — 4 active npm vulnerabilities. **CAN RUN IMMEDIATELY in parallel** — no UI dependencies.
+  35. **Code quality and maintainability hardening (P95)** — rules engine ReDoS gap, type cast audit, large file decomposition. After P88.
+  36. **Developer tooling and lint hardening (P96)** — ESLint React hooks + jsx-a11y, CLI structured logging. After P95.
+  37. **Performance optimization (P97)** — policy resolution caching, benchmarking suite. After P95 (can parallel with P96).
+  38. **Frontend polish for enterprise UX (P98)** — dark mode CSS, loading skeletons, API error shape, syntax highlighting. After P119 + P81-T2.
+  39. **Observability metrics and monitoring foundation (P107)** — proxy/plugin/rule metrics. After P85-T5.
+  40. **Deployment manifest and build hardening (P108)** — K8s, Vite code splitting, Docker multi-stage. **CAN RUN IN PARALLEL** — no UI dependencies.
+  41. **Config validation and input safety hardening (P109)** — numeric range validation, API key checks, CLI TLS verification. After P79-T3.
+  42. ~~**Enterprise reliability features (P40–P43)** — all done.~~
+  43. ~~**DX-first features (P44–P50)** — all done.~~
 - Within the same priority tier, use phase number order then task number order.
 - A task is **blocked** if any of its dependencies have status other than `done`.
 - If the recommended "Next Recommended Task" is unblocked, start there.
@@ -91,7 +96,8 @@
 - **P89–P92 Playwright CLI requirement (mandatory):** Every P89–P92 task MUST use the `playwright-cli` tool to take screenshots of all 15 affected routes + global shell BEFORE making changes (to document baseline violations) and AFTER changes (to verify measurements). The **15 operator routes in scope** are: / (Dashboard), /capabilities, /setup, /recipes, /learn, /channels, /outputs, /events (Event Inspector), /simulator (Payload Simulator), /delivery, /spillover, /metrics, /reuse, /processing, /configuration — plus the persistent shell (sidebar + topbar). The agent must report D1–D8 depth criterion measurements derived from those screenshots. A task MUST NOT be marked done without Playwright CLI screenshot evidence.
 - `P93` is **superseded** by the broader recovery programme. Do not implement `P93` directly. Its original concerns are now absorbed by `P100`, `P104`, and `P105`.
 - After `P92`, the first enterprise UI recovery programme (`P99–P106`) ran and materially improved the product. However, the **2026-04-04 re-audit invalidated `P106-T2`'s certification**. `P100–P106` are reclassified as **partial success**.
-- **Recovery II programme (`P110–P119`)** is now the active UI path. Execute in order: truth reset (`P110-T1`) → shell nav reduction (`P111-T1` → `P111-T2`) → typography replacement (`P112-T1` → `P112-T2`) → page-template/container reset (`P113-T1` → `P113-T2`) → dashboard rebuild (`P114-T1`) → runtime ops recovery (`P115-T1` → `P115-T2`) → guided workflow recovery (`P116-T1` → `P116-T2`) → policy library/config-review (`P117-T1` → `P117-T2`) → discovery/catalog/help (`P118-T1` → `P118-T2`) → final certification (`P119-T1` → `P119-T2`).
+- **Recovery II structural phases (`P110–P113`)** are complete. The active UI path is now the **shadcn/ui + Tailwind migration (`P120–P123`)**, followed by the post-migration re-audit (`P124`), then the content rebuild phases (`P114–P119`) which use shadcn/ui components exclusively. Execute in order: Tailwind/shadcn infrastructure (`P120-T1` → `P120-T2`) → atomic component migration (`P121-T1` → `P121-T2`) → shell/layout migration (`P122-T1` → `P122-T2`) → CSS cleanup/certification (`P123-T1` → `P123-T2`) → **post-migration re-audit and aesthetic alignment** (`P124-T1` → `P124-T2`) → dashboard rebuild (`P114-T1`) → runtime ops recovery (`P115-T1` → `P115-T2`) → guided workflow recovery (`P116-T1` → `P116-T2`) → policy library/config-review (`P117-T1` → `P117-T2`) → discovery/catalog/help (`P118-T1` → `P118-T2`) → final certification (`P119-T1` → `P119-T2`).
+- **P124 creative mandate:** PlugCore is a product under active development and trial — **no UI design decision is locked or frozen**. Agents executing `P124-T2` and all subsequent UI tasks (`P114–P119`) have explicit permission to make substantial layout, visual, density, colour, and UX improvements if the result is measurably better than the current state. The target aesthetic is **Vercel dashboard / GitHub UI / Linear app** — clean, minimal, confident, data-forward, purposeful use of space. Do not be conservative about UI changes in the name of preserving P111–P113 patterns. The R1–R8 criteria are quality floors (no long navs, no detached rails, no boxy cards, strong hierarchy) — not constraints against improvement. A complete UI revamp that passes R1–R8 and looks better is always the right call.
 - **P110–P119 recovery gate:** Every task requires a fresh read of `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` **Section 8** (2026-04-04 re-audit) plus before/after Playwright screenshots at `1440x1600` and `430x1200` for all affected routes. Agents must measure against the **R1–R8 criteria** defined in `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.11.7. Generic claims like "looks cleaner", "passes criteria", or "no further changes needed" are insufficient and will be invalidated.
 - **Stronger guardrails for Recovery II:**
   - **No long top-level navs.** Desktop primary nav must have ≤10 destinations (R1). Secondary routes become deep-link aliases or contextual tabs.
@@ -100,7 +106,7 @@
   - **No equal-weight hero layouts.** Every route must have one dominant focal point. Stacked modules of equal visual weight are prohibited on the initial viewport.
   - **No code blocks as the first focal point.** On review/config surfaces, summary and decision-support framing must precede raw JSON/YAML/code (R6).
   - **No premature certification.** `P119-T2` is the only task that can certify the UI as enterprise-grade. All previous tasks are structural improvements, not certification gates.
-- `P82` (security), `P85–P86` (concurrency/reliability), `P94` (dependency patching), and `P108` (deployment hardening) can run in parallel with `P110–P119` because they have no UI dependencies.
+- `P82` (security), `P85–P86` (concurrency/reliability), `P94` (dependency patching), and `P108` (deployment hardening) can run in parallel with the UI migration (`P120–P124`) and content rebuild (`P114–P119`) tracks because they have no UI dependencies.
 - After `P119`, continue with documentation cleanup (`P83`), test coverage (`P84`), and frontend polish (`P98`, which now depends on `P119` instead of `P106`).
 - `P83` (documentation cleanup) starts after `P119` because the documentation baseline must first reflect the stabilized Recovery II architecture. Consume: V1 banner + agent prompt (`P83-T1`) → numbering dedup (`P83-T2`) → stale path cleanup (`P83-T3`).
 - `P84` (test expansion) depends on `P81-T1` for auth E2E. Consume: auth E2E (`P84-T1`) → broader route coverage (`P84-T2`) → WCAG foundation (`P84-T3`).
@@ -130,10 +136,11 @@
 ## While Coding
 
 - Follow the architecture and interfaces defined in `docs/MASTER_PLAN.md`.
-- If touching admin API or operator UI, follow `docs/UI_BACKEND_ARCHITECTURE.md` — it defines the target architecture (React/Vite SPA on Fastify), explicit non-goals (no Vue/Svelte/Angular, no GraphQL, no WebSocket, no additional CSS frameworks), design quality standards (Section 11), and the migration phase your task fits into.
-- If touching operator UI recovery work (`P110–P119`), also follow `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` **Section 8** (2026-04-04 re-audit) and the screenshot baseline in `output/playwright/ui-recovery-audit-2026-04-04/` before making any changes. Measure against R1–R8 criteria in `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.11.7.
+- If touching admin API or operator UI, follow `docs/UI_BACKEND_ARCHITECTURE.md` — it defines the target architecture (React/Vite SPA on Fastify), explicit non-goals (no Vue/Svelte/Angular, no GraphQL, no WebSocket), design quality standards (Section 11), and the migration phase your task fits into.
+- **UI component layer (P120 onwards):** The approved UI stack is **shadcn/ui + Tailwind CSS v4**. For tasks P120–P123 and all subsequent UI tasks (`P114–P119`, `P98`, etc.), use shadcn/ui components (`src/ui/react-app/src/components/ui/`) and Tailwind utility classes. Do **not** add new custom CSS classes to `styles.css` after P120 — new styles go in Tailwind utilities or shadcn component variants. `styles.css` will contain only `:root` CSS variable token definitions once P123 is complete.
+- If touching operator UI recovery work (`P124` or `P114–P119`), read `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` **Section 8** (2026-04-04 re-audit) **and Section 9** (pre-migration comprehensive diagnosis — 8 systemic problems, aesthetic target, preservation requirements) before making any changes. Measure against R1–R8 criteria in `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.11.7. **Section 9 is mandatory, not optional** — it contains the owner's explicit list of what is ugly, what is wrong, and what the aesthetic target is. Do not rationalize weak design choices or skip problems because R1–R8 technically passes.
 - Use the repo structure from Section 7 of the master plan.
-- Use the dependencies listed in Section 12 -- do not introduce new dependencies without noting why.
+- Use the dependencies listed in Section 12 -- do not introduce new dependencies without noting why. Exception: shadcn/ui component additions via `npx shadcn add <component>` are pre-approved for P120–P123 and all subsequent UI tasks.
 - Write tests alongside implementation (not after).
 - Keep commits focused on the current task.
 
@@ -207,8 +214,9 @@ Sometimes implementation reveals that the plan is wrong or incomplete. This is e
 - **DX over complexity.** When choosing between a more powerful feature and a simpler one, prefer the one a new user can understand in 30 seconds.
 - **Fixes before features.** Bug fixes and code-health work (P54–P57) always take priority over new features (P40–P50). Never start a new feature while a fix task is pending and unblocked.
 - **Bug trust before polish.** In the post-P50 operator UI refinement work, complete `P71-T1` before starting the visual redesign and polish phases `P72–P75`.
-- **Roadmap continuity.** The repo roadmap is now pre-seeded through `P119`. Consume those tasks in priority order (fixes → improvements → UI bug hardening → audited UI redesign slices → review carry-forward follow-through → post-review architecture/testability hardening → UI design maturity → UI visual depth architecture P89–P92 → enterprise UI recovery P99–P106 (partial success) → Recovery II P110–P119 → security hardening → features) unless the user explicitly redirects. Do not skip ahead to invent new work while seeded tasks remain.
-- **Design quality is a first-class quality gate.** For the Recovery II phases `P110–P119`, the enterprise design standards in `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.11 and the 2026-04-04 re-audit findings in `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` Section 8 are non-negotiable. Do not ship a task that passes functional tests but leaves long top-level navs, detached right rails, duplicate review summaries, equal-weight hero layouts, code blocks as the first focal point, weak navigation, generic boxed composition, timid typography, inconsistent alignment, dense-surface clutter, or under-designed review/config surfaces in place on target routes. Agents must measure against R1–R8 criteria and report specific visual evidence, not generic pass claims.
+- **Roadmap continuity.** The repo roadmap is now pre-seeded through `P124` and `P114–P119`. Consume those tasks in priority order (fixes → improvements → UI bug hardening → audited UI redesign slices → review carry-forward follow-through → post-review architecture/testability hardening → UI design maturity → UI visual depth architecture P89–P92 → enterprise UI recovery P99–P106 (partial success) → Recovery II structural P110–P113 → shadcn/ui migration P120–P123 → post-migration re-audit P124 → content rebuilds P114–P119 → security hardening → features) unless the user explicitly redirects. Do not skip ahead to invent new work while seeded tasks remain.
+- **Design quality is a first-class quality gate.** For the Recovery II phases `P114–P119` and the post-migration audit `P124`, the enterprise design standards in `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.11 and the 2026-04-04 re-audit findings in `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` Section 8 are non-negotiable. Do not ship a task that passes functional tests but leaves long top-level navs, detached right rails, duplicate review summaries, equal-weight hero layouts, code blocks as the first focal point, weak navigation, generic boxed composition, timid typography, inconsistent alignment, dense-surface clutter, or under-designed review/config surfaces in place on target routes. Agents must measure against R1–R8 criteria and report specific visual evidence, not generic pass claims.
+- **UI is fair game for bold improvement.** PlugCore is under active development and trial — **no UI design decision is locked**. For any UI task (`P124`, `P114–P119`, `P98`), if a complete revamp of a route's layout, composition, or visual style results in a measurably better experience (cleaner hierarchy, stronger data connection, better alignment, more confidence-inspiring aesthetics), make the change. The target is **Vercel/GitHub/Linear-style minimal professional**: clean typography, data-forward layouts, minimal chrome, purposeful whitespace, strong visual hierarchy. Do not preserve existing patterns out of caution if the result is better. R1–R8 are quality floors to pass, not ceilings to stay beneath.
 
 ---
 
