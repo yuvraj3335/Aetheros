@@ -31,6 +31,15 @@ export interface AdminRequestAuthIdentity {
   certificateCn?: string;
 }
 
+type AdminAuthAttemptMethod = 'api-key' | 'mtls' | 'api-key-or-mtls';
+type AdminAuthFailureReason =
+  | 'invalid-api-key'
+  | 'missing-api-key'
+  | 'missing-api-key-or-client-certificate'
+  | 'missing-client-certificate'
+  | 'missing-client-certificate-cn'
+  | 'untrusted-client-certificate';
+
 interface ResolvedAdminApiKey {
   name: string;
   secret: string;
@@ -59,6 +68,13 @@ interface ResolvedAdminAuthFailureRateLimit {
 interface ResolvedAdminRateLimitState {
   global: ResolvedAdminGlobalRateLimit;
   authFailures: ResolvedAdminAuthFailureRateLimit;
+}
+
+interface AdminAuthenticationAttempt {
+  identity: AdminRequestAuthIdentity | null;
+  attemptedMethod: AdminAuthAttemptMethod;
+  failureReason?: AdminAuthFailureReason;
+  certificateCn?: string;
 }
 
 const ADMIN_API_KEY_ENV = 'PLUGCORE_ADMIN_API_KEY';
@@ -103,6 +119,7 @@ export function registerAdminSecurity(
   app.decorateRequest('adminAuth', null);
   const globalRateLimiter = new FixedWindowRateLimiter();
   const authFailureRateLimiter = new FixedWindowRateLimiter();
+  const auditLogger = createAdminAuditLogger(options.logger);
 
   app.addHook('preHandler', async (request, reply) => {
     request.adminAuth = null;
@@ -117,16 +134,15 @@ export function registerAdminSecurity(
         limit: rateLimit.global.maxRequests,
       });
       if (!decision.allowed) {
-        options.logger?.warn({
-          sourceIp: getRequesterIp(request),
+        const sourceIp = getRequesterIp(request);
+        auditLogger?.warn({
+          ...buildAdminAuthAuditContext(request, sourceIp),
+          auditEvent: 'admin.auth.rate_limit',
           rateLimit: 'global',
           limit: rateLimit.global.maxRequests,
           retryAfterMs: decision.retryAfterMs,
-          method: request.method,
-          route: request.routeOptions.url,
-          operationId: getOperationId(request),
           statusCode: 429,
-        }, 'Rejected admin API request due to global rate limit');
+        }, 'Admin request rate limit triggered');
 
         sendRateLimitResponse(reply, {
           message: 'Admin API rate limit exceeded',
@@ -141,14 +157,31 @@ export function registerAdminSecurity(
     }
 
     const requesterIp = getRequesterIp(request);
-    const identity = authenticateAdminRequest(request, security);
-    if (identity) {
+    const authAttempt = authenticateAdminRequest(request, security);
+    if (authAttempt.identity) {
       if (rateLimit.authFailures.enabled) {
         authFailureRateLimiter.reset(requesterIp);
       }
-      request.adminAuth = identity;
+      request.adminAuth = authAttempt.identity;
+      auditLogger?.info({
+        ...buildAdminAuthAuditContext(request, requesterIp),
+        auditEvent: 'admin.auth.success',
+        actor: authAttempt.identity.actor,
+        authMethod: authAttempt.identity.method,
+        keyName: authAttempt.identity.keyName ?? null,
+        certificateCn: authAttempt.identity.certificateCn ?? null,
+      }, 'Admin authentication succeeded');
       return;
     }
+
+    auditLogger?.warn({
+      ...buildAdminAuthAuditContext(request, requesterIp),
+      auditEvent: 'admin.auth.failure',
+      reason: authAttempt.failureReason ?? 'missing-api-key',
+      attemptedMethod: authAttempt.attemptedMethod,
+      certificateCn: authAttempt.certificateCn ?? null,
+      statusCode: 401,
+    }, 'Admin authentication failed');
 
     if (rateLimit.authFailures.enabled) {
       const decision = authFailureRateLimiter.consume(requesterIp, {
@@ -156,16 +189,17 @@ export function registerAdminSecurity(
         limit: rateLimit.authFailures.maxFailures,
       });
       if (!decision.allowed) {
-        options.logger?.warn({
-          sourceIp: requesterIp,
+        auditLogger?.warn({
+          ...buildAdminAuthAuditContext(request, requesterIp),
+          auditEvent: 'admin.auth.rate_limit',
           rateLimit: 'auth-failures',
           limit: rateLimit.authFailures.maxFailures,
           retryAfterMs: decision.retryAfterMs,
-          method: request.method,
-          route: request.routeOptions.url,
-          operationId: getOperationId(request),
+          attemptedMethod: authAttempt.attemptedMethod,
+          reason: authAttempt.failureReason ?? 'missing-api-key',
+          certificateCn: authAttempt.certificateCn ?? null,
           statusCode: 429,
-        }, 'Rejected admin API request due to repeated authentication failures');
+        }, 'Admin authentication failure rate limit triggered');
 
         sendRateLimitResponse(reply, {
           message: 'Too many failed authentication attempts',
@@ -174,14 +208,6 @@ export function registerAdminSecurity(
         return;
       }
     }
-
-    options.logger?.warn({
-      sourceIp: requesterIp,
-      method: request.method,
-      route: request.routeOptions.url,
-      operationId: getOperationId(request),
-      statusCode: 401,
-    }, 'Rejected unauthenticated admin API request');
 
     reply.status(401).send({
       error: buildAuthFailureMessage(security),
@@ -330,24 +356,47 @@ function getOperationId(request: FastifyRequest): string | undefined {
 function authenticateAdminRequest(
   request: FastifyRequest,
   security: ResolvedAdminSecurityState,
-): AdminRequestAuthIdentity | null {
+): AdminAuthenticationAttempt {
   const providedApiKey = extractProvidedApiKey(request);
   if (providedApiKey) {
     const matchedApiKey = security.apiKeys.find((apiKey) => secureEquals(apiKey.secret, providedApiKey));
     if (matchedApiKey) {
       return {
-        actor: matchedApiKey.name,
-        method: 'api-key',
-        keyName: matchedApiKey.name,
+        identity: {
+          actor: matchedApiKey.name,
+          method: 'api-key',
+          keyName: matchedApiKey.name,
+        },
+        attemptedMethod: 'api-key',
       };
     }
   }
 
   if (security.hasMtls) {
-    return extractMtlsIdentity(request);
+    const mtlsIdentity = extractMtlsIdentity(request);
+    if (mtlsIdentity) {
+      return {
+        identity: mtlsIdentity,
+        attemptedMethod: 'mtls',
+      };
+    }
+
+    if (!providedApiKey) {
+      const mtlsFailure = resolveMtlsFailure(request, security.apiKeys.length > 0);
+      return {
+        identity: null,
+        attemptedMethod: mtlsFailure.attemptedMethod,
+        failureReason: mtlsFailure.reason,
+        certificateCn: mtlsFailure.certificateCn,
+      };
+    }
   }
 
-  return null;
+  return {
+    identity: null,
+    attemptedMethod: 'api-key',
+    failureReason: providedApiKey ? 'invalid-api-key' : 'missing-api-key',
+  };
 }
 
 function extractProvidedApiKey(request: FastifyRequest): string | null {
@@ -381,6 +430,59 @@ function extractMtlsIdentity(request: FastifyRequest): AdminRequestAuthIdentity 
     actor: commonName,
     method: 'mtls',
     certificateCn: commonName,
+  };
+}
+
+function resolveMtlsFailure(
+  request: FastifyRequest,
+  apiKeyFallbackAvailable: boolean,
+): {
+  attemptedMethod: AdminAuthAttemptMethod;
+  reason: AdminAuthFailureReason;
+  certificateCn?: string;
+} {
+  const socket = request.raw.socket as tls.TLSSocket;
+  if (typeof socket.getPeerCertificate !== 'function') {
+    return apiKeyFallbackAvailable
+      ? {
+        attemptedMethod: 'api-key-or-mtls',
+        reason: 'missing-api-key-or-client-certificate',
+      }
+      : {
+        attemptedMethod: 'mtls',
+        reason: 'missing-client-certificate',
+      };
+  }
+
+  const peerCertificate = socket.getPeerCertificate();
+  const commonName = typeof peerCertificate?.subject?.CN === 'string'
+    ? peerCertificate.subject.CN.trim()
+    : '';
+  const hasPresentedCertificate = Object.keys(peerCertificate ?? {}).length > 0;
+
+  if (!hasPresentedCertificate) {
+    return apiKeyFallbackAvailable
+      ? {
+        attemptedMethod: 'api-key-or-mtls',
+        reason: 'missing-api-key-or-client-certificate',
+      }
+      : {
+        attemptedMethod: 'mtls',
+        reason: 'missing-client-certificate',
+      };
+  }
+
+  if (socket.authorized !== true) {
+    return {
+      attemptedMethod: 'mtls',
+      reason: 'untrusted-client-certificate',
+      ...(commonName ? { certificateCn: commonName } : {}),
+    };
+  }
+
+  return {
+    attemptedMethod: 'mtls',
+    reason: 'missing-client-certificate-cn',
   };
 }
 
@@ -439,6 +541,35 @@ function resolveAdminRateLimitState(rateLimitConfig: AdminRateLimitConfig | unde
   return {
     global: resolveAdminGlobalRateLimit(rateLimitConfig?.global),
     authFailures: resolveAdminAuthFailureRateLimit(rateLimitConfig?.authFailures),
+  };
+}
+
+function createAdminAuditLogger(logger: Logger | undefined): Pick<Logger, 'info' | 'warn'> | undefined {
+  if (!logger) {
+    return undefined;
+  }
+
+  return typeof logger.child === 'function'
+    ? logger.child({ audit: true, auditScope: 'admin-auth' })
+    : logger;
+}
+
+function buildAdminAuthAuditContext(
+  request: FastifyRequest,
+  sourceIp: string,
+): {
+  requestId: string;
+  sourceIp: string;
+  method: string;
+  route: string | undefined;
+  operationId: string | undefined;
+} {
+  return {
+    requestId: request.id,
+    sourceIp,
+    method: request.method,
+    route: request.routeOptions.url,
+    operationId: getOperationId(request),
   };
 }
 

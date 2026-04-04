@@ -1,6 +1,6 @@
 # PlugCore Security Hardening Guide
 
-This guide covers the shipped hardening surfaces in PlugCore's enterprise architecture: admin API authentication, admin rate limiting, optional admin mTLS, outbound delivery TLS, network segmentation, and secret handling.
+This guide covers the shipped hardening surfaces in PlugCore's enterprise architecture: admin API authentication, admin auth audit logging, admin rate limiting, optional admin mTLS, outbound delivery TLS, network segmentation, and secret handling.
 
 ## Baseline Hardening Checklist
 
@@ -10,9 +10,10 @@ This guide covers the shipped hardening surfaces in PlugCore's enterprise archit
 - Enable admin mTLS for shared or untrusted networks.
 - Bind the admin server to a private interface or protect it with network policy.
 - Prefer env or file references for auth and TLS material instead of inline secrets.
+- Ship the admin server logs to a durable sink or SIEM so auth audit events survive sidecar restarts.
 - Enable TLS verification for outbound HTTP and OTLP destinations unless you have a documented exception.
 - Restrict filesystem permissions for spillover paths and certificate files.
-- Review config history and admin logs for authenticated actor identity after changes.
+- Review config history and admin auth audit logs for authenticated actor identity, failed attempts, and rate-limit triggers after changes.
 
 ## Admin API Authentication
 
@@ -114,6 +115,22 @@ admin:
 ```
 
 Because PlugCore runs as a single-process sidecar, these counters are process-local and reset on restart.
+
+## Admin Auth Audit Logging
+
+PlugCore now emits structured auth audit events through a dedicated `audit` child logger on the admin server logger.
+
+The admin auth layer logs:
+
+- successful authentication with the resolved actor, auth method, key name or certificate CN, and source IP
+- failed authentication with the failure reason, attempted method, and source IP
+- rate-limit triggers for both the global admin limiter and the repeated-auth-failure limiter
+
+Recommended practice:
+
+- forward admin logs to your central log platform or SIEM so auth history survives process restarts
+- alert on repeated `admin.auth.failure` or `admin.auth.rate_limit` events from the same source IP
+- correlate auth audit events with config-history revisions when reviewing high-risk changes
 
 ## Admin mTLS
 
@@ -229,7 +246,7 @@ Recommended practice:
 
 ## Known Security Limitations
 
-<!-- Changed 2026-04-04: refreshed this section after P81-T1, P81-T2, and P81-T3 shipped browser auth, uncaught-error sanitization, and in-memory admin rate limiting. -->
+<!-- Changed 2026-04-04: refreshed this section after P81 completed with browser auth, uncaught-error sanitization, admin rate limiting, explicit admin HTTP hardening, mTLS trust-model documentation, and structured auth audit logging. -->
 
 ### Acknowledged Gaps — Pending Implementation
 
@@ -237,8 +254,9 @@ The items below remain open hardening work. They are tracked roadmap gaps, not s
 
 **Security and Auth Gaps (P81–P84):**
 
-- **Admin API HTTP hardening is still incomplete (P81-T5, severity-medium).** No explicit CORS policy, no standard security headers, and no Fastify `bodyLimit` are configured on the admin API yet.
-- **No structured auth-event audit logging (P81-T6, severity-medium).** Successful auth, failed auth, and rate-limit triggers are not yet emitted through a dedicated audit logger for enterprise monitoring.
+- **Admin auth is not secure-by-default yet (P82-T1, severity-medium).** When no auth config is supplied, the admin API still defaults to unauthenticated local-dev posture. This is convenient for quick starts but risky if operators expose the admin port without additional controls.
+- **Admin auth is still binary with no RBAC (P82-T2, severity-medium).** Any valid API key or trusted client certificate still grants full admin access; there are no viewer-scoped credentials or per-endpoint role boundaries yet.
+- **CSRF posture documentation is still pending for the browser auth flow (P82-T3, severity-low).** The React UI uses explicit JS-attached auth headers today, but the threat model and long-term browser-auth guidance still need to be documented formally.
 
 **Concurrency and Data Integrity Gaps (P85–P86):**
 

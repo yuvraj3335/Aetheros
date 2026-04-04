@@ -53,6 +53,7 @@ describe('Admin API auth', () => {
 
   it('requires authentication for mutating routes when admin API keys are configured', async () => {
     await restartWithApiKey();
+    harness.adminAuditLogger.warn.mockClear();
 
     const readRes = await harness.admin.fastify.inject({ method: 'GET', url: '/plugins/logging' });
     expect(readRes.statusCode).toBe(200);
@@ -70,6 +71,14 @@ describe('Admin API auth', () => {
     expect(unauthenticated.json()).toEqual({
       error: 'Admin API authentication required via API key',
     });
+    expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.failure',
+        attemptedMethod: 'api-key',
+        reason: 'missing-api-key',
+      }),
+      'Admin authentication failed',
+    );
 
     const authenticated = await harness.admin.fastify.inject({
       method: 'PUT',
@@ -271,6 +280,7 @@ service:
         },
       },
     });
+    harness.adminAuditLogger.warn.mockClear();
 
     const requestOptions = {
       method: 'PUT' as const,
@@ -295,6 +305,26 @@ service:
       error: 'Too many failed authentication attempts. Try again later.',
     });
     expect(throttled.headers['retry-after']).toBeDefined();
+    expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.failure',
+        attemptedMethod: 'api-key',
+        reason: 'missing-api-key',
+        sourceIp: '203.0.113.10',
+      }),
+      'Admin authentication failed',
+    );
+    expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.rate_limit',
+        rateLimit: 'auth-failures',
+        attemptedMethod: 'api-key',
+        reason: 'missing-api-key',
+        sourceIp: '203.0.113.10',
+        statusCode: 429,
+      }),
+      'Admin authentication failure rate limit triggered',
+    );
 
     const authenticated = await harness.admin.fastify.inject({
       method: 'PUT',
@@ -322,6 +352,7 @@ service:
         },
       },
     });
+    harness.adminAuditLogger.warn.mockClear();
 
     const first = await harness.admin.fastify.inject({ method: 'GET', url: '/health' });
     expect(first.statusCode).toBe(200);
@@ -335,6 +366,14 @@ service:
       error: 'Admin API rate limit exceeded. Try again later.',
     });
     expect(throttled.headers['retry-after']).toBeDefined();
+    expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.rate_limit',
+        rateLimit: 'global',
+        statusCode: 429,
+      }),
+      'Admin request rate limit triggered',
+    );
   });
 
   it('redacts admin auth secrets from /config', async () => {
@@ -399,10 +438,12 @@ service:
   it('emits actor-aware audit logs for mutating operations', async () => {
     await restartWithApiKey();
     harness.adminLogger.info.mockClear();
+    harness.adminAuditLogger.info.mockClear();
 
     const res = await harness.admin.fastify.inject({
       method: 'PUT',
       url: '/config',
+      remoteAddress: '203.0.113.42',
       headers: bearerHeaders('top-secret-admin-key'),
       payload: {
         proxy: {
@@ -412,6 +453,21 @@ service:
     });
 
     expect(res.statusCode).toBe(200);
+    expect(harness.adminLogger.child).toHaveBeenCalledWith({
+      audit: true,
+      auditScope: 'admin-auth',
+    });
+    expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.success',
+        actor: 'ops-primary',
+        authMethod: 'api-key',
+        keyName: 'ops-primary',
+        sourceIp: '203.0.113.42',
+        operationId: 'updateConfig',
+      }),
+      'Admin authentication succeeded',
+    );
     expect(harness.adminLogger.info).toHaveBeenCalledWith(
       expect.objectContaining({
         actor: 'ops-primary',

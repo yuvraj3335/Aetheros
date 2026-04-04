@@ -67,6 +67,13 @@ export interface AdminApiHarness {
     info: ReturnType<typeof vi.fn>;
     warn: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
+    child: ReturnType<typeof vi.fn>;
+  };
+  adminAuditLogger: {
+    info: ReturnType<typeof vi.fn>;
+    warn: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+    child: ReturnType<typeof vi.fn>;
   };
   get updatedRules(): PlugCoreConfig['rules'];
   set updatedRules(rules: PlugCoreConfig['rules']);
@@ -83,11 +90,20 @@ export async function createAdminApiHarness(): Promise<AdminApiHarness> {
 
   const config = createBaseConfig();
   const proxyUpdateSpy = vi.fn<(proxyConfig: Partial<PlugCoreConfig['proxy']>) => void>();
+  const adminAuditLogger = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    child: vi.fn(),
+  };
+  adminAuditLogger.child.mockReturnValue(adminAuditLogger);
   const adminLogger = {
     info: vi.fn(),
     warn: vi.fn(),
     error: vi.fn(),
+    child: vi.fn(),
   };
+  adminLogger.child.mockReturnValue(adminAuditLogger);
 
   const state = {
     admin: null as AdminServer | null,
@@ -116,6 +132,7 @@ export async function createAdminApiHarness(): Promise<AdminApiHarness> {
     config,
     proxyUpdateSpy,
     adminLogger,
+    adminAuditLogger,
     get admin() {
       return state.admin as AdminServer;
     },
