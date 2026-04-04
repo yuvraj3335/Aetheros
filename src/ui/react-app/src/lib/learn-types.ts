@@ -115,8 +115,8 @@ export interface LearnApiExecutionResult {
 }
 
 export interface PageLearnContext {
-  tutorialLabel: string;
-  tutorialTo: To;
+  helpLabel: string;
+  helpTo: To;
   apiLabel: string;
   apiTo: To;
 }

@@ -392,31 +392,27 @@ describe('React operator UI pages', () => {
     expect(screen.getByRole('button', { name: 'Reviewing now' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Customize JSON before applying' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Check the generated bundle in one place' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open full guide' })).toHaveAttribute('href', '/ui/learn#tutorial-local-dev');
+    expect(screen.getAllByRole('link', { name: 'Open API & help' }).every((link) => link.getAttribute('href') === '/ui/learn#question-index')).toBe(true);
   });
 
-  it('renders the Learn route with generated tutorials and previews expected output', async () => {
+  it('renders the Learn route as a single-purpose question desk with one live API workspace', async () => {
     renderOperatorUiAt('/ui/learn');
 
-    await screen.findByRole('heading', { name: 'Learn' });
-    expect(screen.getByRole('heading', { name: 'What are you trying to do?' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Interactive API explorer' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Jump to tutorials' })).toHaveAttribute('href', '/ui/learn#tutorials');
-    expect(screen.getByRole('heading', { name: 'Five-minute guided paths' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Send to Datadog' })).toBeInTheDocument();
-    expect(screen.getAllByText('Env-var example').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('YAML example').length).toBeGreaterThan(0);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Preview Send to Datadog expected output' }));
-
-    expect(await screen.findByText(/checkout completed/i, {}, { timeout: 4_000 })).toBeInTheDocument();
-  }, 10_000);
+    await screen.findByRole('heading', { name: 'Guides & API' });
+    expect(screen.getByRole('heading', { name: 'Start with the question, stay with the live route' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Start from the operator question' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Inspect the live admin endpoint' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open question index' })).toHaveAttribute('href', '/ui/learn#question-index');
+    expect(await screen.findByText(/how do i call get \/health\?/i)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Five-minute guided paths' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Env-var example')).not.toBeInTheDocument();
+    expect(screen.queryByText('YAML example')).not.toBeInTheDocument();
+  });
 
   it('filters the Learn how-to index and executes a Try It request from the API explorer', async () => {
     renderOperatorUiAt('/ui/learn');
 
-    await screen.findByRole('heading', { name: 'Learn' });
-    expandDisclosure('Show question index');
+    await screen.findByRole('heading', { name: 'Guides & API' });
     fireEvent.change(screen.getByPlaceholderText('datadog audit recent events simulate'), {
       target: { value: 'audit' },
     });
@@ -439,7 +435,7 @@ describe('React operator UI pages', () => {
   it('shows a no-results state in the Learn API explorer instead of stale endpoint details', async () => {
     renderOperatorUiAt('/ui/learn');
 
-    await screen.findByRole('heading', { name: 'Learn' });
+    await screen.findByRole('heading', { name: 'Guides & API' });
     expect((await screen.findAllByText('Open Swagger UI')).length).toBeGreaterThan(0);
     fireEvent.change(screen.getByPlaceholderText('health metrics events rules'), {
       target: { value: 'no-such-endpoint' },
@@ -448,7 +444,8 @@ describe('React operator UI pages', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'No matching endpoints' })).toBeInTheDocument();
     });
-    expect(screen.getByText(/current filter hides every admin endpoint/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Filter hides every endpoint' })).toBeInTheDocument();
+    expect(screen.getByText(/clear the endpoint filter to restore the live request preview and try it controls/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Try / })).not.toBeInTheDocument();
   });
 
@@ -461,9 +458,9 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/learn');
 
-    await screen.findByRole('heading', { name: 'Learn' });
-    expect(await screen.findByRole('heading', { name: 'No API endpoints available' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry loading API endpoints' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Guides & API' });
+    expect(await screen.findByRole('heading', { name: 'Live API metadata unavailable' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Retry loading API endpoints' })).toHaveLength(2);
   });
 
   it('applies a recipe from the recipes route', async () => {

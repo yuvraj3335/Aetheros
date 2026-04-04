@@ -3,7 +3,6 @@ import { buildCapabilityLearnMoreTo } from './capability-help.js';
 import {
   PAGE_LEARN_CONTEXTS,
   TUTORIAL_SPECS,
-  getLearnApiAnchorId,
   getLearnTutorialAnchorId,
 } from './learn-content.js';
 import { getOperatorRouteLabel } from '../navigation-model.js';
@@ -115,7 +114,6 @@ export function buildLearnHowToEntries(
   tutorials: LearnTutorial[],
   operations: LearnApiOperation[],
 ): LearnHowToEntry[] {
-  const tutorialMap = new Map(tutorials.map((tutorial) => [tutorial.id, tutorial]));
   const operationMap = new Map(operations.map((operation) => [operation.id, operation]));
   const entries: LearnHowToEntry[] = [];
 
@@ -127,42 +125,35 @@ export function buildLearnHowToEntries(
         question,
         summary: tutorial.summary,
         kind: 'tutorial',
-        primaryLabel: tutorial.title,
-        primaryTo: { pathname: '/learn', hash: `#${tutorial.anchorId}` },
-        secondaryLabel: tutorial.routeLabel,
-        secondaryTo: tutorial.routeTo,
+        primaryLabel: tutorial.routeLabel,
+        primaryTo: tutorial.routeTo,
+        secondaryLabel: tutorial.verifyLabel,
+        secondaryTo: tutorial.verifyTo,
         keywords: tutorial.searchTerms,
       });
     });
   });
 
   Object.entries(PAGE_LEARN_CONTEXTS).forEach(([pathname, context]) => {
-    const tutorial = tutorialMap.get(context.tutorialId);
     const operation = operationMap.get(context.apiOperationId);
-    if (!tutorial) {
-      return;
-    }
-
     context.questions.forEach((question) => {
       entries.push({
         id: `${pathname}:${question}`,
         question,
         summary: operation
           ? `${operation.method} ${operation.path} backs this workflow in the admin API.`
-          : `${tutorial.title} is the fastest guided path for this workflow.`,
+          : `Open ${getOperatorRouteLabel(pathname, pathname === '/' ? 'Dashboard' : pathname.slice(1))} to keep working on this flow.`,
         kind: operation ? 'workflow' : 'tutorial',
         primaryLabel: pathname === '/learn'
           ? `Stay on ${getOperatorRouteLabel('/learn')}`
           : `Open ${getOperatorRouteLabel(pathname, pathname === '/' ? 'Dashboard' : pathname.slice(1))}`,
         primaryTo: pathname,
-        secondaryLabel: operation ? 'Open API reference' : tutorial.title,
+        secondaryLabel: operation ? 'Inspect endpoint' : undefined,
         secondaryTo: operation
           ? { pathname: '/learn', hash: `#${operation.anchorId}` }
-          : { pathname: '/learn', hash: `#${tutorial.anchorId}` },
+          : undefined,
         keywords: [
           question,
-          tutorial.title,
-          tutorial.summary,
           pathname,
           operation?.label ?? '',
           operation?.description ?? '',
@@ -214,23 +205,17 @@ export function filterLearnHowToEntries(
 
 export function getPageLearnContext(
   pathname: string,
-  tutorials: LearnTutorial[],
 ): PageLearnContext | null {
   const context = PAGE_LEARN_CONTEXTS[pathname];
   if (!context) {
     return null;
   }
 
-  const tutorial = tutorials.find((entry) => entry.id === context.tutorialId);
-  if (!tutorial) {
-    return null;
-  }
-
   return {
-    tutorialLabel: tutorial.title,
-    tutorialTo: { pathname: '/learn', hash: `#${tutorial.anchorId}` },
-    apiLabel: 'API reference',
-    apiTo: { pathname: '/learn', hash: `#${getLearnApiAnchorId(context.apiOperationId)}` },
+    helpLabel: context.questions[0] ?? `Open ${getOperatorRouteLabel('/learn')}`,
+    helpTo: { pathname: '/learn', hash: '#question-index' },
+    apiLabel: 'API explorer',
+    apiTo: { pathname: '/learn', hash: '#api-explorer' },
   };
 }
 

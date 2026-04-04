@@ -38,7 +38,7 @@ export const OPERATOR_NAV_ITEMS: OperatorNavItemDefinition[] = [
   { path: '/processing', navLabel: 'Processing', group: 'build', purpose: 'Shape events before delivery', template: 'authoring' },
   { path: '/configuration', navLabel: 'Advanced config', group: 'build', purpose: 'Review the full logging config', template: 'review' },
   { path: '/capabilities', navLabel: 'Catalog', group: 'reference', purpose: 'Browse PlugCore capabilities', template: 'discovery' },
-  { path: '/learn', navLabel: 'Guides & API', group: 'reference', purpose: 'Get guidance and API details', template: 'discovery' },
+  { path: '/learn', navLabel: 'Guides & API', group: 'reference', purpose: 'Route questions into the live admin API', template: 'discovery' },
 ];
 
 const ROUTE_LABELS = new Map(

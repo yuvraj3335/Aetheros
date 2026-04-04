@@ -5,11 +5,10 @@ import {
   useConfigQuery,
   useHealthQuery,
   useLoggingPluginQuery,
-  useRecipesQuery,
   useRulesQuery,
 } from './hooks/use-operator-data.js';
 import { formatUptime } from './lib/format.js';
-import { buildLearnTutorials, getPageLearnContext } from './lib/learn.js';
+import { getPageLearnContext } from './lib/learn.js';
 import { buildSetupProgress } from './lib/setup-progress.js';
 import { getOperatorRouteDefinition, OPERATOR_NAV_GROUPS, OPERATOR_NAV_ITEMS } from './navigation-model.js';
 import { useOperatorUiState } from './lib/ui-state.js';
@@ -49,14 +48,12 @@ export function AppShell(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
   const rulesQuery = useRulesQuery();
   const capabilitiesQuery = useCapabilitiesQuery();
-  const recipesQuery = useRecipesQuery();
   const setupProgress = buildSetupProgress({
     config: configQuery.data,
     rules: rulesQuery.data,
     capabilities: capabilitiesQuery.data,
   });
-  const tutorials = buildLearnTutorials(recipesQuery.data, capabilitiesQuery.data);
-  const learnContext = getPageLearnContext(location.pathname, tutorials);
+  const learnContext = getPageLearnContext(location.pathname);
   const activeRoute = getOperatorRouteDefinition(location.pathname);
   const sidebarId = 'operator-primary-sidebar';
   const healthStatus = healthQuery.data
@@ -219,8 +216,8 @@ export function AppShell(): JSX.Element {
 
           <div className="topbar-actions">
             {learnContext ? (
-              <Link className="topbar-link topbar-link-context" title={learnContext.tutorialLabel} to={learnContext.tutorialTo}>
-                Open guide
+              <Link className="topbar-link topbar-link-context" title={learnContext.helpLabel} to={learnContext.helpTo}>
+                Open help
               </Link>
             ) : null}
             <a className="topbar-link topbar-link-utility" href="/api-docs">

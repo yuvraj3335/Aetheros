@@ -99,7 +99,7 @@ describe('React operator UI shell', () => {
 
     await screen.findByRole('heading', { name: 'Event Inspector' });
     expect(await screen.findByText('Verify captured traffic')).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Open guide' })).toHaveAttribute('href', '/ui/learn#tutorial-local-dev');
+    expect(await screen.findByRole('link', { name: 'Open help' })).toHaveAttribute('href', '/ui/learn#question-index');
     expect(await screen.findByRole('link', { name: 'API docs' })).toHaveAttribute('href', '/api-docs');
   });
 
@@ -176,9 +176,9 @@ describe('React operator UI shell', () => {
   it('keeps discovery routes working under the /ui-legacy compatibility basename', async () => {
     renderOperatorUiAt('/ui-legacy/learn');
 
-    await screen.findByRole('heading', { name: 'Learn' });
+    await screen.findByRole('heading', { name: 'Guides & API' });
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/ui-legacy');
-    expect(screen.getByRole('heading', { name: 'Interactive API explorer' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Start from the operator question' })).toBeInTheDocument();
   });
 
   it('applies SSE health updates through the TanStack Query cache', async () => {

@@ -373,8 +373,8 @@ export function RecipesPage(): JSX.Element {
                           {selected ? 'Reviewing now' : `Review ${recipe.name}`}
                         </Button>
                         {tutorial ? (
-                          <Link className="docs-link" to={{ pathname: '/learn', hash: `#${tutorial.anchorId}` }}>
-                            Open guide
+                          <Link className="docs-link" to={{ pathname: '/learn', hash: '#question-index' }}>
+                            Open API & help
                           </Link>
                         ) : null}
                       </div>
@@ -533,8 +533,8 @@ export function RecipesPage(): JSX.Element {
           actions={selectedTutorial ? (
             <>
               <Link className="docs-link" to={selectedTutorial.routeTo}>{selectedTutorial.routeLabel}</Link>
-              <Link className="button button-ghost" to={{ pathname: '/learn', hash: `#${selectedTutorial.anchorId}` }}>
-                Open full guide
+              <Link className="button button-ghost" to={{ pathname: '/learn', hash: '#question-index' }}>
+                Open API & help
               </Link>
               <Link className="button button-ghost" to={selectedVerification.to}>{selectedVerification.label}</Link>
             </>

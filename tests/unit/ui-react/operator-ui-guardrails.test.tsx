@@ -186,7 +186,7 @@ describe('React operator UI visual guardrails', () => {
     },
     {
       pathname: '/ui/learn',
-      heading: 'Learn',
+      heading: 'Guides & API',
       selectors: [
         '.page-template-discovery',
         '.page-template-split',
@@ -194,7 +194,7 @@ describe('React operator UI visual guardrails', () => {
         '.page-template-rail',
         '.page-header',
         '.learn-api-workspace',
-        '.learn-secondary-layout',
+        '.learn-primary-layout',
       ],
     },
     {
@@ -368,15 +368,16 @@ describe('React operator UI visual guardrails', () => {
     },
     {
       pathname: '/ui/learn',
-      heading: 'Learn',
+      heading: 'Guides & API',
       selectors: [
         '.discovery-stat-strip',
         '.discovery-primary-layout',
         '.learn-api-workspace',
-        '.learn-search-panel',
-        '.learn-support-rail',
-        '.discovery-api-layout',
-        '.learn-tutorial-section',
+        '.learn-workbench-grid',
+        '.learn-question-stage',
+        '.learn-endpoint-stage',
+        '.learn-operation-stage',
+        '.learn-guide-rail',
       ],
     },
     {

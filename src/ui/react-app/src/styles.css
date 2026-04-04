@@ -932,15 +932,70 @@ textarea {
 }
 
 .learn-api-workspace {
+  gap: 1.5rem;
+}
+
+.learn-workbench-grid,
+.learn-question-stage,
+.learn-operation-stage,
+.learn-endpoint-stage,
+.learn-answer-copy,
+.learn-answer-actions,
+.learn-question-actions {
+  display: grid;
   gap: 1rem;
 }
 
-.learn-tutorial-section {
-  margin-top: 0.5rem;
+.learn-workbench-grid {
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  align-items: start;
 }
 
-.learn-tutorial-section .docs-tutorial-grid {
-  grid-template-columns: 1fr;
+.learn-question-stage,
+.learn-operation-stage {
+  align-content: start;
+}
+
+.learn-endpoint-stage,
+.learn-operation-stage {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.learn-stage-heading {
+  display: flex;
+  gap: 1rem;
+  align-items: end;
+  justify-content: space-between;
+}
+
+.learn-stage-heading h3 {
+  margin: 0;
+}
+
+.learn-question-results {
+  max-height: 22rem;
+}
+
+.learn-answer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, var(--alignment-action-width));
+  gap: 1rem;
+  align-items: start;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.learn-answer-row:last-child {
+  border-bottom: none;
+}
+
+.learn-answer-actions {
+  align-content: start;
+}
+
+.learn-answer-actions > * {
+  width: 100%;
 }
 
 .simulator-layout {
@@ -4342,6 +4397,7 @@ textarea {
   .dashboard-runtime-shell,
   .channels-surface-grid,
   .discovery-primary-layout,
+  .learn-workbench-grid,
   .simulator-empty-sequence,
   .simulator-context-grid,
   .runtime-primary-layout,
@@ -4541,12 +4597,14 @@ textarea {
   .dashboard-next-step-header,
   .dashboard-evidence-header,
   .discovery-section-heading,
+  .learn-stage-heading,
   .discovery-capability-header {
     flex-direction: column;
     align-items: stretch;
   }
 
   .recipe-selection-row,
+  .learn-answer-row,
   .discovery-capability-row {
     grid-template-columns: 1fr;
   }
@@ -4589,6 +4647,7 @@ textarea {
   }
 
   .recipe-selection-row > .button-row,
+  .learn-answer-actions,
   .docs-search-row .docs-action-row {
     justify-content: flex-start;
   }
