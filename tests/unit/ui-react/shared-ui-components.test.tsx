@@ -328,18 +328,25 @@ describe('shared UI components', () => {
 
     expect(pageHeader?.querySelector('.page-header-heading')).not.toBeNull();
     expect(pageHeader?.querySelector('.page-header-main')).not.toBeNull();
+    expect(pageHeader?.querySelector('.type-role-page-title')).not.toBeNull();
+    expect(pageHeader?.querySelector('.page-subtitle.type-role-body')).not.toBeNull();
     expect(pageHeader?.querySelector('.section-support-page-header')).not.toBeNull();
     expect(card?.querySelector('.card-header-copy')).not.toBeNull();
+    expect(card?.querySelector('.type-role-section')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Review changes' })).toHaveClass('button-primary');
+    expect(container.querySelector('.eyebrow.type-role-label')).not.toBeNull();
+    expect(container.querySelector('.field-label.type-role-label')).not.toBeNull();
     expect(fieldControl?.querySelector('.text-input')).not.toBeNull();
     expect(tableWrap).not.toBeNull();
     expect(screen.getByRole('columnheader', { name: 'Destination' })).toBeInTheDocument();
     expect(authoringStatStrip).not.toBeNull();
     expect(authoringLeadBand?.querySelector('.authoring-focus-band-main')).not.toBeNull();
     expect(authoringLeadBand?.querySelector('.authoring-focus-band-side')).not.toBeNull();
+    expect(authoringLeadBand?.querySelector('.type-role-section')).not.toBeNull();
     expect(authoringSection).not.toBeNull();
     expect(authoringGuide?.querySelector('.workflow-guide-copy')).not.toBeNull();
     expect(authoringGuide).toHaveClass('authoring-sidebar-rail');
+    expect(container.querySelector('.code-block.type-role-code')).not.toBeNull();
     expect(emptyState?.querySelector('.empty-state-copy')).not.toBeNull();
   });
 
@@ -528,7 +535,8 @@ describe('shared UI components', () => {
     expect(navLinkMetaRule).toContain('text-transform: uppercase');
     expect(topbarKickerRule).toContain('text-transform: uppercase');
     expect(topbarStatusItemRule).toContain('display: inline-flex');
-    expect(topbarStatusItemRule).toContain('font-weight: 600');
+    expect(topbarStatusItemRule).toContain('font-size: var(--type-supporting-meta)');
+    expect(topbarStatusItemRule).toContain('font-weight: var(--weight-role-meta)');
     expect(pageHeaderActionsRule).toContain('position: static');
     expect(pageHeaderActionsRule).toContain('background: transparent');
     expect(disclosureToggleRule).toContain('border: 1px solid var(--border)');
@@ -551,12 +559,12 @@ describe('shared UI components', () => {
     expect(emptyStateStatusRule).toContain('font-size: var(--type-secondary-label)');
     expect(tableValueStackRule).toContain('display: grid');
     expect(timestampTextRule).toContain('font-family: var(--font-family-mono)');
-    expect(timestampTextRule).toContain('font-size: var(--type-secondary-label)');
+    expect(timestampTextRule).toContain('font-size: var(--type-role-code)');
     expect(timestampTextRule).toContain('color: var(--text-soft)');
     expect(codeBlockReviewRule).toContain('border-color: var(--accent-border)');
     expect(codeBlockReviewRule).toContain('linear-gradient');
     expect(inlineCodeRule).toContain('font-family: var(--font-family-mono)');
-    expect(inlineCodeRule).toContain('font-size: var(--type-secondary-label)');
+    expect(inlineCodeRule).toContain('font-size: var(--type-role-code)');
     expect(inlineCodeRule).toContain('border: 1px solid var(--border)');
   });
 
@@ -717,8 +725,15 @@ describe('shared UI components', () => {
     expect(unexpectedSpacing).toEqual([]);
   });
 
-  it('guards the shared four-level typography scale across shell and content primitives', () => {
+  it('guards the shared Geist Sans role-based typography system across shell and content primitives', () => {
     const rootRule = extractSelectorRule(':root');
+    const rolePageTitleRule = extractSelectorRule('.type-role-page-title');
+    const roleSectionRule = extractSelectorRule('.type-role-section');
+    const roleBodyRule = extractSelectorRule('.type-role-body');
+    const roleMetaRule = extractSelectorRule('.type-role-meta');
+    const roleLabelRule = extractSelectorRule('.type-role-label');
+    const roleCodeRule = extractSelectorRule('.type-role-code');
+    const roleCounterRule = extractSelectorRule('.type-role-counter');
     const pageTitleRule = extractSelectorRule('.page-header h1');
     const shellSectionRule = extractSelectorRule('.sidebar-brand-copy h1');
     const pageSectionRule = extractSelectorRule('.page-shell h2');
@@ -734,8 +749,16 @@ describe('shared UI components', () => {
     const topbarStatusRule = extractSelectorRule('.topbar-status');
     const codeBlockRule = extractSelectorRule('.code-block');
 
-    expect(rootRule).toContain('--font-family-sans:');
+    expect(rootRule).toContain('--font-family-sans: "Geist Sans"');
     expect(rootRule).toContain('--font-family-mono:');
+    expect(rootRule).toContain('--type-role-page-title:');
+    expect(rootRule).toContain('--type-role-section:');
+    expect(rootRule).toContain('--type-role-body:');
+    expect(rootRule).toContain('--type-role-meta:');
+    expect(rootRule).toContain('--type-role-label:');
+    expect(rootRule).toContain('--type-role-code:');
+    expect(rootRule).toContain('--type-role-counter:');
+    expect(rootRule).toContain('--type-supporting-meta: var(--type-role-meta)');
     expect(rootRule).toContain('--type-page-title:');
     expect(rootRule).toContain('--type-section-title:');
     expect(rootRule).toContain('--type-primary-value:');
@@ -743,27 +766,39 @@ describe('shared UI components', () => {
     expect(rootRule).toContain('--type-supporting:');
     expect(rootRule).toContain('font-family: var(--font-family-sans)');
 
-    expect(pageTitleRule).toContain('font-size: var(--type-page-title)');
-    expect(pageTitleRule).toContain('font-weight: var(--weight-page-title)');
-    expect(shellSectionRule).toContain('font-size: var(--type-section-title)');
-    expect(pageSectionRule).toContain('font-size: var(--type-section-title)');
+    expect(rolePageTitleRule).toContain('font-size: var(--type-role-page-title)');
+    expect(rolePageTitleRule).toContain('font-weight: var(--weight-role-page-title)');
+    expect(roleSectionRule).toContain('font-size: var(--type-role-section)');
+    expect(roleSectionRule).toContain('font-weight: var(--weight-role-section)');
+    expect(roleBodyRule).toContain('font-size: var(--type-role-body)');
+    expect(roleMetaRule).toContain('font-size: var(--type-role-meta)');
+    expect(roleLabelRule).toContain('font-size: var(--type-role-label)');
+    expect(roleCodeRule).toContain('font-family: var(--font-family-mono)');
+    expect(roleCodeRule).toContain('font-size: var(--type-role-code)');
+    expect(roleCounterRule).toContain('font-size: var(--type-role-counter)');
 
-    expect(primaryValueRule).toContain('font-size: var(--type-primary-value)');
-    expect(primaryValueRule).toContain('font-weight: var(--weight-primary-value)');
-    expect(authoringValueRule).toContain('font-size: var(--type-primary-value)');
+    expect(pageTitleRule).toContain('font-size: var(--type-role-page-title)');
+    expect(pageTitleRule).toContain('font-weight: var(--weight-role-page-title)');
+    expect(shellSectionRule).toContain('font-size: var(--type-role-section)');
+    expect(pageSectionRule).toContain('font-size: var(--type-role-section)');
 
-    expect(secondaryLabelRule).toContain('font-size: var(--type-secondary-label)');
-    expect(secondaryLabelRule).toContain('font-weight: var(--weight-secondary-label)');
+    expect(primaryValueRule).toContain('font-size: var(--type-role-counter)');
+    expect(primaryValueRule).toContain('font-weight: var(--weight-role-counter)');
+    expect(authoringValueRule).toContain('font-size: var(--type-role-counter)');
+
+    expect(secondaryLabelRule).toContain('font-size: var(--type-role-label)');
+    expect(secondaryLabelRule).toContain('font-weight: var(--weight-role-label)');
     expect(compareLabelRule).toContain('font-size: var(--type-secondary-label)');
-    expect(fieldLabelRule).toContain('font-size: var(--type-secondary-label)');
+    expect(fieldLabelRule).toContain('font-size: var(--type-role-label)');
     expect(fieldLabelRule).toContain('text-transform: uppercase');
-    expect(badgeRule).toContain('font-size: var(--type-secondary-label)');
+    expect(badgeRule).toContain('font-size: var(--type-role-label)');
 
     expect(pageDescriptionRule).toContain('font-size: var(--type-supporting)');
     expect(pageDescriptionRule).toContain('text-wrap: pretty');
     expect(pageSubtitleRule).toContain('font-size: var(--type-supporting)');
-    expect(supportingRule).toContain('font-size: var(--type-supporting)');
-    expect(topbarStatusRule).toContain('font-size: var(--type-supporting)');
+    expect(supportingRule).toContain('font-size: var(--type-role-body)');
+    expect(topbarStatusRule).toContain('font-size: var(--type-supporting-meta)');
     expect(codeBlockRule).toContain('font-family: var(--font-family-mono)');
+    expect(codeBlockRule).toContain('font-size: var(--type-role-code)');
   });
 });

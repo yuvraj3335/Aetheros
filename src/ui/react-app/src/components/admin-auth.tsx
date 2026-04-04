@@ -132,9 +132,9 @@ export function AdminAuthPrompt(): JSX.Element | null {
         role="dialog"
       >
         <div className="admin-auth-copy">
-          <p className="eyebrow">Admin auth</p>
-          <h2 id="admin-auth-title">{getPromptTitle(promptReason)}</h2>
-          <p className="muted-copy">{getPromptDescription(promptReason)}</p>
+          <p className="eyebrow type-role-label">Admin auth</p>
+          <h2 id="admin-auth-title" className="type-role-section">{getPromptTitle(promptReason)}</h2>
+          <p className="muted-copy type-role-body">{getPromptDescription(promptReason)}</p>
         </div>
 
         <Notice tone={promptReason === 'manual' ? 'info' : 'warning'}>

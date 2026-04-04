@@ -52,8 +52,8 @@ export function AuthoringSection({
     <section className={cn('workflow-section', className)}>
       <div className="workflow-section-header">
         <div className="workflow-section-copy">
-          <h3>{title}</h3>
-          <p className="muted-copy">{summary}</p>
+          <h3 className="type-role-section">{title}</h3>
+          <p className="muted-copy type-role-body">{summary}</p>
         </div>
       </div>
       <div className={layout === 'grid' ? 'workflow-form-grid workflow-section-fields' : 'page-stack'}>
@@ -120,9 +120,9 @@ export function AuthoringGuide({
   return (
     <aside className={cn('workflow-guide-card', 'authoring-guide-card', className)}>
       <div className="workflow-guide-copy">
-        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-        <h3>{title}</h3>
-        <p className="muted-copy">{summary}</p>
+        {eyebrow ? <p className="eyebrow type-role-label">{eyebrow}</p> : null}
+        <h3 className="type-role-section">{title}</h3>
+        <p className="muted-copy type-role-body">{summary}</p>
         {facts?.length ? <KeyValueList entries={facts} /> : null}
       </div>
       {children}
@@ -142,9 +142,9 @@ export function AuthoringStatStrip({
     <dl className={cn('authoring-stat-strip', className)}>
       {stats.map((stat) => (
         <div key={stat.label} className="authoring-stat">
-          <dt>{stat.label}</dt>
-          <dd>{stat.value}</dd>
-          {stat.detail ? <p className="muted-copy">{stat.detail}</p> : null}
+          <dt className="type-role-label">{stat.label}</dt>
+          <dd className="type-role-counter">{stat.value}</dd>
+          {stat.detail ? <p className="muted-copy type-role-body">{stat.detail}</p> : null}
         </div>
       ))}
     </dl>
@@ -178,17 +178,17 @@ export function AuthoringLeadBand({
     <section className={cn('authoring-focus-band', className)}>
       <div className="authoring-focus-band-main">
         <div className="authoring-focus-band-copy">
-          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-          <h2>{title}</h2>
-          <p className="muted-copy">{summary}</p>
+          {eyebrow ? <p className="eyebrow type-role-label">{eyebrow}</p> : null}
+          <h2 className="type-role-section">{title}</h2>
+          <p className="muted-copy type-role-body">{summary}</p>
         </div>
         {stats?.length ? <AuthoringStatStrip className="authoring-focus-stats" stats={stats} /> : null}
       </div>
       {(sideTitle || sideSummary || sideFacts?.length || sideActions) ? (
         <div className="authoring-focus-band-side">
-          {sideEyebrow ? <p className="eyebrow">{sideEyebrow}</p> : null}
-          {sideTitle ? <h3>{sideTitle}</h3> : null}
-          {sideSummary ? <p className="muted-copy">{sideSummary}</p> : null}
+          {sideEyebrow ? <p className="eyebrow type-role-label">{sideEyebrow}</p> : null}
+          {sideTitle ? <h3 className="type-role-section">{sideTitle}</h3> : null}
+          {sideSummary ? <p className="muted-copy type-role-body">{sideSummary}</p> : null}
           {sideFacts?.length ? <KeyValueList entries={sideFacts} /> : null}
           {sideActions ? <div className="button-row workflow-action-row">{sideActions}</div> : null}
         </div>

@@ -166,10 +166,10 @@ export function AppShell(): JSX.Element {
       >
         <div className="sidebar-brand">
           <div className="sidebar-brand-row">
-            <p className="eyebrow">PlugCore</p>
+            <p className="eyebrow type-role-label">PlugCore</p>
           </div>
           <div className="sidebar-brand-copy">
-            <h1>Operator UI</h1>
+            <h1 className="type-role-section">Operator UI</h1>
           </div>
           <p className="sidebar-tagline">
             Observe traffic, shape logs, and ship them from one workspace.
@@ -221,7 +221,7 @@ export function AppShell(): JSX.Element {
             </button>
 
             <div aria-live="polite" className="topbar-status">
-              <span className="topbar-kicker">Runtime</span>
+              <span className="topbar-kicker type-role-label">Runtime</span>
               <div className="topbar-status-list">
                 <span className="topbar-status-item">{healthStatus}</span>
                 <span className="topbar-status-item">{loggingStatus}</span>
@@ -232,8 +232,8 @@ export function AppShell(): JSX.Element {
             </div>
 
             <div className="topbar-context">
-              <span className="topbar-kicker">Current job</span>
-              <p className="topbar-context-copy">
+              <span className="topbar-kicker type-role-label">Current job</span>
+              <p className="topbar-context-copy type-role-meta">
                 {activeRoute?.purpose ?? 'Navigate the operator workspace'}
               </p>
             </div>
@@ -254,7 +254,7 @@ export function AppShell(): JSX.Element {
 
         {contextualNav ? (
           <div className="contextual-subnav-shell">
-            <p className="contextual-subnav-label">{contextualNav.definition.label}</p>
+            <p className="contextual-subnav-label type-role-label">{contextualNav.definition.label}</p>
             <nav aria-label={contextualNav.definition.ariaLabel} className="contextual-subnav">
               {contextualNav.items.map((item) => (
                 <NavLink

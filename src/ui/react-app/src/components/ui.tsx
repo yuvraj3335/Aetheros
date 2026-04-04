@@ -100,15 +100,15 @@ export function PageHeader({
       <div className="page-header-main">
         {eyebrow ? (
           <div className="page-header-meta">
-            <p className="eyebrow">{eyebrow}</p>
+            <p className="eyebrow type-role-label">{eyebrow}</p>
           </div>
         ) : null}
         <div className="page-header-copy">
           <div className="page-header-heading">
-            <h1>{title}</h1>
-            {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
+            <h1 className="type-role-page-title">{title}</h1>
+            {subtitle ? <p className="page-subtitle type-role-body">{subtitle}</p> : null}
           </div>
-          {description ? <div className="page-description">{description}</div> : null}
+          {description ? <div className="page-description type-role-body">{description}</div> : null}
         </div>
       </div>
       <SectionSupport variant="page-header" helpId={helpId} actions={actions} />
@@ -140,8 +140,8 @@ export function Card({
       {hasHeader ? (
         <header className="card-header">
           <div className="card-header-copy">
-            {title ? <h2>{title}</h2> : null}
-            {subtitle ? <p className="table-subtle">{subtitle}</p> : null}
+            {title ? <h2 className="type-role-section">{title}</h2> : null}
+            {subtitle ? <p className="table-subtle type-role-meta">{subtitle}</p> : null}
           </div>
           <SectionSupport helpId={helpId} actions={actions} />
         </header>
@@ -167,10 +167,10 @@ export function MetricCard({
   return (
     <article className={cn('metric-card', className)}>
       <div className="metric-card-copy">
-        <p className="metric-label">{label}</p>
-        <div className={cn('metric-value', tone && tone !== 'default' && `metric-${tone}`)}>{value}</div>
+        <p className="metric-label type-role-label">{label}</p>
+        <div className={cn('metric-value', 'type-role-counter', tone && tone !== 'default' && `metric-${tone}`)}>{value}</div>
       </div>
-      {detail ? <p className="metric-detail">{detail}</p> : null}
+      {detail ? <p className="metric-detail type-role-body">{detail}</p> : null}
     </article>
   );
 }
@@ -223,8 +223,8 @@ export function EmptyState({
         </div>
       ) : null}
       <div className="empty-state-copy">
-        <h3>{title}</h3>
-        <p>{body}</p>
+        <h3 className="type-role-section">{title}</h3>
+        <p className="type-role-body">{body}</p>
       </div>
       {actions ? <div className="empty-state-actions">{actions}</div> : null}
     </div>
@@ -241,7 +241,7 @@ export function CodeBlock({
   className?: string;
 }): JSX.Element {
   return (
-    <pre className={cn('code-block', className)} data-language={language}>
+    <pre className={cn('code-block', 'type-role-code', className)} data-language={language}>
       <code>{value}</code>
     </pre>
   );
@@ -335,16 +335,16 @@ export function Field({
     <div className="field">
       <div className="field-label-row">
         {controlId ? (
-          <label className="field-label" htmlFor={controlId}>
+          <label className="field-label type-role-label" htmlFor={controlId}>
             {label}
           </label>
         ) : (
-          <span className="field-label">{label}</span>
+          <span className="field-label type-role-label">{label}</span>
         )}
         {helpId ? <CapabilityHelpButton capabilityId={helpId} label={label} /> : null}
       </div>
       <div className="field-control">{control}</div>
-      {hint ? <span id={hintId} className="field-hint">{hint}</span> : null}
+      {hint ? <span id={hintId} className="field-hint type-role-body">{hint}</span> : null}
     </div>
   );
 }
@@ -466,12 +466,12 @@ export function WorkflowHandoff({
   return (
     <section className={cn('workflow-handoff', className)}>
       <div className="workflow-handoff-copy">
-        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+        {eyebrow ? <p className="eyebrow type-role-label">{eyebrow}</p> : null}
         <div className="workflow-handoff-heading">
-          <TitleTag>{title}</TitleTag>
-          <p className="muted-copy">{summary}</p>
+          <TitleTag className="type-role-section">{title}</TitleTag>
+          <p className="muted-copy type-role-body">{summary}</p>
         </div>
-        {detail ? <div className="workflow-handoff-detail">{detail}</div> : null}
+        {detail ? <div className="workflow-handoff-detail type-role-body">{detail}</div> : null}
       </div>
       {actions ? <div className="workflow-handoff-actions button-row">{actions}</div> : null}
       {children ? <div className="workflow-handoff-evidence">{children}</div> : null}
@@ -526,12 +526,12 @@ export function DisclosureSection({
     <section className={cn('disclosure-section', expanded && 'disclosure-section-open', className)}>
       <div className="disclosure-header">
         <div className="disclosure-copy">
-          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-          <h3>{title}</h3>
-          {summary ? <p className="muted-copy disclosure-summary">{summary}</p> : null}
+          {eyebrow ? <p className="eyebrow type-role-label">{eyebrow}</p> : null}
+          <h3 className="type-role-section">{title}</h3>
+          {summary ? <p className="muted-copy disclosure-summary type-role-body">{summary}</p> : null}
         </div>
         <div className="disclosure-header-side">
-          {meta ? <div className="disclosure-meta">{meta}</div> : null}
+          {meta ? <div className="disclosure-meta type-role-meta">{meta}</div> : null}
           <div className="disclosure-header-actions">
             {helpId ? (
               <div className="section-support-links">
@@ -656,18 +656,18 @@ function CapabilityHelpButton({
       {open ? (
         <div id={panelId} className="help-popover" role="note">
           <p className="help-popover-kicker">{descriptor.category.name}</p>
-          <strong>{descriptor.capability.name}</strong>
-          <p className="help-popover-copy">{descriptor.capability.summary}</p>
+          <strong className="type-role-section">{descriptor.capability.name}</strong>
+          <p className="help-popover-copy type-role-body">{descriptor.capability.summary}</p>
           <div className="help-popover-section">
-            <span>Why it matters</span>
-            <p>{descriptor.capability.help.whyItMatters}</p>
+            <span className="type-role-label">Why it matters</span>
+            <p className="type-role-body">{descriptor.capability.help.whyItMatters}</p>
           </div>
           <div className="help-popover-section">
-            <span>Example</span>
-            <p>{descriptor.capability.help.example}</p>
+            <span className="type-role-label">Example</span>
+            <p className="type-role-body">{descriptor.capability.help.example}</p>
           </div>
           {descriptor.capability.configHint ? (
-            <p className="help-config-hint">Config: {descriptor.capability.configHint}</p>
+            <p className="help-config-hint type-role-body">Config: {descriptor.capability.configHint}</p>
           ) : null}
           <LearnMoreLink capabilityId={capabilityId}>Learn more</LearnMoreLink>
         </div>

@@ -66,17 +66,32 @@
   --support-rail-max: 21.5rem;
   --alignment-meta-width: 10.5rem;
   --alignment-action-width: 13rem;
-  --font-family-sans: "Public Sans", "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --font-family-sans: "Geist Sans", "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif;
   --font-family-mono: "IBM Plex Mono", "SFMono-Regular", "SF Mono", "Roboto Mono", monospace;
-  --type-page-title: clamp(2.35rem, 2.02rem + 0.95vw, 3.05rem);
-  --type-section-title: clamp(1.16rem, 1.08rem + 0.34vw, 1.42rem);
-  --type-primary-value: clamp(1.56rem, 1.4rem + 0.48vw, 1.94rem);
-  --type-secondary-label: 0.68rem;
-  --type-supporting: 0.97rem;
-  --weight-page-title: 700;
-  --weight-section-title: 600;
-  --weight-primary-value: 700;
-  --weight-secondary-label: 700;
+  --type-role-page-title: clamp(2.28rem, 2rem + 0.88vw, 2.92rem);
+  --type-role-section: clamp(1.18rem, 1.08rem + 0.3vw, 1.38rem);
+  --type-role-counter: clamp(1.58rem, 1.42rem + 0.46vw, 1.94rem);
+  --type-role-body: 1rem;
+  --type-role-meta: 0.91rem;
+  --type-role-label: 0.72rem;
+  --type-role-code: 0.83rem;
+  --weight-role-page-title: 700;
+  --weight-role-section: 600;
+  --weight-role-counter: 700;
+  --weight-role-body: 400;
+  --weight-role-meta: 500;
+  --weight-role-label: 600;
+  --weight-role-code: 500;
+  --type-page-title: var(--type-role-page-title);
+  --type-section-title: var(--type-role-section);
+  --type-primary-value: var(--type-role-counter);
+  --type-secondary-label: var(--type-role-label);
+  --type-supporting: var(--type-role-body);
+  --type-supporting-meta: var(--type-role-meta);
+  --weight-page-title: var(--weight-role-page-title);
+  --weight-section-title: var(--weight-role-section);
+  --weight-primary-value: var(--weight-role-counter);
+  --weight-secondary-label: var(--weight-role-label);
   font-family: var(--font-family-sans);
   color: var(--text);
   background: var(--bg);
@@ -173,15 +188,6 @@ textarea {
   min-width: 0;
 }
 
-.sidebar-brand-copy h1 {
-  margin: 0;
-  font-size: var(--type-section-title);
-  line-height: 1.12;
-  letter-spacing: -0.03em;
-  font-weight: var(--weight-section-title);
-  text-wrap: balance;
-}
-
 .sidebar-brand-badge {
   display: inline-flex;
   align-items: center;
@@ -195,6 +201,9 @@ textarea {
   background: transparent;
 }
 
+.type-role-page-title,
+.type-role-section,
+.type-role-counter,
 .brand h1,
 .topbar h2,
 .page-header h1,
@@ -204,41 +213,45 @@ textarea {
 .page-shell h2,
 .page-shell h3,
 .empty-state h3,
-.feature-card h3 {
+.feature-card h3,
+.admin-auth-copy h2 {
   margin: 0;
   letter-spacing: -0.035em;
 }
 
+.type-role-page-title,
 .brand h1,
 .topbar h2,
 .page-header h1 {
   line-height: 1.05;
-  font-weight: var(--weight-page-title);
+  font-size: var(--type-role-page-title);
+  font-weight: var(--weight-role-page-title);
   text-wrap: balance;
 }
 
-.page-header h1 {
-  font-size: var(--type-page-title);
-}
-
+.type-role-section,
+.sidebar-brand-copy h1,
 .page-shell h2,
-.page-shell h3 {
-  font-size: var(--type-section-title);
-  line-height: 1.16;
-  font-weight: var(--weight-section-title);
-  text-wrap: balance;
-}
-
+.page-shell h3,
 .panel-header h2,
 .card-header h2,
 .empty-state h3,
-.feature-card h3 {
-  font-size: var(--type-section-title);
-  line-height: 1.18;
-  font-weight: var(--weight-section-title);
+.feature-card h3,
+.admin-auth-copy h2 {
+  font-size: var(--type-role-section);
+  line-height: 1.16;
+  font-weight: var(--weight-role-section);
   text-wrap: balance;
 }
 
+.type-role-counter,
+.metric-value {
+  font-size: var(--type-role-counter);
+  font-weight: var(--weight-role-counter);
+  line-height: 0.96;
+}
+
+.type-role-label,
 .brand-kicker,
 .eyebrow,
 .metric-label,
@@ -246,8 +259,8 @@ textarea {
   margin: 0;
   text-transform: uppercase;
   letter-spacing: 0.11em;
-  font-size: var(--type-secondary-label);
-  font-weight: var(--weight-secondary-label);
+  font-size: var(--type-role-label);
+  font-weight: var(--weight-role-label);
 }
 
 .brand-kicker,
@@ -255,6 +268,7 @@ textarea {
   color: var(--text-sidebar-muted);
 }
 
+.type-role-body,
 .brand-copy,
 .sidebar-status span,
 .page-description,
@@ -265,8 +279,24 @@ textarea {
 .body-copy {
   margin: 0;
   color: var(--text-muted);
-  font-size: var(--type-supporting);
+  font-size: var(--type-role-body);
+  font-weight: var(--weight-role-body);
   line-height: 1.62;
+}
+
+.type-role-meta {
+  color: var(--text-soft);
+  font-size: var(--type-role-meta);
+  font-weight: var(--weight-role-meta);
+  line-height: 1.5;
+}
+
+.type-role-code {
+  font-family: var(--font-family-mono);
+  font-size: var(--type-role-code);
+  font-weight: var(--weight-role-code);
+  letter-spacing: -0.01em;
+  line-height: 1.52;
 }
 
 .brand-copy {
@@ -466,7 +496,9 @@ textarea {
   align-items: center;
   gap: 0.5rem;
   color: var(--text-muted);
-  font-size: var(--type-supporting);
+  font-size: var(--type-supporting-meta);
+  font-weight: var(--weight-role-meta);
+  line-height: 1.45;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -485,9 +517,9 @@ textarea {
 .topbar-context-copy {
   margin: 0;
   color: var(--text);
-  font-size: 0.88rem;
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: var(--type-supporting-meta);
+  font-weight: var(--weight-role-meta);
+  line-height: 1.38;
   letter-spacing: -0.012em;
   max-width: none;
   white-space: nowrap;
@@ -520,7 +552,8 @@ textarea {
   gap: 0.5rem;
   color: var(--text-soft);
   min-height: 1.2rem;
-  font-weight: 600;
+  font-size: var(--type-supporting-meta);
+  font-weight: var(--weight-role-meta);
   letter-spacing: -0.01em;
 }
 
@@ -553,8 +586,9 @@ textarea {
   background: transparent;
   color: var(--text-muted);
   text-decoration: none;
-  font-weight: 560;
-  font-size: 0.92rem;
+  font-weight: var(--weight-role-meta);
+  font-size: var(--type-supporting-meta);
+  line-height: 1.4;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
@@ -1990,8 +2024,8 @@ textarea {
 }
 
 .metric-value {
-  font-size: var(--type-primary-value);
-  font-weight: var(--weight-primary-value);
+  font-size: var(--type-role-counter);
+  font-weight: var(--weight-role-counter);
   line-height: 0.96;
   letter-spacing: -0.03em;
   color: var(--text);
@@ -2359,18 +2393,18 @@ textarea {
 .meta-cluster-value,
 .table-primary {
   color: var(--text-soft);
-  font-size: var(--type-supporting);
-  font-weight: 640;
+  font-size: var(--type-supporting-meta);
+  font-weight: var(--weight-role-meta);
   line-height: 1.45;
 }
 
 .timestamp-text {
   color: var(--text-soft);
   font-family: var(--font-family-mono);
-  font-size: var(--type-secondary-label);
-  font-weight: 600;
+  font-size: var(--type-role-code);
+  font-weight: var(--weight-role-code);
   letter-spacing: -0.01em;
-  line-height: 1.35;
+  line-height: 1.45;
 }
 
 .table-value-stack,
@@ -3250,7 +3284,7 @@ textarea {
 .muted-copy {
   margin: 0.5rem 0 0;
   color: var(--text-muted);
-  font-size: var(--type-supporting);
+  font-size: var(--type-role-body);
   line-height: 1.62;
   text-wrap: pretty;
 }
@@ -3449,8 +3483,8 @@ textarea {
 .authoring-stat dd {
   margin: 0;
   color: var(--text);
-  font-size: var(--type-primary-value);
-  font-weight: var(--weight-primary-value);
+  font-size: var(--type-role-counter);
+  font-weight: var(--weight-role-counter);
   letter-spacing: -0.03em;
   line-height: 1.05;
 }
@@ -3892,10 +3926,10 @@ textarea {
 .mono-text {
   color: var(--text-soft);
   font-family: var(--font-family-mono);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: var(--type-role-code);
+  font-weight: var(--weight-role-code);
   letter-spacing: -0.01em;
-  line-height: 1.45;
+  line-height: 1.52;
   overflow-wrap: anywhere;
 }
 
@@ -3977,8 +4011,8 @@ textarea {
 
 .field-label {
   color: var(--text-muted);
-  font-size: var(--type-secondary-label);
-  font-weight: var(--weight-secondary-label);
+  font-size: var(--type-role-label);
+  font-weight: var(--weight-role-label);
   letter-spacing: 0.1em;
   line-height: 1.3;
   text-transform: uppercase;
@@ -4245,8 +4279,8 @@ textarea {
 
 .kv-row dt {
   color: var(--text-muted);
-  font-size: var(--type-secondary-label);
-  font-weight: var(--weight-secondary-label);
+  font-size: var(--type-role-label);
+  font-weight: var(--weight-role-label);
   letter-spacing: 0.1em;
   line-height: 1.45;
   text-transform: uppercase;
@@ -4268,7 +4302,8 @@ textarea {
   background: linear-gradient(180deg, hsl(210 38% 99%) 0%, var(--surface-code) 100%);
   color: var(--text);
   font-family: var(--font-family-mono);
-  font-size: 0.84rem;
+  font-size: var(--type-role-code);
+  font-weight: var(--weight-role-code);
   line-height: 1.58;
   box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.72);
   -webkit-overflow-scrolling: touch;
@@ -4289,8 +4324,8 @@ textarea {
   background: hsl(210 34% 94% / 0.88);
   color: var(--text-soft);
   font-family: var(--font-family-sans);
-  font-size: var(--type-secondary-label);
-  font-weight: var(--weight-secondary-label);
+  font-size: var(--type-role-label);
+  font-weight: var(--weight-role-label);
   letter-spacing: 0.11em;
   line-height: 1;
   text-transform: uppercase;
@@ -4393,8 +4428,8 @@ textarea {
   border-radius: 0;
   border: 0;
   background: transparent;
-  font-size: var(--type-secondary-label);
-  font-weight: 650;
+  font-size: var(--type-role-label);
+  font-weight: var(--weight-role-label);
   letter-spacing: 0.04em;
   text-transform: none;
   color: var(--text-soft);
@@ -4457,10 +4492,10 @@ textarea {
   background: linear-gradient(180deg, hsl(210 40% 98%) 0%, hsl(210 34% 96%) 100%);
   color: var(--text);
   font-family: var(--font-family-mono);
-  font-size: var(--type-secondary-label);
-  font-weight: 600;
+  font-size: var(--type-role-code);
+  font-weight: var(--weight-role-code);
   letter-spacing: -0.01em;
-  line-height: 1.35;
+  line-height: 1.45;
 }
 
 .toast-stack {
