@@ -1257,6 +1257,8 @@ components:
           type: boolean
         auth:
           $ref: '#/components/schemas/AdminAuthConfig'
+        rateLimit:
+          $ref: '#/components/schemas/AdminRateLimitConfig'
       required: [port, enabled]
       additionalProperties: false
     AdminApiKeyConfig:
@@ -1315,6 +1317,38 @@ components:
           type: boolean
         mtls:
           $ref: '#/components/schemas/AdminMtlsConfig'
+      additionalProperties: false
+    AdminGlobalRateLimitConfig:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        windowMs:
+          type: integer
+          minimum: 1
+        maxRequests:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    AdminAuthFailureRateLimitConfig:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        windowMs:
+          type: integer
+          minimum: 1
+        maxFailures:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    AdminRateLimitConfig:
+      type: object
+      properties:
+        global:
+          $ref: '#/components/schemas/AdminGlobalRateLimitConfig'
+        authFailures:
+          $ref: '#/components/schemas/AdminAuthFailureRateLimitConfig'
       additionalProperties: false
     PluginEntry:
       type: object

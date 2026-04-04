@@ -1,18 +1,22 @@
 import { timingSafeEqual } from 'node:crypto';
 import type https from 'node:https';
 import tls from 'node:tls';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import type {
   AdminApiKeyConfig,
   AdminAuthConfig,
+  AdminAuthFailureRateLimitConfig,
   AdminConfig,
+  AdminGlobalRateLimitConfig,
   AdminMtlsConfig,
+  AdminRateLimitConfig,
 } from '../config/schema.js';
 import {
   resolveConfiguredSecretMaterial,
   sanitizeTransportTlsConfig,
 } from '../plugins/logging/transport-security.js';
+import { FixedWindowRateLimiter } from './rate-limit.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -40,8 +44,35 @@ interface ResolvedAdminSecurityState {
   hasMtls: boolean;
 }
 
+interface ResolvedAdminGlobalRateLimit {
+  enabled: boolean;
+  windowMs: number;
+  maxRequests: number;
+}
+
+interface ResolvedAdminAuthFailureRateLimit {
+  enabled: boolean;
+  windowMs: number;
+  maxFailures: number;
+}
+
+interface ResolvedAdminRateLimitState {
+  global: ResolvedAdminGlobalRateLimit;
+  authFailures: ResolvedAdminAuthFailureRateLimit;
+}
+
 const ADMIN_API_KEY_ENV = 'PLUGCORE_ADMIN_API_KEY';
 const DEFAULT_ENV_ADMIN_API_KEY_NAME = 'env:PLUGCORE_ADMIN_API_KEY';
+const DEFAULT_ADMIN_GLOBAL_RATE_LIMIT = {
+  enabled: true,
+  windowMs: 60_000,
+  maxRequests: 600,
+} as const;
+const DEFAULT_ADMIN_AUTH_FAILURE_RATE_LIMIT = {
+  enabled: true,
+  windowMs: 300_000,
+  maxFailures: 5,
+} as const;
 const MUTATING_OPERATION_IDS = new Set([
   'updateConfig',
   'applyRecipe',
@@ -70,22 +101,82 @@ export function registerAdminSecurity(
   },
 ): void {
   app.decorateRequest('adminAuth', null);
+  const globalRateLimiter = new FixedWindowRateLimiter();
+  const authFailureRateLimiter = new FixedWindowRateLimiter();
 
   app.addHook('preHandler', async (request, reply) => {
     request.adminAuth = null;
 
-    const security = resolveAdminSecurityState(options.getAdminConfig()?.auth);
+    const adminConfig = options.getAdminConfig();
+    const security = resolveAdminSecurityState(adminConfig?.auth);
+    const rateLimit = resolveAdminRateLimitState(adminConfig?.rateLimit);
+
+    if (rateLimit.global.enabled && shouldApplyAdminRateLimit(request)) {
+      const decision = globalRateLimiter.consume('global', {
+        windowMs: rateLimit.global.windowMs,
+        limit: rateLimit.global.maxRequests,
+      });
+      if (!decision.allowed) {
+        options.logger?.warn({
+          sourceIp: getRequesterIp(request),
+          rateLimit: 'global',
+          limit: rateLimit.global.maxRequests,
+          retryAfterMs: decision.retryAfterMs,
+          method: request.method,
+          route: request.routeOptions.url,
+          operationId: getOperationId(request),
+          statusCode: 429,
+        }, 'Rejected admin API request due to global rate limit');
+
+        sendRateLimitResponse(reply, {
+          message: 'Admin API rate limit exceeded',
+          retryAfterMs: decision.retryAfterMs,
+        });
+        return;
+      }
+    }
+
     if (!security.enabled || !shouldRequireAuthentication(request, security)) {
       return;
     }
 
+    const requesterIp = getRequesterIp(request);
     const identity = authenticateAdminRequest(request, security);
     if (identity) {
+      if (rateLimit.authFailures.enabled) {
+        authFailureRateLimiter.reset(requesterIp);
+      }
       request.adminAuth = identity;
       return;
     }
 
+    if (rateLimit.authFailures.enabled) {
+      const decision = authFailureRateLimiter.consume(requesterIp, {
+        windowMs: rateLimit.authFailures.windowMs,
+        limit: rateLimit.authFailures.maxFailures,
+      });
+      if (!decision.allowed) {
+        options.logger?.warn({
+          sourceIp: requesterIp,
+          rateLimit: 'auth-failures',
+          limit: rateLimit.authFailures.maxFailures,
+          retryAfterMs: decision.retryAfterMs,
+          method: request.method,
+          route: request.routeOptions.url,
+          operationId: getOperationId(request),
+          statusCode: 429,
+        }, 'Rejected admin API request due to repeated authentication failures');
+
+        sendRateLimitResponse(reply, {
+          message: 'Too many failed authentication attempts',
+          retryAfterMs: decision.retryAfterMs,
+        });
+        return;
+      }
+    }
+
     options.logger?.warn({
+      sourceIp: requesterIp,
       method: request.method,
       route: request.routeOptions.url,
       operationId: getOperationId(request),
@@ -217,6 +308,10 @@ function shouldRequireAuthentication(
   return security.requireAuthForReads && request.method !== 'OPTIONS';
 }
 
+function shouldApplyAdminRateLimit(request: FastifyRequest): boolean {
+  return request.method !== 'OPTIONS';
+}
+
 function isMutatingRequest(request: FastifyRequest): boolean {
   const operationId = getOperationId(request);
   return typeof operationId === 'string' && MUTATING_OPERATION_IDS.has(operationId);
@@ -289,6 +384,31 @@ function extractMtlsIdentity(request: FastifyRequest): AdminRequestAuthIdentity 
   };
 }
 
+function getRequesterIp(request: FastifyRequest): string {
+  const fastifyIp = typeof request.ip === 'string' ? request.ip.trim() : '';
+  if (fastifyIp) {
+    return fastifyIp;
+  }
+
+  const socketIp = typeof request.raw.socket.remoteAddress === 'string'
+    ? request.raw.socket.remoteAddress.trim()
+    : '';
+  return socketIp || 'unknown';
+}
+
+function sendRateLimitResponse(
+  reply: FastifyReply,
+  options: {
+    message: string;
+    retryAfterMs: number;
+  },
+): void {
+  reply.header('retry-after', Math.max(1, Math.ceil(options.retryAfterMs / 1000)).toString());
+  reply.status(429).send({
+    error: `${options.message}. Try again later.`,
+  });
+}
+
 function secureEquals(expected: string, actual: string): boolean {
   const expectedBuffer = Buffer.from(expected);
   const actualBuffer = Buffer.from(actual);
@@ -313,6 +433,33 @@ function buildAuthFailureMessage(security: ResolvedAdminSecurityState): string {
   }
 
   return 'Admin API authentication required via API key';
+}
+
+function resolveAdminRateLimitState(rateLimitConfig: AdminRateLimitConfig | undefined): ResolvedAdminRateLimitState {
+  return {
+    global: resolveAdminGlobalRateLimit(rateLimitConfig?.global),
+    authFailures: resolveAdminAuthFailureRateLimit(rateLimitConfig?.authFailures),
+  };
+}
+
+function resolveAdminGlobalRateLimit(
+  config: AdminGlobalRateLimitConfig | undefined,
+): ResolvedAdminGlobalRateLimit {
+  return {
+    enabled: config?.enabled ?? DEFAULT_ADMIN_GLOBAL_RATE_LIMIT.enabled,
+    windowMs: config?.windowMs ?? DEFAULT_ADMIN_GLOBAL_RATE_LIMIT.windowMs,
+    maxRequests: config?.maxRequests ?? DEFAULT_ADMIN_GLOBAL_RATE_LIMIT.maxRequests,
+  };
+}
+
+function resolveAdminAuthFailureRateLimit(
+  config: AdminAuthFailureRateLimitConfig | undefined,
+): ResolvedAdminAuthFailureRateLimit {
+  return {
+    enabled: config?.enabled ?? DEFAULT_ADMIN_AUTH_FAILURE_RATE_LIMIT.enabled,
+    windowMs: config?.windowMs ?? DEFAULT_ADMIN_AUTH_FAILURE_RATE_LIMIT.windowMs,
+    maxFailures: config?.maxFailures ?? DEFAULT_ADMIN_AUTH_FAILURE_RATE_LIMIT.maxFailures,
+  };
 }
 
 function resolveAdminMtlsServerOptions(mtlsConfig: AdminMtlsConfig | undefined): https.ServerOptions | undefined {

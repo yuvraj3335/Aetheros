@@ -1,10 +1,11 @@
 # PlugCore Security Hardening Guide
 
-This guide covers the shipped hardening surfaces in PlugCore's enterprise architecture: admin API authentication, optional admin mTLS, outbound delivery TLS, network segmentation, and secret handling.
+This guide covers the shipped hardening surfaces in PlugCore's enterprise architecture: admin API authentication, admin rate limiting, optional admin mTLS, outbound delivery TLS, network segmentation, and secret handling.
 
 ## Baseline Hardening Checklist
 
 - Enable admin API authentication with at least one API key.
+- Keep the default admin rate limits unless a trusted automation path requires different thresholds.
 - Turn on `requireAuthForReads` if the admin port is reachable outside a localhost-only environment.
 - Enable admin mTLS for shared or untrusted networks.
 - Bind the admin server to a private interface or protect it with network policy.
@@ -30,6 +31,13 @@ Recommended config:
 admin:
   port: 9090
   enabled: true
+  rateLimit:
+    global:
+      maxRequests: 600
+      windowMs: 60000
+    authFailures:
+      maxFailures: 5
+      windowMs: 300000
   auth:
     apiKeys:
       - name: 'ops-primary'
@@ -40,6 +48,41 @@ admin:
       keyFile: './certs/admin-server-key.pem'
       caFile: './certs/admin-clients-ca.pem'
 ```
+
+## Admin API Rate Limiting
+
+PlugCore now ships two in-memory fixed-window rate limiters on the admin surface:
+
+- `admin.rateLimit.global`: 600 requests per 60 seconds across the admin server by default
+- `admin.rateLimit.authFailures`: 5 failed authentication attempts per source IP per 5 minutes by default
+
+Both limiters return `429` and set `Retry-After` so callers can back off cleanly.
+
+Use overrides when operator automation needs different thresholds:
+
+```yaml
+admin:
+  rateLimit:
+    global:
+      maxRequests: 1200
+      windowMs: 60000
+    authFailures:
+      maxFailures: 10
+      windowMs: 900000
+```
+
+Disable a limiter only when the admin port is already protected by tighter upstream controls:
+
+```yaml
+admin:
+  rateLimit:
+    global:
+      enabled: false
+    authFailures:
+      enabled: false
+```
+
+Because PlugCore runs as a single-process sidecar, these counters are process-local and reset on restart.
 
 ## Admin mTLS
 
@@ -134,18 +177,17 @@ Recommended practice:
 
 ## Known Security Limitations
 
-<!-- Changed 2026-04-03: expanded known limitations after enterprise security review confirmed additional gaps — browser auth, error serialization, rate limiting, blast radius, and product semantics. P81–P84 are seeded to address these. -->
+<!-- Changed 2026-04-04: refreshed this section after P81-T1, P81-T2, and P81-T3 shipped browser auth, uncaught-error sanitization, and in-memory admin rate limiting. -->
 
-### Acknowledged Gaps — Pending Implementation (NOT Yet Fixed in Shipped Code)
+### Acknowledged Gaps — Pending Implementation
 
-> **Warning:** The items below are documented roadmap gaps. They are **not yet implemented**. Do not enable `admin.auth.apiKeys` in production until P81-T1 is complete — the React operator UI will not function with API key authentication enabled.
+The items below remain open hardening work. They are tracked roadmap gaps, not shipped behavior.
 
 **Security and Auth Gaps (P81–P84):**
 
-- **Browser UI has no auth integration (P81-T1, severity-high).** The React operator UI (`src/ui/react-app/src/lib/api.ts`) sends no `Authorization` or `X-API-Key` header, has no login flow, and has no 401 recovery path. Enabling the recommended API-key model breaks the shipped UI for all mutation flows (apply, rollback, setup, rules, events delete, runtime actions). This is the highest-priority gap for enterprise deployments.
-- **Admin error handler may leak implementation detail (P81-T2).** Non-validation errors in `src/admin/app.ts` are sent to clients via `reply.send(error)`. Depending on Fastify serialization and `NODE_ENV`, stack traces or internal field names may reach API consumers.
-- **No admin rate limiting or abuse controls (P81-T3).** The admin API has no per-IP rate limiting, no auth-failure throttling, and no global request rate limiting. A keyed admin API without per-key quotas is vulnerable to credential stuffing once exposed.
 - **mTLS `rejectUnauthorized: false` lacks auditor narrative (P81-T4).** The admin HTTPS server sets `rejectUnauthorized: false` so Node does not auto-reject before the handler can inspect the peer certificate. The `extractMtlsIdentity` function enforces `socket.authorized === true`, but this is not documented for auditors.
+- **Admin API HTTP hardening is still incomplete (P81-T5, severity-medium).** No explicit CORS policy, no standard security headers, and no Fastify `bodyLimit` are configured on the admin API yet.
+- **No structured auth-event audit logging (P81-T6, severity-medium).** Successful auth, failed auth, and rate-limit triggers are not yet emitted through a dedicated audit logger for enterprise monitoring.
 
 **Concurrency and Data Integrity Gaps (P85–P86):**
 
@@ -176,7 +218,7 @@ Recommended practice:
 - The shipped admin auth model is all-or-nothing admin access. There is no RBAC layer yet. P82-T2 seeds role-based access control.
 - Admin TLS and outbound delivery TLS do not hot reload.
 - Read endpoints and read-style preview/test workflows can remain unauthenticated unless `requireAuthForReads` is explicitly enabled; `POST /plugins/logging/preflight` and `POST /config/import` stay protected whenever admin auth is configured.
-- No CSRF protection is implemented because the current auth mechanism does not use cookies or browser-stored credentials that are automatically attached. P82-T3 will revisit this when P81-T1 implements browser auth.
+- No CSRF protection is implemented because the current browser auth path uses an operator-entered API key attached through explicit JavaScript headers rather than cookies or other automatically attached browser credentials. P82-T3 will document this threat model explicitly.
 - Everything runs in one process (proxy + admin + UI static). There is no structural resource isolation between admin load and proxy latency. Network controls and container resource limits are the current mitigation.
 - Fail-open logging semantics mean events may be dropped under backpressure. This is by design for a sidecar that must not block the host application, but compliance teams should understand the data-loss SLO.
 - Config history is in-memory only (50 revisions). There is no durable audit trail across restarts. Organizations requiring long-term audit retention should export config history to an external system.
@@ -195,3 +237,5 @@ After hardening, verify:
 4. When admin mTLS is the auth path, requests without a trusted client certificate and usable certificate common name fail with `401`.
 5. `/plugins/logging` shows healthy secret posture for destinations that need auth or TLS.
 6. `POST /plugins/logging/runtime/actions/test` succeeds for each critical remote destination.
+7. Repeated failed auth attempts from the same IP eventually return `429` with a `Retry-After` header.
+8. Repeated requests beyond the configured global admin threshold return `429` with a `Retry-After` header.

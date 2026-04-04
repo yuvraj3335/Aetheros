@@ -14,6 +14,13 @@ proxy:
 admin:
   port: 9090
   enabled: true
+  # rateLimit:
+  #   global:
+  #     maxRequests: 600
+  #     windowMs: 60000
+  #   authFailures:
+  #     maxFailures: 5
+  #     windowMs: 300000
   # auth:
   #   apiKeys:
   #     - name: 'ops-primary'

@@ -74,6 +74,30 @@
             }
           },
           "additionalProperties": false
+        },
+        "rateLimit": {
+          "type": "object",
+          "properties": {
+            "global": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "windowMs": { "type": "integer", "minimum": 1 },
+                "maxRequests": { "type": "integer", "minimum": 1 }
+              },
+              "additionalProperties": false
+            },
+            "authFailures": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "windowMs": { "type": "integer", "minimum": 1 },
+                "maxFailures": { "type": "integer", "minimum": 1 }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

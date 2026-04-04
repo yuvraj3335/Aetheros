@@ -19,6 +19,7 @@ export interface AdminConfig {
   port: number;
   enabled: boolean;
   auth?: AdminAuthConfig;
+  rateLimit?: AdminRateLimitConfig;
 }
 
 export interface AdminApiKeyConfig {
@@ -34,6 +35,23 @@ export interface AdminAuthConfig {
   apiKeys?: AdminApiKeyConfig[];
   requireAuthForReads?: boolean;
   mtls?: AdminMtlsConfig;
+}
+
+export interface AdminGlobalRateLimitConfig {
+  enabled?: boolean;
+  windowMs?: number;
+  maxRequests?: number;
+}
+
+export interface AdminAuthFailureRateLimitConfig {
+  enabled?: boolean;
+  windowMs?: number;
+  maxFailures?: number;
+}
+
+export interface AdminRateLimitConfig {
+  global?: AdminGlobalRateLimitConfig;
+  authFailures?: AdminAuthFailureRateLimitConfig;
 }
 
 export interface PluginEntry {

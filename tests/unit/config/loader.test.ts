@@ -244,6 +244,38 @@ describe('loadConfig', () => {
     });
   });
 
+  it('normalizes admin rate-limit overrides', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-rate-limit-'));
+    const configPath = path.join(tempDir, 'plugcore-rate-limit.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  rateLimit:
+    global:
+      maxRequests: 120
+      windowMs: 45000
+    authFailures:
+      enabled: false
+      maxFailures: 3
+      windowMs: 120000
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin.rateLimit).toEqual({
+      global: {
+        maxRequests: 120,
+        windowMs: 45000,
+      },
+      authFailures: {
+        enabled: false,
+        maxFailures: 3,
+        windowMs: 120000,
+      },
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('omits empty admin auth blocks after normalization', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-auth-'));
     const configPath = path.join(tempDir, 'plugcore-auth.yaml');

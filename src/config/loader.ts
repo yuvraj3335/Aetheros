@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import yaml from 'js-yaml';
 import type {
+  AdminAuthFailureRateLimitConfig,
   AdminConfig,
   AdminApiKeyConfig,
   AdminAuthConfig,
+  AdminGlobalRateLimitConfig,
   AdminMtlsConfig,
+  AdminRateLimitConfig,
   PlugCoreConfig,
   PluginEntry,
   PluginsConfig,
@@ -424,6 +427,7 @@ function normalizePlugins(rawPlugins: unknown): PluginsConfig {
 function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): AdminConfig {
   const adminRecord = isPlainObject(rawAdmin) ? rawAdmin : {};
   const auth = normalizeAdminAuthConfig(adminRecord.auth, env);
+  const rateLimit = normalizeAdminRateLimitConfig(adminRecord.rateLimit);
   const normalizedAdmin: AdminConfig = {
     ...DEFAULT_ADMIN,
     ...(adminRecord as Partial<AdminConfig>),
@@ -433,6 +437,12 @@ function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): A
     normalizedAdmin.auth = auth;
   } else if (shouldOmitEmptyAdminAuthConfig(adminRecord.auth)) {
     delete normalizedAdmin.auth;
+  }
+
+  if (rateLimit) {
+    normalizedAdmin.rateLimit = rateLimit;
+  } else if (shouldOmitEmptyAdminRateLimitConfig(adminRecord.rateLimit)) {
+    delete normalizedAdmin.rateLimit;
   }
 
   return normalizedAdmin;
@@ -464,6 +474,73 @@ function shouldOmitEmptyAdminAuthConfig(rawAuth: unknown): boolean {
   return (apiKeys === undefined || (Array.isArray(apiKeys) && apiKeys.length === 0))
     && rawAuth.requireAuthForReads !== true
     && rawAuth.mtls === undefined;
+}
+
+function normalizeAdminRateLimitConfig(rawRateLimit: unknown): AdminRateLimitConfig | undefined {
+  const rateLimitRecord = isPlainObject(rawRateLimit) ? rawRateLimit : {};
+  const global = normalizeAdminGlobalRateLimitConfig(rateLimitRecord.global);
+  const authFailures = normalizeAdminAuthFailureRateLimitConfig(rateLimitRecord.authFailures);
+
+  if (!global && !authFailures) {
+    return undefined;
+  }
+
+  return {
+    ...(global ? { global } : {}),
+    ...(authFailures ? { authFailures } : {}),
+  };
+}
+
+function shouldOmitEmptyAdminRateLimitConfig(rawRateLimit: unknown): boolean {
+  if (!isPlainObject(rawRateLimit)) {
+    return false;
+  }
+
+  return shouldOmitEmptyAdminRateLimitPolicy(rawRateLimit.global)
+    && shouldOmitEmptyAdminRateLimitPolicy(rawRateLimit.authFailures);
+}
+
+function shouldOmitEmptyAdminRateLimitPolicy(rawPolicy: unknown): boolean {
+  if (rawPolicy === undefined) {
+    return true;
+  }
+
+  if (!isPlainObject(rawPolicy)) {
+    return false;
+  }
+
+  return rawPolicy.enabled === undefined
+    && rawPolicy.windowMs === undefined
+    && rawPolicy.maxRequests === undefined
+    && rawPolicy.maxFailures === undefined;
+}
+
+function normalizeAdminGlobalRateLimitConfig(rawPolicy: unknown): AdminGlobalRateLimitConfig | undefined {
+  if (!isPlainObject(rawPolicy)) {
+    return undefined;
+  }
+
+  const normalized: AdminGlobalRateLimitConfig = {
+    ...(typeof rawPolicy.enabled === 'boolean' ? { enabled: rawPolicy.enabled } : {}),
+    ...(Number.isInteger(rawPolicy.windowMs) ? { windowMs: rawPolicy.windowMs as number } : {}),
+    ...(Number.isInteger(rawPolicy.maxRequests) ? { maxRequests: rawPolicy.maxRequests as number } : {}),
+  };
+
+  return Object.keys(normalized).length > 0 ? normalized : undefined;
+}
+
+function normalizeAdminAuthFailureRateLimitConfig(rawPolicy: unknown): AdminAuthFailureRateLimitConfig | undefined {
+  if (!isPlainObject(rawPolicy)) {
+    return undefined;
+  }
+
+  const normalized: AdminAuthFailureRateLimitConfig = {
+    ...(typeof rawPolicy.enabled === 'boolean' ? { enabled: rawPolicy.enabled } : {}),
+    ...(Number.isInteger(rawPolicy.windowMs) ? { windowMs: rawPolicy.windowMs as number } : {}),
+    ...(Number.isInteger(rawPolicy.maxFailures) ? { maxFailures: rawPolicy.maxFailures as number } : {}),
+  };
+
+  return Object.keys(normalized).length > 0 ? normalized : undefined;
 }
 
 function normalizeAdminApiKeys(rawApiKeys: unknown, env: Record<string, string>): AdminApiKeyConfig[] {

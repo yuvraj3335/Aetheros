@@ -70,6 +70,16 @@ describe('validateConfig', () => {
       admin: {
         port: 9090,
         enabled: true,
+        rateLimit: {
+          global: {
+            maxRequests: 300,
+            windowMs: 60000,
+          },
+          authFailures: {
+            maxFailures: 5,
+            windowMs: 300000,
+          },
+        },
         auth: {
           apiKeys: [
             {
@@ -88,6 +98,28 @@ describe('validateConfig', () => {
     });
 
     expect(result.valid).toBe(true);
+  });
+
+  it('rejects invalid admin rate-limit values', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        rateLimit: {
+          global: {
+            maxRequests: 0,
+          },
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/rateLimit/global/maxRequests',
+        }),
+      ]),
+    );
   });
 
   it('rejects unknown top-level sections', () => {

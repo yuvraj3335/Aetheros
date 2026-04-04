@@ -634,6 +634,7 @@ export interface components {
             port: number;
             enabled: boolean;
             auth?: components["schemas"]["AdminAuthConfig"];
+            rateLimit?: components["schemas"]["AdminRateLimitConfig"];
         };
         AdminApiKeyConfig: {
             name: string;
@@ -659,6 +660,20 @@ export interface components {
             apiKeys?: components["schemas"]["AdminApiKeyConfig"][];
             requireAuthForReads?: boolean;
             mtls?: components["schemas"]["AdminMtlsConfig"];
+        };
+        AdminGlobalRateLimitConfig: {
+            enabled?: boolean;
+            windowMs?: number;
+            maxRequests?: number;
+        };
+        AdminAuthFailureRateLimitConfig: {
+            enabled?: boolean;
+            windowMs?: number;
+            maxFailures?: number;
+        };
+        AdminRateLimitConfig: {
+            global?: components["schemas"]["AdminGlobalRateLimitConfig"];
+            authFailures?: components["schemas"]["AdminAuthFailureRateLimitConfig"];
         };
         PluginEntry: {
             enabled: boolean;

@@ -29,7 +29,11 @@ describe('Admin API auth', () => {
     };
   }
 
-  async function restartWithApiKey(options?: { requireAuthForReads?: boolean; key?: string }): Promise<void> {
+  async function restartWithApiKey(options?: {
+    requireAuthForReads?: boolean;
+    key?: string;
+    rateLimit?: AdminApiHarness['config']['admin']['rateLimit'];
+  }): Promise<void> {
     harness.config.admin.auth = {
       apiKeys: [
         {
@@ -39,6 +43,11 @@ describe('Admin API auth', () => {
       ],
       ...(options?.requireAuthForReads ? { requireAuthForReads: true } : {}),
     };
+    if (options?.rateLimit) {
+      harness.config.admin.rateLimit = structuredClone(options.rateLimit);
+    } else {
+      delete harness.config.admin.rateLimit;
+    }
     await harness.restartAdmin();
   }
 
@@ -248,6 +257,84 @@ service:
       headers: bearerHeaders('top-secret-admin-key'),
     });
     expect(authenticated.statusCode).toBe(200);
+  });
+
+  it('returns 429 after repeated authentication failures from the same IP', async () => {
+    await restartWithApiKey({
+      rateLimit: {
+        global: {
+          enabled: false,
+        },
+        authFailures: {
+          maxFailures: 2,
+          windowMs: 60000,
+        },
+      },
+    });
+
+    const requestOptions = {
+      method: 'PUT' as const,
+      url: '/config',
+      remoteAddress: '203.0.113.10',
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    };
+
+    const firstFailure = await harness.admin.fastify.inject(requestOptions);
+    expect(firstFailure.statusCode).toBe(401);
+
+    const secondFailure = await harness.admin.fastify.inject(requestOptions);
+    expect(secondFailure.statusCode).toBe(401);
+
+    const throttled = await harness.admin.fastify.inject(requestOptions);
+    expect(throttled.statusCode).toBe(429);
+    expect(throttled.json()).toEqual({
+      error: 'Too many failed authentication attempts. Try again later.',
+    });
+    expect(throttled.headers['retry-after']).toBeDefined();
+
+    const authenticated = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      remoteAddress: '203.0.113.20',
+      headers: bearerHeaders('top-secret-admin-key'),
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+    expect(authenticated.statusCode).toBe(200);
+  });
+
+  it('returns 429 when the global admin request rate limit is exceeded', async () => {
+    await restartWithApiKey({
+      rateLimit: {
+        global: {
+          maxRequests: 2,
+          windowMs: 60000,
+        },
+        authFailures: {
+          enabled: false,
+        },
+      },
+    });
+
+    const first = await harness.admin.fastify.inject({ method: 'GET', url: '/health' });
+    expect(first.statusCode).toBe(200);
+
+    const second = await harness.admin.fastify.inject({ method: 'GET', url: '/plugins' });
+    expect(second.statusCode).toBe(200);
+
+    const throttled = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics/alerts' });
+    expect(throttled.statusCode).toBe(429);
+    expect(throttled.json()).toEqual({
+      error: 'Admin API rate limit exceeded. Try again later.',
+    });
+    expect(throttled.headers['retry-after']).toBeDefined();
   });
 
   it('redacts admin auth secrets from /config', async () => {

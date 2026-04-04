@@ -691,6 +691,60 @@ describe('admin API integration', () => {
     }
   });
 
+  it('enforces the global admin rate limit over real HTTP', async () => {
+    const secureRegistry = new PluginRegistry();
+    secureRegistry.register(createLoggingPlugin());
+    await secureRegistry.updateConfig('logging', { preset: 'service' });
+
+    const secureAdmin = new AdminServer({
+      port: 0,
+      host: '127.0.0.1',
+      logger,
+      registry: secureRegistry,
+      config: {
+        server: { port: 0, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
+        proxy: { target: backend.url, timeout: 30000, changeOrigin: true, xfwd: true },
+        admin: {
+          port: 0,
+          enabled: true,
+          rateLimit: {
+            global: {
+              maxRequests: 2,
+              windowMs: 60000,
+            },
+            authFailures: {
+              enabled: false,
+            },
+          },
+        },
+        plugins: {
+          logging: { enabled: true, priority: 90, config: { preset: 'service' } },
+        },
+        rules: [],
+      },
+      rulesGetter: () => [],
+    });
+
+    try {
+      await secureAdmin.start();
+      const secureBaseUrl = `http://127.0.0.1:${secureAdmin.address!.port}`;
+
+      const first = await httpJsonRequest(secureBaseUrl, '/health');
+      expect(first.statusCode).toBe(200);
+
+      const second = await httpJsonRequest(secureBaseUrl, '/plugins');
+      expect(second.statusCode).toBe(200);
+
+      const throttled = await httpJsonRequest(secureBaseUrl, '/metrics/alerts');
+      expect(throttled.statusCode).toBe(429);
+      expect(throttled.body).toEqual({
+        error: 'Admin API rate limit exceeded. Try again later.',
+      });
+    } finally {
+      await secureAdmin.stop().catch(() => undefined);
+    }
+  });
+
   it('redacts logging transport secrets in admin config views', async () => {
     await server.getRegistry().updateConfig('logging', {
       remoteDefaults: {
