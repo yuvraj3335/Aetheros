@@ -8,6 +8,7 @@ import {
   DisclosureSection,
   EmptyState,
   HealthBadge,
+  KeyValueList,
   MetricCard,
   MetricGrid,
   PageHeader,
@@ -25,9 +26,12 @@ import {
   META_CLUSTER_CLASS,
   META_CLUSTER_ITEM_CLASS,
   MONO_TEXT_CLASS,
+  RUNTIME_ENDPOINT_LIST_CLASS,
+  RUNTIME_ENDPOINT_ROW_CLASS,
   RUNTIME_METRIC_STRIP_CARD_CLASS,
   RUNTIME_METRIC_STRIP_CLASS,
   RUNTIME_PAGE_CLASS,
+  RUNTIME_TABLE_INLINE_CLASS,
   RUNTIME_WORKSPACE_CARD_CLASS,
   SECTION_TITLE_CLASS,
   STACK_TIGHT_CLASS,
@@ -141,205 +145,221 @@ export function MetricsPage(): JSX.Element {
       ) : (
         <Card
           title="Telemetry workspace"
-          subtitle="Per-destination telemetry stays primary while alert guidance and scrape posture remain available in a compressed support rail."
+          subtitle="Per-destination telemetry stays primary while alert guidance and scrape posture compress into one narrower utility rail."
           className={RUNTIME_WORKSPACE_CARD_CLASS}
         >
-          <div className="grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),20rem)]">
+          <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(13rem,15rem)]">
             <section className={SURFACE_PANEL_CLASS}>
               <div className={SURFACE_SECTION_HEAD_CLASS}>
                 <div className={SURFACE_COPY_CLASS}>
                   <h3 className={SECTION_TITLE_CLASS}>Per-Destination Telemetry</h3>
                   <p className={BODY_TEXT_CLASS}>Health, pressure, queue, spillover, and delivery counters per live destination.</p>
                 </div>
+                <div className={INLINE_BADGE_LIST_CLASS}>
+                  <Badge tone={troubledDestinations > 0 ? 'warning' : 'success'}>
+                    {troubledDestinations > 0 ? `${formatNumber(troubledDestinations)} need attention` : 'Nominal posture'}
+                  </Badge>
+                  <Badge tone="default">{formatNumber(destinationRows.length)} destinations</Badge>
+                </div>
               </div>
-            <DataTable
-              className="rounded-none border-0 bg-transparent shadow-none [&_[data-slot=table-head]]:bg-transparent [&_[data-slot=table-head]]:px-0 [&_[data-slot=table-head]:not(:last-child)]:pr-4 [&_[data-slot=table-cell]]:px-0 [&_[data-slot=table-cell]:not(:last-child)]:pr-4"
-              emptyMessage="No destination metrics have been emitted yet."
-              columns={[
-                {
-                  key: 'destination',
-                  header: 'Destination',
-                  render: (row) => (
-                    <div className={KEY_VALUE_STACK_CLASS}>
-                      <div className={MONO_TEXT_CLASS}>{row.destinationId}</div>
-                      <div className={META_CLUSTER_CLASS}>
-                        <span className={META_CLUSTER_ITEM_CLASS}>
-                          <span className={TABLE_SUBTLE_CLASS}>Channel</span>
-                          <span className={TABLE_PRIMARY_CLASS}>{row.channel}</span>
-                        </span>
-                        <span className={META_CLUSTER_ITEM_CLASS}>
-                          <span className={TABLE_SUBTLE_CLASS}>Transport</span>
-                          <span className={TABLE_PRIMARY_CLASS}>{row.transport}</span>
-                        </span>
+              <DataTable
+                className={RUNTIME_TABLE_INLINE_CLASS}
+                emptyMessage="No destination metrics have been emitted yet."
+                columns={[
+                  {
+                    key: 'destination',
+                    header: 'Destination',
+                    render: (row) => (
+                      <div className={KEY_VALUE_STACK_CLASS}>
+                        <div className={MONO_TEXT_CLASS}>{row.destinationId}</div>
+                        <div className={META_CLUSTER_CLASS}>
+                          <span className={META_CLUSTER_ITEM_CLASS}>
+                            <span className={TABLE_SUBTLE_CLASS}>Channel</span>
+                            <span className={TABLE_PRIMARY_CLASS}>{row.channel}</span>
+                          </span>
+                          <span className={META_CLUSTER_ITEM_CLASS}>
+                            <span className={TABLE_SUBTLE_CLASS}>Transport</span>
+                            <span className={TABLE_PRIMARY_CLASS}>{row.transport}</span>
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  ),
-                },
-                {
-                  key: 'health',
-                  header: 'Health',
-                  render: (row) => (
+                    ),
+                  },
+                  {
+                    key: 'health',
+                    header: 'Health',
+                    render: (row) => (
+                      <div className={INLINE_BADGE_LIST_CLASS}>
+                        <HealthBadge health={row.health} />
+                        <PressureBadge pressure={row.pressure} />
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'queue',
+                    header: 'Queue',
+                    render: (row) => (
+                      <div className={KEY_VALUE_STACK_CLASS}>
+                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_queue_depth)}</span>
+                        <span className={TABLE_SUBTLE_CLASS}>{formatPercent(row.metrics.plugcore_delivery_queue_utilization_pct)} utilized</span>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'spillover',
+                    header: 'Spillover',
+                    render: (row) => (
+                      <div className={KEY_VALUE_STACK_CLASS}>
+                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_spillover_depth)}</span>
+                        <span className={TABLE_SUBTLE_CLASS}>{formatPercent(row.metrics.plugcore_delivery_spillover_utilization_pct)} utilized</span>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'delivery',
+                    header: 'Delivery',
+                    render: (row) => (
+                      <div className={KEY_VALUE_STACK_CLASS}>
+                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_sent_events_total)} sent</span>
+                        <span className={TABLE_SUBTLE_CLASS}>{formatNumber(row.metrics.plugcore_delivery_dropped_events_total)} dropped</span>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'failures',
+                    header: 'Failures',
+                    render: (row) => formatNumber(row.metrics.plugcore_delivery_consecutive_failures),
+                  },
+                ]}
+                rows={destinationRows}
+              />
+              <section className={SURFACE_SECTION_CLASS}>
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <div className={SURFACE_COPY_CLASS}>
+                    <h4 className={SECTION_TITLE_CLASS}>Recent health transitions</h4>
+                    <p className={BODY_TEXT_CLASS}>Recent delivery-state changes stay attached to the telemetry table instead of drifting into a detached side module.</p>
+                  </div>
+                  <Badge tone="default">{formatNumber(recentTransitions.length)} in view</Badge>
+                </div>
+                {recentTransitions.length ? (
+                  <DataTable
+                    className={RUNTIME_TABLE_INLINE_CLASS}
+                    columns={[
+                      { key: 'time', header: 'Time', render: (row) => <span className={TIMESTAMP_TEXT_CLASS}>{formatTime(row.timestamp)}</span> },
+                      { key: 'channel', header: 'Channel', render: (row) => row.channel },
+                      { key: 'transport', header: 'Transport', render: (row) => row.transport },
+                      { key: 'destination', header: 'Destination', render: (row) => <span className={MONO_TEXT_CLASS}>{row.destinationId}</span> },
+                      { key: 'from', header: 'From', render: (row) => <HealthBadge health={row.from} /> },
+                      { key: 'to', header: 'To', render: (row) => <HealthBadge health={row.to} /> },
+                    ]}
+                    rows={recentTransitions}
+                  />
+                ) : (
+                  <EmptyState title="No recent transitions" message="Destinations have not changed health state recently." />
+                )}
+              </section>
+            </section>
+
+            <aside className={SUPPORT_RAIL_CLASS}>
+              <section className={SURFACE_SECTION_CLASS}>
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <h4 className={SECTION_TITLE_CLASS}>Alert guidance</h4>
+                </div>
+                {alertsLoading ? (
+                  <EmptyState
+                    title="Loading alert posture"
+                    message="PlugCore is loading alert posture and recommendations for the current metrics snapshot."
+                    tone="loading"
+                  />
+                ) : alerts ? (
+                  <>
                     <div className={INLINE_BADGE_LIST_CLASS}>
-                      <HealthBadge health={row.health} />
-                      <PressureBadge pressure={row.pressure} />
+                      <ThresholdBadge status={alerts.summary.status} />
+                      <Badge tone={alerts.summary.noisy ? 'warning' : 'success'}>
+                        {alerts.summary.noisy ? 'Noisy transitions detected' : 'Quiet posture'}
+                      </Badge>
                     </div>
-                  ),
-                },
-                {
-                  key: 'queue',
-                  header: 'Queue',
-                  render: (row) => (
-                    <div className={KEY_VALUE_STACK_CLASS}>
-                      <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_queue_depth)}</span>
-                      <span className={TABLE_SUBTLE_CLASS}>{formatPercent(row.metrics.plugcore_delivery_queue_utilization_pct)} utilized</span>
-                    </div>
-                  ),
-                },
-                {
-                  key: 'spillover',
-                  header: 'Spillover',
-                  render: (row) => (
-                    <div className={KEY_VALUE_STACK_CLASS}>
-                      <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_spillover_depth)}</span>
-                      <span className={TABLE_SUBTLE_CLASS}>{formatPercent(row.metrics.plugcore_delivery_spillover_utilization_pct)} utilized</span>
-                    </div>
-                  ),
-                },
-                {
-                  key: 'delivery',
-                  header: 'Delivery',
-                  render: (row) => (
-                    <div className={KEY_VALUE_STACK_CLASS}>
-                      <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_sent_events_total)} sent</span>
-                      <span className={TABLE_SUBTLE_CLASS}>{formatNumber(row.metrics.plugcore_delivery_dropped_events_total)} dropped</span>
-                    </div>
-                  ),
-                },
-                {
-                  key: 'failures',
-                  header: 'Failures',
-                  render: (row) => formatNumber(row.metrics.plugcore_delivery_consecutive_failures),
-                },
-              ]}
-              rows={destinationRows}
-            />
-            <section className={SURFACE_SECTION_CLASS}>
-              <div className={SURFACE_SECTION_HEAD_CLASS}>
-                <h4 className={SECTION_TITLE_CLASS}>Recent health transitions</h4>
-              </div>
-              {recentTransitions.length ? (
-                <DataTable
-                  className="rounded-none border-0 bg-transparent shadow-none [&_[data-slot=table-head]]:bg-transparent [&_[data-slot=table-head]]:px-0 [&_[data-slot=table-head]:not(:last-child)]:pr-4 [&_[data-slot=table-cell]]:px-0 [&_[data-slot=table-cell]:not(:last-child)]:pr-4"
-                  columns={[
-                    { key: 'time', header: 'Time', render: (row) => <span className={TIMESTAMP_TEXT_CLASS}>{formatTime(row.timestamp)}</span> },
-                    { key: 'channel', header: 'Channel', render: (row) => row.channel },
-                    { key: 'transport', header: 'Transport', render: (row) => row.transport },
-                    { key: 'destination', header: 'Destination', render: (row) => <span className={MONO_TEXT_CLASS}>{row.destinationId}</span> },
-                    { key: 'from', header: 'From', render: (row) => <HealthBadge health={row.from} /> },
-                    { key: 'to', header: 'To', render: (row) => <HealthBadge health={row.to} /> },
-                  ]}
-                  rows={recentTransitions}
-                />
-              ) : (
-                <EmptyState title="No recent transitions" message="Destinations have not changed health state recently." />
-              )}
-            </section>
-          </section>
+                    <KeyValueList
+                      entries={[
+                        { label: 'Active alerts', value: formatNumber(alerts.summary.activeAlerts) },
+                        { label: 'Noisy transitions', value: formatNumber(alerts.summary.noisyTransitions ?? 0) },
+                      ]}
+                    />
+                    <ul className={FEATURE_LIST_CLASS}>
+                      {alerts.summary.guidance.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                    {alerts.recommendations?.length ? (
+                      <DisclosureSection
+                        className={SURFACE_SECTION_CLASS}
+                        defaultOpen={false}
+                        meta={`${alerts.recommendations.length} rules`}
+                        openLabel="Show PromQL rules"
+                        closeLabel="Hide PromQL rules"
+                        summary="Keep the concrete alert queries close to the telemetry, but expand them only when you need to copy or review them."
+                        title="PromQL recommendations"
+                      >
+                        <div className={STACK_TIGHT_CLASS}>
+                          {alerts.recommendations.map((recommendation) => (
+                            <article
+                              key={recommendation.name}
+                              className="grid gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0"
+                            >
+                              <div className={SURFACE_SECTION_HEAD_CLASS}>
+                                <h3 className={SECTION_TITLE_CLASS}>{recommendation.name}</h3>
+                                <Badge tone={recommendation.severity === 'critical' ? 'error' : 'warning'}>
+                                  {recommendation.severity}
+                                </Badge>
+                              </div>
+                              <p className={BODY_TEXT_CLASS}>{recommendation.description}</p>
+                              <code className={INLINE_CODE_CLASS}>{recommendation.promqlExample}</code>
+                            </article>
+                          ))}
+                        </div>
+                      </DisclosureSection>
+                    ) : null}
+                  </>
+                ) : (
+                  <EmptyState
+                    actions={<Button onClick={() => void alertsQuery.refetch()}>Retry loading alerts</Button>}
+                    title="Alert posture unavailable"
+                    message="PlugCore could not load threshold guidance for this metrics snapshot."
+                    tone="error"
+                  />
+                )}
+              </section>
 
-          <aside className={SUPPORT_RAIL_CLASS}>
-            <section className={SURFACE_SECTION_CLASS}>
-              <div className={SURFACE_SECTION_HEAD_CLASS}>
-                <h4 className={SECTION_TITLE_CLASS}>Alert guidance</h4>
-              </div>
-              {alertsLoading ? (
-                <EmptyState
-                  title="Loading alert posture"
-                  message="PlugCore is loading alert posture and recommendations for the current metrics snapshot."
-                  tone="loading"
-                />
-              ) : alerts ? (
-                <>
-                  <div className={INLINE_BADGE_LIST_CLASS}>
-                    <ThresholdBadge status={alerts.summary.status} />
-                    <Badge tone={alerts.summary.noisy ? 'warning' : 'success'}>
-                      {alerts.summary.noisy ? 'Noisy transitions detected' : 'Quiet posture'}
-                    </Badge>
-                  </div>
-                  <ul className={FEATURE_LIST_CLASS}>
-                    {alerts.summary.guidance.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                  {alerts.recommendations?.length ? (
-                    <DisclosureSection
-                      className={SURFACE_SECTION_CLASS}
-                      defaultOpen={false}
-                      meta={`${alerts.recommendations.length} rules`}
-                      openLabel="Show PromQL rules"
-                      closeLabel="Hide PromQL rules"
-                      summary="Keep the concrete alert queries close to the telemetry, but expand them only when you need to copy or review them."
-                      title="PromQL recommendations"
-                    >
-                      <div className={STACK_TIGHT_CLASS}>
-                        {alerts.recommendations.map((recommendation) => (
-                          <article
-                            key={recommendation.name}
-                            className="grid gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0"
-                          >
-                            <div className={SURFACE_SECTION_HEAD_CLASS}>
-                              <h3 className={SECTION_TITLE_CLASS}>{recommendation.name}</h3>
-                              <Badge tone={recommendation.severity === 'critical' ? 'error' : 'warning'}>
-                                {recommendation.severity}
-                              </Badge>
-                            </div>
-                            <p className={BODY_TEXT_CLASS}>{recommendation.description}</p>
-                            <code className={INLINE_CODE_CLASS}>{recommendation.promqlExample}</code>
-                          </article>
-                        ))}
-                      </div>
-                    </DisclosureSection>
-                  ) : null}
-                </>
-              ) : (
-                <EmptyState
-                  actions={<Button onClick={() => void alertsQuery.refetch()}>Retry loading alerts</Button>}
-                  title="Alert posture unavailable"
-                  message="PlugCore could not load threshold guidance for this metrics snapshot."
-                  tone="error"
-                />
-              )}
-            </section>
-
-            <section className={SURFACE_SECTION_CLASS}>
-              <div className={SURFACE_SECTION_HEAD_CLASS}>
-                <h4 className={SECTION_TITLE_CLASS}>Scrape Endpoints</h4>
-              </div>
-              <p className={BODY_TEXT_CLASS}>Every runtime surface here maps back to one of these machine-readable endpoints.</p>
-              <div className={STACK_TIGHT_CLASS}>
-                <div className="flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0">
-                  <div className={STACK_TIGHT_CLASS}>
-                    <strong>Prometheus</strong>
-                    <p className={BODY_TEXT_CLASS}>Scrape-ready metrics in Prometheus exposition format.</p>
-                  </div>
-                  <code className={INLINE_CODE_CLASS}>GET /metrics</code>
+              <section className={SURFACE_SECTION_CLASS}>
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <h4 className={SECTION_TITLE_CLASS}>Scrape Endpoints</h4>
                 </div>
-                <div className="flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0">
-                  <div className={STACK_TIGHT_CLASS}>
-                    <strong>Structured JSON</strong>
-                    <p className={BODY_TEXT_CLASS}>Typed delivery telemetry with per-destination counters and health posture.</p>
+                <p className={BODY_TEXT_CLASS}>Every runtime surface here maps back to one of these machine-readable endpoints.</p>
+                <div className={RUNTIME_ENDPOINT_LIST_CLASS}>
+                  <div className={RUNTIME_ENDPOINT_ROW_CLASS}>
+                    <div className={STACK_TIGHT_CLASS}>
+                      <strong>Prometheus</strong>
+                      <p className={BODY_TEXT_CLASS}>Scrape-ready metrics in Prometheus exposition format.</p>
+                    </div>
+                    <code className={INLINE_CODE_CLASS}>GET /metrics</code>
                   </div>
-                  <code className={INLINE_CODE_CLASS}>GET /metrics/json</code>
-                </div>
-                <div className="flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0">
-                  <div className={STACK_TIGHT_CLASS}>
-                    <strong>Health Transitions</strong>
-                    <p className={BODY_TEXT_CLASS}>Recent health-state transitions for queues, destinations, and recovery flows.</p>
+                  <div className={RUNTIME_ENDPOINT_ROW_CLASS}>
+                    <div className={STACK_TIGHT_CLASS}>
+                      <strong>Structured JSON</strong>
+                      <p className={BODY_TEXT_CLASS}>Typed delivery telemetry with per-destination counters and health posture.</p>
+                    </div>
+                    <code className={INLINE_CODE_CLASS}>GET /metrics/json</code>
                   </div>
-                  <code className={INLINE_CODE_CLASS}>GET /metrics/transitions</code>
+                  <div className={RUNTIME_ENDPOINT_ROW_CLASS}>
+                    <div className={STACK_TIGHT_CLASS}>
+                      <strong>Health Transitions</strong>
+                      <p className={BODY_TEXT_CLASS}>Recent health-state transitions for queues, destinations, and recovery flows.</p>
+                    </div>
+                    <code className={INLINE_CODE_CLASS}>GET /metrics/transitions</code>
+                  </div>
                 </div>
-              </div>
-            </section>
-          </aside>
+              </section>
+            </aside>
           </div>
         </Card>
       )}

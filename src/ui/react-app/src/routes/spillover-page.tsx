@@ -2,18 +2,36 @@ import { useState } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { runRuntimeAction } from '../lib/api.js';
-import { formatBytes, formatNumber } from '../lib/format.js';
+import { formatBytes, formatNumber, formatPercent } from '../lib/format.js';
+import { collectDestinationRecords, type DestinationRecord } from '../lib/runtime.js';
 import { useToast } from '../lib/toast-context.js';
-import { Badge, Button, Card, DataTable, EmptyState, MetricCard, MetricGrid, PageHeader, SpillBadge } from '../components/ui.js';
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  DataTable,
+  EmptyState,
+  HealthBadge,
+  KeyValueList,
+  MetricCard,
+  MetricGrid,
+  PageHeader,
+  PressureBadge,
+  SpillBadge,
+} from '../components/ui.js';
 import {
   BODY_TEXT_CLASS,
   BUTTON_ROW_CLASS,
   INLINE_BADGE_LIST_CLASS,
   KEY_VALUE_STACK_CLASS,
+  META_CLUSTER_CLASS,
+  META_CLUSTER_ITEM_CLASS,
   MONO_TEXT_CLASS,
   RUNTIME_METRIC_STRIP_CARD_CLASS,
   RUNTIME_METRIC_STRIP_CLASS,
   RUNTIME_PAGE_CLASS,
+  RUNTIME_TABLE_INLINE_CLASS,
   RUNTIME_WORKSPACE_CARD_CLASS,
   SECTION_TITLE_CLASS,
   SUPPORT_RAIL_CLASS,
@@ -21,6 +39,7 @@ import {
   SURFACE_PANEL_CLASS,
   SURFACE_SECTION_CLASS,
   SURFACE_SECTION_HEAD_CLASS,
+  TABLE_PRIMARY_CLASS,
   TABLE_SUBTLE_CLASS,
 } from '../lib/ui-classnames.js';
 
@@ -42,6 +61,31 @@ interface SpilloverDestinationRow {
   };
 }
 
+interface SpilloverActionTarget {
+  channel: 'default' | 'audit';
+  transport?: 'http' | 'otlp';
+  sinkId?: string;
+  destinationId?: string;
+}
+
+interface SpilloverTableRow extends SpilloverDestinationRow {
+  key: string;
+  destinationKey: string;
+  destinationLabel: string;
+  channelLabel: string;
+  transportLabel: string;
+  profileLabel: string;
+  health?: string;
+  pressure?: string;
+  queueSize?: number;
+  queueUtilizationPct?: number;
+  queuedBytes?: number;
+  spilloverUtilizationPct?: number;
+  replaying: boolean;
+}
+
+type ActionResponse = Awaited<ReturnType<typeof runRuntimeAction>>;
+
 function collectSpilloverDestinations(operations: SpilloverOperations | undefined): SpilloverDestinationRow[] {
   if (!operations) {
     return [];
@@ -56,15 +100,6 @@ function collectSpilloverDestinations(operations: SpilloverOperations | undefine
     Object.values(channel.transports ?? {}).flatMap((transport) => transport.destinations ?? [])
   ));
 }
-
-interface SpilloverActionTarget {
-  channel: 'default' | 'audit';
-  transport?: 'http' | 'otlp';
-  sinkId?: string;
-  destinationId?: string;
-}
-
-type ActionResponse = Awaited<ReturnType<typeof runRuntimeAction>>;
 
 function getActionError(response: ActionResponse, fallback: string): string {
   return response.body && 'error' in response.body
@@ -136,11 +171,67 @@ function collectManagerTargets(
   return Array.from(targets.values());
 }
 
+function buildRuntimeLookupKey(
+  channel: string | undefined,
+  transport: string | undefined,
+  sinkId: string | undefined,
+  destinationId: string | undefined,
+): string | null {
+  if (!destinationId || !channel || !transport) {
+    return null;
+  }
+
+  return `${channel}:${transport}:${sinkId ?? '-'}:${destinationId}`;
+}
+
+function indexRuntimeRecords(records: DestinationRecord[]): Map<string, DestinationRecord> {
+  return new Map(
+    records.map((record) => ([
+      buildRuntimeLookupKey(record.channel, record.transport, record.sinkId, record.id) ?? record.key,
+      record,
+    ])),
+  );
+}
+
+function readNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function buildSpilloverTableRow(
+  destination: SpilloverDestinationRow,
+  runtimeRecord: DestinationRecord | undefined,
+): SpilloverTableRow {
+  const destinationKey = destination.destinationId ?? destination.id ?? 'unknown-destination';
+
+  return {
+    ...destination,
+    key: buildRuntimeLookupKey(destination.channel, destination.transport, destination.sinkId, destinationKey) ?? destinationKey,
+    destinationKey,
+    destinationLabel: runtimeRecord?.url ?? destinationKey,
+    channelLabel: destination.channel === 'audit' ? 'Audit' : 'Primary',
+    transportLabel: destination.transport === 'sinks'
+      ? `Sink${destination.sinkId ? `:${destination.sinkId}` : ''}`
+      : destination.transport?.toUpperCase() ?? 'Unknown',
+    profileLabel: runtimeRecord?.profile
+      ?? runtimeRecord?.template
+      ?? runtimeRecord?.sinkType
+      ?? 'Runtime-managed recovery',
+    health: runtimeRecord?.health,
+    pressure: runtimeRecord?.pressure,
+    queueSize: runtimeRecord?.queueSize,
+    queueUtilizationPct: runtimeRecord?.queueUtilizationPct,
+    queuedBytes: runtimeRecord?.queuedBytes,
+    spilloverUtilizationPct: readNumber(runtimeRecord?.spillover?.utilizationPct),
+    replaying: runtimeRecord?.spillover?.replaying === true,
+  };
+}
+
 export function SpilloverPage(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
   const { pushToast } = useToast();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const operations = pluginQuery.data?.runtime?.spilloverOperations;
+  const runtime = pluginQuery.data?.runtime;
+  const operations = runtime?.spilloverOperations;
   const destinations = collectSpilloverDestinations(operations);
   const runtimeUnavailable = pluginQuery.failureCount > 0 && !operations;
   const runtimeLoading = !runtimeUnavailable && pluginQuery.isLoading && !operations;
@@ -152,6 +243,15 @@ export function SpilloverPage(): JSX.Element {
   const replayableDestinations = enabledDestinations.filter((row) => row.actions?.canReplay !== false).length;
   const purgeableDestinations = enabledDestinations.filter((row) => row.actions?.canPurge !== false).length;
   const dormantDestinations = destinations.length - enabledDestinations.length;
+  const runtimeRecords = collectDestinationRecords(runtime);
+  const runtimeRecordMap = indexRuntimeRecords(runtimeRecords);
+  const tableRows = destinations.map((destination) => {
+    const destinationKey = destination.destinationId ?? destination.id;
+    const runtimeRecord = runtimeRecordMap.get(
+      buildRuntimeLookupKey(destination.channel, destination.transport, destination.sinkId, destinationKey) ?? '',
+    );
+    return buildSpilloverTableRow(destination, runtimeRecord);
+  });
 
   const handleAction = async (
     action: 'replay' | 'purge',
@@ -273,147 +373,198 @@ export function SpilloverPage(): JSX.Element {
       ) : (
         <Card
           title="Recovery workspace"
-          subtitle="The backlog table stays primary while readiness, action posture, and operator guidance stay compressed into one support rail."
+          subtitle="One backlog table stays primary while replay readiness, store posture, and operator guidance compress into a connected utility rail."
           className={RUNTIME_WORKSPACE_CARD_CLASS}
         >
-          <div className="grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),20rem)]">
+          <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(13rem,15rem)]">
             <section className={SURFACE_PANEL_CLASS}>
-              <header className={SURFACE_SECTION_HEAD_CLASS}>
-                <div className={SURFACE_COPY_CLASS}>
-                  <h3 className={SECTION_TITLE_CLASS}>Destination posture</h3>
-                  <p className={BODY_TEXT_CLASS}>Replay and purge controls continue to honor backend action gating per destination.</p>
+              <section className={SURFACE_SECTION_CLASS}>
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <div className={SURFACE_COPY_CLASS}>
+                    <h3 className={SECTION_TITLE_CLASS}>Destination posture</h3>
+                    <p className={BODY_TEXT_CLASS}>
+                      Recovery controls stay attached to the backlog rows, so replay and purge decisions never lose the
+                      queue, spillover, and transport context that explains why a destination needs help.
+                    </p>
+                  </div>
+                  <div className={INLINE_BADGE_LIST_CLASS}>
+                    <SpillBadge status={operations.summary.status} />
+                    <Badge tone={operations.summary.backloggedDestinations > 0 ? 'warning' : 'success'}>
+                      {operations.summary.backloggedDestinations > 0 ? 'Backlog present' : 'Queues drained'}
+                    </Badge>
+                    <Badge tone="info">{formatNumber(enabledDestinations.length)} stores armed</Badge>
+                  </div>
                 </div>
-                <div className={INLINE_BADGE_LIST_CLASS}>
-                  <SpillBadge status={operations.summary.status} />
-                  <Badge tone={operations.summary.backloggedDestinations > 0 ? 'warning' : 'success'}>
-                    {operations.summary.backloggedDestinations > 0 ? 'Backlog present' : 'Queues drained'}
-                  </Badge>
-                </div>
-              </header>
-              <DataTable
-                className="rounded-none border-0 bg-transparent shadow-none [&_[data-slot=table-head]]:bg-transparent [&_[data-slot=table-head]]:px-0 [&_[data-slot=table-head]:not(:last-child)]:pr-4 [&_[data-slot=table-cell]]:px-0 [&_[data-slot=table-cell]:not(:last-child)]:pr-4"
-                columns={[
-                  {
-                    key: 'destination',
-                    label: 'Destination',
-                    render: (row) => (
-                      <div className={KEY_VALUE_STACK_CLASS}>
-                        <div className={MONO_TEXT_CLASS}>{row.destinationId ?? row.id ?? '-'}</div>
-                        {row.sinkId ? <div className={TABLE_SUBTLE_CLASS}>sink {row.sinkId}</div> : null}
-                      </div>
-                    ),
-                  },
-                  { key: 'channel', label: 'Channel', render: (row) => row.channel ? <Badge tone="info">{row.channel}</Badge> : '-' },
-                  {
-                    key: 'transport',
-                    label: 'Transport',
-                    render: (row) => {
-                      if (!row.transport) {
-                        return '-';
-                      }
-                      return <Badge tone="default">{row.transport === 'sinks' ? 'sink' : row.transport}</Badge>;
-                    },
-                  },
-                  {
-                    key: 'backlog',
-                    label: 'Backlog',
-                    render: (row) => (
-                      <div className={KEY_VALUE_STACK_CLASS}>
-                        <div>{formatNumber(row.spilloverItems ?? 0)} item(s)</div>
-                        <div className={TABLE_SUBTLE_CLASS}>{formatBytes(row.spilloverBytes ?? 0)}</div>
-                      </div>
-                    ),
-                  },
-                  {
-                    key: 'store',
-                    label: 'Store',
-                    render: (row) => (
-                      <Badge tone={row.spilloverEnabled ? 'success' : 'default'}>
-                        {row.spilloverEnabled ? 'enabled' : 'disabled'}
-                      </Badge>
-                    ),
-                  },
-                  { key: 'status', label: 'Status', render: (row) => <SpillBadge status={row.status} /> },
-                  {
-                    key: 'actions',
-                    label: 'Actions',
-                    render: (row) => {
-                      const target = buildDestinationActionTarget(row);
-                      const canReplay = pendingAction !== null || !target || !row.spilloverEnabled || row.actions?.canReplay === false;
-                      const canPurge = pendingAction !== null || !target || !row.spilloverEnabled || row.actions?.canPurge === false;
+              </section>
 
-                      return (
-                        <div className={BUTTON_ROW_CLASS}>
-                          <Button
-                            busy={pendingAction === 'replay'}
-                            disabled={canReplay}
-                            onClick={() => target && void handleAction('replay', [target], row.destinationId ?? row.id ?? 'selected destination')}
-                          >
-                            Replay
-                          </Button>
-                          <Button
-                            busy={pendingAction === 'purge'}
-                            tone="danger"
-                            disabled={canPurge}
-                            onClick={() => target && void handleAction('purge', [target], row.destinationId ?? row.id ?? 'selected destination', { confirmPurge: true })}
-                          >
-                            Purge
-                          </Button>
-                        </div>
-                      );
-                    },
-                  },
-                ]}
-                rows={destinations}
-                getRowKey={(row, index) => `${row.channel ?? 'unknown'}-${row.transport ?? 'unknown'}-${row.destinationId ?? row.id ?? index}`}
-                emptyMessage="No spillover-aware destinations are configured."
-              />
+              {tableRows.length === 0 ? (
+                <section className={SURFACE_SECTION_CLASS}>
+                  <EmptyState
+                    title="No spillover-aware destinations yet"
+                    message="Turn on spillover for at least one output before using replay or purge controls. Once a destination enables durable buffering, it will appear here with row-level recovery actions."
+                    actions={<ButtonLink to="/outputs">Open Outputs</ButtonLink>}
+                  />
+                </section>
+              ) : (
+                <section className={SURFACE_SECTION_CLASS}>
+                  <DataTable
+                    className={RUNTIME_TABLE_INLINE_CLASS}
+                    columns={[
+                      {
+                        key: 'destination',
+                        header: 'Destination',
+                        className: 'align-top',
+                        render: (row) => (
+                          <div className={KEY_VALUE_STACK_CLASS}>
+                            <div className={MONO_TEXT_CLASS}>{row.destinationKey}</div>
+                            <div className={META_CLUSTER_CLASS}>
+                              <span className={META_CLUSTER_ITEM_CLASS}>
+                                <span className={TABLE_SUBTLE_CLASS}>Channel</span>
+                                <span className={TABLE_PRIMARY_CLASS}>{row.channelLabel}</span>
+                              </span>
+                              <span className={META_CLUSTER_ITEM_CLASS}>
+                                <span className={TABLE_SUBTLE_CLASS}>Transport</span>
+                                <span className={TABLE_PRIMARY_CLASS}>{row.transportLabel}</span>
+                              </span>
+                            </div>
+                            <span className={TABLE_SUBTLE_CLASS}>{row.destinationLabel}</span>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: 'backlog',
+                        header: 'Backlog',
+                        className: 'align-top',
+                        render: (row) => (
+                          <div className={KEY_VALUE_STACK_CLASS}>
+                            <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.spilloverItems ?? 0)} staged</span>
+                            <span className={TABLE_SUBTLE_CLASS}>
+                              {formatBytes(row.spilloverBytes ?? 0)}
+                              {typeof row.spilloverUtilizationPct === 'number' ? ` · ${formatPercent(row.spilloverUtilizationPct)} utilized` : ''}
+                            </span>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: 'runtime',
+                        header: 'Runtime posture',
+                        className: 'align-top',
+                        render: (row) => (
+                          <div className={KEY_VALUE_STACK_CLASS}>
+                            <div className={INLINE_BADGE_LIST_CLASS}>
+                              <SpillBadge status={row.status} />
+                              <HealthBadge health={row.health} />
+                              <PressureBadge pressure={row.pressure} />
+                              <Badge tone={row.spilloverEnabled ? 'success' : 'default'}>
+                                {row.spilloverEnabled ? 'store enabled' : 'store disabled'}
+                              </Badge>
+                            </div>
+                            <span className={TABLE_SUBTLE_CLASS}>
+                              {typeof row.queueSize === 'number'
+                                ? `${formatNumber(row.queueSize)} queued${typeof row.queueUtilizationPct === 'number' ? ` · ${formatPercent(row.queueUtilizationPct)} utilized` : ''}`
+                                : 'Queue posture unavailable'}
+                              {typeof row.queuedBytes === 'number' ? ` · ${formatBytes(row.queuedBytes)}` : ''}
+                            </span>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: 'recovery',
+                        header: 'Recovery',
+                        className: 'align-top',
+                        render: (row) => {
+                          const canReplay = row.spilloverEnabled && row.actions?.canReplay !== false;
+                          const canPurge = row.spilloverEnabled && row.actions?.canPurge !== false;
+
+                          return (
+                            <div className={KEY_VALUE_STACK_CLASS}>
+                              <div className={INLINE_BADGE_LIST_CLASS}>
+                                <Badge tone={canReplay ? 'success' : 'default'}>
+                                  {canReplay ? 'replay ready' : 'replay blocked'}
+                                </Badge>
+                                <Badge tone={canPurge ? 'warning' : 'default'}>
+                                  {canPurge ? 'purge ready' : 'purge blocked'}
+                                </Badge>
+                              </div>
+                              <span className={TABLE_SUBTLE_CLASS}>
+                                {row.replaying
+                                  ? 'Replay currently active for this destination.'
+                                  : row.spilloverEnabled
+                                    ? row.profileLabel
+                                    : 'No durable recovery buffer is armed for this destination.'}
+                              </span>
+                            </div>
+                          );
+                        },
+                      },
+                      {
+                        key: 'actions',
+                        header: 'Actions',
+                        className: 'align-top',
+                        render: (row) => {
+                          const target = buildDestinationActionTarget(row);
+                          const replayDisabled = pendingAction !== null || !target || !row.spilloverEnabled || row.actions?.canReplay === false;
+                          const purgeDisabled = pendingAction !== null || !target || !row.spilloverEnabled || row.actions?.canPurge === false;
+
+                          return (
+                            <div className={BUTTON_ROW_CLASS}>
+                              <Button
+                                busy={pendingAction === 'replay'}
+                                disabled={replayDisabled}
+                                onClick={() => target && void handleAction('replay', [target], row.destinationKey)}
+                              >
+                                Replay
+                              </Button>
+                              <Button
+                                busy={pendingAction === 'purge'}
+                                tone="danger"
+                                disabled={purgeDisabled}
+                                onClick={() => target && void handleAction('purge', [target], row.destinationKey, { confirmPurge: true })}
+                              >
+                                Purge
+                              </Button>
+                            </div>
+                          );
+                        },
+                      },
+                    ]}
+                    rows={tableRows}
+                    getRowKey={(row) => row.key}
+                    emptyMessage="No spillover-aware destinations are configured."
+                  />
+                </section>
+              )}
             </section>
 
             <aside className={SUPPORT_RAIL_CLASS}>
               <section className={SURFACE_SECTION_CLASS}>
                 <div className={SURFACE_SECTION_HEAD_CLASS}>
-                  <h4 className={SECTION_TITLE_CLASS}>Recovery posture</h4>
-                </div>
-                <div className="grid gap-2">
-                  <div className={INLINE_BADGE_LIST_CLASS}>
-                    <Badge tone="default">{formatNumber(replayTargets.length)} replay managers</Badge>
-                    <Badge tone="default">{formatNumber(purgeTargets.length)} purge managers</Badge>
+                  <div className={SURFACE_COPY_CLASS}>
+                    <h4 className={SECTION_TITLE_CLASS}>Recovery posture</h4>
+                    <p className={BODY_TEXT_CLASS}>
+                      Bulk replay and purge stay in the page header so operators can act immediately without losing the
+                      backlog table or the per-destination action gating beside it.
+                    </p>
                   </div>
-                  <p className={BODY_TEXT_CLASS}>
-                    Spillover uses the same runtime action surface as the CLI, so replay and purge decisions here map directly to the live delivery managers backing each destination.
-                  </p>
                 </div>
-
-                <MetricGrid className="gap-2 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
-                  <MetricCard
-                    className="bg-transparent px-4 py-4 shadow-none"
-                    label="Replay Ready"
-                    value={formatNumber(replayableDestinations)}
-                    detail="Enabled destinations that can be replayed right now"
-                  />
-                  <MetricCard
-                    className="bg-transparent px-4 py-4 shadow-none"
-                    label="Purge Ready"
-                    value={formatNumber(purgeableDestinations)}
-                    detail="Enabled destinations that can be purged right now"
-                  />
-                  <MetricCard
-                    className="bg-transparent px-4 py-4 shadow-none"
-                    label="Dormant"
-                    value={formatNumber(dormantDestinations)}
-                    detail="Configured destinations with spillover disabled"
-                  />
-                </MetricGrid>
+                <div className={INLINE_BADGE_LIST_CLASS}>
+                  <Badge tone="default">{formatNumber(replayTargets.length)} replay managers</Badge>
+                  <Badge tone="default">{formatNumber(purgeTargets.length)} purge managers</Badge>
+                </div>
+                <KeyValueList
+                  entries={[
+                    { label: 'Replay ready', value: formatNumber(replayableDestinations) },
+                    { label: 'Purge ready', value: formatNumber(purgeableDestinations) },
+                    { label: 'Backlogged', value: formatNumber(operations.summary.backloggedDestinations) },
+                    { label: 'Dormant', value: formatNumber(dormantDestinations) },
+                  ]}
+                />
               </section>
 
               <section className={SURFACE_SECTION_CLASS}>
                 <div className={SURFACE_SECTION_HEAD_CLASS}>
                   <h4 className={SECTION_TITLE_CLASS}>Operator guidance</h4>
                 </div>
-                <p className={BODY_TEXT_CLASS}>
-                  Bulk replay and purge stay in the page header so operators can act immediately without losing sight of the spill backlog or per-destination gating.
-                </p>
                 <ul className="m-0 list-disc grid gap-2 pl-4 text-[var(--text-muted)]">
                   {operations.summary.guidance.map((item) => (
                     <li key={item}>{item}</li>

@@ -6,6 +6,7 @@ import { cn, formatNumber, parseJsonObject, safeJsonStringify } from '../lib/for
 import { buildSimulationTargetOptions, getLoggingConfig, parseSimulationTargetValue } from '../lib/runtime.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import {
+  Badge,
   Button,
   Card,
   CodeBlock,
@@ -31,13 +32,17 @@ import {
   BUTTON_ROW_CLASS,
   EMPHASIS_CODE_BLOCK_CLASS,
   EYEBROW_CLASS,
+  INLINE_BADGE_LIST_CLASS,
   RUNTIME_CODE_BLOCK_CLASS,
   RUNTIME_METRIC_STRIP_CARD_CLASS,
   RUNTIME_METRIC_STRIP_CLASS,
   RUNTIME_PAGE_CLASS,
+  RUNTIME_WORKSPACE_CARD_CLASS,
   SECTION_COPY_CLASS,
   SECTION_TITLE_CLASS,
   STACK_CLASS,
+  SUPPORT_RAIL_CLASS,
+  SURFACE_COPY_CLASS,
   SURFACE_SECTION_CLASS,
   SURFACE_SECTION_HEAD_CLASS,
   TABLE_SUBTLE_CLASS,
@@ -523,56 +528,108 @@ export function SimulatorPage(): JSX.Element {
         </>
       )}
       workspace={!simulation ? (
-        <div className="grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1.74fr)_minmax(280px,0.26fr)]">
-          <section className="grid min-h-[clamp(25rem,calc(100vh-22rem),34rem)] content-start gap-6 px-[var(--route-content-inline)]">
-            <div className={SURFACE_SECTION_HEAD_CLASS}>
-              <div className="grid min-w-0 max-w-[38rem] gap-2">
-                <p className={EYEBROW_CLASS}>Ready to simulate</p>
-                <h2>Run a recent event or guided sample</h2>
-                <p className={BODY_TEXT_CLASS}>
-                  Choose the source on the right, then run the simulator to preview routing, canonical events, schema shaping, and destination payloads.
-                </p>
+        <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(15rem,17rem)]">
+          <Card className={RUNTIME_WORKSPACE_CARD_CLASS}>
+            <section className={SURFACE_SECTION_CLASS}>
+              <div className={SURFACE_SECTION_HEAD_CLASS}>
+                <div className={SURFACE_COPY_CLASS}>
+                  <p className={EYEBROW_CLASS}>Ready to simulate</p>
+                  <h2 className={SECTION_TITLE_CLASS}>Replay live traffic or shape a guided sample</h2>
+                  <p className={BODY_TEXT_CLASS}>
+                    Choose the source on the right, then run the simulator to preview routing, canonical events,
+                    schema shaping, and destination payloads without performing real delivery.
+                  </p>
+                </div>
               </div>
-            </div>
+              <div className="grid gap-5 min-[960px]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+                <div className="grid gap-4">
+                  <section className={SURFACE_SECTION_CLASS}>
+                    <div className={SURFACE_COPY_CLASS}>
+                      <h3 className={SECTION_TITLE_CLASS}>Promote one dominant result</h3>
+                      <p className={BODY_TEXT_CLASS}>
+                        Every run promotes one summary first, keeps run facts directly beneath it, and only then opens
+                        the JSON evidence tabs. You never have to decode four equal-weight payload blocks before you
+                        understand what PlugCore decided.
+                      </p>
+                    </div>
+                  </section>
+                  <section className={SURFACE_SECTION_CLASS}>
+                    <div className={SURFACE_COPY_CLASS}>
+                      <h3 className={SECTION_TITLE_CLASS}>Use it before traffic exists</h3>
+                      <p className={BODY_TEXT_CLASS}>
+                        Recent events reuse the same live buffer as Event Inspector. Guided samples stay useful when
+                        you need to validate routing, privacy, and serialization before production traffic reaches the sidecar.
+                      </p>
+                    </div>
+                  </section>
+                </div>
 
-            <div className="grid gap-4 min-[1101px]:grid-cols-3 min-[1101px]:gap-x-6">
-              <section className="grid gap-4 border-t border-[var(--border-subtle)] pt-4">
-                <p className={EYEBROW_CLASS}>1. Start with a believable input</p>
-                <h3 className={SECTION_TITLE_CLASS}>Replay live traffic or shape a guided sample</h3>
-                <p className={BODY_TEXT_CLASS}>
-                  Recent-event mode reuses the same buffered traffic shown in Live events. Guided samples stay useful when you need to prove a change before traffic exists.
-                </p>
-              </section>
-              <section className="grid gap-4 border-t border-[var(--border-subtle)] pt-4">
-                <p className={EYEBROW_CLASS}>2. Promote one primary outcome</p>
-                <h3 className={SECTION_TITLE_CLASS}>Review the evidence that matters most first</h3>
-                <p className={BODY_TEXT_CLASS}>
-                  Each run promotes one dominant evidence stage, then keeps routing, canonical, schema-shaped, and destination payload views available without stacking them all at once.
-                </p>
-              </section>
-              <section className="grid gap-4 border-t border-[var(--border-subtle)] pt-4">
-                <p className={EYEBROW_CLASS}>3. Confirm before you ship</p>
-                <h3 className={SECTION_TITLE_CLASS}>Check targeting, privacy, and processor posture</h3>
-                <p className={BODY_TEXT_CLASS}>
-                  The summary layer calls out route coverage, schema profile, processor involvement, and privacy posture before you trust the final payload.
-                </p>
-              </section>
-            </div>
-          </section>
-          <div className="sticky top-4 grid content-start gap-4">
+                <section className={SURFACE_SECTION_CLASS}>
+                  <div className={SURFACE_SECTION_HEAD_CLASS}>
+                    <div className={SECTION_COPY_CLASS}>
+                      <h3 className={SECTION_TITLE_CLASS}>Next run snapshot</h3>
+                      <p className={TABLE_SUBTLE_CLASS}>The rail owns the input; this summary tells you what the next run will inspect.</p>
+                    </div>
+                  </div>
+                  <KeyValueList
+                    entries={buildPreviewSnapshotEntries(
+                      sourceType,
+                      recentEventsLoading,
+                      recentEventsUnavailable,
+                      recentEvents.length,
+                      targetOptionCount,
+                      overrideConfig.trim().length > 0,
+                    )}
+                  />
+                </section>
+              </div>
+            </section>
+          </Card>
+
+          <aside className={cn(SUPPORT_RAIL_CLASS, 'min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.2rem)]')}>
             {simulatorInput}
-          </div>
+            <section className={SURFACE_SECTION_CLASS}>
+              <div className={SURFACE_SECTION_HEAD_CLASS}>
+                <div className={SURFACE_COPY_CLASS}>
+                  <h3 className={SECTION_TITLE_CLASS}>What the next run checks</h3>
+                  <p className={BODY_TEXT_CLASS}>
+                    The simulator always returns routing evidence first, then canonical and schema-shaped payloads,
+                    and finally destination-specific serialization when you choose a concrete target.
+                  </p>
+                </div>
+              </div>
+              <KeyValueList
+                entries={[
+                  { label: 'Summary', value: 'Source, target, and matched-route posture' },
+                  { label: 'Run facts', value: 'Route, result, and routing coverage' },
+                  { label: 'Evidence', value: 'Routing, canonical, schema, and target payload tabs' },
+                ]}
+              />
+            </section>
+          </aside>
         </div>
       ) : (
-        <div className="grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1.76fr)_minmax(300px,0.24fr)]">
-          <section className="grid gap-6 px-[var(--route-content-inline)]">
-            <div className={SURFACE_SECTION_HEAD_CLASS}>
-              <div className="grid min-w-0 max-w-[38rem] gap-2">
-                <p className={EYEBROW_CLASS}>Simulation result</p>
-                <h2>Routing and payload preview</h2>
-                <p className={BODY_TEXT_CLASS}>{sourceSummary}</p>
+        <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(15rem,17rem)]">
+          <Card className={RUNTIME_WORKSPACE_CARD_CLASS}>
+            <section className={SURFACE_SECTION_CLASS}>
+              <div className={SURFACE_SECTION_HEAD_CLASS}>
+                <div className={SURFACE_COPY_CLASS}>
+                  <p className={EYEBROW_CLASS}>Simulation result</p>
+                  <h2 className={SECTION_TITLE_CLASS}>Routing and payload preview</h2>
+                  <p className={BODY_TEXT_CLASS}>{sourceSummary}</p>
+                </div>
               </div>
-            </div>
+              <div className={INLINE_BADGE_LIST_CLASS}>
+                <Badge tone="default">{getTargetLabel(target, targetOptions)}</Badge>
+                <Badge tone={matchedRouteCount > 0 ? 'success' : 'warning'}>
+                  {routingEntries.length > 0
+                    ? `${formatNumber(matchedRouteCount)} of ${formatNumber(routingEntries.length)} matched`
+                    : 'No routes configured'}
+                </Badge>
+                <Badge tone="info">{activeEvidence?.tabLabel ?? 'Routing summary'}</Badge>
+                {simulation.droppedByProcessor ? <Badge tone="warning">Dropped before emission</Badge> : null}
+              </div>
+            </section>
 
             {simulation.droppedByProcessor ? (
               <Notice tone="warning">
@@ -580,80 +637,79 @@ export function SimulatorPage(): JSX.Element {
               </Notice>
             ) : null}
 
-            <div className="grid gap-4 min-[960px]:grid-cols-2 min-[960px]:gap-x-6">
-              <section className="grid gap-4 border-t border-[var(--border-subtle)] pt-4">
-                <div className={SURFACE_SECTION_HEAD_CLASS}>
-                  <div className={SECTION_COPY_CLASS}>
-                    <h3 className={SECTION_TITLE_CLASS}>Run facts</h3>
-                    <p className={TABLE_SUBTLE_CLASS}>Keep the operator decision points visible before you dive into the full JSON evidence.</p>
-                  </div>
-                </div>
-                <KeyValueList entries={buildRunFactEntries(simulation, routingEntries, getTargetLabel(target, targetOptions))} />
-              </section>
-
-              <section className="grid gap-4 border-t border-[var(--border-subtle)] pt-4">
-                <div className={SURFACE_SECTION_HEAD_CLASS}>
-                  <div className={SECTION_COPY_CLASS}>
-                    <h3 className={SECTION_TITLE_CLASS}>Policy context</h3>
-                    <p className={TABLE_SUBTLE_CLASS}>Schema, processors, enrichment, and privacy posture that shaped this preview.</p>
-                  </div>
-                </div>
-                <KeyValueList entries={buildPolicyEntries(simulation.policy)} />
-              </section>
-            </div>
-
-            <Tabs
-              className="grid gap-4 border-t border-[var(--border-subtle)] pt-4"
-              value={activeEvidence?.id ?? selectedEvidenceView}
-              onValueChange={(nextValue) => setSelectedEvidenceView(nextValue as EvidenceViewId)}
-            >
+            <section className={SURFACE_SECTION_CLASS}>
               <div className={SURFACE_SECTION_HEAD_CLASS}>
                 <div className={SECTION_COPY_CLASS}>
-                  <h3 className={SECTION_TITLE_CLASS}>{activeEvidence?.stageTitle ?? 'Routing summary'}</h3>
-                  <p className={TABLE_SUBTLE_CLASS}>{activeEvidence?.stageSummary ?? 'Inspect the exact routing outcome for this simulation.'}</p>
+                  <h3 className={SECTION_TITLE_CLASS}>Run facts</h3>
+                  <p className={TABLE_SUBTLE_CLASS}>Keep the operator decision points visible before you dive into the full JSON evidence.</p>
                 </div>
               </div>
+              <KeyValueList entries={buildRunFactEntries(simulation, routingEntries, getTargetLabel(target, targetOptions))} />
+            </section>
 
-              <TabsList
-                aria-label="Simulation evidence views"
-                className="simulator-evidence-tabs grid h-auto w-full grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 rounded-none border-0 bg-transparent p-0"
+            <section className={SURFACE_SECTION_CLASS}>
+              <Tabs
+                className="grid gap-4"
+                value={activeEvidence?.id ?? selectedEvidenceView}
+                onValueChange={(nextValue) => setSelectedEvidenceView(nextValue as EvidenceViewId)}
               >
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <div className={SECTION_COPY_CLASS}>
+                    <h3 className={SECTION_TITLE_CLASS}>{activeEvidence?.stageTitle ?? 'Routing summary'}</h3>
+                    <p className={TABLE_SUBTLE_CLASS}>{activeEvidence?.stageSummary ?? 'Inspect the exact routing outcome for this simulation.'}</p>
+                  </div>
+                </div>
+
+                <TabsList
+                  aria-label="Simulation evidence views"
+                  className="simulator-evidence-tabs grid h-auto w-full grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 rounded-none border-0 bg-transparent p-0"
+                >
+                  {evidenceViews.map((view) => (
+                    <TabsTrigger
+                      key={view.id}
+                      className="simulator-evidence-tab h-auto w-full flex-col items-start justify-start gap-2 rounded-none border-0 border-t border-[var(--border-subtle)] bg-transparent px-0 py-4 text-left text-[var(--text)] shadow-none hover:border-[var(--border-strong)] hover:text-[var(--accent-deep)] data-[state=active]:border-[var(--accent-border)] data-[state=active]:bg-[hsl(204_66%_47%_/_0.05)] data-[state=active]:text-[var(--accent-deep)]"
+                      id={`simulation-evidence-tab-${view.id}`}
+                      onClick={() => setSelectedEvidenceView(view.id)}
+                      value={view.id}
+                    >
+                      <span className="text-base font-semibold leading-[1.35]">{view.tabLabel}</span>
+                      <span className="text-[var(--type-secondary-label)] font-[var(--weight-secondary-label)] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                        {view.meta}
+                      </span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+
                 {evidenceViews.map((view) => (
-                  <TabsTrigger
+                  <TabsContent
                     key={view.id}
-                    className="simulator-evidence-tab h-auto w-full flex-col items-start justify-start gap-2 rounded-none border-0 border-t border-[var(--border-subtle)] bg-transparent px-0 py-4 text-left text-[var(--text)] shadow-none hover:border-[var(--border-strong)] hover:text-[var(--accent-deep)] data-[state=active]:border-[var(--accent-border)] data-[state=active]:bg-[hsl(204_66%_47%_/_0.05)] data-[state=active]:text-[var(--accent-deep)]"
-                    id={`simulation-evidence-tab-${view.id}`}
-                    onClick={() => setSelectedEvidenceView(view.id)}
+                    className="mt-0"
+                    id={`simulation-evidence-panel-${view.id}`}
                     value={view.id}
                   >
-                    <span className="text-base font-semibold leading-[1.35]">{view.tabLabel}</span>
-                    <span className="text-[var(--type-secondary-label)] font-[var(--weight-secondary-label)] uppercase tracking-[0.1em] text-[var(--text-muted)]">
-                      {view.meta}
-                    </span>
-                  </TabsTrigger>
+                    {view.value ? (
+                      <CodeBlock className={`${view.codeClassName} min-h-[22rem]`} language="json" value={safeJsonStringify(view.value)} />
+                    ) : (
+                      <EmptyState title={view.emptyTitle} message={view.emptyMessage} />
+                    )}
+                  </TabsContent>
                 ))}
-              </TabsList>
+              </Tabs>
+            </section>
+          </Card>
 
-              {evidenceViews.map((view) => (
-                <TabsContent
-                  key={view.id}
-                  className="mt-0"
-                  id={`simulation-evidence-panel-${view.id}`}
-                  value={view.id}
-                >
-                  {view.value ? (
-                    <CodeBlock className={`${view.codeClassName} min-h-[22rem]`} language="json" value={safeJsonStringify(view.value)} />
-                  ) : (
-                    <EmptyState title={view.emptyTitle} message={view.emptyMessage} />
-                  )}
-                </TabsContent>
-              ))}
-            </Tabs>
-          </section>
-
-          <div className="sticky top-4 grid content-start gap-4">
+          <aside className={cn(SUPPORT_RAIL_CLASS, 'min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.2rem)]')}>
             {simulatorInput}
-          </div>
+            <section className={SURFACE_SECTION_CLASS}>
+              <div className={SURFACE_SECTION_HEAD_CLASS}>
+                <div className={SURFACE_COPY_CLASS}>
+                  <h3 className={SECTION_TITLE_CLASS}>Policy context</h3>
+                  <p className={BODY_TEXT_CLASS}>Schema, processors, enrichment, and privacy posture that shaped this preview.</p>
+                </div>
+              </div>
+              <KeyValueList entries={buildPolicyEntries(simulation.policy)} />
+            </section>
+          </aside>
         </div>
       )}
     />
@@ -788,6 +844,38 @@ function buildMatchedRouteDetail(routingEntries: SimulationRoutingEntry[]): stri
   }
 
   return summarizeList(matchedLabels, 'Matched outputs');
+}
+
+function buildPreviewSnapshotEntries(
+  sourceType: SimulatorSource,
+  recentEventsLoading: boolean,
+  recentEventsUnavailable: boolean,
+  recentEventCount: number,
+  targetOptionCount: number,
+  hasOverrideConfig: boolean,
+): Array<{ label: string; value: string }> {
+  return [
+    {
+      label: 'Source mode',
+      value: sourceType === 'recent' ? 'Recent event replay' : 'Guided sample',
+    },
+    {
+      label: 'Replay buffer',
+      value: recentEventsUnavailable
+        ? 'Unavailable'
+        : recentEventsLoading
+          ? 'Loading recent events'
+          : `${formatNumber(recentEventCount)} buffered event(s)`,
+    },
+    {
+      label: 'Preview targets',
+      value: `${formatNumber(targetOptionCount)} concrete output or template option(s)`,
+    },
+    {
+      label: 'Override config',
+      value: hasOverrideConfig ? 'Draft override loaded' : 'Using persisted config',
+    },
+  ];
 }
 
 function buildRunFactEntries(

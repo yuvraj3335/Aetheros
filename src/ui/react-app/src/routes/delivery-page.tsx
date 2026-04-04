@@ -1,19 +1,46 @@
 import { useState } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { runRuntimeAction } from '../lib/api.js';
-import { formatNumber } from '../lib/format.js';
+import { formatBytes, formatNumber, formatPercent } from '../lib/format.js';
+import { collectDestinationRecords, type DestinationRecord } from '../lib/runtime.js';
 import {
   BODY_TEXT_CLASS,
   BUTTON_ROW_CLASS,
-  EYEBROW_CLASS,
-  INLINE_META_CLASS,
+  INLINE_BADGE_LIST_CLASS,
+  KEY_VALUE_STACK_CLASS,
+  META_CLUSTER_CLASS,
+  META_CLUSTER_ITEM_CLASS,
   MONO_TEXT_CLASS,
+  RUNTIME_METRIC_STRIP_CARD_CLASS,
+  RUNTIME_METRIC_STRIP_CLASS,
+  RUNTIME_PAGE_CLASS,
+  RUNTIME_TABLE_INLINE_CLASS,
+  RUNTIME_WORKSPACE_CARD_CLASS,
+  SECTION_TITLE_CLASS,
+  SUPPORT_RAIL_CLASS,
+  SURFACE_COPY_CLASS,
+  SURFACE_PANEL_CLASS,
+  SURFACE_SECTION_CLASS,
+  SURFACE_SECTION_HEAD_CLASS,
   TABLE_PRIMARY_CLASS,
   TABLE_SUBTLE_CLASS,
 } from '../lib/ui-classnames.js';
 import { useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { useToast } from '../lib/toast-context.js';
-import { Badge, Button, Card, DataTable, EmptyState, HealthBadge, MetricCard, MetricGrid, PageHeader } from '../components/ui.js';
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  DataTable,
+  EmptyState,
+  HealthBadge,
+  KeyValueList,
+  MetricCard,
+  MetricGrid,
+  PageHeader,
+  PressureBadge,
+} from '../components/ui.js';
 
 interface ActionTarget {
   channel: 'default' | 'audit';
@@ -24,12 +51,25 @@ interface ActionTarget {
 
 interface DeliveryRow {
   id: string;
-  type: string;
-  health: string;
-  queue: string;
+  channel: 'default' | 'audit';
+  channelLabel: string;
+  destinationLabel: string;
+  transportLabel: string;
+  profileLabel: string;
+  health?: string;
+  pressure?: string;
+  paused: boolean;
   queueSize: number;
+  queueCapacity?: number;
+  queueUtilizationPct?: number;
+  queuedBytes?: number;
+  spilloverItems: number;
+  spilloverBytes: number;
+  spilloverUtilizationPct?: number;
+  replaying: boolean;
   sent: number;
   dropped: number;
+  consecutiveFailures: number;
   payload: ActionTarget;
 }
 
@@ -41,54 +81,82 @@ function getActionError(response: ActionResponse, fallback: string): string {
     : fallback;
 }
 
-function buildDeliveryRows(
-  channelName: ActionTarget['channel'],
-  channel: NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime']['channels']['default'],
-): DeliveryRow[] {
+function buildActionTarget(record: DestinationRecord): ActionTarget {
+  if (record.transport === 'sinks') {
+    return {
+      channel: record.channel,
+      sinkId: record.sinkId,
+      destinationId: record.id,
+    };
+  }
+
+  return {
+    channel: record.channel,
+    transport: record.transport,
+    destinationId: record.id,
+  };
+}
+
+function readSpilloverValue(record: DestinationRecord, key: string): number | undefined {
+  const spilloverValue = record.spillover?.[key];
+  return typeof spilloverValue === 'number' && Number.isFinite(spilloverValue) ? spilloverValue : undefined;
+}
+
+function buildDeliveryRow(record: DestinationRecord): DeliveryRow {
+  const sinkSummary = record.transport === 'sinks'
+    ? [record.sinkType, record.sinkId].filter(Boolean).join(' / ')
+    : null;
+
+  return {
+    id: record.id,
+    channel: record.channel,
+    channelLabel: record.channel === 'default' ? 'Primary' : 'Audit',
+    destinationLabel: record.url ?? record.label,
+    transportLabel: record.transport === 'sinks'
+      ? `Sink${record.sinkType ? `:${record.sinkType}` : ''}`
+      : record.transport.toUpperCase(),
+    profileLabel: sinkSummary ?? record.profile ?? record.template ?? 'Runtime-managed delivery',
+    health: record.health,
+    pressure: record.pressure,
+    paused: record.paused === true,
+    queueSize: record.queueSize ?? 0,
+    queueCapacity: record.queueCapacity,
+    queueUtilizationPct: record.queueUtilizationPct,
+    queuedBytes: record.queuedBytes,
+    spilloverItems: readSpilloverValue(record, 'storedItems') ?? 0,
+    spilloverBytes: readSpilloverValue(record, 'storedBytes') ?? 0,
+    spilloverUtilizationPct: readSpilloverValue(record, 'utilizationPct'),
+    replaying: record.spillover?.replaying === true,
+    sent: record.sentEvents ?? 0,
+    dropped: record.droppedEvents ?? 0,
+    consecutiveFailures: record.consecutiveFailures ?? 0,
+    payload: buildActionTarget(record),
+  };
+}
+
+function getQueueSummary(row: DeliveryRow): string {
+  if (typeof row.queueCapacity === 'number' && row.queueCapacity > 0) {
+    return `${formatNumber(row.queueSize)} / ${formatNumber(row.queueCapacity)}`;
+  }
+
+  return formatNumber(row.queueSize);
+}
+
+function getChannelTargets(
+  channelName: 'default' | 'audit',
+  channel: NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime']['channels']['default'] | undefined,
+): ActionTarget[] {
+  if (!channel) {
+    return [];
+  }
+
   return [
-    ...channel.remote.http.destinations.map((destination) => ({
-      id: destination.id ?? destination.url ?? `${channelName}-http`,
-      type: 'HTTP',
-      health: destination.health,
-      queue: `${formatNumber(destination.queueSize)} / ${formatNumber(destination.queueCapacity)}`,
-      queueSize: destination.queueSize,
-      sent: destination.sentEvents,
-      dropped: destination.droppedEvents,
-      payload: {
-        channel: channelName,
-        transport: 'http',
-        destinationId: destination.id,
-      } satisfies ActionTarget,
-    })),
-    ...channel.remote.otlp.destinations.map((destination) => ({
-      id: destination.id ?? destination.url ?? `${channelName}-otlp`,
-      type: 'OTLP',
-      health: destination.health,
-      queue: `${formatNumber(destination.queueSize)} / ${formatNumber(destination.queueCapacity)}`,
-      queueSize: destination.queueSize,
-      sent: destination.sentEvents,
-      dropped: destination.droppedEvents,
-      payload: {
-        channel: channelName,
-        transport: 'otlp',
-        destinationId: destination.id,
-      } satisfies ActionTarget,
-    })),
+    ...(channel.remote.http.destinations.length > 0 ? [{ channel: channelName, transport: 'http' as const }] : []),
+    ...(channel.remote.otlp.destinations.length > 0 ? [{ channel: channelName, transport: 'otlp' as const }] : []),
     ...channel.remote.sinks.flatMap((sink) => (
-      sink.destinations.map((destination) => ({
-        id: destination.id ?? destination.url ?? `${sink.id}`,
-        type: `Sink:${sink.type}`,
-        health: destination.health,
-        queue: `${formatNumber(destination.queueSize)} / ${formatNumber(destination.queueCapacity)}`,
-        queueSize: destination.queueSize,
-        sent: destination.sentEvents,
-        dropped: destination.droppedEvents,
-        payload: {
-          channel: channelName,
-          sinkId: sink.id,
-          destinationId: destination.id,
-        } satisfies ActionTarget,
-      }))
+      sink.id && sink.destinations.length > 0
+        ? [{ channel: channelName, sinkId: sink.id }]
+        : []
     )),
   ];
 }
@@ -97,26 +165,45 @@ export function DeliveryPage(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
   const { pushToast } = useToast();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const channels = pluginQuery.data?.runtime?.channels;
+  const runtime = pluginQuery.data?.runtime;
+  const channels = runtime?.channels;
   const runtimeUnavailable = pluginQuery.failureCount > 0 && !channels;
   const runtimeLoading = !runtimeUnavailable && pluginQuery.isLoading && !channels;
-
-  const collectChannelTargets = (channelName: ActionTarget['channel']): ActionTarget[] => {
-    const channel = channels?.[channelName];
-    if (!channel) {
-      return [];
-    }
-
-    return [
-      ...(channel.remote.http.destinations.length > 0 ? [{ channel: channelName, transport: 'http' as const }] : []),
-      ...(channel.remote.otlp.destinations.length > 0 ? [{ channel: channelName, transport: 'otlp' as const }] : []),
-      ...channel.remote.sinks.flatMap((sink) => (
-        sink.id && sink.destinations.length > 0
-          ? [{ channel: channelName, sinkId: sink.id }]
-          : []
-      )),
-    ];
-  };
+  const rows = collectDestinationRecords(runtime).map(buildDeliveryRow);
+  const defaultChannel = channels?.default;
+  const auditChannel = channels?.audit;
+  const allTargets = [
+    ...getChannelTargets('default', defaultChannel),
+    ...getChannelTargets('audit', auditChannel),
+  ];
+  const channelEntries = [
+    {
+      channelName: 'default' as const,
+      title: 'Default channel',
+      description: 'Primary delivery posture for request and response traffic.',
+      channel: defaultChannel,
+    },
+    {
+      channelName: 'audit' as const,
+      title: 'Audit channel',
+      description: auditChannel?.enabled
+        ? 'Audit delivery posture remains available for verification and replay work.'
+        : 'Audit outputs stay visible here even while the audit channel is disabled.',
+      channel: auditChannel,
+    },
+  ]
+    .map((entry) => ({
+      ...entry,
+      channelTargets: getChannelTargets(entry.channelName, entry.channel),
+      channelRows: rows.filter((row) => row.channel === entry.channelName),
+    }))
+    .filter((entry) => entry.channel);
+  const totalDestinations = rows.length;
+  const queuedEvents = rows.reduce((sum, row) => sum + row.queueSize, 0);
+  const queuedBytes = rows.reduce((sum, row) => sum + (row.queuedBytes ?? 0), 0);
+  const droppedEvents = rows.reduce((sum, row) => sum + row.dropped, 0);
+  const retryingDestinations = rows.filter((row) => row.health === 'retrying' || row.health === 'degraded').length;
+  const pausedDestinations = rows.filter((row) => row.paused).length;
 
   const handleAction = async (action: string, targets: ActionTarget[], scopeLabel: string) => {
     if (targets.length === 0) {
@@ -151,39 +238,10 @@ export function DeliveryPage(): JSX.Element {
       setPendingAction(null);
     }
   };
-  const allTargets = (['default', 'audit'] as const).flatMap((channelName) => collectChannelTargets(channelName));
-  const channelRows = (['default', 'audit'] as const).map((channelName) => {
-    const channel = channels?.[channelName];
-    if (!channel) {
-      return null;
-    }
-
-    return {
-      channelName,
-      channel,
-      channelTargets: collectChannelTargets(channelName),
-      rows: buildDeliveryRows(channelName, channel),
-    };
-  }).filter(Boolean) as Array<{
-    channelName: 'default' | 'audit';
-    channel: NonNullable<NonNullable<typeof channels>['default']>;
-    channelTargets: ActionTarget[];
-    rows: DeliveryRow[];
-  }>;
-  const totalDestinations = channelRows.reduce((sum, entry) => sum + entry.rows.length, 0);
-  const queuedEvents = channelRows.reduce((sum, entry) => (
-    sum + entry.rows.reduce((rowSum, row) => rowSum + row.queueSize, 0)
-  ), 0);
-  const droppedEvents = channelRows.reduce((sum, entry) => (
-    sum + entry.rows.reduce((rowSum, row) => rowSum + row.dropped, 0)
-  ), 0);
-  const retryingDestinations = channelRows.reduce((sum, entry) => (
-    sum + entry.rows.filter((row) => row.health === 'retrying' || row.health === 'degraded').length
-  ), 0);
 
   return (
     <OperationsPageTemplate
-      className="grid gap-6"
+      className={RUNTIME_PAGE_CLASS}
       header={(
         <PageHeader
           eyebrow="Operations"
@@ -224,30 +282,30 @@ export function DeliveryPage(): JSX.Element {
         />
       )}
       lead={channels ? (
-        <MetricGrid className="gap-x-4 gap-y-2 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
+        <MetricGrid className={RUNTIME_METRIC_STRIP_CLASS}>
           <MetricCard
-            className="border-t border-[var(--border-subtle)] bg-transparent px-0 pt-4"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Tracked Destinations"
             value={formatNumber(totalDestinations)}
             detail="HTTP, OTLP, and sink-backed managers currently exposed by the runtime"
           />
           <MetricCard
-            className="border-t border-[var(--border-subtle)] bg-transparent px-0 pt-4"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Retrying Or Degraded"
             value={formatNumber(retryingDestinations)}
             detail="Managers currently reporting delivery trouble"
           />
           <MetricCard
-            className="border-t border-[var(--border-subtle)] bg-transparent px-0 pt-4"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Queued Events"
             value={formatNumber(queuedEvents)}
-            detail="Live in-memory backlog across all configured managers"
+            detail={`${formatBytes(queuedBytes)} currently buffered across delivery queues`}
           />
           <MetricCard
-            className="border-t border-[var(--border-subtle)] bg-transparent px-0 pt-4"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Dropped Events"
             value={formatNumber(droppedEvents)}
-            detail="Events already shed under the current fail-open pressure posture"
+            detail={`${formatNumber(pausedDestinations)} paused destination(s) in the current runtime`}
           />
         </MetricGrid>
       ) : undefined}
@@ -262,127 +320,219 @@ export function DeliveryPage(): JSX.Element {
         />
       ) : (
         <Card
-          className="border-0 bg-transparent shadow-none [&_[data-slot=card-header]]:border-b-0 [&_[data-slot=card-header]]:px-[var(--route-content-inline)] [&_[data-slot=card-header]]:pb-4 [&_[data-slot=card-content]]:gap-4 [&_[data-slot=card-content]]:px-[var(--route-content-inline)] [&_[data-slot=card-content]]:pt-4"
-          title="Delivery managers"
-          subtitle="Bulk actions stay in the page header while each channel reads as one dense delivery surface with queue posture and row-level controls."
+          className={RUNTIME_WORKSPACE_CARD_CLASS}
+          title="Delivery workspace"
+          subtitle="One destination table stays primary while channel posture and channel-scoped actions stay compact in a connected support lane."
         >
-          <div className="grid gap-4">
-            {channelRows.map(({ channelName, channel, channelTargets, rows }) => (
-              <section key={channelName} className="grid min-w-0 gap-4">
-                <header className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="grid min-w-0 gap-2">
-                    <p className={EYEBROW_CLASS}>{channelName === 'default' ? 'Primary' : 'Audit'}</p>
-                    <h3 className="m-0 text-[var(--type-role-section)] font-[var(--weight-role-section)] leading-[1.16] tracking-[-0.035em] text-[var(--text)] [text-wrap:balance]">
-                      {channelName === 'default' ? 'Default channel' : 'Audit channel'}
-                    </h3>
+          <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(14rem,16rem)]">
+            <section className={SURFACE_PANEL_CLASS}>
+              <section className={SURFACE_SECTION_CLASS}>
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <div className={SURFACE_COPY_CLASS}>
+                    <h3 className={SECTION_TITLE_CLASS}>Destination posture</h3>
                     <p className={BODY_TEXT_CLASS}>
-                      {channelName === 'default'
-                        ? 'Primary delivery posture for request and response traffic.'
-                        : 'Audit delivery posture stays visible even when the audit channel is disabled.'}
+                      Queue depth, spillover, and delivery counters now scan in one row-first surface instead of
+                      splitting the runtime story across separate channel slabs.
                     </p>
                   </div>
-                  <div className={BUTTON_ROW_CLASS}>
-                    <Button
-                      busy={pendingAction === 'test'}
-                      disabled={pendingAction !== null || channelTargets.length === 0}
-                      onClick={() => void handleAction('test', channelTargets, `${channelName} channel delivery`)}
-                    >
-                      Test
-                    </Button>
-                    <Button
-                      busy={pendingAction === 'replay'}
-                      disabled={pendingAction !== null || channelTargets.length === 0}
-                      onClick={() => void handleAction('replay', channelTargets, `${channelName} channel delivery`)}
-                    >
-                      Replay
-                    </Button>
+                  <div className={INLINE_BADGE_LIST_CLASS}>
+                    <Badge tone="default">{formatNumber(totalDestinations)} targets</Badge>
+                    <Badge tone={retryingDestinations > 0 ? 'warning' : 'success'}>
+                      {retryingDestinations > 0 ? `${formatNumber(retryingDestinations)} need attention` : 'Nominal posture'}
+                    </Badge>
                   </div>
-                </header>
-
-                <div className="grid gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <HealthBadge value={channel.remote.summary.overallHealth} />
-                    <Badge tone="default">{formatNumber(channel.remote.summary.totalDestinations)} destinations</Badge>
-                    <Badge tone="info">{formatNumber(channel.remote.summary.degradedDestinations)} degraded</Badge>
-                  </div>
-                  <p className={BODY_TEXT_CLASS}>
-                    {channelName === 'audit' && !channel.enabled
-                      ? 'Audit outputs remain listed here so operators can inspect dormant routing and run diagnostics before turning the channel on.'
-                      : 'Per-destination health and queue posture stay in one dense table instead of splitting the runtime story across multiple cards.'}
-                  </p>
                 </div>
-
-                <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
-                  <span className="grid min-w-[5.5rem] gap-2">
-                    <span className={INLINE_META_CLASS}>Queued</span>
-                    <span className={TABLE_PRIMARY_CLASS}>{formatNumber(rows.reduce((sum, row) => sum + row.queueSize, 0))}</span>
-                  </span>
-                  <span className="grid min-w-[5.5rem] gap-2">
-                    <span className={INLINE_META_CLASS}>Dropped</span>
-                    <span className={TABLE_PRIMARY_CLASS}>{formatNumber(rows.reduce((sum, row) => sum + row.dropped, 0))}</span>
-                  </span>
-                  <span className="grid min-w-[5.5rem] gap-2">
-                    <span className={INLINE_META_CLASS}>Targets</span>
-                    <span className={TABLE_PRIMARY_CLASS}>{formatNumber(rows.length)}</span>
-                  </span>
-                </div>
-
-                <DataTable
-                  className="rounded-none border-0 bg-transparent shadow-none [&_[data-slot=table-head]]:bg-transparent [&_[data-slot=table-head]]:px-0 [&_[data-slot=table-head]:not(:last-child)]:pr-4 [&_[data-slot=table-cell]]:px-0 [&_[data-slot=table-cell]:not(:last-child)]:pr-4"
-                  columns={[
-                    {
-                      key: 'id',
-                      label: 'Destination',
-                      render: (row) => (
-                        <div className="grid min-w-0 gap-2">
-                          <span className={MONO_TEXT_CLASS}>{row.id}</span>
-                          <span className={TABLE_SUBTLE_CLASS}>{row.payload.channel} channel</span>
-                        </div>
-                      ),
-                    },
-                    { key: 'type', label: 'Type', render: (row) => <Badge tone="info">{row.type}</Badge> },
-                    { key: 'health', label: 'Health', render: (row) => <HealthBadge value={row.health} /> },
-                    {
-                      key: 'queue',
-                      label: 'Queue',
-                      render: (row) => (
-                        <div className="grid min-w-0 gap-2">
-                          <span className={TABLE_PRIMARY_CLASS}>{row.queue}</span>
-                          <span className={TABLE_SUBTLE_CLASS}>live capacity</span>
-                        </div>
-                      ),
-                    },
-                    { key: 'sent', label: 'Sent', render: (row) => <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.sent)}</span> },
-                    { key: 'dropped', label: 'Dropped', render: (row) => <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.dropped)}</span> },
-                    {
-                      key: 'actions',
-                      label: 'Actions',
-                      render: (row) => (
-                        <div className={BUTTON_ROW_CLASS}>
-                          <Button
-                            busy={pendingAction === 'flush'}
-                            disabled={pendingAction !== null}
-                            onClick={() => void handleAction('flush', [row.payload], row.id)}
-                          >
-                            Flush
-                          </Button>
-                          <Button
-                            busy={pendingAction === 'test'}
-                            disabled={pendingAction !== null}
-                            onClick={() => void handleAction('test', [row.payload], row.id)}
-                          >
-                            Test
-                          </Button>
-                        </div>
-                      ),
-                    },
-                  ]}
-                  rows={rows}
-                  getRowKey={(row) => `${channelName}-${row.type}-${row.id}`}
-                  emptyMessage="No remote destinations on this channel."
-                />
               </section>
-            ))}
+
+              {rows.length === 0 ? (
+                <section className={SURFACE_SECTION_CLASS}>
+                  <EmptyState
+                    title="No remote delivery managers yet"
+                    message="Attach an HTTP, OTLP, or sink destination first. Once a remote target is configured, this workspace becomes the runtime control surface for delivery, replay, and queue posture."
+                    actions={<ButtonLink to="/outputs">Open Outputs</ButtonLink>}
+                  />
+                </section>
+              ) : (
+                <section className={SURFACE_SECTION_CLASS}>
+                  <DataTable
+                    className={RUNTIME_TABLE_INLINE_CLASS}
+                    columns={[
+                      {
+                        key: 'destination',
+                        header: 'Destination',
+                        className: 'align-top',
+                        render: (row) => (
+                          <div className={KEY_VALUE_STACK_CLASS}>
+                            <div className={MONO_TEXT_CLASS}>{row.id}</div>
+                            <div className={META_CLUSTER_CLASS}>
+                              <span className={META_CLUSTER_ITEM_CLASS}>
+                                <span className={TABLE_SUBTLE_CLASS}>Channel</span>
+                                <span className={TABLE_PRIMARY_CLASS}>{row.channelLabel}</span>
+                              </span>
+                              <span className={META_CLUSTER_ITEM_CLASS}>
+                                <span className={TABLE_SUBTLE_CLASS}>Transport</span>
+                                <span className={TABLE_PRIMARY_CLASS}>{row.transportLabel}</span>
+                              </span>
+                            </div>
+                            <span className={TABLE_SUBTLE_CLASS}>{row.profileLabel}</span>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: 'posture',
+                        header: 'Posture',
+                        className: 'align-top',
+                        render: (row) => (
+                          <div className={KEY_VALUE_STACK_CLASS}>
+                            <div className={INLINE_BADGE_LIST_CLASS}>
+                              <HealthBadge health={row.health} />
+                              <PressureBadge pressure={row.pressure} />
+                              {row.paused ? <Badge tone="info">paused</Badge> : null}
+                            </div>
+                            <span className={TABLE_SUBTLE_CLASS}>{row.destinationLabel}</span>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: 'queue',
+                        header: 'Queue',
+                        className: 'align-top',
+                        render: (row) => (
+                          <div className={KEY_VALUE_STACK_CLASS}>
+                            <span className={TABLE_PRIMARY_CLASS}>{getQueueSummary(row)}</span>
+                            <span className={TABLE_SUBTLE_CLASS}>
+                              {typeof row.queueUtilizationPct === 'number'
+                                ? `${formatPercent(row.queueUtilizationPct)} utilized`
+                                : 'Awaiting pressure telemetry'}
+                              {typeof row.queuedBytes === 'number' ? ` · ${formatBytes(row.queuedBytes)}` : ''}
+                            </span>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: 'spillover',
+                        header: 'Spillover',
+                        className: 'align-top',
+                        render: (row) => (
+                          <div className={KEY_VALUE_STACK_CLASS}>
+                            <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.spilloverItems)} staged</span>
+                            <span className={TABLE_SUBTLE_CLASS}>
+                              {row.replaying
+                                ? `replaying · ${formatBytes(row.spilloverBytes)}`
+                                : row.spilloverItems > 0
+                                  ? `${formatBytes(row.spilloverBytes)} · ${formatPercent(row.spilloverUtilizationPct)} utilized`
+                                  : 'No persisted backlog'}
+                            </span>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: 'counters',
+                        header: 'Counters',
+                        className: 'align-top',
+                        render: (row) => (
+                          <div className={KEY_VALUE_STACK_CLASS}>
+                            <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.sent)} sent</span>
+                            <span className={TABLE_SUBTLE_CLASS}>
+                              {formatNumber(row.dropped)} dropped · {formatNumber(row.consecutiveFailures)} consecutive failures
+                            </span>
+                          </div>
+                        ),
+                      },
+                      {
+                        key: 'actions',
+                        header: 'Actions',
+                        className: 'align-top',
+                        render: (row) => (
+                          <div className={BUTTON_ROW_CLASS}>
+                            <Button
+                              busy={pendingAction === 'flush'}
+                              disabled={pendingAction !== null}
+                              onClick={() => void handleAction('flush', [row.payload], row.id)}
+                            >
+                              Flush
+                            </Button>
+                            <Button
+                              busy={pendingAction === 'test'}
+                              disabled={pendingAction !== null}
+                              onClick={() => void handleAction('test', [row.payload], row.id)}
+                            >
+                              Test
+                            </Button>
+                          </div>
+                        ),
+                      },
+                    ]}
+                    rows={rows}
+                    getRowKey={(row) => `${row.channel}-${row.transportLabel}-${row.id}`}
+                  />
+                </section>
+              )}
+            </section>
+
+            <aside className={SUPPORT_RAIL_CLASS}>
+              {channelEntries.map((entry) => {
+                const channel = entry.channel;
+                if (!channel) {
+                  return null;
+                }
+
+                const channelQueued = entry.channelRows.reduce((sum, row) => sum + row.queueSize, 0);
+                const channelDropped = entry.channelRows.reduce((sum, row) => sum + row.dropped, 0);
+                const channelSpillover = entry.channelRows.reduce((sum, row) => sum + row.spilloverItems, 0);
+                const channelNeedsAttention = entry.channelRows.filter((row) => row.health === 'retrying' || row.health === 'degraded').length;
+
+                return (
+                  <section className={SURFACE_SECTION_CLASS} key={entry.channelName}>
+                    <div className={SURFACE_SECTION_HEAD_CLASS}>
+                      <div className={SURFACE_COPY_CLASS}>
+                        <h4 className={SECTION_TITLE_CLASS}>{entry.title}</h4>
+                        <p className={BODY_TEXT_CLASS}>{entry.description}</p>
+                      </div>
+                    </div>
+                    <div className={INLINE_BADGE_LIST_CLASS}>
+                      <HealthBadge health={channel.remote.summary.overallHealth} />
+                      <PressureBadge pressure={channel.remote.summary.pressure} />
+                    </div>
+                    <KeyValueList
+                      entries={[
+                        { label: 'Destinations', value: formatNumber(channel.remote.summary.totalDestinations) },
+                        { label: 'Queued', value: formatNumber(channelQueued) },
+                        { label: 'Dropped', value: formatNumber(channelDropped) },
+                        { label: 'Spillover', value: formatNumber(channelSpillover) },
+                        { label: 'Need attention', value: formatNumber(channelNeedsAttention) },
+                      ]}
+                    />
+                    <div className={BUTTON_ROW_CLASS}>
+                      <Button
+                        busy={pendingAction === 'test'}
+                        disabled={pendingAction !== null || entry.channelTargets.length === 0}
+                        onClick={() => void handleAction('test', entry.channelTargets, `${entry.channelName} channel delivery`)}
+                      >
+                        Test channel
+                      </Button>
+                      <Button
+                        busy={pendingAction === 'replay'}
+                        disabled={pendingAction !== null || entry.channelTargets.length === 0}
+                        onClick={() => void handleAction('replay', entry.channelTargets, `${entry.channelName} channel delivery`)}
+                      >
+                        Replay
+                      </Button>
+                    </div>
+                  </section>
+                );
+              })}
+
+              <section className={SURFACE_SECTION_CLASS}>
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <h4 className={SECTION_TITLE_CLASS}>Operator guidance</h4>
+                </div>
+                <p className={BODY_TEXT_CLASS}>
+                  Bulk pause, resume, and flush stay in the page header so you can act immediately without losing sight
+                  of the destination table. Channel replay stays here because it is usually a targeted recovery move.
+                </p>
+              </section>
+            </aside>
           </div>
         </Card>
       )}
