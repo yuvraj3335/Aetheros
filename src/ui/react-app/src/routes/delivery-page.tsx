@@ -214,6 +214,34 @@ export function DeliveryPage(): JSX.Element {
           )}
         />
       )}
+      lead={channels ? (
+        <MetricGrid className="runtime-ops-strip">
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Tracked Destinations"
+            value={formatNumber(totalDestinations)}
+            detail="HTTP, OTLP, and sink-backed managers currently exposed by the runtime"
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Retrying Or Degraded"
+            value={formatNumber(retryingDestinations)}
+            detail="Managers currently reporting delivery trouble"
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Queued Events"
+            value={formatNumber(queuedEvents)}
+            detail="Live in-memory backlog across all configured managers"
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Dropped Events"
+            value={formatNumber(droppedEvents)}
+            detail="Events already shed under the current fail-open pressure posture"
+          />
+        </MetricGrid>
+      ) : undefined}
       workspace={!channels ? (
         <EmptyState
           actions={runtimeUnavailable ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading delivery</Button> : undefined}
@@ -226,16 +254,17 @@ export function DeliveryPage(): JSX.Element {
       ) : (
         <Card
           className="runtime-workspace-card runtime-delivery-card runtime-primary-workspace"
-          title="Channel delivery managers"
-          subtitle="Bulk actions stay in the page header while per-channel health, queue posture, and diagnostics share one continuous workspace."
+          title="Delivery managers"
+          subtitle="Bulk actions stay in the page header while each channel reads as one dense delivery surface with queue posture and row-level controls."
         >
-          <div className="runtime-channel-sections">
+          <div className="runtime-ops-shell runtime-delivery-stack">
             {channelRows.map(({ channelName, channel, channelTargets, rows }) => (
-              <section key={channelName} className="runtime-support-section">
-                <div className="runtime-section-head">
-                  <div className="runtime-section-copy">
+              <section key={channelName} className="runtime-surface-panel delivery-channel-panel">
+                <header className="runtime-surface-header">
+                  <div className="runtime-surface-copy">
+                    <p className="eyebrow">{channelName === 'default' ? 'Primary' : 'Audit'}</p>
                     <h3>{channelName === 'default' ? 'Default channel' : 'Audit channel'}</h3>
-                    <p className="table-subtle">
+                    <p className="runtime-summary-note">
                       {channelName === 'default'
                         ? 'Primary delivery posture for request and response traffic.'
                         : 'Audit delivery posture stays visible even when the audit channel is disabled.'}
@@ -257,9 +286,9 @@ export function DeliveryPage(): JSX.Element {
                       Replay
                     </Button>
                   </div>
-                </div>
+                </header>
 
-                <div className="runtime-channel-overview">
+                <div className="runtime-channel-overview delivery-channel-overview">
                   <div className="runtime-pill-row">
                     <HealthBadge value={channel.remote.summary.overallHealth} />
                     <Badge tone="default">{formatNumber(channel.remote.summary.totalDestinations)} destinations</Badge>
@@ -272,26 +301,20 @@ export function DeliveryPage(): JSX.Element {
                   </p>
                 </div>
 
-                <MetricGrid className="runtime-detail-metric-grid">
-                  <MetricCard
-                    className="runtime-detail-metric"
-                    label="Overall Health"
-                    value={<HealthBadge value={channel.remote.summary.overallHealth} />}
-                    detail={`${formatNumber(channel.remote.summary.degradedDestinations)} degraded manager${channel.remote.summary.degradedDestinations === 1 ? '' : 's'}`}
-                  />
-                  <MetricCard
-                    className="runtime-detail-metric"
-                    label="Queued"
-                    value={formatNumber(rows.reduce((sum, row) => sum + row.queueSize, 0))}
-                    detail="Items waiting in memory right now"
-                  />
-                  <MetricCard
-                    className="runtime-detail-metric"
-                    label="Dropped"
-                    value={formatNumber(rows.reduce((sum, row) => sum + row.dropped, 0))}
-                    detail="Events already discarded for this channel"
-                  />
-                </MetricGrid>
+                <div className="runtime-inline-facts">
+                  <span className="runtime-inline-fact">
+                    <span className="meta-cluster-label">Queued</span>
+                    <span className="table-primary">{formatNumber(rows.reduce((sum, row) => sum + row.queueSize, 0))}</span>
+                  </span>
+                  <span className="runtime-inline-fact">
+                    <span className="meta-cluster-label">Dropped</span>
+                    <span className="table-primary">{formatNumber(rows.reduce((sum, row) => sum + row.dropped, 0))}</span>
+                  </span>
+                  <span className="runtime-inline-fact">
+                    <span className="meta-cluster-label">Targets</span>
+                    <span className="table-primary">{formatNumber(rows.length)}</span>
+                  </span>
+                </div>
 
                 <DataTable
                   className="runtime-table runtime-table-inline"
@@ -352,34 +375,6 @@ export function DeliveryPage(): JSX.Element {
           </div>
         </Card>
       )}
-      summary={channels ? (
-        <MetricGrid className="runtime-summary-grid">
-          <MetricCard
-            className="runtime-summary-card"
-            label="Tracked Destinations"
-            value={formatNumber(totalDestinations)}
-            detail="HTTP, OTLP, and sink-backed managers currently exposed by the runtime"
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Retrying Or Degraded"
-            value={formatNumber(retryingDestinations)}
-            detail="Managers currently reporting delivery trouble"
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Queued Events"
-            value={formatNumber(queuedEvents)}
-            detail="Live in-memory backlog across all configured managers"
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Dropped Events"
-            value={formatNumber(droppedEvents)}
-            detail="Events already shed under the current fail-open pressure posture"
-          />
-        </MetricGrid>
-      ) : undefined}
     />
   );
 }

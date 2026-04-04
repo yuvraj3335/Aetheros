@@ -200,27 +200,65 @@ export function EventsPage(): JSX.Element {
           PlugCore is loading the current event buffer and wiring up the live feed for the inspector.
         </Notice>
       ) : undefined}
-      lead={hasTraffic ? (
-        <WorkflowHandoff
-          className="workflow-handoff-surface"
-          eyebrow="Next move"
-          title="Traffic is flowing. Review destinations next"
-          summary="You have live evidence that PlugCore is capturing and shaping requests. Open Destinations to choose or verify where that traffic ships out of process."
-          detail={topPath
-            ? `${nextStepDetail} ${topPath.path} is the busiest matched path right now.`
-            : nextStepDetail}
-          actions={(
-            <>
-              <ButtonLink to="/outputs" tone="primary">
-                Open Destinations
-              </ButtonLink>
-              <ButtonLink to="/delivery">
-                Open Delivery
-              </ButtonLink>
-            </>
-          )}
-        />
-      ) : undefined}
+      lead={(
+        <div className="runtime-lead-stack">
+          {hasTraffic ? (
+            <WorkflowHandoff
+              className="workflow-handoff-surface"
+              eyebrow="Next move"
+              title="Traffic is flowing. Review destinations next"
+              summary="You have live evidence that PlugCore is capturing and shaping requests. Open Destinations to choose or verify where that traffic ships out of process."
+              detail={topPath
+                ? `${nextStepDetail} ${topPath.path} is the busiest matched path right now.`
+                : nextStepDetail}
+              actions={(
+                <>
+                  <ButtonLink to="/outputs" tone="primary">
+                    Open Destinations
+                  </ButtonLink>
+                  <ButtonLink to="/delivery">
+                    Open Delivery
+                  </ButtonLink>
+                </>
+              )}
+            />
+          ) : null}
+          <MetricGrid className="runtime-ops-strip">
+            <MetricCard
+              className="runtime-ops-strip-card"
+              label="Matched Events"
+              value={formatNumber(summary.totalMatches)}
+              detail={paused
+                ? `${formatNumber(pausedSnapshot.length)} event(s) frozen in the paused snapshot`
+                : `${formatNumber(bufferCount)} event(s) currently buffered live`}
+            />
+            <MetricCard
+              className="runtime-ops-strip-card"
+              label="Failure Signals"
+              value={formatNumber(failureMatches)}
+              detail={topStatusClass
+                ? `${topStatusClass.key} is the loudest failure class in the current slice`
+                : 'No failure-class matches in the current filter set'}
+            />
+            <MetricCard
+              className="runtime-ops-strip-card"
+              label="Unique Paths"
+              value={formatNumber(uniquePathCount)}
+              detail={topPath
+                ? `${topPath.path} is the busiest path in the matched buffer`
+                : 'No matched paths yet'}
+            />
+            <MetricCard
+              className="runtime-ops-strip-card"
+              label="Active Filters"
+              value={formatNumber(activeFilterCount)}
+              detail={activeFilterCount > 0
+                ? 'The list below is narrowed from the full live buffer'
+                : 'Showing the full recent-event slice without additional filters'}
+            />
+          </MetricGrid>
+        </div>
+      )}
       workspace={(
         <Card
           {...withHelpId({
@@ -228,79 +266,9 @@ export function EventsPage(): JSX.Element {
           }, 'event-inspector')}
         >
         <div className="runtime-inspector-workspace">
-          <section className="runtime-inspector-main">
-            <div className="runtime-section-head">
-              <div className="runtime-section-copy">
-                <h3>Matched Events</h3>
-                <p className="table-subtle">{formatNumber(filteredEvents.length)} event(s) ready for inspection.</p>
-              </div>
-            </div>
-            {filteredEvents.length === 0 ? (
-              recentEventsUnavailable ? (
-                <EmptyState
-                  actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>}
-                  title="Recent events unavailable"
-                  message="PlugCore could not load the live event buffer. Retry once the admin API reconnects."
-                  tone="error"
-                />
-              ) : recentEventsLoading ? (
-                <EmptyState
-                  title="Loading recent events"
-                  message="PlugCore is fetching the current event buffer and preparing live updates."
-                  tone="loading"
-                />
-              ) : (
-                <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
-              )
-            ) : (
-              <div className="runtime-event-list">
-                {filteredEvents.map((entry) => (
-                  <article key={entry.seq} className="runtime-event-card">
-                    <button
-                      aria-expanded={Boolean(openRows[entry.seq])}
-                      className="event-row runtime-event-row"
-                      type="button"
-                      onClick={() => setOpenRows((current) => ({ ...current, [entry.seq]: !current[entry.seq] }))}
-                    >
-                      <div className="runtime-event-main">
-                        <div className="runtime-pill-row">
-                          <span className="mono-text">#{entry.seq}</span>
-                          <Badge tone="default">{entry.eventType}</Badge>
-                          <Badge tone="info">{entry.method}</Badge>
-                          <span className="mono-text">{entry.path}</span>
-                        </div>
-                        <div className="meta-cluster runtime-event-meta">
-                          <span className="meta-cluster-item">
-                            <span className="meta-cluster-label">Captured</span>
-                            <span className="timestamp-text">{formatTime(entry.capturedAt)}</span>
-                          </span>
-                          <span className="meta-cluster-item">
-                            <span className="meta-cluster-label">Level</span>
-                            <span className="meta-cluster-value">{entry.level}</span>
-                          </span>
-                          <span className="meta-cluster-item">
-                            <span className="meta-cluster-label">Status</span>
-                            <span className="meta-cluster-value">{entry.statusCode ?? '-'}</span>
-                          </span>
-                        </div>
-                      </div>
-                      <div className="runtime-event-side">
-                        <strong className="table-primary">
-                          {entry.durationMs === null || entry.durationMs === undefined ? '-' : formatMs(entry.durationMs)}
-                        </strong>
-                        <span className="table-subtle">{openRows[entry.seq] ? 'Hide payload' : 'Show payload'}</span>
-                      </div>
-                    </button>
-                    {openRows[entry.seq] ? <CodeBlock className="code-block-runtime" language="json" value={safeJsonStringify(entry.event)} /> : null}
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <aside className="runtime-inspector-sidebar runtime-inspector-sidebar-rail">
+          <section className="runtime-inspector-main runtime-surface-panel">
             <DisclosureSection
-              className="runtime-support-section"
+              className="runtime-surface-section runtime-filter-panel"
               meta={activeFilterCount > 0 ? `${formatNumber(activeFilterCount)} active` : paused ? 'Paused' : 'Idle'}
               open={filtersExpanded}
               onOpenChange={setFiltersOpen}
@@ -384,8 +352,81 @@ export function EventsPage(): JSX.Element {
               </div>
             </DisclosureSection>
 
+            <section className="runtime-surface-section">
+              <div className="runtime-surface-section-head">
+                <h4>Matched Events</h4>
+                <div className="runtime-pill-row">
+                  <Badge tone={paused ? 'warning' : 'success'}>{paused ? 'Paused snapshot' : 'Live feed'}</Badge>
+                  <Badge tone="default">{formatNumber(filteredEvents.length)} in slice</Badge>
+                </div>
+              </div>
+              {filteredEvents.length === 0 ? (
+                recentEventsUnavailable ? (
+                  <EmptyState
+                    actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>}
+                    title="Recent events unavailable"
+                    message="PlugCore could not load the live event buffer. Retry once the admin API reconnects."
+                    tone="error"
+                  />
+                ) : recentEventsLoading ? (
+                  <EmptyState
+                    title="Loading recent events"
+                    message="PlugCore is fetching the current event buffer and preparing live updates."
+                    tone="loading"
+                  />
+                ) : (
+                  <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
+                )
+              ) : (
+                <div className="runtime-event-list">
+                  {filteredEvents.map((entry) => (
+                    <article key={entry.seq} className="runtime-event-card">
+                      <button
+                        aria-expanded={Boolean(openRows[entry.seq])}
+                        className="event-row runtime-event-row"
+                        type="button"
+                        onClick={() => setOpenRows((current) => ({ ...current, [entry.seq]: !current[entry.seq] }))}
+                      >
+                        <div className="runtime-event-main">
+                          <div className="runtime-pill-row">
+                            <span className="mono-text">#{entry.seq}</span>
+                            <Badge tone="default">{entry.eventType}</Badge>
+                            <Badge tone="info">{entry.method}</Badge>
+                            <span className="mono-text">{entry.path}</span>
+                          </div>
+                          <div className="meta-cluster runtime-event-meta">
+                            <span className="meta-cluster-item">
+                              <span className="meta-cluster-label">Captured</span>
+                              <span className="timestamp-text">{formatTime(entry.capturedAt)}</span>
+                            </span>
+                            <span className="meta-cluster-item">
+                              <span className="meta-cluster-label">Level</span>
+                              <span className="meta-cluster-value">{entry.level}</span>
+                            </span>
+                            <span className="meta-cluster-item">
+                              <span className="meta-cluster-label">Status</span>
+                              <span className="meta-cluster-value">{entry.statusCode ?? '-'}</span>
+                            </span>
+                          </div>
+                        </div>
+                        <div className="runtime-event-side">
+                          <strong className="table-primary">
+                            {entry.durationMs === null || entry.durationMs === undefined ? '-' : formatMs(entry.durationMs)}
+                          </strong>
+                          <span className="table-subtle">{openRows[entry.seq] ? 'Hide payload' : 'Show payload'}</span>
+                        </div>
+                      </button>
+                      {openRows[entry.seq] ? <CodeBlock className="code-block-runtime" language="json" value={safeJsonStringify(entry.event)} /> : null}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          </section>
+
+          <aside className="runtime-inspector-sidebar runtime-ops-rail runtime-inspector-sidebar-rail">
             <DisclosureSection
-              className="runtime-support-section"
+              className="runtime-surface-section"
               defaultOpen={false}
               meta={`${formatNumber(summary.totalMatches)} matches`}
               openLabel="Show signal slices"
@@ -402,7 +443,7 @@ export function EventsPage(): JSX.Element {
             </DisclosureSection>
 
             <DisclosureSection
-              className="runtime-support-section"
+              className="runtime-surface-section"
               defaultOpen={false}
               meta={topPath ? topPath.path : 'No matches'}
               openLabel="Show top paths"
@@ -451,42 +492,6 @@ export function EventsPage(): JSX.Element {
           </aside>
         </div>
         </Card>
-      )}
-      summary={(
-        <MetricGrid className="runtime-summary-grid">
-          <MetricCard
-            className="runtime-summary-card"
-            label="Matched Events"
-            value={formatNumber(summary.totalMatches)}
-            detail={paused
-              ? `${formatNumber(pausedSnapshot.length)} event(s) frozen in the paused snapshot`
-              : `${formatNumber(bufferCount)} event(s) currently buffered live`}
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Failure Signals"
-            value={formatNumber(failureMatches)}
-            detail={topStatusClass
-              ? `${topStatusClass.key} is the loudest failure class in the current slice`
-              : 'No failure-class matches in the current filter set'}
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Unique Paths"
-            value={formatNumber(uniquePathCount)}
-            detail={topPath
-              ? `${topPath.path} is the busiest path in the matched buffer`
-              : 'No matched paths yet'}
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Active Filters"
-            value={formatNumber(activeFilterCount)}
-            detail={activeFilterCount > 0
-              ? 'The list below is narrowed from the full live buffer'
-              : 'Showing the full recent-event slice without additional filters'}
-          />
-        </MetricGrid>
       )}
     />
   );

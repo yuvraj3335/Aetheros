@@ -850,7 +850,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/spillover');
 
     await screen.findByRole('heading', { name: 'Spillover Ops' });
-    expect(await screen.findByText('Spillover summary')).toBeInTheDocument();
+    expect(await screen.findByText('Recovery posture')).toBeInTheDocument();
     expect(await screen.findByText('Destination posture')).toBeInTheDocument();
   });
 
@@ -896,7 +896,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/metrics');
     await screen.findByRole('heading', { name: 'Metrics & Alerts' });
     await screen.findByText('Per-Destination Telemetry');
-    expect(screen.getByText('Destinations Needing Attention')).toBeInTheDocument();
+    expect(screen.getByText('Needs Attention')).toBeInTheDocument();
     expect(screen.getByText('Scrape Endpoints')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show PromQL rules' }));
     expect(screen.getByText('Queue depth warning')).toBeInTheDocument();

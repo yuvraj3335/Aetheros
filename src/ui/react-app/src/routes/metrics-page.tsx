@@ -56,6 +56,55 @@ export function MetricsPage(): JSX.Element {
             : 'Machine-readable delivery telemetry and operator alert posture.'}
         />
       )}
+      lead={metrics ? (
+        <MetricGrid className="runtime-ops-strip runtime-ops-strip-metrics">
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Overall Health"
+            value={(
+              <div className="metric-inline">
+                <HealthBadge health={metrics.overallHealth} />
+                <PressureBadge pressure={metrics.overallPressure} />
+              </div>
+            )}
+            detail="Admin metrics and the runtime delivery health tracker are currently aligned"
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Threshold Posture"
+            value={alerts
+              ? <ThresholdBadge status={alerts.summary.status} />
+              : <Badge tone="warning">Unavailable</Badge>}
+            detail={alerts
+              ? `${formatNumber(alerts.summary.activeAlerts)} active alert(s) in the current posture`
+              : 'Alert posture unavailable'}
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Sent"
+            value={formatNumber(totalSent)}
+            detail="Channel-level delivery counter total"
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Dropped"
+            value={formatNumber(totalDropped)}
+            detail="Events shed under the current pressure posture"
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Queue Depth"
+            value={formatNumber(totalQueue)}
+            detail={`${formatNumber(totalSpill)} spillover item(s) also staged`}
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Needs Attention"
+            value={formatNumber(troubledDestinations)}
+            detail={`${formatNumber(recentTransitions.length)} recent transition(s) in view`}
+          />
+        </MetricGrid>
+      ) : undefined}
       workspace={!metrics ? (
         <EmptyState
           actions={metricsUnavailable ? <Button onClick={() => void metricsQuery.refetch()}>Retry loading metrics</Button> : undefined}
@@ -68,15 +117,15 @@ export function MetricsPage(): JSX.Element {
       ) : (
         <Card
           title="Telemetry workspace"
-          subtitle="Per-destination telemetry stays primary while alert guidance, transitions, and scrape endpoints remain available in a subordinate rail."
+          subtitle="Per-destination telemetry stays primary while alert guidance and scrape posture remain available in a compressed support rail."
           className="runtime-workspace-card runtime-metrics-card runtime-primary-workspace"
         >
           <div className="runtime-primary-layout runtime-primary-layout-metrics">
-            <section className="runtime-primary-main runtime-support-section">
-            <div className="runtime-section-head">
-              <div className="runtime-section-copy">
+            <section className="runtime-primary-main runtime-surface-panel">
+            <div className="runtime-surface-header">
+              <div className="runtime-surface-copy">
                 <h3>Per-Destination Telemetry</h3>
-                <p className="table-subtle">Health, pressure, queue, spillover, and delivery counters per live destination.</p>
+                <p className="runtime-summary-note">Health, pressure, queue, spillover, and delivery counters per live destination.</p>
               </div>
             </div>
             <DataTable
@@ -150,15 +199,33 @@ export function MetricsPage(): JSX.Element {
               ]}
               rows={destinationRows}
             />
+            <section className="runtime-surface-section">
+              <div className="runtime-surface-section-head">
+                <h4>Recent health transitions</h4>
+              </div>
+              {recentTransitions.length ? (
+                <DataTable
+                  className="runtime-table runtime-table-inline"
+                  columns={[
+                    { key: 'time', header: 'Time', render: (row) => <span className="timestamp-text">{formatTime(row.timestamp)}</span> },
+                    { key: 'channel', header: 'Channel', render: (row) => row.channel },
+                    { key: 'transport', header: 'Transport', render: (row) => row.transport },
+                    { key: 'destination', header: 'Destination', render: (row) => <span className="mono-text">{row.destinationId}</span> },
+                    { key: 'from', header: 'From', render: (row) => <HealthBadge health={row.from} /> },
+                    { key: 'to', header: 'To', render: (row) => <HealthBadge health={row.to} /> },
+                  ]}
+                  rows={recentTransitions}
+                />
+              ) : (
+                <EmptyState title="No recent transitions" message="Destinations have not changed health state recently." />
+              )}
+            </section>
           </section>
 
-          <aside className="runtime-primary-rail">
-            <section className="runtime-support-section">
-              <div className="runtime-section-head">
-                <div className="runtime-section-copy">
-                  <h3>Alert guidance</h3>
-                  <p className="table-subtle">Operator-facing interpretation of the current metrics posture.</p>
-                </div>
+          <aside className="runtime-ops-rail runtime-primary-rail">
+            <section className="runtime-surface-section">
+              <div className="runtime-surface-section-head">
+                <h4>Alert guidance</h4>
               </div>
               {alertsLoading ? (
                 <EmptyState
@@ -181,7 +248,7 @@ export function MetricsPage(): JSX.Element {
                   </ul>
                   {alerts.recommendations?.length ? (
                     <DisclosureSection
-                      className="runtime-support-section"
+                      className="runtime-surface-section"
                       defaultOpen={false}
                       meta={`${alerts.recommendations.length} rules`}
                       openLabel="Show PromQL rules"
@@ -216,38 +283,11 @@ export function MetricsPage(): JSX.Element {
               )}
             </section>
 
-            <section className="runtime-support-section">
-              <div className="runtime-section-head">
-                <div className="runtime-section-copy">
-                  <h3>Recent Health Transitions</h3>
-                  <p className="table-subtle">Newest state changes from the live delivery health tracker.</p>
-                </div>
+            <section className="runtime-surface-section">
+              <div className="runtime-surface-section-head">
+                <h4>Scrape Endpoints</h4>
               </div>
-              {recentTransitions.length ? (
-                <DataTable
-                  className="runtime-table runtime-table-inline"
-                  columns={[
-                    { key: 'time', header: 'Time', render: (row) => <span className="timestamp-text">{formatTime(row.timestamp)}</span> },
-                    { key: 'channel', header: 'Channel', render: (row) => row.channel },
-                    { key: 'transport', header: 'Transport', render: (row) => row.transport },
-                    { key: 'destination', header: 'Destination', render: (row) => <span className="mono-text">{row.destinationId}</span> },
-                    { key: 'from', header: 'From', render: (row) => <HealthBadge health={row.from} /> },
-                    { key: 'to', header: 'To', render: (row) => <HealthBadge health={row.to} /> },
-                  ]}
-                  rows={recentTransitions}
-                />
-              ) : (
-                <EmptyState title="No recent transitions" message="Destinations have not changed health state recently." />
-              )}
-            </section>
-
-            <section className="runtime-support-section">
-              <div className="runtime-section-head">
-                <div className="runtime-section-copy">
-                  <h3>Scrape Endpoints</h3>
-                  <p className="table-subtle">Every runtime surface here maps back to one of these machine-readable endpoints.</p>
-                </div>
-              </div>
+              <p className="runtime-summary-note">Every runtime surface here maps back to one of these machine-readable endpoints.</p>
               <div className="runtime-endpoint-list">
                 <div className="runtime-endpoint-row">
                   <div>
@@ -271,60 +311,11 @@ export function MetricsPage(): JSX.Element {
                   <code className="inline-code">GET /metrics/transitions</code>
                 </div>
                 </div>
-              </section>
+            </section>
             </aside>
           </div>
         </Card>
       )}
-      summary={metrics ? (
-        <MetricGrid className="runtime-summary-grid">
-          <MetricCard
-            className="runtime-summary-card"
-            label="Overall Health"
-            value={(
-              <div className="metric-inline">
-                <HealthBadge health={metrics.overallHealth} />
-                <PressureBadge pressure={metrics.overallPressure} />
-              </div>
-            )}
-            detail="Admin metrics and the runtime delivery health tracker are currently aligned"
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Threshold Posture"
-            value={alerts
-              ? <ThresholdBadge status={alerts.summary.status} />
-              : <Badge tone="warning">Unavailable</Badge>}
-            detail={alerts
-              ? `${formatNumber(alerts.summary.activeAlerts)} active alert(s) in the current posture`
-              : 'Alert posture unavailable'}
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Sent"
-            value={formatNumber(totalSent)}
-            detail="Channel-level delivery counter total"
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Dropped"
-            value={formatNumber(totalDropped)}
-            detail="Events shed under the current pressure posture"
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Queue Depth"
-            value={formatNumber(totalQueue)}
-            detail={`${formatNumber(totalSpill)} spillover item(s) also staged`}
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Destinations Needing Attention"
-            value={formatNumber(troubledDestinations)}
-            detail={`${formatNumber(recentTransitions.length)} recent transition(s) in view`}
-          />
-        </MetricGrid>
-      ) : undefined}
     />
   );
 }

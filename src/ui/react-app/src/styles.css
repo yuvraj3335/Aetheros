@@ -1473,12 +1473,44 @@ textarea {
 }
 
 .runtime-analytics-page {
-  gap: 1rem;
+  gap: 1.5rem;
 }
 
 .runtime-summary-grid {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 1rem 1rem;
+}
+
+.runtime-lead-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.runtime-ops-strip {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.5rem 1rem;
+}
+
+.runtime-ops-strip-card {
+  min-height: auto;
+  padding: 1rem 0 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.runtime-ops-strip-card .metric-card-copy {
+  gap: 0.5rem;
+}
+
+.runtime-ops-strip-card .metric-value {
+  font-size: var(--type-primary-value);
+}
+
+.runtime-ops-strip-card .metric-detail {
+  max-width: 24ch;
 }
 
 .runtime-summary-card {
@@ -1529,6 +1561,66 @@ textarea {
   gap: 1rem;
 }
 
+.runtime-ops-shell {
+  display: grid;
+  gap: 1rem;
+}
+
+.runtime-ops-rail {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.runtime-surface-panel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.runtime-surface-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.runtime-surface-copy {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.runtime-surface-copy h3,
+.runtime-surface-copy h4 {
+  margin: 0;
+}
+
+.runtime-surface-section {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.runtime-surface-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.runtime-surface-section-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.runtime-surface-section-head h4 {
+  margin: 0;
+}
+
 .runtime-primary-layout,
 .dashboard-primary-layout {
   display: grid;
@@ -1571,6 +1663,19 @@ textarea {
   gap: 1rem;
 }
 
+.channels-surface-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.channel-surface-section-list,
+.runtime-delivery-stack {
+  display: grid;
+  gap: 1rem;
+}
+
 .runtime-channel-grid {
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
 }
@@ -1589,6 +1694,11 @@ textarea {
 .runtime-channel-overview,
 .runtime-filter-header {
   display: grid;
+  gap: 0.5rem;
+}
+
+.delivery-channel-overview,
+.spillover-ops-overview {
   gap: 0.5rem;
 }
 
@@ -1632,6 +1742,19 @@ textarea {
 .runtime-section-copy h2,
 .runtime-section-copy h3 {
   margin: 0;
+}
+
+.runtime-inline-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: start;
+}
+
+.runtime-inline-fact {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 5.5rem;
 }
 
 .runtime-pill-row {
@@ -1708,6 +1831,10 @@ textarea {
 
 .runtime-detail-metric-grid {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.5rem;
+}
+
+.runtime-detail-metric-grid-tight {
   gap: 0.5rem;
 }
 
@@ -1825,6 +1952,10 @@ textarea {
 
 .runtime-inspector-sidebar-rail {
   align-content: start;
+}
+
+.runtime-filter-panel .disclosure-panel {
+  padding-top: 0.5rem;
 }
 
 .runtime-endpoint-row {
@@ -3662,6 +3793,7 @@ textarea {
   .dashboard-command-layout,
   .dashboard-primary-layout,
   .dashboard-runtime-shell,
+  .channels-surface-grid,
   .discovery-primary-layout,
   .runtime-primary-layout,
   .runtime-inspector-workspace,
@@ -3782,6 +3914,7 @@ textarea {
   .dashboard-primary-layout,
   .dashboard-first-run-hero,
   .dashboard-runtime-shell,
+  .channels-surface-grid,
   .discovery-primary-layout,
   .discovery-lead-layout,
   .discovery-workspace-layout,

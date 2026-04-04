@@ -215,6 +215,34 @@ export function SpilloverPage(): JSX.Element {
           )}
         />
       )}
+      lead={operations ? (
+        <MetricGrid className="runtime-ops-strip">
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Tracked Destinations"
+            value={formatNumber(operations.summary.totalDestinations)}
+            detail="Destinations visible in spillover-aware runtime posture"
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Stores Enabled"
+            value={formatNumber(enabledDestinations.length)}
+            detail={`${formatNumber(dormantDestinations)} destination(s) currently rely on in-memory delivery only`}
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Backlog Items"
+            value={formatNumber(totalSpillItems)}
+            detail={`${formatNumber(operations.summary.backloggedDestinations)} destination(s) currently backlogged`}
+          />
+          <MetricCard
+            className="runtime-ops-strip-card"
+            label="Backlog Footprint"
+            value={formatBytes(totalSpillBytes)}
+            detail="Total spillover bytes currently staged for recovery"
+          />
+        </MetricGrid>
+      ) : undefined}
       workspace={!operations ? (
         <EmptyState
           actions={runtimeUnavailable ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading spillover</Button> : undefined}
@@ -227,17 +255,23 @@ export function SpilloverPage(): JSX.Element {
       ) : (
         <Card
           title="Recovery workspace"
-          subtitle="Aggregate posture, action guidance, and per-destination replay or purge controls stay in one calmer runtime surface."
+          subtitle="The backlog table stays primary while readiness, action posture, and operator guidance stay compressed into one support rail."
           className="runtime-workspace-card runtime-spillover-card runtime-primary-workspace"
         >
           <div className="runtime-primary-layout runtime-primary-layout-spillover">
-            <section className="runtime-primary-main runtime-support-section">
-              <div className="runtime-section-head">
-                <div className="runtime-section-copy">
+            <section className="runtime-primary-main runtime-surface-panel">
+              <header className="runtime-surface-header">
+                <div className="runtime-surface-copy">
                   <h3>Destination posture</h3>
-                  <p className="table-subtle">Replay and purge controls continue to honor backend action gating per destination.</p>
+                  <p className="runtime-summary-note">Replay and purge controls continue to honor backend action gating per destination.</p>
                 </div>
-              </div>
+                <div className="runtime-pill-row">
+                  <SpillBadge status={operations.summary.status} />
+                  <Badge tone={operations.summary.backloggedDestinations > 0 ? 'warning' : 'success'}>
+                    {operations.summary.backloggedDestinations > 0 ? 'Backlog present' : 'Queues drained'}
+                  </Badge>
+                </div>
+              </header>
               <DataTable
                 className="runtime-table runtime-table-inline"
                 columns={[
@@ -318,27 +352,22 @@ export function SpilloverPage(): JSX.Element {
               />
             </section>
 
-            <aside className="runtime-primary-rail">
-              <section className="runtime-support-section">
-                <div className="runtime-section-head">
-                  <div className="runtime-section-copy">
-                    <h3>Spillover summary</h3>
-                    <p className="table-subtle">Aggregate posture across all spillover-aware destinations.</p>
-                  </div>
+            <aside className="runtime-ops-rail runtime-primary-rail">
+              <section className="runtime-surface-section">
+                <div className="runtime-surface-section-head">
+                  <h4>Recovery posture</h4>
                 </div>
-                <div className="runtime-channel-overview">
+                <div className="runtime-channel-overview spillover-ops-overview">
                   <div className="runtime-pill-row">
-                    <SpillBadge status={operations.summary.status} />
-                    <Badge tone={operations.summary.backloggedDestinations > 0 ? 'warning' : 'success'}>
-                      {operations.summary.backloggedDestinations > 0 ? 'Backlog present' : 'Queues drained'}
-                    </Badge>
+                    <Badge tone="default">{formatNumber(replayTargets.length)} replay managers</Badge>
+                    <Badge tone="default">{formatNumber(purgeTargets.length)} purge managers</Badge>
                   </div>
                   <p className="runtime-summary-note">
                     Spillover uses the same runtime action surface as the CLI, so replay and purge decisions here map directly to the live delivery managers backing each destination.
                   </p>
                 </div>
 
-                <MetricGrid className="runtime-detail-metric-grid">
+                <MetricGrid className="runtime-detail-metric-grid runtime-detail-metric-grid-tight">
                   <MetricCard
                     className="runtime-detail-metric"
                     label="Replay Ready"
@@ -360,32 +389,13 @@ export function SpilloverPage(): JSX.Element {
                 </MetricGrid>
               </section>
 
-              <section className="runtime-support-section">
-                <div className="runtime-section-head">
-                  <div className="runtime-section-copy">
-                    <h3>Recovery posture</h3>
-                    <p className="table-subtle">Quick read on whether the current spill backlog needs intervention.</p>
-                  </div>
+              <section className="runtime-surface-section">
+                <div className="runtime-surface-section-head">
+                  <h4>Operator guidance</h4>
                 </div>
-                <div className="runtime-signal-stack">
-                  <section className="runtime-signal-group">
-                    <div className="runtime-path-card-header">
-                      <h3>Status</h3>
-                    </div>
-                    <p className="runtime-signal-empty">
-                      Bulk replay and purge stay in the page header so operators can act immediately without losing sight of the spill backlog or per-destination gating.
-                    </p>
-                  </section>
-                </div>
-              </section>
-
-              <section className="runtime-support-section">
-                <div className="runtime-section-head">
-                  <div className="runtime-section-copy">
-                    <h3>Operator guidance</h3>
-                    <p className="table-subtle">The backlog story PlugCore is surfacing right now.</p>
-                  </div>
-                </div>
+                <p className="runtime-summary-note">
+                  Bulk replay and purge stay in the page header so operators can act immediately without losing sight of the spill backlog or per-destination gating.
+                </p>
                 <ul className="runtime-guidance-list">
                   {operations.summary.guidance.map((item) => (
                     <li key={item}>{item}</li>
@@ -396,34 +406,6 @@ export function SpilloverPage(): JSX.Element {
           </div>
         </Card>
       )}
-      summary={operations ? (
-        <MetricGrid className="runtime-summary-grid">
-          <MetricCard
-            className="runtime-summary-card"
-            label="Tracked Destinations"
-            value={formatNumber(operations.summary.totalDestinations)}
-            detail="Destinations visible in spillover-aware runtime posture"
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Stores Enabled"
-            value={formatNumber(enabledDestinations.length)}
-            detail={`${formatNumber(dormantDestinations)} destination(s) currently rely on in-memory delivery only`}
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Backlog Items"
-            value={formatNumber(totalSpillItems)}
-            detail={`${formatNumber(operations.summary.backloggedDestinations)} destination(s) currently backlogged`}
-          />
-          <MetricCard
-            className="runtime-summary-card"
-            label="Backlog Footprint"
-            value={formatBytes(totalSpillBytes)}
-            detail="Total spillover bytes currently staged for recovery"
-          />
-        </MetricGrid>
-      ) : undefined}
     />
   );
 }
