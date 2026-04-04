@@ -408,12 +408,21 @@ textarea {
 .page-template-split {
   display: grid;
   align-items: start;
-  gap: 1.5rem;
+  gap: 1rem;
 }
 
 .page-template-main,
 .page-template-rail {
   min-width: 0;
+}
+
+.page-template-split > .page-template-rail {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  position: sticky;
+  top: calc(var(--sticky-top) + 0.2rem);
+  align-self: start;
 }
 
 .topbar {
@@ -787,7 +796,7 @@ textarea {
 .learn-secondary-layout {
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max));
+  grid-template-columns: 1fr;
   align-items: start;
 }
 
@@ -1528,15 +1537,15 @@ textarea {
 }
 
 .runtime-primary-layout {
-  grid-template-columns: minmax(0, 1.34fr) minmax(260px, 0.66fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), 20rem);
 }
 
 .runtime-primary-layout-metrics {
-  grid-template-columns: minmax(0, 1.38fr) minmax(260px, 0.62fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), 20rem);
 }
 
 .dashboard-primary-layout {
-  grid-template-columns: minmax(0, 1.42fr) minmax(240px, 0.58fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), 19.5rem);
 }
 
 .runtime-primary-main,
@@ -1549,7 +1558,7 @@ textarea {
 .runtime-primary-rail,
 .dashboard-primary-rail {
   display: grid;
-  gap: 1rem;
+  gap: 0.5rem;
   align-content: start;
 }
 
@@ -1595,6 +1604,15 @@ textarea {
 .runtime-support-section:first-child {
   padding-top: 0;
   border-top: 0;
+}
+
+.page-template-rail .runtime-support-section,
+.dashboard-primary-rail .runtime-support-section,
+.runtime-primary-rail .runtime-support-section,
+.runtime-inspector-sidebar .runtime-support-section,
+.runtime-metrics-rail .runtime-support-section {
+  gap: 0.5rem;
+  padding-top: 0.5rem;
 }
 
 .runtime-section-head {
@@ -1906,7 +1924,7 @@ textarea {
 
 .runtime-recovery-overview,
 .runtime-metrics-overview {
-  grid-template-columns: minmax(0, 1.08fr) minmax(280px, 0.92fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), 20rem);
   align-items: start;
 }
 
@@ -1917,12 +1935,12 @@ textarea {
 }
 
 .runtime-metrics-workspace {
-  grid-template-columns: minmax(0, 1.16fr) minmax(280px, 0.84fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), 20rem);
   align-items: start;
 }
 
 .runtime-inspector-workspace {
-  grid-template-columns: minmax(0, 1.62fr) minmax(240px, 0.38fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), 19.5rem);
   align-items: start;
 }
 
@@ -2177,7 +2195,7 @@ textarea {
 }
 
 .setup-flow-layout {
-  grid-template-columns: minmax(0, 1.88fr) minmax(200px, 0.12fr);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max));
   align-items: start;
 }
 
@@ -2447,7 +2465,7 @@ textarea {
 }
 
 .setup-context-panel {
-  padding: 1rem 0 0;
+  padding: 0.5rem 0 0;
   border-radius: 0;
   border: 0;
   border-top: 1px solid var(--border-subtle);
@@ -2462,7 +2480,7 @@ textarea {
 }
 
 .setup-stage-card {
-  min-height: clamp(40rem, calc(100vh - 16rem), 50rem);
+  min-height: clamp(30rem, calc(100vh - 18rem), 38rem);
 }
 
 .workflow-rail-card .card-body,
@@ -2815,14 +2833,12 @@ textarea {
 .page-layout > .dashboard-status-strip,
 .page-layout > .discovery-stat-strip,
 .page-layout > .authoring-stat-strip {
-  margin-top: 0.5rem;
+  margin-top: 0;
   padding-top: 1rem;
   border-top: 1px solid var(--border-subtle);
 }
 
-.setup-flow-sidebar,
 .authoring-workflow-grid > :last-child,
-.outputs-workflow-grid > :last-child,
 .outputs-draft-layout > :last-child,
 .configuration-interop-grid > :last-child,
 .configuration-rules-layout > :last-child,
@@ -2837,13 +2853,13 @@ textarea {
 }
 
 .setup-progress-card .card-body {
-  gap: 1rem;
+  gap: 0.5rem;
 }
 
 .setup-step-rail {
   display: grid;
-  gap: 1rem;
-  padding-top: 1rem;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
   border-top: 1px solid var(--border-subtle);
 }
 
@@ -3543,9 +3559,8 @@ textarea {
   }
 
   .section-support-page-header.section-support-with-actions,
-  .setup-flow-sidebar,
+  .page-template-split > .page-template-rail,
   .authoring-workflow-grid > :last-child,
-  .outputs-workflow-grid > :last-child,
   .outputs-draft-layout > :last-child,
   .configuration-interop-grid > :last-child,
   .configuration-rules-layout > :last-child,
@@ -3658,8 +3673,8 @@ textarea {
   }
 
   .setup-flow-sidebar,
+  .page-template-split > .page-template-rail,
   .authoring-workflow-grid > :last-child,
-  .outputs-workflow-grid > :last-child,
   .outputs-draft-layout > :last-child,
   .configuration-interop-grid > :last-child,
   .configuration-rules-layout > :last-child,

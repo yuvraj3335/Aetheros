@@ -901,6 +901,7 @@ describe('React operator UI pages', () => {
     await screen.findByText('Per-Destination Telemetry');
     expect(screen.getByText('Destinations Needing Attention')).toBeInTheDocument();
     expect(screen.getByText('Scrape Endpoints')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show PromQL rules' }));
     expect(screen.getByText('Queue depth warning')).toBeInTheDocument();
     expect(document.querySelector('.timestamp-text')).not.toBeNull();
     expect(document.querySelector('.inline-code')).not.toBeNull();

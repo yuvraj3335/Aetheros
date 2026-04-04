@@ -97,6 +97,9 @@ describe('React operator UI visual guardrails', () => {
       heading: 'Setup',
       selectors: [
         '.page-template-authoring',
+        '.page-template-split',
+        '.page-template-main',
+        '.page-template-rail',
         '.page-header',
         '.setup-flow-layout',
       ],
@@ -124,6 +127,9 @@ describe('React operator UI visual guardrails', () => {
       heading: 'Outputs',
       selectors: [
         '.page-template-authoring',
+        '.page-template-split',
+        '.page-template-main',
+        '.page-template-rail',
         '.page-header',
         '.outputs-workflow-grid',
       ],
@@ -133,6 +139,9 @@ describe('React operator UI visual guardrails', () => {
       heading: 'Capabilities',
       selectors: [
         '.page-template-discovery',
+        '.page-template-split',
+        '.page-template-main',
+        '.page-template-rail',
         '.page-header',
         '.discovery-primary-layout',
       ],
@@ -142,6 +151,9 @@ describe('React operator UI visual guardrails', () => {
       heading: 'Recipes',
       selectors: [
         '.page-template-discovery',
+        '.page-template-split',
+        '.page-template-main',
+        '.page-template-rail',
         '.page-header',
         '.recipe-library-workspace',
       ],
@@ -151,6 +163,9 @@ describe('React operator UI visual guardrails', () => {
       heading: 'Learn',
       selectors: [
         '.page-template-discovery',
+        '.page-template-split',
+        '.page-template-main',
+        '.page-template-rail',
         '.page-header',
         '.learn-api-workspace',
         '.learn-secondary-layout',

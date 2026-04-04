@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   DataTable,
+  DisclosureSection,
   EmptyState,
   HealthBadge,
   MetricCard,
@@ -179,20 +180,30 @@ export function MetricsPage(): JSX.Element {
                     ))}
                   </ul>
                   {alerts.recommendations?.length ? (
-                    <div className="runtime-recommendation-list">
-                      {alerts.recommendations.map((recommendation) => (
-                        <article key={recommendation.name} className="runtime-recommendation-card">
-                          <div className="runtime-path-card-header">
-                            <h3>{recommendation.name}</h3>
-                            <Badge tone={recommendation.severity === 'critical' ? 'error' : 'warning'}>
-                              {recommendation.severity}
-                            </Badge>
-                          </div>
-                          <p className="runtime-summary-note">{recommendation.description}</p>
-                          <code className="inline-code">{recommendation.promqlExample}</code>
-                        </article>
-                      ))}
-                    </div>
+                    <DisclosureSection
+                      className="runtime-support-section"
+                      defaultOpen={false}
+                      meta={`${alerts.recommendations.length} rules`}
+                      openLabel="Show PromQL rules"
+                      closeLabel="Hide PromQL rules"
+                      summary="Keep the concrete alert queries close to the telemetry, but expand them only when you need to copy or review them."
+                      title="PromQL recommendations"
+                    >
+                      <div className="runtime-recommendation-list">
+                        {alerts.recommendations.map((recommendation) => (
+                          <article key={recommendation.name} className="runtime-recommendation-card">
+                            <div className="runtime-path-card-header">
+                              <h3>{recommendation.name}</h3>
+                              <Badge tone={recommendation.severity === 'critical' ? 'error' : 'warning'}>
+                                {recommendation.severity}
+                              </Badge>
+                            </div>
+                            <p className="runtime-summary-note">{recommendation.description}</p>
+                            <code className="inline-code">{recommendation.promqlExample}</code>
+                          </article>
+                        ))}
+                      </div>
+                    </DisclosureSection>
                   ) : null}
                 </>
               ) : (

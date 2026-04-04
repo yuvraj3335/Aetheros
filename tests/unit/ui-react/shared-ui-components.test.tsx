@@ -497,8 +497,11 @@ describe('shared UI components', () => {
     const pageShellRule = extractSelectorRule('.page-shell');
     const topbarRule = extractSelectorRule('.topbar');
     const pageHeaderRule = extractSelectorRule('.page-header');
+    const pageTemplateSplitRule = extractSelectorRule('.page-template-split');
+    const pageTemplateRailRule = extractSelectorRule('.page-template-split > .page-template-rail');
     const discoveryPrimaryLayoutRule = extractSelectorRule('.discovery-primary-layout');
     const learnSecondaryLayoutRule = extractSelectorRule('.learn-secondary-layout');
+    const setupFlowLayoutRule = extractSelectorRule('.setup-flow-layout');
     const discoveryFocusCardRule = extractSelectorRule('.discovery-focus-card');
     const workflowGuideRule = extractSelectorRule('.workflow-guide-card');
     const authoringWorkflowGridRule = extractSelectorRule('.authoring-workflow-grid');
@@ -531,8 +534,13 @@ describe('shared UI components', () => {
     expect(pageShellRule).toContain('padding: 1.5rem var(--shell-inline-padding) 1.5rem');
     expect(topbarRule).toContain('padding: 1rem var(--shell-inline-padding)');
     expect(pageHeaderRule).toContain('padding-inline: var(--route-content-inline)');
+    expect(pageTemplateSplitRule).toContain('gap: 1rem');
+    expect(pageTemplateRailRule).toContain('position: sticky');
+    expect(pageTemplateRailRule).toContain('top: calc(var(--sticky-top) + 0.2rem)');
+    expect(pageTemplateRailRule).toContain('gap: 1rem');
     expect(discoveryPrimaryLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
-    expect(learnSecondaryLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(learnSecondaryLayoutRule).toContain('grid-template-columns: 1fr');
+    expect(setupFlowLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(discoveryFocusCardRule).toContain('padding: 0 var(--route-content-inline)');
     expect(workflowGuideRule).toContain('padding: 1rem var(--route-content-inline)');
     expect(authoringWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
