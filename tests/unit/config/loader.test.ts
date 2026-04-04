@@ -47,6 +47,7 @@ describe('loadConfig', () => {
     expect(config.proxy.changeOrigin).toBe(false);
     expect(config.proxy.xfwd).toBe(false);
     expect(config.admin.port).toBe(9191);
+    expect(config.admin.host).toBe('127.0.0.1');
     expect(config.plugins.logging?.enabled).toBe(true);
     expect(config.plugins.logging?.priority).toBe(90);
     expect(config.plugins.logging?.config.level).toBe('debug');
@@ -77,7 +78,7 @@ describe('loadConfig', () => {
     expect(config.proxy.timeout).toBe(30000);
     expect(config.proxy.changeOrigin).toBe(true);
     expect(config.proxy.xfwd).toBe(true);
-    expect(config.admin).toEqual({ port: 9090, enabled: true });
+    expect(config.admin).toEqual({ port: 9090, host: '127.0.0.1', enabled: true });
     expect(config.plugins).toEqual({});
     expect(config.rules).toEqual([]);
   });
@@ -86,6 +87,7 @@ describe('loadConfig', () => {
     process.env.PLUGCORE_SERVER_PORT = '5000';
     process.env.PLUGCORE_SERVER_MAX_REQUEST_BODY_BYTES = '2048';
     process.env.PLUGCORE_PROXY_TARGET = 'http://env-backend:3000';
+    process.env.PLUGCORE_ADMIN_HOST = '0.0.0.0';
     process.env.PLUGCORE_ADMIN_ENABLED = 'false';
 
     const config = loadConfig(testConfigPath);
@@ -93,6 +95,7 @@ describe('loadConfig', () => {
     expect(config.server.port).toBe(5000);
     expect(config.server.maxRequestBodyBytes).toBe(2048);
     expect(config.proxy.target).toBe('http://env-backend:3000');
+    expect(config.admin.host).toBe('0.0.0.0');
     expect(config.admin.enabled).toBe(false);
   });
 
@@ -156,6 +159,7 @@ describe('loadConfig', () => {
 
     expect(config.proxy.target).toBe('http://backend:8080');
     expect(config.admin.port).toBe(9191);
+    expect(config.admin.host).toBe('127.0.0.1');
     expect(config.plugins.logging).toMatchObject({
       enabled: true,
       priority: 90,
@@ -244,6 +248,24 @@ describe('loadConfig', () => {
     });
   });
 
+  it('preserves explicit admin host config and env overrides', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-admin-host-'));
+    const configPath = path.join(tempDir, 'plugcore-admin-host.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  host: '0.0.0.0'
+`.trimStart());
+
+    let config = loadConfig(configPath);
+    expect(config.admin.host).toBe('0.0.0.0');
+
+    process.env.PLUGCORE_ADMIN_HOST = '127.0.0.1';
+    config = loadConfig(configPath);
+    expect(config.admin.host).toBe('127.0.0.1');
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('normalizes admin rate-limit overrides', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-rate-limit-'));
     const configPath = path.join(tempDir, 'plugcore-rate-limit.yaml');
@@ -317,6 +339,7 @@ admin:
 
     expect(config.admin).toEqual({
       port: 9090,
+      host: '127.0.0.1',
       enabled: true,
     });
 
@@ -337,6 +360,7 @@ admin:
 
     expect(config.admin).toEqual({
       port: 9090,
+      host: '127.0.0.1',
       enabled: true,
     });
 

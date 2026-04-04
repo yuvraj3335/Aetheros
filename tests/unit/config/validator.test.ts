@@ -69,6 +69,7 @@ describe('validateConfig', () => {
       proxy: { target: 'http://localhost:8080' },
       admin: {
         port: 9090,
+        host: '127.0.0.1',
         enabled: true,
         http: {
           bodyLimitBytes: 1048576,

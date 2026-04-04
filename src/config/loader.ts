@@ -25,7 +25,7 @@ import {
 const ALLOWED_ENV_OVERRIDES = {
   server: new Set(['port', 'host', 'trustProxy', 'bufferRequestBody', 'maxRequestBodyBytes']),
   proxy: new Set(['target', 'timeout', 'changeOrigin', 'xfwd']),
-  admin: new Set(['port', 'enabled']),
+  admin: new Set(['port', 'host', 'enabled']),
 } as const;
 const ENV_BOOTSTRAP_WARNING_CODE = 'PLUGCORE_ENV_BOOTSTRAP';
 

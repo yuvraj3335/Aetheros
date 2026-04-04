@@ -5,6 +5,7 @@ This guide covers the shipped hardening surfaces in PlugCore's enterprise archit
 ## Baseline Hardening Checklist
 
 - Enable admin API authentication with at least one API key.
+- Keep the default loopback-only admin bind (`admin.host: 127.0.0.1`) unless you intentionally need remote operator access.
 - Keep the default admin rate limits unless a trusted automation path requires different thresholds.
 - Turn on `requireAuthForReads` if the admin port is reachable outside a localhost-only environment.
 - Enable admin mTLS for shared or untrusted networks.
@@ -26,11 +27,18 @@ PlugCore supports:
 If auth is configured, PlugCore authenticates every mutating endpoint plus two protected non-mutating workflows: `POST /plugins/logging/preflight` and `POST /config/import`. Read endpoints, UI/SSE routes, and read-style preview/test POST workflows follow `admin.auth.requireAuthForReads` instead.
 If both API keys and admin mTLS are configured, either a valid API key or a trusted client certificate can authenticate the request.
 
+Secure-by-default posture:
+
+- PlugCore now binds the admin server to `127.0.0.1` by default, even when auth is not configured.
+- This preserves zero-config local `npx plugcore` workflows while reducing accidental admin exposure on shared networks.
+- To expose the admin surface beyond loopback, set `admin.host` explicitly (for example `0.0.0.0`) and enable admin auth before doing so.
+
 Recommended config:
 
 ```yaml
 admin:
   port: 9090
+  host: '127.0.0.1'
   enabled: true
   http:
     bodyLimitBytes: 1048576
@@ -254,7 +262,6 @@ The items below remain open hardening work. They are tracked roadmap gaps, not s
 
 **Security and Auth Gaps (P81–P84):**
 
-- **Admin auth is not secure-by-default yet (P82-T1, severity-medium).** When no auth config is supplied, the admin API still defaults to unauthenticated local-dev posture. This is convenient for quick starts but risky if operators expose the admin port without additional controls.
 - **Admin auth is still binary with no RBAC (P82-T2, severity-medium).** Any valid API key or trusted client certificate still grants full admin access; there are no viewer-scoped credentials or per-endpoint role boundaries yet.
 - **CSRF posture documentation is still pending for the browser auth flow (P82-T3, severity-low).** The React UI uses explicit JS-attached auth headers today, but the threat model and long-term browser-auth guidance still need to be documented formally.
 
@@ -283,7 +290,7 @@ The items below remain open hardening work. They are tracked roadmap gaps, not s
 
 ### Acknowledged Design Limitations
 
-- Authentication is disabled by default when no admin auth config is provided. This is convenient for local development but not suitable for shared environments. P82-T1 evaluates a secure-by-default posture.
+- Authentication is still optional when no admin auth config is provided. The shipped secure default is the localhost-only admin bind; remote exposure still requires operator judgment plus auth and network controls.
 - The shipped admin auth model is all-or-nothing admin access. There is no RBAC layer yet. P82-T2 seeds role-based access control.
 - Admin TLS and outbound delivery TLS do not hot reload.
 - Read endpoints and read-style preview/test workflows can remain unauthenticated unless `requireAuthForReads` is explicitly enabled; `POST /plugins/logging/preflight` and `POST /config/import` stay protected whenever admin auth is configured.

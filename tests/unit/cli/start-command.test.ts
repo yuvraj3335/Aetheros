@@ -69,7 +69,7 @@ vi.mock('../../../src/cli/quick-start.js', () => ({
 
 import { registerRootStartAction, registerStartCommand } from '../../../src/cli/commands/start.js';
 
-function createServerInstance(config?: { admin?: { enabled?: boolean; port?: number } }) {
+function createServerInstance(config?: { admin?: { enabled?: boolean; port?: number; host?: string } }) {
   return {
     start: vi.fn().mockResolvedValue(undefined),
     stop: vi.fn().mockResolvedValue(undefined),
@@ -106,12 +106,15 @@ describe('start CLI command', () => {
     warnSpy.mockClear();
     processOnSpy.mockClear();
     processOffSpy.mockClear();
-    fromConfigObjectMock.mockImplementation((config: unknown) => createServerInstance(config as { admin?: { enabled?: boolean; port?: number } }));
+    fromConfigObjectMock.mockImplementation((config: unknown) => createServerInstance(config as { admin?: { enabled?: boolean; port?: number; host?: string } }));
     delete process.env.PLUGCORE_PROXY_TARGET;
     delete process.env.PLUGCORE_TARGET;
     delete process.env.PLUGCORE_PRESET;
     delete process.env.PLUGCORE_SCHEMA_PROFILE;
     delete process.env.PLUGCORE_ADMIN_PORT;
+    delete process.env.PLUGCORE_ADMIN_HOST;
+    delete process.env.PLUGCORE_SERVER_PORT;
+    delete process.env.PLUGCORE_SERVER_HOST;
     delete process.env.DD_API_KEY;
   });
 
@@ -153,6 +156,7 @@ describe('start CLI command', () => {
       }),
       admin: {
         port: 9090,
+        host: '127.0.0.1',
         enabled: true,
       },
       plugins: {
@@ -170,6 +174,13 @@ describe('start CLI command', () => {
     expect(createAdminPluginCatalogMock).toHaveBeenCalledTimes(1);
     expect(startQuickStartFirstLogWatcherMock).toHaveBeenCalledTimes(1);
     expect(adminConstructorMock).toHaveBeenCalledWith(expect.objectContaining({
+      config: expect.objectContaining({
+        admin: {
+          port: 9090,
+          host: '127.0.0.1',
+          enabled: true,
+        },
+      }),
       plugins: expect.objectContaining({
         viaInterface: true,
       }),
@@ -303,6 +314,7 @@ describe('start CLI command', () => {
     expect(resolvedConfig).toEqual(expect.objectContaining({
       admin: {
         port: 9191,
+        host: '127.0.0.1',
         enabled: true,
       },
       plugins: {
@@ -325,11 +337,69 @@ describe('start CLI command', () => {
       config: expect.objectContaining({
         admin: {
           port: 9191,
+          host: '127.0.0.1',
           enabled: true,
         },
       }),
     }));
     expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9191/ui');
+  });
+
+  it('preserves explicit admin host config for admin startup and UI routing', async () => {
+    existsSyncMock.mockReturnValue(false);
+    process.env.PLUGCORE_TARGET = 'http://backend:8080';
+    process.env.PLUGCORE_ADMIN_HOST = '0.0.0.0';
+
+    const program = new Command();
+    registerRootStartAction(program);
+
+    await program.parseAsync(['node', 'plugcore']);
+
+    expect(fromConfigObjectMock).toHaveBeenCalledWith(expect.objectContaining({
+      admin: {
+        port: 9090,
+        host: '0.0.0.0',
+        enabled: true,
+      },
+    }), {
+      port: undefined,
+      host: undefined,
+    });
+    expect(adminConstructorMock).toHaveBeenCalledWith(expect.objectContaining({
+      config: expect.objectContaining({
+        admin: {
+          port: 9090,
+          host: '0.0.0.0',
+          enabled: true,
+        },
+      }),
+    }));
+    expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9090/ui');
+  });
+
+  it('does not widen the admin listener when only the proxy --host flag is set', async () => {
+    existsSyncMock.mockReturnValue(false);
+
+    const program = new Command();
+    registerRootStartAction(program);
+
+    await program.parseAsync(['node', 'plugcore', '--target', 'http://backend:8080', '--host', '0.0.0.0']);
+
+    expect(fromConfigObjectMock).toHaveBeenCalledWith(expect.objectContaining({
+      admin: {
+        port: 9090,
+        host: '127.0.0.1',
+        enabled: true,
+      },
+    }), {
+      port: undefined,
+      host: '0.0.0.0',
+    });
+
+    const adminOptions = adminConstructorMock.mock.calls[0]?.[0] as Record<string, unknown> | undefined;
+    expect(adminOptions).toBeDefined();
+    expect(adminOptions).not.toHaveProperty('host');
+    expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9090/ui');
   });
 
   it('does not auto-open the browser when --no-open is set', async () => {

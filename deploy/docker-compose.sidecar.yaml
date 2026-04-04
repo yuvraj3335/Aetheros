@@ -18,6 +18,7 @@ services:
       PLUGCORE_PRESET: dev
       PLUGCORE_SCHEMA_PROFILE: plugcore
       PLUGCORE_ADMIN_PORT: "9090"
+      PLUGCORE_ADMIN_HOST: 0.0.0.0
       # Optional remote outputs:
       # DD_API_KEY: ${DD_API_KEY}
       # PLUGCORE_ELASTIC_URL: https://elastic.example.com/_bulk

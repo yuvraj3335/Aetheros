@@ -59,7 +59,7 @@
     "openapi:verify-compile-drift": "tsx scripts/verify-openapi-compile-drift.ts",
     "ui:build": "vite build",
     "ui:dev": "vite",
-    "build": "npm run openapi:generate && npm run clean && npm run ui:build && tsc -p tsconfig.build.json",
+    "build": "npm run openapi:generate && npm run clean && npm run ui:build && tsc -p tsconfig.build.json && node --input-type=module -e \"import { chmodSync } from 'node:fs'; chmodSync('dist/cli/index.js', 0o755);\"",
     "dev": "tsx watch src/cli/index.ts start",
     "start": "node dist/cli/index.js start",
     "test:prepare": "npm run openapi:generate && npm run ui:build",

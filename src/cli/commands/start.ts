@@ -9,7 +9,6 @@ const DEFAULT_CONFIG_PATH = 'config/default.yaml';
 const QUICK_START_DEFAULT_PRESET = 'service';
 const DEFAULT_PROXY_PORT = 3000;
 const DEFAULT_ADMIN_PORT = 9090;
-const DEFAULT_HOST = '0.0.0.0';
 
 interface StopHandle {
   stop(): void;
@@ -66,7 +65,7 @@ function resolveQuickStartPreset(opts: StartCommandOptions): string | undefined 
 }
 
 function resolveDisplayHost(host: string | undefined): string {
-  if (!host || host === '0.0.0.0' || host === '::') {
+  if (!host || host === '0.0.0.0' || host === '::' || host === '127.0.0.1' || host === '::1') {
     return 'localhost';
   }
 
@@ -286,7 +285,6 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
         plugins: createAdminPluginCatalog(server.getRegistry()),
         config,
         port: adminPort,
-        host: opts.host ?? DEFAULT_HOST,
         ruleEngineUpdater: (rules) => server.updateRules(rules),
         rulesGetter: () => server.getRules(),
         ruleStatsGetter: () => server.getRuleEngine()?.getStats() ?? [],
@@ -298,7 +296,11 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
       await adminServer.start();
 
       const adminProtocol = adminServer.protocol ?? 'http';
-      const adminUrl = `${adminProtocol}://${displayHost}:${adminPort}`;
+      const adminDisplayHost = resolveDisplayHost(
+        adminServer.address?.host
+          ?? config?.admin?.host,
+      );
+      const adminUrl = `${adminProtocol}://${adminDisplayHost}:${adminPort}`;
       const uiUrl = `${adminUrl}/ui`;
 
       printStartupBanner({

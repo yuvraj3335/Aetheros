@@ -40,6 +40,8 @@ spec:
               value: plugcore
             - name: PLUGCORE_ADMIN_PORT
               value: "9090"
+            - name: PLUGCORE_ADMIN_HOST
+              value: "0.0.0.0"
             # Optional remote outputs:
             # - name: DD_API_KEY
             #   valueFrom:

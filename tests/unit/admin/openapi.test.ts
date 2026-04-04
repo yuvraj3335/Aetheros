@@ -177,6 +177,9 @@ describe('admin OpenAPI integration', () => {
         schemas: {
           AdminConfig: {
             properties: expect.objectContaining({
+              host: expect.objectContaining({
+                type: 'string',
+              }),
               auth: expect.objectContaining({
                 $ref: '#/components/schemas/AdminAuthConfig',
               }),

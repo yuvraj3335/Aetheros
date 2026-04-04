@@ -25,6 +25,8 @@ Now:
 - Open `http://localhost:9090/ui` to use the operator UI
 - Watch the PlugCore terminal for structured request and response logs
 
+By default, the admin API and UI bind to `127.0.0.1` so zero-config local starts stay convenient without exposing the control plane to your network.
+
 If you already have your own app listening somewhere else, replace `http://localhost:8080` with your real upstream target.
 
 ## Docker And Env-Only Start
@@ -40,6 +42,7 @@ docker run --rm \
   -e PLUGCORE_TARGET=http://host.docker.internal:8080 \
   -e PLUGCORE_PRESET=service \
   -e PLUGCORE_SCHEMA_PROFILE=plugcore \
+  -e PLUGCORE_ADMIN_HOST=0.0.0.0 \
   plugcore:local
 ```
 
@@ -50,6 +53,7 @@ PlugCore-owned deployment settings use the `PLUGCORE_` prefix. Partner auth secr
 - `PLUGCORE_SCHEMA_PROFILE`: `plugcore`, `ecs`, or `otel-flat`.
 - `PLUGCORE_SERVER_PORT`: proxy port inside the container. Defaults to `3000`.
 - `PLUGCORE_ADMIN_PORT`: admin API and UI port inside the container. Defaults to `9090`.
+- `PLUGCORE_ADMIN_HOST`: admin API and UI bind host. Defaults to `127.0.0.1`; set `0.0.0.0` only when you intentionally want network exposure such as Docker port publishing or a Kubernetes Service.
 - `DD_API_KEY`: enables the built-in Datadog output. Override the intake URL with `PLUGCORE_DATADOG_URL` or `PLUGCORE_DD_URL`, or switch sites with `PLUGCORE_DD_SITE`.
 - `PLUGCORE_SPLUNK_URL` or `SPLUNK_HEC_URL` plus `SPLUNK_HEC_TOKEN`: enables the Splunk HEC output.
 - `PLUGCORE_ELASTIC_URL` or `ELASTIC_URL` plus optional `ELASTIC_USERNAME` and `ELASTIC_PASSWORD`: enables the Elastic output.

@@ -229,6 +229,64 @@ describe('admin API integration', () => {
     await backend.close();
   });
 
+  it('binds the admin server to loopback by default and supports explicit network exposure', async () => {
+    const loopbackAdmin = new AdminServer({
+      port: 0,
+      logger,
+      registry: server.getRegistry(),
+      config: {
+        server: { port: 0, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
+        proxy: { target: backend.url, timeout: 30000, changeOrigin: true, xfwd: true },
+        admin: { port: 0, enabled: true },
+        plugins: {
+          logging: { enabled: true, priority: 90, config: { preset: 'service' } },
+        },
+        rules: [],
+      },
+      ruleEngineUpdater: (rules) => server.updateRules(rules),
+      rulesGetter: () => server.getRules(),
+      ruleStatsGetter: () => server.getRuleEngine()?.getStats() ?? [],
+      ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],
+      proxyConfigUpdater: (proxyConfig) => server.updateProxyOptions(proxyConfig),
+    });
+    await loopbackAdmin.start();
+
+    const loopbackAddress = loopbackAdmin.address;
+    expect(loopbackAddress?.host).toBe('127.0.0.1');
+
+    const networkAdmin = new AdminServer({
+      port: 0,
+      logger,
+      registry: server.getRegistry(),
+      config: {
+        server: { port: 0, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
+        proxy: { target: backend.url, timeout: 30000, changeOrigin: true, xfwd: true },
+        admin: { port: 0, host: '0.0.0.0', enabled: true },
+        plugins: {
+          logging: { enabled: true, priority: 90, config: { preset: 'service' } },
+        },
+        rules: [],
+      },
+      ruleEngineUpdater: (rules) => server.updateRules(rules),
+      rulesGetter: () => server.getRules(),
+      ruleStatsGetter: () => server.getRuleEngine()?.getStats() ?? [],
+      ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],
+      proxyConfigUpdater: (proxyConfig) => server.updateProxyOptions(proxyConfig),
+    });
+
+    try {
+      await networkAdmin.start();
+
+      const networkAddress = networkAdmin.address?.host;
+      expect(['0.0.0.0', '::']).toContain(networkAddress);
+    } finally {
+      await Promise.allSettled([
+        loopbackAdmin.stop(),
+        networkAdmin.stop(),
+      ]);
+    }
+  });
+
   it('returns plugin details for logging', async () => {
     const res = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
 

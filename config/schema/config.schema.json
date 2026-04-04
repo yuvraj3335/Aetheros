@@ -30,6 +30,7 @@
       "type": "object",
       "properties": {
         "port": { "type": "integer", "minimum": 0, "maximum": 65535, "default": 9090 },
+        "host": { "type": "string", "default": "127.0.0.1" },
         "enabled": { "type": "boolean", "default": true },
         "auth": {
           "type": "object",

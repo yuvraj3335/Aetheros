@@ -1253,6 +1253,8 @@ components:
       properties:
         port:
           type: integer
+        host:
+          type: string
         enabled:
           type: boolean
         auth:

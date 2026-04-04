@@ -17,6 +17,7 @@ export interface ProxyConfig {
 
 export interface AdminConfig {
   port: number;
+  host?: string;
   enabled: boolean;
   auth?: AdminAuthConfig;
   http?: AdminHttpConfig;
@@ -129,5 +130,6 @@ export const DEFAULT_PROXY: Omit<ProxyConfig, 'target'> = {
 
 export const DEFAULT_ADMIN: AdminConfig = {
   port: 9090,
+  host: '127.0.0.1',
   enabled: true,
 };

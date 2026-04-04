@@ -632,6 +632,7 @@ export interface components {
         };
         AdminConfig: {
             port: number;
+            host?: string;
             enabled: boolean;
             auth?: components["schemas"]["AdminAuthConfig"];
             http?: components["schemas"]["AdminHttpConfig"];

@@ -35,7 +35,7 @@ export class AdminServer {
 
   async start(): Promise<void> {
     const port = this.options.port ?? 9090;
-    const host = this.options.host ?? '0.0.0.0';
+    const host = this.options.host ?? this.options.config?.admin.host ?? '127.0.0.1';
 
     await this.app.listen({ port, host });
     this.options.logger?.info({ port, host, protocol: this.protocol }, 'Admin API server started');

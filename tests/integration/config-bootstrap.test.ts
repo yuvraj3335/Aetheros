@@ -192,6 +192,7 @@ server:
       },
       admin: {
         port: 9090,
+        host: '127.0.0.1',
         enabled: true,
       },
       plugins: {},
@@ -341,7 +342,7 @@ proxy:
     expect(res.statusCode).toBe(200);
     expect(server.getConfig()).toMatchObject({
       proxy: { target: backend.url },
-      admin: { port: 9191, enabled: true },
+      admin: { port: 9191, host: '127.0.0.1', enabled: true },
       plugins: {
         logging: {
           config: {
