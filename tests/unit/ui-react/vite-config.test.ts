@@ -1,9 +1,18 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import viteConfig from '../../../vite.config.js';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const COMPONENTS_CONFIG = JSON.parse(
+  readFileSync(path.resolve(ROOT_DIR, '../../../components.json'), 'utf8'),
+) as {
+  tailwind: {
+    css: string;
+  };
+  aliases: Record<string, string>;
+};
 
 describe('React operator UI Vite config', () => {
   it('builds the operator UI into a Fastify-served dist folder and proxies admin APIs in dev', () => {
@@ -37,5 +46,27 @@ describe('React operator UI Vite config', () => {
       '@tailwindcss/vite:generate:build',
       'vite:react-babel',
     ]));
+  });
+
+  it('aliases @ to the nested React app source tree for shadcn/ui components', () => {
+    const alias = viteConfig.resolve?.alias;
+    const normalizedAlias = Array.isArray(alias)
+      ? Object.fromEntries(alias.map((entry) => [entry.find, entry.replacement]))
+      : alias;
+
+    expect(normalizedAlias).toMatchObject({
+      '@': path.resolve(ROOT_DIR, '../../../src/ui/react-app/src'),
+    });
+  });
+
+  it('keeps the shadcn registry pointed at the nested React app paths', () => {
+    expect(COMPONENTS_CONFIG.tailwind.css).toBe('src/ui/react-app/src/styles.css');
+    expect(COMPONENTS_CONFIG.aliases).toEqual({
+      components: '@/components',
+      utils: '@/lib/utils',
+      ui: '@/components/ui',
+      lib: '@/lib',
+      hooks: '@/hooks',
+    });
   });
 });

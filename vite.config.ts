@@ -25,6 +25,11 @@ export default defineConfig({
   root: UI_ROOT,
   base: '/ui/',
   plugins: [tailwindcss(), react()],
+  resolve: {
+    alias: {
+      '@': path.resolve(UI_ROOT, 'src'),
+    },
+  },
   server: {
     fs: {
       allow: [ROOT_DIR],
