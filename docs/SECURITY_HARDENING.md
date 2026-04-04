@@ -9,6 +9,7 @@ This guide covers the shipped hardening surfaces in PlugCore's enterprise archit
 - Keep the default loopback-only admin bind (`admin.host: 127.0.0.1`) unless you intentionally need remote operator access.
 - Keep the default admin rate limits unless a trusted automation path requires different thresholds.
 - Turn on `requireAuthForReads` if the admin port is reachable outside a localhost-only environment.
+- Keep PlugCore's first-party browser auth on the shipped header-based API-key flow. If you front the admin UI with cookie-backed SSO or any other automatically attached browser credential, enforce CSRF protections at that upstream layer.
 - Enable admin mTLS for shared or untrusted networks.
 - Bind the admin server to a private interface or protect it with network policy.
 - Prefer env or file references for auth and TLS material instead of inline secrets.
@@ -79,6 +80,34 @@ Role guidance:
 - Keep the browser operator UI on a `viewer` key unless that operator truly needs apply/rollback/runtime-control access.
 - Reserve `admin` keys for change workflows, break-glass operators, or tightly scoped automation.
 - If you omit `role`, PlugCore defaults the API key to `admin` so existing configs and `PLUGCORE_ADMIN_API_KEY` bootstraps stay compatible.
+
+## Browser Auth CSRF Threat Model
+
+PlugCore's shipped browser auth flow is intentionally header-based, not cookie-based.
+
+Evidence anchors:
+
+- The operator enters the admin API key manually and PlugCore stores it under `plugcore.adminApiKey` in `window.sessionStorage` only (`src/ui/react-app/src/lib/admin-auth.ts`).
+- The React API client and authenticated SSE bridge attach that credential through explicit JavaScript-set `X-API-Key` headers (`src/ui/react-app/src/lib/api.ts`, `src/ui/react-app/src/lib/sse-bridge.tsx`).
+- The browser auth dialog explicitly documents that PlugCore does not create cookies or server-side sessions for this flow (`src/ui/react-app/src/components/admin-auth.tsx`).
+
+Threat-model summary:
+
+- **Classic CSRF against PlugCore's first-party browser auth is mitigated by design.** A malicious third-party site cannot read `sessionStorage` for the PlugCore origin, cannot cause the victim browser to add `X-API-Key` or `Authorization` on a form/image/navigation request, and cannot successfully send those custom headers from cross-origin JavaScript because the same-origin policy and PlugCore's restrictive CORS policy block that path. There is no PlugCore-issued cookie or server-side browser session for a CSRF attack to ride.
+- **JS-initiated same-origin requests are the trust boundary.** Mutation requests succeed only when JavaScript already running on the PlugCore origin can read the saved key and attach it explicitly. If an attacker gains same-origin script execution, that becomes an XSS/session-theft problem rather than a CSRF problem.
+- **Read exposure is separate from CSRF.** If `admin.auth.requireAuthForReads` is disabled, cross-site navigation can still hit unauthenticated read endpoints or the UI shell. That is a control-plane exposure issue, not a bypass of the header-based mutation flow. Enable `requireAuthForReads` whenever the admin surface is reachable beyond loopback-only localhost access.
+- **Upstream browser auth changes the threat boundary.** PlugCore also supports deployments where the browser is authenticated upstream through trusted client certificates or a reverse proxy. If that upstream path relies on cookies, browser-managed client certificates, or another credential the browser attaches automatically, CSRF risk moves to that upstream layer because PlugCore is no longer the component deciding whether the credential is ambient or explicit.
+
+Required deployment posture:
+
+- Keep the first-party PlugCore browser flow on explicit header-based API keys whenever possible.
+- Treat `@fastify/cors` as a JavaScript access control, not as a complete CSRF defense. CORS helps stop cross-origin JS from adding custom auth headers, but it does not replace deliberate auth design.
+- If you front PlugCore with cookie-backed SSO or any other ambient browser credential, add CSRF protection at that front door before exposing mutating browser workflows. Acceptable controls include proxy-side Origin/Referer enforcement, SameSite cookies plus explicit unsafe-method checks, or proxy-issued CSRF tokens.
+- If PlugCore ever introduces its own cookies or another automatically attached browser credential in the future, CSRF protection becomes mandatory inside PlugCore itself. The acceptable implementation options are the ones tracked in the roadmap: origin enforcement, double-submit cookies, or CSRF tokens.
+
+Supporting artifact:
+
+- See `docs/plugcore-threat-model.md` for the scoped browser-auth threat model captured for `P82-T3`.
 
 ## Admin HTTP Surface Hardening
 
@@ -279,7 +308,7 @@ The items below remain open hardening work. They are tracked roadmap gaps, not s
 
 **Security and Auth Gaps (P81–P84):**
 
-- **CSRF posture documentation is still pending for the browser auth flow (P82-T3, severity-low).** The React UI uses explicit JS-attached auth headers today, but the threat model and long-term browser-auth guidance still need to be documented formally.
+- **Supply-chain posture and SBOM documentation remain pending (P82-T4, severity-medium).** PlugCore still needs a published SBOM, documented `npm audit`/dependency update policy, and a public vulnerability reporting entrypoint.
 
 **Concurrency and Data Integrity Gaps (P85–P86):**
 
@@ -310,7 +339,7 @@ The items below remain open hardening work. They are tracked roadmap gaps, not s
 - Admin RBAC currently applies only to API keys. Trusted admin mTLS clients still map to full `admin` access because certificate role mapping is not part of the shipped scope.
 - Admin TLS and outbound delivery TLS do not hot reload.
 - Read endpoints and read-style preview/test workflows can remain unauthenticated unless `requireAuthForReads` is explicitly enabled; `POST /plugins/logging/preflight` and `POST /config/import` stay protected whenever admin auth is configured.
-- No CSRF protection is implemented because the current browser auth path uses an operator-entered API key attached through explicit JavaScript headers rather than cookies or other automatically attached browser credentials. P82-T3 will document this threat model explicitly.
+- PlugCore does not issue CSRF tokens because the shipped browser auth path uses an operator-entered API key attached through explicit JavaScript headers rather than cookies or other automatically attached browser credentials. Deployments that add cookie-backed SSO, browser-managed client certificates, or other ambient browser auth in front of PlugCore must enforce CSRF at that upstream layer.
 - Everything runs in one process (proxy + admin + UI static). There is no structural resource isolation between admin load and proxy latency. Network controls and container resource limits are the current mitigation.
 - Fail-open logging semantics mean events may be dropped under backpressure. This is by design for a sidecar that must not block the host application, but compliance teams should understand the data-loss SLO.
 - Config history is in-memory only (50 revisions). There is no durable audit trail across restarts. Organizations requiring long-term audit retention should export config history to an external system.
@@ -332,3 +361,5 @@ After hardening, verify:
 7. `POST /plugins/logging/runtime/actions/test` succeeds for each critical remote destination.
 8. Repeated failed auth attempts from the same IP eventually return `429` with a `Retry-After` header.
 9. Repeated requests beyond the configured global admin threshold return `429` with a `Retry-After` header.
+10. The browser auth prompt stores PlugCore-managed credentials in `sessionStorage` for the active tab only; PlugCore does not set auth cookies or create server-side browser sessions.
+11. If a reverse proxy or mTLS gateway authenticates the browser upstream, verify that layer enforces CSRF for mutating browser requests before exposing PlugCore beyond localhost-only access.

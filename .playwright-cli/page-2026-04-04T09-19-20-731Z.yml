@@ -1,0 +1,212 @@
+- generic [ref=e3]:
+  - complementary "Primary navigation" [ref=e4]:
+    - generic [ref=e5]:
+      - paragraph [ref=e7]: PlugCore
+      - heading "Operator UI" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Observe traffic, shape logs, and ship them from one workspace.
+    - navigation [ref=e11]:
+      - generic [ref=e12]:
+        - paragraph [ref=e13]: Start Here
+        - generic [ref=e14]:
+          - link "Dashboard" [ref=e15] [cursor=pointer]:
+            - /url: /ui
+            - generic [ref=e16]: Dashboard
+          - link "Setup" [ref=e17] [cursor=pointer]:
+            - /url: /ui/setup
+            - generic [ref=e18]: Setup
+            - generic [ref=e19]: 3/5 complete
+          - link "Starter recipes" [ref=e20] [cursor=pointer]:
+            - /url: /ui/recipes
+            - generic [ref=e21]: Starter recipes
+      - generic [ref=e22]:
+        - paragraph [ref=e23]: Inspect
+        - generic [ref=e24]:
+          - link "Live events" [ref=e25] [cursor=pointer]:
+            - /url: /ui/events
+            - generic [ref=e26]: Live events
+          - link "Payload tests" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+            - generic [ref=e28]: Payload tests
+          - link "Channel policy" [ref=e29] [cursor=pointer]:
+            - /url: /ui/channels
+            - generic [ref=e30]: Channel policy
+          - link "Metrics" [ref=e31] [cursor=pointer]:
+            - /url: /ui/metrics
+            - generic [ref=e32]: Metrics
+      - generic [ref=e33]:
+        - paragraph [ref=e34]: Ship
+        - generic [ref=e35]:
+          - link "Destinations" [ref=e36] [cursor=pointer]:
+            - /url: /ui/outputs
+            - generic [ref=e37]: Destinations
+          - link "Delivery" [ref=e38] [cursor=pointer]:
+            - /url: /ui/delivery
+            - generic [ref=e39]: Delivery
+          - link "Recovery queue" [ref=e40] [cursor=pointer]:
+            - /url: /ui/spillover
+            - generic [ref=e41]: Recovery queue
+      - generic [ref=e42]:
+        - paragraph [ref=e43]: Build
+        - generic [ref=e44]:
+          - link "Shared templates" [ref=e45] [cursor=pointer]:
+            - /url: /ui/reuse
+            - generic [ref=e46]: Shared templates
+          - link "Processing" [ref=e47] [cursor=pointer]:
+            - /url: /ui/processing
+            - generic [ref=e48]: Processing
+          - link "Advanced config" [ref=e49] [cursor=pointer]:
+            - /url: /ui/configuration
+            - generic [ref=e50]: Advanced config
+      - generic [ref=e51]:
+        - paragraph [ref=e52]: Reference
+        - generic [ref=e53]:
+          - link "Catalog" [ref=e54] [cursor=pointer]:
+            - /url: /ui/capabilities
+            - generic [ref=e55]: Catalog
+          - link "Guides & API" [ref=e56] [cursor=pointer]:
+            - /url: /ui/learn
+            - generic [ref=e57]: Guides & API
+  - main [ref=e58]:
+    - generic [ref=e59]:
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]: Runtime
+          - generic [ref=e63]:
+            - generic [ref=e64]: Admin up 5m 2s
+            - generic [ref=e65]: Logging active
+        - generic [ref=e66]:
+          - generic [ref=e67]: Current job
+          - paragraph [ref=e68]: Verify captured traffic
+      - generic [ref=e69]:
+        - button "Admin key saved" [ref=e70] [cursor=pointer]
+        - link "Open help" [ref=e71] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e72] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e74]:
+      - generic [ref=e75]:
+        - generic [ref=e76]:
+          - paragraph [ref=e78]: Live Buffer
+          - generic [ref=e79]:
+            - heading "Event Inspector" [level=1] [ref=e81]
+            - paragraph [ref=e83]: Inspect the recent canonical event buffer, search across shaped payloads, and verify redaction, enrichment, and routing behavior without leaving PlugCore.
+        - generic [ref=e84]:
+          - generic [ref=e86]:
+            - button "Pause Live" [ref=e87] [cursor=pointer]:
+              - generic [ref=e88]: Pause Live
+            - button "Clear Buffer" [ref=e89] [cursor=pointer]:
+              - generic [ref=e90]: Clear Buffer
+          - generic [ref=e91]:
+            - link "Learn more" [ref=e92] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-event-inspector
+            - button "Help for Live Event Inspector" [ref=e94] [cursor=pointer]: i
+      - generic [ref=e95]:
+        - generic [ref=e96]:
+          - generic [ref=e97]:
+            - paragraph [ref=e98]: Next move
+            - generic [ref=e99]:
+              - heading "Traffic is flowing. Review destinations next" [level=2] [ref=e100]
+              - paragraph [ref=e101]: You have live evidence that PlugCore is capturing and shaping requests. Open Destinations to choose or verify where that traffic ships out of process.
+            - generic [ref=e102]: 2 event(s) are currently buffered for inspection. /checkout is the busiest matched path right now.
+          - generic [ref=e103]:
+            - link "Open Destinations" [ref=e104] [cursor=pointer]:
+              - /url: /ui/outputs
+            - link "Open Delivery" [ref=e105] [cursor=pointer]:
+              - /url: /ui/delivery
+        - generic [ref=e106]:
+          - article [ref=e107]:
+            - generic [ref=e108]:
+              - paragraph [ref=e109]: Matched Events
+              - generic [ref=e110]: "2"
+            - paragraph [ref=e111]: 2 event(s) currently buffered live
+          - article [ref=e112]:
+            - generic [ref=e113]:
+              - paragraph [ref=e114]: Failure Signals
+              - generic [ref=e115]: "0"
+            - paragraph [ref=e116]: 2xx is the loudest failure class in the current slice
+          - article [ref=e117]:
+            - generic [ref=e118]:
+              - paragraph [ref=e119]: Unique Paths
+              - generic [ref=e120]: "2"
+            - paragraph [ref=e121]: /checkout is the busiest path in the matched buffer
+          - article [ref=e122]:
+            - generic [ref=e123]:
+              - paragraph [ref=e124]: Active Filters
+              - generic [ref=e125]: "0"
+            - paragraph [ref=e126]: Showing the full recent-event slice without additional filters
+      - generic [ref=e129]:
+        - generic [ref=e130]:
+          - generic [ref=e132]:
+            - generic [ref=e133]:
+              - heading "Search & Filters" [level=3] [ref=e134]
+              - paragraph [ref=e135]: Case-insensitive search across metadata and shaped payload fields.
+            - generic [ref=e136]:
+              - generic [ref=e137]: Idle
+              - button "Show search and filters" [ref=e139] [cursor=pointer]:
+                - generic [ref=e140]: Show search and filters
+          - generic [ref=e141]:
+            - generic [ref=e142]:
+              - heading "Matched Events" [level=4] [ref=e143]
+              - generic [ref=e144]:
+                - generic [ref=e147]: Live feed
+                - generic [ref=e150]: 2 in slice
+            - generic [ref=e151]:
+              - article [ref=e152]:
+                - button "#2 http.response POST /checkout Captured Apr 4, 2026, 2:47 PM Level info Status 201 1 ms Show payload" [ref=e153] [cursor=pointer]:
+                  - generic [ref=e154]:
+                    - generic [ref=e155]:
+                      - generic [ref=e156]: "#2"
+                      - generic [ref=e159]: http.response
+                      - generic [ref=e162]: POST
+                      - generic [ref=e163]: /checkout
+                    - generic [ref=e164]:
+                      - generic [ref=e165]:
+                        - generic [ref=e166]: Captured
+                        - generic [ref=e167]: Apr 4, 2026, 2:47 PM
+                      - generic [ref=e168]:
+                        - generic [ref=e169]: Level
+                        - generic [ref=e170]: info
+                      - generic [ref=e171]:
+                        - generic [ref=e172]: Status
+                        - generic [ref=e173]: "201"
+                  - generic [ref=e174]:
+                    - strong [ref=e175]: 1 ms
+                    - generic [ref=e176]: Show payload
+              - article [ref=e177]:
+                - button "#1 http.response GET /echo Captured Apr 4, 2026, 2:47 PM Level info Status 202 3 ms Show payload" [ref=e178] [cursor=pointer]:
+                  - generic [ref=e179]:
+                    - generic [ref=e180]:
+                      - generic [ref=e181]: "#1"
+                      - generic [ref=e184]: http.response
+                      - generic [ref=e187]: GET
+                      - generic [ref=e188]: /echo
+                    - generic [ref=e189]:
+                      - generic [ref=e190]:
+                        - generic [ref=e191]: Captured
+                        - generic [ref=e192]: Apr 4, 2026, 2:47 PM
+                      - generic [ref=e193]:
+                        - generic [ref=e194]: Level
+                        - generic [ref=e195]: info
+                      - generic [ref=e196]:
+                        - generic [ref=e197]: Status
+                        - generic [ref=e198]: "202"
+                  - generic [ref=e199]:
+                    - strong [ref=e200]: 3 ms
+                    - generic [ref=e201]: Show payload
+        - complementary [ref=e202]:
+          - generic [ref=e204]:
+            - generic [ref=e205]:
+              - heading "Signal Slices" [level=3] [ref=e206]
+              - paragraph [ref=e207]: Quick counts from the current matched slice.
+            - generic [ref=e208]:
+              - generic [ref=e209]: 2 matches
+              - button "Show signal slices" [ref=e211] [cursor=pointer]:
+                - generic [ref=e212]: Show signal slices
+          - generic [ref=e214]:
+            - generic [ref=e215]:
+              - heading "Top Paths" [level=3] [ref=e216]
+              - paragraph [ref=e217]: The busiest matched request paths, ordered by event volume.
+            - generic [ref=e218]:
+              - generic [ref=e219]: /checkout
+              - button "Show top paths" [ref=e221] [cursor=pointer]:
+                - generic [ref=e222]: Show top paths

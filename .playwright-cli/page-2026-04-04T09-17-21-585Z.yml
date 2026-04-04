@@ -1,0 +1,159 @@
+- generic [ref=e3]:
+  - complementary "Primary navigation" [ref=e4]:
+    - generic [ref=e5]:
+      - paragraph [ref=e7]: PlugCore
+      - heading "Operator UI" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Observe traffic, shape logs, and ship them from one workspace.
+    - navigation [ref=e11]:
+      - generic [ref=e12]:
+        - paragraph [ref=e13]: Start Here
+        - generic [ref=e14]:
+          - link "Dashboard" [ref=e15] [cursor=pointer]:
+            - /url: /ui
+            - generic [ref=e16]: Dashboard
+          - link "Setup" [ref=e17] [cursor=pointer]:
+            - /url: /ui/setup
+            - generic [ref=e18]: Setup
+            - generic [ref=e19]: 1/5 complete
+          - link "Starter recipes" [ref=e20] [cursor=pointer]:
+            - /url: /ui/recipes
+            - generic [ref=e21]: Starter recipes
+      - generic [ref=e22]:
+        - paragraph [ref=e23]: Inspect
+        - generic [ref=e24]:
+          - link "Live events" [ref=e25] [cursor=pointer]:
+            - /url: /ui/events
+            - generic [ref=e26]: Live events
+          - link "Payload tests" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+            - generic [ref=e28]: Payload tests
+          - link "Channel policy" [ref=e29] [cursor=pointer]:
+            - /url: /ui/channels
+            - generic [ref=e30]: Channel policy
+          - link "Metrics" [ref=e31] [cursor=pointer]:
+            - /url: /ui/metrics
+            - generic [ref=e32]: Metrics
+      - generic [ref=e33]:
+        - paragraph [ref=e34]: Ship
+        - generic [ref=e35]:
+          - link "Destinations" [ref=e36] [cursor=pointer]:
+            - /url: /ui/outputs
+            - generic [ref=e37]: Destinations
+          - link "Delivery" [ref=e38] [cursor=pointer]:
+            - /url: /ui/delivery
+            - generic [ref=e39]: Delivery
+          - link "Recovery queue" [ref=e40] [cursor=pointer]:
+            - /url: /ui/spillover
+            - generic [ref=e41]: Recovery queue
+      - generic [ref=e42]:
+        - paragraph [ref=e43]: Build
+        - generic [ref=e44]:
+          - link "Shared templates" [ref=e45] [cursor=pointer]:
+            - /url: /ui/reuse
+            - generic [ref=e46]: Shared templates
+          - link "Processing" [ref=e47] [cursor=pointer]:
+            - /url: /ui/processing
+            - generic [ref=e48]: Processing
+          - link "Advanced config" [ref=e49] [cursor=pointer]:
+            - /url: /ui/configuration
+            - generic [ref=e50]: Advanced config
+      - generic [ref=e51]:
+        - paragraph [ref=e52]: Reference
+        - generic [ref=e53]:
+          - link "Catalog" [ref=e54] [cursor=pointer]:
+            - /url: /ui/capabilities
+            - generic [ref=e55]: Catalog
+          - link "Guides & API" [ref=e56] [cursor=pointer]:
+            - /url: /ui/learn
+            - generic [ref=e57]: Guides & API
+  - main [ref=e58]:
+    - generic [ref=e59]:
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]: Runtime
+          - generic [ref=e63]:
+            - generic [ref=e64]: Admin up 3m 3s
+            - generic [ref=e65]: Logging active
+        - generic [ref=e66]:
+          - generic [ref=e67]: Current job
+          - paragraph [ref=e68]: Verify captured traffic
+      - generic [ref=e69]:
+        - button "Admin key saved" [ref=e70] [cursor=pointer]
+        - link "Open help" [ref=e71] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e72] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e74]:
+      - generic [ref=e75]:
+        - generic [ref=e76]:
+          - paragraph [ref=e78]: Live Buffer
+          - generic [ref=e79]:
+            - heading "Event Inspector" [level=1] [ref=e81]
+            - paragraph [ref=e83]: Inspect the recent canonical event buffer, search across shaped payloads, and verify redaction, enrichment, and routing behavior without leaving PlugCore.
+        - generic [ref=e84]:
+          - generic [ref=e86]:
+            - button "Pause Live" [ref=e87] [cursor=pointer]:
+              - generic [ref=e88]: Pause Live
+            - button "Clear Buffer" [ref=e89] [cursor=pointer]:
+              - generic [ref=e90]: Clear Buffer
+          - generic [ref=e91]:
+            - link "Learn more" [ref=e92] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-event-inspector
+            - button "Help for Live Event Inspector" [ref=e94] [cursor=pointer]: i
+      - generic [ref=e96]:
+        - article [ref=e97]:
+          - generic [ref=e98]:
+            - paragraph [ref=e99]: Matched Events
+            - generic [ref=e100]: "0"
+          - paragraph [ref=e101]: 0 event(s) currently buffered live
+        - article [ref=e102]:
+          - generic [ref=e103]:
+            - paragraph [ref=e104]: Failure Signals
+            - generic [ref=e105]: "0"
+          - paragraph [ref=e106]: No failure-class matches in the current filter set
+        - article [ref=e107]:
+          - generic [ref=e108]:
+            - paragraph [ref=e109]: Unique Paths
+            - generic [ref=e110]: "0"
+          - paragraph [ref=e111]: No matched paths yet
+        - article [ref=e112]:
+          - generic [ref=e113]:
+            - paragraph [ref=e114]: Active Filters
+            - generic [ref=e115]: "0"
+          - paragraph [ref=e116]: Showing the full recent-event slice without additional filters
+      - generic [ref=e119]:
+        - generic [ref=e120]:
+          - generic [ref=e122]:
+            - generic [ref=e123]:
+              - heading "Search & Filters" [level=3] [ref=e124]
+              - paragraph [ref=e125]: Case-insensitive search across metadata and shaped payload fields.
+            - generic [ref=e126]:
+              - generic [ref=e127]: Idle
+              - button "Show search and filters" [ref=e129] [cursor=pointer]:
+                - generic [ref=e130]: Show search and filters
+          - generic [ref=e131]:
+            - generic [ref=e132]:
+              - heading "Matched Events" [level=4] [ref=e133]
+              - generic [ref=e134]:
+                - generic [ref=e137]: Live feed
+                - generic [ref=e140]: 0 in slice
+            - generic [ref=e142]:
+              - heading "No matching events" [level=3] [ref=e143]
+              - paragraph [ref=e144]: The current filters do not match anything in the recent-event buffer.
+        - complementary [ref=e145]:
+          - generic [ref=e147]:
+            - generic [ref=e148]:
+              - heading "Signal Slices" [level=3] [ref=e149]
+              - paragraph [ref=e150]: Quick counts from the current matched slice.
+            - generic [ref=e151]:
+              - generic [ref=e152]: 0 matches
+              - button "Show signal slices" [ref=e154] [cursor=pointer]:
+                - generic [ref=e155]: Show signal slices
+          - generic [ref=e157]:
+            - generic [ref=e158]:
+              - heading "Top Paths" [level=3] [ref=e159]
+              - paragraph [ref=e160]: The busiest matched request paths, ordered by event volume.
+            - generic [ref=e161]:
+              - generic [ref=e162]: No matches
+              - button "Show top paths" [ref=e164] [cursor=pointer]:
+                - generic [ref=e165]: Show top paths

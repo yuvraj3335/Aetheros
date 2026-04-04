@@ -1,0 +1,201 @@
+- generic [ref=e3]:
+  - complementary "Primary navigation" [ref=e4]:
+    - generic [ref=e5]:
+      - paragraph [ref=e7]: PlugCore
+      - heading "Operator UI" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Observe traffic, shape logs, and ship them from one workspace.
+    - navigation [ref=e11]:
+      - generic [ref=e12]:
+        - paragraph [ref=e13]: Start Here
+        - generic [ref=e14]:
+          - link "Dashboard" [ref=e15] [cursor=pointer]:
+            - /url: /ui
+            - generic [ref=e16]: Dashboard
+          - link "Setup" [ref=e17] [cursor=pointer]:
+            - /url: /ui/setup
+            - generic [ref=e18]: Setup
+            - generic [ref=e19]: 3/5 complete
+          - link "Starter recipes" [ref=e20] [cursor=pointer]:
+            - /url: /ui/recipes
+            - generic [ref=e21]: Starter recipes
+      - generic [ref=e22]:
+        - paragraph [ref=e23]: Inspect
+        - generic [ref=e24]:
+          - link "Live events" [ref=e25] [cursor=pointer]:
+            - /url: /ui/events
+            - generic [ref=e26]: Live events
+          - link "Payload tests" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+            - generic [ref=e28]: Payload tests
+          - link "Channel policy" [ref=e29] [cursor=pointer]:
+            - /url: /ui/channels
+            - generic [ref=e30]: Channel policy
+          - link "Metrics" [ref=e31] [cursor=pointer]:
+            - /url: /ui/metrics
+            - generic [ref=e32]: Metrics
+      - generic [ref=e33]:
+        - paragraph [ref=e34]: Ship
+        - generic [ref=e35]:
+          - link "Destinations" [ref=e36] [cursor=pointer]:
+            - /url: /ui/outputs
+            - generic [ref=e37]: Destinations
+          - link "Delivery" [ref=e38] [cursor=pointer]:
+            - /url: /ui/delivery
+            - generic [ref=e39]: Delivery
+          - link "Recovery queue" [ref=e40] [cursor=pointer]:
+            - /url: /ui/spillover
+            - generic [ref=e41]: Recovery queue
+      - generic [ref=e42]:
+        - paragraph [ref=e43]: Build
+        - generic [ref=e44]:
+          - link "Shared templates" [ref=e45] [cursor=pointer]:
+            - /url: /ui/reuse
+            - generic [ref=e46]: Shared templates
+          - link "Processing" [ref=e47] [cursor=pointer]:
+            - /url: /ui/processing
+            - generic [ref=e48]: Processing
+          - link "Advanced config" [ref=e49] [cursor=pointer]:
+            - /url: /ui/configuration
+            - generic [ref=e50]: Advanced config
+      - generic [ref=e51]:
+        - paragraph [ref=e52]: Reference
+        - generic [ref=e53]:
+          - link "Catalog" [ref=e54] [cursor=pointer]:
+            - /url: /ui/capabilities
+            - generic [ref=e55]: Catalog
+          - link "Guides & API" [ref=e56] [cursor=pointer]:
+            - /url: /ui/learn
+            - generic [ref=e57]: Guides & API
+  - main [ref=e58]:
+    - generic [ref=e59]:
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]: Runtime
+          - generic [ref=e63]:
+            - generic [ref=e64]: Admin up 5m 4s
+            - generic [ref=e65]: Logging active
+        - generic [ref=e66]:
+          - generic [ref=e67]: Current job
+          - paragraph [ref=e68]: Add and review remote outputs
+      - generic [ref=e69]:
+        - button "Admin key saved" [ref=e70] [cursor=pointer]
+        - link "Open help" [ref=e71] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e72] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e74]:
+      - generic [ref=e75]:
+        - generic [ref=e77]:
+          - generic [ref=e78]:
+            - heading "Outputs" [level=1] [ref=e79]
+            - paragraph [ref=e80]: Remote HTTP, OTLP, and sink-backed destinations across both logging channels.
+          - paragraph [ref=e82]: Runtime destination health comes from the live logging plugin, while draft applies still flow through the same merged config-history path used everywhere else in the operator UI.
+        - generic [ref=e83]:
+          - button "Add destination" [ref=e85] [cursor=pointer]:
+            - generic [ref=e86]: Add destination
+          - generic [ref=e87]:
+            - link "Learn more" [ref=e88] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-destination-workflows
+            - button "Help for Destination Workflows" [ref=e90] [cursor=pointer]: i
+      - generic [ref=e91]:
+        - generic [ref=e92]:
+          - paragraph [ref=e93]: Next move
+          - generic [ref=e94]:
+            - heading "Destinations are configured. Set channel policy next" [level=2] [ref=e95]
+            - paragraph [ref=e96]: Use Channel policy to decide how default and audit traffic should flow across these destinations before you tune delivery controls.
+          - generic [ref=e97]: 2 destination(s) are configured across 2 channel(s), and the live table below shows their current health and queue posture.
+        - generic [ref=e98]:
+          - link "Open Channel policy" [ref=e99] [cursor=pointer]:
+            - /url: /ui/channels
+          - link "Open Delivery" [ref=e100] [cursor=pointer]:
+            - /url: /ui/delivery
+      - generic [ref=e101]:
+        - generic [ref=e103]:
+          - generic [ref=e104]:
+            - generic [ref=e105]:
+              - heading "Current destinations" [level=2] [ref=e106]
+              - paragraph [ref=e107]: The runtime table below mirrors the live destination managers exposed by the logging plugin.
+            - generic [ref=e109]:
+              - link "Learn more" [ref=e110] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-destination-workflows
+              - button "Help for Destination Workflows" [ref=e112] [cursor=pointer]: i
+          - table [ref=e115]:
+            - rowgroup [ref=e116]:
+              - row "ID Channel Kind URL / Endpoint Profile Health Queue Sent Dropped" [ref=e117]:
+                - columnheader "ID" [ref=e118]
+                - columnheader "Channel" [ref=e119]
+                - columnheader "Kind" [ref=e120]
+                - columnheader "URL / Endpoint" [ref=e121]
+                - columnheader "Profile" [ref=e122]
+                - columnheader "Health" [ref=e123]
+                - columnheader "Queue" [ref=e124]
+                - columnheader "Sent" [ref=e125]
+                - columnheader "Dropped" [ref=e126]
+            - rowgroup [ref=e127]:
+              - row "browser-e2e-http HTTP default HTTP http://127.0.0.1:65503 generic healthy 0 / - queued now / capacity 2 0" [ref=e128]:
+                - cell "browser-e2e-http HTTP" [ref=e129]:
+                  - generic [ref=e130]:
+                    - generic [ref=e131]: browser-e2e-http
+                    - generic [ref=e132]: HTTP
+                - cell "default" [ref=e133]
+                - cell "HTTP" [ref=e134]
+                - cell "http://127.0.0.1:65503" [ref=e135]
+                - cell "generic" [ref=e136]
+                - cell "healthy" [ref=e137]:
+                  - generic [ref=e140]: healthy
+                - cell "0 / - queued now / capacity" [ref=e141]:
+                  - generic [ref=e142]:
+                    - generic [ref=e143]: 0 / -
+                    - generic [ref=e144]: queued now / capacity
+                - cell "2" [ref=e145]
+                - cell "0" [ref=e146]
+              - row "browser-e2e-http HTTP audit HTTP http://127.0.0.1:65503 generic healthy 0 / - queued now / capacity 0 0" [ref=e147]:
+                - cell "browser-e2e-http HTTP" [ref=e148]:
+                  - generic [ref=e149]:
+                    - generic [ref=e150]: browser-e2e-http
+                    - generic [ref=e151]: HTTP
+                - cell "audit" [ref=e152]
+                - cell "HTTP" [ref=e153]
+                - cell "http://127.0.0.1:65503" [ref=e154]
+                - cell "generic" [ref=e155]
+                - cell "healthy" [ref=e156]:
+                  - generic [ref=e159]: healthy
+                - cell "0 / - queued now / capacity" [ref=e160]:
+                  - generic [ref=e161]:
+                    - generic [ref=e162]: 0 / -
+                    - generic [ref=e163]: queued now / capacity
+                - cell "0" [ref=e164]
+                - cell "0" [ref=e165]
+        - complementary [ref=e166]:
+          - generic [ref=e167]:
+            - generic [ref=e169]:
+              - generic [ref=e170]:
+                - paragraph [ref=e171]: Authoring
+                - heading "Add a destination" [level=3] [ref=e172]
+                - paragraph [ref=e173]: Start from the transport you need, then keep auth and routing as small as possible.
+              - button "Show authoring guide" [ref=e176] [cursor=pointer]:
+                - generic [ref=e177]: Show authoring guide
+            - generic [ref=e178]:
+              - button "Start HTTP draft" [ref=e179] [cursor=pointer]:
+                - generic [ref=e180]: Start HTTP draft
+              - button "Start OTLP draft" [ref=e181] [cursor=pointer]:
+                - generic [ref=e182]: Start OTLP draft
+              - button "Start sink draft" [ref=e183] [cursor=pointer]:
+                - generic [ref=e184]: Start sink draft
+      - generic [ref=e185]:
+        - generic [ref=e186]:
+          - term [ref=e187]: Destinations
+          - definition [ref=e188]: "2"
+          - paragraph [ref=e189]: Live HTTP, OTLP, and sink-backed runtime rows across both channels
+        - generic [ref=e190]:
+          - term [ref=e191]: Healthy now
+          - definition [ref=e192]: "2"
+          - paragraph [ref=e193]: Destinations currently reporting healthy runtime posture
+        - generic [ref=e194]:
+          - term [ref=e195]: Needs attention
+          - definition [ref=e196]: "0"
+          - paragraph [ref=e197]: Rows currently degraded, retrying, paused, or otherwise non-healthy
+        - generic [ref=e198]:
+          - term [ref=e199]: Channels covered
+          - definition [ref=e200]: "2"
+          - paragraph [ref=e201]: Default and audit stay visible in one runtime view
