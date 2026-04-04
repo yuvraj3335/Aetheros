@@ -551,10 +551,12 @@ describe('React operator UI pages', () => {
   it('renders the channels route', async () => {
     renderOperatorUiAt('/ui/channels');
     await screen.findByRole('heading', { name: 'Channels' });
-    await screen.findByText('Default channel');
-    expect(screen.getByText('Channels In View')).toBeInTheDocument();
-    expect(screen.getByText('Remote Destinations')).toBeInTheDocument();
-    expect((await screen.findAllByText('Sampling')).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('heading', { name: 'Channel comparison' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Default' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Audit' })).toBeInTheDocument();
+    expect(screen.getByText('Delivery health')).toBeInTheDocument();
+    expect(screen.getByText(/Remote destinations/i)).toBeInTheDocument();
+    expect(screen.getByText('Sampling policy')).toBeInTheDocument();
   });
 
   it('shows a retryable unavailable state on the channels route when runtime data cannot load', async () => {
@@ -680,27 +682,31 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Event Inspector' });
     expect(await screen.findByRole('heading', { name: 'Traffic is flowing. Review destinations next' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Destinations' })).toHaveAttribute('href', '/ui/outputs');
-    expect(screen.getByRole('heading', { name: 'Matched Events' })).toBeInTheDocument();
-    expect(screen.getByText('Search & Filters')).toBeInTheDocument();
-    expect(screen.getByText('Signal Slices')).toBeInTheDocument();
-    await screen.findByRole('button', { name: /#103/i });
-    expandDisclosure('Show search and filters');
+    expect(screen.getByRole('heading', { name: 'Evidence workspace' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Recent evidence' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Selected payload' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show advanced filters' })).toBeInTheDocument();
+    await screen.findByRole('button', { name: /Inspect event #103 POST \/checkout/i });
     fireEvent.change(screen.getByPlaceholderText('status 500 checkout auth'), { target: { value: 'timeout' } });
-    expect(await screen.findByRole('button', { name: /#102/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /#103/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Inspect event #102 POST \/checkout/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Inspect event #103 POST \/checkout/i })).not.toBeInTheDocument();
   });
 
-  it('renders split timestamp and metadata hooks on expanded event rows', async () => {
+  it('renders the selected payload preview for matched events', async () => {
     renderOperatorUiAt('/ui/events');
 
     await screen.findByRole('heading', { name: 'Event Inspector' });
-    const eventButton = await screen.findByRole('button', { name: /#103/i });
+    const eventButton = await screen.findByRole('button', { name: /Inspect event #102 POST \/checkout/i });
     fireEvent.click(eventButton);
 
-    const eventRow = eventButton.closest('.runtime-event-card');
-    expect(eventRow?.querySelector('.timestamp-text')).not.toBeNull();
-    expect(eventRow?.querySelector('.meta-cluster-label')).not.toBeNull();
-    expect(eventRow?.querySelector('.code-block-runtime')).not.toBeNull();
+    expect(eventButton).toHaveAttribute('aria-pressed', 'true');
+    const selectedPayloadPanel = screen.getByRole('heading', { name: 'Selected payload' }).closest('section');
+    expect(selectedPayloadPanel).not.toBeNull();
+    expect(within(selectedPayloadPanel as HTMLElement).getByText(/Event #102 in the current matched slice/i)).toBeInTheDocument();
+    expect(within(selectedPayloadPanel as HTMLElement).getByText('/checkout')).toBeInTheDocument();
+    expect(within(selectedPayloadPanel as HTMLElement).getByText(/upstream timeout/i)).toBeInTheDocument();
+    expect(within(selectedPayloadPanel as HTMLElement).getByText('Stored exactly as emitted')).toBeInTheDocument();
+    expect((selectedPayloadPanel as HTMLElement).querySelector('[data-slot="code-block"]')).not.toBeNull();
   });
 
   it('renders the payload simulator route', async () => {

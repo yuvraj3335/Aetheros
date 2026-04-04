@@ -11,12 +11,13 @@
 <!-- Changed 2026-04-05: completed P124-T1 by re-auditing the migrated operator UI against R1–R8 plus the 2026-04-04 Section 9.2 diagnosis, flattening the migrated shadcn control/background treatment, restoring an intentional outline button variant, removing the duplicate Outputs empty-state CTA cluster, capturing full 15-route desktop/mobile before/after Playwright evidence under output/playwright/p124-t1-{before,after}/, validating lint/build/full test, and advancing the active UI path to P124-T2 while leaving P82-T4 available in parallel. -->
 <!-- Changed 2026-04-05: completed P124-T2 by finishing the post-migration aesthetic alignment pass across the shell, shared primitives, dashboard evidence framing, Learn workspace hierarchy, and mobile split-template ordering; differentiating destructive vs error button variants; capturing full 15-route desktop/mobile before/after Playwright evidence under output/playwright/p124-t2-{before,after}/; validating lint/build/full test; closing P124; and advancing the active UI path to P114-T1 while leaving P82-T4 available in parallel. -->
 <!-- Changed 2026-04-05: completed P114-T1 by rebuilding the dashboard into distinct first-run/configured/live-evidence states with one dominant CTA when traffic is absent, one primary evidence block when traffic is present, and subordinate collapsed disclosures for shortcuts/channel posture/catalog; capturing the live Playwright baseline during implementation plus retaining final desktop/mobile dashboard-state artifacts under output/playwright/p114-t1-after/; validating lint/build/full test; closing P114; and advancing the active UI path to P115-T1 while leaving P82-T4 available in parallel. -->
+<!-- Changed 2026-04-05: completed P115-T1 by rebuilding Events around a row-first evidence workspace plus selected-payload review surface, rebuilding Channels around one shared row-first comparison spine, capturing desktop/mobile before-and-after Playwright evidence under output/playwright/p115-t1-{before,after}/ with final R3 measurements (Events main 74.6% / rail 23.2%, Channels main 100%), validating lint/build/full test, and advancing the active UI path to P115-T2 while leaving P82-T4 available in parallel. -->
 <!-- Changed 2026-04-04: full codebase audit seeded P125 plus P85-T6, P87-T4, and P88-T4. P125 later corrected the stale dashboard totals from 266/191 to the manually recounted 264 total tasks with 197 done, 63 pending, and 4 superseded. -->
 <!-- Changed 2026-04-04: completed P125-T1 and P125-T2 by archiving historical tracker detail into docs/PROGRESS_ARCHIVE.md, shrinking docs/PROGRESS_TRACKER.md below 100KB, reconciling AGENTS.md and MASTER_PLAN.md with the archival workflow, and revalidating dashboard/header counts. -->
 > **Last Updated:** 2026-04-05
 > **Current Phase:** P115 — Runtime operations surface recovery (Recovery II content rebuild) / P82 — Enterprise security posture and IAM foundation (security path)
-> **Current Task:** P115-T1 — Events and Channels dense-workspace rebuild
-> **Overall Status:** 264 total tasks; 204 done; 56 pending; 4 superseded. PlugCore has broad functional coverage, the 2026-04-04 UI re-audit remains the current truth, historical task detail now lives in `docs/PROGRESS_ARCHIVE.md`, `P124` and `P114` are now complete, and `P115-T1` is the next recommended implementation task while `P82-T4`, `P94-T1`, and `P108-T1` remain parallel candidates.
+> **Current Task:** P115-T2 — Delivery, Spillover, Metrics, and Simulator recovery
+> **Overall Status:** 264 total tasks; 205 done; 55 pending; 4 superseded. PlugCore has broad functional coverage, the 2026-04-04 UI re-audit remains the current truth, historical task detail now lives in `docs/PROGRESS_ARCHIVE.md`, `P124`, `P114`, and `P115-T1` are now complete, and `P115-T2` is the next recommended implementation task while `P82-T4`, `P94-T1`, and `P108-T1` remain parallel candidates.
 
 ---
 
@@ -158,12 +159,12 @@
 | P124 | Post-migration standards re-audit and visual alignment | done | 2 | 2 |
 | | **--- Enterprise UI Recovery II (Content Rebuilds, after P124) ---** | | | |
 | P114 | Dashboard first-impression rebuild | done | 1 | 1 |
-| P115 | Runtime operations surface recovery | pending | 2 | 0 |
+| P115 | Runtime operations surface recovery | pending | 2 | 1 |
 | P116 | Guided workflow recovery | pending | 2 | 0 |
 | P117 | Policy library and config-review recovery | pending | 2 | 0 |
 | P118 | Discovery, catalog, and help recovery | pending | 2 | 0 |
 | P119 | Final token polish, responsive hardening, and certification | pending | 2 | 0 |
-| **Total** | | | **264** | **204** |
+| **Total** | | | **264** | **205** |
 
 ---
 
@@ -334,7 +335,7 @@
 
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
-| P115-T1 | Events and Channels dense-workspace rebuild | pending | P114-T1 | — | — | — | — | — | Events becomes evidence-first with denser workspace. Channels uses row-first comparison. R3 must pass. |
+| P115-T1 | Events and Channels dense-workspace rebuild | done | P114-T1 | Codex GPT-5 | 2026-04-05 | 2026-04-05 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `output/playwright/p115-t1-{before,after}/{desktop,mobile}/*`, `src/ui/react-app/src/routes/{channels-page,events-page}.tsx`, `tests/unit/ui-react/operator-ui-pages.test.tsx` | Playwright before/after captured under `output/playwright/p115-t1-{before,after}/` at `1440x1600` and `430x1200` for Events and Channels; final R3 desktop measurements: Events workspace main `824px / 1104px = 74.6%` with support rail `256px / 1104px = 23.2%`; Channels workspace main `1152px / 1152px = 100%`; `npm run lint`; `npm run build`; `npm test` (91 Vitest files / 953 tests plus 4 Playwright browser flows). | Rebuilt Events into one dominant evidence surface with a row-first event table, subordinate filters/slices/paths, and a selected-payload review block; rebuilt Channels into a shared comparison table plus metric spine instead of mirrored config slabs; refreshed the route tests to assert the new surfaces and removed the stale legacy-selector assertion. |
 | P115-T2 | Delivery, Spillover, Metrics, and Simulator recovery | pending | P115-T1 | — | — | — | — | — | Denser primary workspaces. Simulator result order: summary → run facts → evidence tabs. No "empty but crowded" pages. |
 
 ### Phase 116: Guided Workflow Recovery (Recovery II)
@@ -371,6 +372,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-04-05 | P115-T1 | Rebuilt the Runtime recovery slice for Events and Channels: Events now leads with one dense evidence table, a selected-payload review surface, and subordinate filters/slices/path summaries, while Channels now reads as one shared row-first comparison spine with channel metrics above it instead of mirrored config slabs. Captured before/after desktop/mobile Playwright evidence under `output/playwright/p115-t1-{before,after}/`, measured final R3 at Events main `74.6%` / rail `23.2%` and Channels main `100%`, and re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (91 Vitest files, 953 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-05 | P114-T1 | Rebuilt the dashboard into distinct first-run/no-traffic, configured/no-traffic, and live-evidence states using the shared shadcn/Tailwind component layer; reduced above-fold duplication so no-traffic states keep exactly one dominant CTA and the live state keeps one primary evidence block with shortcuts/catalog/channel posture behind collapsed disclosures; refreshed the dashboard unit/guardrail/browser coverage plus shared first-run fixtures; re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (91 Vitest files, 953 tests, and 4 Playwright browser flows passing); captured the live Playwright baseline during implementation; and retained the final dashboard desktop/mobile artifacts under `output/playwright/p114-t1-after/`. | Codex GPT-5 |
 | 2026-04-05 | P124-T2 | Completed the final post-migration aesthetic-alignment pass by tightening the shared shell/page-template/mobile hierarchy, flattening the remaining heavy component treatment, differentiating destructive actions from inline error controls, replacing the dashboard’s raw-JSON-first evidence story with fact-first disclosed evidence, and collapsing Learn into one question-first desk plus one quieter endpoint workspace. Re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (91 Vitest files, 953 tests, and 4 Playwright browser flows passing), then captured full 15-route desktop/mobile before-and-after evidence under `output/playwright/p124-t2-{before,after}/{desktop,mobile}/` and advanced the active UI path to `P114-T1`. | Codex GPT-5 |
 | 2026-04-05 | P124-T1 | Re-audited the post-migration UI against R1–R8 and the 2026-04-04 Section 9.2 diagnosis, confirmed the shared shell/layout budgets still hold (`9` primary nav destinations, `38px` non-contextual chrome, `88px` contextual chrome, and a `13rem` support-rail cap), flattened the migrated shadcn control/background treatment, restored a distinct `outline` button variant, removed the duplicate Outputs empty-state CTA cluster, re-ran the focused React UI suites plus `npm run lint`, `npm run build`, and full `npm test` successfully (91 Vitest files, 952 tests, and 4 Playwright browser flows passing), then captured full desktop/mobile before-and-after route evidence under `output/playwright/p124-t1-{before,after}/{desktop,mobile}/.playwright-cli/` and advanced the active UI path to `P124-T2`. | Codex GPT-5 |
@@ -396,7 +398,7 @@
 
 ## Next Recommended Task
 
-**P115-T1** — Events and Channels dense-workspace rebuild. `P114` is now complete, so the active UI path advances to the runtime-operations recovery slice: make Events evidence-first and denser while rebuilding Channels around row-first comparison instead of mirrored config slabs.
+**P115-T2** — Delivery, Spillover, Metrics, and Simulator recovery. `P115-T1` is now complete, so the runtime-operations recovery slice advances to the remaining dense-surface routes: tighten Delivery, Spillover, and Metrics around denser primary workspaces and re-order Simulator around result-first summary → run facts → evidence tabs.
 
 **Parallel security track:** `P82-T4` (supply chain and SBOM documentation) remains active. `P94-T1` and `P108-T1` still can run in parallel with both tracks.
 
@@ -413,4 +415,4 @@
 >
 > **Current state:** 264 total tasks; 204 done; 56 pending; 4 superseded. `P124` and `P114` are complete, and the active implementation path is now `P115–P119` followed by the remaining security/documentation/test tracks. `P82-T4`, `P94-T1`, and `P108-T1` remain valid parallel tracks. Historical completed detail that used to bloat this tracker now lives in `docs/PROGRESS_ARCHIVE.md`.
 >
-> **Roadmap note:** `P100–P106` remain historical partial success after the 2026-04-04 re-audit invalidated `P106-T2` certification. `P110–P113` are complete structural Recovery II phases. `P120`, `P121`, `P122`, `P123`, `P124`, and `P114` are complete migration/re-audit/content-rebuild phases. `P115-T1` is the next recommended task.
+> **Roadmap note:** `P100–P106` remain historical partial success after the 2026-04-04 re-audit invalidated `P106-T2` certification. `P110–P113` are complete structural Recovery II phases. `P120`, `P121`, `P122`, `P123`, `P124`, `P114`, and `P115-T1` are complete migration/re-audit/content-rebuild phases. `P115-T2` is the next recommended task.
