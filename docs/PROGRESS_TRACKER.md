@@ -13,12 +13,13 @@
 <!-- Changed 2026-04-05: completed P114-T1 by rebuilding the dashboard into distinct first-run/configured/live-evidence states with one dominant CTA when traffic is absent, one primary evidence block when traffic is present, and subordinate collapsed disclosures for shortcuts/channel posture/catalog; capturing the live Playwright baseline during implementation plus retaining final desktop/mobile dashboard-state artifacts under output/playwright/p114-t1-after/; validating lint/build/full test; closing P114; and advancing the active UI path to P115-T1 while leaving P82-T4 available in parallel. -->
 <!-- Changed 2026-04-05: completed P115-T1 by rebuilding Events around a row-first evidence workspace plus selected-payload review surface, rebuilding Channels around one shared row-first comparison spine, capturing desktop/mobile before-and-after Playwright evidence under output/playwright/p115-t1-{before,after}/ with final R3 measurements (Events main 74.6% / rail 23.2%, Channels main 100%), validating lint/build/full test, and advancing the active UI path to P115-T2 while leaving P82-T4 available in parallel. -->
 <!-- Changed 2026-04-05: completed P115-T2 by rebuilding Delivery, Spillover, and Metrics around denser row-first runtime workspaces plus narrower utility rails, re-ordering Simulator to summary → run facts → evidence tabs with policy context moved into the rerun rail, capturing desktop/mobile before-and-after Playwright evidence under output/playwright/p115-t2-{before,after}/ with final desktop main/rail measurements of Delivery `75.0% / 23.2%`, Spillover `76.4% / 21.7%`, Metrics `76.4% / 21.7%`, and Simulator `74.7% / 23.6%`, validating lint/build/full test, closing P115, and advancing the active UI path to P116-T1 while leaving P82-T4 available in parallel. -->
+<!-- Changed 2026-04-05: completed P116-T1 by collapsing Setup into one dominant authoring column, integrating partner-path framing plus current-step checklist/progress into the main workspace, moving review readiness framing ahead of raw JSON/YAML evidence with collapsed disclosures, capturing desktop/mobile before-and-after Playwright evidence under output/playwright/p116-t1-{before,after}/ with final R3 measurement of Setup main `100%` / rail `0%` and R6 evidence of zero raw code blocks above the fold at both target sizes, validating lint/build/full test, and advancing the active UI path to P116-T2 while leaving P82-T4 available in parallel. -->
 <!-- Changed 2026-04-04: full codebase audit seeded P125 plus P85-T6, P87-T4, and P88-T4. P125 later corrected the stale dashboard totals from 266/191 to the manually recounted 264 total tasks with 197 done, 63 pending, and 4 superseded. -->
 <!-- Changed 2026-04-04: completed P125-T1 and P125-T2 by archiving historical tracker detail into docs/PROGRESS_ARCHIVE.md, shrinking docs/PROGRESS_TRACKER.md below 100KB, reconciling AGENTS.md and MASTER_PLAN.md with the archival workflow, and revalidating dashboard/header counts. -->
 > **Last Updated:** 2026-04-05
 > **Current Phase:** P116 — Guided workflow recovery (Recovery II content rebuild) / P82 — Enterprise security posture and IAM foundation (security path)
-> **Current Task:** P116-T1 — Setup guided authoring and review recovery
-> **Overall Status:** 264 total tasks; 206 done; 54 pending; 4 superseded. PlugCore has broad functional coverage, the 2026-04-04 UI re-audit remains the current truth, historical task detail now lives in `docs/PROGRESS_ARCHIVE.md`, `P124`, `P114`, and `P115` are now complete, and `P116-T1` is the next recommended implementation task while `P82-T4`, `P94-T1`, and `P108-T1` remain parallel candidates.
+> **Current Task:** P116-T2 — Outputs empty/draft/configured template split
+> **Overall Status:** 264 total tasks; 207 done; 53 pending; 4 superseded. PlugCore has broad functional coverage, the 2026-04-04 UI re-audit remains the current truth, historical task detail now lives in `docs/PROGRESS_ARCHIVE.md`, `P124`, `P114`, `P115`, and `P116-T1` are now complete, and `P116-T2` is the next recommended implementation task while `P82-T4`, `P94-T1`, and `P108-T1` remain parallel candidates.
 
 ---
 
@@ -161,11 +162,11 @@
 | | **--- Enterprise UI Recovery II (Content Rebuilds, after P124) ---** | | | |
 | P114 | Dashboard first-impression rebuild | done | 1 | 1 |
 | P115 | Runtime operations surface recovery | done | 2 | 2 |
-| P116 | Guided workflow recovery | pending | 2 | 0 |
+| P116 | Guided workflow recovery | pending | 2 | 1 |
 | P117 | Policy library and config-review recovery | pending | 2 | 0 |
 | P118 | Discovery, catalog, and help recovery | pending | 2 | 0 |
 | P119 | Final token polish, responsive hardening, and certification | pending | 2 | 0 |
-| **Total** | | | **264** | **206** |
+| **Total** | | | **264** | **207** |
 
 ---
 
@@ -343,7 +344,7 @@
 
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
-| P116-T1 | Setup guided authoring and review recovery | pending | P115-T2 | — | — | — | — | — | One dominant authoring column. No detached summary rail. Summary before raw config on review (R6). R3 must pass. |
+| P116-T1 | Setup guided authoring and review recovery | done | P115-T2 | Codex GPT-5 | 2026-04-05 | 2026-04-05 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `output/playwright/p116-t1-{before,after}/{desktop,mobile}/*`, `src/ui/react-app/src/routes/setup-page.tsx`, `tests/unit/ui-react/{operator-ui-auth,operator-ui-guardrails,operator-ui-pages,operator-ui-shell}.test.tsx` | Playwright before/after captured under `output/playwright/p116-t1-{before,after}/` at `1440x1600` and `430x1200` for the default setup flow, Datadog welcome path, and review state; final R3 measurement: Setup workspace main `100%` / support rail `0%`; final R6 measurement: summary/revision context stays above the raw config and the first code block remains hidden behind the `JSON Preview` disclosure at both target sizes; `npm run lint`; `npm run build`; `npm test` (91 Vitest files / 954 tests plus 4 Playwright browser flows). | Rebuilt Setup into one dominant authoring column, removed the detached summary rail, kept partner-path framing inside the main workspace, and turned review evidence into a readiness-summary-first surface with raw JSON/YAML demoted to supporting disclosures. |
 | P116-T2 | Outputs empty/draft/configured template split | pending | P116-T1 | — | — | — | — | — | Separate templates for empty/draft/configured states. R8 must pass for Outputs. |
 
 ### Phase 117: Policy Library and Config-Review Recovery (Recovery II)
@@ -373,6 +374,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-04-05 | P116-T1 | Rebuilt Setup into a single dominant authoring column by removing the detached workflow rail, integrating partner-path framing plus current-step checklist/progress into the main workspace, and moving review evidence into a readiness-summary-first surface with raw JSON/YAML hidden behind supporting disclosures. Captured before/after desktop/mobile Playwright evidence under `output/playwright/p116-t1-{before,after}/`, measured final R3 at Setup main `100%` / rail `0%`, confirmed R6 by keeping zero raw code blocks above the fold at both target sizes, and re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (91 Vitest files, 954 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-05 | P115-T2 | Rebuilt Delivery, Spillover, and Metrics into denser row-first runtime workspaces with narrower connected utility rails, then re-ordered Simulator around result summary → run facts → evidence tabs with policy context moved into the rerun rail. Captured before/after desktop/mobile Playwright evidence under `output/playwright/p115-t2-{before,after}/`, measured final desktop main/rail widths at Delivery `75.0% / 23.2%`, Spillover `76.4% / 21.7%`, Metrics `76.4% / 21.7%`, and Simulator `74.7% / 23.6%`, and re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (91 Vitest files, 953 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-05 | P115-T1 | Rebuilt the Runtime recovery slice for Events and Channels: Events now leads with one dense evidence table, a selected-payload review surface, and subordinate filters/slices/path summaries, while Channels now reads as one shared row-first comparison spine with channel metrics above it instead of mirrored config slabs. Captured before/after desktop/mobile Playwright evidence under `output/playwright/p115-t1-{before,after}/`, measured final R3 at Events main `74.6%` / rail `23.2%` and Channels main `100%`, and re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (91 Vitest files, 953 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-05 | P114-T1 | Rebuilt the dashboard into distinct first-run/no-traffic, configured/no-traffic, and live-evidence states using the shared shadcn/Tailwind component layer; reduced above-fold duplication so no-traffic states keep exactly one dominant CTA and the live state keeps one primary evidence block with shortcuts/catalog/channel posture behind collapsed disclosures; refreshed the dashboard unit/guardrail/browser coverage plus shared first-run fixtures; re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (91 Vitest files, 953 tests, and 4 Playwright browser flows passing); captured the live Playwright baseline during implementation; and retained the final dashboard desktop/mobile artifacts under `output/playwright/p114-t1-after/`. | Codex GPT-5 |
@@ -400,7 +402,7 @@
 
 ## Next Recommended Task
 
-**P116-T1** — Setup guided authoring and review recovery. `P115` is now complete, so the Recovery II content rebuild path advances to Setup: collapse the route into one dominant authoring column, remove detached summary-rail behavior, and keep review/apply states summary-first before raw config.
+**P116-T2** — Outputs empty/draft/configured template split. `P116-T1` is now complete, so the Recovery II guided-workflow path advances to Outputs: split the route into distinct empty, draft, and configured templates so the default state has one obvious CTA, the draft state prioritizes authoring, and the configured state prioritizes inspection.
 
 **Parallel security track:** `P82-T4` (supply chain and SBOM documentation) remains active. `P94-T1` and `P108-T1` still can run in parallel with both tracks.
 
@@ -415,6 +417,6 @@
 > 4. Read `docs/PROGRESS_ARCHIVE.md` when you need historical completed-task detail or older tracker context.
 > 5. Read `docs/UI_BACKEND_ARCHITECTURE.md` for admin/UI work and `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` Section 8 for `P110–P124`/`P114–P119` UI tasks.
 >
-> **Current state:** 264 total tasks; 206 done; 54 pending; 4 superseded. `P124`, `P114`, and `P115` are complete, and the active implementation path is now `P116–P119` followed by the remaining security/documentation/test tracks. `P82-T4`, `P94-T1`, and `P108-T1` remain valid parallel tracks. Historical completed detail that used to bloat this tracker now lives in `docs/PROGRESS_ARCHIVE.md`.
+> **Current state:** 264 total tasks; 207 done; 53 pending; 4 superseded. `P124`, `P114`, `P115`, and `P116-T1` are complete, and the active implementation path is now `P116–P119` followed by the remaining security/documentation/test tracks. `P82-T4`, `P94-T1`, and `P108-T1` remain valid parallel tracks. Historical completed detail that used to bloat this tracker now lives in `docs/PROGRESS_ARCHIVE.md`.
 >
-> **Roadmap note:** `P100–P106` remain historical partial success after the 2026-04-04 re-audit invalidated `P106-T2` certification. `P110–P113` are complete structural Recovery II phases. `P120`, `P121`, `P122`, `P123`, `P124`, `P114`, and `P115` are complete migration/re-audit/content-rebuild phases. `P116-T1` is the next recommended task.
+> **Roadmap note:** `P100–P106` remain historical partial success after the 2026-04-04 re-audit invalidated `P106-T2` certification. `P110–P113` are complete structural Recovery II phases. `P120`, `P121`, `P122`, `P123`, `P124`, `P114`, `P115`, and `P116-T1` are complete migration/re-audit/content-rebuild phases. `P116-T2` is the next recommended task.

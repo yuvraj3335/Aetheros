@@ -3,7 +3,7 @@ import { dump as toYaml } from 'js-yaml';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { ConfigResponse, LoggingConfig } from '../../../../shared/api-types.js';
-import { AuthoringGuide, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
+import { AuthoringLeadBand, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
 import {
   Badge,
@@ -36,9 +36,9 @@ import {
   EYEBROW_CLASS,
   MUTED_COPY_CLASS,
   SECTION_TITLE_CLASS,
-  SUPPORT_RAIL_CLASS,
   SURFACE_CARD_CLASS,
 } from '../lib/ui-classnames.js';
+import type { PreflightResponse } from '../types/api.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 
 const STEPS = ['Basics', 'Local Outputs', 'Remote Destination', 'Delivery', 'Privacy', 'Audit', 'Review'] as const;
@@ -53,40 +53,42 @@ const STEP_SUMMARIES = [
   'Decide how much high-signal traffic should land in the audit channel.',
   'Validate the merged draft, export it, and apply it through the standard config-history path.',
 ] as const;
+const PREFLIGHT_CATEGORY_ORDER = ['validation', 'reusable', 'secrets', 'spillover', 'connectivity'] as const;
 const WORKFLOW_SECTION_STACK_CLASS = 'grid gap-4';
-const STEP_RAIL_CLASS = 'grid gap-2 border-t border-[var(--border-subtle)] pt-2';
-const STEP_PILLS_CLASS = 'flex flex-wrap items-center justify-end gap-2';
-const STEP_FACTS_CLASS = 'grid gap-2';
+const STEP_CHECKLIST_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
+const STEP_PILLS_CLASS = 'flex flex-wrap items-center gap-2';
+const STEP_FACTS_CLASS = 'grid gap-4 min-[960px]:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]';
 const COMPACT_LIST_CLASS = 'm-0 mt-2 list-disc grid gap-2 pl-4 text-[var(--text-muted)]';
 const STEP_CARD_CLASS = `${SURFACE_CARD_CLASS} min-w-0`;
-const JOURNEY_BAND_CLASS =
-  'grid items-start gap-5 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-[var(--route-content-inline)] py-5 shadow-none ring-1 ring-[var(--border-subtle)]/60 min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]';
-const JOURNEY_BAND_MAIN_CLASS = 'grid min-w-0 gap-4';
-const JOURNEY_BAND_COPY_CLASS = 'min-w-0';
-const JOURNEY_STATS_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
-const JOURNEY_BAND_SIDE_CLASS = 'grid min-w-0 gap-4 border-l border-[var(--border-subtle)] pl-5';
-const STEP_FRAME_CLASS =
-  'grid items-start gap-4 border-b border-[var(--border-subtle)] pb-5 min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(14rem,0.8fr)]';
-const STEP_FRAME_COPY_CLASS = 'min-w-0';
-const STEP_FRAME_SIDE_CLASS = 'grid min-w-0 gap-4';
+const WORKSPACE_HEADER_CLASS = 'grid gap-5 border-b border-[var(--border-subtle)] pb-5';
+const WORKSPACE_SUMMARY_CLASS =
+  'grid items-start gap-4 min-[960px]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]';
+const WORKSPACE_SUMMARY_COPY_CLASS = 'min-w-0';
+const WORKSPACE_SUMMARY_FACTS_CLASS = 'grid gap-4';
+const STEP_NAV_SCROLL_CLASS = 'overflow-x-auto pb-1';
+const STEP_NAV_LIST_CLASS = 'flex min-w-max gap-2 min-[960px]:grid min-[960px]:min-w-0 min-[960px]:grid-cols-7';
+const STEP_NAV_BUTTON_BASE_CLASS =
+  'grid min-w-[8.75rem] gap-1 rounded-[var(--radius-md)] border px-3 py-3 text-left transition-[border-color,background-color,color] min-[960px]:min-w-0';
+const STEP_NAV_BUTTON_ACTIVE_CLASS =
+  `${STEP_NAV_BUTTON_BASE_CLASS} border-[var(--accent-border)] bg-[var(--surface-accent-soft)] text-[var(--accent-deep)] shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.4)]`;
+const STEP_NAV_BUTTON_COMPLETE_CLASS =
+  `${STEP_NAV_BUTTON_BASE_CLASS} border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-soft)] hover:border-[var(--border)] hover:text-[var(--text)]`;
+const STEP_NAV_BUTTON_PENDING_CLASS =
+  `${STEP_NAV_BUTTON_BASE_CLASS} border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--text-soft)] hover:border-[var(--border)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]`;
+const STEP_NAV_LABEL_CLASS = 'text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-dim)]';
+const STEP_NAV_TITLE_CLASS = 'text-sm font-semibold leading-snug';
+const STEP_WELCOME_CLASS =
+  'grid gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-4';
 const ACTION_ROW_CLASS = `${BUTTON_ROW_CLASS} pt-2`;
 const REVIEW_GRID_CLASS =
   'grid items-start gap-4 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(15rem,0.85fr)]';
-const PREVIEW_PANEL_CLASS =
-  'grid gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
-const PREVIEW_PANEL_HEAD_CLASS = 'flex flex-wrap items-start justify-between gap-4';
+const PREVIEW_PANEL_CLASS = 'grid gap-4';
 const REVIEW_DISCLOSURE_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
-const PROGRESS_STACK_CLASS = 'mt-4 grid gap-4';
-const PATH_CALLOUT_CLASS = 'grid gap-2';
-const WIZARD_STEPS_CLASS = 'grid gap-2';
-const WIZARD_STEP_BASE_CLASS =
-  'grid gap-2 border-t border-[var(--border-subtle)] bg-transparent px-0 py-4 text-left transition-[border-color,color,background-color] first:border-t-0 first:pt-0 hover:border-[var(--border)] hover:bg-[var(--surface-hover)] hover:text-[var(--accent-deep)]';
-const WIZARD_STEP_ACTIVE_CLASS =
-  `${WIZARD_STEP_BASE_CLASS} border-[var(--accent-border)] bg-[var(--surface-accent-soft)] text-[var(--accent-deep)] shadow-[inset_2px_0_0_var(--accent)]`;
-const WIZARD_STEP_COMPLETE_CLASS = `${WIZARD_STEP_BASE_CLASS} text-[var(--text-soft)]`;
 
 type WelcomeSetupPath = 'datadog' | 'elastic' | 'loki' | 'otlp' | 'local';
 type SetupDestinationTransport = Exclude<SetupDraft['destinationType'], 'none'>;
+type PreflightCategoryKey = typeof PREFLIGHT_CATEGORY_ORDER[number];
+type PreflightStatus = PreflightResponse['categories'][PreflightCategoryKey]['status'];
 
 interface SetupDraft {
   preset: string;
@@ -407,10 +409,72 @@ function describePrivacyChoice(draft: SetupDraft): string {
   return masking === 'No masking' ? redaction : `${redaction} + ${masking}`;
 }
 
+function formatPreflightCategoryLabel(category: PreflightCategoryKey): string {
+  if (category === 'validation') {
+    return 'Validation';
+  }
+  if (category === 'reusable') {
+    return 'Reusable config';
+  }
+  if (category === 'secrets') {
+    return 'Credential posture';
+  }
+  if (category === 'spillover') {
+    return 'Spillover readiness';
+  }
+  return 'Connectivity';
+}
+
+function formatPreflightStatusLabel(status: PreflightStatus): string {
+  if (status === 'pass') {
+    return 'Pass';
+  }
+  if (status === 'fail') {
+    return 'Fail';
+  }
+  if (status === 'warn') {
+    return 'Warn';
+  }
+  return 'Skip';
+}
+
+function getPreflightBadgeTone(status: PreflightStatus): 'success' | 'warning' | 'error' | 'info' {
+  if (status === 'pass') {
+    return 'success';
+  }
+  if (status === 'fail') {
+    return 'error';
+  }
+  if (status === 'warn') {
+    return 'warning';
+  }
+  return 'info';
+}
+
+function getPreflightNoticeTone(result: PreflightResponse): 'info' | 'warning' | 'danger' {
+  if (result.summary.failed > 0) {
+    return 'danger';
+  }
+  if (result.summary.warnings > 0 || result.summary.skipped > 0) {
+    return 'warning';
+  }
+  return 'info';
+}
+
+function getPreflightHeadline(result: PreflightResponse): string {
+  if (result.summary.failed > 0) {
+    return `Preflight found ${result.summary.failed} failing check${result.summary.failed === 1 ? '' : 's'} that should be fixed before apply.`;
+  }
+  if (result.summary.warnings > 0 || result.summary.skipped > 0) {
+    return `Preflight completed with ${result.summary.warnings} warning${result.summary.warnings === 1 ? '' : 's'} and ${result.summary.skipped} skipped check${result.summary.skipped === 1 ? '' : 's'}.`;
+  }
+  return 'Preflight passed across validation, reusable config, credential, spillover, and connectivity checks.';
+}
+
 function buildStepGuide(
   step: number,
   draft: SetupDraft,
-  preflightResult: Record<string, unknown> | null,
+  preflightResult: PreflightResponse | null,
 ): {
   title: string;
   summary: string;
@@ -537,7 +601,7 @@ function buildStepGuide(
 
 const SetupFieldSection = AuthoringSection;
 
-function SetupStepRail({
+function SetupStepChecklist({
   step,
   guide,
   welcomePath,
@@ -548,8 +612,8 @@ function SetupStepRail({
 }): JSX.Element {
   return (
     <DisclosureSection
-      className={STEP_RAIL_CLASS}
-      defaultOpen={false}
+      className={STEP_CHECKLIST_CLASS}
+      defaultOpen={step === STEPS.length - 1}
       eyebrow={`Step ${step + 1} of ${STEPS.length}`}
       meta={(
         <div className={STEP_PILLS_CLASS}>
@@ -557,20 +621,25 @@ function SetupStepRail({
           {welcomePath ? <Badge tone="success">{getWelcomePathLabel(welcomePath)}</Badge> : <Badge tone="muted">Live-config merge</Badge>}
         </div>
       )}
-      openLabel="Show checklist"
-      closeLabel="Hide checklist"
-      summary="Use the current-step checklist without leaving the active form."
+      openLabel="Show current-step checklist"
+      closeLabel="Hide current-step checklist"
+      summary="Keep the step-specific guardrails and merge facts close without leaving the main authoring column."
       title={guide.title}
     >
       <div className={STEP_FACTS_CLASS}>
-        <p className={EYEBROW_CLASS}>What To Verify</p>
-        <KeyValueList entries={guide.facts} />
+        <div className="grid gap-2">
+          <p className={EYEBROW_CLASS}>What stays true</p>
+          <KeyValueList entries={guide.facts} />
+        </div>
+        <div className="grid gap-2">
+          <p className={EYEBROW_CLASS}>Operator checklist</p>
+          <ul className={COMPACT_LIST_CLASS}>
+            {guide.bullets.map((bullet) => (
+              <li key={bullet}>{bullet}</li>
+            ))}
+          </ul>
+        </div>
       </div>
-      <ul className={COMPACT_LIST_CLASS}>
-        {guide.bullets.map((bullet) => (
-          <li key={bullet}>{bullet}</li>
-        ))}
-      </ul>
     </DisclosureSection>
   );
 }
@@ -583,7 +652,7 @@ export function SetupPage(): JSX.Element {
   const [hydratedDestinationRef, setHydratedDestinationRef] = useState<SetupDestinationRef | null>(null);
   const [hydrationSignature, setHydrationSignature] = useState(() => serializeSetupDraftForSync(createDefaultDraft()));
   const [hydrationSourceKey, setHydrationSourceKey] = useState<string | null>(null);
-  const [preflightResult, setPreflightResult] = useState<Record<string, unknown> | null>(null);
+  const [preflightResult, setPreflightResult] = useState<PreflightResponse | null>(null);
   const [showApplyHandoff, setShowApplyHandoff] = useState(false);
   const stepButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const hasMountedStepRef = useRef(false);
@@ -711,7 +780,7 @@ export function SetupPage(): JSX.Element {
       });
     },
     onSuccess: (result) => {
-      setPreflightResult(result as unknown as Record<string, unknown>);
+      setPreflightResult(result);
       pushToast('Preflight checks completed', 'success');
     },
     onError: (error) => {
@@ -783,68 +852,120 @@ export function SetupPage(): JSX.Element {
           <CodeBlock language="bash" value={proxyProbeCommand} />
         </WorkflowHandoff>
       ) : (
-        <section className={JOURNEY_BAND_CLASS}>
-          <div className={JOURNEY_BAND_MAIN_CLASS}>
-            <div className={JOURNEY_BAND_COPY_CLASS}>
-              <p className={EYEBROW_CLASS}>{welcomePath ? `${getWelcomePathLabel(welcomePath)} path` : 'Guided setup'}</p>
-              <h2 className={SECTION_TITLE_CLASS}>{welcomePath ? 'Review the partner-aware path before you apply it' : 'Move one safe draft from posture to review'}</h2>
-              <p className={MUTED_COPY_CLASS}>
-                {welcomePath
-                  ? describeWelcomePath(welcomePath)
-                  : 'Each stage merges onto the live logging config so you can tune posture, delivery, privacy, and audit behavior without replacing the rest of the running sidecar.'}
-              </p>
-            </div>
-            <AuthoringStatStrip
-              className={JOURNEY_STATS_CLASS}
-              stats={[
-                {
-                  label: 'Current step',
-                  value: `${step + 1}/${STEPS.length}`,
-                  detail: STEPS[step],
-                },
-                {
-                  label: 'Draft state',
-                  value: draftDirty ? 'Unsaved edits' : 'Live config synced',
-                  detail: preflightResult ? 'Current draft has readiness evidence' : 'Run preflight on the review step when ready',
-                },
-                {
-                  label: welcomePath ? 'Partner path' : 'Remote target',
-                  value: welcomePath ? getWelcomePathLabel(welcomePath) : describeDestinationChoice(draft),
-                  detail: welcomePath ? 'Preset defaults loaded into the draft' : 'Adjust it in Remote Destination when you reach that step',
-                },
-              ]}
-            />
-          </div>
-          <div className={JOURNEY_BAND_SIDE_CLASS}>
-            <p className={EYEBROW_CLASS}>What to verify now</p>
-            <h3 className={SECTION_TITLE_CLASS}>{stepGuide.title}</h3>
-            <p className={MUTED_COPY_CLASS}>{stepGuide.summary}</p>
-            <KeyValueList entries={stepGuide.facts} />
-          </div>
-        </section>
+        <AuthoringLeadBand
+          eyebrow={welcomePath ? `${getWelcomePathLabel(welcomePath)} path` : 'Guided setup'}
+          title={welcomePath ? 'Review the partner-aware path before you apply it' : 'Move one safe draft from posture to review'}
+          summary={welcomePath
+            ? describeWelcomePath(welcomePath)
+            : 'Each stage merges onto the live logging config so you can tune posture, delivery, privacy, and audit behavior without replacing the rest of the running sidecar.'}
+          stats={[
+            {
+              label: 'Current step',
+              value: `${step + 1}/${STEPS.length}`,
+              detail: STEPS[step],
+            },
+            {
+              label: 'Draft state',
+              value: draftDirty ? 'Unsaved edits' : 'Live config synced',
+              detail: preflightResult ? 'Current draft has readiness evidence' : 'Run preflight on the review step when ready',
+            },
+            {
+              label: welcomePath ? 'Partner path' : step < STEPS.length - 1 ? 'Next step' : 'Apply path',
+              value: welcomePath ? getWelcomePathLabel(welcomePath) : step < STEPS.length - 1 ? STEPS[step + 1] : 'Config history revision',
+              detail: welcomePath ? 'Preset defaults loaded into the draft' : step < STEPS.length - 1 ? 'Continue in sequence to keep the merge model readable' : 'Summary stays primary before raw config evidence below',
+            },
+          ]}
+          sideEyebrow="Keep it in flow"
+          sideTitle="Current workflow"
+          sideSummary={step === STEPS.length - 1
+            ? 'Revision context and apply summary stay inside the primary workspace. Raw config previews move below as supporting evidence once the narrative is clear.'
+            : 'Partner-path context, progress, and the current-step checklist stay inside the main workspace so the authoring column remains dominant from start to finish.'}
+          sideFacts={[
+            {
+              label: 'Current focus',
+              value: stepGuide.title,
+            },
+            {
+              label: 'Review state',
+              value: preflightResult ? 'Preflight evidence ready' : step === STEPS.length - 1 ? 'Summary ready, evidence below' : 'Evidence appears on the review step',
+            },
+            {
+              label: 'Merge model',
+              value: welcomePath ? `${getWelcomePathLabel(welcomePath)} defaults + live config` : 'Live config + guided edits',
+            },
+          ]}
+        />
       )}
       main={(
         <Card
           {...withHelpId({
-            title: STEPS[step],
-            subtitle: STEP_SUMMARIES[step],
+            title: step === STEPS.length - 1 ? 'Review and apply' : STEPS[step],
+            subtitle: step === STEPS.length - 1
+              ? 'Keep revision context and apply summary above the raw config evidence.'
+              : STEP_SUMMARIES[step],
             className: STEP_CARD_CLASS,
           }, STEP_CARD_HELP_IDS[step])}
         >
-          <section className={STEP_FRAME_CLASS}>
-            <div className={STEP_FRAME_COPY_CLASS}>
-              <p className={EYEBROW_CLASS}>Step {step + 1} of {STEPS.length}</p>
-              <h3 className={SECTION_TITLE_CLASS}>{stepGuide.title}</h3>
-              <p className={MUTED_COPY_CLASS}>{stepGuide.summary}</p>
+          <section className={WORKSPACE_HEADER_CLASS}>
+            <div className={WORKSPACE_SUMMARY_CLASS}>
+              <div className={WORKSPACE_SUMMARY_COPY_CLASS}>
+                <p className={EYEBROW_CLASS}>Setup workflow</p>
+                <h3 className={SECTION_TITLE_CLASS}>{stepGuide.title}</h3>
+                <p className={MUTED_COPY_CLASS}>{stepGuide.summary}</p>
+              </div>
+              <div className={WORKSPACE_SUMMARY_FACTS_CLASS}>
+                <KeyValueList
+                  entries={[
+                    { label: 'Current step', value: `Step ${step + 1} of ${STEPS.length}` },
+                    {
+                      label: welcomePath ? 'Loaded path' : 'Merge model',
+                      value: welcomePath ? `${getWelcomePathLabel(welcomePath)} defaults` : 'Preserve existing outputs and policy',
+                    },
+                    {
+                      label: 'Next action',
+                      value: step < STEPS.length - 1 ? `Continue to ${STEPS[step + 1]}` : 'Preflight, export, or apply this revision',
+                    },
+                  ]}
+                />
+              </div>
             </div>
-            <div className={STEP_FRAME_SIDE_CLASS}>
-              <p className={EYEBROW_CLASS}>Operator checklist</p>
-              <ul className={COMPACT_LIST_CLASS}>
-                {stepGuide.bullets.slice(0, 2).map((bullet) => (
-                  <li key={bullet}>{bullet}</li>
-                ))}
-              </ul>
-            </div>
+            {welcomePath ? (
+              <section className={STEP_WELCOME_CLASS}>
+                <p className={EYEBROW_CLASS}>First-run path</p>
+                <h4 className={SECTION_TITLE_CLASS}>{`${getWelcomePathLabel(welcomePath)} path loaded`}</h4>
+                <p className={MUTED_COPY_CLASS}>
+                  {describeWelcomePath(welcomePath)} Keep that partner framing in the same workspace while you move from authoring to review.
+                </p>
+              </section>
+            ) : null}
+            <section className="grid gap-3" aria-label="Setup workflow">
+              <p className={EYEBROW_CLASS}>Step path</p>
+              <div className={STEP_NAV_SCROLL_CLASS}>
+                <div className={STEP_NAV_LIST_CLASS}>
+                  {STEPS.map((label, index) => (
+                    <button
+                      key={label}
+                      aria-current={index === step ? 'step' : undefined}
+                      aria-label={`Step ${index + 1} of ${STEPS.length}: ${label}`}
+                      className={index === step
+                        ? STEP_NAV_BUTTON_ACTIVE_CLASS
+                        : index < step
+                          ? STEP_NAV_BUTTON_COMPLETE_CLASS
+                          : STEP_NAV_BUTTON_PENDING_CLASS}
+                      ref={(node) => {
+                        stepButtonRefs.current[index] = node;
+                      }}
+                      onClick={() => moveToStep(index)}
+                      onKeyDown={(event) => handleStepKeyDown(index, event)}
+                      type="button"
+                    >
+                      <span className={STEP_NAV_LABEL_CLASS}>Step {index + 1}</span>
+                      <strong className={STEP_NAV_TITLE_CLASS}>{label}</strong>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
           </section>
 
           {step === 0 ? renderBasicsStep(draft, setDraft, welcomePath) : null}
@@ -853,7 +974,15 @@ export function SetupPage(): JSX.Element {
           {step === 3 ? renderDeliveryStep(draft, setDraft) : null}
           {step === 4 ? renderPrivacyStep(draft, setDraft) : null}
           {step === 5 ? renderAuditStep(draft, setDraft) : null}
-          {step === 6 ? renderReviewStep(draft, setDraft, previewConfig, preflightResult, welcomePath) : null}
+          {step === 6 ? renderReviewStep(draft, setDraft, preflightResult, welcomePath) : null}
+
+          {step < STEPS.length - 1 ? (
+            <SetupStepChecklist
+              step={step}
+              guide={stepGuide}
+              welcomePath={welcomePath}
+            />
+          ) : null}
 
           <div className={ACTION_ROW_CLASS}>
             {step > 0 ? <Button onClick={() => moveToStep(step - 1)}>Back</Button> : null}
@@ -882,69 +1011,7 @@ export function SetupPage(): JSX.Element {
           </div>
         </Card>
       )}
-      rail={(
-        <AuthoringGuide
-          {...withHelpId({
-            eyebrow: welcomePath ? 'First-run path' : 'Guided setup',
-            title: 'Wizard Progress',
-            summary: welcomePath
-              ? `${describeWelcomePath(welcomePath)} Keep the current-step checklist and review path in the same surface while you move through the wizard.`
-              : 'Track the sequence, keep the current-step checklist close, and preserve the live-config merge model without leaving the active form.',
-            className: `${SUPPORT_RAIL_CLASS} border-t border-[var(--border-subtle)] px-[var(--route-content-inline)] pt-2`,
-          }, 'guided-setup')}
-          facts={[
-            { label: 'Current step', value: STEPS[step] },
-            { label: 'Merge model', value: 'Preserve existing outputs and policy' },
-            {
-              label: welcomePath ? 'Loaded path' : 'Next action',
-              value: welcomePath
-                ? getWelcomePathLabel(welcomePath)
-                : step < STEPS.length - 1
-                  ? `Continue to ${STEPS[step + 1]}`
-                : 'Preflight or apply the merged draft',
-            },
-          ]}
-        >
-          <div className={PROGRESS_STACK_CLASS}>
-            {welcomePath ? (
-              <section className={PATH_CALLOUT_CLASS}>
-                <p className={EYEBROW_CLASS}>First-run path</p>
-                <h4 className={SECTION_TITLE_CLASS}>{`${getWelcomePathLabel(welcomePath)} path loaded`}</h4>
-                <p className={MUTED_COPY_CLASS}>{describeWelcomePath(welcomePath)}</p>
-              </section>
-            ) : null}
-
-            <div className={WIZARD_STEPS_CLASS}>
-              {STEPS.map((label, index) => (
-                <button
-                  key={label}
-                  aria-current={index === step ? 'step' : undefined}
-                  aria-label={`Step ${index + 1} of ${STEPS.length}: ${label}`}
-                  className={index === step
-                    ? WIZARD_STEP_ACTIVE_CLASS
-                    : index < step
-                      ? WIZARD_STEP_COMPLETE_CLASS
-                      : WIZARD_STEP_BASE_CLASS}
-                  ref={(node) => {
-                    stepButtonRefs.current[index] = node;
-                  }}
-                  onClick={() => moveToStep(index)}
-                  onKeyDown={(event) => handleStepKeyDown(index, event)}
-                  type="button"
-                >
-                  <span>{index + 1}</span>
-                  <strong>{label}</strong>
-                </button>
-              ))}
-            </div>
-            <SetupStepRail
-              step={step}
-              guide={stepGuide}
-              welcomePath={welcomePath}
-            />
-          </div>
-        </AuthoringGuide>
-      )}
+      sections={step === STEPS.length - 1 ? renderReviewEvidence(previewConfig, preflightResult) : undefined}
     />
   );
 }
@@ -1361,8 +1428,7 @@ function renderAuditStep(
 function renderReviewStep(
   draft: SetupDraft,
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
-  config: LoggingConfig,
-  preflightResult: Record<string, unknown> | null,
+  preflightResult: PreflightResponse | null,
   welcomePath: WelcomeSetupPath | null,
 ): JSX.Element {
   return (
@@ -1415,55 +1481,131 @@ function renderReviewStep(
           </div>
         </div>
       </SetupFieldSection>
+    </div>
+  );
+}
 
+function renderReviewEvidence(
+  config: LoggingConfig,
+  preflightResult: PreflightResponse | null,
+): JSX.Element {
+  return (
+    <div className={WORKFLOW_SECTION_STACK_CLASS}>
       <SetupFieldSection
-        title="Review evidence"
-        summary="These previews come directly from the merged config the apply mutation sends to the admin API. Raw config stays as supporting evidence inside the broader review surface."
+        title="Readiness evidence"
+        summary="Keep the readiness outcome and next-step guidance ahead of the raw merged payload. The config previews below stay available when you need exact evidence."
         layout="stack"
       >
-        <section className={PREVIEW_PANEL_CLASS}>
-          <div className={PREVIEW_PANEL_HEAD_CLASS}>
-            <div>
-              <h3 className={SECTION_TITLE_CLASS}>JSON Preview</h3>
-              <p className={MUTED_COPY_CLASS}>The exact merged logging config payload that the setup apply path sends to the admin API.</p>
-            </div>
-          </div>
-          <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={safeJsonStringify(config)} />
-        </section>
-
-        <DisclosureSection
-          className={REVIEW_DISCLOSURE_CLASS}
-          defaultOpen={false}
-          openLabel="Show YAML preview"
-          closeLabel="Hide YAML preview"
-          summary="A shareable export of the same merged setup config."
-          title="YAML Preview"
-        >
-          <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="yaml" value={toYaml({ plugins: { logging: config } })} />
-        </DisclosureSection>
-
-        <DisclosureSection
-          className={REVIEW_DISCLOSURE_CLASS}
-          defaultOpen={Boolean(preflightResult)}
-          openLabel="Show preflight result"
-          closeLabel="Hide preflight result"
-          summary={preflightResult
-            ? 'Latest readiness results for the current merged setup draft.'
-            : 'Run preflight from the action row when you want readiness evidence before apply.'}
-          title="Preflight Result"
-        >
-          {preflightResult ? (
-            <section className={PREVIEW_PANEL_CLASS}>
-              <div>
-                <p className={MUTED_COPY_CLASS}>Latest readiness results for the current merged setup draft.</p>
+        {preflightResult ? (
+          <>
+            <Notice tone={getPreflightNoticeTone(preflightResult)}>
+              {getPreflightHeadline(preflightResult)}
+            </Notice>
+            <div className="grid gap-4 min-[960px]:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)]">
+              <div className="grid gap-4 min-w-0">
+                <AuthoringStatStrip
+                  stats={[
+                    {
+                      label: 'Checks passed',
+                      value: `${preflightResult.summary.passed}/${preflightResult.summary.totalChecks}`,
+                      detail: `${preflightResult.summary.failed} failed, ${preflightResult.summary.warnings} warned, ${preflightResult.summary.skipped} skipped`,
+                    },
+                    {
+                      label: 'Connectivity',
+                      value: `${preflightResult.summary.connectivityChecksRun} run`,
+                      detail: `${preflightResult.summary.connectivityChecksSkipped} skipped after limits or prerequisites`,
+                    },
+                    {
+                      label: 'Scope',
+                      value: preflightResult.scope === 'draft' ? 'Draft config' : 'Live config',
+                      detail: `Checked ${new Date(preflightResult.checkedAt).toLocaleString()}`,
+                    },
+                  ]}
+                />
+                <KeyValueList
+                  entries={[
+                    { label: 'Destination checks', value: preflightResult.summary.destinationChecks },
+                    { label: 'Reusable checks', value: preflightResult.summary.reusableChecks },
+                    { label: 'Connectivity limit', value: preflightResult.limits.maxConnectivityChecks },
+                  ]}
+                />
               </div>
-              <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={safeJsonStringify(preflightResult)} />
-            </section>
-          ) : (
-            <Notice tone="info">Run Preflight to capture the latest readiness checks for this merged setup draft.</Notice>
-          )}
-        </DisclosureSection>
+              <div className="grid gap-3 min-w-0">
+                <p className={EYEBROW_CLASS}>Category posture</p>
+                <div className="grid gap-3">
+                  {PREFLIGHT_CATEGORY_ORDER.map((categoryKey) => {
+                    const category = preflightResult.categories[categoryKey];
+                    return (
+                      <section
+                        key={categoryKey}
+                        className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 py-4"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <h3 className={SECTION_TITLE_CLASS}>{formatPreflightCategoryLabel(categoryKey)}</h3>
+                          <Badge tone={getPreflightBadgeTone(category.status)}>{formatPreflightStatusLabel(category.status)}</Badge>
+                        </div>
+                        <p className={MUTED_COPY_CLASS}>{category.summary}</p>
+                      </section>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <Notice tone="info">Run Preflight to capture readiness checks for this merged setup draft before you apply it.</Notice>
+            <KeyValueList
+              entries={[
+                { label: 'Scope', value: 'Draft config' },
+                { label: 'Connectivity', value: 'Checks run against enabled destinations' },
+                { label: 'Next action', value: 'Run preflight or inspect the exact payload previews below' },
+              ]}
+            />
+          </>
+        )}
       </SetupFieldSection>
+
+      <DisclosureSection
+        className={REVIEW_DISCLOSURE_CLASS}
+        defaultOpen={false}
+        openLabel="Show JSON preview"
+        closeLabel="Hide JSON preview"
+        summary="The exact merged logging config payload that the setup apply path sends to the admin API."
+        title="JSON Preview"
+      >
+        <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={safeJsonStringify(config)} />
+      </DisclosureSection>
+
+      <DisclosureSection
+        className={REVIEW_DISCLOSURE_CLASS}
+        defaultOpen={false}
+        openLabel="Show YAML preview"
+        closeLabel="Hide YAML preview"
+        summary="A shareable export of the same merged setup config."
+        title="YAML Preview"
+      >
+        <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="yaml" value={toYaml({ plugins: { logging: config } })} />
+      </DisclosureSection>
+
+      <DisclosureSection
+        className={REVIEW_DISCLOSURE_CLASS}
+        defaultOpen={false}
+        openLabel="Show full preflight result"
+        closeLabel="Hide full preflight result"
+        summary={preflightResult
+          ? 'Open the raw preflight JSON only when you need the full check payload.'
+          : 'Run preflight from the action row when you want raw readiness evidence in addition to the summary above.'}
+        title="Preflight Result"
+      >
+        {preflightResult ? (
+          <section className={PREVIEW_PANEL_CLASS}>
+            <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={safeJsonStringify(preflightResult)} />
+          </section>
+        ) : (
+          <Notice tone="info">Run Preflight to capture the latest readiness checks for this merged setup draft.</Notice>
+        )}
+      </DisclosureSection>
     </div>
   );
 }

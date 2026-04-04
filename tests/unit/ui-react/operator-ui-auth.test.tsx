@@ -63,7 +63,7 @@ describe('React operator UI admin auth', () => {
 
     renderOperatorUiAt('/ui/setup');
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    await screen.findByRole('heading', { name: 'Current workflow' });
 
     fireEvent.click(screen.getByRole('button', { name: /Admin auth|Admin key saved/i }));
     await screen.findByRole('dialog', { name: 'Admin authentication' });
@@ -91,7 +91,7 @@ describe('React operator UI admin auth', () => {
 
     renderOperatorUiAt('/ui/setup');
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    await screen.findByRole('heading', { name: 'Current workflow' });
 
     fireEvent.click(screen.getByRole('button', { name: /Review/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply Setup' }));

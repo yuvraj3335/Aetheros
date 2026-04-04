@@ -38,12 +38,12 @@ const routeGuardrailContracts = [
     pathname: '/ui/setup',
     heading: 'Setup',
     selectors: [
-      '[data-slot="page-template-authoring"]',
+      '[data-slot="page-template-authoring"][data-has-rail="false"]',
       '[data-slot="page-template-body"]',
       '[data-slot="page-template-main"]',
-      '[data-slot="page-template-rail"]',
       '[data-slot="page-header"]',
       'button[aria-current="step"]',
+      '[data-slot="disclosure-section"]',
     ],
   },
   {
@@ -266,16 +266,15 @@ describe('React operator UI visual guardrails', () => {
     ]);
   });
 
-  it('keeps the guided setup split-layout and workflow rails intact', async () => {
+  it('keeps the guided setup on the single-column workflow layout', async () => {
     const { container } = renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
 
     await expectGuardrails(container, [
-      '[data-slot="page-template-authoring"]',
+      '[data-slot="page-template-authoring"][data-has-rail="false"]',
       '[data-slot="page-template-body"]',
       '[data-slot="page-template-main"]',
-      '[data-slot="page-template-rail"]',
       '[data-slot="disclosure-section"]',
       'button[aria-current="step"]',
     ]);

@@ -166,10 +166,11 @@ describe('React operator UI pages', () => {
   });
 
   it('renders the setup route', async () => {
-    renderOperatorUiAt('/ui/setup');
+    const { container } = renderOperatorUiAt('/ui/setup');
     await screen.findByRole('heading', { name: 'Setup' });
     expect(await screen.findByText('Move one safe draft from posture to review')).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Wizard Progress' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Current workflow' })).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="page-template-rail"]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
     expandDisclosure('Show file fallback');
     expect(screen.getByLabelText('File path')).toBeInTheDocument();
@@ -179,7 +180,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    await screen.findByRole('heading', { name: 'Current workflow' });
 
     fireEvent.click(screen.getByRole('button', { name: /Remote Destination/i }));
     expectComboboxSelection('Destination type', 'HTTP');
@@ -187,17 +188,32 @@ describe('React operator UI pages', () => {
     expect(screen.getByLabelText('Destination URL')).toHaveValue('https://logs.example.com/v1/input');
 
     fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+    expandDisclosure('Show JSON preview');
 
     const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
     expect(jsonPreview).not.toBeNull();
     expect(jsonPreview?.textContent?.match(/"id": "primary-http"/g) ?? []).toHaveLength(1);
   });
 
+  it('keeps the setup review summary ahead of raw config evidence', async () => {
+    renderOperatorUiAt('/ui/setup?welcome=datadog');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: 'Current workflow' });
+
+    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+
+    const applySummaryHeading = await screen.findByRole('heading', { name: 'Apply summary' });
+    const jsonPreviewHeading = await screen.findByRole('heading', { name: 'JSON Preview' });
+    expect(applySummaryHeading.compareDocumentPosition(jsonPreviewHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('[data-slot="page-template-authoring"]')).toHaveAttribute('data-has-rail', 'false');
+  });
+
   it('keeps keyboard focus on the active wizard step when moving through the setup flow', async () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    await screen.findByRole('heading', { name: 'Current workflow' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() => {
@@ -238,7 +254,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    await screen.findByRole('heading', { name: 'Current workflow' });
     fireEvent.click(screen.getByRole('button', { name: /Review/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply Setup' }));
 
@@ -261,14 +277,14 @@ describe('React operator UI pages', () => {
     expect(await screen.findByRole('heading', { name: 'Current config unavailable' }, { timeout: 4_000 })).toBeInTheDocument();
     expect(screen.getByText(/guided setup waits for the live config/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry loading config' })).toBeInTheDocument();
-    expect(screen.queryByText('Wizard Progress')).not.toBeInTheDocument();
+    expect(screen.queryByText('Current workflow')).not.toBeInTheDocument();
   });
 
   it('renders contextual help for setup fields with learn-more links', async () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    await screen.findByRole('heading', { name: 'Current workflow' });
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
     expandDisclosure('Show file fallback');
 
@@ -288,7 +304,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    await screen.findByRole('heading', { name: 'Current workflow' });
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
     expandDisclosure('Show file fallback');
 
@@ -309,7 +325,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    await screen.findByRole('heading', { name: 'Current workflow' });
     fireEvent.click(screen.getByRole('button', { name: /Audit/i }));
     expandDisclosure('Show capture posture');
 
@@ -318,6 +334,7 @@ describe('React operator UI pages', () => {
     await chooseComboboxOption('Capture error details', 'no');
 
     fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+    expandDisclosure('Show JSON preview');
 
     const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
     expect(jsonPreview).not.toBeNull();
@@ -347,10 +364,11 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    await screen.findByRole('heading', { name: 'Current workflow' });
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
     await chooseComboboxOption('File logging enabled', 'no');
     fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+    expandDisclosure('Show JSON preview');
 
     const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
     expect(jsonPreview).not.toBeNull();
@@ -392,10 +410,11 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Wizard Progress' });
+    await screen.findByRole('heading', { name: 'Current workflow' });
     fireEvent.click(screen.getByRole('button', { name: /Audit/i }));
     await chooseComboboxOption('Audit channel enabled', 'no');
     fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+    expandDisclosure('Show JSON preview');
 
     const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
     expect(jsonPreview).not.toBeNull();
