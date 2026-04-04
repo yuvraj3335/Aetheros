@@ -6,6 +6,11 @@ import { api, recentEventsQueryOptions } from '../lib/api.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
+import {
+  BODY_TEXT_CLASS,
+  EMPHASIS_CODE_BLOCK_CLASS,
+  EYEBROW_CLASS,
+} from '../lib/ui-classnames.js';
 import { Button, Card, CodeBlock, DisclosureSection, EmptyState, Field, KeyValueList, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 type ProcessingKind = 'enrichment-profile' | 'processor-template' | 'redaction-profile' | 'masking-profile';
@@ -49,6 +54,29 @@ const DEFAULT_PRIVACY_SAMPLE: PrivacySampleDraft = {
   responseBody: '{\n  "ok": true,\n  "customerEmail": "user@example.com"\n}',
   state: '{\n  "_log.customerEmail": "user@example.com"\n}',
 };
+
+const AUTHORING_WORKSPACE_CARD_CLASS =
+  'border-0 bg-transparent shadow-none [&_[data-slot=card-header]]:px-[var(--route-content-inline)] [&_[data-slot=card-content]]:px-[var(--route-content-inline)]';
+const AUTHORING_STAGE_CLASS =
+  'grid items-start gap-4 border-b border-[var(--border-subtle)] pb-4 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(14rem,0.85fr)]';
+const PRIMARY_COLUMN_CLASS = 'grid min-w-0 gap-4';
+const LIBRARY_SHELL_CLASS = 'grid gap-4';
+const LIBRARY_ROW_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+const LIBRARY_ROW_HEAD_CLASS = 'flex flex-wrap items-start justify-between gap-4';
+const LIBRARY_ROW_COPY_CLASS = 'min-w-0';
+const LIBRARY_ROW_META_CLASS = 'grid justify-items-end gap-2 text-right';
+const LIST_ROW_CLASS = 'flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] py-4 last:border-b-0';
+const LIST_ROW_WRAP_CLASS = 'min-w-0';
+const PREVIEW_SHELL_CLASS = 'grid gap-4';
+const PREVIEW_DISCLOSURE_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
+const PREVIEW_EDITOR_CLASS = 'grid gap-4';
+const PREVIEW_PANEL_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+const PREVIEW_PANEL_HEAD_CLASS = 'flex flex-wrap items-start justify-between gap-4';
+const PREVIEW_GRID_CLASS = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]';
+const WORKFLOW_LAYOUT_CLASS =
+  'grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]';
+const WORKFLOW_ACTION_ROW_CLASS = 'flex flex-wrap items-center gap-2 pt-2 [&>*]:max-w-full';
+const SECTIONS_STACK_CLASS = 'grid gap-4';
 
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
   return (helpId ? { ...props, helpId } : props) as Props;
@@ -284,20 +312,20 @@ export function ProcessingPage(): JSX.Element {
       {...withHelpId({
         title: 'Create or update processing assets',
         subtitle: 'Keep one reusable processing or privacy draft in focus, then use library and preview evidence as supporting surfaces below.',
-        className: 'authoring-workspace-card authoring-primary-workspace processing-draft-card',
+        className: AUTHORING_WORKSPACE_CARD_CLASS,
       }, 'enrichment-profiles')}
     >
-      <section className="processing-draft-stage">
-        <div className="processing-draft-stage-copy">
-          <p className="eyebrow">Processing asset draft</p>
+      <section className={AUTHORING_STAGE_CLASS}>
+        <div className="min-w-0">
+          <p className={EYEBROW_CLASS}>Processing asset draft</p>
           <h3>Build one reusable processing asset before it joins the live transform library</h3>
-          <p className="muted-copy">
+          <p className={BODY_TEXT_CLASS}>
             Keep enrichment, processor, and privacy authoring centered here. The library and privacy preview move below
             as supporting evidence so you can follow one asset from JSON to review without three parallel workspaces competing.
           </p>
         </div>
-        <div className="processing-draft-stage-side">
-          <p className="eyebrow">Draft scope</p>
+        <div className="min-w-0">
+          <p className={EYEBROW_CLASS}>Draft scope</p>
           <KeyValueList
             entries={[
               { label: 'Selected asset', value: draftKindLabel },
@@ -308,7 +336,7 @@ export function ProcessingPage(): JSX.Element {
         </div>
       </section>
 
-      <div className="authoring-section-stack authoring-primary-column">
+      <div className={PRIMARY_COLUMN_CLASS}>
         <AuthoringSection
           title="Asset details"
           summary="Choose whether you are editing enrichment, processors, redaction, or masking, then name the reusable asset clearly before you define its JSON."
@@ -348,7 +376,7 @@ export function ProcessingPage(): JSX.Element {
         </AuthoringSection>
 
         <DisclosureSection
-          className="authoring-review-disclosure processing-review-disclosure"
+          className={PREVIEW_DISCLOSURE_CLASS}
           defaultOpen={Boolean(preview?.error)}
           meta={previewStatus}
           openLabel="Show processing preview"
@@ -359,14 +387,14 @@ export function ProcessingPage(): JSX.Element {
           {preview?.error ? (
             <Notice tone="danger">{preview.error}</Notice>
           ) : preview ? (
-            <CodeBlock className="code-block-review" language="json" value={JSON.stringify(preview.config, null, 2)} />
+            <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={JSON.stringify(preview.config, null, 2)} />
           ) : (
             <Notice tone="info">Fill in the processing asset to generate a merged config preview here before you apply it.</Notice>
           )}
         </DisclosureSection>
       </div>
 
-      <div className="button-row workflow-action-row">
+      <div className={WORKFLOW_ACTION_ROW_CLASS}>
         <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
           Apply processing config
         </Button>
@@ -382,7 +410,7 @@ export function ProcessingPage(): JSX.Element {
       {...withHelpId({
         title: 'Processing library',
         subtitle: 'Review the live enrichment and privacy assets as supporting reference while the active draft and review stay above.',
-        className: 'authoring-summary-card processing-library-card',
+        className: AUTHORING_WORKSPACE_CARD_CLASS,
       }, 'enrichment-profiles')}
     >
       {totalProcessingAssets === 0 ? (
@@ -391,27 +419,27 @@ export function ProcessingPage(): JSX.Element {
           message="Create an enrichment, processor, redaction, or masking asset above to start building the transform library."
         />
       ) : (
-        <div className="authoring-library-shell">
+        <div className={LIBRARY_SHELL_CLASS}>
           {processingLibrarySections.map((section) => (
-            <section key={section.key} className="authoring-library-row">
-              <div className="authoring-library-row-head">
-                <div className="authoring-library-row-copy">
+            <section key={section.key} className={LIBRARY_ROW_CLASS}>
+              <div className={LIBRARY_ROW_HEAD_CLASS}>
+                <div className={LIBRARY_ROW_COPY_CLASS}>
                   <h3>{section.title}</h3>
-                  <p className="muted-copy">{section.summary}</p>
+                  <p className={BODY_TEXT_CLASS}>{section.summary}</p>
                 </div>
-                <div className="authoring-library-row-meta">
-                  <p className="eyebrow">{section.count} live</p>
-                  <p className="muted-copy">Supporting reference</p>
+                <div className={LIBRARY_ROW_META_CLASS}>
+                  <p className={EYEBROW_CLASS}>{section.count} live</p>
+                  <p className={BODY_TEXT_CLASS}>Supporting reference</p>
                 </div>
               </div>
 
               {section.items.length > 0 ? (
-                <div className="stack-list authoring-library-index">
+                <div className="grid gap-2">
                   {section.items.map((item) => (
-                    <div key={item.key} className="list-row">
-                      <div className="list-row-wrap">
+                    <div key={item.key} className={LIST_ROW_CLASS}>
+                      <div className={LIST_ROW_WRAP_CLASS}>
                         <strong>{item.name}</strong>
-                        <p className="muted-copy">{item.detail}</p>
+                        <p className={BODY_TEXT_CLASS}>{item.detail}</p>
                       </div>
                     </div>
                   ))}
@@ -421,7 +449,7 @@ export function ProcessingPage(): JSX.Element {
               )}
 
               <DisclosureSection
-                className="authoring-preview-panel authoring-library-disclosure"
+                className={PREVIEW_PANEL_CLASS}
                 defaultOpen={false}
                 openLabel="Show resolved JSON"
                 closeLabel="Hide resolved JSON"
@@ -430,7 +458,7 @@ export function ProcessingPage(): JSX.Element {
                 title="Resolved JSON"
               >
                 {section.count > 0 ? (
-                  <CodeBlock className="code-block-review" language="json" value={JSON.stringify(section.previewValue, null, 2)} />
+                  <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={JSON.stringify(section.previewValue, null, 2)} />
                 ) : (
                   <Notice tone="info">There is no live JSON to review for this library section yet.</Notice>
                 )}
@@ -447,21 +475,21 @@ export function ProcessingPage(): JSX.Element {
       {...withHelpId({
         title: 'Privacy preview',
         subtitle: 'Run a safe before/after preview after the draft reads clearly, without letting the preview editor compete equally with the main authoring workspace.',
-        className: 'authoring-summary-card processing-preview-card',
+        className: AUTHORING_WORKSPACE_CARD_CLASS,
       }, 'privacy-preview')}
     >
-      <div className="processing-preview-shell">
-        <section className="processing-preview-stage">
-          <div className="processing-preview-stage-copy">
-            <p className="eyebrow">Preview evidence</p>
+      <div className={PREVIEW_SHELL_CLASS}>
+        <section className={AUTHORING_STAGE_CLASS}>
+          <div className="min-w-0">
+            <p className={EYEBROW_CLASS}>Preview evidence</p>
             <h3>Test one recent or guided event against the draft you are reviewing</h3>
-            <p className="muted-copy">
+            <p className={BODY_TEXT_CLASS}>
               The privacy preview stays secondary to the asset draft. Use it to confirm field-level behavior once the
               merged config already reads clearly in the authoring workspace above.
             </p>
           </div>
-          <div className="processing-preview-stage-side">
-            <p className="eyebrow">Preview mode</p>
+          <div className="min-w-0">
+            <p className={EYEBROW_CLASS}>Preview mode</p>
             <KeyValueList
               entries={[
                 { label: 'Source', value: privacySource === 'recent' ? 'Recent event' : 'Guided sample' },
@@ -469,7 +497,7 @@ export function ProcessingPage(): JSX.Element {
                 { label: 'Recent events', value: recentEventsQuery.isError ? 'Unavailable' : 'Available' },
               ]}
             />
-            <div className="button-row workflow-action-row">
+            <div className={WORKFLOW_ACTION_ROW_CLASS}>
               <Button busy={privacyMutation.isPending} tone="primary" onClick={() => privacyMutation.mutate()}>
                 {privacyMutation.isPending ? 'Running...' : 'Run privacy preview'}
               </Button>
@@ -482,7 +510,7 @@ export function ProcessingPage(): JSX.Element {
         ) : null}
 
         <DisclosureSection
-          className="authoring-review-disclosure processing-preview-disclosure"
+          className={PREVIEW_DISCLOSURE_CLASS}
           defaultOpen={false}
           meta={privacySource === 'recent' ? 'Recent event mode' : 'Guided sample mode'}
           openLabel="Edit preview source"
@@ -490,7 +518,7 @@ export function ProcessingPage(): JSX.Element {
           summary="Choose whether the preview should start from a captured event or from a guided sample you can edit directly."
           title="Preview source and sample"
         >
-          <div className="processing-preview-editor">
+          <div className={PREVIEW_EDITOR_CLASS}>
             <AuthoringSection
               title="Preview source"
               summary="Choose whether the preview should start from a recent event already captured by PlugCore or from a guided sample you can edit directly."
@@ -589,25 +617,25 @@ export function ProcessingPage(): JSX.Element {
       </div>
 
       {privacyMutation.data ? (
-        <div className="authoring-preview-grid">
-          <section className="authoring-preview-panel">
-            <div className="authoring-preview-panel-head">
+        <div className={PREVIEW_GRID_CLASS}>
+          <section className={PREVIEW_PANEL_CLASS}>
+            <div className={PREVIEW_PANEL_HEAD_CLASS}>
               <div>
                 <h3>Before</h3>
               </div>
             </div>
             <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.before, null, 2)} />
           </section>
-          <section className="authoring-preview-panel">
-            <div className="authoring-preview-panel-head">
+          <section className={PREVIEW_PANEL_CLASS}>
+            <div className={PREVIEW_PANEL_HEAD_CLASS}>
               <div>
                 <h3>After</h3>
               </div>
             </div>
             <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.after, null, 2)} />
           </section>
-          <section className="authoring-preview-panel">
-            <div className="authoring-preview-panel-head">
+          <section className={PREVIEW_PANEL_CLASS}>
+            <div className={PREVIEW_PANEL_HEAD_CLASS}>
               <div>
                 <h3>Changes</h3>
               </div>
@@ -671,8 +699,8 @@ export function ProcessingPage(): JSX.Element {
           ]}
         />
       )}
-      bodyClassName="authoring-workflow-grid"
-      mainClassName="page-stack grid gap-4"
+      bodyClassName={WORKFLOW_LAYOUT_CLASS}
+      mainClassName="grid gap-4"
       main={!config ? (
         <EmptyState
           actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading processing config</Button> : undefined}
@@ -686,7 +714,7 @@ export function ProcessingPage(): JSX.Element {
           eyebrow="Apply Path"
           title="Draft processing assets"
           summary="Build one reusable processing asset at a time, preview the merged logging config, then commit it through config history once it looks right."
-          className="authoring-sidebar-rail authoring-support-rail"
+          className="border-t-0"
           collapsible
           defaultOpen={false}
           openLabel="Show processing guide"
@@ -712,7 +740,7 @@ export function ProcessingPage(): JSX.Element {
         </AuthoringGuide>
       ) : undefined}
       sections={config ? (
-        <div className="page-stack grid gap-4">
+        <div className={SECTIONS_STACK_CLASS}>
           {libraryCard}
           {privacyPreviewCard}
         </div>

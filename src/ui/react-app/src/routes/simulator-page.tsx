@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { asConfigSnapshot, configQueryOptions, recentEventsQueryOptions } from '../lib/api.js';
-import { formatNumber, parseJsonObject, safeJsonStringify } from '../lib/format.js';
+import { cn, formatNumber, parseJsonObject, safeJsonStringify } from '../lib/format.js';
 import { buildSimulationTargetOptions, getLoggingConfig, parseSimulationTargetValue } from '../lib/runtime.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import {
@@ -26,6 +26,22 @@ import {
   TextInput,
 } from '../components/ui.js';
 import { api } from '../lib/api.js';
+import {
+  BODY_TEXT_CLASS,
+  BUTTON_ROW_CLASS,
+  EMPHASIS_CODE_BLOCK_CLASS,
+  EYEBROW_CLASS,
+  RUNTIME_CODE_BLOCK_CLASS,
+  RUNTIME_METRIC_STRIP_CARD_CLASS,
+  RUNTIME_METRIC_STRIP_CLASS,
+  RUNTIME_PAGE_CLASS,
+  SECTION_COPY_CLASS,
+  SECTION_TITLE_CLASS,
+  STACK_CLASS,
+  SURFACE_SECTION_CLASS,
+  SURFACE_SECTION_HEAD_CLASS,
+  TABLE_SUBTLE_CLASS,
+} from '../lib/ui-classnames.js';
 
 type SimulatorSource = 'recent' | 'sample';
 type EvidenceViewId = 'target' | 'shaped' | 'canonical' | 'routing';
@@ -215,10 +231,13 @@ export function SimulatorPage(): JSX.Element {
         subtitle: simulation
           ? 'Keep the result in view while you tweak the source, target, or override config.'
           : 'Choose the source and target that should drive the preview.',
-        className: simulation ? 'simulator-input-card simulator-input-card-rail' : 'simulator-input-card simulator-input-card-primary',
+        className: cn(
+          'border border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.9)] px-[var(--route-content-inline)] py-4 shadow-none',
+          '[&_[data-slot=card-header]]:px-0 [&_[data-slot=card-content]]:px-0 [&_[data-slot=card-content]]:gap-4',
+        ),
       }, 'payload-simulator')}
     >
-      <div className="form-grid">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
         <Field {...withHelpId({ label: 'Source type' }, 'payload-simulator')}>
           <SelectInput value={sourceType} onChange={(event) => setSourceType(event.currentTarget.value as SimulatorSource)}>
             <option value="recent">Recent event</option>
@@ -269,7 +288,7 @@ export function SimulatorPage(): JSX.Element {
         </Field>
       ) : (
         <>
-          <div className="form-grid">
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
             <Field {...withHelpId({ label: 'Event type' }, 'payload-simulator')}>
               <SelectInput value={sample.eventType} onChange={(event) => setSample((current) => ({ ...current, eventType: event.currentTarget.value }))}>
                 <option value="http.request">http.request</option>
@@ -307,8 +326,8 @@ export function SimulatorPage(): JSX.Element {
 
           <DisclosureSection
             key={`simulator-payload-details-${simulation ? 'result' : 'empty'}`}
-            className="simulator-input-disclosure"
-            panelClassName="simulator-input-disclosure-panel"
+            className={SURFACE_SECTION_CLASS}
+            panelClassName={STACK_CLASS}
             title="Payload details"
             summary="Headers, bodies, and runtime state stay available here without crowding the main evaluation surface."
             meta={payloadDetailsMeta}
@@ -316,7 +335,7 @@ export function SimulatorPage(): JSX.Element {
             openLabel="Show payload details"
             closeLabel="Hide payload details"
           >
-            <div className="form-grid">
+            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
               <Field {...withHelpId({ label: 'Request headers JSON' }, 'payload-simulator')}>
                 <TextArea rows={4} value={sample.requestHeaders} onChange={(event) => setSample((current) => ({ ...current, requestHeaders: event.currentTarget.value }))} />
               </Field>
@@ -337,7 +356,7 @@ export function SimulatorPage(): JSX.Element {
                 <TextArea rows={4} value={sample.state} onChange={(event) => setSample((current) => ({ ...current, state: event.currentTarget.value }))} />
               </Field>
             </div>
-            <div className="form-grid">
+            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
               <Field {...withHelpId({ label: 'Request body' }, 'payload-simulator')}>
                 <TextArea rows={5} value={sample.requestBody} onChange={(event) => setSample((current) => ({ ...current, requestBody: event.currentTarget.value }))} />
               </Field>
@@ -361,8 +380,8 @@ export function SimulatorPage(): JSX.Element {
 
       <DisclosureSection
         key={`simulator-override-${simulation ? 'result' : 'empty'}-${overrideConfig.trim() ? 'override' : 'persisted'}`}
-        className="simulator-input-disclosure"
-        panelClassName="simulator-input-disclosure-panel"
+        className={SURFACE_SECTION_CLASS}
+        panelClassName={STACK_CLASS}
         title="Override config"
         summary="Inject a draft logging config when you want the simulator to evaluate a proposed change before you apply it."
         meta={overrideConfig.trim() ? 'Draft loaded' : 'Using persisted config'}
@@ -380,7 +399,7 @@ export function SimulatorPage(): JSX.Element {
         </Field>
       </DisclosureSection>
 
-      <div className="button-row">
+      <div className={BUTTON_ROW_CLASS}>
         <Button tone="primary" disabled={runDisabled} onClick={() => mutation.mutate()}>
           Run simulation
         </Button>
@@ -390,7 +409,7 @@ export function SimulatorPage(): JSX.Element {
 
   return (
     <OperationsPageTemplate
-      className="simulator-page"
+      className={RUNTIME_PAGE_CLASS}
       header={(
         <PageHeader
           {...withHelpId({
@@ -400,9 +419,9 @@ export function SimulatorPage(): JSX.Element {
         />
       )}
       lead={simulation ? (
-        <MetricGrid className="runtime-ops-strip simulator-lead-strip">
+        <MetricGrid className={RUNTIME_METRIC_STRIP_CLASS}>
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Source"
             value={simulation.source?.type === 'recent'
               ? `Recent #${simulation.source?.seq ?? '?'}`
@@ -410,19 +429,19 @@ export function SimulatorPage(): JSX.Element {
             detail={buildLeadSourceDetail(simulation.source)}
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Primary Evidence"
             value={activeEvidence?.tabLabel ?? 'Routing summary'}
             detail={activeEvidence?.meta ?? 'Review the currently selected evidence stage.'}
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Matched Routes"
             value={routingEntries.length > 0 ? `${formatNumber(matchedRouteCount)} / ${formatNumber(routingEntries.length)}` : '0'}
             detail={buildMatchedRouteDetail(routingEntries)}
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Schema Profile"
             value={simulation.policy?.schemaProfile ?? 'plugcore'}
             detail={simulation.droppedByProcessor
@@ -431,9 +450,9 @@ export function SimulatorPage(): JSX.Element {
           />
         </MetricGrid>
       ) : (
-        <MetricGrid className="runtime-ops-strip simulator-lead-strip">
+        <MetricGrid className={RUNTIME_METRIC_STRIP_CLASS}>
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Source Mode"
             value={sourceType === 'recent' ? 'Recent event' : 'Guided sample'}
             detail={sourceType === 'recent'
@@ -441,7 +460,7 @@ export function SimulatorPage(): JSX.Element {
               : 'Shape a request or response manually before traffic exists.'}
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Replay Buffer"
             value={recentEventsUnavailable ? 'Unavailable' : formatNumber(recentEvents.length)}
             detail={recentEventsUnavailable
@@ -451,7 +470,7 @@ export function SimulatorPage(): JSX.Element {
                 : 'The simulator uses the same live buffer as Live events.'}
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Preview Targets"
             value={configUnavailable ? 'Loading' : formatNumber(targetOptionCount)}
             detail={configUnavailable
@@ -459,7 +478,7 @@ export function SimulatorPage(): JSX.Element {
               : 'Concrete outputs and reusable templates appear here when the live config exposes them.'}
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Override Config"
             value={overrideConfig.trim() ? 'Loaded' : 'Off'}
             detail={overrideConfig.trim()
@@ -473,7 +492,7 @@ export function SimulatorPage(): JSX.Element {
           {configUnavailable ? (
             <Notice tone="warning">
               PlugCore could not load the current logging config. You can still run a routing summary, but output and template choices may be incomplete until the config reloads.
-              <div className="button-row">
+              <div className={BUTTON_ROW_CLASS}>
                 <Button onClick={() => void configQuery.refetch()}>Retry loading config</Button>
               </div>
             </Notice>
@@ -487,7 +506,7 @@ export function SimulatorPage(): JSX.Element {
             recentEventsUnavailable ? (
               <Notice tone="danger">
                 PlugCore could not load recent events for replay. Retry the live buffer or switch to the guided sample path.
-                <div className="button-row">
+                <div className={BUTTON_ROW_CLASS}>
                   <Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>
                 </div>
               </Notice>
@@ -504,54 +523,54 @@ export function SimulatorPage(): JSX.Element {
         </>
       )}
       workspace={!simulation ? (
-        <div className="simulator-layout simulator-layout-empty">
-          <section className="discovery-focus-card simulator-empty-workspace">
-            <div className="discovery-section-heading">
-              <div>
-                <p className="eyebrow">Ready to simulate</p>
+        <div className="grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1.74fr)_minmax(280px,0.26fr)]">
+          <section className="grid min-h-[clamp(25rem,calc(100vh-22rem),34rem)] content-start gap-6 px-[var(--route-content-inline)]">
+            <div className={SURFACE_SECTION_HEAD_CLASS}>
+              <div className="grid min-w-0 max-w-[38rem] gap-2">
+                <p className={EYEBROW_CLASS}>Ready to simulate</p>
                 <h2>Run a recent event or guided sample</h2>
-                <p className="muted-copy">
+                <p className={BODY_TEXT_CLASS}>
                   Choose the source on the right, then run the simulator to preview routing, canonical events, schema shaping, and destination payloads.
                 </p>
               </div>
             </div>
 
-            <div className="simulator-empty-sequence">
-              <section className="simulator-empty-step">
-                <p className="eyebrow">1. Start with a believable input</p>
-                <h3>Replay live traffic or shape a guided sample</h3>
-                <p className="muted-copy">
+            <div className="grid gap-4 min-[1101px]:grid-cols-3 min-[1101px]:gap-x-6">
+              <section className="grid gap-4 border-t border-[var(--border-subtle)] pt-4">
+                <p className={EYEBROW_CLASS}>1. Start with a believable input</p>
+                <h3 className={SECTION_TITLE_CLASS}>Replay live traffic or shape a guided sample</h3>
+                <p className={BODY_TEXT_CLASS}>
                   Recent-event mode reuses the same buffered traffic shown in Live events. Guided samples stay useful when you need to prove a change before traffic exists.
                 </p>
               </section>
-              <section className="simulator-empty-step">
-                <p className="eyebrow">2. Promote one primary outcome</p>
-                <h3>Review the evidence that matters most first</h3>
-                <p className="muted-copy">
+              <section className="grid gap-4 border-t border-[var(--border-subtle)] pt-4">
+                <p className={EYEBROW_CLASS}>2. Promote one primary outcome</p>
+                <h3 className={SECTION_TITLE_CLASS}>Review the evidence that matters most first</h3>
+                <p className={BODY_TEXT_CLASS}>
                   Each run promotes one dominant evidence stage, then keeps routing, canonical, schema-shaped, and destination payload views available without stacking them all at once.
                 </p>
               </section>
-              <section className="simulator-empty-step">
-                <p className="eyebrow">3. Confirm before you ship</p>
-                <h3>Check targeting, privacy, and processor posture</h3>
-                <p className="muted-copy">
+              <section className="grid gap-4 border-t border-[var(--border-subtle)] pt-4">
+                <p className={EYEBROW_CLASS}>3. Confirm before you ship</p>
+                <h3 className={SECTION_TITLE_CLASS}>Check targeting, privacy, and processor posture</h3>
+                <p className={BODY_TEXT_CLASS}>
                   The summary layer calls out route coverage, schema profile, processor involvement, and privacy posture before you trust the final payload.
                 </p>
               </section>
             </div>
           </section>
-          <div className="simulator-support-rail">
+          <div className="sticky top-4 grid content-start gap-4">
             {simulatorInput}
           </div>
         </div>
       ) : (
-        <div className="simulator-layout simulator-layout-results">
-          <section className="discovery-focus-card simulator-results-workspace">
-            <div className="discovery-section-heading">
-              <div>
-                <p className="eyebrow">Simulation result</p>
+        <div className="grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1.76fr)_minmax(300px,0.24fr)]">
+          <section className="grid gap-6 px-[var(--route-content-inline)]">
+            <div className={SURFACE_SECTION_HEAD_CLASS}>
+              <div className="grid min-w-0 max-w-[38rem] gap-2">
+                <p className={EYEBROW_CLASS}>Simulation result</p>
                 <h2>Routing and payload preview</h2>
-                <p className="muted-copy">{sourceSummary}</p>
+                <p className={BODY_TEXT_CLASS}>{sourceSummary}</p>
               </div>
             </div>
 
@@ -561,22 +580,22 @@ export function SimulatorPage(): JSX.Element {
               </Notice>
             ) : null}
 
-            <div className="simulator-context-grid">
-              <section className="simulator-context-section">
-                <div className="runtime-section-head">
-                  <div className="runtime-section-copy">
-                    <h3>Run facts</h3>
-                    <p className="table-subtle">Keep the operator decision points visible before you dive into the full JSON evidence.</p>
+            <div className="grid gap-4 min-[960px]:grid-cols-2 min-[960px]:gap-x-6">
+              <section className="grid gap-4 border-t border-[var(--border-subtle)] pt-4">
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <div className={SECTION_COPY_CLASS}>
+                    <h3 className={SECTION_TITLE_CLASS}>Run facts</h3>
+                    <p className={TABLE_SUBTLE_CLASS}>Keep the operator decision points visible before you dive into the full JSON evidence.</p>
                   </div>
                 </div>
                 <KeyValueList entries={buildRunFactEntries(simulation, routingEntries, getTargetLabel(target, targetOptions))} />
               </section>
 
-              <section className="simulator-context-section">
-                <div className="runtime-section-head">
-                  <div className="runtime-section-copy">
-                    <h3>Policy context</h3>
-                    <p className="table-subtle">Schema, processors, enrichment, and privacy posture that shaped this preview.</p>
+              <section className="grid gap-4 border-t border-[var(--border-subtle)] pt-4">
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <div className={SECTION_COPY_CLASS}>
+                    <h3 className={SECTION_TITLE_CLASS}>Policy context</h3>
+                    <p className={TABLE_SUBTLE_CLASS}>Schema, processors, enrichment, and privacy posture that shaped this preview.</p>
                   </div>
                 </div>
                 <KeyValueList entries={buildPolicyEntries(simulation.policy)} />
@@ -584,14 +603,14 @@ export function SimulatorPage(): JSX.Element {
             </div>
 
             <Tabs
-              className="simulator-evidence-stage gap-4"
+              className="grid gap-4 border-t border-[var(--border-subtle)] pt-4"
               value={activeEvidence?.id ?? selectedEvidenceView}
               onValueChange={(nextValue) => setSelectedEvidenceView(nextValue as EvidenceViewId)}
             >
-              <div className="runtime-section-head">
-                <div className="runtime-section-copy">
-                  <h3>{activeEvidence?.stageTitle ?? 'Routing summary'}</h3>
-                  <p className="table-subtle">{activeEvidence?.stageSummary ?? 'Inspect the exact routing outcome for this simulation.'}</p>
+              <div className={SURFACE_SECTION_HEAD_CLASS}>
+                <div className={SECTION_COPY_CLASS}>
+                  <h3 className={SECTION_TITLE_CLASS}>{activeEvidence?.stageTitle ?? 'Routing summary'}</h3>
+                  <p className={TABLE_SUBTLE_CLASS}>{activeEvidence?.stageSummary ?? 'Inspect the exact routing outcome for this simulation.'}</p>
                 </div>
               </div>
 
@@ -618,7 +637,7 @@ export function SimulatorPage(): JSX.Element {
               {evidenceViews.map((view) => (
                 <TabsContent
                   key={view.id}
-                  className="simulator-evidence-panel mt-0"
+                  className="mt-0"
                   id={`simulation-evidence-panel-${view.id}`}
                   value={view.id}
                 >
@@ -632,7 +651,7 @@ export function SimulatorPage(): JSX.Element {
             </Tabs>
           </section>
 
-          <div className="simulator-support-rail">
+          <div className="sticky top-4 grid content-start gap-4">
             {simulatorInput}
           </div>
         </div>
@@ -687,7 +706,7 @@ function buildEvidenceViews(
       stageTitle: 'Destination payload preview',
       stageSummary: 'Inspect the final request body PlugCore would deliver after schema shaping, routing, and target-specific payload formatting.',
       value: simulation?.targetPreview ?? null,
-      codeClassName: 'code-block-review',
+      codeClassName: EMPHASIS_CODE_BLOCK_CLASS,
       emptyTitle: 'Routing summary only',
       emptyMessage: 'Choose a concrete output or reusable template to preview the final destination payload.',
       meta: getTargetPreviewMeta(simulation?.targetPreview),
@@ -698,7 +717,7 @@ function buildEvidenceViews(
       stageTitle: 'Schema-shaped preview',
       stageSummary: 'Validate the event after PlugCore applies the active schema profile and before any target-specific serialization kicks in.',
       value: simulation?.shapedEvent ?? null,
-      codeClassName: 'code-block-runtime',
+      codeClassName: RUNTIME_CODE_BLOCK_CLASS,
       emptyTitle: 'No shaped preview available',
       emptyMessage: 'PlugCore did not produce a schema-shaped event for this simulation.',
       meta: simulation?.policy?.schemaProfile ?? 'Schema profile',
@@ -709,7 +728,7 @@ function buildEvidenceViews(
       stageTitle: 'Canonical event preview',
       stageSummary: 'Inspect the emitted PlugCore event before schema shaping or delivery-specific transformations change the payload.',
       value: simulation?.canonicalEvent ?? null,
-      codeClassName: 'code-block-runtime',
+      codeClassName: RUNTIME_CODE_BLOCK_CLASS,
       emptyTitle: 'No canonical event emitted',
       emptyMessage: 'This simulation did not produce a canonical event preview.',
       meta: simulation?.droppedByProcessor ? 'Dropped before emission' : 'Pre-schema evidence',
@@ -720,7 +739,7 @@ function buildEvidenceViews(
       stageTitle: 'Routing summary',
       stageSummary: 'See which configured outputs or templates matched this event before you inspect the payload details.',
       value: simulation?.routing ?? null,
-      codeClassName: 'code-block-runtime',
+      codeClassName: RUNTIME_CODE_BLOCK_CLASS,
       emptyTitle: 'No routing summary available',
       emptyMessage: 'PlugCore did not return routing details for this simulation.',
       meta: routingEntries.length > 0

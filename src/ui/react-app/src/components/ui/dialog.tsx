@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { XIcon } from 'lucide-react';
+import { BODY_TEXT_CLASS, SECTION_TITLE_CLASS } from '../../lib/ui-classnames.js';
 import { cn } from '../../lib/utils.js';
 import { Button } from './button.js';
 
@@ -107,7 +108,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('type-role-section m-0', className)}
+      className={cn(SECTION_TITLE_CLASS, className)}
       {...props}
     />
   );
@@ -120,7 +121,7 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn('muted-copy type-role-body m-0', className)}
+      className={cn(BODY_TEXT_CLASS, className)}
       {...props}
     />
   );

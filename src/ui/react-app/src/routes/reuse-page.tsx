@@ -2,8 +2,16 @@ import { useMemo, useState } from 'react';
 import { AuthoringGuide, AuthoringLeadBand, AuthoringSection } from '../components/authoring.js';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
+import { cn } from '../lib/format.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
+import {
+  BODY_TEXT_CLASS,
+  BUTTON_ROW_CLASS,
+  EMPHASIS_CODE_BLOCK_CLASS,
+  EYEBROW_CLASS,
+  SURFACE_CARD_CLASS,
+} from '../lib/ui-classnames.js';
 import { Button, Card, CodeBlock, DisclosureSection, EmptyState, Field, KeyValueList, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 type ReuseKind =
@@ -28,6 +36,7 @@ const DEFAULT_DRAFT: ReuseDraft = {
   json: '',
   changeSummary: '',
 };
+const REVIEW_DISCLOSURE_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
 
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
   return (helpId ? { ...props, helpId } : props) as Props;
@@ -317,20 +326,20 @@ export function ReusePage(): JSX.Element {
       {...withHelpId({
         title: 'Create or update reusable config',
         subtitle: 'Move one shared default or template from a narrow draft into the reusable library without letting raw JSON dominate the page.',
-        className: 'authoring-workspace-card authoring-primary-workspace',
+        className: SURFACE_CARD_CLASS,
       }, 'templates-defaults')}
     >
-      <section className="reuse-draft-stage">
-        <div className="reuse-draft-stage-copy">
-          <p className="eyebrow">Reusable asset draft</p>
+      <section className="grid items-start gap-4 border-b border-[var(--border-subtle)] pb-4 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(14rem,0.85fr)]">
+        <div className="min-w-0">
+          <p className={EYEBROW_CLASS}>Reusable asset draft</p>
           <h3>Shape one shared definition before it joins the reusable library</h3>
-          <p className="muted-copy">
+          <p className={BODY_TEXT_CLASS}>
             Keep the current draft primary here. The live library moves below as supporting reference so operators can
             compare scope and naming without bouncing between competing JSON blocks.
           </p>
         </div>
-        <div className="reuse-draft-stage-side">
-          <p className="eyebrow">Draft scope</p>
+        <div className="min-w-0">
+          <p className={EYEBROW_CLASS}>Draft scope</p>
           <KeyValueList
             entries={[
               { label: 'Selected kind', value: draftKindLabel },
@@ -341,7 +350,7 @@ export function ReusePage(): JSX.Element {
         </div>
       </section>
 
-      <div className="authoring-section-stack authoring-primary-column">
+      <div className="grid min-w-0 gap-4">
         <AuthoringSection
           title="Definition details"
           summary="Choose the reusable asset type first, then name it clearly so outputs and delivery policies can reference it without guesswork."
@@ -389,7 +398,7 @@ export function ReusePage(): JSX.Element {
         </AuthoringSection>
 
         <DisclosureSection
-          className="authoring-review-disclosure reuse-review-disclosure"
+          className={REVIEW_DISCLOSURE_CLASS}
           defaultOpen={Boolean(preview?.error)}
           meta={previewStatus}
           openLabel="Show merged config preview"
@@ -400,14 +409,14 @@ export function ReusePage(): JSX.Element {
           {preview?.error ? (
             <Notice tone="danger">{preview.error}</Notice>
           ) : preview ? (
-            <CodeBlock className="code-block-review" language="json" value={JSON.stringify(preview.config, null, 2)} />
+            <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={JSON.stringify(preview.config, null, 2)} />
           ) : (
             <Notice tone="info">Fill in the reusable definition to generate a merged config preview here before you apply it.</Notice>
           )}
         </DisclosureSection>
       </div>
 
-      <div className="button-row workflow-action-row">
+      <div className={cn(BUTTON_ROW_CLASS, 'pt-2')}>
         <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
           Apply reusable config
         </Button>
@@ -423,7 +432,7 @@ export function ReusePage(): JSX.Element {
       {...withHelpId({
         title: 'Reusable library',
         subtitle: 'Review the live defaults and templates as supporting reference while the active draft stays in the main workspace above.',
-        className: 'authoring-summary-card reuse-library-card',
+        className: SURFACE_CARD_CLASS,
       }, 'templates-defaults')}
     >
       {totalReusableEntries === 0 ? (
@@ -432,27 +441,27 @@ export function ReusePage(): JSX.Element {
           message="Create a shared default or template above to start building a reusable library for outputs and delivery policy."
         />
       ) : (
-        <div className="authoring-library-shell">
+        <div className="grid gap-4">
           {librarySections.map((section) => (
-            <section key={section.key} className="authoring-library-row">
-              <div className="authoring-library-row-head">
-                <div className="authoring-library-row-copy">
+            <section key={section.key} className="grid gap-4 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-0">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="grid min-w-0 gap-2">
                   <h3>{section.title}</h3>
-                  <p className="muted-copy">{section.summary}</p>
+                  <p className={BODY_TEXT_CLASS}>{section.summary}</p>
                 </div>
-                <div className="authoring-library-row-meta">
-                  <p className="eyebrow">{section.count} live</p>
-                  <p className="muted-copy">Supporting reference</p>
+                <div className="grid min-w-0 gap-1 text-left min-[960px]:justify-items-end min-[960px]:text-right">
+                  <p className={EYEBROW_CLASS}>{section.count} live</p>
+                  <p className={BODY_TEXT_CLASS}>Supporting reference</p>
                 </div>
               </div>
 
               {section.items.length > 0 ? (
-                <div className="stack-list authoring-library-index">
+                <div className="grid gap-2">
                   {section.items.map((item) => (
-                    <div key={item.key} className="list-row">
-                      <div className="list-row-wrap">
+                    <div key={item.key} className="flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-3 first:border-t-0 first:pt-0">
+                      <div className="grid min-w-0 gap-2">
                         <strong>{item.name}</strong>
-                        <p className="muted-copy">{item.detail}</p>
+                        <p className={BODY_TEXT_CLASS}>{item.detail}</p>
                       </div>
                     </div>
                   ))}
@@ -462,7 +471,7 @@ export function ReusePage(): JSX.Element {
               )}
 
               <DisclosureSection
-                className="authoring-preview-panel authoring-library-disclosure"
+                className="grid gap-4 border-t border-[var(--border-subtle)] pt-4"
                 defaultOpen={false}
                 openLabel="Show resolved JSON"
                 closeLabel="Hide resolved JSON"
@@ -471,7 +480,7 @@ export function ReusePage(): JSX.Element {
                 title="Resolved JSON"
               >
                 {section.count > 0 ? (
-                  <CodeBlock className="code-block-review" language="json" value={JSON.stringify(section.previewValue, null, 2)} />
+                  <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={JSON.stringify(section.previewValue, null, 2)} />
                 ) : (
                   <Notice tone="info">There is no live JSON to review for this library section yet.</Notice>
                 )}
@@ -479,27 +488,27 @@ export function ReusePage(): JSX.Element {
             </section>
           ))}
 
-          <section className="authoring-library-row authoring-library-row-compact">
-            <div className="authoring-library-row-head">
-              <div className="authoring-library-row-copy">
+          <section className="grid gap-4 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-0">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="grid min-w-0 gap-2">
                 <h3>Remove definitions</h3>
-                <p className="muted-copy">
+                <p className={BODY_TEXT_CLASS}>
                   Trim the live reusable library by name without giving deletions equal weight to the main authoring draft.
                 </p>
               </div>
-              <div className="authoring-library-row-meta">
-                <p className="eyebrow">{deleteRows.length} removable</p>
-                <p className="muted-copy">Use with care</p>
+              <div className="grid min-w-0 gap-1 text-left min-[960px]:justify-items-end min-[960px]:text-right">
+                <p className={EYEBROW_CLASS}>{deleteRows.length} removable</p>
+                <p className={BODY_TEXT_CLASS}>Use with care</p>
               </div>
             </div>
 
             {deleteRows.length > 0 ? (
-              <div className="stack-list authoring-library-index">
+              <div className="grid gap-2">
                 {deleteRows.map((row) => (
-                  <div key={row.key} className="list-row">
-                    <div className="list-row-wrap">
+                  <div key={row.key} className="flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-3 first:border-t-0 first:pt-0">
+                    <div className="grid min-w-0 gap-2">
                       <strong>{row.name}</strong>
-                      <p className="muted-copy">{row.kind}. {row.detail}</p>
+                      <p className={BODY_TEXT_CLASS}>{row.kind}. {row.detail}</p>
                     </div>
                     <Button tone="danger" onClick={() => handleDelete(row.actionKind, row.name)}>Remove</Button>
                   </div>
@@ -563,8 +572,7 @@ export function ReusePage(): JSX.Element {
           ]}
         />
       )}
-      bodyClassName="authoring-workflow-grid"
-      mainClassName="page-stack grid gap-4"
+      mainClassName="grid gap-4"
       main={!config ? (
         <EmptyState
           actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading reusable config</Button> : undefined}
@@ -578,7 +586,7 @@ export function ReusePage(): JSX.Element {
           eyebrow="Apply Path"
           title="Draft reusable config"
           summary="Build one reusable definition at a time, review one merged config, then commit it through the same config-history path used by the rest of the authoring UI."
-          className="authoring-sidebar-rail authoring-support-rail"
+          className="border-t-0 px-[var(--route-content-inline)] py-4"
           collapsible
           defaultOpen={false}
           openLabel="Show reusable-config guide"

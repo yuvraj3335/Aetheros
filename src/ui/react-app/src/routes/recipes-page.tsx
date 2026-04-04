@@ -18,6 +18,18 @@ import { useApplyRecipeMutation, useRecipesQuery } from '../hooks/use-operator-d
 import { buildLearnTutorials, type LearnTutorial } from '../lib/learn.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { getOperatorRouteLabel } from '../navigation-model.js';
+import {
+  BUTTON_ROW_CLASS,
+  DISCOVERY_INLINE_LIST_CLASS,
+  DISCOVERY_INLINE_META_CLASS,
+  DISCOVERY_INLINE_META_MONO_CLASS,
+  EMPHASIS_CODE_BLOCK_CLASS,
+  EYEBROW_CLASS,
+  FEATURE_LIST_CLASS,
+  MUTED_COPY_CLASS,
+  TABLE_SUBTLE_CLASS,
+  TEXT_LINK_CLASS,
+} from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import type { RecipesResponse } from '../types/api.js';
 
@@ -69,6 +81,37 @@ const RECIPE_VERIFY_FALLBACKS: Record<string, { label: string; to: string }> = {
   'compliance-audit': { label: `Open ${getOperatorRouteLabel('/processing')}`, to: '/processing' },
   'high-volume-production': { label: `Open ${getOperatorRouteLabel('/channels')}`, to: '/channels' },
 };
+const WORKSPACE_CLASS = 'grid min-w-0 gap-4 px-[var(--route-content-inline)]';
+const SECTION_CLASS = 'grid gap-4';
+const SECTION_HEADER_CLASS =
+  'flex flex-col gap-4 min-[721px]:flex-row min-[721px]:items-end min-[721px]:justify-between';
+const COLLECTION_GRID_CLASS = 'grid gap-4 min-[721px]:grid-cols-3';
+const COLLECTION_CARD_CLASS =
+  'grid w-full gap-4 border-t border-[var(--border-subtle)] bg-transparent py-4 text-left transition-[border-color,box-shadow,color]';
+const COLLECTION_CARD_ACTIVE_CLASS =
+  `${COLLECTION_CARD_CLASS} border-[var(--accent-border)] shadow-[inset_2px_0_0_var(--accent)]`;
+const SELECTION_LIST_CLASS = 'grid gap-4';
+const SELECTION_ROW_CLASS =
+  'grid items-start gap-4 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-2 min-[961px]:grid-cols-[minmax(0,1fr)_minmax(11.5rem,var(--alignment-action-width))]';
+const SELECTION_ROW_ACTIVE_CLASS =
+  `${SELECTION_ROW_CLASS} border-[var(--accent-border)] shadow-[inset_2px_0_0_var(--accent)]`;
+const SELECTION_MAIN_CLASS = 'grid min-w-0 gap-4';
+const SELECTION_HEADING_CLASS = 'flex flex-wrap items-start justify-between gap-2';
+const SELECTION_COMPARE_LIST_CLASS = 'flex flex-wrap items-center gap-x-4 gap-y-2';
+const SELECTION_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-start justify-start [&>*]:w-full`;
+const REVIEW_WORKSPACE_CLASS = 'grid gap-6';
+const REVIEW_TAGS_CLASS = DISCOVERY_INLINE_LIST_CLASS;
+const REVIEW_STAGE_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
+const CODE_STAGE_CLASS = 'grid min-w-0 gap-4';
+const CODE_PREVIEW_CLASS = 'max-h-[28rem] overflow-auto';
+const CONFIG_EDITOR_CLASS = 'min-h-[24rem] [font-family:var(--font-family-mono)]';
+const REVIEW_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-stretch`;
+const GUIDE_RAIL_CLASS = 'grid gap-4';
+const GUIDE_DISCLOSURE_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
+const DOC_STEP_LIST_CLASS = 'm-0 grid gap-4 pl-4';
+const DOC_STEP_ITEM_CLASS = 'grid gap-2';
+const STAT_STRIP_CLASS =
+  'grid gap-4 border-b border-[var(--border-subtle)] pb-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]';
 
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
   return (helpId ? { ...props, helpId } : props) as Props;
@@ -266,7 +309,6 @@ export function RecipesPage(): JSX.Element {
 
   return (
     <DiscoveryPageTemplate
-      className="discovery-page"
       header={(
         <PageHeader
           {...withHelpId({
@@ -276,7 +318,6 @@ export function RecipesPage(): JSX.Element {
           }, 'config-recipes')}
         />
       )}
-      bodyClassName="discovery-primary-layout recipe-primary-layout"
       main={recipes.length === 0 ? (
         <EmptyState
           actions={!recipesQuery.isLoading ? <Button onClick={() => void recipesQuery.refetch()}>Retry loading recipes</Button> : undefined}
@@ -285,43 +326,43 @@ export function RecipesPage(): JSX.Element {
           tone={recipesQuery.isLoading ? 'loading' : 'error'}
         />
       ) : (
-        <section className="discovery-focus-card recipe-library-workspace">
-          <section className="recipe-main-section recipe-collection-overview">
-            <div className="discovery-section-heading">
+        <section className={WORKSPACE_CLASS}>
+          <section className={SECTION_CLASS}>
+            <div className={SECTION_HEADER_CLASS}>
               <div>
-                <p className="eyebrow">Comparison flow</p>
+                <p className={EYEBROW_CLASS}>Comparison flow</p>
                 <h2>Pick the job before you inspect the JSON</h2>
-                <p className="muted-copy">
+                <p className={MUTED_COPY_CLASS}>
                   Narrow the library by outcome first, then move one shortlisted recipe into the review surface below.
                 </p>
               </div>
-              <div className="discovery-inline-list">
-                <span className="discovery-inline-meta">{recipeCollections.length} collections</span>
-                <span className="discovery-inline-meta">{recipes.length} recipes</span>
+              <div className={DISCOVERY_INLINE_LIST_CLASS}>
+                <span className={DISCOVERY_INLINE_META_CLASS}>{recipeCollections.length} collections</span>
+                <span className={DISCOVERY_INLINE_META_CLASS}>{recipes.length} recipes</span>
               </div>
             </div>
 
-            <section className="recipe-collection-grid" aria-label="Recipe comparison collections">
+            <section className={COLLECTION_GRID_CLASS} aria-label="Recipe comparison collections">
               {recipeCollections.map((collection) => {
                 const selected = collection.id === selectedCollection?.id;
 
                 return (
                   <button
                     key={collection.id}
-                    className={selected ? 'recipe-collection-card recipe-collection-card-active' : 'recipe-collection-card'}
+                    className={selected ? COLLECTION_CARD_ACTIVE_CLASS : COLLECTION_CARD_CLASS}
                     onClick={() => setSelectedCollectionId(collection.id)}
                     type="button"
                   >
-                    <div className="recipe-collection-card-header">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
                         <h3>{collection.title}</h3>
-                        <p className="muted-copy">{collection.summary}</p>
+                        <p className={MUTED_COPY_CLASS}>{collection.summary}</p>
                       </div>
-                      <span className="discovery-inline-meta">{collection.recipes.length} recipes</span>
+                      <span className={DISCOVERY_INLINE_META_CLASS}>{collection.recipes.length} recipes</span>
                     </div>
-                    <div className="discovery-inline-list">
+                    <div className={DISCOVERY_INLINE_LIST_CLASS}>
                       {collection.recipes.map((recipe) => (
-                        <span key={recipe.id} className="discovery-inline-meta">{recipe.name}</span>
+                        <span key={recipe.id} className={DISCOVERY_INLINE_META_CLASS}>{recipe.name}</span>
                       ))}
                     </div>
                   </button>
@@ -331,17 +372,16 @@ export function RecipesPage(): JSX.Element {
           </section>
 
           {selectedCollection ? (
-            <section className="recipe-main-section recipe-selection-panel">
-              <div className="discovery-section-heading">
+            <section className={SECTION_CLASS}>
+              <div className={SECTION_HEADER_CLASS}>
                 <div>
-                  <p className="eyebrow">{selectedCollection.title}</p>
+                  <p className={EYEBROW_CLASS}>{selectedCollection.title}</p>
                   <h2>Compare the shortlist before you apply</h2>
-                  <p className="muted-copy">{selectedCollection.summary}</p>
                 </div>
-                <span className="discovery-inline-meta">{selectedCollection.recipes.length} options in view</span>
+                <span className={DISCOVERY_INLINE_META_CLASS}>{selectedCollection.recipes.length} options in view</span>
               </div>
 
-              <div className="recipe-selection-list">
+              <div className={SELECTION_LIST_CLASS}>
                 {selectedCollection.recipes.map((recipe) => {
                   const tutorial = recipeTutorials.find((entry) => entry.recipeId === recipe.id) ?? null;
                   const verification = getRecipeVerification(recipe, tutorial);
@@ -350,31 +390,31 @@ export function RecipesPage(): JSX.Element {
                   return (
                     <article
                       key={recipe.id}
-                      className={selected ? 'recipe-selection-row recipe-selection-row-active' : 'recipe-selection-row'}
+                      className={selected ? SELECTION_ROW_ACTIVE_CLASS : SELECTION_ROW_CLASS}
                     >
-                      <div className="recipe-selection-main">
-                        <div className="recipe-selection-heading">
+                      <div className={SELECTION_MAIN_CLASS}>
+                        <div className={SELECTION_HEADING_CLASS}>
                           <h3>{recipe.name}</h3>
-                          <span className="discovery-inline-meta">{selected ? 'In review' : 'Ready to review'}</span>
+                          <span className={DISCOVERY_INLINE_META_CLASS}>{selected ? 'In review' : 'Ready to review'}</span>
                         </div>
-                        <p className="muted-copy">{recipe.description}</p>
-                        <div className="discovery-inline-list recipe-selection-compare-list">
-                          <span className="discovery-inline-meta">{selectedCollection.comparisonLabel}</span>
-                          <span className="discovery-inline-meta">Needs {formatEnvRequirement(tutorial)}</span>
-                          <span className="discovery-inline-meta">Verify in {verification.label.replace(/^Open /, '')}</span>
+                        <p className={MUTED_COPY_CLASS}>{recipe.description}</p>
+                        <div className={SELECTION_COMPARE_LIST_CLASS}>
+                          <span className={DISCOVERY_INLINE_META_CLASS}>{selectedCollection.comparisonLabel}</span>
+                          <span className={DISCOVERY_INLINE_META_CLASS}>Needs {formatEnvRequirement(tutorial)}</span>
+                          <span className={DISCOVERY_INLINE_META_CLASS}>Verify in {verification.label.replace(/^Open /, '')}</span>
                         </div>
-                        <ul className="feature-list">
+                        <ul className={FEATURE_LIST_CLASS}>
                           {recipe.enables.map((entry) => (
                             <li key={entry}>{entry}</li>
                           ))}
                         </ul>
                       </div>
-                      <div className="button-row">
+                      <div className={SELECTION_ACTIONS_CLASS}>
                         <Button tone={selected ? 'primary' : 'default'} onClick={() => selectRecipe(recipe)}>
                           {selected ? 'Reviewing now' : `Review ${recipe.name}`}
                         </Button>
                         {tutorial ? (
-                          <Link className="docs-link" to={{ pathname: '/learn', hash: '#question-index' }}>
+                          <Link className={TEXT_LINK_CLASS} to={{ pathname: '/learn', hash: '#question-index' }}>
                             Open API & help
                           </Link>
                         ) : null}
@@ -387,9 +427,8 @@ export function RecipesPage(): JSX.Element {
           ) : null}
 
           {selectedRecipe ? (
-            <section className="recipe-main-section recipe-preview-panel recipe-review-workspace">
+            <section className={REVIEW_WORKSPACE_CLASS}>
               <AuthoringLeadBand
-                className="recipe-review-band"
                 eyebrow="Selected recipe"
                 title={selectedRecipe.name}
                 summary={selectedRecipe.description}
@@ -420,29 +459,29 @@ export function RecipesPage(): JSX.Element {
                   { label: 'Guide support', value: selectedTutorial ? 'Companion available' : 'Recipe review only' },
                 ]}
                 sideActions={(
-                  <Link className="docs-link" to={selectedVerification.to}>
+                  <Link className={TEXT_LINK_CLASS} to={selectedVerification.to}>
                     {selectedVerification.label}
                   </Link>
                 )}
               />
 
-              <div className="discovery-inline-list recipe-review-tags">
+              <div className={REVIEW_TAGS_CLASS}>
                 {selectedRecipe.enables.map((entry) => (
-                  <span key={entry} className="discovery-inline-meta">{entry}</span>
+                  <span key={entry} className={DISCOVERY_INLINE_META_CLASS}>{entry}</span>
                 ))}
               </div>
 
-              <section className="recipe-review-stage">
-                <div className="discovery-section-heading">
+              <section className={REVIEW_STAGE_CLASS}>
+                <div className={SECTION_HEADER_CLASS}>
                   <div>
-                    <p className="eyebrow">Review before apply</p>
+                    <p className={EYEBROW_CLASS}>Review before apply</p>
                     <h2>Check the generated bundle in one place</h2>
-                    <p className="muted-copy">
+                    <p className={MUTED_COPY_CLASS}>
                       Keep raw JSON as supporting evidence. The decision-making path lives in the selected recipe summary,
                       the change summary, and the shared config-history apply action below.
                     </p>
                   </div>
-                  <span className="discovery-inline-meta">{customizeMode ? 'Customized preview' : 'Stock preview'}</span>
+                  <span className={DISCOVERY_INLINE_META_CLASS}>{customizeMode ? 'Customized preview' : 'Stock preview'}</span>
                 </div>
 
                 <Notice tone="info">
@@ -466,17 +505,17 @@ export function RecipesPage(): JSX.Element {
                     }, 'config-recipes')}
                   >
                     <TextArea
-                      className="recipe-config-editor"
+                      className={CONFIG_EDITOR_CLASS}
                       rows={20}
                       value={configText}
                       onChange={(event) => setConfigText(event.currentTarget.value)}
                     />
                   </Field>
                 ) : (
-                  <div className="recipe-code-stage">
-                    <p className="table-subtle">Generated logging config</p>
+                  <div className={CODE_STAGE_CLASS}>
+                    <p className={TABLE_SUBTLE_CLASS}>Generated logging config</p>
                     <CodeBlock
-                      className="code-block-review recipe-code-block"
+                      className={`${EMPHASIS_CODE_BLOCK_CLASS} ${CODE_PREVIEW_CLASS}`}
                       language="json"
                       value={JSON.stringify(selectedRecipe.config, null, 2)}
                     />
@@ -487,7 +526,7 @@ export function RecipesPage(): JSX.Element {
                   <Notice tone="danger">{preview.error}</Notice>
                 ) : null}
 
-                <div className="button-row recipe-review-actions">
+                <div className={REVIEW_ACTIONS_CLASS}>
                   <Button onClick={() => setCustomizeMode((current) => !current)}>
                     {customizeMode ? 'Use stock recipe preview' : 'Customize JSON before applying'}
                   </Button>
@@ -527,7 +566,7 @@ export function RecipesPage(): JSX.Element {
               eyebrow="Selection summary"
               title={selectedRecipe.name}
               summary="Keep the rollout checklist, env requirements, and next verification route close after the review workspace instead of splitting attention with a detached side rail."
-              className="recipe-guide-rail"
+              className={GUIDE_RAIL_CLASS}
               facts={[
                 { label: 'Collection', value: selectedCollection?.title ?? 'Recipe library' },
                 { label: 'Needs', value: formatEnvRequirement(selectedTutorial) },
@@ -535,7 +574,7 @@ export function RecipesPage(): JSX.Element {
               ]}
               actions={selectedTutorial ? (
                 <>
-                  <Link className="docs-link" to={selectedTutorial.routeTo}>{selectedTutorial.routeLabel}</Link>
+                  <Link className={TEXT_LINK_CLASS} to={selectedTutorial.routeTo}>{selectedTutorial.routeLabel}</Link>
                   <ButtonLink tone="ghost" to={{ pathname: '/learn', hash: '#question-index' }}>
                     Open API & help
                   </ButtonLink>
@@ -543,12 +582,12 @@ export function RecipesPage(): JSX.Element {
                 </>
               ) : (
                 <>
-                  <Link className="docs-link" to={selectedVerification.to}>{selectedVerification.label}</Link>
+                  <Link className={TEXT_LINK_CLASS} to={selectedVerification.to}>{selectedVerification.label}</Link>
                   <ButtonLink tone="ghost" to="/configuration">{`Open ${getOperatorRouteLabel('/configuration')}`}</ButtonLink>
                 </>
               )}
             >
-              <div className="recipe-guide-disclosure">
+              <div className={GUIDE_DISCLOSURE_CLASS}>
                 {selectedTutorial ? (
                   <DisclosureSection
                     title="Guided path companion"
@@ -558,27 +597,27 @@ export function RecipesPage(): JSX.Element {
                     openLabel="Show guided path"
                     closeLabel="Hide guided path"
                   >
-                    <ol className="docs-step-list">
+                    <ol className={DOC_STEP_LIST_CLASS}>
                       {buildGuidedCompanionSteps(selectedTutorial).map((step) => (
-                        <li key={`${selectedTutorial.id}:${step.title}`} className="docs-step-item">
+                        <li key={`${selectedTutorial.id}:${step.title}`} className={DOC_STEP_ITEM_CLASS}>
                           <div>
                             <strong>{step.title}</strong>
-                            <p className="muted-copy">{step.description}</p>
+                            <p className={MUTED_COPY_CLASS}>{step.description}</p>
                           </div>
-                          <Link className="learn-more-link" to={step.to}>
+                          <Link className={TEXT_LINK_CLASS} to={step.to}>
                             {step.label}
                           </Link>
                         </li>
                       ))}
                     </ol>
 
-                    <div className="discovery-inline-list">
+                    <div className={DISCOVERY_INLINE_LIST_CLASS}>
                       {selectedTutorial.envVars.length > 0 ? (
                         selectedTutorial.envVars.map((entry) => (
-                          <span key={entry} className="discovery-inline-meta discovery-inline-meta-mono">{entry}</span>
+                          <span key={entry} className={DISCOVERY_INLINE_META_MONO_CLASS}>{entry}</span>
                         ))
                       ) : (
-                        <span className="discovery-inline-meta">No extra env vars</span>
+                        <span className={DISCOVERY_INLINE_META_CLASS}>No extra env vars</span>
                       )}
                     </div>
                   </DisclosureSection>
@@ -592,7 +631,7 @@ export function RecipesPage(): JSX.Element {
           ) : null}
 
           <AuthoringStatStrip
-            className="discovery-stat-strip discovery-stat-strip-compact"
+            className={STAT_STRIP_CLASS}
             stats={[
               {
                 label: 'Recipe collections',

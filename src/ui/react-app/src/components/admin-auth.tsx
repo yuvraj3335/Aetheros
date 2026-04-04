@@ -8,6 +8,8 @@ import {
   useAdminAuthState,
 } from '../lib/admin-auth.js';
 import { OPERATOR_QUERY_KEYS } from '../lib/api.js';
+import { cn } from '../lib/format.js';
+import { BODY_TEXT_CLASS, BUTTON_ROW_CLASS, EYEBROW_CLASS, SECTION_TITLE_CLASS } from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import { Button, Field, Notice, TextInput } from './ui.js';
 import {
@@ -65,7 +67,7 @@ export function AdminAuthAction(): JSX.Element {
 
   return (
     <ShadcnButton
-      className="topbar-link topbar-link-button topbar-link-utility h-8 shrink-0 rounded-full border-transparent bg-transparent px-3 py-0 text-[0.85rem] font-medium tracking-[-0.01em] text-[var(--text-muted)] shadow-none hover:border-[var(--border-subtle)] hover:bg-[hsl(0_0%_100%_/_0.84)] hover:text-[var(--text)]"
+      className="h-8 shrink-0 rounded-full border-transparent bg-transparent px-3 py-0 text-[0.85rem] font-medium tracking-[-0.01em] text-[var(--text-muted)] shadow-none hover:border-[var(--border-subtle)] hover:bg-[hsl(0_0%_100%_/_0.84)] hover:text-[var(--text)]"
       size="sm"
       type="button"
       variant="ghost"
@@ -136,9 +138,9 @@ export function AdminAuthPrompt(): JSX.Element | null {
     >
       <DialogContent className="gap-4" showCloseButton={false}>
         <DialogHeader className="grid gap-2">
-          <p className="eyebrow type-role-label">Admin auth</p>
-          <DialogTitle className="type-role-section">{getPromptTitle(promptReason)}</DialogTitle>
-          <DialogDescription className="muted-copy type-role-body">
+          <p className={EYEBROW_CLASS}>Admin auth</p>
+          <DialogTitle className={SECTION_TITLE_CLASS}>{getPromptTitle(promptReason)}</DialogTitle>
+          <DialogDescription className={BODY_TEXT_CLASS}>
             {getPromptDescription(promptReason)}
           </DialogDescription>
         </DialogHeader>
@@ -175,7 +177,7 @@ export function AdminAuthPrompt(): JSX.Element | null {
             />
           </Field>
 
-          <div className="button-row justify-start">
+          <div className={cn(BUTTON_ROW_CLASS, 'justify-start')}>
             <Button tone="primary" type="submit" disabled={draft.trim().length === 0}>
               Save key
             </Button>

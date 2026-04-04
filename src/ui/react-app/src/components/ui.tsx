@@ -3,6 +3,23 @@ import { Link, type LinkProps } from 'react-router-dom';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
 import { buildCapabilityLearnMoreTo, findCapabilityHelp } from '../lib/capability-help.js';
 import { cn, formatMs, formatNumber, formatPercent } from '../lib/format.js';
+import {
+  BODY_SOFT_TEXT_CLASS,
+  BODY_TEXT_CLASS,
+  BUTTON_ROW_CLASS,
+  COUNTER_TEXT_CLASS,
+  EYEBROW_CLASS,
+  ICON_BUTTON_FOCUS_CLASS,
+  INLINE_META_CLASS,
+  LABEL_SOFT_CLASS,
+  LABEL_TEXT_CLASS,
+  META_TEXT_CLASS,
+  MONO_TEXT_CLASS,
+  MUTED_COPY_CLASS,
+  PAGE_TITLE_CLASS,
+  SECTION_TITLE_CLASS,
+  TABLE_SUBTLE_CLASS,
+} from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import { Badge as ShadcnBadge } from './ui/badge.js';
 import { Button as ShadcnButton } from './ui/button.js';
@@ -67,6 +84,20 @@ type SelectOptionDescriptor = {
 };
 
 const EMPTY_SELECT_VALUE = '__plugcore_empty_select__';
+const KEY_VALUE_LIST_CLASS = 'm-0 grid gap-4';
+const KEY_VALUE_ROW_CLASS = 'grid gap-4 min-[720px]:grid-cols-[minmax(0,160px)_1fr]';
+const KEY_VALUE_LABEL_CLASS = 'text-[var(--text-muted)] text-[var(--type-role-label)] font-[var(--weight-role-label)] uppercase tracking-[0.1em] leading-[1.45]';
+const KEY_VALUE_VALUE_CLASS = 'm-0 text-[var(--text-soft)] leading-[1.5]';
+const FIELD_CLASS = 'grid gap-2';
+const FIELD_LABEL_ROW_CLASS = 'grid items-start gap-2 min-[520px]:grid-cols-[minmax(0,1fr)_auto]';
+const FIELD_CONTROL_CLASS = 'block';
+const FIELD_HINT_CLASS = 'max-w-[42rem] text-[var(--text-muted)] text-[var(--type-role-body)] leading-[1.55] [text-wrap:pretty]';
+const NOTICE_BASE_CLASS =
+  'rounded-[var(--radius-lg)] border px-4 py-4 text-[var(--text)] leading-[1.5] shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.8)]';
+const CODE_BLOCK_CLASS =
+  'relative m-0 overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--border)] bg-[linear-gradient(180deg,hsl(210_38%_99%)_0%,var(--surface-code)_100%)] p-4 text-[var(--text)] shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.72)] [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]';
+const TEXT_AREA_CLASS =
+  'w-full min-w-0 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.98)_0%,hsl(210_34%_98%)_100%)] px-4 py-2 text-[var(--text-soft)] caret-[var(--accent)] shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.82)] transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] placeholder:text-[var(--text-placeholder)] hover:border-[var(--border-strong)] hover:bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.98)_0%,var(--surface-field-hover)_100%)] focus-visible:border-[var(--accent)] focus-visible:bg-[var(--bg-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none aria-invalid:border-[var(--error)] aria-invalid:ring-2 aria-invalid:ring-[var(--error-border)]';
 
 function normalizeBadgeTone(tone: BadgeTone): Exclude<BadgeTone, 'default' | 'danger'> {
   if (tone === 'default') {
@@ -235,19 +266,36 @@ export function PageHeader({
   helpId?: string;
 }): JSX.Element {
   return (
-    <header className="page-header">
-      <div className="page-header-main">
+    <header
+      className="grid items-start gap-4 border-b border-[var(--border-subtle)] px-[var(--route-content-inline)] py-[0.5rem] min-[960px]:grid-cols-[minmax(0,1fr)_auto]"
+      data-slot="page-header"
+    >
+      <div className="grid min-w-0 gap-2" data-slot="page-header-main">
         {eyebrow ? (
-          <div className="page-header-meta">
-            <p className="eyebrow type-role-label">{eyebrow}</p>
+          <div className="flex items-center gap-2" data-slot="page-header-meta">
+            <p className={EYEBROW_CLASS}>{eyebrow}</p>
           </div>
         ) : null}
-        <div className="page-header-copy">
-          <div className="page-header-heading">
-            <h1 className="type-role-page-title">{title}</h1>
-            {subtitle ? <p className="page-subtitle type-role-body">{subtitle}</p> : null}
+        <div className="grid max-w-[48rem] gap-2" data-slot="page-header-copy">
+          <div className="grid gap-2" data-slot="page-header-heading">
+            <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
+            {subtitle ? (
+              <p className={cn(BODY_SOFT_TEXT_CLASS, 'max-w-[44rem]')} data-slot="page-subtitle">
+                {subtitle}
+              </p>
+            ) : null}
           </div>
-          {description ? <div className="page-description type-role-body">{description}</div> : null}
+          {description ? (
+            <div
+              className={cn(
+                BODY_SOFT_TEXT_CLASS,
+                'max-w-[46rem] [&>*]:m-0 [&_code]:text-[0.88em] [&_code]:[font-family:var(--font-family-mono)]',
+              )}
+              data-slot="page-description"
+            >
+              {description}
+            </div>
+          ) : null}
         </div>
       </div>
       <SectionSupport variant="page-header" helpId={helpId} actions={actions} />
@@ -284,14 +332,14 @@ export function Card({
   return (
     <ShadcnCard
       asChild
-      className={cn('card', hasHeader && 'card-with-header', toneClassName, className)}
+      className={cn(toneClassName, className)}
     >
-      <section>
+      <section data-slot="surface-card">
         {hasHeader ? (
-          <ShadcnCardHeader className="card-header">
-            <div className="card-header-copy">
-              {title ? <h2 className="type-role-section">{title}</h2> : null}
-              {subtitle ? <p className="table-subtle type-role-meta">{subtitle}</p> : null}
+          <ShadcnCardHeader>
+            <div className="grid min-w-0 gap-2" data-slot="card-header-copy">
+              {title ? <h2 className={SECTION_TITLE_CLASS}>{title}</h2> : null}
+              {subtitle ? <p className={cn(TABLE_SUBTLE_CLASS, META_TEXT_CLASS)}>{subtitle}</p> : null}
             </div>
             {actions || helpId ? (
               <ShadcnCardAction>
@@ -300,7 +348,7 @@ export function Card({
             ) : null}
           </ShadcnCardHeader>
         ) : null}
-        <ShadcnCardContent className={cn('card-body', !hasHeader && 'pt-0')}>{children}</ShadcnCardContent>
+        <ShadcnCardContent className={!hasHeader ? 'pt-0' : undefined}>{children}</ShadcnCardContent>
       </section>
     </ShadcnCard>
   );
@@ -320,12 +368,25 @@ export function MetricCard({
   className?: string;
 }): JSX.Element {
   return (
-    <article className={cn('metric-card', className)}>
-      <div className="metric-card-copy">
-        <p className="metric-label type-role-label">{label}</p>
-        <div className={cn('metric-value', 'type-role-counter', tone && tone !== 'default' && `metric-${tone}`)}>{value}</div>
+    <article className={cn('grid gap-2 px-4 py-2', className)} data-slot="metric-card">
+      <div className="grid gap-2" data-slot="metric-card-copy">
+        <p className={cn(LABEL_TEXT_CLASS, 'text-[var(--text-muted)] tracking-[0.08em]')} data-slot="metric-label">
+          {label}
+        </p>
+        <div
+          className={cn(
+            COUNTER_TEXT_CLASS,
+            tone === 'success' && 'text-[var(--success)]',
+            tone === 'warning' && 'text-[var(--warning)]',
+            tone === 'error' && 'text-[var(--error)]',
+            tone === 'info' && 'text-[var(--accent-deep)]',
+          )}
+          data-slot="metric-value"
+        >
+          {value}
+        </div>
       </div>
-      {detail ? <p className="metric-detail type-role-body">{detail}</p> : null}
+      {detail ? <p className={BODY_TEXT_CLASS} data-slot="metric-detail">{detail}</p> : null}
     </article>
   );
 }
@@ -337,7 +398,11 @@ export function MetricGrid({
   children: ReactNode;
   className?: string;
 }): JSX.Element {
-  return <div className={cn('metric-grid', className)}>{children}</div>;
+  return (
+    <div className={cn('grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]', className)} data-slot="metric-grid">
+      {children}
+    </div>
+  );
 }
 
 export function EmptyState({
@@ -364,24 +429,39 @@ export function EmptyState({
   return (
     <div
       aria-live={tone === 'loading' ? 'polite' : undefined}
-      className={cn('empty-state', tone !== 'default' && `empty-state-${tone}`, className)}
+      className={cn('grid justify-items-start gap-2 bg-transparent py-2 shadow-none', className)}
       role={tone === 'error' ? 'alert' : undefined}
+      data-slot="empty-state"
     >
       {statusLabel ? (
-        <div className={cn('empty-state-status', tone !== 'default' && `empty-state-status-${tone}`)}>
+        <div
+          className={cn(
+            LABEL_TEXT_CLASS,
+            'inline-flex min-h-4 items-center gap-2',
+            tone === 'error' ? 'text-[var(--error)]' : 'text-[var(--text-muted)]',
+          )}
+          data-slot="empty-state-status"
+        >
           {tone === 'loading' ? (
-            <span className="empty-state-spinner" aria-hidden="true" />
+            <span
+              className="size-[0.82rem] shrink-0 rounded-full border-2 border-current border-r-transparent animate-spin"
+              aria-hidden="true"
+              data-slot="empty-state-spinner"
+            />
           ) : (
-            <span className="status-dot status-dot-error" aria-hidden="true" />
+            <span
+              className="inline-block size-[0.48rem] shrink-0 rounded-full bg-current shadow-[0_0_0_0.16rem_hsl(5_63%_46%_/_0.12)]"
+              aria-hidden="true"
+            />
           )}
           <span>{statusLabel}</span>
         </div>
       ) : null}
-      <div className="empty-state-copy">
-        <h3 className="type-role-section">{title}</h3>
-        <p className="type-role-body">{body}</p>
+      <div className="grid max-w-[40rem] gap-2" data-slot="empty-state-copy">
+        <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
+        <p className={BODY_TEXT_CLASS}>{body}</p>
       </div>
-      {actions ? <div className="empty-state-actions">{actions}</div> : null}
+      {actions ? <div className={cn(BUTTON_ROW_CLASS, 'pt-2')} data-slot="empty-state-actions">{actions}</div> : null}
     </div>
   );
 }
@@ -396,7 +476,16 @@ export function CodeBlock({
   className?: string;
 }): JSX.Element {
   return (
-    <pre className={cn('code-block', 'type-role-code', className)} data-language={language}>
+    <pre
+      className={cn(
+        CODE_BLOCK_CLASS,
+        MONO_TEXT_CLASS,
+        language && 'pt-8 before:absolute before:left-4 before:top-3 before:rounded-[var(--radius-pill)] before:bg-[hsl(210_34%_94%_/_0.88)] before:px-2 before:py-0 before:text-[var(--type-role-label)] before:font-[var(--weight-role-label)] before:uppercase before:tracking-[0.11em] before:text-[var(--text-soft)] before:content-[attr(data-language)]',
+        className,
+      )}
+      data-language={language}
+      data-slot="code-block"
+    >
       <code>{value}</code>
     </pre>
   );
@@ -420,8 +509,8 @@ export function DataTable<Row>({
   }
 
   return (
-    <TableContainer className={cn('table-wrap', className)}>
-      <Table className="data-table">
+    <TableContainer className={className}>
+      <Table>
         <TableHeader>
           <TableRow>
             {columns.map((column) => (
@@ -461,11 +550,11 @@ export function KeyFacts({
   }>;
 }): JSX.Element {
   return (
-    <dl className="kv-list">
+    <dl className={KEY_VALUE_LIST_CLASS}>
       {facts.map((fact) => (
-        <div key={fact.label} className="kv-row">
-          <dt>{fact.label}</dt>
-          <dd>{formatKeyFactValue(fact.value, fact.kind)}</dd>
+        <div key={fact.label} className={KEY_VALUE_ROW_CLASS}>
+          <dt className={KEY_VALUE_LABEL_CLASS}>{fact.label}</dt>
+          <dd className={KEY_VALUE_VALUE_CLASS}>{formatKeyFactValue(fact.value, fact.kind)}</dd>
         </div>
       ))}
     </dl>
@@ -491,19 +580,19 @@ export function Field({
     : undefined;
 
   return (
-    <div className="field">
-      <div className="field-label-row">
+    <div className={FIELD_CLASS}>
+      <div className={FIELD_LABEL_ROW_CLASS}>
         {controlId ? (
-          <label className="field-label type-role-label" htmlFor={controlId}>
+          <label className={LABEL_TEXT_CLASS} htmlFor={controlId}>
             {label}
           </label>
         ) : (
-          <span className="field-label type-role-label">{label}</span>
+          <span className={LABEL_TEXT_CLASS}>{label}</span>
         )}
         {helpId ? <CapabilityHelpButton capabilityId={helpId} label={label} /> : null}
       </div>
-      <div className="field-control">{control}</div>
-      {hint ? <span id={hintId} className="field-hint type-role-body">{hint}</span> : null}
+      <div className={FIELD_CONTROL_CLASS}>{control}</div>
+      {hint ? <span id={hintId} className={FIELD_HINT_CLASS}>{hint}</span> : null}
     </div>
   );
 }
@@ -576,7 +665,13 @@ export function SelectInput({
 }
 
 export function TextArea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>): JSX.Element {
-  return <textarea {...props} className={cn('text-area', props.className)} />;
+  return (
+    <textarea
+      {...props}
+      className={cn(TEXT_AREA_CLASS, 'min-h-32 resize-y', props.className)}
+      data-slot="textarea"
+    />
+  );
 }
 
 export function Button({
@@ -654,7 +749,19 @@ export function Notice({
   children: ReactNode;
 }): JSX.Element {
   const normalizedTone = tone === 'danger' ? 'error' : tone;
-  return <div className={cn('notice', `notice-${normalizedTone}`)}>{children}</div>;
+  return (
+    <div
+      className={cn(
+        NOTICE_BASE_CLASS,
+        normalizedTone === 'info' && 'border-[var(--accent-border)] bg-[hsl(204_66%_47%_/_0.06)]',
+        normalizedTone === 'warning' && 'border-[var(--warning-border)] bg-[var(--warning-soft)]',
+        normalizedTone === 'error' && 'border-[var(--error-border)] bg-[var(--error-soft)]',
+      )}
+      data-slot="notice"
+    >
+      {children}
+    </div>
+  );
 }
 
 export function LearnMoreLink({
@@ -671,14 +778,20 @@ export function LearnMoreLink({
   }
 
   return (
-    <Link className={cn('learn-more-link', className)} to={buildCapabilityLearnMoreTo(capabilityId)}>
+    <Link
+      className={cn(
+        'font-semibold text-[var(--accent-deep)] no-underline transition-colors hover:text-[var(--accent)] hover:underline',
+        className,
+      )}
+      to={buildCapabilityLearnMoreTo(capabilityId)}
+    >
       {children}
     </Link>
   );
 }
 
 export function SectionGrid({ children }: { children: ReactNode }): JSX.Element {
-  return <div className="section-grid">{children}</div>;
+  return <div className="grid gap-4">{children}</div>;
 }
 
 export function WorkflowHandoff({
@@ -703,17 +816,21 @@ export function WorkflowHandoff({
   const TitleTag = titleLevel;
 
   return (
-    <section className={cn('workflow-handoff', className)}>
-      <div className="workflow-handoff-copy">
-        {eyebrow ? <p className="eyebrow type-role-label">{eyebrow}</p> : null}
-        <div className="workflow-handoff-heading">
-          <TitleTag className="type-role-section">{title}</TitleTag>
-          <p className="muted-copy type-role-body">{summary}</p>
+    <section className={cn('grid gap-4', className)} data-slot="workflow-handoff">
+      <div className="grid min-w-0 gap-2" data-slot="workflow-handoff-copy">
+        {eyebrow ? <p className={EYEBROW_CLASS}>{eyebrow}</p> : null}
+        <div className="grid gap-2" data-slot="workflow-handoff-heading">
+          <TitleTag className={SECTION_TITLE_CLASS}>{title}</TitleTag>
+          <p className={MUTED_COPY_CLASS}>{summary}</p>
         </div>
-        {detail ? <div className="workflow-handoff-detail type-role-body">{detail}</div> : null}
+        {detail ? <div className={BODY_TEXT_CLASS} data-slot="workflow-handoff-detail">{detail}</div> : null}
       </div>
-      {actions ? <div className="workflow-handoff-actions button-row">{actions}</div> : null}
-      {children ? <div className="workflow-handoff-evidence">{children}</div> : null}
+      {actions ? (
+        <div className={cn(BUTTON_ROW_CLASS, 'items-start')} data-slot="workflow-handoff-actions">
+          {actions}
+        </div>
+      ) : null}
+      {children ? <div className="max-w-[44rem]" data-slot="workflow-handoff-evidence">{children}</div> : null}
     </section>
   );
 }
@@ -762,18 +879,18 @@ export function DisclosureSection({
   };
 
   return (
-    <section className={cn('disclosure-section', expanded && 'disclosure-section-open', className)}>
-      <div className="disclosure-header">
-        <div className="disclosure-copy">
-          {eyebrow ? <p className="eyebrow type-role-label">{eyebrow}</p> : null}
-          <h3 className="type-role-section">{title}</h3>
-          {summary ? <p className="muted-copy disclosure-summary type-role-body">{summary}</p> : null}
+    <section className={cn('grid min-w-0 gap-4', className)} data-slot="disclosure-section" data-state={expanded ? 'open' : 'closed'}>
+      <div className="flex flex-wrap justify-between gap-2" data-slot="disclosure-header">
+        <div className="grid min-w-0 gap-2" data-slot="disclosure-copy">
+          {eyebrow ? <p className={EYEBROW_CLASS}>{eyebrow}</p> : null}
+          <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
+          {summary ? <p className={MUTED_COPY_CLASS}>{summary}</p> : null}
         </div>
-        <div className="disclosure-header-side">
-          {meta ? <div className="disclosure-meta type-role-meta">{meta}</div> : null}
-          <div className="disclosure-header-actions">
+        <div className="ml-auto flex flex-wrap justify-end gap-2" data-slot="disclosure-header-side">
+          {meta ? <div className={cn(INLINE_META_CLASS, 'text-[var(--text-muted)]')} data-slot="disclosure-meta">{meta}</div> : null}
+          <div className="flex flex-wrap justify-end gap-2" data-slot="disclosure-header-actions">
             {helpId ? (
-              <div className="section-support-links">
+              <div className="flex flex-wrap items-center gap-2">
                 <LearnMoreLink capabilityId={helpId} />
                 <CapabilityHelpButton capabilityId={helpId} />
               </div>
@@ -781,17 +898,24 @@ export function DisclosureSection({
             <button
               aria-controls={panelId}
               aria-expanded={expanded}
-              className={cn('disclosure-toggle', expanded && 'disclosure-toggle-open')}
+              className={cn(
+                LABEL_SOFT_CLASS,
+                'inline-flex min-h-[2.1rem] items-center justify-center rounded-full border px-4 py-2 shadow-[inset_0_1px_0_hsl(0_0%_100%_/_0.82)] transition-[border-color,background-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
+                expanded
+                  ? 'border-[var(--accent-border)] bg-[linear-gradient(180deg,hsl(204_66%_47%_/_0.1)_0%,hsl(204_66%_47%_/_0.05)_100%)] text-[var(--accent-deep)]'
+                  : 'border-[var(--border)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(210_30%_97%)_100%)] text-[var(--text-soft)] hover:border-[var(--border-strong)] hover:bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.98)_0%,var(--surface-hover)_100%)]',
+                ICON_BUTTON_FOCUS_CLASS,
+              )}
               onClick={toggle}
               type="button"
             >
-              <span className="disclosure-toggle-label">{toggleLabel}</span>
+              <span>{toggleLabel}</span>
             </button>
           </div>
         </div>
       </div>
       {expanded ? (
-        <div id={panelId} className={cn('disclosure-panel', panelClassName)}>
+        <div id={panelId} className={cn('grid min-w-0 gap-4', panelClassName)} data-slot="disclosure-panel">
           {children}
         </div>
       ) : null}
@@ -805,11 +929,11 @@ export function KeyValueList({
   entries: Array<{ label: string; value: ReactNode }>;
 }): JSX.Element {
   return (
-    <dl className="kv-list">
+    <dl className={KEY_VALUE_LIST_CLASS}>
       {entries.map((entry) => (
-        <div key={entry.label} className="kv-row">
-          <dt>{entry.label}</dt>
-          <dd>{entry.value}</dd>
+        <div key={entry.label} className={KEY_VALUE_ROW_CLASS}>
+          <dt className={KEY_VALUE_LABEL_CLASS}>{entry.label}</dt>
+          <dd className={KEY_VALUE_VALUE_CLASS}>{entry.value}</dd>
         </div>
       ))}
     </dl>
@@ -830,16 +954,16 @@ function SectionSupport({
   }
 
   return (
-    <div className={cn(
-      'section-support',
-      variant === 'page-header' && 'section-support-page-header',
-      actions && 'section-support-with-actions',
-      helpId && 'section-support-with-links',
-    )}
+    <div
+      className={cn(
+        'flex min-w-0 flex-wrap items-start justify-end gap-2',
+        variant === 'page-header' && 'pt-2 min-[960px]:pt-0',
+      )}
+      data-slot="section-support"
     >
-      {actions ? <div className="section-support-actions">{actions}</div> : null}
+      {actions ? <div className={BUTTON_ROW_CLASS} data-slot="section-support-actions">{actions}</div> : null}
       {helpId ? (
-        <div className="section-support-links">
+        <div className="flex flex-wrap items-center gap-2" data-slot="section-support-links">
           <LearnMoreLink capabilityId={helpId} />
           <CapabilityHelpButton capabilityId={helpId} />
         </div>
@@ -870,7 +994,7 @@ function CapabilityHelpButton({
 
   return (
     <div
-      className="help-anchor"
+      className="relative"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !open) {
           return;
@@ -888,7 +1012,14 @@ function CapabilityHelpButton({
               aria-controls={panelId}
               aria-expanded={open}
               aria-label={label ? `Help for ${label}` : `Help for ${descriptor.capability.name}`}
-              className={cn('help-button', open && 'help-button-open')}
+              className={cn(
+                LABEL_SOFT_CLASS,
+                'inline-flex size-[1.55rem] items-center justify-center rounded-full border border-[var(--border-subtle)] bg-transparent text-[0.8rem] transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
+                open
+                  ? 'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] text-[var(--accent-deep)]'
+                  : 'text-[var(--text-muted)] hover:border-[var(--border)] hover:bg-[var(--bg-panel)] hover:text-[var(--text)]',
+                ICON_BUTTON_FOCUS_CLASS,
+              )}
               ref={buttonRef}
               onClick={() => setOpen((current) => !current)}
               type="button"
@@ -902,20 +1033,24 @@ function CapabilityHelpButton({
         </Tooltip>
       </TooltipProvider>
       {open ? (
-        <div id={panelId} className="help-popover" role="note">
-          <p className="help-popover-kicker">{descriptor.category.name}</p>
-          <strong className="type-role-section">{descriptor.capability.name}</strong>
-          <p className="help-popover-copy type-role-body">{descriptor.capability.summary}</p>
-          <div className="help-popover-section">
-            <span className="type-role-label">Why it matters</span>
-            <p className="type-role-body">{descriptor.capability.help.whyItMatters}</p>
+        <div
+          id={panelId}
+          className="absolute right-0 top-[calc(100%+0.6rem)] z-20 grid w-[min(23rem,calc(100vw-3rem))] gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[hsl(0_0%_100%_/_0.96)] p-4 shadow-[var(--shadow)] backdrop-blur-[18px]"
+          role="note"
+        >
+          <p className={LABEL_TEXT_CLASS}>{descriptor.category.name}</p>
+          <strong className={SECTION_TITLE_CLASS}>{descriptor.capability.name}</strong>
+          <p className={BODY_TEXT_CLASS}>{descriptor.capability.summary}</p>
+          <div className="grid gap-2">
+            <span className={LABEL_TEXT_CLASS}>Why it matters</span>
+            <p className={BODY_TEXT_CLASS}>{descriptor.capability.help.whyItMatters}</p>
           </div>
-          <div className="help-popover-section">
-            <span className="type-role-label">Example</span>
-            <p className="type-role-body">{descriptor.capability.help.example}</p>
+          <div className="grid gap-2">
+            <span className={LABEL_TEXT_CLASS}>Example</span>
+            <p className={BODY_TEXT_CLASS}>{descriptor.capability.help.example}</p>
           </div>
           {descriptor.capability.configHint ? (
-            <p className="help-config-hint type-role-body">Config: {descriptor.capability.configHint}</p>
+            <p className={BODY_TEXT_CLASS}>Config: {descriptor.capability.configHint}</p>
           ) : null}
           <LearnMoreLink capabilityId={capabilityId}>Learn more</LearnMoreLink>
         </div>
@@ -970,11 +1105,22 @@ export function ToastViewport(): JSX.Element {
   const { toasts, dismissToast } = useOperatorUiState();
 
   return (
-    <div className="toast-viewport" aria-atomic="true" aria-live="polite">
+    <div
+      className="pointer-events-none fixed bottom-6 right-6 z-50 grid max-w-[min(22rem,calc(100vw-2rem))] justify-items-end gap-2"
+      aria-atomic="true"
+      aria-live="polite"
+      data-slot="toast-viewport"
+    >
       {toasts.map((toast) => (
         <button
           key={toast.id}
-          className={cn('toast', `toast-${toast.tone}`)}
+          className={cn(
+            'pointer-events-auto w-full rounded-[var(--radius-lg)] border px-4 py-3 text-left text-sm font-medium shadow-[var(--shadow)] transition-[border-color,background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-strong)]',
+            toast.tone === 'info' && 'border-[var(--accent-border)] bg-[hsl(204_66%_47%_/_0.08)] text-[var(--accent-deep)]',
+            toast.tone === 'success' && 'border-[var(--success-border)] bg-[hsl(155_57%_35%_/_0.1)] text-[var(--success)]',
+            toast.tone === 'warning' && 'border-[var(--warning-border)] bg-[var(--warning-soft)] text-[var(--warning)]',
+            toast.tone === 'error' && 'border-[var(--error-border)] bg-[var(--error-soft)] text-[var(--error)]',
+          )}
           onClick={() => dismissToast(toast.id)}
           type="button"
         >

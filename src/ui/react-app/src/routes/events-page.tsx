@@ -21,6 +21,29 @@ import {
 } from '../components/ui.js';
 import { clearRecentEvents, OPERATOR_QUERY_KEYS, recentEventsQueryOptions } from '../lib/api.js';
 import { formatMs, formatNumber, formatTime, safeJsonStringify } from '../lib/format.js';
+import {
+  BODY_TEXT_CLASS,
+  BUTTON_ROW_CLASS,
+  EYEBROW_CLASS,
+  ICON_BUTTON_FOCUS_CLASS,
+  INLINE_BADGE_ROW_CLASS,
+  META_CLUSTER_CLASS,
+  META_CLUSTER_ITEM_CLASS,
+  MONO_TEXT_CLASS,
+  RUNTIME_CODE_BLOCK_CLASS,
+  SECTION_TITLE_CLASS,
+  STACK_LIST_CLASS,
+  STACK_PANEL_CLASS,
+  STRIP_METRIC_CARD_CLASS,
+  STRIP_METRIC_GRID_CLASS,
+  SUPPORT_RAIL_CLASS,
+  SURFACE_CARD_CLASS,
+  SURFACE_SECTION_CLASS,
+  SURFACE_SECTION_HEADER_CLASS,
+  TABLE_PRIMARY_CLASS,
+  TABLE_SUBTLE_CLASS,
+  TIMESTAMP_TEXT_CLASS,
+} from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 
 interface EventSummaryBucket {
@@ -148,7 +171,7 @@ export function EventsPage(): JSX.Element {
 
   return (
     <OperationsPageTemplate
-      className="runtime-analytics-page"
+      className="grid gap-6"
       header={(
         <PageHeader
           {...withHelpId({
@@ -161,7 +184,7 @@ export function EventsPage(): JSX.Element {
               </p>
             ),
             actions: (
-              <div className="button-row">
+              <div className={BUTTON_ROW_CLASS}>
                 <Button
                   tone={paused ? 'success' : 'warning'}
                   onClick={() => {
@@ -191,7 +214,7 @@ export function EventsPage(): JSX.Element {
       ) : recentEventsUnavailable ? (
         <Notice tone="danger">
           PlugCore could not load the recent-event buffer. Check the admin API or inspector runtime, then retry the live feed.
-          <div className="button-row">
+          <div className={BUTTON_ROW_CLASS}>
             <Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>
           </div>
         </Notice>
@@ -201,10 +224,10 @@ export function EventsPage(): JSX.Element {
         </Notice>
       ) : undefined}
       lead={(
-        <div className="runtime-lead-stack">
+        <div className={STACK_PANEL_CLASS}>
           {hasTraffic ? (
             <WorkflowHandoff
-              className="workflow-handoff-surface"
+              className="border-y border-[var(--border-subtle)] bg-transparent px-0 py-4"
               eyebrow="Next move"
               title="Traffic is flowing. Review destinations next"
               summary="You have live evidence that PlugCore is capturing and shaping requests. Open Destinations to choose or verify where that traffic ships out of process."
@@ -223,9 +246,9 @@ export function EventsPage(): JSX.Element {
               )}
             />
           ) : null}
-          <MetricGrid className="runtime-ops-strip">
+          <MetricGrid className={STRIP_METRIC_GRID_CLASS}>
             <MetricCard
-              className="runtime-ops-strip-card"
+              className={STRIP_METRIC_CARD_CLASS}
               label="Matched Events"
               value={formatNumber(summary.totalMatches)}
               detail={paused
@@ -233,7 +256,7 @@ export function EventsPage(): JSX.Element {
                 : `${formatNumber(bufferCount)} event(s) currently buffered live`}
             />
             <MetricCard
-              className="runtime-ops-strip-card"
+              className={STRIP_METRIC_CARD_CLASS}
               label="Failure Signals"
               value={formatNumber(failureMatches)}
               detail={topStatusClass
@@ -241,7 +264,7 @@ export function EventsPage(): JSX.Element {
                 : 'No failure-class matches in the current filter set'}
             />
             <MetricCard
-              className="runtime-ops-strip-card"
+              className={STRIP_METRIC_CARD_CLASS}
               label="Unique Paths"
               value={formatNumber(uniquePathCount)}
               detail={topPath
@@ -249,7 +272,7 @@ export function EventsPage(): JSX.Element {
                 : 'No matched paths yet'}
             />
             <MetricCard
-              className="runtime-ops-strip-card"
+              className={STRIP_METRIC_CARD_CLASS}
               label="Active Filters"
               value={formatNumber(activeFilterCount)}
               detail={activeFilterCount > 0
@@ -262,13 +285,13 @@ export function EventsPage(): JSX.Element {
       workspace={(
         <Card
           {...withHelpId({
-            className: 'runtime-workspace-card runtime-inspector-card',
+            className: SURFACE_CARD_CLASS,
           }, 'event-inspector')}
         >
-        <div className="runtime-inspector-workspace">
-          <section className="runtime-inspector-main runtime-surface-panel">
+          <div className="grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),19.5rem)]">
+          <section className="grid min-w-0 gap-4">
             <DisclosureSection
-              className="runtime-surface-section runtime-filter-panel"
+              className={SURFACE_SECTION_CLASS}
               meta={activeFilterCount > 0 ? `${formatNumber(activeFilterCount)} active` : paused ? 'Paused' : 'Idle'}
               open={filtersExpanded}
               onOpenChange={setFiltersOpen}
@@ -276,18 +299,19 @@ export function EventsPage(): JSX.Element {
               closeLabel="Hide search and filters"
               summary="Case-insensitive search across metadata and shaped payload fields."
               title="Search & Filters"
+              panelClassName="pt-2"
             >
-              <div className="runtime-filter-header">
-                <div className="runtime-pill-row">
+              <div className="grid gap-2">
+                <div className={INLINE_BADGE_ROW_CLASS}>
                   <Badge tone={paused ? 'warning' : 'success'}>{paused ? 'Paused snapshot' : 'Live feed'}</Badge>
                   <Badge tone="default">{formatNumber(sourceEvents.length)} source events</Badge>
                   <Badge tone="info">{activeFilterCount > 0 ? `${formatNumber(activeFilterCount)} filters active` : 'No filters active'}</Badge>
                 </div>
-                <p className="runtime-summary-note">
+                <p className={BODY_TEXT_CLASS}>
                   Search stays client-side against the canonical event payload PlugCore actually emitted, so operators can verify shaped output without leaving the live runtime surface.
                 </p>
               </div>
-              <div className="filter-grid">
+              <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
                 <Field
                   {...withHelpId({
                     label: 'Search',
@@ -347,15 +371,15 @@ export function EventsPage(): JSX.Element {
                   />
                 </Field>
               </div>
-              <div className="button-row">
+              <div className={BUTTON_ROW_CLASS}>
                 <Button onClick={resetEventFilters}>Reset Filters</Button>
               </div>
             </DisclosureSection>
 
-            <section className="runtime-surface-section">
-              <div className="runtime-surface-section-head">
-                <h4>Matched Events</h4>
-                <div className="runtime-pill-row">
+            <section className={SURFACE_SECTION_CLASS}>
+              <div className={SURFACE_SECTION_HEADER_CLASS}>
+                <h4 className={SECTION_TITLE_CLASS}>Matched Events</h4>
+                <div className={INLINE_BADGE_ROW_CLASS}>
                   <Badge tone={paused ? 'warning' : 'success'}>{paused ? 'Paused snapshot' : 'Live feed'}</Badge>
                   <Badge tone="default">{formatNumber(filteredEvents.length)} in slice</Badge>
                 </div>
@@ -378,45 +402,48 @@ export function EventsPage(): JSX.Element {
                   <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
                 )
               ) : (
-                <div className="runtime-event-list">
+                <div className={STACK_LIST_CLASS}>
                   {filteredEvents.map((entry) => (
-                    <article key={entry.seq} className="runtime-event-card">
+                    <article
+                      key={entry.seq}
+                      className="grid gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0"
+                    >
                       <button
                         aria-expanded={Boolean(openRows[entry.seq])}
-                        className="event-row runtime-event-row"
+                        className={`flex w-full flex-wrap items-center justify-between gap-4 rounded-[var(--radius-sm)] text-left ${ICON_BUTTON_FOCUS_CLASS}`}
                         type="button"
                         onClick={() => setOpenRows((current) => ({ ...current, [entry.seq]: !current[entry.seq] }))}
                       >
-                        <div className="runtime-event-main">
-                          <div className="runtime-pill-row">
-                            <span className="mono-text">#{entry.seq}</span>
+                        <div className="grid min-w-0 gap-2">
+                          <div className={INLINE_BADGE_ROW_CLASS}>
+                            <span className={MONO_TEXT_CLASS}>#{entry.seq}</span>
                             <Badge tone="default">{entry.eventType}</Badge>
                             <Badge tone="info">{entry.method}</Badge>
-                            <span className="mono-text">{entry.path}</span>
+                            <span className={MONO_TEXT_CLASS}>{entry.path}</span>
                           </div>
-                          <div className="meta-cluster runtime-event-meta">
-                            <span className="meta-cluster-item">
-                              <span className="meta-cluster-label">Captured</span>
-                              <span className="timestamp-text">{formatTime(entry.capturedAt)}</span>
+                          <div className={META_CLUSTER_CLASS}>
+                            <span className={META_CLUSTER_ITEM_CLASS}>
+                              <span className={EYEBROW_CLASS}>Captured</span>
+                              <span className={TIMESTAMP_TEXT_CLASS}>{formatTime(entry.capturedAt)}</span>
                             </span>
-                            <span className="meta-cluster-item">
-                              <span className="meta-cluster-label">Level</span>
-                              <span className="meta-cluster-value">{entry.level}</span>
+                            <span className={META_CLUSTER_ITEM_CLASS}>
+                              <span className={EYEBROW_CLASS}>Level</span>
+                              <span className={TABLE_PRIMARY_CLASS}>{entry.level}</span>
                             </span>
-                            <span className="meta-cluster-item">
-                              <span className="meta-cluster-label">Status</span>
-                              <span className="meta-cluster-value">{entry.statusCode ?? '-'}</span>
+                            <span className={META_CLUSTER_ITEM_CLASS}>
+                              <span className={EYEBROW_CLASS}>Status</span>
+                              <span className={TABLE_PRIMARY_CLASS}>{entry.statusCode ?? '-'}</span>
                             </span>
                           </div>
                         </div>
-                        <div className="runtime-event-side">
-                          <strong className="table-primary">
+                        <div className="grid shrink-0 justify-items-end gap-2 text-right">
+                          <strong className={TABLE_PRIMARY_CLASS}>
                             {entry.durationMs === null || entry.durationMs === undefined ? '-' : formatMs(entry.durationMs)}
                           </strong>
-                          <span className="table-subtle">{openRows[entry.seq] ? 'Hide payload' : 'Show payload'}</span>
+                          <span className={TABLE_SUBTLE_CLASS}>{openRows[entry.seq] ? 'Hide payload' : 'Show payload'}</span>
                         </div>
                       </button>
-                      {openRows[entry.seq] ? <CodeBlock className="code-block-runtime" language="json" value={safeJsonStringify(entry.event)} /> : null}
+                      {openRows[entry.seq] ? <CodeBlock className={RUNTIME_CODE_BLOCK_CLASS} language="json" value={safeJsonStringify(entry.event)} /> : null}
                     </article>
                   ))}
                 </div>
@@ -424,9 +451,9 @@ export function EventsPage(): JSX.Element {
             </section>
           </section>
 
-          <aside className="runtime-inspector-sidebar runtime-ops-rail runtime-inspector-sidebar-rail">
+          <aside className={SUPPORT_RAIL_CLASS}>
             <DisclosureSection
-              className="runtime-surface-section"
+              className={SURFACE_SECTION_CLASS}
               defaultOpen={false}
               meta={`${formatNumber(summary.totalMatches)} matches`}
               openLabel="Show signal slices"
@@ -434,7 +461,7 @@ export function EventsPage(): JSX.Element {
               summary="Quick counts from the current matched slice."
               title="Signal Slices"
             >
-              <div className="runtime-signal-stack">
+              <div className={STACK_LIST_CLASS}>
                 <SignalGroup title="Failure classes" items={summary.statusClasses.slice(0, 4)} emptyMessage="No matched failure classes yet." />
                 <SignalGroup title="Channels" items={summary.channels} emptyMessage="No matched channels yet." />
                 <SignalGroup title="Event types" items={summary.eventTypes.slice(0, 4)} emptyMessage="No matched event types yet." />
@@ -443,7 +470,7 @@ export function EventsPage(): JSX.Element {
             </DisclosureSection>
 
             <DisclosureSection
-              className="runtime-surface-section"
+              className={SURFACE_SECTION_CLASS}
               defaultOpen={false}
               meta={topPath ? topPath.path : 'No matches'}
               openLabel="Show top paths"
@@ -452,21 +479,24 @@ export function EventsPage(): JSX.Element {
               title="Top Paths"
             >
               {summary.topPaths.length ? (
-                <div className="runtime-top-path-list">
+                <div className={STACK_LIST_CLASS}>
                   {summary.topPaths.map((entry) => (
-                    <article key={entry.path} className="runtime-path-card">
-                      <div className="runtime-path-card-header">
-                        <h3 className="mono-text">{entry.path}</h3>
-                        <span className="table-primary">{formatNumber(entry.count)} match(es)</span>
+                    <article
+                      key={entry.path}
+                      className="grid gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0"
+                    >
+                      <div className={SURFACE_SECTION_HEADER_CLASS}>
+                        <h3 className={MONO_TEXT_CLASS}>{entry.path}</h3>
+                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(entry.count)} match(es)</span>
                       </div>
-                      <div className="meta-cluster">
-                        <span className="meta-cluster-item">
-                          <span className="meta-cluster-label">Failures</span>
-                          <span className="meta-cluster-value">{formatNumber(entry.errorCount)}</span>
+                      <div className={META_CLUSTER_CLASS}>
+                        <span className={META_CLUSTER_ITEM_CLASS}>
+                          <span className={EYEBROW_CLASS}>Failures</span>
+                          <span className={TABLE_PRIMARY_CLASS}>{formatNumber(entry.errorCount)}</span>
                         </span>
-                        <span className="meta-cluster-item">
-                          <span className="meta-cluster-label">Max latency</span>
-                          <span className="meta-cluster-value">{entry.maxMs === null ? '-' : formatMs(entry.maxMs)}</span>
+                        <span className={META_CLUSTER_ITEM_CLASS}>
+                          <span className={EYEBROW_CLASS}>Max latency</span>
+                          <span className={TABLE_PRIMARY_CLASS}>{entry.maxMs === null ? '-' : formatMs(entry.maxMs)}</span>
                         </span>
                       </div>
                     </article>
@@ -490,7 +520,7 @@ export function EventsPage(): JSX.Element {
               )}
             </DisclosureSection>
           </aside>
-        </div>
+          </div>
         </Card>
       )}
     />
@@ -507,21 +537,24 @@ function SignalGroup({
   emptyMessage: string;
 }): JSX.Element {
   return (
-    <section className="runtime-signal-group">
-      <div className="runtime-path-card-header">
-        <h3>{title}</h3>
+    <section className={SURFACE_SECTION_CLASS}>
+      <div className={SURFACE_SECTION_HEADER_CLASS}>
+        <h3 className="m-0 text-[0.98rem] font-semibold tracking-[-0.01em] text-[var(--text)]">{title}</h3>
       </div>
       {items.length ? (
-        <div className="inline-badges">
+        <div className={INLINE_BADGE_ROW_CLASS}>
           {items.map((entry) => (
-            <span key={`${title}-${entry.key}`} className="inline-pair">
-              <strong>{entry.key || 'n/a'}</strong>
+            <span
+              key={`${title}-${entry.key}`}
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-soft)] px-3 py-1.5 text-[0.82rem] font-medium text-[var(--text-soft)]"
+            >
+              <strong className="font-semibold text-[var(--text)]">{entry.key || 'n/a'}</strong>
               <span>{formatNumber(entry.count)}</span>
             </span>
           ))}
         </div>
       ) : (
-        <p className="runtime-signal-empty">{emptyMessage}</p>
+        <p className={BODY_TEXT_CLASS}>{emptyMessage}</p>
       )}
     </section>
   );

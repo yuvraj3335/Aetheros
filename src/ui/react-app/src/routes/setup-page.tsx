@@ -30,6 +30,14 @@ import {
 } from '../lib/api.js';
 import { deepClone, downloadTextFile, safeJsonStringify } from '../lib/format.js';
 import { getLoggingConfig } from '../lib/runtime.js';
+import {
+  BUTTON_ROW_CLASS,
+  EMPHASIS_CODE_BLOCK_CLASS,
+  EYEBROW_CLASS,
+  MUTED_COPY_CLASS,
+  SUPPORT_RAIL_CLASS,
+  SURFACE_CARD_CLASS,
+} from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 
 const STEPS = ['Basics', 'Local Outputs', 'Remote Destination', 'Delivery', 'Privacy', 'Audit', 'Review'] as const;
@@ -44,6 +52,37 @@ const STEP_SUMMARIES = [
   'Decide how much high-signal traffic should land in the audit channel.',
   'Validate the merged draft, export it, and apply it through the standard config-history path.',
 ] as const;
+const WORKFLOW_SECTION_STACK_CLASS = 'grid gap-4';
+const STEP_RAIL_CLASS = 'grid gap-2 border-t border-[var(--border-subtle)] pt-2';
+const STEP_PILLS_CLASS = 'flex flex-wrap items-center justify-end gap-2';
+const STEP_FACTS_CLASS = 'grid gap-2';
+const COMPACT_LIST_CLASS = 'm-0 mt-2 grid gap-2 pl-4 text-[var(--text-muted)]';
+const STEP_CARD_CLASS = `${SURFACE_CARD_CLASS} min-w-0`;
+const JOURNEY_BAND_CLASS =
+  'grid items-start gap-4 border-y border-[var(--border-subtle)] px-[var(--route-content-inline)] py-4 min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]';
+const JOURNEY_BAND_MAIN_CLASS = 'grid min-w-0 gap-4';
+const JOURNEY_BAND_COPY_CLASS = 'min-w-0';
+const JOURNEY_STATS_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
+const JOURNEY_BAND_SIDE_CLASS = 'grid min-w-0 gap-4';
+const STEP_FRAME_CLASS =
+  'grid items-start gap-4 border-b border-[var(--border-subtle)] pb-4 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(14rem,0.85fr)]';
+const STEP_FRAME_COPY_CLASS = 'min-w-0';
+const STEP_FRAME_SIDE_CLASS = 'grid min-w-0 gap-4';
+const ACTION_ROW_CLASS = `${BUTTON_ROW_CLASS} pt-2`;
+const REVIEW_GRID_CLASS =
+  'grid items-start gap-4 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(15rem,0.85fr)]';
+const PREVIEW_PANEL_CLASS =
+  'grid gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+const PREVIEW_PANEL_HEAD_CLASS = 'flex flex-wrap items-start justify-between gap-4';
+const REVIEW_DISCLOSURE_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
+const PROGRESS_STACK_CLASS = 'mt-4 grid gap-4';
+const PATH_CALLOUT_CLASS = 'grid gap-2';
+const WIZARD_STEPS_CLASS = 'grid gap-2';
+const WIZARD_STEP_BASE_CLASS =
+  'grid gap-2 border-t border-[var(--border-subtle)] bg-transparent px-0 py-4 text-left transition-[border-color,color] first:border-t-0 first:pt-0 hover:border-[var(--border-strong)] hover:text-[var(--accent-deep)]';
+const WIZARD_STEP_ACTIVE_CLASS =
+  `${WIZARD_STEP_BASE_CLASS} border-[var(--accent-border)] text-[var(--accent-deep)] shadow-[inset_2px_0_0_var(--accent)]`;
+const WIZARD_STEP_COMPLETE_CLASS = `${WIZARD_STEP_BASE_CLASS} text-[var(--text-soft)]`;
 
 type WelcomeSetupPath = 'datadog' | 'elastic' | 'loki' | 'otlp' | 'local';
 type SetupDestinationTransport = Exclude<SetupDraft['destinationType'], 'none'>;
@@ -508,11 +547,11 @@ function SetupStepRail({
 }): JSX.Element {
   return (
     <DisclosureSection
-      className="setup-step-rail"
+      className={STEP_RAIL_CLASS}
       defaultOpen={false}
       eyebrow={`Step ${step + 1} of ${STEPS.length}`}
       meta={(
-        <div className="workflow-stage-pills">
+        <div className={STEP_PILLS_CLASS}>
           <Badge tone="info">{STEPS[step]}</Badge>
           {welcomePath ? <Badge tone="success">{getWelcomePathLabel(welcomePath)}</Badge> : <Badge tone="muted">Live-config merge</Badge>}
         </div>
@@ -522,11 +561,11 @@ function SetupStepRail({
       summary="Use the current-step checklist without leaving the active form."
       title={guide.title}
     >
-      <div className="setup-step-facts">
-        <p className="eyebrow">What To Verify</p>
+      <div className={STEP_FACTS_CLASS}>
+        <p className={EYEBROW_CLASS}>What To Verify</p>
         <KeyValueList entries={guide.facts} />
       </div>
-      <ul className="compact-list setup-step-checklist">
+      <ul className={COMPACT_LIST_CLASS}>
         {guide.bullets.map((bullet) => (
           <li key={bullet}>{bullet}</li>
         ))}
@@ -683,17 +722,15 @@ export function SetupPage(): JSX.Element {
   if (!configSnapshot) {
     return (
       <AuthoringPageTemplate
-        header={(
-          <PageHeader
-            {...withHelpId({
+      header={(
+        <PageHeader
+          {...withHelpId({
               eyebrow: 'Start Here',
               title: 'Setup',
               subtitle: 'Build a safe logging draft from the live config, preview it, and apply when ready.',
             }, 'guided-setup')}
-          />
-        )}
-        bodyClassName="setup-flow-layout"
-        mainClassName="setup-flow-main"
+        />
+      )}
         main={(
           <EmptyState
             actions={configQuery.isError ? (
@@ -725,7 +762,6 @@ export function SetupPage(): JSX.Element {
       )}
       lead={showApplyHandoff ? (
         <WorkflowHandoff
-          className="workflow-handoff-surface"
           eyebrow="Setup applied"
           title="Send one request through PlugCore now"
           summary={welcomePath
@@ -746,19 +782,19 @@ export function SetupPage(): JSX.Element {
           <CodeBlock language="bash" value={proxyProbeCommand} />
         </WorkflowHandoff>
       ) : (
-        <section className="setup-journey-band">
-          <div className="setup-journey-band-main">
-            <div className="setup-journey-band-copy">
-              <p className="eyebrow">{welcomePath ? `${getWelcomePathLabel(welcomePath)} path` : 'Guided setup'}</p>
+        <section className={JOURNEY_BAND_CLASS}>
+          <div className={JOURNEY_BAND_MAIN_CLASS}>
+            <div className={JOURNEY_BAND_COPY_CLASS}>
+              <p className={EYEBROW_CLASS}>{welcomePath ? `${getWelcomePathLabel(welcomePath)} path` : 'Guided setup'}</p>
               <h2>{welcomePath ? 'Review the partner-aware path before you apply it' : 'Move one safe draft from posture to review'}</h2>
-              <p className="muted-copy">
+              <p className={MUTED_COPY_CLASS}>
                 {welcomePath
                   ? describeWelcomePath(welcomePath)
                   : 'Each stage merges onto the live logging config so you can tune posture, delivery, privacy, and audit behavior without replacing the rest of the running sidecar.'}
               </p>
             </div>
             <AuthoringStatStrip
-              className="setup-journey-stats"
+              className={JOURNEY_STATS_CLASS}
               stats={[
                 {
                   label: 'Current step',
@@ -778,34 +814,31 @@ export function SetupPage(): JSX.Element {
               ]}
             />
           </div>
-          <div className="setup-journey-band-side">
-            <p className="eyebrow">What to verify now</p>
+          <div className={JOURNEY_BAND_SIDE_CLASS}>
+            <p className={EYEBROW_CLASS}>What to verify now</p>
             <h3>{stepGuide.title}</h3>
-            <p className="muted-copy">{stepGuide.summary}</p>
+            <p className={MUTED_COPY_CLASS}>{stepGuide.summary}</p>
             <KeyValueList entries={stepGuide.facts} />
           </div>
         </section>
       )}
-      bodyClassName="setup-flow-layout"
-      mainClassName="setup-flow-main"
-      railClassName="setup-flow-sidebar"
       main={(
         <Card
           {...withHelpId({
             title: STEPS[step],
             subtitle: STEP_SUMMARIES[step],
-            className: 'setup-stage-card authoring-workspace-card authoring-primary-workspace',
+            className: STEP_CARD_CLASS,
           }, STEP_CARD_HELP_IDS[step])}
         >
-          <section className="setup-stage-frame">
-            <div className="setup-stage-frame-copy">
-              <p className="eyebrow">Step {step + 1} of {STEPS.length}</p>
+          <section className={STEP_FRAME_CLASS}>
+            <div className={STEP_FRAME_COPY_CLASS}>
+              <p className={EYEBROW_CLASS}>Step {step + 1} of {STEPS.length}</p>
               <h3>{stepGuide.title}</h3>
-              <p className="muted-copy">{stepGuide.summary}</p>
+              <p className={MUTED_COPY_CLASS}>{stepGuide.summary}</p>
             </div>
-            <div className="setup-stage-frame-side">
-              <p className="eyebrow">Operator checklist</p>
-              <ul className="compact-list setup-stage-bullets">
+            <div className={STEP_FRAME_SIDE_CLASS}>
+              <p className={EYEBROW_CLASS}>Operator checklist</p>
+              <ul className={COMPACT_LIST_CLASS}>
                 {stepGuide.bullets.slice(0, 2).map((bullet) => (
                   <li key={bullet}>{bullet}</li>
                 ))}
@@ -821,7 +854,7 @@ export function SetupPage(): JSX.Element {
           {step === 5 ? renderAuditStep(draft, setDraft) : null}
           {step === 6 ? renderReviewStep(draft, setDraft, previewConfig, preflightResult, welcomePath) : null}
 
-          <div className="button-row workflow-action-row">
+          <div className={ACTION_ROW_CLASS}>
             {step > 0 ? <Button onClick={() => moveToStep(step - 1)}>Back</Button> : null}
             {step < STEPS.length - 1 ? (
               <Button tone="primary" onClick={() => moveToStep(step + 1)}>
@@ -856,7 +889,7 @@ export function SetupPage(): JSX.Element {
             summary: welcomePath
               ? `${describeWelcomePath(welcomePath)} Keep the current-step checklist and review path in the same surface while you move through the wizard.`
               : 'Track the sequence, keep the current-step checklist close, and preserve the live-config merge model without leaving the active form.',
-            className: 'setup-context-panel setup-progress-guide workflow-rail-card authoring-sidebar-rail authoring-support-rail',
+            className: `${SUPPORT_RAIL_CLASS} border-t border-[var(--border-subtle)] px-[var(--route-content-inline)] pt-2`,
           }, 'guided-setup')}
           facts={[
             { label: 'Current step', value: STEPS[step] },
@@ -867,26 +900,30 @@ export function SetupPage(): JSX.Element {
                 ? getWelcomePathLabel(welcomePath)
                 : step < STEPS.length - 1
                   ? `Continue to ${STEPS[step + 1]}`
-                  : 'Preflight or apply the merged draft',
+                : 'Preflight or apply the merged draft',
             },
           ]}
         >
-          <div className="setup-progress-stack">
+          <div className={PROGRESS_STACK_CLASS}>
             {welcomePath ? (
-              <section className="setup-path-callout">
-                <p className="eyebrow">First-run path</p>
+              <section className={PATH_CALLOUT_CLASS}>
+                <p className={EYEBROW_CLASS}>First-run path</p>
                 <h4>{`${getWelcomePathLabel(welcomePath)} path loaded`}</h4>
-                <p className="muted-copy">{describeWelcomePath(welcomePath)}</p>
+                <p className={MUTED_COPY_CLASS}>{describeWelcomePath(welcomePath)}</p>
               </section>
             ) : null}
 
-            <div className="wizard-steps">
+            <div className={WIZARD_STEPS_CLASS}>
               {STEPS.map((label, index) => (
                 <button
                   key={label}
                   aria-current={index === step ? 'step' : undefined}
                   aria-label={`Step ${index + 1} of ${STEPS.length}: ${label}`}
-                  className={index === step ? 'wizard-step wizard-step-active' : index < step ? 'wizard-step wizard-step-complete' : 'wizard-step'}
+                  className={index === step
+                    ? WIZARD_STEP_ACTIVE_CLASS
+                    : index < step
+                      ? WIZARD_STEP_COMPLETE_CLASS
+                      : WIZARD_STEP_BASE_CLASS}
                   ref={(node) => {
                     stepButtonRefs.current[index] = node;
                   }}
@@ -917,7 +954,7 @@ function renderBasicsStep(
   welcomePath: WelcomeSetupPath | null,
 ): JSX.Element {
   return (
-    <div className="workflow-section-stack">
+    <div className={WORKFLOW_SECTION_STACK_CLASS}>
       {welcomePath ? (
         <Notice tone="info">
           {getWelcomePathLabel(welcomePath)} defaults are already loaded into this draft. Use this step to confirm the global posture before you move deeper into outputs or delivery.
@@ -988,7 +1025,7 @@ function renderLocalStep(
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
 ): JSX.Element {
   return (
-    <div className="workflow-section-stack">
+    <div className={WORKFLOW_SECTION_STACK_CLASS}>
       <SetupFieldSection
         title="Stdout path"
         summary="Keep the first log visible in the terminal or container logs unless you have a strong reason not to."
@@ -1043,7 +1080,7 @@ function renderRemoteStep(
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
 ): JSX.Element {
   return (
-    <div className="workflow-section-stack">
+    <div className={WORKFLOW_SECTION_STACK_CLASS}>
       <SetupFieldSection
         title="Destination identity"
         summary="Keep the transport, endpoint, and reusable template visible in one place before you add auth or routing filters."
@@ -1153,7 +1190,7 @@ function renderDeliveryStep(
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
 ): JSX.Element {
   return (
-    <div className="workflow-section-stack">
+    <div className={WORKFLOW_SECTION_STACK_CLASS}>
       <SetupFieldSection
         title="Queue and batch posture"
         summary="Keep hot-path controls together so it is obvious whether the runtime should wait, drop, or flush more aggressively."
@@ -1214,7 +1251,7 @@ function renderPrivacyStep(
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
 ): JSX.Element {
   return (
-    <div className="workflow-section-stack">
+    <div className={WORKFLOW_SECTION_STACK_CLASS}>
       <SetupFieldSection
         title="Redaction"
         summary="Choose the reusable privacy posture first, then add only the inline header or query exceptions that really matter."
@@ -1274,7 +1311,7 @@ function renderAuditStep(
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
 ): JSX.Element {
   return (
-    <div className="workflow-section-stack">
+    <div className={WORKFLOW_SECTION_STACK_CLASS}>
       <SetupFieldSection
         title="Audit channel posture"
         summary="Make the audit intent explicit so teams can tell whether it is dormant, active, or deliberately strict."
@@ -1328,7 +1365,7 @@ function renderReviewStep(
   welcomePath: WelcomeSetupPath | null,
 ): JSX.Element {
   return (
-    <div className="workflow-section-stack">
+    <div className={WORKFLOW_SECTION_STACK_CLASS}>
       {welcomePath ? (
         <Notice tone="info">
           This review still applies through the same config-history workflow as every other operator edit, even when the wizard started from a first-run {getWelcomePathLabel(welcomePath)} path.
@@ -1354,8 +1391,8 @@ function renderReviewStep(
         summary="Confirm the destination, delivery, privacy, and audit posture before the setup draft becomes a config-history revision."
         layout="stack"
       >
-        <div className="setup-review-grid">
-          <div className="setup-review-summary">
+        <div className={REVIEW_GRID_CLASS}>
+          <div className="min-w-0">
             <AuthoringStatStrip
               stats={[
                 { label: 'Destination', value: describeDestinationChoice(draft), detail: describeRoutingChoice(draft) },
@@ -1365,8 +1402,8 @@ function renderReviewStep(
               ]}
             />
           </div>
-          <div className="setup-review-meta">
-            <p className="eyebrow">Before you apply</p>
+          <div className="min-w-0">
+            <p className={EYEBROW_CLASS}>Before you apply</p>
             <KeyValueList
               entries={[
                 { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
@@ -1383,29 +1420,29 @@ function renderReviewStep(
         summary="These previews come directly from the merged config the apply mutation sends to the admin API. Raw config stays as supporting evidence inside the broader review surface."
         layout="stack"
       >
-        <section className="authoring-preview-panel">
-          <div className="authoring-preview-panel-head">
+        <section className={PREVIEW_PANEL_CLASS}>
+          <div className={PREVIEW_PANEL_HEAD_CLASS}>
             <div>
               <h3>JSON Preview</h3>
-              <p className="muted-copy">The exact merged logging config payload that the setup apply path sends to the admin API.</p>
+              <p className={MUTED_COPY_CLASS}>The exact merged logging config payload that the setup apply path sends to the admin API.</p>
             </div>
           </div>
-          <CodeBlock className="code-block-review" language="json" value={safeJsonStringify(config)} />
+          <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={safeJsonStringify(config)} />
         </section>
 
         <DisclosureSection
-          className="setup-review-disclosure"
+          className={REVIEW_DISCLOSURE_CLASS}
           defaultOpen={false}
           openLabel="Show YAML preview"
           closeLabel="Hide YAML preview"
           summary="A shareable export of the same merged setup config."
           title="YAML Preview"
         >
-          <CodeBlock className="code-block-review" language="yaml" value={toYaml({ plugins: { logging: config } })} />
+          <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="yaml" value={toYaml({ plugins: { logging: config } })} />
         </DisclosureSection>
 
         <DisclosureSection
-          className="setup-review-disclosure"
+          className={REVIEW_DISCLOSURE_CLASS}
           defaultOpen={Boolean(preflightResult)}
           openLabel="Show preflight result"
           closeLabel="Hide preflight result"
@@ -1415,11 +1452,11 @@ function renderReviewStep(
           title="Preflight Result"
         >
           {preflightResult ? (
-            <section className="authoring-preview-panel">
+            <section className={PREVIEW_PANEL_CLASS}>
               <div>
-                <p className="muted-copy">Latest readiness results for the current merged setup draft.</p>
+                <p className={MUTED_COPY_CLASS}>Latest readiness results for the current merged setup draft.</p>
               </div>
-              <CodeBlock className="code-block-review" language="json" value={safeJsonStringify(preflightResult)} />
+              <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={safeJsonStringify(preflightResult)} />
             </section>
           ) : (
             <Notice tone="info">Run Preflight to capture the latest readiness checks for this merged setup draft.</Notice>

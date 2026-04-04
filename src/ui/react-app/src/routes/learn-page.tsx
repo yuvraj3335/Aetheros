@@ -28,11 +28,35 @@ import {
   type LearnApiExecutionResult,
   type LearnHowToEntry,
 } from '../lib/learn.js';
-import { safeJsonStringify } from '../lib/format.js';
+import { cn, safeJsonStringify } from '../lib/format.js';
 import { getOperatorRouteLabel } from '../navigation-model.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
+import {
+  BUTTON_ROW_CLASS,
+  DISCOVERY_INLINE_LIST_CLASS,
+  DISCOVERY_INLINE_META_CLASS,
+  MUTED_COPY_CLASS,
+  SECTION_TITLE_CLASS,
+  SURFACE_LINK_CLASS,
+  TABLE_SUBTLE_CLASS,
+} from '../lib/ui-classnames.js';
 
 const DEFAULT_VISIBLE_QUESTION_COUNT = 8;
+const BODY_LAYOUT_CLASS =
+  'grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]';
+const WORKSPACE_CLASS = 'grid gap-6 px-[var(--route-content-inline)]';
+const HEADING_CLASS = 'flex flex-wrap items-start justify-between gap-4';
+const WORKBENCH_CLASS = 'grid gap-4 min-[1101px]:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)]';
+const QUESTION_ROW_CLASS =
+  'grid items-start gap-4 border-b border-[var(--border-subtle)] py-4 last:border-b-0 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(10rem,var(--alignment-action-width))]';
+const ACTION_COLUMN_CLASS = 'items-stretch justify-start [&>*]:w-full';
+const API_LIST_CLASS = 'grid max-h-[28rem] overflow-auto';
+const API_ITEM_CLASS =
+  'grid w-full gap-2 border-t border-[var(--border-subtle)] bg-transparent py-4 text-left text-[var(--text)] transition-colors first:border-t-0 first:pt-2 hover:text-[var(--accent-deep)]';
+const API_ITEM_ACTIVE_CLASS = 'border-[var(--accent-border)] shadow-[inset_2px_0_0_var(--accent)]';
+const API_ITEM_HEADING_CLASS = 'grid items-start gap-2 min-[720px]:grid-cols-[minmax(4.75rem,5.5rem)_minmax(0,1fr)]';
+const CODE_GRID_CLASS = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]';
+const RESPONSE_BLOCK_CLASS = 'grid gap-4';
 
 function buildRequestPreview(selectedMethod: string, selectedPath: string, draft: LearnApiDraft): string {
   const parts = [`${selectedMethod} ${selectedPath}`];
@@ -246,7 +270,7 @@ export function LearnPage(): JSX.Element {
 
   return (
     <DiscoveryPageTemplate
-      className="discovery-page"
+      className="grid gap-6"
       header={(
         <PageHeader
           eyebrow="Reference"
@@ -266,37 +290,37 @@ export function LearnPage(): JSX.Element {
           admin endpoints recover.
         </Notice>
       ) : undefined}
-      bodyClassName="discovery-primary-layout learn-primary-layout"
-      mainClassName="page-stack grid gap-4"
+      bodyClassName={BODY_LAYOUT_CLASS}
+      mainClassName="grid gap-4"
       main={(
-        <section className="discovery-focus-card learn-api-workspace" id="api-explorer">
-          <div className="discovery-section-heading">
-            <div>
-              <p className="eyebrow">Operator help desk</p>
-              <h2>Start with the question, stay with the live route</h2>
-              <p className="muted-copy">
+        <section className={WORKSPACE_CLASS} id="api-explorer">
+          <div className={HEADING_CLASS}>
+            <div className="grid min-w-0 max-w-[38rem] gap-2">
+              <p className={DISCOVERY_INLINE_META_CLASS}>Operator help desk</p>
+              <h2 className={SECTION_TITLE_CLASS}>Start with the question, stay with the live route</h2>
+              <p className={MUTED_COPY_CLASS}>
                 Search the operator question index, jump to the owning workflow, and keep one live admin endpoint workspace ready for
                 request previews and Try It calls.
               </p>
             </div>
-            <div className="discovery-inline-list">
-              <span className="discovery-inline-meta">{filteredHowToEntries.length} answers</span>
-              <span className="discovery-inline-meta">{operations.length} endpoints</span>
+            <div className={DISCOVERY_INLINE_LIST_CLASS}>
+              <span className={DISCOVERY_INLINE_META_CLASS}>{filteredHowToEntries.length} answers</span>
+              <span className={DISCOVERY_INLINE_META_CLASS}>{operations.length} endpoints</span>
             </div>
           </div>
 
-          <div className="learn-workbench-grid">
-            <section className="learn-question-stage" id="question-index">
-              <div className="learn-stage-heading">
-                <div>
-                  <p className="eyebrow">Question index</p>
-                  <h3>Start from the operator question</h3>
-                  <p className="muted-copy">
+          <div className={WORKBENCH_CLASS}>
+            <section className="grid gap-4" id="question-index">
+              <div className={HEADING_CLASS}>
+                <div className="grid min-w-0 gap-2">
+                  <p className={DISCOVERY_INLINE_META_CLASS}>Question index</p>
+                  <h3 className={SECTION_TITLE_CLASS}>Start from the operator question</h3>
+                  <p className={MUTED_COPY_CLASS}>
                     Search the answer desk first, then inspect the live endpoint only when you need contract-level detail or a real
                     request preview.
                   </p>
                 </div>
-                <span className="discovery-inline-meta">{filteredHowToEntries.length} matching prompts</span>
+                <span className={DISCOVERY_INLINE_META_CLASS}>{filteredHowToEntries.length} matching prompts</span>
               </div>
 
               <Field label="Search the question desk">
@@ -313,19 +337,19 @@ export function LearnPage(): JSX.Element {
                   message={`Try a workflow, destination, or runtime surface like ${getOperatorRouteLabel('/delivery')}, ${getOperatorRouteLabel('/events')}, or Datadog.`}
                 />
               ) : (
-                <div className="docs-search-results learn-question-results">
+                <div className={API_LIST_CLASS}>
                   {visibleHowToEntries.map((entry) => (
-                    <article key={entry.id} className="learn-answer-row">
-                      <div className="learn-answer-copy">
-                        <div className="docs-search-question">
+                    <article key={entry.id} className={QUESTION_ROW_CLASS}>
+                      <div className="grid min-w-0 gap-2">
+                        <div className={DISCOVERY_INLINE_LIST_CLASS}>
                           <strong>{entry.question}</strong>
-                          <span className="discovery-inline-meta">{getEntryKindLabel(entry.kind)}</span>
+                          <span className={DISCOVERY_INLINE_META_CLASS}>{getEntryKindLabel(entry.kind)}</span>
                         </div>
-                        <p className="muted-copy">{entry.summary}</p>
+                        <p className={MUTED_COPY_CLASS}>{entry.summary}</p>
                       </div>
-                      <div className="button-row docs-action-row learn-answer-actions">
+                      <div className={cn(BUTTON_ROW_CLASS, ACTION_COLUMN_CLASS)}>
                         <Link
-                          className="docs-link"
+                          className={SURFACE_LINK_CLASS}
                           to={entry.primaryTo}
                           onClick={() => focusOperation(getHashTarget(entry.primaryTo))}
                         >
@@ -347,24 +371,24 @@ export function LearnPage(): JSX.Element {
               )}
 
               {hasMoreQuestions ? (
-                <div className="button-row learn-question-actions">
+                <div className={BUTTON_ROW_CLASS}>
                   <Button onClick={() => setShowAllQuestions(true)}>
                     {`Show all ${filteredHowToEntries.length} answers`}
                   </Button>
                 </div>
               ) : null}
 
-              <section className="learn-endpoint-stage">
-                <div className="learn-stage-heading">
-                  <div>
-                    <p className="eyebrow">Live endpoint list</p>
-                    <h3>Inspect the live admin endpoint</h3>
-                    <p className="muted-copy">
+              <section className="grid gap-4">
+                <div className={HEADING_CLASS}>
+                  <div className="grid min-w-0 gap-2">
+                    <p className={DISCOVERY_INLINE_META_CLASS}>Live endpoint list</p>
+                    <h3 className={SECTION_TITLE_CLASS}>Inspect the live admin endpoint</h3>
+                    <p className={MUTED_COPY_CLASS}>
                       Filter the OpenAPI-backed route list and keep one endpoint selected while you adjust request inputs or switch
                       between read and mutating operations.
                     </p>
                   </div>
-                  <span className="discovery-inline-meta">{filteredOperations.length} visible</span>
+                  <span className={DISCOVERY_INLINE_META_CLASS}>{filteredOperations.length} visible</span>
                 </div>
 
                 <Field label="Filter live endpoints">
@@ -394,21 +418,21 @@ export function LearnPage(): JSX.Element {
                     message="Clear the filter or try health, metrics, events, or rules."
                   />
                 ) : (
-                  <div className="docs-api-list">
+                  <div className={API_LIST_CLASS}>
                     {filteredOperations.map((operation) => (
                       <button
                         key={operation.id}
-                        className={operation.id === activeOperation?.id ? 'docs-api-item docs-api-item-active' : 'docs-api-item'}
+                        className={cn(API_ITEM_CLASS, operation.id === activeOperation?.id && API_ITEM_ACTIVE_CLASS)}
                         id={operation.anchorId}
                         onClick={() => setSelectedOperationId(operation.id)}
                         type="button"
                       >
-                        <div className="docs-api-item-heading">
-                          <span className="discovery-inline-meta">{operation.method}</span>
+                        <div className={API_ITEM_HEADING_CLASS}>
+                          <span className={DISCOVERY_INLINE_META_CLASS}>{operation.method}</span>
                           <span>{operation.path}</span>
                         </div>
-                        <p className="muted-copy">{operation.description}</p>
-                        <p className="table-subtle">{operation.tag}</p>
+                        <p className={MUTED_COPY_CLASS}>{operation.description}</p>
+                        <p className={TABLE_SUBTLE_CLASS}>{operation.tag}</p>
                       </button>
                     ))}
                   </div>
@@ -416,7 +440,7 @@ export function LearnPage(): JSX.Element {
               </section>
             </section>
 
-            <section className="learn-operation-stage">
+            <section className="grid gap-4">
               {apiExplorerUnavailable ? (
                 <EmptyState
                   actions={<Button onClick={() => void openApiQuery.refetch()}>Retry loading API endpoints</Button>}
@@ -431,15 +455,15 @@ export function LearnPage(): JSX.Element {
                 />
               ) : activeOperation ? (
                 <>
-                  <div className="learn-stage-heading">
-                    <div>
-                      <p className="eyebrow">Selected endpoint</p>
-                      <h3>{activeOperation.label}</h3>
-                      <p className="muted-copy">{activeOperation.description}</p>
+                  <div className={HEADING_CLASS}>
+                    <div className="grid min-w-0 gap-2">
+                      <p className={DISCOVERY_INLINE_META_CLASS}>Selected endpoint</p>
+                      <h3 className={SECTION_TITLE_CLASS}>{activeOperation.label}</h3>
+                      <p className={MUTED_COPY_CLASS}>{activeOperation.description}</p>
                     </div>
-                    <div className="discovery-inline-list">
-                      <span className="discovery-inline-meta">{activeOperation.tag}</span>
-                      <span className="discovery-inline-meta">
+                    <div className={DISCOVERY_INLINE_LIST_CLASS}>
+                      <span className={DISCOVERY_INLINE_META_CLASS}>{activeOperation.tag}</span>
+                      <span className={DISCOVERY_INLINE_META_CLASS}>
                         {activeOperation.requiresAuth ? 'auth required' : 'read-safe'}
                       </span>
                     </div>
@@ -450,7 +474,7 @@ export function LearnPage(): JSX.Element {
                     confirmation before the request is sent.
                   </Notice>
 
-                  <div className="docs-code-grid">
+                  <div className={CODE_GRID_CLASS}>
                     <Field label="Path params JSON">
                       <TextArea
                         rows={4}
@@ -481,16 +505,16 @@ export function LearnPage(): JSX.Element {
                     </Field>
                   </div>
 
-                  <div className="docs-code-grid">
+                  <div className={CODE_GRID_CLASS}>
                     <div>
-                      <p className="table-subtle">Request preview</p>
+                      <p className={TABLE_SUBTLE_CLASS}>Request preview</p>
                       <CodeBlock
                         language="http"
                         value={buildRequestPreview(activeOperation.method, activeOperation.path, draft)}
                       />
                     </div>
                     <div>
-                      <p className="table-subtle">Example response</p>
+                      <p className={TABLE_SUBTLE_CLASS}>Example response</p>
                       <CodeBlock
                         language="json"
                         value={safeJsonStringify(activeOperation.responseExample ?? { ok: true })}
@@ -498,7 +522,7 @@ export function LearnPage(): JSX.Element {
                     </div>
                   </div>
 
-                  <div className="button-row docs-action-row">
+                  <div className={BUTTON_ROW_CLASS}>
                     <ButtonAnchor href="/api-docs" tone="ghost">Open Swagger UI</ButtonAnchor>
                     <Button
                       tone="primary"
@@ -511,8 +535,8 @@ export function LearnPage(): JSX.Element {
                   </div>
 
                   {apiResult ? (
-                    <div className="docs-response-block">
-                      <p className="table-subtle">
+                    <div className={RESPONSE_BLOCK_CLASS}>
+                      <p className={TABLE_SUBTLE_CLASS}>
                         Last response: <strong>{apiResult.status}</strong> {apiResult.ok ? 'OK' : 'Error'} from <code>{apiResult.url}</code>
                       </p>
                       <CodeBlock
@@ -542,11 +566,11 @@ export function LearnPage(): JSX.Element {
           eyebrow="Source of truth"
           title="One help desk, not a second tutorial library"
           summary={`Outcome-led rollout guidance now lives on ${getOperatorRouteLabel('/recipes')}. ${getOperatorRouteLabel('/capabilities')} owns feature inventory. This page stays focused on question routing plus the live admin contract.`}
-          className="learn-guide-rail"
+          className="border-t-0 pt-0"
           facts={sourceFacts}
           actions={(
             <>
-              <Link className="docs-link" to={{ pathname: '/learn', hash: '#question-index' }}>Open question index</Link>
+              <Link className={SURFACE_LINK_CLASS} to={{ pathname: '/learn', hash: '#question-index' }}>Open question index</Link>
               <ButtonAnchor href="/api-docs" tone="ghost">Open Swagger UI</ButtonAnchor>
               <ButtonLink tone="ghost" to="/recipes">{`Open ${getOperatorRouteLabel('/recipes')}`}</ButtonLink>
               <ButtonLink tone="ghost" to="/capabilities">{`Open ${getOperatorRouteLabel('/capabilities')}`}</ButtonLink>
@@ -556,7 +580,7 @@ export function LearnPage(): JSX.Element {
       )}
       summary={(
         <AuthoringStatStrip
-          className="discovery-stat-strip discovery-stat-strip-compact"
+          className="grid gap-4 border-b border-[var(--border-subtle)] pb-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]"
           stats={[
             {
               label: 'Operator questions',

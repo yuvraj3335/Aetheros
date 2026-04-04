@@ -185,16 +185,16 @@ describe('React operator UI shell', () => {
     await screen.findByRole('heading', { name: heading });
 
     await waitFor(() => {
-      expect(container.querySelector('.page-shell')).toHaveAttribute('data-route-template', template);
+      expect(container.querySelector(`[data-route-template="${template}"]`)).not.toBeNull();
     });
   });
 
   it.each([
-    { pathname: '/ui/setup', heading: 'Setup', selector: '.page-template-authoring', attributes: { 'data-has-lead': 'true', 'data-has-rail': 'true', 'data-has-sections': 'false' } },
-    { pathname: '/ui/configuration', heading: 'Configuration', selector: '.page-template-review', attributes: { 'data-has-lead': 'true', 'data-has-rail': 'true', 'data-has-sections': 'true' } },
-    { pathname: '/ui/capabilities', heading: 'Capabilities', selector: '.page-template-discovery', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'true' } },
-    { pathname: '/ui/recipes', heading: 'Recipes', selector: '.page-template-discovery', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'false' } },
-    { pathname: '/ui/learn', heading: 'Guides & API', selector: '.page-template-discovery', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'true' } },
+    { pathname: '/ui/setup', heading: 'Setup', selector: '[data-slot="page-template-authoring"]', attributes: { 'data-has-lead': 'true', 'data-has-rail': 'true', 'data-has-sections': 'false' } },
+    { pathname: '/ui/configuration', heading: 'Configuration', selector: '[data-slot="page-template-review"]', attributes: { 'data-has-lead': 'true', 'data-has-rail': 'true', 'data-has-sections': 'true' } },
+    { pathname: '/ui/capabilities', heading: 'Capabilities', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'true' } },
+    { pathname: '/ui/recipes', heading: 'Recipes', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'false' } },
+    { pathname: '/ui/learn', heading: 'Guides & API', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'true' } },
   ])('publishes template chrome metadata for %s', async ({ pathname, heading, selector, attributes }) => {
     const { container } = renderOperatorUiAt(pathname);
 

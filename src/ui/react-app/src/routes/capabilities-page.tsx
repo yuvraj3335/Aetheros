@@ -3,10 +3,26 @@ import { Link, useLocation } from 'react-router-dom';
 import { AuthoringGuide, AuthoringStatStrip } from '../components/authoring.js';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import { Button, ButtonLink, EmptyState, PageHeader } from '../components/ui.js';
+import { cn } from '../lib/format.js';
 import { getCapabilityAnchorId, getCategoryAnchorId } from '../lib/capability-help.js';
 import type { CapabilitiesResponse } from '../types/api.js';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
 import { getOperatorRouteLabel } from '../navigation-model.js';
+import {
+  BUTTON_ROW_CLASS,
+  DISCOVERY_INLINE_LIST_CLASS,
+  DISCOVERY_INLINE_META_CLASS,
+  DISCOVERY_INLINE_META_MONO_CLASS,
+  FEATURE_LIST_CLASS,
+  INLINE_CODE_CLASS,
+  MUTED_COPY_CLASS,
+  PAGE_SUBTITLE_CLASS,
+  SECTION_TITLE_CLASS,
+  STACK_CLASS,
+  STACK_TIGHT_CLASS,
+  SURFACE_LINK_CLASS,
+  TEXT_LINK_CLASS,
+} from '../lib/ui-classnames.js';
 
 interface CategoryWorkflowHint {
   primaryPath: string;
@@ -72,6 +88,22 @@ const CATEGORY_WORKFLOW_HINTS: Record<string, CategoryWorkflowHint> = {
   },
 };
 
+const BODY_LAYOUT_CLASS =
+  'grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]';
+const WORKSPACE_CLASS = 'grid gap-6 px-[var(--route-content-inline)]';
+const OVERVIEW_GRID_CLASS = 'grid items-start gap-4 min-[960px]:grid-cols-[minmax(0,1.08fr)_minmax(280px,0.92fr)]';
+const OVERVIEW_METRICS_CLASS = 'grid gap-4 min-[960px]:grid-cols-3';
+const METRIC_PANEL_CLASS = 'grid gap-2 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+const CATEGORY_GRID_CLASS = 'grid gap-4 min-[960px]:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]';
+const CATEGORY_CARD_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
+const CATALOG_STACK_CLASS = 'grid gap-6';
+const CATEGORY_SECTION_CLASS =
+  'grid items-start gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0 min-[1101px]:grid-cols-[minmax(220px,0.34fr)_minmax(0,1fr)]';
+const CAPABILITY_LIST_CLASS = 'grid gap-0';
+const CAPABILITY_ROW_CLASS =
+  'grid items-start gap-4 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-2 last:pb-2 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(8.5rem,var(--alignment-meta-width))]';
+const CAPABILITY_ROW_FOCUS_CLASS = 'border-[var(--accent-border)] shadow-[inset_2px_0_0_var(--accent)]';
+
 function countCapabilities(
   categories: CapabilitiesResponse['categories'] | undefined,
 ): number {
@@ -114,7 +146,7 @@ export function CapabilitiesPage(): JSX.Element {
 
   return (
     <DiscoveryPageTemplate
-      className="discovery-page"
+      className="grid gap-6"
       header={(
         <PageHeader
           eyebrow="Reference"
@@ -123,7 +155,7 @@ export function CapabilitiesPage(): JSX.Element {
           helpId="guided-setup"
         />
       )}
-      bodyClassName="discovery-primary-layout capabilities-primary-layout"
+      bodyClassName={BODY_LAYOUT_CLASS}
       main={!capabilitiesQuery.data ? (
         <EmptyState
           actions={catalogUnavailable ? <Button onClick={() => void capabilitiesQuery.refetch()}>Retry loading capabilities</Button> : undefined}
@@ -134,33 +166,33 @@ export function CapabilitiesPage(): JSX.Element {
           tone={catalogLoading ? 'loading' : 'error'}
         />
       ) : (
-        <section className="discovery-focus-card capabilities-catalog-workspace">
-          <section className="capabilities-catalog-overview">
-            <div className="capabilities-overview-grid">
-              <div className="capabilities-overview-copy">
-                <div>
-                  <p className="eyebrow">Catalog at a glance</p>
-                  <h2>Choose a product area first</h2>
-                  <p className="page-subtitle">{capabilitiesQuery.data.product.tagline}</p>
+        <section className={WORKSPACE_CLASS}>
+          <section className={STACK_CLASS}>
+            <div className={OVERVIEW_GRID_CLASS}>
+              <div className={STACK_CLASS}>
+                <div className={STACK_TIGHT_CLASS}>
+                  <p className={DISCOVERY_INLINE_META_CLASS}>Catalog at a glance</p>
+                  <h2 className={SECTION_TITLE_CLASS}>Choose a product area first</h2>
+                  <p className={PAGE_SUBTITLE_CLASS}>{capabilitiesQuery.data.product.tagline}</p>
                 </div>
-                <p className="muted-copy">{capabilitiesQuery.data.product.description}</p>
+                <p className={MUTED_COPY_CLASS}>{capabilitiesQuery.data.product.description}</p>
               </div>
-              <div className="capabilities-overview-meta">
-                <dl className="capabilities-overview-metrics">
-                  <div className="capabilities-overview-metric">
+              <div className={STACK_CLASS}>
+                <dl className={OVERVIEW_METRICS_CLASS}>
+                  <div className={METRIC_PANEL_CLASS}>
                     <dt>Categories</dt>
                     <dd>{categories.length}</dd>
-                    <p className="muted-copy">Product areas with one owning workflow handoff each.</p>
+                    <p className={MUTED_COPY_CLASS}>Product areas with one owning workflow handoff each.</p>
                   </div>
-                  <div className="capabilities-overview-metric">
+                  <div className={METRIC_PANEL_CLASS}>
                     <dt>Capabilities</dt>
                     <dd>{totalCapabilities}</dd>
-                    <p className="muted-copy">Shipped summaries, examples, and config hints collected into one catalog.</p>
+                    <p className={MUTED_COPY_CLASS}>Shipped summaries, examples, and config hints collected into one catalog.</p>
                   </div>
-                  <div className="capabilities-overview-metric">
+                  <div className={METRIC_PANEL_CLASS}>
                     <dt>Most dense area</dt>
                     <dd>{densestCategory?.name ?? 'Catalog'}</dd>
-                    <p className="muted-copy">
+                    <p className={MUTED_COPY_CLASS}>
                       {densestCategory
                         ? `${densestCategory.capabilities.length} capabilities.`
                         : 'Use the category navigator to find the owning workflow.'}
@@ -170,30 +202,30 @@ export function CapabilitiesPage(): JSX.Element {
               </div>
             </div>
 
-            <section className="capabilities-category-grid" aria-label="Capability category navigator">
+            <section className={CATEGORY_GRID_CLASS} aria-label="Capability category navigator">
               {categories.map((category) => {
                 const hint = getCategoryWorkflowHint(category.id);
 
                 return (
-                  <article key={category.id} className="capabilities-category-card">
-                    <div className="capabilities-category-card-header">
-                      <div>
-                        <h3>{category.name}</h3>
-                        <p className="muted-copy">{category.description}</p>
+                  <article key={category.id} className={CATEGORY_CARD_CLASS}>
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className={STACK_TIGHT_CLASS}>
+                        <h3 className={SECTION_TITLE_CLASS}>{category.name}</h3>
+                        <p className={MUTED_COPY_CLASS}>{category.description}</p>
                       </div>
-                      <span className="discovery-inline-meta">{category.capabilities.length} capabilities</span>
+                      <span className={DISCOVERY_INLINE_META_CLASS}>{category.capabilities.length} capabilities</span>
                     </div>
-                    <div className="discovery-inline-list">
+                    <div className={DISCOVERY_INLINE_LIST_CLASS}>
                       {category.capabilities.slice(0, 3).map((capability) => (
-                        <span key={capability.id} className="discovery-inline-meta">
+                        <span key={capability.id} className={DISCOVERY_INLINE_META_CLASS}>
                           {capability.name}
                         </span>
                       ))}
                     </div>
-                    <p className="muted-copy">{hint.summary}</p>
-                    <div className="button-row capabilities-category-card-actions">
+                    <p className={MUTED_COPY_CLASS}>{hint.summary}</p>
+                    <div className={BUTTON_ROW_CLASS}>
                       <Link
-                        className="docs-link"
+                        className={SURFACE_LINK_CLASS}
                         to={{ pathname: '/capabilities', hash: `#${getCategoryAnchorId(category.id)}` }}
                       >
                         {`Jump to ${category.name}`}
@@ -205,42 +237,42 @@ export function CapabilitiesPage(): JSX.Element {
               })}
             </section>
           </section>
-          <section className="discovery-catalog-stack capabilities-catalog-stack">
+          <section className={CATALOG_STACK_CLASS}>
             {categories.map((category) => {
               const hint = getCategoryWorkflowHint(category.id);
 
               return (
                 <section
                   key={category.id}
-                  className="capabilities-category-section discovery-section-catalog"
+                  className={CATEGORY_SECTION_CLASS}
                   id={getCategoryAnchorId(category.id)}
                 >
-                  <div className="capabilities-category-sidebar">
-                    <div className="capabilities-category-sidebar-copy">
-                      <p className="eyebrow">Product area</p>
-                      <h2>{category.name}</h2>
-                      <p className="muted-copy">{category.description}</p>
+                  <div className={STACK_CLASS}>
+                    <div className={STACK_TIGHT_CLASS}>
+                      <p className={DISCOVERY_INLINE_META_CLASS}>Product area</p>
+                      <h2 className={SECTION_TITLE_CLASS}>{category.name}</h2>
+                      <p className={MUTED_COPY_CLASS}>{category.description}</p>
                     </div>
-                    <dl className="capabilities-category-facts">
-                      <div className="capabilities-category-fact">
+                    <dl className={STACK_CLASS}>
+                      <div className={METRIC_PANEL_CLASS}>
                         <dt>Capabilities</dt>
                         <dd>{category.capabilities.length}</dd>
                       </div>
-                      <div className="capabilities-category-fact">
+                      <div className={METRIC_PANEL_CLASS}>
                         <dt>Best next route</dt>
                         <dd>{getOperatorRouteLabel(hint.primaryPath)}</dd>
                       </div>
                     </dl>
-                    <p className="muted-copy">{hint.summary}</p>
-                    <div className="button-row capabilities-category-actions">
-                      <Link className="docs-link" to={hint.primaryPath}>
+                    <p className={MUTED_COPY_CLASS}>{hint.summary}</p>
+                    <div className={BUTTON_ROW_CLASS}>
+                      <Link className={SURFACE_LINK_CLASS} to={hint.primaryPath}>
                         {hint.primaryLabel}
                       </Link>
                       <ButtonLink tone="ghost" to="/learn">{`Open ${getOperatorRouteLabel('/learn')}`}</ButtonLink>
                     </div>
                   </div>
 
-                  <div className="discovery-capability-list">
+                  <div className={CAPABILITY_LIST_CLASS}>
                     {category.capabilities.map((capability) => {
                       const detailPreview = capability.details.slice(0, 2);
                       const remainingDetails = capability.details.length - detailPreview.length;
@@ -248,49 +280,50 @@ export function CapabilitiesPage(): JSX.Element {
                       return (
                         <article
                           key={capability.id}
-                          className={location.hash === `#${getCapabilityAnchorId(capability.id)}`
-                            ? 'discovery-capability-row capabilities-capability-row capability-focus'
-                            : 'discovery-capability-row capabilities-capability-row'}
+                          className={cn(
+                            CAPABILITY_ROW_CLASS,
+                            location.hash === `#${getCapabilityAnchorId(capability.id)}` && CAPABILITY_ROW_FOCUS_CLASS,
+                          )}
                           id={getCapabilityAnchorId(capability.id)}
                         >
-                          <div className="discovery-capability-copy capabilities-capability-body">
-                            <div className="discovery-capability-header capabilities-capability-header">
-                              <div className="capabilities-capability-title">
+                          <div className={STACK_TIGHT_CLASS}>
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className={STACK_TIGHT_CLASS}>
                                 <strong>{capability.name}</strong>
-                                <p className="muted-copy capabilities-capability-summary">{capability.summary}</p>
+                                <p className={MUTED_COPY_CLASS}>{capability.summary}</p>
                               </div>
-                              {capability.configHint ? <code className="discovery-inline-code">{capability.configHint}</code> : null}
+                              {capability.configHint ? <code className={INLINE_CODE_CLASS}>{capability.configHint}</code> : null}
                             </div>
 
                             {capability.help ? (
-                              <div className="capabilities-capability-context">
-                                <div className="capabilities-capability-context-block">
-                                  <span className="capabilities-capability-label">Why it matters</span>
-                                  <p className="muted-copy">{capability.help.whyItMatters}</p>
+                              <div className="grid gap-4 min-[960px]:grid-cols-2">
+                                <div className={STACK_TIGHT_CLASS}>
+                                  <span className={DISCOVERY_INLINE_META_CLASS}>Why it matters</span>
+                                  <p className={MUTED_COPY_CLASS}>{capability.help.whyItMatters}</p>
                                 </div>
-                                <div className="capabilities-capability-context-block">
-                                  <span className="capabilities-capability-label">Example</span>
-                                  <p className="muted-copy">{capability.help.example}</p>
+                                <div className={STACK_TIGHT_CLASS}>
+                                  <span className={DISCOVERY_INLINE_META_CLASS}>Example</span>
+                                  <p className={MUTED_COPY_CLASS}>{capability.help.example}</p>
                                 </div>
                               </div>
                             ) : null}
 
-                            <ul className="feature-list capabilities-detail-list">
+                            <ul className={FEATURE_LIST_CLASS}>
                               {detailPreview.map((detail) => (
                                 <li key={detail}>{detail}</li>
                               ))}
                             </ul>
                             {remainingDetails > 0 ? (
-                              <p className="discovery-inline-meta">{`+${remainingDetails} more shipped details in ${category.name}`}</p>
+                              <p className={DISCOVERY_INLINE_META_CLASS}>{`+${remainingDetails} more shipped details in ${category.name}`}</p>
                             ) : null}
                           </div>
-                          <div className="discovery-capability-meta capabilities-capability-meta">
-                            <span className="discovery-inline-meta discovery-inline-meta-mono">{capability.id}</span>
-                            <span className="discovery-inline-meta">{category.name}</span>
-                            <Link className="docs-link" to={hint.primaryPath}>
+                          <div className="grid min-w-0 content-start justify-items-start gap-2">
+                            <span className={DISCOVERY_INLINE_META_MONO_CLASS}>{capability.id}</span>
+                            <span className={DISCOVERY_INLINE_META_CLASS}>{category.name}</span>
+                            <Link className={SURFACE_LINK_CLASS} to={hint.primaryPath}>
                               {hint.primaryLabel}
                             </Link>
-                            <Link className="learn-more-link" to="/learn">
+                            <Link className={TEXT_LINK_CLASS} to="/learn">
                               See guides
                             </Link>
                           </div>
@@ -306,7 +339,7 @@ export function CapabilitiesPage(): JSX.Element {
       )}
       rail={capabilitiesQuery.data ? (
         <AuthoringGuide
-          className="capabilities-guide-rail"
+          className="border-t-0 pt-0"
           eyebrow="Reading guide"
           title="Use the catalog to leave the catalog"
           summary={`Start with the product-area navigator, skim the operator payoff and example in each row, then jump into ${getOperatorRouteLabel('/setup')}, ${getOperatorRouteLabel('/recipes')}, or ${getOperatorRouteLabel('/learn')} once you know which surface owns the work.`}
@@ -321,7 +354,7 @@ export function CapabilitiesPage(): JSX.Element {
           ]}
           actions={(
             <>
-              <Link className="docs-link" to="/setup">{`Open ${getOperatorRouteLabel('/setup')}`}</Link>
+              <Link className={SURFACE_LINK_CLASS} to="/setup">{`Open ${getOperatorRouteLabel('/setup')}`}</Link>
               <ButtonLink tone="ghost" to="/recipes">{`Browse ${getOperatorRouteLabel('/recipes')}`}</ButtonLink>
               <ButtonLink tone="ghost" to="/learn">{`Open ${getOperatorRouteLabel('/learn')}`}</ButtonLink>
             </>
@@ -330,7 +363,7 @@ export function CapabilitiesPage(): JSX.Element {
       ) : undefined}
       summary={capabilitiesQuery.data ? (
         <AuthoringStatStrip
-          className="discovery-stat-strip discovery-stat-strip-compact"
+          className="grid gap-4 border-b border-[var(--border-subtle)] pb-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]"
           stats={[
             {
               label: 'Catalog categories',

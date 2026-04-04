@@ -29,8 +29,7 @@ describe('shared page templates', () => {
       />,
     );
 
-    const overview = container.querySelector('.page-template-overview');
-    expect(overview?.className).toContain('page-layout');
+    const overview = container.querySelector('[data-slot="page-template-overview"]');
     expect(overview?.className).toContain('grid');
     expect(overview?.className).toContain('gap-6');
     expect(overview?.className).toContain('w-full');
@@ -44,8 +43,7 @@ describe('shared page templates', () => {
       />,
     );
 
-    const operations = container.querySelector('.page-template-operations');
-    expect(operations?.className).toContain('page-stack');
+    const operations = container.querySelector('[data-slot="page-template-operations"]');
     expect(operations?.className).toContain('grid');
     expect(operations?.className).toContain('gap-4');
     expect(operations?.className).toContain('w-full');
@@ -62,15 +60,13 @@ describe('shared page templates', () => {
       />,
     );
 
-    const discovery = container.querySelector('.page-template-discovery');
-    const discoveryBody = container.querySelector('.page-template-discovery-body');
-    const discoveryMain = container.querySelector('.page-template-main');
-    const discoveryRail = container.querySelector('.page-template-rail');
+    const discovery = container.querySelector('[data-slot="page-template-discovery"]');
+    const discoveryBody = container.querySelector('[data-slot="page-template-body"]');
+    const discoveryMain = container.querySelector('[data-slot="page-template-main"]');
+    const discoveryRail = container.querySelector('[data-slot="page-template-rail"]');
 
-    expect(discovery?.className).toContain('page-layout');
     expect(discovery?.className).toContain('grid');
     expect(discovery?.className).toContain('gap-6');
-    expect(discoveryBody?.className).toContain('page-template-split');
     expect(discoveryBody?.className).toContain('grid');
     expect(discoveryBody?.className).toContain('items-start');
     expect(discoveryBody?.className).toContain('gap-4');
@@ -90,10 +86,9 @@ describe('shared page templates', () => {
       />,
     );
 
-    const discoveryNoRailBody = container.querySelector('.page-template-discovery-body');
-    expect(discoveryNoRailBody?.className).toContain('page-template-split-no-rail');
+    const discoveryNoRailBody = container.querySelector('[data-slot="page-template-body"]');
     expect(discoveryNoRailBody?.className).toContain('!grid-cols-1');
-    expect(container.querySelector('.page-template-rail')).toBeNull();
+    expect(container.querySelector('[data-slot="page-template-rail"]')).toBeNull();
 
     rerender(
       <AuthoringPageTemplate
@@ -104,7 +99,7 @@ describe('shared page templates', () => {
       />,
     );
 
-    const authoring = container.querySelector('.page-template-authoring');
+    const authoring = container.querySelector('[data-slot="page-template-authoring"]');
     expect(authoring).toHaveAttribute('data-has-lead', 'true');
     expect(authoring).toHaveAttribute('data-has-rail', 'true');
     expect(authoring).toHaveAttribute('data-has-sections', 'false');
@@ -119,7 +114,7 @@ describe('shared page templates', () => {
       />,
     );
 
-    const review = container.querySelector('.page-template-review');
+    const review = container.querySelector('[data-slot="page-template-review"]');
     expect(review).toHaveAttribute('data-has-lead', 'true');
     expect(review).toHaveAttribute('data-has-rail', 'true');
     expect(review).toHaveAttribute('data-has-sections', 'true');

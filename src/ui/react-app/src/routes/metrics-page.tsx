@@ -16,6 +16,30 @@ import {
 } from '../components/ui.js';
 import { alertsQueryOptions, metricsQueryOptions } from '../lib/api.js';
 import { formatNumber, formatPercent, formatTime } from '../lib/format.js';
+import {
+  BODY_TEXT_CLASS,
+  FEATURE_LIST_CLASS,
+  INLINE_BADGE_LIST_CLASS,
+  INLINE_CODE_CLASS,
+  KEY_VALUE_STACK_CLASS,
+  META_CLUSTER_CLASS,
+  META_CLUSTER_ITEM_CLASS,
+  MONO_TEXT_CLASS,
+  RUNTIME_METRIC_STRIP_CARD_CLASS,
+  RUNTIME_METRIC_STRIP_CLASS,
+  RUNTIME_PAGE_CLASS,
+  RUNTIME_WORKSPACE_CARD_CLASS,
+  SECTION_TITLE_CLASS,
+  STACK_TIGHT_CLASS,
+  SUPPORT_RAIL_CLASS,
+  SURFACE_COPY_CLASS,
+  SURFACE_PANEL_CLASS,
+  SURFACE_SECTION_CLASS,
+  SURFACE_SECTION_HEAD_CLASS,
+  TABLE_PRIMARY_CLASS,
+  TABLE_SUBTLE_CLASS,
+  TIMESTAMP_TEXT_CLASS,
+} from '../lib/ui-classnames.js';
 
 interface DestinationMetricRow {
   key: string;
@@ -46,7 +70,7 @@ export function MetricsPage(): JSX.Element {
 
   return (
     <OperationsPageTemplate
-      className="runtime-analytics-page"
+      className={RUNTIME_PAGE_CLASS}
       header={(
         <PageHeader
           eyebrow="Inspect"
@@ -57,12 +81,12 @@ export function MetricsPage(): JSX.Element {
         />
       )}
       lead={metrics ? (
-        <MetricGrid className="runtime-ops-strip runtime-ops-strip-metrics">
+        <MetricGrid className={RUNTIME_METRIC_STRIP_CLASS}>
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Overall Health"
             value={(
-              <div className="metric-inline">
+              <div className="flex flex-wrap items-center gap-2">
                 <HealthBadge health={metrics.overallHealth} />
                 <PressureBadge pressure={metrics.overallPressure} />
               </div>
@@ -70,7 +94,7 @@ export function MetricsPage(): JSX.Element {
             detail="Admin metrics and the runtime delivery health tracker are currently aligned"
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Threshold Posture"
             value={alerts
               ? <ThresholdBadge status={alerts.summary.status} />
@@ -80,25 +104,25 @@ export function MetricsPage(): JSX.Element {
               : 'Alert posture unavailable'}
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Sent"
             value={formatNumber(totalSent)}
             detail="Channel-level delivery counter total"
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Dropped"
             value={formatNumber(totalDropped)}
             detail="Events shed under the current pressure posture"
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Queue Depth"
             value={formatNumber(totalQueue)}
             detail={`${formatNumber(totalSpill)} spillover item(s) also staged`}
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Needs Attention"
             value={formatNumber(troubledDestinations)}
             detail={`${formatNumber(recentTransitions.length)} recent transition(s) in view`}
@@ -118,34 +142,34 @@ export function MetricsPage(): JSX.Element {
         <Card
           title="Telemetry workspace"
           subtitle="Per-destination telemetry stays primary while alert guidance and scrape posture remain available in a compressed support rail."
-          className="runtime-workspace-card runtime-metrics-card runtime-primary-workspace"
+          className={RUNTIME_WORKSPACE_CARD_CLASS}
         >
-          <div className="runtime-primary-layout runtime-primary-layout-metrics">
-            <section className="runtime-primary-main runtime-surface-panel">
-            <div className="runtime-surface-header">
-              <div className="runtime-surface-copy">
-                <h3>Per-Destination Telemetry</h3>
-                <p className="runtime-summary-note">Health, pressure, queue, spillover, and delivery counters per live destination.</p>
+          <div className="grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),20rem)]">
+            <section className={SURFACE_PANEL_CLASS}>
+              <div className={SURFACE_SECTION_HEAD_CLASS}>
+                <div className={SURFACE_COPY_CLASS}>
+                  <h3 className={SECTION_TITLE_CLASS}>Per-Destination Telemetry</h3>
+                  <p className={BODY_TEXT_CLASS}>Health, pressure, queue, spillover, and delivery counters per live destination.</p>
+                </div>
               </div>
-            </div>
             <DataTable
-              className="runtime-table runtime-table-inline"
+              className="rounded-none border-0 bg-transparent shadow-none [&_[data-slot=table-head]]:bg-transparent [&_[data-slot=table-head]]:px-0 [&_[data-slot=table-head]:not(:last-child)]:pr-4 [&_[data-slot=table-cell]]:px-0 [&_[data-slot=table-cell]:not(:last-child)]:pr-4"
               emptyMessage="No destination metrics have been emitted yet."
               columns={[
                 {
                   key: 'destination',
                   header: 'Destination',
                   render: (row) => (
-                    <div className="table-value-stack">
-                      <div className="mono-text">{row.destinationId}</div>
-                      <div className="meta-cluster">
-                        <span className="meta-cluster-item">
-                          <span className="meta-cluster-label">Channel</span>
-                          <span className="meta-cluster-value">{row.channel}</span>
+                    <div className={KEY_VALUE_STACK_CLASS}>
+                      <div className={MONO_TEXT_CLASS}>{row.destinationId}</div>
+                      <div className={META_CLUSTER_CLASS}>
+                        <span className={META_CLUSTER_ITEM_CLASS}>
+                          <span className={TABLE_SUBTLE_CLASS}>Channel</span>
+                          <span className={TABLE_PRIMARY_CLASS}>{row.channel}</span>
                         </span>
-                        <span className="meta-cluster-item">
-                          <span className="meta-cluster-label">Transport</span>
-                          <span className="meta-cluster-value">{row.transport}</span>
+                        <span className={META_CLUSTER_ITEM_CLASS}>
+                          <span className={TABLE_SUBTLE_CLASS}>Transport</span>
+                          <span className={TABLE_PRIMARY_CLASS}>{row.transport}</span>
                         </span>
                       </div>
                     </div>
@@ -155,7 +179,7 @@ export function MetricsPage(): JSX.Element {
                   key: 'health',
                   header: 'Health',
                   render: (row) => (
-                    <div className="inline-badges">
+                    <div className={INLINE_BADGE_LIST_CLASS}>
                       <HealthBadge health={row.health} />
                       <PressureBadge pressure={row.pressure} />
                     </div>
@@ -165,9 +189,9 @@ export function MetricsPage(): JSX.Element {
                   key: 'queue',
                   header: 'Queue',
                   render: (row) => (
-                    <div className="table-metric-stack">
-                      <span className="table-primary">{formatNumber(row.metrics.plugcore_delivery_queue_depth)}</span>
-                      <span className="table-subtle">{formatPercent(row.metrics.plugcore_delivery_queue_utilization_pct)} utilized</span>
+                    <div className={KEY_VALUE_STACK_CLASS}>
+                      <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_queue_depth)}</span>
+                      <span className={TABLE_SUBTLE_CLASS}>{formatPercent(row.metrics.plugcore_delivery_queue_utilization_pct)} utilized</span>
                     </div>
                   ),
                 },
@@ -175,9 +199,9 @@ export function MetricsPage(): JSX.Element {
                   key: 'spillover',
                   header: 'Spillover',
                   render: (row) => (
-                    <div className="table-metric-stack">
-                      <span className="table-primary">{formatNumber(row.metrics.plugcore_delivery_spillover_depth)}</span>
-                      <span className="table-subtle">{formatPercent(row.metrics.plugcore_delivery_spillover_utilization_pct)} utilized</span>
+                    <div className={KEY_VALUE_STACK_CLASS}>
+                      <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_spillover_depth)}</span>
+                      <span className={TABLE_SUBTLE_CLASS}>{formatPercent(row.metrics.plugcore_delivery_spillover_utilization_pct)} utilized</span>
                     </div>
                   ),
                 },
@@ -185,9 +209,9 @@ export function MetricsPage(): JSX.Element {
                   key: 'delivery',
                   header: 'Delivery',
                   render: (row) => (
-                    <div className="table-metric-stack">
-                      <span className="table-primary">{formatNumber(row.metrics.plugcore_delivery_sent_events_total)} sent</span>
-                      <span className="table-subtle">{formatNumber(row.metrics.plugcore_delivery_dropped_events_total)} dropped</span>
+                    <div className={KEY_VALUE_STACK_CLASS}>
+                      <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_sent_events_total)} sent</span>
+                      <span className={TABLE_SUBTLE_CLASS}>{formatNumber(row.metrics.plugcore_delivery_dropped_events_total)} dropped</span>
                     </div>
                   ),
                 },
@@ -199,18 +223,18 @@ export function MetricsPage(): JSX.Element {
               ]}
               rows={destinationRows}
             />
-            <section className="runtime-surface-section">
-              <div className="runtime-surface-section-head">
-                <h4>Recent health transitions</h4>
+            <section className={SURFACE_SECTION_CLASS}>
+              <div className={SURFACE_SECTION_HEAD_CLASS}>
+                <h4 className={SECTION_TITLE_CLASS}>Recent health transitions</h4>
               </div>
               {recentTransitions.length ? (
                 <DataTable
-                  className="runtime-table runtime-table-inline"
+                  className="rounded-none border-0 bg-transparent shadow-none [&_[data-slot=table-head]]:bg-transparent [&_[data-slot=table-head]]:px-0 [&_[data-slot=table-head]:not(:last-child)]:pr-4 [&_[data-slot=table-cell]]:px-0 [&_[data-slot=table-cell]:not(:last-child)]:pr-4"
                   columns={[
-                    { key: 'time', header: 'Time', render: (row) => <span className="timestamp-text">{formatTime(row.timestamp)}</span> },
+                    { key: 'time', header: 'Time', render: (row) => <span className={TIMESTAMP_TEXT_CLASS}>{formatTime(row.timestamp)}</span> },
                     { key: 'channel', header: 'Channel', render: (row) => row.channel },
                     { key: 'transport', header: 'Transport', render: (row) => row.transport },
-                    { key: 'destination', header: 'Destination', render: (row) => <span className="mono-text">{row.destinationId}</span> },
+                    { key: 'destination', header: 'Destination', render: (row) => <span className={MONO_TEXT_CLASS}>{row.destinationId}</span> },
                     { key: 'from', header: 'From', render: (row) => <HealthBadge health={row.from} /> },
                     { key: 'to', header: 'To', render: (row) => <HealthBadge health={row.to} /> },
                   ]}
@@ -222,10 +246,10 @@ export function MetricsPage(): JSX.Element {
             </section>
           </section>
 
-          <aside className="runtime-ops-rail runtime-primary-rail">
-            <section className="runtime-surface-section">
-              <div className="runtime-surface-section-head">
-                <h4>Alert guidance</h4>
+          <aside className={SUPPORT_RAIL_CLASS}>
+            <section className={SURFACE_SECTION_CLASS}>
+              <div className={SURFACE_SECTION_HEAD_CLASS}>
+                <h4 className={SECTION_TITLE_CLASS}>Alert guidance</h4>
               </div>
               {alertsLoading ? (
                 <EmptyState
@@ -235,20 +259,20 @@ export function MetricsPage(): JSX.Element {
                 />
               ) : alerts ? (
                 <>
-                  <div className="runtime-pill-row">
+                  <div className={INLINE_BADGE_LIST_CLASS}>
                     <ThresholdBadge status={alerts.summary.status} />
                     <Badge tone={alerts.summary.noisy ? 'warning' : 'success'}>
                       {alerts.summary.noisy ? 'Noisy transitions detected' : 'Quiet posture'}
                     </Badge>
                   </div>
-                  <ul className="runtime-guidance-list">
+                  <ul className={FEATURE_LIST_CLASS}>
                     {alerts.summary.guidance.map((item) => (
                       <li key={item}>{item}</li>
                     ))}
                   </ul>
                   {alerts.recommendations?.length ? (
                     <DisclosureSection
-                      className="runtime-surface-section"
+                      className={SURFACE_SECTION_CLASS}
                       defaultOpen={false}
                       meta={`${alerts.recommendations.length} rules`}
                       openLabel="Show PromQL rules"
@@ -256,17 +280,20 @@ export function MetricsPage(): JSX.Element {
                       summary="Keep the concrete alert queries close to the telemetry, but expand them only when you need to copy or review them."
                       title="PromQL recommendations"
                     >
-                      <div className="runtime-recommendation-list">
+                      <div className={STACK_TIGHT_CLASS}>
                         {alerts.recommendations.map((recommendation) => (
-                          <article key={recommendation.name} className="runtime-recommendation-card">
-                            <div className="runtime-path-card-header">
-                              <h3>{recommendation.name}</h3>
+                          <article
+                            key={recommendation.name}
+                            className="grid gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0"
+                          >
+                            <div className={SURFACE_SECTION_HEAD_CLASS}>
+                              <h3 className={SECTION_TITLE_CLASS}>{recommendation.name}</h3>
                               <Badge tone={recommendation.severity === 'critical' ? 'error' : 'warning'}>
                                 {recommendation.severity}
                               </Badge>
                             </div>
-                            <p className="runtime-summary-note">{recommendation.description}</p>
-                            <code className="inline-code">{recommendation.promqlExample}</code>
+                            <p className={BODY_TEXT_CLASS}>{recommendation.description}</p>
+                            <code className={INLINE_CODE_CLASS}>{recommendation.promqlExample}</code>
                           </article>
                         ))}
                       </div>
@@ -283,36 +310,36 @@ export function MetricsPage(): JSX.Element {
               )}
             </section>
 
-            <section className="runtime-surface-section">
-              <div className="runtime-surface-section-head">
-                <h4>Scrape Endpoints</h4>
+            <section className={SURFACE_SECTION_CLASS}>
+              <div className={SURFACE_SECTION_HEAD_CLASS}>
+                <h4 className={SECTION_TITLE_CLASS}>Scrape Endpoints</h4>
               </div>
-              <p className="runtime-summary-note">Every runtime surface here maps back to one of these machine-readable endpoints.</p>
-              <div className="runtime-endpoint-list">
-                <div className="runtime-endpoint-row">
-                  <div>
+              <p className={BODY_TEXT_CLASS}>Every runtime surface here maps back to one of these machine-readable endpoints.</p>
+              <div className={STACK_TIGHT_CLASS}>
+                <div className="flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0">
+                  <div className={STACK_TIGHT_CLASS}>
                     <strong>Prometheus</strong>
-                    <p>Scrape-ready metrics in Prometheus exposition format.</p>
+                    <p className={BODY_TEXT_CLASS}>Scrape-ready metrics in Prometheus exposition format.</p>
                   </div>
-                  <code className="inline-code">GET /metrics</code>
+                  <code className={INLINE_CODE_CLASS}>GET /metrics</code>
                 </div>
-                <div className="runtime-endpoint-row">
-                  <div>
+                <div className="flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0">
+                  <div className={STACK_TIGHT_CLASS}>
                     <strong>Structured JSON</strong>
-                    <p>Typed delivery telemetry with per-destination counters and health posture.</p>
+                    <p className={BODY_TEXT_CLASS}>Typed delivery telemetry with per-destination counters and health posture.</p>
                   </div>
-                  <code className="inline-code">GET /metrics/json</code>
+                  <code className={INLINE_CODE_CLASS}>GET /metrics/json</code>
                 </div>
-                <div className="runtime-endpoint-row">
-                  <div>
+                <div className="flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0">
+                  <div className={STACK_TIGHT_CLASS}>
                     <strong>Health Transitions</strong>
-                    <p>Recent health-state transitions for queues, destinations, and recovery flows.</p>
+                    <p className={BODY_TEXT_CLASS}>Recent health-state transitions for queues, destinations, and recovery flows.</p>
                   </div>
-                  <code className="inline-code">GET /metrics/transitions</code>
+                  <code className={INLINE_CODE_CLASS}>GET /metrics/transitions</code>
                 </div>
-                </div>
+              </div>
             </section>
-            </aside>
+          </aside>
           </div>
         </Card>
       )}

@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Slot } from 'radix-ui';
+import { META_TEXT_CLASS, SECTION_TITLE_CLASS } from '../../lib/ui-classnames.js';
 import { cn } from '../../lib/utils.js';
 
 function Card({
@@ -43,7 +44,7 @@ function CardTitle({
   return (
     <div
       data-slot="card-title"
-      className={cn('type-role-section m-0 text-[var(--text)]', className)}
+      className={cn(SECTION_TITLE_CLASS, className)}
       {...props}
     />
   );
@@ -56,7 +57,7 @@ function CardDescription({
   return (
     <div
       data-slot="card-description"
-      className={cn('text-[var(--text-muted)]', className)}
+      className={cn(META_TEXT_CLASS, 'text-[var(--text-muted)]', className)}
       {...props}
     />
   );

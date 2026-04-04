@@ -3,9 +3,20 @@ import type { LoggingPluginDetailResponse } from '../../../../shared/api-types.j
 import { AuthoringGuide, AuthoringLeadBand, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
-import { formatNumber } from '../lib/format.js';
+import { cn, formatNumber } from '../lib/format.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseCommaList, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
+import {
+  BODY_TEXT_CLASS,
+  BUTTON_ROW_CLASS,
+  EMPHASIS_CODE_BLOCK_CLASS,
+  EYEBROW_CLASS,
+  KEY_VALUE_STACK_CLASS,
+  MONO_TEXT_CLASS,
+  SURFACE_CARD_CLASS,
+  TABLE_PRIMARY_CLASS,
+  TABLE_SUBTLE_CLASS,
+} from '../lib/ui-classnames.js';
 import {
   Button,
   ButtonLink,
@@ -282,7 +293,7 @@ export function OutputsPage(): JSX.Element {
 
   const destinationGuide = (
     <AuthoringGuide
-      className="authoring-sidebar-rail authoring-support-rail"
+      className="border-t-0 px-[var(--route-content-inline)] py-4"
       eyebrow="Authoring"
       title="Add a destination"
       summary="Start from the transport you need, then keep auth and routing as small as possible."
@@ -309,7 +320,7 @@ export function OutputsPage(): JSX.Element {
       <Notice tone="info">
         Opening a draft never patches the runtime directly. It previews a full merged logging config and applies through config history once you confirm it.
       </Notice>
-      <p className="muted-copy">
+      <p className={BODY_TEXT_CLASS}>
         {showForm
           ? 'Keep the table for live truth and this panel for authoring. That split makes sparse setups feel intentional instead of empty, and busy setups easier to scan.'
           : 'Keep the current-destination view as the live truth, then open one draft only when you are ready to change routing.'}
@@ -319,7 +330,7 @@ export function OutputsPage(): JSX.Element {
 
   const draftGuide = (
     <AuthoringGuide
-      className="authoring-sidebar-rail authoring-support-rail"
+      className="border-t-0 px-[var(--route-content-inline)] py-4"
       eyebrow="Apply path"
       title="Apply destination draft"
       summary="Keep the draft narrow, review one merged config, then commit it through config history once it reads clearly."
@@ -339,7 +350,7 @@ export function OutputsPage(): JSX.Element {
       ) : preview ? (
         <Notice tone="info">Review the merged config below before you apply or export this destination draft.</Notice>
       ) : (
-        <p className="muted-copy">
+        <p className={BODY_TEXT_CLASS}>
           Fill in the transport basics first, then open the merged config preview when you are ready to review.
         </p>
       )}
@@ -353,9 +364,7 @@ export function OutputsPage(): JSX.Element {
         subtitle: showForm
           ? 'Keep the runtime table close while you draft so you can compare the current topology against the proposed change.'
           : 'The runtime table below mirrors the live destination managers exposed by the logging plugin.',
-        className: showForm
-          ? 'authoring-summary-card'
-          : 'authoring-workspace-card authoring-primary-workspace',
+        className: SURFACE_CARD_CLASS,
       }, 'destination-workflows')}
     >
       {!pluginQuery.data?.runtime?.channels ? (
@@ -368,7 +377,7 @@ export function OutputsPage(): JSX.Element {
           tone={runtimeLoading ? 'loading' : 'error'}
         />
       ) : outputs.length === 0 ? (
-        <div className="page-stack grid gap-4">
+        <div className="grid gap-4">
           <EmptyState
             title="No remote outputs configured."
             message="Add an HTTP, OTLP, or sink destination to start shipping logs out of process."
@@ -381,33 +390,33 @@ export function OutputsPage(): JSX.Element {
               key: 'id',
               header: 'ID',
               render: (row) => (
-                <div className="table-value-stack">
-                  <span className="mono-text">{row.id}</span>
-                  <span className="table-subtle">{row.kind}</span>
+                <div className={KEY_VALUE_STACK_CLASS}>
+                  <span className={MONO_TEXT_CLASS}>{row.id}</span>
+                  <span className={TABLE_SUBTLE_CLASS}>{row.kind}</span>
                 </div>
               ),
             },
-            { key: 'channel', header: 'Channel', render: (row) => <span className="table-subtle">{row.channel}</span> },
-            { key: 'kind', header: 'Kind', render: (row) => <span className="table-primary">{row.kind}</span> },
+            { key: 'channel', header: 'Channel', render: (row) => <span className={TABLE_SUBTLE_CLASS}>{row.channel}</span> },
+            { key: 'kind', header: 'Kind', render: (row) => <span className={TABLE_PRIMARY_CLASS}>{row.kind}</span> },
             {
               key: 'url',
               header: 'URL / Endpoint',
-              render: (row) => <span className="mono-text">{row.url}</span>,
+              render: (row) => <span className={MONO_TEXT_CLASS}>{row.url}</span>,
             },
-            { key: 'profile', header: 'Profile', render: (row) => <span className="table-primary">{row.profile}</span> },
+            { key: 'profile', header: 'Profile', render: (row) => <span className={TABLE_PRIMARY_CLASS}>{row.profile}</span> },
             { key: 'health', header: 'Health', render: (row) => <HealthBadge value={row.health} /> },
             {
               key: 'queue',
               header: 'Queue',
               render: (row) => (
-                <div className="table-metric-stack">
-                  <span className="table-primary">{formatNumber(row.queueSize)} / {formatNumber(row.queueCapacity)}</span>
-                  <span className="table-subtle">queued now / capacity</span>
+                <div className={KEY_VALUE_STACK_CLASS}>
+                  <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.queueSize)} / {formatNumber(row.queueCapacity)}</span>
+                  <span className={TABLE_SUBTLE_CLASS}>queued now / capacity</span>
                 </div>
               ),
             },
-            { key: 'sent', header: 'Sent', render: (row) => <span className="table-primary">{formatNumber(row.sent)}</span> },
-            { key: 'dropped', header: 'Dropped', render: (row) => <span className="table-primary">{formatNumber(row.dropped)}</span> },
+            { key: 'sent', header: 'Sent', render: (row) => <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.sent)}</span> },
+            { key: 'dropped', header: 'Dropped', render: (row) => <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.dropped)}</span> },
           ]}
           rows={outputs}
           getRowKey={(row) => `${row.channel}-${row.kind}-${row.id}`}
@@ -421,7 +430,7 @@ export function OutputsPage(): JSX.Element {
       {...withHelpId({
         title: 'Add destination draft',
         subtitle: 'Move one transport draft from endpoint details to merged-config review without losing the live destination context.',
-        className: 'authoring-workspace-card authoring-primary-workspace',
+        className: SURFACE_CARD_CLASS,
       }, 'destination-workflows')}
     >
       {configLoading ? (
@@ -430,23 +439,23 @@ export function OutputsPage(): JSX.Element {
       {configUnavailable ? (
         <Notice tone="danger">
           PlugCore could not load the current logging config. Retry before adding a destination so the preview stays accurate.
-          <div className="button-row">
+          <div className={BUTTON_ROW_CLASS}>
             <Button onClick={() => void pluginQuery.refetch()}>Retry loading config</Button>
           </div>
         </Notice>
       ) : null}
       {preview?.error ? <Notice tone="danger">{preview.error}</Notice> : null}
 
-      <section className="outputs-draft-stage">
-        <div className="outputs-draft-stage-copy">
-          <p className="eyebrow">Draft in progress</p>
+      <section className="grid items-start gap-4 border-b border-[var(--border-subtle)] pb-4 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(14rem,0.85fr)]">
+        <div className="min-w-0">
+          <p className={EYEBROW_CLASS}>Draft in progress</p>
           <h3>Build one {draftTypeLabel.toLowerCase()} destination, then compare it to the live inventory</h3>
-          <p className="muted-copy">
+          <p className={BODY_TEXT_CLASS}>
             Keep the destination draft focused here. The runtime table moves below as supporting truth so the page no longer asks you to parse two equally loud workspaces at once.
           </p>
         </div>
-        <div className="outputs-draft-stage-side">
-          <p className="eyebrow">Before you apply</p>
+        <div className="min-w-0">
+          <p className={EYEBROW_CLASS}>Before you apply</p>
           <KeyValueList
             entries={[
               { label: 'Selected transport', value: draftTypeLabel },
@@ -457,7 +466,7 @@ export function OutputsPage(): JSX.Element {
         </div>
       </section>
 
-      <div className="authoring-section-stack authoring-primary-column">
+      <div className="grid min-w-0 gap-4">
         <AuthoringSection
           title="Destination basics"
           summary="Start with the transport, endpoint, and template so operators can see the topology before the details."
@@ -597,14 +606,14 @@ export function OutputsPage(): JSX.Element {
           title="Review the merged config"
         >
           {preview && !preview.error ? (
-            <CodeBlock className="code-block-review" language="json" value={JSON.stringify(preview.nextConfig, null, 2)} />
+            <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={JSON.stringify(preview.nextConfig, null, 2)} />
           ) : (
             <Notice tone="info">Fill in the destination details to generate the merged config preview here before you apply it.</Notice>
           )}
         </DisclosureSection>
       </div>
 
-      <div className="button-row workflow-action-row">
+      <div className={cn(BUTTON_ROW_CLASS, 'pt-2')}>
         <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
           Apply destination
         </Button>
@@ -669,7 +678,7 @@ export function OutputsPage(): JSX.Element {
         />
       ) : outputs.length === 0 ? (
         <WorkflowHandoff
-          className="workflow-handoff-surface"
+          className="bg-transparent px-0"
           eyebrow="Start here"
           title="Create the first remote destination"
           summary="Pick the transport that matches the system you want to send logs to first, then add channel policy once the remote path exists."
@@ -684,7 +693,7 @@ export function OutputsPage(): JSX.Element {
         />
       ) : (
         <WorkflowHandoff
-          className="workflow-handoff-surface"
+          className="bg-transparent px-0"
           eyebrow="Next move"
           title="Destinations are configured. Set channel policy next"
           summary="Use Channel policy to decide how default and audit traffic should flow across these destinations before you tune delivery controls."
@@ -703,8 +712,8 @@ export function OutputsPage(): JSX.Element {
           )}
         />
       )}
-      bodyClassName="outputs-workflow-grid"
-      mainClassName="page-stack grid gap-4"
+      bodyClassName="grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]"
+      mainClassName="grid gap-4"
       main={showForm ? draftCard : inventoryCard}
       rail={showForm ? draftGuide : destinationGuide}
       sections={showForm ? inventoryCard : undefined}

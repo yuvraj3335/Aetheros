@@ -5,6 +5,24 @@ import { runRuntimeAction } from '../lib/api.js';
 import { formatBytes, formatNumber } from '../lib/format.js';
 import { useToast } from '../lib/toast-context.js';
 import { Badge, Button, Card, DataTable, EmptyState, MetricCard, MetricGrid, PageHeader, SpillBadge } from '../components/ui.js';
+import {
+  BODY_TEXT_CLASS,
+  BUTTON_ROW_CLASS,
+  INLINE_BADGE_LIST_CLASS,
+  KEY_VALUE_STACK_CLASS,
+  MONO_TEXT_CLASS,
+  RUNTIME_METRIC_STRIP_CARD_CLASS,
+  RUNTIME_METRIC_STRIP_CLASS,
+  RUNTIME_PAGE_CLASS,
+  RUNTIME_WORKSPACE_CARD_CLASS,
+  SECTION_TITLE_CLASS,
+  SUPPORT_RAIL_CLASS,
+  SURFACE_COPY_CLASS,
+  SURFACE_PANEL_CLASS,
+  SURFACE_SECTION_CLASS,
+  SURFACE_SECTION_HEAD_CLASS,
+  TABLE_SUBTLE_CLASS,
+} from '../lib/ui-classnames.js';
 
 type SpilloverOperations = NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime']['spilloverOperations'];
 
@@ -183,7 +201,7 @@ export function SpilloverPage(): JSX.Element {
 
   return (
     <OperationsPageTemplate
-      className="runtime-analytics-page"
+      className={RUNTIME_PAGE_CLASS}
       header={(
         <PageHeader
           eyebrow="Recovery"
@@ -195,7 +213,7 @@ export function SpilloverPage(): JSX.Element {
             </p>
           )}
           actions={(
-            <div className="button-row">
+            <div className={BUTTON_ROW_CLASS}>
               <Button
                 busy={pendingAction === 'replay'}
                 disabled={pendingAction !== null || replayTargets.length === 0}
@@ -216,27 +234,27 @@ export function SpilloverPage(): JSX.Element {
         />
       )}
       lead={operations ? (
-        <MetricGrid className="runtime-ops-strip">
+        <MetricGrid className={RUNTIME_METRIC_STRIP_CLASS}>
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Tracked Destinations"
             value={formatNumber(operations.summary.totalDestinations)}
             detail="Destinations visible in spillover-aware runtime posture"
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Stores Enabled"
             value={formatNumber(enabledDestinations.length)}
             detail={`${formatNumber(dormantDestinations)} destination(s) currently rely on in-memory delivery only`}
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Backlog Items"
             value={formatNumber(totalSpillItems)}
             detail={`${formatNumber(operations.summary.backloggedDestinations)} destination(s) currently backlogged`}
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Backlog Footprint"
             value={formatBytes(totalSpillBytes)}
             detail="Total spillover bytes currently staged for recovery"
@@ -256,16 +274,16 @@ export function SpilloverPage(): JSX.Element {
         <Card
           title="Recovery workspace"
           subtitle="The backlog table stays primary while readiness, action posture, and operator guidance stay compressed into one support rail."
-          className="runtime-workspace-card runtime-spillover-card runtime-primary-workspace"
+          className={RUNTIME_WORKSPACE_CARD_CLASS}
         >
-          <div className="runtime-primary-layout runtime-primary-layout-spillover">
-            <section className="runtime-primary-main runtime-surface-panel">
-              <header className="runtime-surface-header">
-                <div className="runtime-surface-copy">
-                  <h3>Destination posture</h3>
-                  <p className="runtime-summary-note">Replay and purge controls continue to honor backend action gating per destination.</p>
+          <div className="grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),20rem)]">
+            <section className={SURFACE_PANEL_CLASS}>
+              <header className={SURFACE_SECTION_HEAD_CLASS}>
+                <div className={SURFACE_COPY_CLASS}>
+                  <h3 className={SECTION_TITLE_CLASS}>Destination posture</h3>
+                  <p className={BODY_TEXT_CLASS}>Replay and purge controls continue to honor backend action gating per destination.</p>
                 </div>
-                <div className="runtime-pill-row">
+                <div className={INLINE_BADGE_LIST_CLASS}>
                   <SpillBadge status={operations.summary.status} />
                   <Badge tone={operations.summary.backloggedDestinations > 0 ? 'warning' : 'success'}>
                     {operations.summary.backloggedDestinations > 0 ? 'Backlog present' : 'Queues drained'}
@@ -273,15 +291,15 @@ export function SpilloverPage(): JSX.Element {
                 </div>
               </header>
               <DataTable
-                className="runtime-table runtime-table-inline"
+                className="rounded-none border-0 bg-transparent shadow-none [&_[data-slot=table-head]]:bg-transparent [&_[data-slot=table-head]]:px-0 [&_[data-slot=table-head]:not(:last-child)]:pr-4 [&_[data-slot=table-cell]]:px-0 [&_[data-slot=table-cell]:not(:last-child)]:pr-4"
                 columns={[
                   {
                     key: 'destination',
                     label: 'Destination',
                     render: (row) => (
-                      <div>
-                        <div className="mono-text">{row.destinationId ?? row.id ?? '-'}</div>
-                        {row.sinkId ? <div className="table-subtle">sink {row.sinkId}</div> : null}
+                      <div className={KEY_VALUE_STACK_CLASS}>
+                        <div className={MONO_TEXT_CLASS}>{row.destinationId ?? row.id ?? '-'}</div>
+                        {row.sinkId ? <div className={TABLE_SUBTLE_CLASS}>sink {row.sinkId}</div> : null}
                       </div>
                     ),
                   },
@@ -300,9 +318,9 @@ export function SpilloverPage(): JSX.Element {
                     key: 'backlog',
                     label: 'Backlog',
                     render: (row) => (
-                      <div>
+                      <div className={KEY_VALUE_STACK_CLASS}>
                         <div>{formatNumber(row.spilloverItems ?? 0)} item(s)</div>
-                        <div className="table-subtle">{formatBytes(row.spilloverBytes ?? 0)}</div>
+                        <div className={TABLE_SUBTLE_CLASS}>{formatBytes(row.spilloverBytes ?? 0)}</div>
                       </div>
                     ),
                   },
@@ -325,7 +343,7 @@ export function SpilloverPage(): JSX.Element {
                       const canPurge = pendingAction !== null || !target || !row.spilloverEnabled || row.actions?.canPurge === false;
 
                       return (
-                        <div className="button-row">
+                        <div className={BUTTON_ROW_CLASS}>
                           <Button
                             busy={pendingAction === 'replay'}
                             disabled={canReplay}
@@ -352,36 +370,36 @@ export function SpilloverPage(): JSX.Element {
               />
             </section>
 
-            <aside className="runtime-ops-rail runtime-primary-rail">
-              <section className="runtime-surface-section">
-                <div className="runtime-surface-section-head">
-                  <h4>Recovery posture</h4>
+            <aside className={SUPPORT_RAIL_CLASS}>
+              <section className={SURFACE_SECTION_CLASS}>
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <h4 className={SECTION_TITLE_CLASS}>Recovery posture</h4>
                 </div>
-                <div className="runtime-channel-overview spillover-ops-overview">
-                  <div className="runtime-pill-row">
+                <div className="grid gap-2">
+                  <div className={INLINE_BADGE_LIST_CLASS}>
                     <Badge tone="default">{formatNumber(replayTargets.length)} replay managers</Badge>
                     <Badge tone="default">{formatNumber(purgeTargets.length)} purge managers</Badge>
                   </div>
-                  <p className="runtime-summary-note">
+                  <p className={BODY_TEXT_CLASS}>
                     Spillover uses the same runtime action surface as the CLI, so replay and purge decisions here map directly to the live delivery managers backing each destination.
                   </p>
                 </div>
 
-                <MetricGrid className="runtime-detail-metric-grid runtime-detail-metric-grid-tight">
+                <MetricGrid className="gap-2 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
                   <MetricCard
-                    className="runtime-detail-metric"
+                    className="bg-transparent px-4 py-4 shadow-none"
                     label="Replay Ready"
                     value={formatNumber(replayableDestinations)}
                     detail="Enabled destinations that can be replayed right now"
                   />
                   <MetricCard
-                    className="runtime-detail-metric"
+                    className="bg-transparent px-4 py-4 shadow-none"
                     label="Purge Ready"
                     value={formatNumber(purgeableDestinations)}
                     detail="Enabled destinations that can be purged right now"
                   />
                   <MetricCard
-                    className="runtime-detail-metric"
+                    className="bg-transparent px-4 py-4 shadow-none"
                     label="Dormant"
                     value={formatNumber(dormantDestinations)}
                     detail="Configured destinations with spillover disabled"
@@ -389,14 +407,14 @@ export function SpilloverPage(): JSX.Element {
                 </MetricGrid>
               </section>
 
-              <section className="runtime-surface-section">
-                <div className="runtime-surface-section-head">
-                  <h4>Operator guidance</h4>
+              <section className={SURFACE_SECTION_CLASS}>
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <h4 className={SECTION_TITLE_CLASS}>Operator guidance</h4>
                 </div>
-                <p className="runtime-summary-note">
+                <p className={BODY_TEXT_CLASS}>
                   Bulk replay and purge stay in the page header so operators can act immediately without losing sight of the spill backlog or per-destination gating.
                 </p>
-                <ul className="runtime-guidance-list">
+                <ul className="m-0 grid gap-2 pl-4 text-[var(--text-muted)]">
                   {operations.summary.guidance.map((item) => (
                     <li key={item}>{item}</li>
                   ))}

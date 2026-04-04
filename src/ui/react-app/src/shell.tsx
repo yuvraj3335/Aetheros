@@ -21,6 +21,7 @@ import {
 import { formatUptime } from './lib/format.js';
 import { getPageLearnContext } from './lib/learn.js';
 import { buildSetupProgress } from './lib/setup-progress.js';
+import { EYEBROW_CLASS, LABEL_TEXT_CLASS, META_TEXT_CLASS, SECTION_TITLE_CLASS } from './lib/ui-classnames.js';
 import { cn } from './lib/utils.js';
 import {
   getOperatorContextualNav,
@@ -34,6 +35,7 @@ import { useOperatorUiState } from './lib/ui-state.js';
 const SHELL_SCROLLBAR_CLASS = '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
 const SHELL_FOCUS_CLASS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]';
+const SR_ONLY_CLASS = 'absolute -m-px size-px overflow-hidden whitespace-nowrap border-0 p-0 [clip:rect(0,0,0,0)]';
 const TOPBAR_LINK_CLASS = cn(
   'topbar-link inline-flex h-8 shrink-0 items-center rounded-full border border-transparent bg-transparent px-3 text-[0.85rem] font-medium tracking-[-0.01em] text-[var(--text-muted)] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-subtle)] hover:bg-[hsl(0_0%_100%_/_0.84)] hover:text-[var(--text)]',
   SHELL_FOCUS_CLASS,
@@ -112,10 +114,10 @@ function ShellSidebarContent({
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="sidebar-brand grid gap-2 border-b border-[var(--border-subtle)] pb-3">
         <div className="sidebar-brand-row flex items-center gap-2">
-          <p className="eyebrow type-role-label m-0 text-[var(--text-sidebar-muted)]">PlugCore</p>
+          <p className={cn(EYEBROW_CLASS, 'text-[var(--text-sidebar-muted)]')}>PlugCore</p>
         </div>
         <div className="sidebar-brand-copy min-w-0">
-          <h1 className="type-role-section m-0 text-[var(--text-sidebar)]">Operator UI</h1>
+          <h1 className={cn(SECTION_TITLE_CLASS, 'text-[var(--text-sidebar)]')}>Operator UI</h1>
         </div>
         <p className="sidebar-tagline m-0 hidden max-w-[13rem] text-[0.84rem] leading-[1.62] text-[var(--text-sidebar-muted)] lg:block">
           Observe traffic, shape logs, and ship them from one workspace.
@@ -238,7 +240,7 @@ export function AppShell(): JSX.Element {
               </SheetTrigger>
 
               <div aria-live="polite" className="topbar-status flex min-w-0 flex-col gap-2 text-[var(--text-muted)] sm:flex-row sm:items-center sm:gap-2 lg:flex-1">
-                <span className="topbar-kicker type-role-label shrink-0 text-[var(--text-muted)] tracking-[0.11em] uppercase">
+                <span className={cn(LABEL_TEXT_CLASS, 'shrink-0 text-[var(--text-muted)]')}>
                   Runtime
                 </span>
                 <div className={cn('topbar-status-list flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto pb-2 sm:pb-0', SHELL_SCROLLBAR_CLASS)}>
@@ -251,10 +253,10 @@ export function AppShell(): JSX.Element {
               </div>
 
               <div className="topbar-context flex min-w-0 flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3 sm:border-t-0 sm:pt-0 lg:flex-[0_1_19rem] lg:border-l lg:pl-3">
-                <span className="topbar-kicker type-role-label shrink-0 text-[var(--text-muted)] tracking-[0.11em] uppercase">
+                <span className={cn(LABEL_TEXT_CLASS, 'shrink-0 text-[var(--text-muted)]')}>
                   Current job
                 </span>
-                <p className="topbar-context-copy type-role-meta m-0 min-w-0 text-[var(--text)] sm:flex-1 sm:truncate lg:max-w-none">
+                <p className={cn(META_TEXT_CLASS, 'm-0 min-w-0 text-[var(--text)] sm:flex-1 sm:truncate lg:max-w-none')}>
                   {activeRoute?.purpose ?? 'Navigate the operator workspace'}
                 </p>
               </div>
@@ -282,7 +284,7 @@ export function AppShell(): JSX.Element {
               className="contextual-subnav-shell flex min-w-0 flex-col gap-2 border-b border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.58)] px-[var(--shell-inline-padding)] py-2 backdrop-blur-[18px] sm:flex-row sm:items-center sm:gap-3 lg:h-[50px]"
               data-slot="contextual-subnav"
             >
-              <p className="contextual-subnav-label type-role-label m-0 shrink-0 whitespace-nowrap text-[var(--text-muted)] tracking-[0.11em] uppercase">
+              <p className={cn(LABEL_TEXT_CLASS, 'shrink-0 whitespace-nowrap text-[var(--text-muted)]')}>
                 {contextualNav.definition.label}
               </p>
               <nav
@@ -303,7 +305,7 @@ export function AppShell(): JSX.Element {
             </div>
           ) : null}
 
-          <div className="page-shell flex-1" data-route-template={activeRoute?.template}>
+          <div className="flex-1 px-[var(--shell-inline-padding)] py-6" data-route-template={activeRoute?.template}>
             <Outlet />
           </div>
         </main>
@@ -313,7 +315,7 @@ export function AppShell(): JSX.Element {
           className="border-r-[var(--bg-sidebar-border)] bg-[hsl(204_34%_96%_/_0.96)] p-0 text-[var(--text-sidebar)] backdrop-blur-[18px] lg:hidden"
           side="left"
         >
-          <SheetHeader className="sr-only">
+          <SheetHeader className={SR_ONLY_CLASS}>
             <SheetTitle>Primary navigation</SheetTitle>
             <SheetDescription>Navigate between PlugCore operator routes and workspaces.</SheetDescription>
           </SheetHeader>

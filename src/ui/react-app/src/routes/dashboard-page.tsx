@@ -30,6 +30,16 @@ import {
 import { asConfigSnapshot, recentEventsQueryOptions } from '../lib/api.js';
 import { formatNumber, formatRelativeTime, formatUptimeMs, safeJsonStringify } from '../lib/format.js';
 import { buildSetupProgress } from '../lib/setup-progress.js';
+import {
+  BUTTON_ROW_CLASS,
+  EYEBROW_CLASS,
+  MUTED_COPY_CLASS,
+  PANEL_LINK_CLASS,
+  RUNTIME_CODE_BLOCK_CLASS,
+  RUNTIME_WORKSPACE_CARD_CLASS,
+  STRIP_METRIC_GRID_CLASS,
+  TABLE_SUBTLE_CLASS,
+} from '../lib/ui-classnames.js';
 import { getOperatorRouteLabel } from '../navigation-model.js';
 
 const FIRST_RUN_WELCOME_STORAGE_PREFIX = 'plugcore:first-run-welcome';
@@ -70,6 +80,50 @@ const DASHBOARD_QUICK_PATHS = [
   { to: '/metrics', label: getOperatorRouteLabel('/metrics') },
   { to: '/configuration', label: getOperatorRouteLabel('/configuration') },
 ] as const;
+const PRIMARY_LAYOUT_CLASS =
+  'grid items-start gap-4 min-[961px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]';
+const STORY_SHELL_CLASS = 'grid gap-4';
+const STORY_MAIN_CLASS = 'grid gap-4';
+const STORY_SIDE_CLASS = 'grid content-start gap-4';
+const FIRST_RUN_HERO_CLASS =
+  'grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.95fr)]';
+const RUNTIME_HERO_CLASS =
+  'grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1.42fr)_minmax(280px,0.78fr)]';
+const SECTION_HEADER_CLASS =
+  'flex flex-col gap-4 min-[721px]:flex-row min-[721px]:items-start min-[721px]:justify-between';
+const SECTION_COPY_CLASS = 'grid min-w-0 gap-2';
+const STAGE_STATUS_CLASS = 'grid shrink-0 gap-2 text-left min-[721px]:justify-items-end min-[721px]:text-right';
+const STAGE_META_CLASS =
+  'm-0 text-[var(--text-muted)] text-[var(--type-secondary-label)] font-semibold leading-[1.5] tracking-[0.04em]';
+const STAGE_SUMMARY_CLASS = 'max-w-[48rem]';
+const GUIDE_CLASS = 'grid gap-4 px-[var(--route-content-inline)] py-4';
+const GUIDE_SECTION_CLASS =
+  'grid gap-2 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+const GUIDE_COPY_CLASS = 'grid gap-2';
+const QUICK_LINK_GRID_CLASS = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(148px,1fr))]';
+const LIST_STACK_CLASS = 'grid gap-2';
+const LIST_ROW_CLASS =
+  'flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] py-4 last:border-b-0';
+const LIST_ROW_TAGS_CLASS = 'flex flex-wrap items-center gap-2';
+const CAPABILITY_SUMMARY_CLASS =
+  'flex flex-col gap-4 min-[721px]:flex-row min-[721px]:items-start min-[721px]:justify-between';
+const FIRST_RUN_PATHS_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
+const WELCOME_PATH_GRID_CLASS =
+  'grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]';
+const WELCOME_PATH_CARD_CLASS =
+  'grid gap-2 border-t border-[var(--border-subtle)] py-4 text-inherit no-underline transition-colors first:border-t-0 first:pt-0 hover:text-[var(--accent-deep)]';
+const NEXT_STEP_PANEL_CLASS =
+  'grid gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+const FOLLOW_UP_LIST_CLASS = 'grid gap-2';
+const FOLLOW_UP_ITEM_CLASS =
+  'grid gap-2 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+const LIVE_GRID_CLASS = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]';
+const CHECK_ITEM_CLASS =
+  'flex flex-col gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0 min-[721px]:flex-row min-[721px]:items-start min-[721px]:justify-between';
+const CHECK_COPY_CLASS = 'grid min-w-0 gap-2';
+const CHECK_ACTIONS_CLASS = 'flex flex-wrap items-center justify-start gap-2 min-[721px]:justify-end';
+const FIRST_LOG_PANEL_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
+const EVIDENCE_SURFACE_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
 
 function countDestinations(runtime: NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime'] | undefined): number {
   if (!runtime?.channels) {
@@ -282,7 +336,7 @@ export function DashboardPage(): JSX.Element {
       tone="error"
     />
   ) : latestEvent ? (
-    <CodeBlock className="dashboard-evidence-code" language="json" value={safeJsonStringify(latestEvent)} />
+    <CodeBlock className={RUNTIME_CODE_BLOCK_CLASS} language="json" value={safeJsonStringify(latestEvent)} />
   ) : (
     <EmptyState
       title={recentEventsLoading ? 'Loading recent events' : 'No live events yet'}
@@ -322,7 +376,7 @@ export function DashboardPage(): JSX.Element {
       summary={showWelcome
         ? 'Setup stays primary. This guide keeps the quick route list, live channel posture, and optional partner presets in one supporting surface.'
         : 'Quick route links, live channel posture, and catalog context stay connected to the same dashboard evidence instead of breaking into separate side panels.'}
-      className="dashboard-primary-guide authoring-sidebar-rail authoring-support-rail"
+      className={GUIDE_CLASS}
       facts={[
         {
           label: 'Delivery',
@@ -338,49 +392,49 @@ export function DashboardPage(): JSX.Element {
         },
       ]}
     >
-      <section className="dashboard-guide-section">
-        <div className="dashboard-guide-section-copy">
-          <p className="eyebrow">Quick paths</p>
+      <section className={GUIDE_SECTION_CLASS}>
+        <div className={GUIDE_COPY_CLASS}>
+          <p className={EYEBROW_CLASS}>Quick paths</p>
           <h3>Quick paths</h3>
-          <p className="muted-copy">Jump straight into the operator workflow you need.</p>
+          <p className={MUTED_COPY_CLASS}>Jump straight into the operator workflow you need.</p>
         </div>
-        <div className="dashboard-quick-links">
+        <div className={QUICK_LINK_GRID_CLASS}>
           {DASHBOARD_QUICK_PATHS.map((link) => (
-            <Link key={link.to} className="panel-link" to={link.to}>
+            <Link key={link.to} className={PANEL_LINK_CLASS} to={link.to}>
               {link.label}
             </Link>
           ))}
         </div>
       </section>
 
-      <section className="dashboard-guide-section">
-        <div className="dashboard-guide-section-copy">
-          <p className="eyebrow">Channel posture</p>
+      <section className={GUIDE_SECTION_CLASS}>
+        <div className={GUIDE_COPY_CLASS}>
+          <p className={EYEBROW_CLASS}>Channel posture</p>
           <h3>Channel posture</h3>
-          <p className="muted-copy">Default and audit runtime policy at a glance.</p>
+          <p className={MUTED_COPY_CLASS}>Default and audit runtime policy at a glance.</p>
         </div>
         {!runtime?.channels ? (
-          <p className="muted-copy">
+          <p className={MUTED_COPY_CLASS}>
             {pluginQuery.isError
               ? 'PlugCore could not load default and audit channel posture. Retry after the admin API reconnects.'
               : 'Loading default and audit channel runtime.'}
           </p>
         ) : (
-          <div className="stack-list">
+          <div className={LIST_STACK_CLASS}>
             {(['default', 'audit'] as const).map((channelName) => {
               const channel = runtime.channels[channelName];
               if (!channel) {
                 return null;
               }
               return (
-                <div key={channelName} className="list-row">
+                <div key={channelName} className={LIST_ROW_CLASS}>
                   <div>
                     <strong>{channelName === 'default' ? 'Default channel' : 'Audit channel'}</strong>
-                    <p className="muted-copy">
+                    <p className={MUTED_COPY_CLASS}>
                       {channel.preset} preset · {channel.schemaProfile} schema · {channel.level} level
                     </p>
                   </div>
-                  <div className="list-row-tags">
+                  <div className={LIST_ROW_TAGS_CLASS}>
                     <Badge tone="info">{channel.local.enabled ? channel.local.mode : 'local disabled'}</Badge>
                     <HealthBadge value={channel.remote.summary.overallHealth} />
                   </div>
@@ -391,34 +445,34 @@ export function DashboardPage(): JSX.Element {
         )}
       </section>
 
-      <section className="dashboard-guide-section">
-        <div className="dashboard-capability-summary">
-          <div className="dashboard-guide-section-copy">
-            <p className="eyebrow">Capability catalog</p>
+      <section className={GUIDE_SECTION_CLASS}>
+        <div className={CAPABILITY_SUMMARY_CLASS}>
+          <div className={GUIDE_COPY_CLASS}>
+            <p className={EYEBROW_CLASS}>Capability catalog</p>
             <h3>Capability catalog</h3>
-            <p className="muted-copy">What PlugCore exposes through the operator surface today.</p>
+            <p className={MUTED_COPY_CLASS}>What PlugCore exposes through the operator surface today.</p>
           </div>
-          <Link className="panel-link dashboard-inline-link" to="/capabilities">
+          <Link className={PANEL_LINK_CLASS} to="/capabilities">
             Open full catalog
           </Link>
         </div>
         {!capabilitiesQuery.data ? (
-          <p className="muted-copy">
+          <p className={MUTED_COPY_CLASS}>
             {capabilitiesQuery.isError
               ? 'PlugCore could not load the capability catalog. Inline help links will return when the admin API responds again.'
               : 'Pulling the current guided workflows and help content from the admin API.'}
           </p>
         ) : (
-          <div className="dashboard-capability-stack">
-            <p className="muted-copy">
+          <div className={LIST_STACK_CLASS}>
+            <p className={MUTED_COPY_CLASS}>
               {formatNumber(capabilitiesQuery.data.categories.length)} categories · {formatNumber(totalCapabilities)} capabilities
             </p>
-            <div className="stack-list">
+            <div className={LIST_STACK_CLASS}>
               {capabilityHighlights.map((category) => (
-                <div key={category.id} className="list-row">
+                <div key={category.id} className={LIST_ROW_CLASS}>
                   <div>
                     <strong>{category.name}</strong>
-                    <p className="muted-copy">{category.description}</p>
+                    <p className={MUTED_COPY_CLASS}>{category.description}</p>
                   </div>
                   <Badge tone="info">{category.capabilities.length} capabilities</Badge>
                 </div>
@@ -429,21 +483,21 @@ export function DashboardPage(): JSX.Element {
       </section>
 
       {showWelcome ? (
-        <section className="dashboard-first-run-paths">
-          <div className="dashboard-first-run-paths-copy">
-            <p className="eyebrow">Optional presets</p>
+        <section className={FIRST_RUN_PATHS_CLASS}>
+          <div className={GUIDE_COPY_CLASS}>
+            <p className={EYEBROW_CLASS}>Optional presets</p>
             <h3>Start Setup with a prefilled partner path</h3>
-            <p className="muted-copy">
+            <p className={MUTED_COPY_CLASS}>
               These shortcuts open the existing setup wizard with partner-specific defaults so you can review, tweak,
               and apply without starting from a blank form.
             </p>
           </div>
 
-          <div className="welcome-path-grid">
+          <div className={WELCOME_PATH_GRID_CLASS}>
             {FIRST_RUN_PATHS.map((path) => (
               <Link
                 key={path.id}
-                className="welcome-path-card"
+                className={WELCOME_PATH_CARD_CLASS}
                 to={{ pathname: '/setup', search: `?welcome=${path.id}` }}
               >
                 <strong>{path.label}</strong>
@@ -467,48 +521,48 @@ export function DashboardPage(): JSX.Element {
       PlugCore could not load {setupGuidanceUnavailable.join(', ')}. Setup guidance will return once the admin API responds again.
     </Notice>
   ) : setupProgress.recommendation ? (
-    <section className="dashboard-next-step-panel">
-      <div className="dashboard-next-step-header">
-        <div className="dashboard-next-step-copy">
-          <p className="eyebrow">Next recommended workflow</p>
+    <section className={NEXT_STEP_PANEL_CLASS}>
+      <div className={SECTION_HEADER_CLASS}>
+        <div className={SECTION_COPY_CLASS}>
+          <p className={EYEBROW_CLASS}>Next recommended workflow</p>
           <h3>{setupProgress.recommendation.title}</h3>
-          <p className="muted-copy">{setupProgress.recommendation.message}</p>
+          <p className={MUTED_COPY_CLASS}>{setupProgress.recommendation.message}</p>
         </div>
         <Badge tone="info">{setupProgress.percentComplete}% complete</Badge>
       </div>
-      <p className="table-subtle">{setupProgress.recommendation.summary}</p>
+      <p className={TABLE_SUBTLE_CLASS}>{setupProgress.recommendation.summary}</p>
       {setupProgress.recommendation.whyItMatters ? (
-        <p className="muted-copy">{setupProgress.recommendation.whyItMatters}</p>
+        <p className={MUTED_COPY_CLASS}>{setupProgress.recommendation.whyItMatters}</p>
       ) : null}
       {setupProgress.recommendation.example ? (
-        <p className="muted-copy">{setupProgress.recommendation.example}</p>
+        <p className={MUTED_COPY_CLASS}>{setupProgress.recommendation.example}</p>
       ) : null}
       {setupProgress.incompleteMilestones.slice(1, 3).length > 0 ? (
-        <div className="dashboard-follow-up-list">
+        <div className={FOLLOW_UP_LIST_CLASS}>
           {setupProgress.incompleteMilestones.slice(1, 3).map((milestone) => (
-            <div key={milestone.id} className="dashboard-follow-up-item">
+            <div key={milestone.id} className={FOLLOW_UP_ITEM_CLASS}>
               <strong>{milestone.label}</strong>
-              <p className="muted-copy">{milestone.summary}</p>
+              <p className={MUTED_COPY_CLASS}>{milestone.summary}</p>
             </div>
           ))}
         </div>
       ) : null}
-      <div className="button-row">
+      <div className={BUTTON_ROW_CLASS}>
         <ButtonLink to={setupProgress.recommendation.route} tone="primary">
           {`Open ${recommendedRouteLabel ?? 'workflow'}`}
         </ButtonLink>
       </div>
     </section>
   ) : (
-    <section className="dashboard-next-step-panel">
-      <div className="dashboard-next-step-copy">
-        <p className="eyebrow">Next recommended workflow</p>
+    <section className={NEXT_STEP_PANEL_CLASS}>
+      <div className={SECTION_COPY_CLASS}>
+        <p className={EYEBROW_CLASS}>Next recommended workflow</p>
         <h3>Core onboarding is complete</h3>
-        <p className="muted-copy">
+        <p className={MUTED_COPY_CLASS}>
           Use PlugCore&apos;s runtime pages to keep tuning delivery, privacy, and rule-driven behavior now that the baseline setup is in place.
         </p>
       </div>
-      <div className="button-row">
+      <div className={BUTTON_ROW_CLASS}>
         <ButtonLink to="/delivery" tone="primary">
           Open Delivery
         </ButtonLink>
@@ -521,7 +575,6 @@ export function DashboardPage(): JSX.Element {
 
   return (
     <OverviewPageTemplate
-      className="dashboard-page"
       header={(
         <PageHeader
           eyebrow="Start Here"
@@ -532,28 +585,28 @@ export function DashboardPage(): JSX.Element {
       )}
       notices={healthQuery.isError ? <Notice tone="danger">The admin API health request failed. Some data on this page may be stale.</Notice> : undefined}
       workspace={(
-        <Card className="runtime-workspace-card runtime-primary-workspace dashboard-primary-workspace">
+        <Card className={RUNTIME_WORKSPACE_CARD_CLASS}>
           {showWelcome ? (
-            <div className="dashboard-primary-layout">
-              <div className="dashboard-primary-main">
-                <div className="dashboard-story-shell dashboard-first-run-hero">
-                  <div className="dashboard-first-run-main dashboard-story-main">
-                    <div className="dashboard-first-run-header">
-                      <div className="dashboard-first-run-copy">
-                        <p className="eyebrow">First Run</p>
-                        <div className="dashboard-first-run-heading">
+            <div className={PRIMARY_LAYOUT_CLASS}>
+              <div className="min-w-0">
+                <div className={`${STORY_SHELL_CLASS} ${FIRST_RUN_HERO_CLASS}`}>
+                  <div className={STORY_MAIN_CLASS}>
+                    <div className={SECTION_HEADER_CLASS}>
+                      <div className={SECTION_COPY_CLASS}>
+                        <p className={EYEBROW_CLASS}>First Run</p>
+                        <div className="grid gap-2">
                           <h2>Get Started</h2>
-                          <p className="muted-copy">
+                          <p className={MUTED_COPY_CLASS}>
                             PlugCore is still on the zero-config local defaults. Confirm the upstream target, watch
                             the first live event arrive, and then choose the delivery path you want to ship next.
                           </p>
                         </div>
                       </div>
-                      <div className="dashboard-stage-status dashboard-first-run-actions">
+                      <div className={STAGE_STATUS_CLASS}>
                         <Badge tone={firstRunTrafficTone}>
                           {firstRunTrafficLabel}
                         </Badge>
-                        <p className="dashboard-stage-meta">
+                        <p className={STAGE_META_CLASS}>
                           {proxyTarget ? `Target ${proxyTarget}` : 'Waiting for proxy target'} · local-only mode
                         </p>
                         <Button aria-label="Dismiss welcome" tone="ghost" onClick={dismissWelcome}>
@@ -562,11 +615,11 @@ export function DashboardPage(): JSX.Element {
                       </div>
                     </div>
 
-                    <div className="dashboard-first-run-steps">
-                      <article className="dashboard-check-item">
-                        <div className="dashboard-check-copy">
+                    <div className={LIST_STACK_CLASS}>
+                      <article className={CHECK_ITEM_CLASS}>
+                        <div className={CHECK_COPY_CLASS}>
                           <strong>1. Confirm the upstream target</strong>
-                          <p className="muted-copy">
+                          <p className={MUTED_COPY_CLASS}>
                             {proxyTarget ? `Target: ${proxyTarget}. ` : 'Target: waiting for the config query to resolve. '}
                             {reachabilitySummary}
                           </p>
@@ -576,24 +629,24 @@ export function DashboardPage(): JSX.Element {
                         </Badge>
                       </article>
 
-                      <article className="dashboard-check-item">
-                        <div className="dashboard-check-copy">
+                      <article className={CHECK_ITEM_CLASS}>
+                        <div className={CHECK_COPY_CLASS}>
                           <strong>2. Watch your first log</strong>
-                          <p className="muted-copy">
+                          <p className={MUTED_COPY_CLASS}>
                             {recentEventsUnavailable
                               ? 'PlugCore could not load the recent-event buffer, so the first-log preview is temporarily unavailable.'
                               : latestEvent
                                 ? `Your live preview updates from the same recent-event buffer that powers the Event Inspector. Latest event: ${latestTrafficSummary}.`
                                 : recentEventsLoading
                                   ? 'Loading the recent-event buffer so the first captured event can appear here.'
-                                  : 'Once traffic reaches PlugCore, the first captured event will appear here automatically.'}
+                              : 'Once traffic reaches PlugCore, the first captured event will appear here automatically.'}
                           </p>
                         </div>
-                        <div className="dashboard-check-actions">
+                        <div className={CHECK_ACTIONS_CLASS}>
                           <Badge tone={firstRunPreviewTone}>
                             {firstRunPreviewLabel}
                           </Badge>
-                          <Link className="panel-link dashboard-inline-link" to="/events">
+                          <Link className={PANEL_LINK_CLASS} to="/events">
                             {`Open ${getOperatorRouteLabel('/events')}`}
                           </Link>
                         </div>
@@ -601,7 +654,6 @@ export function DashboardPage(): JSX.Element {
                     </div>
 
                     <WorkflowHandoff
-                      className="dashboard-first-run-handoff"
                       eyebrow="Primary path"
                       title="Open Setup to choose where logs go next"
                       titleLevel="h3"
@@ -620,13 +672,13 @@ export function DashboardPage(): JSX.Element {
                     />
                   </div>
 
-                  <aside className="dashboard-story-side">
-                    <section className="dashboard-first-log-panel" aria-labelledby="dashboard-first-log-title">
-                      <div className="dashboard-first-log-header">
-                        <div className="dashboard-first-log-copy">
-                          <p className="eyebrow">Live preview</p>
+                  <aside className={STORY_SIDE_CLASS}>
+                    <section className={FIRST_LOG_PANEL_CLASS} aria-labelledby="dashboard-first-log-title">
+                      <div className={SECTION_HEADER_CLASS}>
+                        <div className={SECTION_COPY_CLASS}>
+                          <p className={EYEBROW_CLASS}>Live preview</p>
                           <h2 id="dashboard-first-log-title">Your first log</h2>
-                          <p className="muted-copy">
+                          <p className={MUTED_COPY_CLASS}>
                             {recentEventsUnavailable
                               ? 'Recent event preview unavailable'
                               : latestEvent
@@ -645,42 +697,44 @@ export function DashboardPage(): JSX.Element {
 
               </div>
 
-              <aside className="dashboard-primary-rail">
+              <aside className="min-w-0">
                 {dashboardSupportRail}
               </aside>
             </div>
           ) : (
-            <div className="dashboard-primary-layout">
-              <div className="dashboard-primary-main">
-                <div className="dashboard-story-shell dashboard-runtime-shell">
-                  <div className="dashboard-story-main">
-                    <div className="dashboard-story-stage">
-                      <div className="dashboard-next-step-copy">
-                        <p className="eyebrow">{latestEvent ? 'Live evidence' : 'Configured'}</p>
-                        <h2>{configuredStoryTitle}</h2>
-                        <p className="muted-copy dashboard-stage-summary">{configuredStorySummary}</p>
-                      </div>
-                      <div className="dashboard-stage-status">
-                        {runtime?.deliveryHealth ? <HealthBadge value={runtime.deliveryHealth.overallHealth} /> : <span>{deliveryHealthLabel}</span>}
-                        <p className="dashboard-stage-meta">{configuredStoryMeta}</p>
+            <div className={PRIMARY_LAYOUT_CLASS}>
+              <div className="min-w-0">
+                <div className={`${STORY_SHELL_CLASS} ${RUNTIME_HERO_CLASS}`}>
+                  <div className={STORY_MAIN_CLASS}>
+                    <div className={NEXT_STEP_PANEL_CLASS}>
+                      <div className={SECTION_HEADER_CLASS}>
+                        <div className={SECTION_COPY_CLASS}>
+                          <p className={EYEBROW_CLASS}>{latestEvent ? 'Live evidence' : 'Configured'}</p>
+                          <h2>{configuredStoryTitle}</h2>
+                          <p className={`${MUTED_COPY_CLASS} ${STAGE_SUMMARY_CLASS}`}>{configuredStorySummary}</p>
+                        </div>
+                        <div className={STAGE_STATUS_CLASS}>
+                          {runtime?.deliveryHealth ? <HealthBadge value={runtime.deliveryHealth.overallHealth} /> : <span>{deliveryHealthLabel}</span>}
+                          <p className={STAGE_META_CLASS}>{configuredStoryMeta}</p>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="dashboard-live-grid">
+                    <div className={LIVE_GRID_CLASS}>
                       <MetricCard
-                        className="dashboard-live-card"
+                        className="p-0"
                         label="Delivery"
                         value={deliveryHealthValue}
                         detail={deliveryHealthDetail}
                       />
                       <MetricCard
-                        className="dashboard-live-card"
+                        className="p-0"
                         label="Latest traffic"
                         value={latestEvent ? latestTrafficSummary : 'Waiting for traffic'}
                         detail={reachabilitySummary}
                       />
                       <MetricCard
-                        className="dashboard-live-card"
+                        className="p-0"
                         label="Alert posture"
                         value={alertsStatusLabel}
                         detail={alertsMetricDetail}
@@ -688,12 +742,12 @@ export function DashboardPage(): JSX.Element {
                       />
                     </div>
 
-                    <section className="dashboard-evidence-surface" aria-labelledby="dashboard-latest-evidence-title">
-                      <div className="dashboard-evidence-header">
-                        <div className="dashboard-next-step-copy">
-                          <p className="eyebrow">Evidence</p>
+                    <section className={EVIDENCE_SURFACE_CLASS} aria-labelledby="dashboard-latest-evidence-title">
+                      <div className={SECTION_HEADER_CLASS}>
+                        <div className={SECTION_COPY_CLASS}>
+                          <p className={EYEBROW_CLASS}>Evidence</p>
                           <h3 id="dashboard-latest-evidence-title">{latestEvent ? 'Latest captured event' : 'Waiting for live traffic'}</h3>
-                          <p className="muted-copy">
+                          <p className={MUTED_COPY_CLASS}>
                             {recentEventsUnavailable
                               ? 'Recent event preview unavailable'
                               : latestEvent
@@ -701,7 +755,7 @@ export function DashboardPage(): JSX.Element {
                                 : reachabilitySummary}
                           </p>
                         </div>
-                        <div className="button-row">
+                        <div className={BUTTON_ROW_CLASS}>
                           <ButtonLink to="/events" tone="primary">
                             {`Open ${getOperatorRouteLabel('/events')}`}
                           </ButtonLink>
@@ -712,26 +766,26 @@ export function DashboardPage(): JSX.Element {
                     </section>
                   </div>
 
-                  <aside className="dashboard-story-side">
+                  <aside className={STORY_SIDE_CLASS}>
                     {nextStepPanel}
 
                     {recentTransitions.length > 0 ? (
-                      <section className="dashboard-next-step-panel dashboard-transition-panel">
-                        <div className="dashboard-next-step-copy">
-                          <p className="eyebrow">Delivery movement</p>
+                      <section className={NEXT_STEP_PANEL_CLASS}>
+                        <div className={SECTION_COPY_CLASS}>
+                          <p className={EYEBROW_CLASS}>Delivery movement</p>
                           <h3>Recent health transitions</h3>
-                          <p className="muted-copy">Latest destination health changes from the delivery plane.</p>
+                          <p className={MUTED_COPY_CLASS}>Latest destination health changes from the delivery plane.</p>
                         </div>
-                        <div className="stack-list">
+                        <div className={LIST_STACK_CLASS}>
                           {recentTransitions.map((transition) => (
-                            <div key={`${transition.timestamp}-${transition.destinationId}-${transition.to}`} className="list-row">
+                            <div key={`${transition.timestamp}-${transition.destinationId}-${transition.to}`} className={LIST_ROW_CLASS}>
                               <div>
                                 <strong>{transition.destinationId}</strong>
-                                <p className="muted-copy">
+                                <p className={MUTED_COPY_CLASS}>
                                   {transition.channel} / {transition.transport} · {formatRelativeTime(transition.timestamp)}
                                 </p>
                               </div>
-                              <div className="list-row-tags">
+                              <div className={LIST_ROW_TAGS_CLASS}>
                                 <Badge tone="default">{transition.from}</Badge>
                                 <Badge tone={transition.to === 'healthy' ? 'success' : transition.to === 'degraded' ? 'warning' : 'danger'}>
                                   {transition.to}
@@ -746,7 +800,7 @@ export function DashboardPage(): JSX.Element {
                 </div>
               </div>
 
-              <aside className="dashboard-primary-rail">
+              <aside className="min-w-0">
                 {dashboardSupportRail}
               </aside>
             </div>
@@ -754,7 +808,7 @@ export function DashboardPage(): JSX.Element {
         </Card>
       )}
       summary={(
-        <MetricGrid className="dashboard-status-strip">
+        <MetricGrid className={STRIP_METRIC_GRID_CLASS}>
           <MetricCard
             label="Admin API"
             value={adminApiStatus}

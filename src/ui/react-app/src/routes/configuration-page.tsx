@@ -8,6 +8,21 @@ import { api } from '../lib/api.js';
 import { cloneLoggingConfig, downloadLoggingConfig, downloadTextFile, parseJsonText } from '../lib/logging-config.js';
 import { formatRelativeTime, formatTime } from '../lib/format.js';
 import { useConfigHistoryQuery } from '../hooks/use-operator-data.js';
+import {
+  BODY_TEXT_CLASS,
+  BUTTON_ROW_CLASS,
+  EMPHASIS_CODE_BLOCK_CLASS,
+  EYEBROW_CLASS,
+  MONO_TEXT_CLASS,
+  MUTED_COPY_CLASS,
+  SECTION_TITLE_CLASS,
+  STACK_LIST_CLASS,
+  SUPPORT_RAIL_CLASS,
+  SURFACE_CARD_CLASS,
+  TABLE_SUBTLE_CLASS,
+  TABLE_VALUE_STACK_CLASS,
+  TIMESTAMP_TEXT_CLASS,
+} from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import type { ConfigExportResponse, ConfigImportResponse, ConfigValidationResponse } from '../types/api.js';
 import { Badge, Button, Card, CodeBlock, DataTable, Field, KeyValueList, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
@@ -50,6 +65,30 @@ const EXPORT_FORMAT_OPTIONS: Array<{ value: ConfigExportResponse['format']; labe
 ];
 
 const OTEL_EXPORTABLE_HTTP_PROFILES = new Set(['datadog', 'splunk-hec', 'elastic', 'loki']);
+const MAIN_CARD_CLASS = `${SURFACE_CARD_CLASS} min-w-0 [&_[data-slot=card-content]]:gap-6`;
+const SUPPORT_CARD_CLASS =
+  'border-0 bg-transparent shadow-none [&_[data-slot=card-header]]:px-[var(--route-content-inline)] [&_[data-slot=card-content]]:gap-6 [&_[data-slot=card-content]]:px-[var(--route-content-inline)]';
+const REVIEW_STAGE_CLASS =
+  'grid items-start gap-4 border-b border-[var(--border-subtle)] pb-4 pt-2 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(14rem,0.85fr)]';
+const REVIEW_STAGE_META_CLASS =
+  'grid min-w-0 content-start gap-4 min-[960px]:border-l min-[960px]:border-[var(--border-subtle)] min-[960px]:pl-4';
+const REVIEW_STATS_CLASS = '[grid-template-columns:repeat(auto-fit,minmax(160px,1fr))]';
+const PRIMARY_COLUMN_CLASS = 'grid min-w-0 gap-4';
+const SUPPORT_STACK_CLASS = 'grid gap-6';
+const SPLIT_SUPPORT_LAYOUT_CLASS =
+  'grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))] min-[1101px]:[&>*:last-child]:sticky min-[1101px]:[&>*:last-child]:top-[calc(var(--sticky-top)+0.2rem)] min-[1101px]:[&>*:last-child]:self-start';
+const NESTED_CARD_CLASS =
+  'grid gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0';
+const NESTED_CARD_HEADER_CLASS = 'flex flex-wrap items-center justify-between gap-4';
+const COMPACT_LIST_CLASS = 'm-0 mt-2 grid gap-2 pl-4 text-[var(--text-muted)]';
+const PREVIEW_PANEL_HEAD_CLASS = 'flex flex-wrap items-start justify-between gap-4';
+const PREVIEW_GRID_CLASS = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]';
+const SR_ONLY_CLASS =
+  'absolute -m-px h-px w-px overflow-hidden whitespace-nowrap border-0 p-0 [clip:rect(0,0,0,0)]';
+const IMPORT_DROPZONE_CLASS =
+  'grid gap-2 rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] bg-[var(--bg-panel-strong)] p-4 transition-[border-color,background-color] hover:border-[var(--accent-border)] hover:bg-[var(--surface-hover)]';
+const IMPORT_DROPZONE_ACTIVE_CLASS =
+  'border-[var(--accent-border)] bg-[var(--surface-hover)]';
 
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
   return (helpId ? { ...props, helpId } : props) as Props;
@@ -564,21 +603,19 @@ export function ConfigurationPage(): JSX.Element {
           ]}
         />
       )}
-      bodyClassName="configuration-review-layout"
-      mainClassName="page-stack grid gap-4"
       main={(
         <Card
           {...withHelpId({
             title: 'Logging config editor',
             subtitle: 'All edits still apply through config-history so changes remain auditable.',
-            className: 'authoring-surface-card configuration-review-card authoring-workspace-card authoring-primary-workspace',
+            className: MAIN_CARD_CLASS,
           }, 'config-history')}
         >
           {configLoading ? <Notice tone="info">Loading the current logging config from the admin API.</Notice> : null}
           {configUnavailable ? (
             <Notice tone="danger">
               PlugCore could not load the current logging config. Retry the admin API before exporting or applying changes from this page.
-              <div className="button-row">
+              <div className={BUTTON_ROW_CLASS}>
                 <Button onClick={() => void pluginQuery.refetch()}>Retry loading config</Button>
               </div>
             </Notice>
@@ -589,17 +626,17 @@ export function ConfigurationPage(): JSX.Element {
             </Notice>
           ) : null}
 
-          <section className="configuration-review-stage">
-            <div className="configuration-review-stage-copy">
-              <p className="eyebrow">Review before apply</p>
+          <section className={REVIEW_STAGE_CLASS}>
+            <div className="min-w-0">
+              <p className={EYEBROW_CLASS}>Review before apply</p>
               <h3>Keep the JSON draft, diagnostics, and revision note in one workspace</h3>
-              <p className="muted-copy">
+              <p className={MUTED_COPY_CLASS}>
                 The live config stays editable here, server validation stays attached to the same draft, and config history remains the only write path when you confirm the revision.
               </p>
-              <AuthoringStatStrip className="configuration-review-stats" stats={reviewStageStats} />
+              <AuthoringStatStrip className={REVIEW_STATS_CLASS} stats={reviewStageStats} />
             </div>
-            <div className="configuration-review-stage-meta">
-              <p className="eyebrow">Before you apply</p>
+            <div className={REVIEW_STAGE_META_CLASS}>
+              <p className={EYEBROW_CLASS}>Before you apply</p>
               <KeyValueList
                 entries={[
                   {
@@ -621,7 +658,7 @@ export function ConfigurationPage(): JSX.Element {
             </div>
           </section>
 
-          <div className="authoring-section-stack authoring-primary-column">
+          <div className={PRIMARY_COLUMN_CLASS}>
             <AuthoringSection
               title="Draft details"
               summary="Keep the JSON editor and revision summary together so you can see exactly what will land in config history before you apply it."
@@ -650,13 +687,13 @@ export function ConfigurationPage(): JSX.Element {
             >
               {validationResult ? (
                 validationResult.summary.totalCount > 0 ? (
-                  <div className="stack-list">
+                  <div className={STACK_LIST_CLASS}>
                     {validationResult.groups.map((group) => (
-                      <section key={group.id} className="nested-card">
-                        <div className="nested-card-header">
+                      <section key={group.id} className={NESTED_CARD_CLASS}>
+                        <div className={NESTED_CARD_HEADER_CLASS}>
                           <div>
-                            <h3 className="subsection-heading">{group.title}</h3>
-                            <p className="table-subtle">
+                            <h3 className={SECTION_TITLE_CLASS}>{group.title}</h3>
+                            <p className={TABLE_SUBTLE_CLASS}>
                               {group.errorCount} error{group.errorCount === 1 ? '' : 's'}, {group.warningCount} warning{group.warningCount === 1 ? '' : 's'}
                             </p>
                           </div>
@@ -664,14 +701,14 @@ export function ConfigurationPage(): JSX.Element {
                             {group.severity === 'error' ? 'Needs attention' : 'Warning only'}
                           </Badge>
                         </div>
-                        <ul className="compact-list">
+                        <ul className={COMPACT_LIST_CLASS}>
                           {group.diagnostics.map((diagnostic) => (
                             <li key={`${group.id}-${diagnostic.code}-${diagnostic.location}`}>
                               <strong>{diagnostic.location}</strong>: {diagnostic.message}
                               {diagnostic.suggestion ? (
                                 <>
                                   {' '}
-                                  <span className="muted-copy">Suggestion: {diagnostic.suggestion}</span>
+                                  <span className={BODY_TEXT_CLASS}>Suggestion: {diagnostic.suggestion}</span>
                                 </>
                               ) : null}
                             </li>
@@ -692,7 +729,7 @@ export function ConfigurationPage(): JSX.Element {
       )}
       rail={(
         <AuthoringGuide
-          className="authoring-sidebar-rail authoring-support-rail"
+          className={SUPPORT_RAIL_CLASS}
           eyebrow="Apply path"
           title="Keep one revision decision in view"
           summary="Apply, validation, and YAML export all stay tied to the same live config snapshot so the admin API only records one deliberate revision."
@@ -735,31 +772,31 @@ export function ConfigurationPage(): JSX.Element {
                   ? 'Draft needs review'
                   : 'Using saved config'}
           </Badge>
-          <p className="muted-copy">
+          <p className={MUTED_COPY_CLASS}>
             History preview, import/export, and rule controls stay below as supporting evidence so the draft and its diagnostics remain the dominant surface.
           </p>
         </AuthoringGuide>
       )}
       sections={(
-        <div className="page-stack grid gap-4 configuration-support-stack">
+        <div className={SUPPORT_STACK_CLASS}>
           <Card
             {...withHelpId({
               title: 'Config history',
               subtitle: 'Inspect revisions, open sanitized snapshots and diffs, then roll back safely.',
-              className: 'configuration-history-card authoring-workspace-card configuration-support-card',
+              className: SUPPORT_CARD_CLASS,
             }, 'config-history')}
           >
             {historyLoading ? <Notice tone="info">Loading config history.</Notice> : null}
             {historyUnavailable ? (
               <Notice tone="danger">
                 PlugCore could not load config history. Check the admin API and retry before previewing diffs or rolling back.
-                <div className="button-row">
+                <div className={BUTTON_ROW_CLASS}>
                   <Button onClick={() => void historyQuery.refetch()}>Retry loading history</Button>
                 </div>
               </Notice>
             ) : null}
-            <div className="configuration-history-layout">
-              <div className="authoring-section-stack authoring-primary-column">
+            <div className={SPLIT_SUPPORT_LAYOUT_CLASS}>
+              <div className={PRIMARY_COLUMN_CLASS}>
                 <AuthoringSection
                   title="Revision controls"
                   summary="Pick a stored revision first, then preview the snapshot, inspect its diff, or roll back when you are ready."
@@ -775,7 +812,7 @@ export function ConfigurationPage(): JSX.Element {
                       ))}
                     </SelectInput>
                   </Field>
-                  <div className="button-row">
+                  <div className={BUTTON_ROW_CLASS}>
                     <Button busy={historyBusy} disabled={!selectedRevisionId || historyUnavailable} onClick={previewSelectedRevision}>
                       {historyBusy ? 'Loading preview...' : 'View revision'}
                     </Button>
@@ -797,14 +834,14 @@ export function ConfigurationPage(): JSX.Element {
                 {!historyLoading && !historyUnavailable ? (
                   <DataTable
                     columns={[
-                      { key: 'id', header: 'Revision', render: (row) => <span className="mono-text">{row.id}</span> },
+                      { key: 'id', header: 'Revision', render: (row) => <span className={MONO_TEXT_CLASS}>{row.id}</span> },
                       {
                         key: 'when',
                         header: 'When',
                         render: (row) => (
-                          <div className="table-value-stack">
-                            <span className="timestamp-text">{formatTime(row.createdAt)}</span>
-                            <span className="table-subtle">{formatRelativeTime(row.createdAt)}</span>
+                          <div className={TABLE_VALUE_STACK_CLASS}>
+                            <span className={TIMESTAMP_TEXT_CLASS}>{formatTime(row.createdAt)}</span>
+                            <span className={TABLE_SUBTLE_CLASS}>{formatRelativeTime(row.createdAt)}</span>
                           </div>
                         ),
                       },
@@ -820,7 +857,7 @@ export function ConfigurationPage(): JSX.Element {
               </div>
 
               <AuthoringGuide
-                className="authoring-sidebar-rail authoring-support-rail"
+                className={SUPPORT_RAIL_CLASS}
                 eyebrow="Preview"
                 title="Selected history payload"
                 summary="History previews stay sanitized. Use them to inspect stored snapshots and diffs without accidentally treating the editor draft as the source of truth."
@@ -842,7 +879,7 @@ export function ConfigurationPage(): JSX.Element {
                     {historyError}. Choose another revision or retry once the admin API responds again.
                   </Notice>
                 ) : historyPayload ? (
-                  <CodeBlock className="code-block-review" language="json" value={JSON.stringify(historyPayload, null, 2)} />
+                  <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={JSON.stringify(historyPayload, null, 2)} />
                 ) : (
                   <Notice tone="info">Choose a revision and load a snapshot or diff to review it here.</Notice>
                 )}
@@ -854,15 +891,15 @@ export function ConfigurationPage(): JSX.Element {
             {...withHelpId({
               title: 'Import / Export',
               subtitle: 'Translate OTel Collector or Fluent Bit outputs into a PlugCore draft, then export the current config in a reusable format.',
-              className: 'configuration-interop-card authoring-workspace-card configuration-support-card',
+              className: SUPPORT_CARD_CLASS,
             }, 'config-interop')}
           >
-            <div className="configuration-interop-grid">
-              <section className="authoring-section-stack configuration-interop-main authoring-primary-column">
-                <div className="authoring-preview-panel-head">
+            <div className={SPLIT_SUPPORT_LAYOUT_CLASS}>
+              <section className={PRIMARY_COLUMN_CLASS}>
+                <div className={PREVIEW_PANEL_HEAD_CLASS}>
                   <div>
                     <h2>Import preview</h2>
-                    <p className="muted-copy">Translate external config into a PlugCore draft before you load it into the live editor.</p>
+                    <p className={MUTED_COPY_CLASS}>Translate external config into a PlugCore draft before you load it into the live editor.</p>
                   </div>
                 </div>
                 <AuthoringSection
@@ -887,7 +924,7 @@ export function ConfigurationPage(): JSX.Element {
 
                   <input
                     id={importSourceInputId}
-                    className="sr-only"
+                    className={SR_ONLY_CLASS}
                     type="file"
                     accept=".yaml,.yml,.json,.conf,.ini,.txt"
                     aria-label="Import config file"
@@ -904,7 +941,9 @@ export function ConfigurationPage(): JSX.Element {
 
                   <label
                     htmlFor={importSourceInputId}
-                    className={importDragActive ? 'import-dropzone import-dropzone-active' : 'import-dropzone'}
+                    className={importDragActive
+                      ? `${IMPORT_DROPZONE_CLASS} ${IMPORT_DROPZONE_ACTIVE_CLASS}`
+                      : IMPORT_DROPZONE_CLASS}
                     onDragOver={(event) => {
                       event.preventDefault();
                       setImportDragActive(true);
@@ -932,7 +971,7 @@ export function ConfigurationPage(): JSX.Element {
                     <span>Accepted: OTel Collector YAML, Fluent Bit output blocks, and native PlugCore YAML/JSON.</span>
                   </label>
 
-                  <div className="authoring-preview-grid">
+                  <div className={PREVIEW_GRID_CLASS}>
                     <Field
                       {...withHelpId({
                         label: 'Source config',
@@ -956,7 +995,7 @@ export function ConfigurationPage(): JSX.Element {
                       }, 'config-interop')}
                     >
                       {importPreview ? (
-                        <CodeBlock className="code-block-review" language="json" value={JSON.stringify(importPreview.config, null, 2)} />
+                        <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={JSON.stringify(importPreview.config, null, 2)} />
                       ) : (
                         <Notice tone="info">Translate a source config to preview the PlugCore logging draft here.</Notice>
                       )}
@@ -967,7 +1006,7 @@ export function ConfigurationPage(): JSX.Element {
                 {importPreview?.warnings.length ? (
                   <Notice tone="warning">
                     <strong>Translation warnings</strong>
-                    <ul className="compact-list">
+                    <ul className={COMPACT_LIST_CLASS}>
                       {importPreview.warnings.map((warning) => (
                         <li key={warning}>{warning}</li>
                       ))}
@@ -975,7 +1014,7 @@ export function ConfigurationPage(): JSX.Element {
                   </Notice>
                 ) : null}
 
-                <div className="button-row">
+                <div className={BUTTON_ROW_CLASS}>
                   <Button busy={importBusy} tone="primary" onClick={translateImportConfig}>
                     {importBusy ? 'Translating...' : 'Translate config'}
                   </Button>
@@ -985,15 +1024,15 @@ export function ConfigurationPage(): JSX.Element {
                 </div>
               </section>
 
-              <section className="authoring-section-stack configuration-interop-rail authoring-support-rail">
-                <div className="authoring-preview-panel-head">
+              <section className={SUPPORT_RAIL_CLASS}>
+                <div className={PREVIEW_PANEL_HEAD_CLASS}>
                   <div>
                     <h2>Export preview</h2>
-                    <p className="muted-copy">Render the persisted config into a shareable format without mixing in unsaved editor state.</p>
+                    <p className={MUTED_COPY_CLASS}>Render the persisted config into a shareable format without mixing in unsaved editor state.</p>
                   </div>
                 </div>
                 <AuthoringGuide
-                  className="authoring-sidebar-rail authoring-support-rail"
+                  className={SUPPORT_RAIL_CLASS}
                   eyebrow="Export"
                   title="Render the current config"
                   summary="Choose the format you want to share. Export preview always reflects the current live logging config snapshot rather than any unsaved editor draft."
@@ -1022,7 +1061,7 @@ export function ConfigurationPage(): JSX.Element {
                   </Field>
                 </AuthoringGuide>
 
-                <div className="button-row">
+                <div className={BUTTON_ROW_CLASS}>
                   <Button
                     onClick={() => exportPreview ? downloadTextFile(exportPreview.content, exportPreview.fileName, exportPreview.mediaType) : undefined}
                     disabled={!exportPreview}
@@ -1034,7 +1073,7 @@ export function ConfigurationPage(): JSX.Element {
                 {exportBusy ? (
                   <Notice tone="info">Refreshing export preview...</Notice>
                 ) : exportPreview ? (
-                  <CodeBlock className="code-block-review" language={exportFormat === 'json' ? 'json' : 'yaml'} value={exportPreview.content} />
+                  <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language={exportFormat === 'json' ? 'json' : 'yaml'} value={exportPreview.content} />
                 ) : exportError ? (
                   <Notice tone={exportFormat === 'otel' && !otelExportSupported ? 'info' : 'warning'}>
                     {exportError}
@@ -1046,7 +1085,7 @@ export function ConfigurationPage(): JSX.Element {
                 {exportPreview?.warnings.length ? (
                   <Notice tone="warning">
                     <strong>Export warnings</strong>
-                    <ul className="compact-list">
+                    <ul className={COMPACT_LIST_CLASS}>
                       {exportPreview.warnings.map((warning) => (
                         <li key={warning}>{warning}</li>
                       ))}
@@ -1061,21 +1100,21 @@ export function ConfigurationPage(): JSX.Element {
             {...withHelpId({
               title: 'Rules',
               subtitle: 'Create, update, test, and delete route-level logging rules.',
-              className: 'configuration-rules-card authoring-workspace-card configuration-support-card',
+              className: SUPPORT_CARD_CLASS,
             }, 'rule-overrides')}
           >
             {rulesLoading ? <Notice tone="info">Loading the current rule list.</Notice> : null}
             {rulesUnavailable ? (
               <Notice tone="danger">
                 PlugCore could not load the current rules. Check the admin API and retry before making edits from this page.
-                <div className="button-row">
+                <div className={BUTTON_ROW_CLASS}>
                   <Button onClick={() => void rulesQuery.refetch()}>Retry loading rules</Button>
                 </div>
               </Notice>
             ) : null}
 
-            <div className="configuration-rules-layout">
-              <div className="authoring-section-stack authoring-primary-column">
+            <div className={SPLIT_SUPPORT_LAYOUT_CLASS}>
+              <div className={PRIMARY_COLUMN_CLASS}>
                 {!rulesUnavailable ? (
                   <AuthoringSection
                     title="Rule inventory"
@@ -1097,7 +1136,7 @@ export function ConfigurationPage(): JSX.Element {
                             const testingRule = testRuleMutation.isPending && ruleTestId === nextRuleTestId;
 
                             return (
-                              <div className="button-row">
+                              <div className={BUTTON_ROW_CLASS}>
                                 <Button onClick={() => setRuleDraft({
                                   mode: 'update',
                                   id: row.id ?? '',
@@ -1158,7 +1197,7 @@ export function ConfigurationPage(): JSX.Element {
                 ) : null}
               </div>
 
-              <div className="authoring-section-stack authoring-support-rail">
+              <div className={SUPPORT_RAIL_CLASS}>
                 <AuthoringSection
                   title="Rule draft"
                   summary="Create or update one rule at a time, then use the table actions to dry-run or edit an existing rule without losing the current draft context."
@@ -1222,7 +1261,7 @@ export function ConfigurationPage(): JSX.Element {
                 {ruleUpdateRequiresId ? (
                   <Notice tone="warning">Update mode needs a Rule ID before PlugCore can send the request.</Notice>
                 ) : null}
-                <div className="button-row">
+                <div className={BUTTON_ROW_CLASS}>
                   <Button busy={createRuleMutation.isPending || updateRuleMutation.isPending} tone="primary" disabled={ruleUpdateRequiresId} onClick={submitRule}>
                     {ruleDraft.mode === 'create' ? 'Create rule' : 'Update rule'}
                   </Button>

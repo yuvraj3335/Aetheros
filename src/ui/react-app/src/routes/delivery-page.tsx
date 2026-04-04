@@ -2,6 +2,15 @@ import { useState } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { runRuntimeAction } from '../lib/api.js';
 import { formatNumber } from '../lib/format.js';
+import {
+  BODY_TEXT_CLASS,
+  BUTTON_ROW_CLASS,
+  EYEBROW_CLASS,
+  INLINE_META_CLASS,
+  MONO_TEXT_CLASS,
+  TABLE_PRIMARY_CLASS,
+  TABLE_SUBTLE_CLASS,
+} from '../lib/ui-classnames.js';
 import { useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { useToast } from '../lib/toast-context.js';
 import { Badge, Button, Card, DataTable, EmptyState, HealthBadge, MetricCard, MetricGrid, PageHeader } from '../components/ui.js';
@@ -174,7 +183,7 @@ export function DeliveryPage(): JSX.Element {
 
   return (
     <OperationsPageTemplate
-      className="runtime-analytics-page"
+      className="grid gap-6"
       header={(
         <PageHeader
           eyebrow="Operations"
@@ -186,7 +195,7 @@ export function DeliveryPage(): JSX.Element {
             </p>
           )}
           actions={(
-            <div className="button-row">
+            <div className={BUTTON_ROW_CLASS}>
               <Button
                 busy={pendingAction === 'pause'}
                 tone="warning"
@@ -215,27 +224,27 @@ export function DeliveryPage(): JSX.Element {
         />
       )}
       lead={channels ? (
-        <MetricGrid className="runtime-ops-strip">
+        <MetricGrid className="gap-x-4 gap-y-2 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
           <MetricCard
-            className="runtime-ops-strip-card"
+            className="border-t border-[var(--border-subtle)] bg-transparent px-0 pt-4"
             label="Tracked Destinations"
             value={formatNumber(totalDestinations)}
             detail="HTTP, OTLP, and sink-backed managers currently exposed by the runtime"
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className="border-t border-[var(--border-subtle)] bg-transparent px-0 pt-4"
             label="Retrying Or Degraded"
             value={formatNumber(retryingDestinations)}
             detail="Managers currently reporting delivery trouble"
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className="border-t border-[var(--border-subtle)] bg-transparent px-0 pt-4"
             label="Queued Events"
             value={formatNumber(queuedEvents)}
             detail="Live in-memory backlog across all configured managers"
           />
           <MetricCard
-            className="runtime-ops-strip-card"
+            className="border-t border-[var(--border-subtle)] bg-transparent px-0 pt-4"
             label="Dropped Events"
             value={formatNumber(droppedEvents)}
             detail="Events already shed under the current fail-open pressure posture"
@@ -253,24 +262,26 @@ export function DeliveryPage(): JSX.Element {
         />
       ) : (
         <Card
-          className="runtime-workspace-card runtime-delivery-card runtime-primary-workspace"
+          className="border-0 bg-transparent shadow-none [&_[data-slot=card-header]]:border-b-0 [&_[data-slot=card-header]]:px-[var(--route-content-inline)] [&_[data-slot=card-header]]:pb-4 [&_[data-slot=card-content]]:gap-4 [&_[data-slot=card-content]]:px-[var(--route-content-inline)] [&_[data-slot=card-content]]:pt-4"
           title="Delivery managers"
           subtitle="Bulk actions stay in the page header while each channel reads as one dense delivery surface with queue posture and row-level controls."
         >
-          <div className="runtime-ops-shell runtime-delivery-stack">
+          <div className="grid gap-4">
             {channelRows.map(({ channelName, channel, channelTargets, rows }) => (
-              <section key={channelName} className="runtime-surface-panel delivery-channel-panel">
-                <header className="runtime-surface-header">
-                  <div className="runtime-surface-copy">
-                    <p className="eyebrow">{channelName === 'default' ? 'Primary' : 'Audit'}</p>
-                    <h3>{channelName === 'default' ? 'Default channel' : 'Audit channel'}</h3>
-                    <p className="runtime-summary-note">
+              <section key={channelName} className="grid min-w-0 gap-4">
+                <header className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="grid min-w-0 gap-2">
+                    <p className={EYEBROW_CLASS}>{channelName === 'default' ? 'Primary' : 'Audit'}</p>
+                    <h3 className="m-0 text-[var(--type-role-section)] font-[var(--weight-role-section)] leading-[1.16] tracking-[-0.035em] text-[var(--text)] [text-wrap:balance]">
+                      {channelName === 'default' ? 'Default channel' : 'Audit channel'}
+                    </h3>
+                    <p className={BODY_TEXT_CLASS}>
                       {channelName === 'default'
                         ? 'Primary delivery posture for request and response traffic.'
                         : 'Audit delivery posture stays visible even when the audit channel is disabled.'}
                     </p>
                   </div>
-                  <div className="button-row">
+                  <div className={BUTTON_ROW_CLASS}>
                     <Button
                       busy={pendingAction === 'test'}
                       disabled={pendingAction !== null || channelTargets.length === 0}
@@ -288,44 +299,44 @@ export function DeliveryPage(): JSX.Element {
                   </div>
                 </header>
 
-                <div className="runtime-channel-overview delivery-channel-overview">
-                  <div className="runtime-pill-row">
+                <div className="grid gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <HealthBadge value={channel.remote.summary.overallHealth} />
                     <Badge tone="default">{formatNumber(channel.remote.summary.totalDestinations)} destinations</Badge>
                     <Badge tone="info">{formatNumber(channel.remote.summary.degradedDestinations)} degraded</Badge>
                   </div>
-                  <p className="runtime-summary-note">
+                  <p className={BODY_TEXT_CLASS}>
                     {channelName === 'audit' && !channel.enabled
                       ? 'Audit outputs remain listed here so operators can inspect dormant routing and run diagnostics before turning the channel on.'
                       : 'Per-destination health and queue posture stay in one dense table instead of splitting the runtime story across multiple cards.'}
                   </p>
                 </div>
 
-                <div className="runtime-inline-facts">
-                  <span className="runtime-inline-fact">
-                    <span className="meta-cluster-label">Queued</span>
-                    <span className="table-primary">{formatNumber(rows.reduce((sum, row) => sum + row.queueSize, 0))}</span>
+                <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+                  <span className="grid min-w-[5.5rem] gap-2">
+                    <span className={INLINE_META_CLASS}>Queued</span>
+                    <span className={TABLE_PRIMARY_CLASS}>{formatNumber(rows.reduce((sum, row) => sum + row.queueSize, 0))}</span>
                   </span>
-                  <span className="runtime-inline-fact">
-                    <span className="meta-cluster-label">Dropped</span>
-                    <span className="table-primary">{formatNumber(rows.reduce((sum, row) => sum + row.dropped, 0))}</span>
+                  <span className="grid min-w-[5.5rem] gap-2">
+                    <span className={INLINE_META_CLASS}>Dropped</span>
+                    <span className={TABLE_PRIMARY_CLASS}>{formatNumber(rows.reduce((sum, row) => sum + row.dropped, 0))}</span>
                   </span>
-                  <span className="runtime-inline-fact">
-                    <span className="meta-cluster-label">Targets</span>
-                    <span className="table-primary">{formatNumber(rows.length)}</span>
+                  <span className="grid min-w-[5.5rem] gap-2">
+                    <span className={INLINE_META_CLASS}>Targets</span>
+                    <span className={TABLE_PRIMARY_CLASS}>{formatNumber(rows.length)}</span>
                   </span>
                 </div>
 
                 <DataTable
-                  className="runtime-table runtime-table-inline"
+                  className="rounded-none border-0 bg-transparent shadow-none [&_[data-slot=table-head]]:bg-transparent [&_[data-slot=table-head]]:px-0 [&_[data-slot=table-head]:not(:last-child)]:pr-4 [&_[data-slot=table-cell]]:px-0 [&_[data-slot=table-cell]:not(:last-child)]:pr-4"
                   columns={[
                     {
                       key: 'id',
                       label: 'Destination',
                       render: (row) => (
-                        <div className="table-value-stack">
-                          <span className="mono-text">{row.id}</span>
-                          <span className="table-subtle">{row.payload.channel} channel</span>
+                        <div className="grid min-w-0 gap-2">
+                          <span className={MONO_TEXT_CLASS}>{row.id}</span>
+                          <span className={TABLE_SUBTLE_CLASS}>{row.payload.channel} channel</span>
                         </div>
                       ),
                     },
@@ -335,19 +346,19 @@ export function DeliveryPage(): JSX.Element {
                       key: 'queue',
                       label: 'Queue',
                       render: (row) => (
-                        <div className="table-metric-stack">
-                          <span className="table-primary">{row.queue}</span>
-                          <span className="table-subtle">live capacity</span>
+                        <div className="grid min-w-0 gap-2">
+                          <span className={TABLE_PRIMARY_CLASS}>{row.queue}</span>
+                          <span className={TABLE_SUBTLE_CLASS}>live capacity</span>
                         </div>
                       ),
                     },
-                    { key: 'sent', label: 'Sent', render: (row) => <span className="table-primary">{formatNumber(row.sent)}</span> },
-                    { key: 'dropped', label: 'Dropped', render: (row) => <span className="table-primary">{formatNumber(row.dropped)}</span> },
+                    { key: 'sent', label: 'Sent', render: (row) => <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.sent)}</span> },
+                    { key: 'dropped', label: 'Dropped', render: (row) => <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.dropped)}</span> },
                     {
                       key: 'actions',
                       label: 'Actions',
                       render: (row) => (
-                        <div className="button-row">
+                        <div className={BUTTON_ROW_CLASS}>
                           <Button
                             busy={pendingAction === 'flush'}
                             disabled={pendingAction !== null}

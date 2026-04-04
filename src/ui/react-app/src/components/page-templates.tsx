@@ -18,13 +18,14 @@ interface SplitTemplateProps extends TemplateBaseProps {
   railClassName?: string;
 }
 
-const TEMPLATE_ROOT_CLASS = 'page-template w-full min-w-0';
-const PAGE_LAYOUT_CLASS = 'page-layout grid gap-6';
-const PAGE_STACK_CLASS = 'page-stack grid gap-4';
-const SPLIT_BODY_CLASS = 'page-template-split grid items-start gap-4';
-const SPLIT_MAIN_CLASS = 'page-template-main order-2 min-w-0 min-[721px]:order-none';
+const TEMPLATE_ROOT_CLASS = 'w-full min-w-0';
+const PAGE_LAYOUT_CLASS = 'grid gap-6';
+const PAGE_STACK_CLASS = 'grid gap-4';
+const SPLIT_BODY_CLASS =
+  'grid items-start gap-4 min-[721px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]';
+const SPLIT_MAIN_CLASS = 'order-2 min-w-0 min-[721px]:order-none';
 const SPLIT_RAIL_CLASS = cn(
-  'page-template-rail order-1 grid min-w-0 content-start gap-2 self-start pl-[var(--route-content-inline)] min-[721px]:order-none',
+  'order-1 grid min-w-0 content-start gap-2 self-start pl-[var(--route-content-inline)] min-[721px]:order-none',
   'min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.2rem)] min-[1101px]:max-w-[13rem]',
 );
 
@@ -40,8 +41,9 @@ export function OverviewPageTemplate({
 }): JSX.Element {
   return (
     <div
-      className={cn(TEMPLATE_ROOT_CLASS, PAGE_LAYOUT_CLASS, 'page-template-overview', className)}
+      className={cn(TEMPLATE_ROOT_CLASS, PAGE_LAYOUT_CLASS, className)}
       data-has-summary={summary ? 'true' : 'false'}
+      data-slot="page-template-overview"
     >
       {header}
       {notices}
@@ -65,9 +67,10 @@ export function OperationsPageTemplate({
 }): JSX.Element {
   return (
     <div
-      className={cn(TEMPLATE_ROOT_CLASS, PAGE_STACK_CLASS, 'page-template-operations', className)}
+      className={cn(TEMPLATE_ROOT_CLASS, PAGE_STACK_CLASS, className)}
       data-has-lead={lead ? 'true' : 'false'}
       data-has-summary={summary ? 'true' : 'false'}
+      data-slot="page-template-operations"
     >
       {header}
       {notices}
@@ -92,24 +95,24 @@ export function DiscoveryPageTemplate({
 }: SplitTemplateProps): JSX.Element {
   const bodyClasses = cn(
     SPLIT_BODY_CLASS,
-    'page-template-discovery-body',
-    !rail && 'page-template-split-no-rail !grid-cols-1',
+    !rail && '!grid-cols-1',
     bodyClassName,
   );
 
   return (
     <div
-      className={cn(TEMPLATE_ROOT_CLASS, PAGE_LAYOUT_CLASS, 'page-template-discovery', className)}
+      className={cn(TEMPLATE_ROOT_CLASS, PAGE_LAYOUT_CLASS, className)}
       data-has-lead={lead ? 'true' : 'false'}
       data-has-rail={rail ? 'true' : 'false'}
       data-has-summary={summary ? 'true' : 'false'}
+      data-slot="page-template-discovery"
     >
       {header}
       {notices}
       {lead}
-      <section className={bodyClasses}>
-        <div className={cn(SPLIT_MAIN_CLASS, mainClassName)}>{main}</div>
-        {rail ? <aside className={cn(SPLIT_RAIL_CLASS, railClassName)}>{rail}</aside> : null}
+      <section className={bodyClasses} data-slot="page-template-body">
+        <div className={cn(SPLIT_MAIN_CLASS, mainClassName)} data-slot="page-template-main">{main}</div>
+        {rail ? <aside className={cn(SPLIT_RAIL_CLASS, railClassName)} data-slot="page-template-rail">{rail}</aside> : null}
       </section>
       {summary}
     </div>
@@ -131,25 +134,25 @@ export function AuthoringPageTemplate({
 }: SplitTemplateProps): JSX.Element {
   const bodyClasses = cn(
     SPLIT_BODY_CLASS,
-    'page-template-authoring-body',
-    !rail && 'page-template-split-no-rail !grid-cols-1',
+    !rail && '!grid-cols-1',
     bodyClassName,
   );
 
   return (
     <div
-      className={cn(TEMPLATE_ROOT_CLASS, PAGE_LAYOUT_CLASS, 'page-template-authoring', className)}
+      className={cn(TEMPLATE_ROOT_CLASS, PAGE_LAYOUT_CLASS, lead && '[&_[data-slot=page-subtitle]]:hidden', className)}
       data-has-lead={lead ? 'true' : 'false'}
       data-has-rail={rail ? 'true' : 'false'}
       data-has-sections={sections ? 'true' : 'false'}
       data-has-summary={summary ? 'true' : 'false'}
+      data-slot="page-template-authoring"
     >
       {header}
       {notices}
       {lead}
-      <section className={bodyClasses}>
-        <div className={cn(SPLIT_MAIN_CLASS, mainClassName)}>{main}</div>
-        {rail ? <aside className={cn(SPLIT_RAIL_CLASS, railClassName)}>{rail}</aside> : null}
+      <section className={bodyClasses} data-slot="page-template-body">
+        <div className={cn(SPLIT_MAIN_CLASS, mainClassName)} data-slot="page-template-main">{main}</div>
+        {rail ? <aside className={cn(SPLIT_RAIL_CLASS, railClassName)} data-slot="page-template-rail">{rail}</aside> : null}
       </section>
       {sections}
       {summary}
@@ -181,25 +184,25 @@ export function ReviewPageTemplate({
 }): JSX.Element {
   const bodyClasses = cn(
     SPLIT_BODY_CLASS,
-    'page-template-review-body',
-    !rail && 'page-template-split-no-rail !grid-cols-1',
+    !rail && '!grid-cols-1',
     bodyClassName,
   );
 
   return (
     <div
-      className={cn(TEMPLATE_ROOT_CLASS, PAGE_LAYOUT_CLASS, 'page-template-review', className)}
+      className={cn(TEMPLATE_ROOT_CLASS, PAGE_LAYOUT_CLASS, lead && '[&_[data-slot=page-subtitle]]:hidden', className)}
       data-has-lead={lead ? 'true' : 'false'}
       data-has-rail={rail ? 'true' : 'false'}
       data-has-sections={sections ? 'true' : 'false'}
       data-has-summary={summary ? 'true' : 'false'}
+      data-slot="page-template-review"
     >
       {header}
       {notices}
       {lead}
-      <section className={bodyClasses}>
-        <div className={cn(SPLIT_MAIN_CLASS, mainClassName)}>{main}</div>
-        {rail ? <aside className={cn(SPLIT_RAIL_CLASS, railClassName)}>{rail}</aside> : null}
+      <section className={bodyClasses} data-slot="page-template-body">
+        <div className={cn(SPLIT_MAIN_CLASS, mainClassName)} data-slot="page-template-main">{main}</div>
+        {rail ? <aside className={cn(SPLIT_RAIL_CLASS, railClassName)} data-slot="page-template-rail">{rail}</aside> : null}
       </section>
       {sections}
       {summary}

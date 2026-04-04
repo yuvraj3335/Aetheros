@@ -1,6 +1,23 @@
 import type { ReactNode } from 'react';
 import { cn } from '../lib/format.js';
+import {
+  BODY_TEXT_CLASS,
+  BUTTON_ROW_CLASS,
+  EYEBROW_CLASS,
+  LABEL_TEXT_CLASS,
+  MUTED_COPY_CLASS,
+  SECTION_TITLE_CLASS,
+} from '../lib/ui-classnames.js';
 import { DisclosureSection, KeyValueList } from './ui.js';
+
+const WORKFLOW_SECTION_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+const WORKFLOW_FORM_GRID_CLASS = 'grid items-start gap-4 min-[960px]:grid-cols-2';
+const WORKFLOW_STACK_CLASS = 'grid gap-4';
+const GUIDE_CARD_CLASS =
+  'grid gap-4 border-t border-[var(--border)] bg-transparent px-[var(--route-content-inline)] py-4 shadow-none';
+const STAT_STRIP_CLASS = 'm-0 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]';
+const LEAD_BAND_CLASS =
+  'grid items-start gap-4 border-b border-[var(--border-subtle)] px-[var(--route-content-inline)] pb-4 min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]';
 
 export function AuthoringSection({
   title,
@@ -32,14 +49,14 @@ export function AuthoringSection({
   if (collapsible) {
     return (
       <DisclosureSection
-        className={cn('workflow-section', className)}
+        className={cn(WORKFLOW_SECTION_CLASS, className)}
         closeLabel={closeLabel}
         defaultOpen={defaultOpen}
         meta={meta}
         onOpenChange={onOpenChange}
         open={open}
         openLabel={openLabel}
-        panelClassName={layout === 'grid' ? 'workflow-form-grid workflow-section-fields' : 'page-stack grid gap-4 workflow-section-fields'}
+        panelClassName={layout === 'grid' ? WORKFLOW_FORM_GRID_CLASS : WORKFLOW_STACK_CLASS}
         summary={summary}
         title={title}
       >
@@ -49,14 +66,14 @@ export function AuthoringSection({
   }
 
   return (
-    <section className={cn('workflow-section', className)}>
-      <div className="workflow-section-header">
-        <div className="workflow-section-copy">
-          <h3 className="type-role-section">{title}</h3>
-          <p className="muted-copy type-role-body">{summary}</p>
+    <section className={cn(WORKFLOW_SECTION_CLASS, className)}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
+          <p className={MUTED_COPY_CLASS}>{summary}</p>
         </div>
       </div>
-      <div className={layout === 'grid' ? 'workflow-form-grid workflow-section-fields' : 'page-stack grid gap-4'}>
+      <div className={layout === 'grid' ? WORKFLOW_FORM_GRID_CLASS : WORKFLOW_STACK_CLASS}>
         {children}
       </div>
     </section>
@@ -96,7 +113,7 @@ export function AuthoringGuide({
 }): JSX.Element {
   if (collapsible) {
     return (
-      <div className={cn('workflow-guide-card', 'authoring-guide-card', className)}>
+      <div className={cn(GUIDE_CARD_CLASS, className)}>
         <DisclosureSection
           closeLabel={closeLabel}
           defaultOpen={defaultOpen}
@@ -105,28 +122,28 @@ export function AuthoringGuide({
           onOpenChange={onOpenChange}
           open={open}
           openLabel={openLabel}
-          panelClassName="page-stack grid gap-4 authoring-guide-panel"
+          panelClassName={WORKFLOW_STACK_CLASS}
           summary={summary}
           title={title}
         >
           {facts?.length ? <KeyValueList entries={facts} /> : null}
           {children}
         </DisclosureSection>
-        {actions ? <div className="button-row workflow-action-row">{actions}</div> : null}
+        {actions ? <div className={cn(BUTTON_ROW_CLASS, 'pt-2')}>{actions}</div> : null}
       </div>
     );
   }
 
   return (
-    <aside className={cn('workflow-guide-card', 'authoring-guide-card', className)}>
-      <div className="workflow-guide-copy">
-        {eyebrow ? <p className="eyebrow type-role-label">{eyebrow}</p> : null}
-        <h3 className="type-role-section">{title}</h3>
-        <p className="muted-copy type-role-body">{summary}</p>
+    <aside className={cn(GUIDE_CARD_CLASS, className)}>
+      <div className="min-w-0">
+        {eyebrow ? <p className={EYEBROW_CLASS}>{eyebrow}</p> : null}
+        <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
+        <p className={MUTED_COPY_CLASS}>{summary}</p>
         {facts?.length ? <KeyValueList entries={facts} /> : null}
       </div>
       {children}
-      {actions ? <div className="button-row workflow-action-row">{actions}</div> : null}
+      {actions ? <div className={cn(BUTTON_ROW_CLASS, 'pt-2')}>{actions}</div> : null}
     </aside>
   );
 }
@@ -139,12 +156,14 @@ export function AuthoringStatStrip({
   className?: string;
 }): JSX.Element {
   return (
-    <dl className={cn('authoring-stat-strip', className)}>
+    <dl className={cn(STAT_STRIP_CLASS, className)}>
       {stats.map((stat) => (
-        <div key={stat.label} className="authoring-stat">
-          <dt className="type-role-label">{stat.label}</dt>
-          <dd className="type-role-counter">{stat.value}</dd>
-          {stat.detail ? <p className="muted-copy type-role-body">{stat.detail}</p> : null}
+        <div key={stat.label} className="grid gap-2">
+          <dt className={LABEL_TEXT_CLASS}>{stat.label}</dt>
+          <dd className="m-0 text-[var(--type-role-counter)] font-[var(--weight-role-counter)] leading-[1.05] tracking-[-0.03em] text-[var(--text)]">
+            {stat.value}
+          </dd>
+          {stat.detail ? <p className={BODY_TEXT_CLASS}>{stat.detail}</p> : null}
         </div>
       ))}
     </dl>
@@ -175,22 +194,24 @@ export function AuthoringLeadBand({
   className?: string;
 }): JSX.Element {
   return (
-    <section className={cn('authoring-focus-band', className)}>
-      <div className="authoring-focus-band-main">
-        <div className="authoring-focus-band-copy">
-          {eyebrow ? <p className="eyebrow type-role-label">{eyebrow}</p> : null}
-          <h2 className="type-role-section">{title}</h2>
-          <p className="muted-copy type-role-body">{summary}</p>
+    <section className={cn(LEAD_BAND_CLASS, className)}>
+      <div className="grid gap-4">
+        <div className="min-w-0">
+          {eyebrow ? <p className={EYEBROW_CLASS}>{eyebrow}</p> : null}
+          <h2 className={SECTION_TITLE_CLASS}>{title}</h2>
+          <p className={MUTED_COPY_CLASS}>{summary}</p>
         </div>
-        {stats?.length ? <AuthoringStatStrip className="authoring-focus-stats" stats={stats} /> : null}
+        {stats?.length ? (
+          <AuthoringStatStrip className="[grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]" stats={stats} />
+        ) : null}
       </div>
       {(sideTitle || sideSummary || sideFacts?.length || sideActions) ? (
-        <div className="authoring-focus-band-side">
-          {sideEyebrow ? <p className="eyebrow type-role-label">{sideEyebrow}</p> : null}
-          {sideTitle ? <h3 className="type-role-section">{sideTitle}</h3> : null}
-          {sideSummary ? <p className="muted-copy type-role-body">{sideSummary}</p> : null}
+        <div className="grid min-w-0 gap-4 border-l border-[var(--border-subtle)] pl-4">
+          {sideEyebrow ? <p className={EYEBROW_CLASS}>{sideEyebrow}</p> : null}
+          {sideTitle ? <h3 className={SECTION_TITLE_CLASS}>{sideTitle}</h3> : null}
+          {sideSummary ? <p className={BODY_TEXT_CLASS}>{sideSummary}</p> : null}
           {sideFacts?.length ? <KeyValueList entries={sideFacts} /> : null}
-          {sideActions ? <div className="button-row workflow-action-row">{sideActions}</div> : null}
+          {sideActions ? <div className={cn(BUTTON_ROW_CLASS, 'pt-4')}>{sideActions}</div> : null}
         </div>
       ) : null}
     </section>

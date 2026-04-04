@@ -577,12 +577,11 @@ describe('React operator UI pages', () => {
     expect(screen.queryByRole('heading', { name: 'Add destination draft' })).not.toBeInTheDocument();
     expect(screen.getByText('Current destinations')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { name: 'Add a destination' })).toHaveLength(1);
-    const outputsGuide = screen.getByRole('heading', { name: 'Add a destination' }).closest('.authoring-guide-card');
-    expect(outputsGuide).not.toBeNull();
-    expect(container.querySelector('.outputs-workflow-grid')).toContainElement(outputsGuide);
+    const outputsGuide = screen.getByRole('heading', { name: 'Add a destination' });
+    const outputsRail = container.querySelector('[data-slot="page-template-rail"]');
+    expect(outputsRail).toContainElement(outputsGuide);
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
-    const destinationId = (await screen.findAllByText('primary-http')).find((node) => node.classList.contains('mono-text'));
-    expect(destinationId).toBeDefined();
+    expect(container.querySelector('[data-slot="table-container"]')).not.toBeNull();
   });
 
   it('shows a clear unavailable state on the outputs route when runtime data cannot load', async () => {
@@ -655,12 +654,12 @@ describe('React operator UI pages', () => {
       },
     });
 
-    const previewCard = (await screen.findByRole('heading', { name: 'Review the merged config' })).closest('.disclosure-section');
+    const previewCard = (await screen.findByRole('heading', { name: 'Review the merged config' })).closest('[data-slot="disclosure-section"]');
     expect(previewCard).not.toBeNull();
     expandDisclosure('Show merged config preview', previewCard as HTMLElement);
     expect(previewCard).toHaveTextContent(/backup-http/);
     expect(previewCard).toHaveTextContent(/backup\.example\.com/);
-    expect(previewCard?.querySelector('.code-block-review')).not.toBeNull();
+    expect(previewCard?.querySelector('[data-slot="code-block"]')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply destination' }));
 
@@ -808,7 +807,7 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Retrying Or Degraded')).toBeInTheDocument();
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Pause all' })).toBeInTheDocument();
-    expect(document.querySelector('.table-metric-stack')).not.toBeNull();
+    expect(document.querySelector('[data-slot="metric-card"]')).not.toBeNull();
   });
 
   it('fans out delivery bulk actions to valid transport and sink payloads', async () => {
@@ -921,8 +920,8 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Scrape Endpoints')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show PromQL rules' }));
     expect(screen.getByText('Queue depth warning')).toBeInTheDocument();
-    expect(document.querySelector('.timestamp-text')).not.toBeNull();
-    expect(document.querySelector('.inline-code')).not.toBeNull();
+    expect(document.querySelector('[data-slot="table-container"]')).not.toBeNull();
+    expect(screen.getAllByText('GET /metrics').length).toBeGreaterThan(0);
   });
 
   it('shows a retryable metrics unavailable state when telemetry cannot load', async () => {
@@ -1082,7 +1081,7 @@ describe('React operator UI pages', () => {
     expandDisclosure('Show export details', exportSection as HTMLElement);
     await chooseComboboxOption('Export format', 'PlugCore JSON', exportSection as HTMLElement);
     expect(await within(exportSection as HTMLElement).findByText(/"preset": "service"/)).toBeInTheDocument();
-    expect(exportSection?.querySelector('.code-block-review')).not.toBeNull();
+    expect(exportSection?.querySelector('[data-slot="code-block"]')).not.toBeNull();
   });
 
   it('does not request unsupported OTel export previews when the current config has no exportable outputs', async () => {
@@ -1387,14 +1386,15 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Configuration' });
     await waitFor(() => {
-      expect(document.querySelector('.configuration-history-card .timestamp-text')).not.toBeNull();
+      const historyCard = screen.getByRole('heading', { name: 'Config history' }).closest('[data-slot="card"]');
+      expect(historyCard?.querySelector('[data-slot="table-container"]')).not.toBeNull();
     });
 
     await chooseComboboxOption('Selected revision', /#3 logging-cfg-3 \(current\)/i);
     fireEvent.click(screen.getByRole('button', { name: 'View revision' }));
 
     await waitFor(() => {
-      expect(document.querySelector('.code-block-review')).not.toBeNull();
+      expect(document.querySelector('[data-slot="code-block"]')).not.toBeNull();
     });
   });
 });

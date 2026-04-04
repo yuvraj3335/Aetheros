@@ -316,7 +316,7 @@ describe('shared UI components', () => {
       </OperatorUiStateProvider>,
     );
 
-    expect(container.querySelector('.toast-viewport')).toHaveAttribute('aria-atomic', 'true');
+    expect(container.querySelector('[data-slot="toast-viewport"]')).toHaveAttribute('aria-atomic', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Push toast' }));
     expect(await screen.findByRole('button', { name: 'Saved config' })).toBeInTheDocument();
   });
@@ -324,42 +324,40 @@ describe('shared UI components', () => {
   it('renders shared layout primitives with the structural hooks the calmer visual system styles rely on', () => {
     const { container } = render(<SharedPrimitiveHarness />);
 
-    const pageHeader = container.querySelector('.page-header');
-    const card = screen.getByRole('heading', { name: 'Runtime summary' }).closest('section');
-    const fieldControl = container.querySelector('.field-control');
-    const tableWrap = container.querySelector('.table-wrap');
-    const emptyState = screen.getByRole('heading', { name: 'No spillover backlog' }).closest('.empty-state');
-    const authoringLeadBand = screen.getByRole('heading', { name: 'Keep one workspace primary' }).closest('.authoring-focus-band');
-    const authoringSection = screen.getByRole('heading', { name: 'Draft details' }).closest('.workflow-section');
-    const authoringGuide = screen.getByRole('heading', { name: 'Preview before apply' }).closest('.authoring-guide-card');
-    const authoringStatStrip = container.querySelector('.authoring-stat-strip');
+    const pageHeader = container.querySelector('[data-slot="page-header"]');
+    const card = screen.getByRole('heading', { name: 'Runtime summary' }).closest('[data-slot="surface-card"]');
+    const tableWrap = container.querySelector('[data-slot="table-container"]');
+    const emptyState = screen.getByRole('heading', { name: 'No spillover backlog' }).closest('[data-slot="empty-state"]');
+    const authoringLeadBand = screen.getByRole('heading', { name: 'Keep one workspace primary' }).closest('section');
+    const authoringSection = screen.getByRole('heading', { name: 'Draft details' }).closest('section');
+    const authoringGuide = screen.getByRole('heading', { name: 'Preview before apply' }).closest('aside');
+    const authoringStatStrip = screen.getByText('Live assets').closest('dl');
 
-    expect(pageHeader?.querySelector('.page-header-heading')).not.toBeNull();
-    expect(pageHeader?.querySelector('.page-header-main')).not.toBeNull();
-    expect(pageHeader?.querySelector('.type-role-page-title')).not.toBeNull();
-    expect(pageHeader?.querySelector('.page-subtitle.type-role-body')).not.toBeNull();
-    expect(pageHeader?.querySelector('.section-support-page-header')).not.toBeNull();
+    expect(pageHeader?.querySelector('[data-slot="page-header-heading"]')).not.toBeNull();
+    expect(pageHeader?.querySelector('[data-slot="page-header-main"]')).not.toBeNull();
+    expect(pageHeader?.querySelector('[data-slot="page-subtitle"]')).not.toBeNull();
+    expect(pageHeader?.querySelector('[data-slot="section-support"]')).not.toBeNull();
     expect(card).not.toBeNull();
-    expect(card as HTMLElement).toHaveAttribute('data-slot', 'card');
-    expect(card?.querySelector('.card-header-copy')).not.toBeNull();
-    expect(card?.querySelector('.type-role-section')).not.toBeNull();
+    expect(card).toHaveAttribute('data-slot', 'surface-card');
+    expect(card?.querySelector('[data-slot="card-header-copy"]')).not.toBeNull();
+    expect(card?.querySelector('h2')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Review changes' })).toHaveAttribute('data-variant', 'primary');
-    expect(container.querySelector('.eyebrow.type-role-label')).not.toBeNull();
-    expect(container.querySelector('.field-label.type-role-label')).not.toBeNull();
-    expect(fieldControl?.querySelector('[data-slot="input"]')).not.toBeNull();
+    expect(screen.getByText('Authoring focus')).toBeInTheDocument();
+    expect(screen.getByText('Destination URL')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Destination URL' })).toHaveAttribute('data-slot', 'input');
     expect(tableWrap).not.toBeNull();
     expect(tableWrap as HTMLElement).toHaveAttribute('data-slot', 'table-container');
     expect(tableWrap?.querySelector('[data-slot="table"]')).not.toBeNull();
     expect(screen.getByRole('columnheader', { name: 'Destination' })).toBeInTheDocument();
     expect(authoringStatStrip).not.toBeNull();
-    expect(authoringLeadBand?.querySelector('.authoring-focus-band-main')).not.toBeNull();
-    expect(authoringLeadBand?.querySelector('.authoring-focus-band-side')).not.toBeNull();
-    expect(authoringLeadBand?.querySelector('.type-role-section')).not.toBeNull();
+    expect(authoringLeadBand?.className).toContain('min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]');
+    expect(authoringLeadBand?.querySelector('h2')).not.toBeNull();
+    expect(authoringLeadBand?.querySelector('h3')).not.toBeNull();
     expect(authoringSection).not.toBeNull();
-    expect(authoringGuide?.querySelector('.workflow-guide-copy')).not.toBeNull();
-    expect(authoringGuide).toHaveClass('authoring-sidebar-rail');
-    expect(container.querySelector('.code-block.type-role-code')).not.toBeNull();
-    expect(emptyState?.querySelector('.empty-state-copy')).not.toBeNull();
+    expect(authoringSection?.className).toContain('border-t');
+    expect(authoringGuide?.className).toContain('border-t');
+    expect(container.querySelector('[data-slot="code-block"]')).not.toBeNull();
+    expect(emptyState?.querySelector('[data-slot="empty-state-copy"]')).not.toBeNull();
   });
 
   it('marks busy buttons with the shared loading affordance hooks', () => {
@@ -381,10 +379,10 @@ describe('shared UI components', () => {
       />,
     );
 
-    const emptyState = screen.getByRole('heading', { name: 'Loading channel runtime.' }).closest('.empty-state');
-    expect(emptyState?.querySelector('.empty-state-status-loading')).not.toBeNull();
-    expect(emptyState?.querySelector('.empty-state-spinner')).not.toBeNull();
-    expect(emptyState?.querySelector('.empty-state-actions')).not.toBeNull();
+    const emptyState = screen.getByRole('heading', { name: 'Loading channel runtime.' }).closest('[data-slot="empty-state"]');
+    expect(emptyState?.querySelector('[data-slot="empty-state-status"]')).not.toBeNull();
+    expect(emptyState?.querySelector('[data-slot="empty-state-spinner"]')).not.toBeNull();
+    expect(emptyState?.querySelector('[data-slot="empty-state-actions"]')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Retry loading channels' })).toBeInTheDocument();
   });
 
@@ -478,7 +476,7 @@ describe('shared UI components', () => {
   it('lets shared code blocks opt into review variants while keeping language metadata attached', () => {
     const { container } = render(<CodeBlock className="code-block-review" language="yaml" value={'outputs:\n  http: []'} />);
 
-    const codeBlock = container.querySelector('.code-block.code-block-review');
+    const codeBlock = container.querySelector('[data-slot="code-block"].code-block-review');
     expect(codeBlock).not.toBeNull();
     expect(codeBlock).toHaveAttribute('data-language', 'yaml');
     expect(codeBlock?.querySelector('code')?.textContent).toContain('outputs:');
