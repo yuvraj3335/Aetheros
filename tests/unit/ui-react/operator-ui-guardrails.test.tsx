@@ -92,10 +92,12 @@ describe('React operator UI visual guardrails', () => {
     await screen.findByRole('heading', { name: 'Setup' });
 
     await expectGuardrails(container, [
+      '.setup-journey-band',
       '.setup-flow-layout',
       '.setup-flow-main',
       '.setup-flow-sidebar',
       '.setup-stage-card.authoring-primary-workspace',
+      '.setup-stage-frame',
       '.setup-context-panel.workflow-rail-card',
       '.setup-step-rail',
       '.wizard-steps',

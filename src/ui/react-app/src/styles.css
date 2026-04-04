@@ -2514,6 +2514,15 @@ textarea {
 .setup-flow-layout,
 .setup-flow-sidebar,
 .setup-flow-main,
+.setup-journey-band,
+.setup-journey-band-main,
+.setup-journey-band-side,
+.setup-stage-frame,
+.setup-stage-frame-copy,
+.setup-stage-frame-side,
+.setup-review-grid,
+.setup-review-summary,
+.setup-review-meta,
 .setup-context-panel,
 .setup-context-copy,
 .setup-context-facts,
@@ -2540,6 +2549,24 @@ textarea {
 .setup-flow-layout {
   grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max));
   align-items: start;
+}
+
+.setup-journey-band {
+  grid-template-columns: minmax(0, 1.2fr) minmax(16rem, 0.8fr);
+  align-items: start;
+  padding: 1rem var(--route-content-inline);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.setup-journey-band-side .kv-list,
+.setup-review-meta .kv-list {
+  margin: 0;
+}
+
+.setup-journey-stats {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .welcome-grid {
@@ -2823,7 +2850,7 @@ textarea {
 }
 
 .setup-stage-card {
-  min-height: clamp(30rem, calc(100vh - 18rem), 38rem);
+  min-height: 0;
 }
 
 .workflow-rail-card .card-body,
@@ -3204,6 +3231,38 @@ textarea {
   gap: 0.5rem;
   padding-top: 0.5rem;
   border-top: 1px solid var(--border-subtle);
+}
+
+.setup-stage-frame {
+  grid-template-columns: minmax(0, 1.15fr) minmax(14rem, 0.85fr);
+  align-items: start;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.setup-stage-frame-copy h3,
+.setup-journey-band-side h3,
+.setup-review-summary h3,
+.setup-review-meta h3 {
+  margin: 0;
+}
+
+.setup-stage-bullets {
+  margin: 0;
+}
+
+.setup-review-grid {
+  grid-template-columns: minmax(0, 1.15fr) minmax(15rem, 0.85fr);
+  align-items: start;
+}
+
+.setup-review-disclosure {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.setup-review-disclosure .disclosure-panel {
+  gap: 1rem;
 }
 
 .setup-step-rail-head {
@@ -4056,6 +4115,9 @@ textarea {
   .configuration-rules-layout,
   .discovery-api-layout,
   .setup-flow-layout,
+  .setup-journey-band,
+  .setup-stage-frame,
+  .setup-review-grid,
   .workflow-stage-grid,
   .outputs-draft-layout,
   .outputs-workflow-grid,

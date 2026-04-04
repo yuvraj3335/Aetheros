@@ -415,7 +415,10 @@ describe('shared UI components', () => {
     const simulatorContextGridRule = extractStyleRule('simulator-context-grid');
     const simulatorEvidenceTabRule = extractStyleRule('simulator-evidence-tab');
     const workflowHandoffSurfaceRule = extractStyleRule('workflow-handoff-surface');
+    const setupJourneyBandRule = extractStyleRule('setup-journey-band');
+    const setupStageFrameRule = extractStyleRule('setup-stage-frame');
     const setupContextPanelRule = extractStyleRule('setup-context-panel');
+    const setupReviewDisclosureRule = extractStyleRule('setup-review-disclosure');
     const panelLinkRule = extractStyleRule('panel-link');
     const wizardStepRule = extractStyleRule('wizard-step');
     const welcomePathCardRule = extractSelectorRule('.welcome-path-card');
@@ -468,8 +471,12 @@ describe('shared UI components', () => {
     expect(simulatorEvidenceTabRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(simulatorEvidenceTabRule).toContain('background: transparent');
     expect(workflowHandoffSurfaceRule).toContain('background: transparent');
+    expect(setupJourneyBandRule).toContain('border-top: 1px solid var(--border-subtle)');
+    expect(setupJourneyBandRule).toContain('border-bottom: 1px solid var(--border-subtle)');
+    expect(setupStageFrameRule).toContain('border-bottom: 1px solid var(--border-subtle)');
     expect(setupContextPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(setupContextPanelRule).toContain('background: transparent');
+    expect(setupReviewDisclosureRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(panelLinkRule).toContain('border-bottom: 1px solid var(--border-subtle)');
     expect(panelLinkRule).toContain('border-radius: 0');
     expect(wizardStepRule).toContain('border-top: 1px solid var(--border-subtle)');
@@ -515,6 +522,8 @@ describe('shared UI components', () => {
     const authoringHeaderRule = extractSelectorRule('.authoring-workspace-card .card-header');
     const authoringBodyRule = extractSelectorRule('.authoring-workspace-card .card-body');
     const authoringSidebarRailRule = extractSelectorRule('.authoring-sidebar-rail');
+    const setupJourneyBandRule = extractSelectorRule('.setup-journey-band');
+    const setupStageFrameRule = extractSelectorRule('.setup-stage-frame');
     const outputsWorkflowGridRule = extractSelectorRule('.outputs-workflow-grid');
     const configurationInteropGridRule = extractSelectorRule('.configuration-interop-grid');
     const recipeSelectionRowRule = extractSelectorRule('.recipe-selection-row');
@@ -548,6 +557,8 @@ describe('shared UI components', () => {
     expect(discoveryPrimaryLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(learnSecondaryLayoutRule).toContain('grid-template-columns: 1fr');
     expect(setupFlowLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(setupJourneyBandRule).toContain('grid-template-columns: minmax(0, 1.2fr) minmax(16rem, 0.8fr)');
+    expect(setupStageFrameRule).toContain('grid-template-columns: minmax(0, 1.15fr) minmax(14rem, 0.85fr)');
     expect(discoveryFocusCardRule).toContain('padding: 0 var(--route-content-inline)');
     expect(workflowGuideRule).toContain('padding: 1rem var(--route-content-inline)');
     expect(authoringWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');

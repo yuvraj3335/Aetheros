@@ -3,7 +3,7 @@ import { dump as toYaml } from 'js-yaml';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { ConfigResponse, LoggingConfig } from '../../../../shared/api-types.js';
-import { AuthoringSection } from '../components/authoring.js';
+import { AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
 import {
   Badge,
@@ -328,6 +328,43 @@ function describeMaskingChoice(draft: SetupDraft): string {
   }
 
   return draft.maskingTemplate.trim() || (draft.maskingEnabled ? 'Inline masking' : 'Masking template only');
+}
+
+function describeLocalSafetyChoice(draft: SetupDraft): string {
+  if (draft.stdoutEnabled && draft.fileEnabled) {
+    return `${draft.stdoutFormat} stdout + file fallback`;
+  }
+  if (draft.stdoutEnabled) {
+    return `stdout ${draft.stdoutFormat}`;
+  }
+  if (draft.fileEnabled) {
+    return 'File fallback only';
+  }
+
+  return 'No local fallback';
+}
+
+function describeDeliveryChoice(draft: SetupDraft): string {
+  const queue = draft.queueOverflow.trim() || 'runtime default queue';
+  const spillover = draft.spilloverEnabled ? 'spillover on' : 'spillover off';
+  return `${queue} / ${spillover}`;
+}
+
+function describePrivacyChoice(draft: SetupDraft): string {
+  const redaction = draft.redactionTemplate.trim()
+    || draft.redactionProfile
+    || (splitCsv(draft.redactionHeaders).length + splitCsv(draft.redactionQuery).length > 0 ? 'inline redaction' : '');
+  const masking = describeMaskingChoice(draft);
+
+  if (!redaction && masking === 'No masking') {
+    return 'No privacy controls';
+  }
+
+  if (!redaction) {
+    return masking;
+  }
+
+  return masking === 'No masking' ? redaction : `${redaction} + ${masking}`;
 }
 
 function buildStepGuide(
@@ -708,7 +745,47 @@ export function SetupPage(): JSX.Element {
         >
           <CodeBlock language="bash" value={proxyProbeCommand} />
         </WorkflowHandoff>
-      ) : undefined}
+      ) : (
+        <section className="setup-journey-band">
+          <div className="setup-journey-band-main">
+            <div className="setup-journey-band-copy">
+              <p className="eyebrow">{welcomePath ? `${getWelcomePathLabel(welcomePath)} path` : 'Guided setup'}</p>
+              <h2>{welcomePath ? 'Review the partner-aware path before you apply it' : 'Move one safe draft from posture to review'}</h2>
+              <p className="muted-copy">
+                {welcomePath
+                  ? describeWelcomePath(welcomePath)
+                  : 'Each stage merges onto the live logging config so you can tune posture, delivery, privacy, and audit behavior without replacing the rest of the running sidecar.'}
+              </p>
+            </div>
+            <AuthoringStatStrip
+              className="setup-journey-stats"
+              stats={[
+                {
+                  label: 'Current step',
+                  value: `${step + 1}/${STEPS.length}`,
+                  detail: STEPS[step],
+                },
+                {
+                  label: 'Draft state',
+                  value: draftDirty ? 'Unsaved edits' : 'Live config synced',
+                  detail: preflightResult ? 'Current draft has readiness evidence' : 'Run preflight on the review step when ready',
+                },
+                {
+                  label: welcomePath ? 'Partner path' : 'Remote target',
+                  value: welcomePath ? getWelcomePathLabel(welcomePath) : describeDestinationChoice(draft),
+                  detail: welcomePath ? 'Preset defaults loaded into the draft' : 'Adjust it in Remote Destination when you reach that step',
+                },
+              ]}
+            />
+          </div>
+          <div className="setup-journey-band-side">
+            <p className="eyebrow">What to verify now</p>
+            <h3>{stepGuide.title}</h3>
+            <p className="muted-copy">{stepGuide.summary}</p>
+            <KeyValueList entries={stepGuide.facts} />
+          </div>
+        </section>
+      )}
       bodyClassName="setup-flow-layout"
       mainClassName="setup-flow-main"
       railClassName="setup-flow-sidebar"
@@ -720,6 +797,22 @@ export function SetupPage(): JSX.Element {
             className: 'setup-stage-card authoring-workspace-card authoring-primary-workspace',
           }, STEP_CARD_HELP_IDS[step])}
         >
+          <section className="setup-stage-frame">
+            <div className="setup-stage-frame-copy">
+              <p className="eyebrow">Step {step + 1} of {STEPS.length}</p>
+              <h3>{stepGuide.title}</h3>
+              <p className="muted-copy">{stepGuide.summary}</p>
+            </div>
+            <div className="setup-stage-frame-side">
+              <p className="eyebrow">Operator checklist</p>
+              <ul className="compact-list setup-stage-bullets">
+                {stepGuide.bullets.slice(0, 2).map((bullet) => (
+                  <li key={bullet}>{bullet}</li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
           {step === 0 ? renderBasicsStep(draft, setDraft, welcomePath) : null}
           {step === 1 ? renderLocalStep(draft, setDraft) : null}
           {step === 2 ? renderRemoteStep(draft, setDraft) : null}
@@ -1261,8 +1354,37 @@ function renderReviewStep(
       </SetupFieldSection>
 
       <SetupFieldSection
-        title="Merged preview"
-        summary="These previews come directly from the merged config the apply mutation sends to the admin API."
+        title="Apply summary"
+        summary="Confirm the destination, delivery, privacy, and audit posture before the setup draft becomes a config-history revision."
+        layout="stack"
+      >
+        <div className="setup-review-grid">
+          <div className="setup-review-summary">
+            <AuthoringStatStrip
+              stats={[
+                { label: 'Destination', value: describeDestinationChoice(draft), detail: describeRoutingChoice(draft) },
+                { label: 'Local fallback', value: describeLocalSafetyChoice(draft), detail: draft.fileEnabled ? draft.filePath : 'Use stdout to confirm the first log' },
+                { label: 'Delivery', value: describeDeliveryChoice(draft), detail: draft.batchMaxItems.trim() || draft.batchFlushMs.trim() ? 'Custom batch posture' : 'Runtime defaults preserved' },
+                { label: 'Privacy', value: describePrivacyChoice(draft), detail: draft.auditEnabled ? `${draft.auditPreset} audit preset active` : 'Audit channel disabled' },
+              ]}
+            />
+          </div>
+          <div className="setup-review-meta">
+            <p className="eyebrow">Before you apply</p>
+            <KeyValueList
+              entries={[
+                { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
+                { label: 'Review state', value: preflightResult ? 'Preflight evidence ready' : 'Config preview ready' },
+                { label: 'Merge model', value: welcomePath ? `${getWelcomePathLabel(welcomePath)} defaults + live config` : 'Live config + guided edits' },
+              ]}
+            />
+          </div>
+        </div>
+      </SetupFieldSection>
+
+      <SetupFieldSection
+        title="Review evidence"
+        summary="These previews come directly from the merged config the apply mutation sends to the admin API. Raw config stays as supporting evidence inside the broader review surface."
         layout="stack"
       >
         <section className="authoring-preview-panel">
@@ -1275,27 +1397,38 @@ function renderReviewStep(
           <CodeBlock className="code-block-review" language="json" value={safeJsonStringify(config)} />
         </section>
 
-        <section className="authoring-preview-panel">
-          <div className="authoring-preview-panel-head">
-            <div>
-              <h3>YAML Preview</h3>
-              <p className="muted-copy">A shareable export of the same merged setup config.</p>
-            </div>
-          </div>
+        <DisclosureSection
+          className="setup-review-disclosure"
+          defaultOpen={false}
+          openLabel="Show YAML preview"
+          closeLabel="Hide YAML preview"
+          summary="A shareable export of the same merged setup config."
+          title="YAML Preview"
+        >
           <CodeBlock className="code-block-review" language="yaml" value={toYaml({ plugins: { logging: config } })} />
-        </section>
+        </DisclosureSection>
 
-        {preflightResult ? (
-          <section className="authoring-preview-panel">
-            <div className="authoring-preview-panel-head">
+        <DisclosureSection
+          className="setup-review-disclosure"
+          defaultOpen={Boolean(preflightResult)}
+          openLabel="Show preflight result"
+          closeLabel="Hide preflight result"
+          summary={preflightResult
+            ? 'Latest readiness results for the current merged setup draft.'
+            : 'Run preflight from the action row when you want readiness evidence before apply.'}
+          title="Preflight Result"
+        >
+          {preflightResult ? (
+            <section className="authoring-preview-panel">
               <div>
-                <h3>Preflight Result</h3>
                 <p className="muted-copy">Latest readiness results for the current merged setup draft.</p>
               </div>
-            </div>
-            <CodeBlock className="code-block-review" language="json" value={safeJsonStringify(preflightResult)} />
-          </section>
-        ) : null}
+              <CodeBlock className="code-block-review" language="json" value={safeJsonStringify(preflightResult)} />
+            </section>
+          ) : (
+            <Notice tone="info">Run Preflight to capture the latest readiness checks for this merged setup draft.</Notice>
+          )}
+        </DisclosureSection>
       </SetupFieldSection>
     </div>
   );

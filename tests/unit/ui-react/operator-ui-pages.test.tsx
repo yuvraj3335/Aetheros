@@ -143,6 +143,7 @@ describe('React operator UI pages', () => {
   it('renders the setup route', async () => {
     renderOperatorUiAt('/ui/setup');
     await screen.findByRole('heading', { name: 'Setup' });
+    expect(await screen.findByText('Move one safe draft from posture to review')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Wizard Progress' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
     expandDisclosure('Show file fallback');
@@ -204,6 +205,7 @@ describe('React operator UI pages', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Step 7 of 7: Review/i })).toHaveFocus();
       expect(screen.getByRole('heading', { name: 'JSON Preview' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Apply summary' })).toBeInTheDocument();
     });
   });
 
@@ -477,8 +479,8 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Setup' });
     expect(await screen.findByRole('heading', { name: 'Datadog path loaded' })).toBeInTheDocument();
-    expect(screen.getByText(/remote-destination step is prefilled with the Datadog profile/i)).toBeInTheDocument();
-    expect(screen.getByText('Step 3 of 7')).toBeInTheDocument();
+    expect(screen.getAllByText(/remote-destination step is prefilled with the Datadog profile/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText('Step 3 of 7')[0]).toBeInTheDocument();
     expect(screen.getByLabelText('Destination type')).toHaveValue('http');
     expect(screen.getByLabelText('Destination URL')).toHaveValue('https://http-intake.logs.datadoghq.com/api/v2/logs');
     expect(screen.getByDisplayValue('datadog')).toBeInTheDocument();
