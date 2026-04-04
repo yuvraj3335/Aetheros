@@ -2878,6 +2878,7 @@ textarea {
 .authoring-summary-grid,
 .authoring-surface-grid,
 .authoring-workflow-grid,
+.configuration-review-layout,
 .configuration-history-layout,
 .configuration-interop-grid,
 .configuration-rules-layout,
@@ -2909,6 +2910,7 @@ textarea {
 
 .workflow-stage-grid,
 .authoring-workflow-grid,
+.configuration-review-layout,
 .configuration-history-layout,
 .configuration-rules-layout,
 .outputs-draft-layout {
@@ -3042,6 +3044,9 @@ textarea {
 .authoring-focus-band,
 .authoring-focus-band-main,
 .authoring-focus-band-side,
+.configuration-review-stage,
+.configuration-review-stage-copy,
+.configuration-review-stage-meta,
 .authoring-library-shell,
 .authoring-library-row-copy,
 .processing-preview-shell,
@@ -3066,6 +3071,7 @@ textarea {
 .authoring-focus-band-copy h2,
 .authoring-focus-band-side h3,
 .authoring-library-row-copy h3,
+.configuration-review-stage-copy h3,
 .outputs-draft-stage-copy h3,
 .reuse-draft-stage-copy h3,
 .processing-draft-stage-copy h3,
@@ -3090,7 +3096,8 @@ textarea {
 .outputs-draft-stage,
 .reuse-draft-stage,
 .processing-draft-stage,
-.processing-preview-stage {
+.processing-preview-stage,
+.configuration-review-stage {
   display: grid;
   gap: 1rem;
   grid-template-columns: minmax(0, 1.15fr) minmax(14rem, 0.85fr);
@@ -3106,8 +3113,38 @@ textarea {
 .processing-draft-stage-copy,
 .processing-draft-stage-side,
 .processing-preview-stage-copy,
-.processing-preview-stage-side {
+.processing-preview-stage-side,
+.configuration-review-stage-copy,
+.configuration-review-stage-meta {
   min-width: 0;
+}
+
+.configuration-review-card .card-body,
+.configuration-support-card .card-body {
+  gap: 1.5rem;
+}
+
+.configuration-support-stack {
+  gap: 1.5rem;
+}
+
+.configuration-review-stage {
+  padding-top: 0.5rem;
+}
+
+.configuration-review-stage-meta {
+  padding-left: 1rem;
+  border-left: 1px solid var(--border-subtle);
+  align-content: start;
+}
+
+.configuration-review-stage-meta .kv-list,
+.configuration-review-stage-meta .muted-copy {
+  margin: 0;
+}
+
+.configuration-review-stats {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
 .authoring-library-row {
@@ -4223,6 +4260,7 @@ textarea {
   .dashboard-first-run-hero,
   .dashboard-runtime-shell,
   .channels-surface-grid,
+  .configuration-review-layout,
   .discovery-primary-layout,
   .discovery-lead-layout,
   .discovery-workspace-layout,
@@ -4230,6 +4268,7 @@ textarea {
   .simulator-empty-sequence,
   .workflow-form-grid,
   .authoring-workflow-grid,
+  .configuration-review-stage,
   .configuration-history-layout,
   .configuration-interop-grid,
   .configuration-rules-layout,

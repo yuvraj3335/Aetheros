@@ -426,6 +426,9 @@ describe('shared UI components', () => {
     const authoringFocusBandRule = extractStyleRule('authoring-focus-band');
     const authoringLibraryRowRule = extractStyleRule('authoring-library-row');
     const workflowFormGridRule = extractStyleRule('workflow-form-grid');
+    const configurationReviewLayoutRule = extractSelectorRule('.configuration-review-layout');
+    const configurationReviewStageRule = extractSelectorRule('.configuration-review-stage');
+    const configurationReviewMetaRule = extractStyleRule('configuration-review-stage-meta');
     const configurationInteropGridRule = extractStyleRule('configuration-interop-grid');
     const outputsWorkflowGridRule = extractStyleRule('outputs-workflow-grid');
     const authoringPreviewPanelRule = extractStyleRule('authoring-preview-panel');
@@ -481,6 +484,10 @@ describe('shared UI components', () => {
     expect(authoringFocusBandRule).toContain('border-bottom: 1px solid var(--border-subtle)');
     expect(authoringLibraryRowRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(workflowFormGridRule).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
+    expect(configurationReviewLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(configurationReviewStageRule).toContain('grid-template-columns: minmax(0, 1.15fr) minmax(14rem, 0.85fr)');
+    expect(configurationReviewStageRule).toContain('border-bottom: 1px solid var(--border-subtle)');
+    expect(configurationReviewMetaRule).toContain('border-left: 1px solid var(--border-subtle)');
     expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(outputsWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(authoringPreviewPanelRule).toContain('border-top: 1px solid var(--border-subtle)');
@@ -552,6 +559,8 @@ describe('shared UI components', () => {
     const setupJourneyBandRule = extractSelectorRule('.setup-journey-band');
     const setupStageFrameRule = extractSelectorRule('.setup-stage-frame');
     const outputsWorkflowGridRule = extractSelectorRule('.outputs-workflow-grid');
+    const configurationReviewLayoutRule = extractSelectorRule('.configuration-review-layout');
+    const configurationReviewStageRule = extractSelectorRule('.configuration-review-stage');
     const configurationInteropGridRule = extractSelectorRule('.configuration-interop-grid');
     const recipeSelectionRowRule = extractSelectorRule('.recipe-selection-row');
     const docsSearchRowRule = extractSelectorRule('.docs-search-row');
@@ -594,6 +603,8 @@ describe('shared UI components', () => {
     expect(authoringBodyRule).toContain('padding-inline: var(--route-content-inline)');
     expect(authoringSidebarRailRule).toContain('padding: 1rem var(--route-content-inline)');
     expect(outputsWorkflowGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(configurationReviewLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(configurationReviewStageRule).toContain('grid-template-columns: minmax(0, 1.15fr) minmax(14rem, 0.85fr)');
     expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(recipeSelectionRowRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(11.5rem, var(--alignment-action-width))');
     expect(docsSearchRowRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(10rem, var(--alignment-action-width))');

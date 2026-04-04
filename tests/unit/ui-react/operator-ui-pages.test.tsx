@@ -1032,7 +1032,9 @@ describe('React operator UI pages', () => {
   it('renders the configuration route', async () => {
     renderOperatorUiAt('/ui/configuration');
     await screen.findByRole('heading', { name: 'Configuration' });
+    expect(screen.getByText('Keep one logging revision under review')).toBeInTheDocument();
     expect(screen.getByText('Logging config editor')).toBeInTheDocument();
+    expect(screen.getByText('Keep the JSON draft, diagnostics, and revision note in one workspace')).toBeInTheDocument();
     expect((await screen.findAllByText('rule-checkout')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('logging-cfg-3')).length).toBeGreaterThan(0);
     expect(screen.getByText('Revision controls')).toBeInTheDocument();

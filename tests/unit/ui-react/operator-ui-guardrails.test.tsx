@@ -132,8 +132,11 @@ describe('React operator UI visual guardrails', () => {
       heading: 'Configuration',
       selectors: [
         '.page-template-review',
+        '.page-template-split',
+        '.page-template-main',
+        '.page-template-rail',
         '.page-header',
-        '.authoring-workflow-grid',
+        '.configuration-review-layout',
       ],
     },
     {
@@ -280,16 +283,20 @@ describe('React operator UI visual guardrails', () => {
     await expectGuardrails(container, selectors);
   });
 
-  it('keeps configuration authoring split into editor, guide, and import-export surfaces', async () => {
+  it('keeps configuration review split into one dominant draft workspace with supporting evidence below', async () => {
     const { container } = renderOperatorUiAt('/ui/configuration');
 
     await screen.findByRole('heading', { name: 'Configuration' });
 
     await expectGuardrails(container, [
-      '.authoring-workflow-grid',
+      '.page-template-review-body.configuration-review-layout',
+      '.authoring-focus-band',
+      '.configuration-review-stage',
       '.authoring-section-stack',
+      '.configuration-review-card',
       '.authoring-workspace-card.authoring-primary-workspace',
       '.authoring-sidebar-rail.authoring-support-rail',
+      '.configuration-support-stack',
       '.configuration-interop-grid',
       '.configuration-interop-main',
       '.configuration-interop-rail',

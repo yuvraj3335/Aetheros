@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import type { LoggingConfig } from '../../../../shared/api-types.js';
 import { useDeleteRuleMutation, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
 import { useApplyLoggingConfigMutation, useCreateRuleMutation, useRollbackLoggingConfigMutation, useTestRuleMutation, useUpdateRuleMutation } from '../hooks/use-operator-data.js';
-import { AuthoringGuide, AuthoringSection } from '../components/authoring.js';
+import { AuthoringGuide, AuthoringLeadBand, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
 import { ReviewPageTemplate } from '../components/page-templates.js';
 import { api } from '../lib/api.js';
 import { cloneLoggingConfig, downloadLoggingConfig, downloadTextFile, parseJsonText } from '../lib/logging-config.js';
@@ -10,7 +10,7 @@ import { formatRelativeTime, formatTime } from '../lib/format.js';
 import { useConfigHistoryQuery } from '../hooks/use-operator-data.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import type { ConfigExportResponse, ConfigImportResponse, ConfigValidationResponse } from '../types/api.js';
-import { Badge, Button, Card, CodeBlock, DataTable, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import { Badge, Button, Card, CodeBlock, DataTable, Field, KeyValueList, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 interface RuleDraft {
   mode: 'create' | 'update';
@@ -166,6 +166,7 @@ export function ConfigurationPage(): JSX.Element {
   const [validationBusy, setValidationBusy] = useState(false);
   const [validationReviewOpen, setValidationReviewOpen] = useState(false);
   const [historyPreviewOpen, setHistoryPreviewOpen] = useState(false);
+  const [reviewGuideOpen, setReviewGuideOpen] = useState(false);
 
   const configLoaded = pluginQuery.data?.config;
   const currentRevisionId = pluginQuery.data?.configHistory.currentRevisionId ?? null;
@@ -247,6 +248,12 @@ export function ConfigurationPage(): JSX.Element {
       setHistoryPreviewOpen(true);
     }
   }, [historyBusy, historyError, historyPayload]);
+
+  useEffect(() => {
+    if (editorIsDirty || validationBusy || validationResult) {
+      setReviewGuideOpen(true);
+    }
+  }, [editorIsDirty, validationBusy, validationResult]);
 
   const configLoading = pluginQuery.isLoading && !configLoaded;
   const configUnavailable = pluginQuery.isError && !configLoaded;
@@ -491,6 +498,39 @@ export function ConfigurationPage(): JSX.Element {
       : exportError
         ? 'Preview blocked'
         : 'Waiting for export preview';
+  const validationSummaryText = validationBusy
+    ? 'Validation running now'
+    : validationResult
+      ? validationResult.valid
+        ? validationResult.summary.warningCount > 0
+          ? `${validationResult.summary.warningCount} warning${validationResult.summary.warningCount === 1 ? '' : 's'}`
+          : 'Passed clean'
+        : `${validationResult.summary.errorCount} error${validationResult.summary.errorCount === 1 ? '' : 's'}`
+      : editorIsDirty
+        ? 'Not run for this draft'
+        : 'No draft changes';
+  const reviewStageStats = [
+    {
+      label: 'Draft',
+      value: validationStatus,
+      detail: editorIsDirty ? 'Unsaved edits are isolated to this browser draft until you apply.' : 'Editor matches the current stored config revision.',
+    },
+    {
+      label: 'Validation',
+      value: validationSummaryText,
+      detail: 'Server diagnostics group the highest-signal issues before a revision is written.',
+    },
+    {
+      label: 'Revision trail',
+      value: currentRevisionId ?? 'No stored revision yet',
+      detail: `${historyRevisions.length} stored revision${historyRevisions.length === 1 ? '' : 's'} remain available for diff and rollback.`,
+    },
+    {
+      label: 'Shareable export',
+      value: exportStatus,
+      detail: 'Exports always reflect the persisted config snapshot rather than this unsaved draft.',
+    },
+  ] satisfies Array<{ label: string; value: string; detail: string }>;
 
   return (
     <ReviewPageTemplate
@@ -503,29 +543,84 @@ export function ConfigurationPage(): JSX.Element {
           }, 'config-history')}
         />
       )}
-      primary={(
+      lead={(
+        <AuthoringLeadBand
+          eyebrow="Config review"
+          title="Keep one logging revision under review"
+          summary="Edit the live JSON once, validate it against the server contract, then apply it through config history when the revision note and diagnostics read clearly."
+          stats={reviewStageStats}
+          sideEyebrow="What to confirm now"
+          sideTitle="Review before you write a revision"
+          sideSummary="This route keeps editing, validation, history, and export evidence in one review path so raw config no longer has to carry the entire experience alone."
+          sideFacts={[
+            {
+              label: 'Change record',
+              value: changeSummary.trim() || 'Uses default apply summary',
+            },
+            {
+              label: 'Merge model',
+              value: 'Live config snapshot + one JSON draft',
+            },
+          ]}
+        />
+      )}
+      bodyClassName="configuration-review-layout"
+      mainClassName="page-stack"
+      main={(
         <Card
-        {...withHelpId({
-          title: 'Logging config editor',
-          subtitle: 'All edits still apply through config-history so changes remain auditable.',
-          className: 'authoring-surface-card configuration-editor-card authoring-workspace-card authoring-primary-workspace',
-        }, 'config-history')}
-      >
-        {configLoading ? <Notice tone="info">Loading the current logging config from the admin API.</Notice> : null}
-        {configUnavailable ? (
-          <Notice tone="danger">
-            PlugCore could not load the current logging config. Retry the admin API before exporting or applying changes from this page.
-            <div className="button-row">
-              <Button onClick={() => void pluginQuery.refetch()}>Retry loading config</Button>
+          {...withHelpId({
+            title: 'Logging config editor',
+            subtitle: 'All edits still apply through config-history so changes remain auditable.',
+            className: 'authoring-surface-card configuration-review-card authoring-workspace-card authoring-primary-workspace',
+          }, 'config-history')}
+        >
+          {configLoading ? <Notice tone="info">Loading the current logging config from the admin API.</Notice> : null}
+          {configUnavailable ? (
+            <Notice tone="danger">
+              PlugCore could not load the current logging config. Retry the admin API before exporting or applying changes from this page.
+              <div className="button-row">
+                <Button onClick={() => void pluginQuery.refetch()}>Retry loading config</Button>
+              </div>
+            </Notice>
+          ) : null}
+          {editorIsDirty ? (
+            <Notice tone="warning">
+              The editor contains unsaved changes. Apply them or reset to the last saved config before relying on exports or history details from this page.
+            </Notice>
+          ) : null}
+
+          <section className="configuration-review-stage">
+            <div className="configuration-review-stage-copy">
+              <p className="eyebrow">Review before apply</p>
+              <h3>Keep the JSON draft, diagnostics, and revision note in one workspace</h3>
+              <p className="muted-copy">
+                The live config stays editable here, server validation stays attached to the same draft, and config history remains the only write path when you confirm the revision.
+              </p>
+              <AuthoringStatStrip className="configuration-review-stats" stats={reviewStageStats} />
             </div>
-          </Notice>
-        ) : null}
-        {editorIsDirty ? (
-          <Notice tone="warning">
-            The editor contains unsaved changes. Apply them or reset to the last saved config before relying on exports or history details from this page.
-          </Notice>
-        ) : null}
-        <div className="authoring-workflow-grid">
+            <div className="configuration-review-stage-meta">
+              <p className="eyebrow">Before you apply</p>
+              <KeyValueList
+                entries={[
+                  {
+                    label: 'Change record',
+                    value: changeSummary.trim() || 'Uses default apply summary',
+                  },
+                  {
+                    label: 'Merge model',
+                    value: 'Live config snapshot + one JSON draft',
+                  },
+                  {
+                    label: 'History posture',
+                    value: currentRevisionId
+                      ? `Apply writes a new revision after ${currentRevisionId}`
+                      : 'Apply writes the first stored revision',
+                  },
+                ]}
+              />
+            </div>
+          </section>
+
           <div className="authoring-section-stack authoring-primary-column">
             <AuthoringSection
               title="Draft details"
@@ -593,537 +688,549 @@ export function ConfigurationPage(): JSX.Element {
               )}
             </AuthoringSection>
           </div>
-
-          <AuthoringGuide
-            className="authoring-sidebar-rail authoring-support-rail"
-            eyebrow="Apply Path"
-            title="Review the authoring posture"
-            summary="The editor works against the live logging config snapshot, validation stays server-backed, and apply still posts the full merged config through the config-history endpoint."
-            collapsible
-            defaultOpen={editorIsDirty || validationBusy || Boolean(validationResult)}
-            openLabel="Show authoring posture"
-            closeLabel="Hide authoring posture"
-            facts={[
-              { label: 'Revision', value: currentRevisionId ?? 'No stored revision yet' },
-              { label: 'Draft status', value: validationStatus },
-              { label: 'Rules in scope', value: rulesQuery.data?.length ?? 0 },
-              { label: 'History entries', value: historyRevisions.length },
-            ]}
-            actions={(
-              <>
-                <Button busy={applyMutation.isPending} tone="primary" onClick={applyConfig}>
-                  Apply config
-                </Button>
-                <Button busy={validationBusy} onClick={() => void validateConfig()}>
-                  {validationBusy ? 'Validating...' : 'Validate config'}
-                </Button>
-                <Button disabled={!editorIsDirty || !configLoaded} onClick={resetConfigEditor}>
-                  Reset to saved config
-                </Button>
-                <Button disabled={!configLoaded} onClick={() => configLoaded ? downloadLoggingConfig(cloneLoggingConfig(configLoaded), 'plugcore-config.yaml') : undefined}>
-                  Export YAML
-                </Button>
-              </>
-            )}
-          >
-            <Badge tone={editorIsDirty ? 'warning' : 'success'}>
-              {editorIsDirty ? 'Unsaved draft' : 'Saved config in sync'}
-            </Badge>
-          </AuthoringGuide>
-        </div>
         </Card>
       )}
+      rail={(
+        <AuthoringGuide
+          className="authoring-sidebar-rail authoring-support-rail"
+          eyebrow="Apply path"
+          title="Keep one revision decision in view"
+          summary="Apply, validation, and YAML export all stay tied to the same live config snapshot so the admin API only records one deliberate revision."
+          collapsible
+          open={reviewGuideOpen}
+          onOpenChange={setReviewGuideOpen}
+          openLabel="Show review guide"
+          closeLabel="Hide review guide"
+          facts={[
+            { label: 'Current revision', value: currentRevisionId ?? 'No stored revision yet' },
+            { label: 'Draft status', value: validationStatus },
+            { label: 'Rules in scope', value: rulesQuery.data?.length ?? 0 },
+            { label: 'History entries', value: historyRevisions.length },
+          ]}
+          actions={(
+            <>
+              <Button busy={applyMutation.isPending} tone="primary" onClick={applyConfig}>
+                Apply config
+              </Button>
+              <Button busy={validationBusy} onClick={() => void validateConfig()}>
+                {validationBusy ? 'Validating...' : 'Validate config'}
+              </Button>
+              <Button disabled={!editorIsDirty || !configLoaded} onClick={resetConfigEditor}>
+                Reset to saved config
+              </Button>
+              <Button disabled={!configLoaded} onClick={() => configLoaded ? downloadLoggingConfig(cloneLoggingConfig(configLoaded), 'plugcore-config.yaml') : undefined}>
+                Export YAML
+              </Button>
+            </>
+          )}
+        >
+          <Badge tone={validationBusy ? 'info' : validationResult ? (validationResult.valid ? 'success' : 'warning') : editorIsDirty ? 'warning' : 'muted'}>
+            {validationBusy
+              ? 'Validation running'
+              : validationResult
+                ? validationResult.valid
+                  ? 'Review ready'
+                  : 'Fix issues before apply'
+                : editorIsDirty
+                  ? 'Draft needs review'
+                  : 'Using saved config'}
+          </Badge>
+          <p className="muted-copy">
+            History preview, import/export, and rule controls stay below as supporting evidence so the draft and its diagnostics remain the dominant surface.
+          </p>
+        </AuthoringGuide>
+      )}
       sections={(
-        <>
+        <div className="page-stack configuration-support-stack">
           <Card
-        {...withHelpId({
-          title: 'Import / Export',
-          subtitle: 'Translate OTel Collector or Fluent Bit outputs into a PlugCore draft, then export the current config in a reusable format.',
-          className: 'configuration-interop-card authoring-workspace-card',
-        }, 'config-interop')}
-      >
-        <div className="configuration-interop-grid">
-          <section className="authoring-section-stack configuration-interop-main authoring-primary-column">
-            <div className="authoring-preview-panel-head">
-              <div>
-                <h2>Import preview</h2>
-                <p className="muted-copy">Translate external config into a PlugCore draft before you load it into the live editor.</p>
-              </div>
-            </div>
-            <AuthoringSection
-              title="Source details"
-              summary="Drop a file, paste config text, translate it, and load the resulting PlugCore draft into the editor once it looks right."
-              layout="stack"
-            >
-              <Field
-                {...withHelpId({
-                  label: 'Source format',
-                  hint: IMPORT_FORMAT_OPTIONS.find((option) => option.value === importFormat)?.hint,
-                }, 'config-interop')}
-              >
-                <SelectInput value={importFormat} onChange={(event) => setImportFormat(event.currentTarget.value as ConfigImportResponse['format'])}>
-                  {IMPORT_FORMAT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </SelectInput>
-              </Field>
-
-              <input
-                id={importSourceInputId}
-                className="sr-only"
-                type="file"
-                accept=".yaml,.yml,.json,.conf,.ini,.txt"
-                aria-label="Import config file"
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = '';
-                  if (file) {
-                    void loadImportFile(file).catch((error) => {
-                      pushToast(getRequestErrorMessage(error, 'Failed to read file'), 'error');
-                    });
-                  }
-                }}
-              />
-
-              <label
-                htmlFor={importSourceInputId}
-                className={importDragActive ? 'import-dropzone import-dropzone-active' : 'import-dropzone'}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setImportDragActive(true);
-                }}
-                onDragEnter={(event) => {
-                  event.preventDefault();
-                  setImportDragActive(true);
-                }}
-                onDragLeave={(event) => {
-                  event.preventDefault();
-                  setImportDragActive(false);
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setImportDragActive(false);
-                  const file = event.dataTransfer.files?.[0];
-                  if (file) {
-                    void loadImportFile(file).catch((error) => {
-                      pushToast(getRequestErrorMessage(error, 'Failed to read file'), 'error');
-                    });
-                  }
-                }}
-              >
-                <strong>{importSourceName || 'Drop a config file here or click to choose one'}</strong>
-                <span>Accepted: OTel Collector YAML, Fluent Bit output blocks, and native PlugCore YAML/JSON.</span>
-              </label>
-
-              <div className="authoring-preview-grid">
-                <Field
-                  {...withHelpId({
-                    label: 'Source config',
-                    hint: importSourceName ? `Loaded from ${importSourceName}` : 'Paste config here if you prefer not to upload a file.',
-                  }, 'config-interop')}
-                >
-                  <TextArea
-                    rows={16}
-                    value={importSourceText}
-                    onChange={(event) => {
-                      setImportSourceText(event.currentTarget.value);
-                      setImportPreview(null);
-                    }}
-                    placeholder="Paste OTel Collector YAML, Fluent Bit [OUTPUT] blocks, or PlugCore config here."
-                  />
-                </Field>
-                <Field
-                  {...withHelpId({
-                    label: 'Translated PlugCore config',
-                    hint: importPreview ? importPreview.summary : 'Translate to see the PlugCore draft that will load into the JSON editor.',
-                  }, 'config-interop')}
-                >
-                  {importPreview ? (
-                    <CodeBlock className="code-block-review" language="json" value={JSON.stringify(importPreview.config, null, 2)} />
-                  ) : (
-                    <Notice tone="info">Translate a source config to preview the PlugCore logging draft here.</Notice>
-                  )}
-                </Field>
-              </div>
-            </AuthoringSection>
-
-            {importPreview?.warnings.length ? (
-              <Notice tone="warning">
-                <strong>Translation warnings</strong>
-                <ul className="compact-list">
-                  {importPreview.warnings.map((warning) => (
-                    <li key={warning}>{warning}</li>
-                  ))}
-                </ul>
-              </Notice>
-            ) : null}
-
-            <div className="button-row">
-              <Button busy={importBusy} tone="primary" onClick={translateImportConfig}>
-                {importBusy ? 'Translating...' : 'Translate config'}
-              </Button>
-              <Button disabled={!importPreview} onClick={loadImportedConfigIntoEditor}>
-                Load into editor
-              </Button>
-            </div>
-          </section>
-
-          <section className="authoring-section-stack configuration-interop-rail authoring-support-rail">
-            <div className="authoring-preview-panel-head">
-              <div>
-                <h2>Export preview</h2>
-                <p className="muted-copy">Render the persisted config into a shareable format without mixing in unsaved editor state.</p>
-              </div>
-            </div>
-            <AuthoringGuide
-              className="authoring-sidebar-rail authoring-support-rail"
-              eyebrow="Export"
-              title="Render the current config"
-              summary="Choose the format you want to share. Export preview always reflects the current live logging config snapshot rather than any unsaved editor draft."
-              collapsible
-              defaultOpen={false}
-              openLabel="Show export details"
-              closeLabel="Hide export details"
-              facts={[
-                { label: 'Preview state', value: exportStatus },
-                { label: 'OTel export', value: otelExportSupported ? 'Supported by current outputs' : 'Needs OTLP or supported HTTP partner output' },
-              ]}
-            >
-              <Field
-                {...withHelpId({
-                  label: 'Export format',
-                  hint: EXPORT_FORMAT_OPTIONS.find((option) => option.value === exportFormat)?.hint,
-                }, 'config-interop')}
-              >
-                <SelectInput value={exportFormat} onChange={(event) => setExportFormat(event.currentTarget.value as ConfigExportResponse['format'])}>
-                  {EXPORT_FORMAT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </SelectInput>
-              </Field>
-            </AuthoringGuide>
-
-            <div className="button-row">
-              <Button
-                onClick={() => exportPreview ? downloadTextFile(exportPreview.content, exportPreview.fileName, exportPreview.mediaType) : undefined}
-                disabled={!exportPreview}
-              >
-                Download export
-              </Button>
-            </div>
-
-            {exportBusy ? (
-              <Notice tone="info">Refreshing export preview...</Notice>
-            ) : exportPreview ? (
-              <CodeBlock className="code-block-review" language={exportFormat === 'json' ? 'json' : 'yaml'} value={exportPreview.content} />
-            ) : exportError ? (
-              <Notice tone={exportFormat === 'otel' && !otelExportSupported ? 'info' : 'warning'}>
-                {exportError}
-              </Notice>
-            ) : (
-              <Notice tone="warning">Export preview is unavailable right now.</Notice>
-            )}
-
-            {exportPreview?.warnings.length ? (
-              <Notice tone="warning">
-                <strong>Export warnings</strong>
-                <ul className="compact-list">
-                  {exportPreview.warnings.map((warning) => (
-                    <li key={warning}>{warning}</li>
-                  ))}
-                </ul>
-              </Notice>
-            ) : null}
-          </section>
-        </div>
-          </Card>
-
-          <Card
-        {...withHelpId({
-          title: 'Rules',
-          subtitle: 'Create, update, test, and delete route-level logging rules.',
-          className: 'configuration-rules-card authoring-workspace-card',
-        }, 'rule-overrides')}
-      >
-        {rulesLoading ? <Notice tone="info">Loading the current rule list.</Notice> : null}
-        {rulesUnavailable ? (
-          <Notice tone="danger">
-            PlugCore could not load the current rules. Check the admin API and retry before making edits from this page.
-            <div className="button-row">
-              <Button onClick={() => void rulesQuery.refetch()}>Retry loading rules</Button>
-            </div>
-          </Notice>
-        ) : null}
-
-        <div className="configuration-rules-layout">
-          <div className="authoring-section-stack authoring-primary-column">
-            {!rulesUnavailable ? (
-              <AuthoringSection
-                title="Rule inventory"
-                summary="Keep the live rule table visible while you draft changes so match stats and dry-run actions stay easy to compare."
-                layout="stack"
-              >
-                <DataTable
-                  columns={[
-                    { key: 'id', header: 'Rule', render: (row) => row.id ?? '(generated)' },
-                    { key: 'enabled', header: 'Enabled', render: (row) => <Badge tone={row.enabled === false ? 'warning' : 'success'}>{row.enabled === false ? 'disabled' : 'enabled'}</Badge> },
-                    { key: 'match', header: 'Match', render: (row) => JSON.stringify(row.match) },
-                    { key: 'matches', header: 'Matches', render: (row) => row.stats?.totalMatches ?? 0 },
-                    { key: 'last', header: 'Last match', render: (row) => row.stats?.lastMatchAt ? formatRelativeTime(row.stats.lastMatchAt) : 'Never' },
-                    {
-                      key: 'actions',
-                      header: 'Actions',
-                      render: (row) => {
-                        const nextRuleTestId = row.id ?? '(generated)';
-                        const testingRule = testRuleMutation.isPending && ruleTestId === nextRuleTestId;
-
-                        return (
-                          <div className="button-row">
-                            <Button onClick={() => setRuleDraft({
-                              mode: 'update',
-                              id: row.id ?? '',
-                              enabled: row.enabled !== false,
-                              path: Array.isArray(row.match?.path) ? row.match.path.join(',') : String(row.match?.path ?? ''),
-                              methods: row.match?.methods?.join(',') ?? '',
-                              clientIp: Array.isArray(row.match?.clientIp) ? row.match.clientIp.join(',') : String(row.match?.clientIp ?? ''),
-                              headersJson: JSON.stringify(row.match?.headers ?? {}, null, 2),
-                              configJson: JSON.stringify(row.config ?? {}, null, 2),
-                              deliveryJson: JSON.stringify(row.delivery ?? {}, null, 2),
-                            })}>
-                              Edit
-                            </Button>
-                            <Button
-                              disabled={testRuleMutation.isPending}
-                              onClick={async () => {
-                                setRuleTestId(nextRuleTestId);
-                                setHistoryError(null);
-                                const response = await testRuleMutation.mutateAsync({
-                                  id: row.id,
-                                  match: row.match,
-                                  config: row.config,
-                                  delivery: row.delivery,
-                                  enabled: row.enabled,
-                                });
-                                if (response.ok) {
-                                  setHistoryPayload(response.body as unknown as Record<string, unknown>);
-                                } else {
-                                  setHistoryPayload(null);
-                                  pushToast(response.body && 'error' in response.body ? response.body.error : 'Rule test failed', 'error');
-                                }
-                                setRuleTestId(null);
-                              }}
-                            >
-                              {testingRule ? 'Testing...' : 'Test'}
-                            </Button>
-                            <Button tone="danger" onClick={async () => {
-                              if (!row.id) return;
-                              const response = await deleteRuleMutation.mutateAsync(row.id);
-                              if (response.ok) {
-                                pushToast('Rule deleted.', 'success');
-                              } else {
-                                pushToast(response.body && 'error' in response.body ? response.body.error : 'Delete failed', 'error');
-                              }
-                            }}>
-                              Delete
-                            </Button>
-                          </div>
-                        );
-                      },
-                    },
-                  ]}
-                  rows={rulesQuery.data ?? []}
-                  getRowKey={(row, index) => row.id ?? `rule-${index}`}
-                  emptyMessage="No rules configured yet. Create a rule to tailor logging by route or client."
-                />
-              </AuthoringSection>
-            ) : null}
-          </div>
-
-          <div className="authoring-section-stack authoring-support-rail">
-            <AuthoringSection
-              title="Rule draft"
-              summary="Create or update one rule at a time, then use the table actions to dry-run or edit an existing rule without losing the current draft context."
-            >
-              <Field {...withHelpId({ label: 'Mode' }, 'rule-overrides')}>
-                <SelectInput value={ruleDraft.mode} onChange={(event) => setRuleDraftValue('mode', event.currentTarget.value as 'create' | 'update')}>
-                  <option value="create">Create</option>
-                  <option value="update">Update</option>
-                </SelectInput>
-              </Field>
-              <Field
-                {...withHelpId({
-                  label: 'Rule ID',
-                  hint: ruleDraft.mode === 'update'
-                    ? 'Use Edit from the table or enter the exact rule ID you want to update.'
-                    : 'Optional. Leave blank to let PlugCore generate an ID for a new rule.',
-                }, 'rule-overrides')}
-              >
-                <TextInput value={ruleDraft.id} onChange={(event) => setRuleDraftValue('id', event.currentTarget.value)} />
-              </Field>
-              <Field {...withHelpId({ label: 'Enabled' }, 'rule-overrides')}>
-                <SelectInput value={ruleDraft.enabled ? 'true' : 'false'} onChange={(event) => setRuleDraftValue('enabled', event.currentTarget.value === 'true')}>
-                  <option value="true">enabled</option>
-                  <option value="false">disabled</option>
-                </SelectInput>
-              </Field>
-              <Field {...withHelpId({ label: 'Path' }, 'rule-overrides')}>
-                <TextInput value={ruleDraft.path} onChange={(event) => setRuleDraftValue('path', event.currentTarget.value)} placeholder="/checkout" />
-              </Field>
-              <Field {...withHelpId({ label: 'Methods' }, 'rule-overrides')}>
-                <TextInput value={ruleDraft.methods} onChange={(event) => setRuleDraftValue('methods', event.currentTarget.value)} placeholder="GET, POST" />
-              </Field>
-              <Field {...withHelpId({ label: 'Client IP' }, 'rule-overrides')}>
-                <TextInput value={ruleDraft.clientIp} onChange={(event) => setRuleDraftValue('clientIp', event.currentTarget.value)} placeholder="10.0.0.0/24" />
-              </Field>
-            </AuthoringSection>
-
-            <AuthoringSection
-              title="JSON overrides"
-              summary="Keep headers, config overrides, and delivery overrides together so route-level divergence is still readable before you send the request."
-              collapsible
-              defaultOpen={Boolean(
-                ruleDraft.headersJson.trim()
-                || ruleDraft.configJson.trim()
-                || ruleDraft.deliveryJson.trim(),
-              )}
-              openLabel="Show JSON overrides"
-              closeLabel="Hide JSON overrides"
-            >
-              <Field {...withHelpId({ label: 'Headers JSON' }, 'rule-overrides')}>
-                <TextArea rows={5} value={ruleDraft.headersJson} onChange={(event) => setRuleDraftValue('headersJson', event.currentTarget.value)} />
-              </Field>
-              <Field {...withHelpId({ label: 'Config override JSON' }, 'rule-overrides')}>
-                <TextArea rows={5} value={ruleDraft.configJson} onChange={(event) => setRuleDraftValue('configJson', event.currentTarget.value)} />
-              </Field>
-              <Field {...withHelpId({ label: 'Delivery JSON' }, 'rule-overrides')}>
-                <TextArea rows={5} value={ruleDraft.deliveryJson} onChange={(event) => setRuleDraftValue('deliveryJson', event.currentTarget.value)} />
-              </Field>
-            </AuthoringSection>
-
-            {ruleUpdateRequiresId ? (
-              <Notice tone="warning">Update mode needs a Rule ID before PlugCore can send the request.</Notice>
-            ) : null}
-            <div className="button-row">
-              <Button busy={createRuleMutation.isPending || updateRuleMutation.isPending} tone="primary" disabled={ruleUpdateRequiresId} onClick={submitRule}>
-                {ruleDraft.mode === 'create' ? 'Create rule' : 'Update rule'}
-              </Button>
-            </div>
-          </div>
-        </div>
-          </Card>
-
-          <Card
-        {...withHelpId({
-          title: 'Config history',
-          subtitle: 'Inspect revisions, open sanitized snapshots and diffs, then roll back safely.',
-          className: 'configuration-history-card authoring-workspace-card',
-        }, 'config-history')}
-      >
-        {historyLoading ? <Notice tone="info">Loading config history.</Notice> : null}
-        {historyUnavailable ? (
-          <Notice tone="danger">
-            PlugCore could not load config history. Check the admin API and retry before previewing diffs or rolling back.
-            <div className="button-row">
-              <Button onClick={() => void historyQuery.refetch()}>Retry loading history</Button>
-            </div>
-          </Notice>
-        ) : null}
-        <div className="configuration-history-layout">
-          <div className="authoring-section-stack authoring-primary-column">
-            <AuthoringSection
-              title="Revision controls"
-              summary="Pick a stored revision first, then preview the snapshot, inspect its diff, or roll back when you are ready."
-              layout="stack"
-            >
-              <Field {...withHelpId({ label: 'Selected revision' }, 'config-history')}>
-                <SelectInput value={selectedRevisionId} onChange={(event) => setSelectedRevisionId(event.currentTarget.value)}>
-                  <option value="">Choose a revision</option>
-                  {historyRevisions.map((revision) => (
-                    <option key={revision.id} value={revision.id}>
-                      #{revision.sequence} {revision.id} {revision.isCurrent ? '(current)' : ''}
-                    </option>
-                  ))}
-                </SelectInput>
-              </Field>
-              <div className="button-row">
-                <Button busy={historyBusy} disabled={!selectedRevisionId || historyUnavailable} onClick={previewSelectedRevision}>
-                  {historyBusy ? 'Loading preview...' : 'View revision'}
-                </Button>
-                <Button onClick={() => {
-                  if (selectedRevision?.baseRevisionId) {
-                    void previewDiff(selectedRevision.baseRevisionId, selectedRevision.id);
-                  } else {
-                    pushToast('Selected revision has no previous baseline for diff.', 'error');
-                  }
-                }} disabled={!selectedRevisionId || historyBusy || historyUnavailable}>
-                  View diff
-                </Button>
-                <Button busy={rollbackMutation.isPending} tone="danger" disabled={!selectedRevisionId || historyUnavailable} onClick={rollbackSelectedRevision}>
-                  Roll back
-                </Button>
-              </div>
-            </AuthoringSection>
-
-            {!historyLoading && !historyUnavailable ? (
-              <DataTable
-                columns={[
-                  { key: 'id', header: 'Revision', render: (row) => <span className="mono-text">{row.id}</span> },
-                  {
-                    key: 'when',
-                    header: 'When',
-                    render: (row) => (
-                      <div className="table-value-stack">
-                        <span className="timestamp-text">{formatTime(row.createdAt)}</span>
-                        <span className="table-subtle">{formatRelativeTime(row.createdAt)}</span>
-                      </div>
-                    ),
-                  },
-                  { key: 'source', header: 'Source', render: (row) => row.source },
-                  { key: 'summary', header: 'Summary', render: (row) => row.changeSummary || 'Updated configuration' },
-                  { key: 'changes', header: 'Changes', render: (row) => row.diffSummary?.total ?? 0 },
-                ]}
-                rows={historyRevisions}
-                getRowKey={(row) => row.id}
-                emptyMessage="No config revisions recorded yet."
-              />
-            ) : null}
-          </div>
-
-          <AuthoringGuide
-            className="authoring-sidebar-rail authoring-support-rail"
-            eyebrow="Preview"
-            title="Selected history payload"
-            summary="History previews stay sanitized. Use them to inspect stored snapshots and diffs without accidentally treating the editor draft as the source of truth."
-            collapsible
-            open={historyPreviewExpanded}
-            onOpenChange={setHistoryPreviewOpen}
-            openLabel="Show history payload"
-            closeLabel="Hide history payload"
-            facts={[
-              { label: 'Selected revision', value: selectedRevisionId || 'Choose a revision first' },
-              { label: 'Current revision', value: currentRevisionId ?? 'Unavailable' },
-              { label: 'Preview mode', value: historyPayload ? 'Loaded' : historyBusy ? 'Loading' : 'Idle' },
-            ]}
+            {...withHelpId({
+              title: 'Config history',
+              subtitle: 'Inspect revisions, open sanitized snapshots and diffs, then roll back safely.',
+              className: 'configuration-history-card authoring-workspace-card configuration-support-card',
+            }, 'config-history')}
           >
-            {historyBusy ? (
-              <Notice tone="info">Loading the selected revision preview.</Notice>
-            ) : historyError ? (
+            {historyLoading ? <Notice tone="info">Loading config history.</Notice> : null}
+            {historyUnavailable ? (
               <Notice tone="danger">
-                {historyError}. Choose another revision or retry once the admin API responds again.
+                PlugCore could not load config history. Check the admin API and retry before previewing diffs or rolling back.
+                <div className="button-row">
+                  <Button onClick={() => void historyQuery.refetch()}>Retry loading history</Button>
+                </div>
               </Notice>
-            ) : historyPayload ? (
-              <CodeBlock className="code-block-review" language="json" value={JSON.stringify(historyPayload, null, 2)} />
-            ) : (
-              <Notice tone="info">Choose a revision and load a snapshot or diff to review it here.</Notice>
-            )}
-          </AuthoringGuide>
-        </div>
+            ) : null}
+            <div className="configuration-history-layout">
+              <div className="authoring-section-stack authoring-primary-column">
+                <AuthoringSection
+                  title="Revision controls"
+                  summary="Pick a stored revision first, then preview the snapshot, inspect its diff, or roll back when you are ready."
+                  layout="stack"
+                >
+                  <Field {...withHelpId({ label: 'Selected revision' }, 'config-history')}>
+                    <SelectInput value={selectedRevisionId} onChange={(event) => setSelectedRevisionId(event.currentTarget.value)}>
+                      <option value="">Choose a revision</option>
+                      {historyRevisions.map((revision) => (
+                        <option key={revision.id} value={revision.id}>
+                          #{revision.sequence} {revision.id} {revision.isCurrent ? '(current)' : ''}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                  <div className="button-row">
+                    <Button busy={historyBusy} disabled={!selectedRevisionId || historyUnavailable} onClick={previewSelectedRevision}>
+                      {historyBusy ? 'Loading preview...' : 'View revision'}
+                    </Button>
+                    <Button onClick={() => {
+                      if (selectedRevision?.baseRevisionId) {
+                        void previewDiff(selectedRevision.baseRevisionId, selectedRevision.id);
+                      } else {
+                        pushToast('Selected revision has no previous baseline for diff.', 'error');
+                      }
+                    }} disabled={!selectedRevisionId || historyBusy || historyUnavailable}>
+                      View diff
+                    </Button>
+                    <Button busy={rollbackMutation.isPending} tone="danger" disabled={!selectedRevisionId || historyUnavailable} onClick={rollbackSelectedRevision}>
+                      Roll back
+                    </Button>
+                  </div>
+                </AuthoringSection>
+
+                {!historyLoading && !historyUnavailable ? (
+                  <DataTable
+                    columns={[
+                      { key: 'id', header: 'Revision', render: (row) => <span className="mono-text">{row.id}</span> },
+                      {
+                        key: 'when',
+                        header: 'When',
+                        render: (row) => (
+                          <div className="table-value-stack">
+                            <span className="timestamp-text">{formatTime(row.createdAt)}</span>
+                            <span className="table-subtle">{formatRelativeTime(row.createdAt)}</span>
+                          </div>
+                        ),
+                      },
+                      { key: 'source', header: 'Source', render: (row) => row.source },
+                      { key: 'summary', header: 'Summary', render: (row) => row.changeSummary || 'Updated configuration' },
+                      { key: 'changes', header: 'Changes', render: (row) => row.diffSummary?.total ?? 0 },
+                    ]}
+                    rows={historyRevisions}
+                    getRowKey={(row) => row.id}
+                    emptyMessage="No config revisions recorded yet."
+                  />
+                ) : null}
+              </div>
+
+              <AuthoringGuide
+                className="authoring-sidebar-rail authoring-support-rail"
+                eyebrow="Preview"
+                title="Selected history payload"
+                summary="History previews stay sanitized. Use them to inspect stored snapshots and diffs without accidentally treating the editor draft as the source of truth."
+                collapsible
+                open={historyPreviewExpanded}
+                onOpenChange={setHistoryPreviewOpen}
+                openLabel="Show history payload"
+                closeLabel="Hide history payload"
+                facts={[
+                  { label: 'Selected revision', value: selectedRevisionId || 'Choose a revision first' },
+                  { label: 'Current revision', value: currentRevisionId ?? 'Unavailable' },
+                  { label: 'Preview mode', value: historyPayload ? 'Loaded' : historyBusy ? 'Loading' : 'Idle' },
+                ]}
+              >
+                {historyBusy ? (
+                  <Notice tone="info">Loading the selected revision preview.</Notice>
+                ) : historyError ? (
+                  <Notice tone="danger">
+                    {historyError}. Choose another revision or retry once the admin API responds again.
+                  </Notice>
+                ) : historyPayload ? (
+                  <CodeBlock className="code-block-review" language="json" value={JSON.stringify(historyPayload, null, 2)} />
+                ) : (
+                  <Notice tone="info">Choose a revision and load a snapshot or diff to review it here.</Notice>
+                )}
+              </AuthoringGuide>
+            </div>
           </Card>
-        </>
+
+          <Card
+            {...withHelpId({
+              title: 'Import / Export',
+              subtitle: 'Translate OTel Collector or Fluent Bit outputs into a PlugCore draft, then export the current config in a reusable format.',
+              className: 'configuration-interop-card authoring-workspace-card configuration-support-card',
+            }, 'config-interop')}
+          >
+            <div className="configuration-interop-grid">
+              <section className="authoring-section-stack configuration-interop-main authoring-primary-column">
+                <div className="authoring-preview-panel-head">
+                  <div>
+                    <h2>Import preview</h2>
+                    <p className="muted-copy">Translate external config into a PlugCore draft before you load it into the live editor.</p>
+                  </div>
+                </div>
+                <AuthoringSection
+                  title="Source details"
+                  summary="Drop a file, paste config text, translate it, and load the resulting PlugCore draft into the editor once it looks right."
+                  layout="stack"
+                >
+                  <Field
+                    {...withHelpId({
+                      label: 'Source format',
+                      hint: IMPORT_FORMAT_OPTIONS.find((option) => option.value === importFormat)?.hint,
+                    }, 'config-interop')}
+                  >
+                    <SelectInput value={importFormat} onChange={(event) => setImportFormat(event.currentTarget.value as ConfigImportResponse['format'])}>
+                      {IMPORT_FORMAT_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+
+                  <input
+                    id={importSourceInputId}
+                    className="sr-only"
+                    type="file"
+                    accept=".yaml,.yml,.json,.conf,.ini,.txt"
+                    aria-label="Import config file"
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = '';
+                      if (file) {
+                        void loadImportFile(file).catch((error) => {
+                          pushToast(getRequestErrorMessage(error, 'Failed to read file'), 'error');
+                        });
+                      }
+                    }}
+                  />
+
+                  <label
+                    htmlFor={importSourceInputId}
+                    className={importDragActive ? 'import-dropzone import-dropzone-active' : 'import-dropzone'}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setImportDragActive(true);
+                    }}
+                    onDragEnter={(event) => {
+                      event.preventDefault();
+                      setImportDragActive(true);
+                    }}
+                    onDragLeave={(event) => {
+                      event.preventDefault();
+                      setImportDragActive(false);
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      setImportDragActive(false);
+                      const file = event.dataTransfer.files?.[0];
+                      if (file) {
+                        void loadImportFile(file).catch((error) => {
+                          pushToast(getRequestErrorMessage(error, 'Failed to read file'), 'error');
+                        });
+                      }
+                    }}
+                  >
+                    <strong>{importSourceName || 'Drop a config file here or click to choose one'}</strong>
+                    <span>Accepted: OTel Collector YAML, Fluent Bit output blocks, and native PlugCore YAML/JSON.</span>
+                  </label>
+
+                  <div className="authoring-preview-grid">
+                    <Field
+                      {...withHelpId({
+                        label: 'Source config',
+                        hint: importSourceName ? `Loaded from ${importSourceName}` : 'Paste config here if you prefer not to upload a file.',
+                      }, 'config-interop')}
+                    >
+                      <TextArea
+                        rows={16}
+                        value={importSourceText}
+                        onChange={(event) => {
+                          setImportSourceText(event.currentTarget.value);
+                          setImportPreview(null);
+                        }}
+                        placeholder="Paste OTel Collector YAML, Fluent Bit [OUTPUT] blocks, or PlugCore config here."
+                      />
+                    </Field>
+                    <Field
+                      {...withHelpId({
+                        label: 'Translated PlugCore config',
+                        hint: importPreview ? importPreview.summary : 'Translate to see the PlugCore draft that will load into the JSON editor.',
+                      }, 'config-interop')}
+                    >
+                      {importPreview ? (
+                        <CodeBlock className="code-block-review" language="json" value={JSON.stringify(importPreview.config, null, 2)} />
+                      ) : (
+                        <Notice tone="info">Translate a source config to preview the PlugCore logging draft here.</Notice>
+                      )}
+                    </Field>
+                  </div>
+                </AuthoringSection>
+
+                {importPreview?.warnings.length ? (
+                  <Notice tone="warning">
+                    <strong>Translation warnings</strong>
+                    <ul className="compact-list">
+                      {importPreview.warnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
+                  </Notice>
+                ) : null}
+
+                <div className="button-row">
+                  <Button busy={importBusy} tone="primary" onClick={translateImportConfig}>
+                    {importBusy ? 'Translating...' : 'Translate config'}
+                  </Button>
+                  <Button disabled={!importPreview} onClick={loadImportedConfigIntoEditor}>
+                    Load into editor
+                  </Button>
+                </div>
+              </section>
+
+              <section className="authoring-section-stack configuration-interop-rail authoring-support-rail">
+                <div className="authoring-preview-panel-head">
+                  <div>
+                    <h2>Export preview</h2>
+                    <p className="muted-copy">Render the persisted config into a shareable format without mixing in unsaved editor state.</p>
+                  </div>
+                </div>
+                <AuthoringGuide
+                  className="authoring-sidebar-rail authoring-support-rail"
+                  eyebrow="Export"
+                  title="Render the current config"
+                  summary="Choose the format you want to share. Export preview always reflects the current live logging config snapshot rather than any unsaved editor draft."
+                  collapsible
+                  defaultOpen={false}
+                  openLabel="Show export details"
+                  closeLabel="Hide export details"
+                  facts={[
+                    { label: 'Preview state', value: exportStatus },
+                    { label: 'OTel export', value: otelExportSupported ? 'Supported by current outputs' : 'Needs OTLP or supported HTTP partner output' },
+                  ]}
+                >
+                  <Field
+                    {...withHelpId({
+                      label: 'Export format',
+                      hint: EXPORT_FORMAT_OPTIONS.find((option) => option.value === exportFormat)?.hint,
+                    }, 'config-interop')}
+                  >
+                    <SelectInput value={exportFormat} onChange={(event) => setExportFormat(event.currentTarget.value as ConfigExportResponse['format'])}>
+                      {EXPORT_FORMAT_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                </AuthoringGuide>
+
+                <div className="button-row">
+                  <Button
+                    onClick={() => exportPreview ? downloadTextFile(exportPreview.content, exportPreview.fileName, exportPreview.mediaType) : undefined}
+                    disabled={!exportPreview}
+                  >
+                    Download export
+                  </Button>
+                </div>
+
+                {exportBusy ? (
+                  <Notice tone="info">Refreshing export preview...</Notice>
+                ) : exportPreview ? (
+                  <CodeBlock className="code-block-review" language={exportFormat === 'json' ? 'json' : 'yaml'} value={exportPreview.content} />
+                ) : exportError ? (
+                  <Notice tone={exportFormat === 'otel' && !otelExportSupported ? 'info' : 'warning'}>
+                    {exportError}
+                  </Notice>
+                ) : (
+                  <Notice tone="warning">Export preview is unavailable right now.</Notice>
+                )}
+
+                {exportPreview?.warnings.length ? (
+                  <Notice tone="warning">
+                    <strong>Export warnings</strong>
+                    <ul className="compact-list">
+                      {exportPreview.warnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
+                  </Notice>
+                ) : null}
+              </section>
+            </div>
+          </Card>
+
+          <Card
+            {...withHelpId({
+              title: 'Rules',
+              subtitle: 'Create, update, test, and delete route-level logging rules.',
+              className: 'configuration-rules-card authoring-workspace-card configuration-support-card',
+            }, 'rule-overrides')}
+          >
+            {rulesLoading ? <Notice tone="info">Loading the current rule list.</Notice> : null}
+            {rulesUnavailable ? (
+              <Notice tone="danger">
+                PlugCore could not load the current rules. Check the admin API and retry before making edits from this page.
+                <div className="button-row">
+                  <Button onClick={() => void rulesQuery.refetch()}>Retry loading rules</Button>
+                </div>
+              </Notice>
+            ) : null}
+
+            <div className="configuration-rules-layout">
+              <div className="authoring-section-stack authoring-primary-column">
+                {!rulesUnavailable ? (
+                  <AuthoringSection
+                    title="Rule inventory"
+                    summary="Keep the live rule table visible while you draft changes so match stats and dry-run actions stay easy to compare."
+                    layout="stack"
+                  >
+                    <DataTable
+                      columns={[
+                        { key: 'id', header: 'Rule', render: (row) => row.id ?? '(generated)' },
+                        { key: 'enabled', header: 'Enabled', render: (row) => <Badge tone={row.enabled === false ? 'warning' : 'success'}>{row.enabled === false ? 'disabled' : 'enabled'}</Badge> },
+                        { key: 'match', header: 'Match', render: (row) => JSON.stringify(row.match) },
+                        { key: 'matches', header: 'Matches', render: (row) => row.stats?.totalMatches ?? 0 },
+                        { key: 'last', header: 'Last match', render: (row) => row.stats?.lastMatchAt ? formatRelativeTime(row.stats.lastMatchAt) : 'Never' },
+                        {
+                          key: 'actions',
+                          header: 'Actions',
+                          render: (row) => {
+                            const nextRuleTestId = row.id ?? '(generated)';
+                            const testingRule = testRuleMutation.isPending && ruleTestId === nextRuleTestId;
+
+                            return (
+                              <div className="button-row">
+                                <Button onClick={() => setRuleDraft({
+                                  mode: 'update',
+                                  id: row.id ?? '',
+                                  enabled: row.enabled !== false,
+                                  path: Array.isArray(row.match?.path) ? row.match.path.join(',') : String(row.match?.path ?? ''),
+                                  methods: row.match?.methods?.join(',') ?? '',
+                                  clientIp: Array.isArray(row.match?.clientIp) ? row.match.clientIp.join(',') : String(row.match?.clientIp ?? ''),
+                                  headersJson: JSON.stringify(row.match?.headers ?? {}, null, 2),
+                                  configJson: JSON.stringify(row.config ?? {}, null, 2),
+                                  deliveryJson: JSON.stringify(row.delivery ?? {}, null, 2),
+                                })}>
+                                  Edit
+                                </Button>
+                                <Button
+                                  disabled={testRuleMutation.isPending}
+                                  onClick={async () => {
+                                    setRuleTestId(nextRuleTestId);
+                                    setHistoryError(null);
+                                    const response = await testRuleMutation.mutateAsync({
+                                      id: row.id,
+                                      match: row.match,
+                                      config: row.config,
+                                      delivery: row.delivery,
+                                      enabled: row.enabled,
+                                    });
+                                    if (response.ok) {
+                                      setHistoryPayload(response.body as unknown as Record<string, unknown>);
+                                    } else {
+                                      setHistoryPayload(null);
+                                      pushToast(response.body && 'error' in response.body ? response.body.error : 'Rule test failed', 'error');
+                                    }
+                                    setRuleTestId(null);
+                                  }}
+                                >
+                                  {testingRule ? 'Testing...' : 'Test'}
+                                </Button>
+                                <Button tone="danger" onClick={async () => {
+                                  if (!row.id) return;
+                                  const response = await deleteRuleMutation.mutateAsync(row.id);
+                                  if (response.ok) {
+                                    pushToast('Rule deleted.', 'success');
+                                  } else {
+                                    pushToast(response.body && 'error' in response.body ? response.body.error : 'Delete failed', 'error');
+                                  }
+                                }}>
+                                  Delete
+                                </Button>
+                              </div>
+                            );
+                          },
+                        },
+                      ]}
+                      rows={rulesQuery.data ?? []}
+                      getRowKey={(row, index) => row.id ?? `rule-${index}`}
+                      emptyMessage="No rules configured yet. Create a rule to tailor logging by route or client."
+                    />
+                  </AuthoringSection>
+                ) : null}
+              </div>
+
+              <div className="authoring-section-stack authoring-support-rail">
+                <AuthoringSection
+                  title="Rule draft"
+                  summary="Create or update one rule at a time, then use the table actions to dry-run or edit an existing rule without losing the current draft context."
+                >
+                  <Field {...withHelpId({ label: 'Mode' }, 'rule-overrides')}>
+                    <SelectInput value={ruleDraft.mode} onChange={(event) => setRuleDraftValue('mode', event.currentTarget.value as 'create' | 'update')}>
+                      <option value="create">Create</option>
+                      <option value="update">Update</option>
+                    </SelectInput>
+                  </Field>
+                  <Field
+                    {...withHelpId({
+                      label: 'Rule ID',
+                      hint: ruleDraft.mode === 'update'
+                        ? 'Use Edit from the table or enter the exact rule ID you want to update.'
+                        : 'Optional. Leave blank to let PlugCore generate an ID for a new rule.',
+                    }, 'rule-overrides')}
+                  >
+                    <TextInput value={ruleDraft.id} onChange={(event) => setRuleDraftValue('id', event.currentTarget.value)} />
+                  </Field>
+                  <Field {...withHelpId({ label: 'Enabled' }, 'rule-overrides')}>
+                    <SelectInput value={ruleDraft.enabled ? 'true' : 'false'} onChange={(event) => setRuleDraftValue('enabled', event.currentTarget.value === 'true')}>
+                      <option value="true">enabled</option>
+                      <option value="false">disabled</option>
+                    </SelectInput>
+                  </Field>
+                  <Field {...withHelpId({ label: 'Path' }, 'rule-overrides')}>
+                    <TextInput value={ruleDraft.path} onChange={(event) => setRuleDraftValue('path', event.currentTarget.value)} placeholder="/checkout" />
+                  </Field>
+                  <Field {...withHelpId({ label: 'Methods' }, 'rule-overrides')}>
+                    <TextInput value={ruleDraft.methods} onChange={(event) => setRuleDraftValue('methods', event.currentTarget.value)} placeholder="GET, POST" />
+                  </Field>
+                  <Field {...withHelpId({ label: 'Client IP' }, 'rule-overrides')}>
+                    <TextInput value={ruleDraft.clientIp} onChange={(event) => setRuleDraftValue('clientIp', event.currentTarget.value)} placeholder="10.0.0.0/24" />
+                  </Field>
+                </AuthoringSection>
+
+                <AuthoringSection
+                  title="JSON overrides"
+                  summary="Keep headers, config overrides, and delivery overrides together so route-level divergence is still readable before you send the request."
+                  collapsible
+                  defaultOpen={Boolean(
+                    ruleDraft.headersJson.trim()
+                    || ruleDraft.configJson.trim()
+                    || ruleDraft.deliveryJson.trim(),
+                  )}
+                  openLabel="Show JSON overrides"
+                  closeLabel="Hide JSON overrides"
+                >
+                  <Field {...withHelpId({ label: 'Headers JSON' }, 'rule-overrides')}>
+                    <TextArea rows={5} value={ruleDraft.headersJson} onChange={(event) => setRuleDraftValue('headersJson', event.currentTarget.value)} />
+                  </Field>
+                  <Field {...withHelpId({ label: 'Config override JSON' }, 'rule-overrides')}>
+                    <TextArea rows={5} value={ruleDraft.configJson} onChange={(event) => setRuleDraftValue('configJson', event.currentTarget.value)} />
+                  </Field>
+                  <Field {...withHelpId({ label: 'Delivery JSON' }, 'rule-overrides')}>
+                    <TextArea rows={5} value={ruleDraft.deliveryJson} onChange={(event) => setRuleDraftValue('deliveryJson', event.currentTarget.value)} />
+                  </Field>
+                </AuthoringSection>
+
+                {ruleUpdateRequiresId ? (
+                  <Notice tone="warning">Update mode needs a Rule ID before PlugCore can send the request.</Notice>
+                ) : null}
+                <div className="button-row">
+                  <Button busy={createRuleMutation.isPending || updateRuleMutation.isPending} tone="primary" disabled={ruleUpdateRequiresId} onClick={submitRule}>
+                    {ruleDraft.mode === 'create' ? 'Create rule' : 'Update rule'}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </div>
       )}
     />
   );

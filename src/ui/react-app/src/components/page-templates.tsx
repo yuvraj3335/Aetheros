@@ -118,20 +118,34 @@ export function AuthoringPageTemplate({
 export function ReviewPageTemplate({
   header,
   notices,
-  primary,
+  lead,
+  main,
+  rail,
   sections,
   summary,
   className,
+  bodyClassName,
+  mainClassName,
+  railClassName,
 }: TemplateBaseProps & {
-  primary: ReactNode;
+  lead?: ReactNode;
+  main: ReactNode;
+  rail?: ReactNode;
   sections?: ReactNode;
   summary?: ReactNode;
+  bodyClassName?: string;
+  mainClassName?: string;
+  railClassName?: string;
 }): JSX.Element {
   return (
     <div className={cn('page-layout', 'page-template', 'page-template-review', className)}>
       {header}
       {notices}
-      {primary}
+      {lead}
+      <section className={cn('page-template-split', 'page-template-review-body', bodyClassName)}>
+        <div className={cn('page-template-main', mainClassName)}>{main}</div>
+        {rail ? <aside className={cn('page-template-rail', railClassName)}>{rail}</aside> : null}
+      </section>
       {sections}
       {summary}
     </div>
