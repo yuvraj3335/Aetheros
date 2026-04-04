@@ -90,6 +90,27 @@ Because PlugCore runs as a single-process sidecar, these counters are process-lo
 - Client certificates must chain to the configured CA and present a usable common name for identity.
 - There is no hot reload for admin TLS material. Restart PlugCore after rotating the server cert, key, or CA.
 
+### Why `rejectUnauthorized: false` Is Intentional
+
+PlugCore intentionally sets `requestCert: true` and `rejectUnauthorized: false` on the admin HTTPS server when `admin.auth.mtls` is configured.
+
+This is not a trust bypass. It is how PlugCore keeps the trust decision in the admin auth layer instead of letting Node terminate the TLS connection before Fastify can apply the product's normal authentication flow.
+
+The security invariants are:
+
+- Node still validates the presented client certificate against the configured CA and records the result on `request.raw.socket.authorized`.
+- PlugCore only accepts mTLS identity inside `registerAdminSecurity` in `src/admin/auth.ts`.
+- `extractMtlsIdentity` immediately returns `null` unless `socket.authorized === true`.
+- PlugCore also requires a non-empty peer certificate common name before it sets `request.adminAuth`.
+- If any of those checks fail, the request remains unauthenticated and protected routes return `401`.
+
+In practice, this means an untrusted client can reach the Fastify handler, but it is never treated as an authenticated operator. The request either succeeds through another configured auth path (for example a valid API key when both modes are enabled) or it fails with the same JSON auth response the rest of the admin surface uses.
+
+This pattern exists for two reasons:
+
+- PlugCore can return a consistent `401` JSON error for missing, invalid, or CN-less client certificates instead of failing earlier with a transport-level reset.
+- Deployments that allow either API-key auth or trusted client-certificate auth can keep both checks on the same HTTPS listener.
+
 Use admin mTLS when:
 
 - multiple teams can reach the admin port
@@ -185,7 +206,6 @@ The items below remain open hardening work. They are tracked roadmap gaps, not s
 
 **Security and Auth Gaps (P81–P84):**
 
-- **mTLS `rejectUnauthorized: false` lacks auditor narrative (P81-T4).** The admin HTTPS server sets `rejectUnauthorized: false` so Node does not auto-reject before the handler can inspect the peer certificate. The `extractMtlsIdentity` function enforces `socket.authorized === true`, but this is not documented for auditors.
 - **Admin API HTTP hardening is still incomplete (P81-T5, severity-medium).** No explicit CORS policy, no standard security headers, and no Fastify `bodyLimit` are configured on the admin API yet.
 - **No structured auth-event audit logging (P81-T6, severity-medium).** Successful auth, failed auth, and rate-limit triggers are not yet emitted through a dedicated audit logger for enterprise monitoring.
 
@@ -234,7 +254,7 @@ After hardening, verify:
 1. `GET /health` requires auth when `requireAuthForReads` is enabled.
 2. Mutating requests fail with `401` when auth is missing or wrong.
 3. `POST /plugins/logging/preflight` and `POST /config/import` fail with `401` when admin auth is enabled and the request is unauthenticated.
-4. When admin mTLS is the auth path, requests without a trusted client certificate and usable certificate common name fail with `401`.
+4. When admin mTLS is the auth path, requests without a trusted client certificate, with an untrusted client certificate, or without a usable certificate common name fail with `401`.
 5. `/plugins/logging` shows healthy secret posture for destinations that need auth or TLS.
 6. `POST /plugins/logging/runtime/actions/test` succeeds for each critical remote destination.
 7. Repeated failed auth attempts from the same IP eventually return `429` with a `Retry-After` header.
