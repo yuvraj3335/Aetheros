@@ -2,6 +2,7 @@ import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import type { AdminConfig } from '../config/schema.js';
 import { createAdminHttpsOptions, isAdminTlsEnabled, registerAdminSecurity } from './auth.js';
+import { registerAdminHttpHardening, resolveAdminBodyLimit } from './http-hardening.js';
 import type { AdminLifecycleTracker } from './lifecycle.js';
 import { registerAdminOpenApi } from './openapi.js';
 import { registerOperatorUiStatic } from './ui-static.js';
@@ -20,8 +21,10 @@ export interface AdminAppRuntime {
 export function createAdminApp(options: CreateAdminAppOptions): AdminAppRuntime {
   const httpsOptions = createAdminHttpsOptions(options.getAdminConfig());
   const tlsEnabled = isAdminTlsEnabled(options.getAdminConfig());
+  const bodyLimit = resolveAdminBodyLimit(options.getAdminConfig());
   const app = Fastify({
     logger: false,
+    bodyLimit,
     ajv: {
       customOptions: {
         removeAdditional: false,
@@ -32,6 +35,10 @@ export function createAdminApp(options: CreateAdminAppOptions): AdminAppRuntime 
 
   options.lifecycleTracker.attach(app.server);
   configureAdminValidationErrors(app, options.logger);
+  registerAdminHttpHardening(app, {
+    getAdminConfig: options.getAdminConfig,
+    tlsEnabled,
+  });
   registerAdminSecurity(app, {
     getAdminConfig: options.getAdminConfig,
     logger: options.logger,
@@ -120,6 +127,13 @@ function configureAdminValidationErrors(
 
       reply.status(400).send({
         error: message,
+      });
+      return;
+    }
+
+    if (fastifyError.statusCode === 413 || fastifyError.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+      reply.status(413).send({
+        error: 'Payload Too Large',
       });
       return;
     }

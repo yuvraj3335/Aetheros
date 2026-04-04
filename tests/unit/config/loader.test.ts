@@ -276,6 +276,34 @@ admin:
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it('normalizes admin HTTP hardening overrides', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-http-'));
+    const configPath = path.join(tempDir, 'plugcore-http.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  http:
+    bodyLimitBytes: 262144
+    cors:
+      allowedOrigins:
+        - 'https://ops.example.com'
+        - ' https://admin.example.com '
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin.http).toEqual({
+      bodyLimitBytes: 262144,
+      cors: {
+        allowedOrigins: [
+          'https://ops.example.com',
+          'https://admin.example.com',
+        ],
+      },
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('omits empty admin auth blocks after normalization', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-auth-'));
     const configPath = path.join(tempDir, 'plugcore-auth.yaml');
@@ -283,6 +311,26 @@ admin:
 admin:
   auth:
     apiKeys: []
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin).toEqual({
+      port: 9090,
+      enabled: true,
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('omits empty admin HTTP blocks after normalization', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-http-empty-'));
+    const configPath = path.join(tempDir, 'plugcore-http-empty.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  http:
+    cors:
+      allowedOrigins: []
 `.trimStart());
 
     const config = loadConfig(configPath);

@@ -1257,6 +1257,8 @@ components:
           type: boolean
         auth:
           $ref: '#/components/schemas/AdminAuthConfig'
+        http:
+          $ref: '#/components/schemas/AdminHttpConfig'
         rateLimit:
           $ref: '#/components/schemas/AdminRateLimitConfig'
       required: [port, enabled]
@@ -1317,6 +1319,24 @@ components:
           type: boolean
         mtls:
           $ref: '#/components/schemas/AdminMtlsConfig'
+      additionalProperties: false
+    AdminCorsConfig:
+      type: object
+      properties:
+        allowedOrigins:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      additionalProperties: false
+    AdminHttpConfig:
+      type: object
+      properties:
+        bodyLimitBytes:
+          type: integer
+          minimum: 1
+        cors:
+          $ref: '#/components/schemas/AdminCorsConfig'
       additionalProperties: false
     AdminGlobalRateLimitConfig:
       type: object

@@ -634,6 +634,7 @@ export interface components {
             port: number;
             enabled: boolean;
             auth?: components["schemas"]["AdminAuthConfig"];
+            http?: components["schemas"]["AdminHttpConfig"];
             rateLimit?: components["schemas"]["AdminRateLimitConfig"];
         };
         AdminApiKeyConfig: {
@@ -660,6 +661,13 @@ export interface components {
             apiKeys?: components["schemas"]["AdminApiKeyConfig"][];
             requireAuthForReads?: boolean;
             mtls?: components["schemas"]["AdminMtlsConfig"];
+        };
+        AdminCorsConfig: {
+            allowedOrigins?: string[];
+        };
+        AdminHttpConfig: {
+            bodyLimitBytes?: number;
+            cors?: components["schemas"]["AdminCorsConfig"];
         };
         AdminGlobalRateLimitConfig: {
             enabled?: boolean;

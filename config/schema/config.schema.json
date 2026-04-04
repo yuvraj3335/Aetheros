@@ -75,6 +75,23 @@
           },
           "additionalProperties": false
         },
+        "http": {
+          "type": "object",
+          "properties": {
+            "bodyLimitBytes": { "type": "integer", "minimum": 1 },
+            "cors": {
+              "type": "object",
+              "properties": {
+                "allowedOrigins": {
+                  "type": "array",
+                  "items": { "type": "string", "minLength": 1 }
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "rateLimit": {
           "type": "object",
           "properties": {

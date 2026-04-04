@@ -19,6 +19,7 @@ export interface AdminConfig {
   port: number;
   enabled: boolean;
   auth?: AdminAuthConfig;
+  http?: AdminHttpConfig;
   rateLimit?: AdminRateLimitConfig;
 }
 
@@ -35,6 +36,15 @@ export interface AdminAuthConfig {
   apiKeys?: AdminApiKeyConfig[];
   requireAuthForReads?: boolean;
   mtls?: AdminMtlsConfig;
+}
+
+export interface AdminCorsConfig {
+  allowedOrigins?: string[];
+}
+
+export interface AdminHttpConfig {
+  bodyLimitBytes?: number;
+  cors?: AdminCorsConfig;
 }
 
 export interface AdminGlobalRateLimitConfig {

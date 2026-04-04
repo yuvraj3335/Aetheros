@@ -180,8 +180,22 @@ describe('admin OpenAPI integration', () => {
               auth: expect.objectContaining({
                 $ref: '#/components/schemas/AdminAuthConfig',
               }),
+              http: expect.objectContaining({
+                $ref: '#/components/schemas/AdminHttpConfig',
+              }),
               rateLimit: expect.objectContaining({
                 $ref: '#/components/schemas/AdminRateLimitConfig',
+              }),
+            }),
+          },
+          AdminHttpConfig: {
+            properties: expect.objectContaining({
+              bodyLimitBytes: expect.objectContaining({
+                type: 'integer',
+                minimum: 1,
+              }),
+              cors: expect.objectContaining({
+                $ref: '#/components/schemas/AdminCorsConfig',
               }),
             }),
           },

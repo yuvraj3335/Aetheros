@@ -172,6 +172,11 @@ export function validateConfig(config: unknown, options: ValidationOptions = {})
     return { valid: false, errors: adminAuthErrors };
   }
 
+  const adminHttpErrors = validateAdminHttpConfig(config);
+  if (adminHttpErrors.length > 0) {
+    return { valid: false, errors: adminHttpErrors };
+  }
+
   return { valid: true, errors: [] };
 }
 
@@ -617,4 +622,53 @@ function validateAdminMtlsConfig(
   }
 
   return errors;
+}
+
+function validateAdminHttpConfig(config: unknown): ValidationError[] {
+  if (!config || typeof config !== 'object') {
+    return [];
+  }
+
+  const adminHttp = (config as {
+    admin?: {
+      http?: {
+        cors?: {
+          allowedOrigins?: unknown;
+        };
+      };
+    };
+  }).admin?.http;
+
+  const allowedOrigins = Array.isArray(adminHttp?.cors?.allowedOrigins)
+    ? adminHttp.cors.allowedOrigins
+    : [];
+  const errors: ValidationError[] = [];
+
+  for (const [index, candidate] of allowedOrigins.entries()) {
+    if (typeof candidate !== 'string') {
+      continue;
+    }
+
+    const origin = candidate.trim();
+    if (!isValidAdminCorsOrigin(origin)) {
+      errors.push({
+        path: `/admin/http/cors/allowedOrigins/${index}`,
+        message: 'must be an absolute http:// or https:// origin without a path, query, or fragment',
+      });
+    }
+  }
+
+  return errors;
+}
+
+function isValidAdminCorsOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+      && parsed.pathname === '/'
+      && parsed.search.length === 0
+      && parsed.hash.length === 0;
+  } catch {
+    return false;
+  }
 }

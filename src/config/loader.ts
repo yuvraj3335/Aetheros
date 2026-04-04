@@ -5,7 +5,9 @@ import type {
   AdminConfig,
   AdminApiKeyConfig,
   AdminAuthConfig,
+  AdminCorsConfig,
   AdminGlobalRateLimitConfig,
+  AdminHttpConfig,
   AdminMtlsConfig,
   AdminRateLimitConfig,
   PlugCoreConfig,
@@ -427,6 +429,7 @@ function normalizePlugins(rawPlugins: unknown): PluginsConfig {
 function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): AdminConfig {
   const adminRecord = isPlainObject(rawAdmin) ? rawAdmin : {};
   const auth = normalizeAdminAuthConfig(adminRecord.auth, env);
+  const http = normalizeAdminHttpConfig(adminRecord.http);
   const rateLimit = normalizeAdminRateLimitConfig(adminRecord.rateLimit);
   const normalizedAdmin: AdminConfig = {
     ...DEFAULT_ADMIN,
@@ -437,6 +440,12 @@ function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): A
     normalizedAdmin.auth = auth;
   } else if (shouldOmitEmptyAdminAuthConfig(adminRecord.auth)) {
     delete normalizedAdmin.auth;
+  }
+
+  if (http) {
+    normalizedAdmin.http = http;
+  } else if (shouldOmitEmptyAdminHttpConfig(adminRecord.http)) {
+    delete normalizedAdmin.http;
   }
 
   if (rateLimit) {
@@ -474,6 +483,66 @@ function shouldOmitEmptyAdminAuthConfig(rawAuth: unknown): boolean {
   return (apiKeys === undefined || (Array.isArray(apiKeys) && apiKeys.length === 0))
     && rawAuth.requireAuthForReads !== true
     && rawAuth.mtls === undefined;
+}
+
+function normalizeAdminHttpConfig(rawHttp: unknown): AdminHttpConfig | undefined {
+  if (!isPlainObject(rawHttp)) {
+    return undefined;
+  }
+
+  const bodyLimitBytes = Number.isInteger(rawHttp.bodyLimitBytes)
+    ? rawHttp.bodyLimitBytes as number
+    : undefined;
+  const cors = normalizeAdminCorsConfig(rawHttp.cors);
+
+  if (bodyLimitBytes === undefined && !cors) {
+    return undefined;
+  }
+
+  return {
+    ...(bodyLimitBytes !== undefined ? { bodyLimitBytes } : {}),
+    ...(cors ? { cors } : {}),
+  };
+}
+
+function normalizeAdminCorsConfig(rawCors: unknown): AdminCorsConfig | undefined {
+  if (!isPlainObject(rawCors)) {
+    return undefined;
+  }
+
+  const allowedOrigins = Array.isArray(rawCors.allowedOrigins)
+    ? rawCors.allowedOrigins
+      .filter((origin): origin is string => typeof origin === 'string')
+      .map((origin) => origin.trim())
+      .filter((origin) => origin.length > 0)
+    : [];
+
+  return allowedOrigins.length > 0
+    ? { allowedOrigins }
+    : undefined;
+}
+
+function shouldOmitEmptyAdminHttpConfig(rawHttp: unknown): boolean {
+  if (!isPlainObject(rawHttp)) {
+    return false;
+  }
+
+  return rawHttp.bodyLimitBytes === undefined
+    && shouldOmitEmptyAdminCorsConfig(rawHttp.cors);
+}
+
+function shouldOmitEmptyAdminCorsConfig(rawCors: unknown): boolean {
+  if (rawCors === undefined) {
+    return true;
+  }
+
+  if (!isPlainObject(rawCors)) {
+    return false;
+  }
+
+  const allowedOrigins = rawCors.allowedOrigins;
+  return allowedOrigins === undefined
+    || (Array.isArray(allowedOrigins) && allowedOrigins.length === 0);
 }
 
 function normalizeAdminRateLimitConfig(rawRateLimit: unknown): AdminRateLimitConfig | undefined {

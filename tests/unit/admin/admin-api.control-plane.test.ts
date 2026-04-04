@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { load } from 'js-yaml';
 import {
+  createGeneratedTlsAssets,
+  type GeneratedTlsAssets,
+} from '../../fixtures/tls-assets.js';
+import {
   createAdminApiHarness,
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
 describe('Admin API control plane', () => {
   let harness: AdminApiHarness;
+  let tlsAssets: GeneratedTlsAssets | null = null;
 
   beforeEach(async () => {
     harness = await createAdminApiHarness();
@@ -14,6 +19,8 @@ describe('Admin API control plane', () => {
 
   afterEach(async () => {
     await harness.cleanup();
+    tlsAssets?.cleanup();
+    tlsAssets = null;
   });
 
   it('returns health status', async () => {
@@ -25,6 +32,98 @@ describe('Admin API control plane', () => {
       plugins: 1,
     });
   }, 10_000);
+
+  it('allows same-origin and allowlisted CORS preflight requests', async () => {
+    let res = await harness.admin.fastify.inject({
+      method: 'OPTIONS',
+      url: '/health',
+      headers: {
+        host: 'admin.plugcore.test',
+        origin: 'http://admin.plugcore.test',
+        'access-control-request-method': 'GET',
+      },
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(res.headers['access-control-allow-origin']).toBe('http://admin.plugcore.test');
+    expect(res.headers['access-control-allow-methods']).toContain('GET');
+
+    harness.config.admin.http = {
+      cors: {
+        allowedOrigins: ['https://ops.example.com'],
+      },
+    };
+    await harness.restartAdmin();
+
+    res = await harness.admin.fastify.inject({
+      method: 'OPTIONS',
+      url: '/health',
+      headers: {
+        host: 'admin.internal.test',
+        origin: 'https://ops.example.com',
+        'access-control-request-method': 'GET',
+      },
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(res.headers['access-control-allow-origin']).toBe('https://ops.example.com');
+  });
+
+  it('rejects cross-origin CORS preflight requests that are not allowlisted', async () => {
+    const res = await harness.admin.fastify.inject({
+      method: 'OPTIONS',
+      url: '/health',
+      headers: {
+        host: 'admin.plugcore.test',
+        origin: 'https://evil.example.com',
+        'access-control-request-method': 'GET',
+      },
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('adds default security headers to admin responses and HSTS when TLS is enabled', async () => {
+    let res = await harness.admin.fastify.inject({ method: 'GET', url: '/health' });
+
+    expect(res.headers['x-frame-options']).toBe('DENY');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(res.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(res.headers['strict-transport-security']).toBeUndefined();
+
+    tlsAssets = createGeneratedTlsAssets();
+    harness.config.admin.auth = {
+      mtls: {
+        certFile: tlsAssets.serverCertPath,
+        keyFile: tlsAssets.serverKeyPath,
+        caFile: tlsAssets.caCertPath,
+      },
+    };
+    await harness.restartAdmin();
+
+    res = await harness.admin.fastify.inject({ method: 'GET', url: '/health' });
+    expect(res.headers['strict-transport-security']).toBe('max-age=31536000; includeSubDomains');
+  });
+
+  it('rejects oversized admin request bodies with 413', async () => {
+    harness.config.admin.http = {
+      bodyLimitBytes: 256,
+    };
+    await harness.restartAdmin();
+
+    const res = await harness.admin.fastify.inject({
+      method: 'POST',
+      url: '/config/import',
+      payload: {
+        format: 'yaml',
+        content: 'x'.repeat(1024),
+      },
+    });
+
+    expect(res.statusCode).toBe(413);
+  });
 
   it('lists plugins', async () => {
     const res = await harness.admin.fastify.inject({ method: 'GET', url: '/plugins' });

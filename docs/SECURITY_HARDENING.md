@@ -31,6 +31,11 @@ Recommended config:
 admin:
   port: 9090
   enabled: true
+  http:
+    bodyLimitBytes: 1048576
+    cors:
+      allowedOrigins:
+        - 'https://ops.example.com'
   rateLimit:
     global:
       maxRequests: 600
@@ -47,6 +52,32 @@ admin:
       certFile: './certs/admin-server.pem'
       keyFile: './certs/admin-server-key.pem'
       caFile: './certs/admin-clients-ca.pem'
+```
+
+## Admin HTTP Surface Hardening
+
+PlugCore now hardens the admin HTTP surface in three ways:
+
+- `@fastify/cors` is enabled with a restrictive default policy: the admin server only reflects same-origin browser requests unless you explicitly allow additional origins through `admin.http.cors.allowedOrigins`.
+- Standard response hardening headers are set on the admin surface: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, a default `Content-Security-Policy` that blocks framing and limits scripts to `self`, and `Strict-Transport-Security` whenever the admin server itself is running with TLS.
+- The Fastify admin app now uses an explicit body-size limit so oversized config-import or mutation payloads fail early with `413`.
+
+Recommended posture:
+
+- Keep the default same-origin-only CORS behavior if the UI and API stay on the same origin.
+- Add `admin.http.cors.allowedOrigins` only for known operator origins such as a management-plane reverse proxy.
+- Keep `admin.http.bodyLimitBytes` at 1 MiB unless you have a concrete import workflow that needs more headroom.
+
+Example override:
+
+```yaml
+admin:
+  http:
+    bodyLimitBytes: 2097152
+    cors:
+      allowedOrigins:
+        - 'https://ops.example.com'
+        - 'https://plugcore-admin.internal.example'
 ```
 
 ## Admin API Rate Limiting

@@ -70,6 +70,14 @@ describe('validateConfig', () => {
       admin: {
         port: 9090,
         enabled: true,
+        http: {
+          bodyLimitBytes: 1048576,
+          cors: {
+            allowedOrigins: [
+              'https://ops.example.com',
+            ],
+          },
+        },
         rateLimit: {
           global: {
             maxRequests: 300,
@@ -98,6 +106,31 @@ describe('validateConfig', () => {
     });
 
     expect(result.valid).toBe(true);
+  });
+
+  it('rejects invalid admin CORS allowlist origins', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        http: {
+          cors: {
+            allowedOrigins: [
+              'https://ops.example.com/path',
+            ],
+          },
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/http/cors/allowedOrigins/0',
+          message: expect.stringContaining('absolute http:// or https:// origin'),
+        }),
+      ]),
+    );
   });
 
   it('rejects invalid admin rate-limit values', () => {
