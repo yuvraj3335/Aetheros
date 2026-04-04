@@ -600,6 +600,7 @@ describe('shared UI components', () => {
     const configurationReviewLayoutRule = extractSelectorRule('.configuration-review-layout');
     const configurationReviewStageRule = extractSelectorRule('.configuration-review-stage');
     const configurationInteropGridRule = extractSelectorRule('.configuration-interop-grid');
+    const channelsSurfaceGridRule = extractSelectorRule('.channels-surface-grid');
     const recipeCollectionGridRule = extractSelectorRule('.recipe-collection-grid');
     const recipeCollectionCardRule = extractSelectorRule('.recipe-collection-card');
     const recipeCollectionCardActiveRule = extractSelectorRule('.recipe-collection-card-active');
@@ -622,7 +623,7 @@ describe('shared UI components', () => {
     expect(rootRule).toContain('--shell-inline-padding: var(--space-4)');
     expect(rootRule).toContain('--route-content-inline: var(--space-2)');
     expect(rootRule).toContain('--support-rail-min: 18rem');
-    expect(rootRule).toContain('--support-rail-max: 21.5rem');
+    expect(rootRule).toContain('--support-rail-max: 20rem');
     expect(rootRule).toContain('--alignment-meta-width: 10.5rem');
     expect(rootRule).toContain('--alignment-action-width: 13rem');
 
@@ -659,6 +660,8 @@ describe('shared UI components', () => {
     expect(configurationReviewLayoutRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
     expect(configurationReviewStageRule).toContain('grid-template-columns: minmax(0, 1.15fr) minmax(14rem, 0.85fr)');
     expect(configurationInteropGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(channelsSurfaceGridRule).toContain('grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max))');
+    expect(channelsSurfaceGridRule).toContain('gap: 1rem');
     expect(recipeCollectionGridRule).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
     expect(recipeCollectionCardRule).toContain('padding: 1rem 0');
     expect(recipeCollectionCardRule).toContain('background: transparent');

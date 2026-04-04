@@ -1,0 +1,134 @@
+- main [ref=e4]:
+  - generic [ref=e5]:
+    - generic [ref=e6]:
+      - button "Open navigation" [ref=e7] [cursor=pointer]: ☰
+      - generic [ref=e8]:
+        - generic [ref=e9]: Runtime
+        - generic [ref=e10]:
+          - generic [ref=e11]: Admin up 30m 4s
+          - generic [ref=e12]: Logging active
+      - generic [ref=e13]:
+        - generic [ref=e14]: Current job
+        - paragraph [ref=e15]: Confirm first evidence
+    - generic [ref=e16]:
+      - button "Admin auth" [ref=e17] [cursor=pointer]
+      - link "Open help" [ref=e18] [cursor=pointer]:
+        - /url: /ui/learn#question-index
+      - link "API docs" [ref=e19] [cursor=pointer]:
+        - /url: /api-docs
+  - generic [ref=e21]:
+    - generic [ref=e22]:
+      - generic [ref=e23]:
+        - paragraph [ref=e25]: Start Here
+        - generic [ref=e27]:
+          - heading "Dashboard" [level=1] [ref=e28]
+          - paragraph [ref=e29]: Check live posture, confirm first evidence, and move to the next operator workflow.
+      - generic [ref=e31]:
+        - link "Learn more" [ref=e32] [cursor=pointer]:
+          - /url: /ui/capabilities#capability-guided-setup
+        - button "Help for Guided Setup" [ref=e34] [cursor=pointer]: i
+    - generic [ref=e37]:
+      - generic [ref=e39]:
+        - generic [ref=e40]:
+          - generic [ref=e41]:
+            - generic [ref=e42]:
+              - paragraph [ref=e43]: Configured
+              - heading "Shipping is configured. Confirm live traffic next" [level=2] [ref=e44]
+              - paragraph [ref=e45]: Remote delivery is configured. Send one request through PlugCore so this page can confirm the latest evidence before you tune the rest of the runtime.
+            - generic [ref=e46]:
+              - generic [ref=e49]: healthy
+              - paragraph [ref=e50]: 2 remote destinations · 0 buffered events
+          - generic [ref=e51]:
+            - article [ref=e52]:
+              - generic [ref=e53]:
+                - paragraph [ref=e54]: Delivery
+                - generic [ref=e58]: healthy
+              - paragraph [ref=e59]: 2 remote destinations
+            - article [ref=e60]:
+              - generic [ref=e61]:
+                - paragraph [ref=e62]: Latest traffic
+                - generic [ref=e63]: Waiting for traffic
+              - paragraph [ref=e64]: Send any request through PlugCore to confirm http://127.0.0.1:55884.
+            - article [ref=e65]:
+              - generic [ref=e66]:
+                - paragraph [ref=e67]: Alert posture
+                - generic [ref=e68]: healthy
+              - paragraph [ref=e69]: healthy posture, not noisy
+          - region "Waiting for live traffic" [ref=e70]:
+            - generic [ref=e71]:
+              - generic [ref=e72]:
+                - paragraph [ref=e73]: Evidence
+                - heading "Waiting for live traffic" [level=3] [ref=e74]
+                - paragraph [ref=e75]: Send any request through PlugCore to confirm http://127.0.0.1:55884.
+              - link "Open Live events" [ref=e77] [cursor=pointer]:
+                - /url: /ui/events
+            - generic [ref=e79]:
+              - heading "No live events yet" [level=3] [ref=e80]
+              - paragraph [ref=e81]: Send a request through PlugCore and this panel will fill with the first captured canonical event.
+        - complementary [ref=e82]:
+          - generic [ref=e83]:
+            - generic [ref=e84]:
+              - generic [ref=e85]:
+                - paragraph [ref=e86]: Next recommended workflow
+                - heading "Privacy & redaction" [level=3] [ref=e87]
+                - paragraph [ref=e88]: Add redaction or masking so sensitive fields are protected before logs leave the sidecar.
+              - generic [ref=e91]: 60% complete
+            - paragraph [ref=e92]: Remove or replace sensitive headers, query parameters, and body fields before logging.
+            - paragraph [ref=e93]: Redaction protects sensitive fields before they ever enter the event buffer, local outputs, or remote destinations.
+            - paragraph [ref=e94]: "Example: redact `authorization`, `cookie`, and `token` so credential values never leave PlugCore in clear text."
+            - generic [ref=e96]:
+              - strong [ref=e97]: Rules
+              - paragraph [ref=e98]: Override logging behavior per-request based on path, method, IP, or header matching with live match counters.
+            - link "Open Processing" [ref=e100] [cursor=pointer]:
+              - /url: /ui/processing
+      - complementary [ref=e101]:
+        - generic [ref=e103]:
+          - generic [ref=e104]:
+            - heading "Quick paths" [level=3] [ref=e105]
+            - paragraph [ref=e106]: Jump straight into the operator workflow you need.
+          - generic [ref=e107]:
+            - generic [ref=e108]: 6 routes
+            - button "Show quick paths" [ref=e110] [cursor=pointer]:
+              - generic [ref=e111]: Show quick paths
+        - generic [ref=e113]:
+          - generic [ref=e114]:
+            - heading "Channel posture" [level=3] [ref=e115]
+            - paragraph [ref=e116]: Default and audit runtime policy at a glance.
+          - generic [ref=e117]:
+            - generic [ref=e118]: 2 channels
+            - button "Show channel posture" [ref=e120] [cursor=pointer]:
+              - generic [ref=e121]: Show channel posture
+        - generic [ref=e123]:
+          - generic [ref=e124]:
+            - heading "Capability catalog" [level=3] [ref=e125]
+            - paragraph [ref=e126]: What PlugCore exposes through the operator surface today.
+          - generic [ref=e127]:
+            - generic [ref=e128]: 45 capabilities
+            - button "Show capability catalog" [ref=e130] [cursor=pointer]:
+              - generic [ref=e131]: Show capability catalog
+    - generic [ref=e132]:
+      - article [ref=e133]:
+        - generic [ref=e134]:
+          - paragraph [ref=e135]: Admin API
+          - generic [ref=e136]: ok
+        - paragraph [ref=e137]: 1 plugin(s), up 30m 4s
+      - article [ref=e138]:
+        - generic [ref=e139]:
+          - paragraph [ref=e140]: Logging Plugin
+          - generic [ref=e141]: Active
+        - paragraph [ref=e142]: v4.0.0
+      - article [ref=e143]:
+        - generic [ref=e144]:
+          - paragraph [ref=e145]: Rules
+          - generic [ref=e146]: "0"
+        - paragraph [ref=e147]: 0 total matches
+      - article [ref=e148]:
+        - generic [ref=e149]:
+          - paragraph [ref=e150]: Event Buffer
+          - generic [ref=e151]: 0 / 200
+        - paragraph [ref=e152]: 0 captured overall
+      - article [ref=e153]:
+        - generic [ref=e154]:
+          - paragraph [ref=e155]: Alerts
+          - generic [ref=e156]: "0"
+        - paragraph [ref=e157]: healthy posture, not noisy

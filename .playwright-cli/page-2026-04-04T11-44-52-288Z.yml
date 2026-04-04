@@ -1,0 +1,163 @@
+- generic [ref=e3]:
+  - complementary "Primary navigation" [ref=e4]:
+    - generic [ref=e5]:
+      - paragraph [ref=e7]: PlugCore
+      - heading "Operator UI" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Observe traffic, shape logs, and ship them from one workspace.
+    - navigation [ref=e11]:
+      - generic [ref=e12]:
+        - paragraph [ref=e13]: Start Here
+        - generic [ref=e14]:
+          - link "Dashboard" [ref=e15] [cursor=pointer]:
+            - /url: /ui
+            - generic [ref=e16]: Dashboard
+          - link "Setup" [ref=e17] [cursor=pointer]:
+            - /url: /ui/setup
+            - generic [ref=e18]: Setup
+            - generic [ref=e19]: 3/5 complete
+          - link "Starter recipes" [ref=e20] [cursor=pointer]:
+            - /url: /ui/recipes
+            - generic [ref=e21]: Starter recipes
+      - generic [ref=e22]:
+        - paragraph [ref=e23]: Inspect
+        - generic [ref=e24]:
+          - link "Live events" [ref=e25] [cursor=pointer]:
+            - /url: /ui/events
+            - generic [ref=e26]: Live events
+          - link "Payload tests" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+            - generic [ref=e28]: Payload tests
+      - generic [ref=e29]:
+        - paragraph [ref=e30]: Ship
+        - generic [ref=e31]:
+          - link "Destinations" [ref=e32] [cursor=pointer]:
+            - /url: /ui/outputs
+            - generic [ref=e33]: Destinations
+          - link "Delivery" [ref=e34] [cursor=pointer]:
+            - /url: /ui/delivery
+            - generic [ref=e35]: Delivery
+      - generic [ref=e36]:
+        - paragraph [ref=e37]: Reference
+        - generic [ref=e38]:
+          - link "Catalog" [ref=e39] [cursor=pointer]:
+            - /url: /ui/capabilities
+            - generic [ref=e40]: Catalog
+          - link "Guides & API" [ref=e41] [cursor=pointer]:
+            - /url: /ui/learn
+            - generic [ref=e42]: Guides & API
+  - main [ref=e43]:
+    - generic [ref=e44]:
+      - generic [ref=e45]:
+        - generic [ref=e46]:
+          - generic [ref=e47]: Runtime
+          - generic [ref=e48]:
+            - generic [ref=e49]: Admin up 29m 43s
+            - generic [ref=e50]: Logging active
+        - generic [ref=e51]:
+          - generic [ref=e52]: Current job
+          - paragraph [ref=e53]: Compare payload outcomes
+      - generic [ref=e54]:
+        - button "Admin auth" [ref=e55] [cursor=pointer]
+        - link "Open help" [ref=e56] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e57] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e59]:
+      - generic [ref=e60]:
+        - generic [ref=e63]:
+          - heading "Payload Simulator" [level=1] [ref=e64]
+          - paragraph [ref=e65]: Run a recent event or a guided sample through PlugCore’s processing, shaping, and routing logic without performing real delivery.
+        - generic [ref=e67]:
+          - link "Learn more" [ref=e68] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-payload-simulator
+          - button "Help for Payload Simulator" [ref=e70] [cursor=pointer]: i
+      - generic [ref=e71]: No recent events are buffered yet. Send traffic through PlugCore or use the guided sample to preview routing.
+      - generic [ref=e72]:
+        - article [ref=e73]:
+          - generic [ref=e74]:
+            - paragraph [ref=e75]: Source Mode
+            - generic [ref=e76]: Recent event
+          - paragraph [ref=e77]: 0 buffered event(s) are currently available for replay.
+        - article [ref=e78]:
+          - generic [ref=e79]:
+            - paragraph [ref=e80]: Replay Buffer
+            - generic [ref=e81]: "0"
+          - paragraph [ref=e82]: The simulator uses the same live buffer as Live events.
+        - article [ref=e83]:
+          - generic [ref=e84]:
+            - paragraph [ref=e85]: Preview Targets
+            - generic [ref=e86]: "1"
+          - paragraph [ref=e87]: Concrete outputs and reusable templates appear here when the live config exposes them.
+        - article [ref=e88]:
+          - generic [ref=e89]:
+            - paragraph [ref=e90]: Override Config
+            - generic [ref=e91]: "Off"
+          - paragraph [ref=e92]: Runs currently use the persisted config unless you add an override.
+      - generic [ref=e93]:
+        - generic [ref=e94]:
+          - generic [ref=e96]:
+            - paragraph [ref=e97]: Ready to simulate
+            - heading "Run a recent event or guided sample" [level=2] [ref=e98]
+            - paragraph [ref=e99]: Choose the source on the right, then run the simulator to preview routing, canonical events, schema shaping, and destination payloads.
+          - generic [ref=e100]:
+            - generic [ref=e101]:
+              - paragraph [ref=e102]: 1. Start with a believable input
+              - heading "Replay live traffic or shape a guided sample" [level=3] [ref=e103]
+              - paragraph [ref=e104]: Recent-event mode reuses the same buffered traffic shown in Live events. Guided samples stay useful when you need to prove a change before traffic exists.
+            - generic [ref=e105]:
+              - paragraph [ref=e106]: 2. Promote one primary outcome
+              - heading "Review the evidence that matters most first" [level=3] [ref=e107]
+              - paragraph [ref=e108]: Each run promotes one dominant evidence stage, then keeps routing, canonical, schema-shaped, and destination payload views available without stacking them all at once.
+            - generic [ref=e109]:
+              - paragraph [ref=e110]: 3. Confirm before you ship
+              - heading "Check targeting, privacy, and processor posture" [level=3] [ref=e111]
+              - paragraph [ref=e112]: The summary layer calls out route coverage, schema profile, processor involvement, and privacy posture before you trust the final payload.
+        - generic [ref=e114]:
+          - generic [ref=e115]:
+            - generic [ref=e116]:
+              - heading "Simulator input" [level=2] [ref=e117]
+              - paragraph [ref=e118]: Choose the source and target that should drive the preview.
+            - generic [ref=e120]:
+              - link "Learn more" [ref=e121] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-payload-simulator
+              - button "Help for Payload Simulator" [ref=e123] [cursor=pointer]: i
+          - generic [ref=e124]:
+            - generic [ref=e125]:
+              - generic [ref=e126]:
+                - generic [ref=e127]:
+                  - generic [ref=e128]: Source type
+                  - button "Help for Source type" [ref=e130] [cursor=pointer]: i
+                - combobox "Source type" [ref=e132]:
+                  - option "Recent event" [selected]
+                  - option "Guided sample"
+              - generic [ref=e133]:
+                - generic [ref=e134]:
+                  - generic [ref=e135]: Target output / template
+                  - button "Help for Target output / template" [ref=e137] [cursor=pointer]: i
+                - combobox "Target output / template" [ref=e139]:
+                  - option "Routing summary only" [selected]
+                  - 'option "HTTP output: browser-e2e-http (generic)"'
+            - generic [ref=e140]:
+              - generic [ref=e141]:
+                - generic [ref=e142]: Recent event
+                - button "Help for Recent event" [ref=e144] [cursor=pointer]: i
+              - combobox "Recent event" [disabled] [ref=e146]:
+                - option "Choose an event" [selected]
+              - generic [ref=e147]: No recent events are buffered yet.
+            - generic [ref=e148]:
+              - generic [ref=e149]:
+                - generic [ref=e150]:
+                  - heading "Override config" [level=3] [ref=e151]
+                  - paragraph [ref=e152]: Inject a draft logging config when you want the simulator to evaluate a proposed change before you apply it.
+                - generic [ref=e153]:
+                  - generic [ref=e154]: Using persisted config
+                  - button "Hide override config" [expanded] [ref=e156] [cursor=pointer]:
+                    - generic [ref=e157]: Hide override config
+              - generic [ref=e159]:
+                - generic [ref=e160]:
+                  - generic [ref=e161]: Config override JSON
+                  - button "Help for Config override JSON" [ref=e163] [cursor=pointer]: i
+                - textbox "Config override JSON" [ref=e165]
+                - generic [ref=e166]: Optional override config to simulate a proposed change without applying it.
+            - button "Run simulation" [disabled] [ref=e168]:
+              - generic [ref=e169]: Run simulation

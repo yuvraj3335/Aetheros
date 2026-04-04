@@ -78,10 +78,11 @@
 <!-- Changed 2026-04-04: completed P111-T1 by reducing the desktop primary sidebar to 9 destinations, moving the 6 secondary routes into delivery/configuration contextual subnavs while preserving deep-link aliases, capturing full desktop/mobile Playwright evidence under output/playwright/p111-t1/, and advancing the active UI path to P111-T2. -->
 <!-- Changed 2026-04-04: completed P111-T2 by compressing the shared shell chrome into a single-line desktop topbar plus one-row contextual subnav, tightening the mobile drawer spacing while preserving one-screen scanability, capturing desktop/mobile Playwright evidence under output/playwright/p111-t2/, closing Phase 111, and advancing the active UI path to P112-T1. -->
 <!-- Changed 2026-04-04: completed P112-T1 by bundling Geist Sans as the shipped UI typeface, defining explicit page-title/section/body/meta/label/code roles across the shared React operator surfaces, capturing representative desktop/mobile Playwright evidence under output/playwright/p112-t1/, and advancing the active UI path to P112-T2. -->
+<!-- Changed 2026-04-04: completed P112-T2 by tightening the shared support-rail width token to `20rem`, converting Channels to the same dominant main/support grid as the other operator surfaces, capturing full 15-route desktop/mobile Playwright evidence under output/playwright/p112-t2/, validating R3 measurements across the authoring/review and ops routes, closing Phase 112, and advancing the active UI path to P113-T1. -->
 > **Last Updated:** 2026-04-04
-> **Current Phase:** P112 — Typography and alignment system replacement (UI path) / P82 — Enterprise security posture and IAM foundation (security path)
-> **Current Task:** P112-T2 — Left-edge grid enforcement
-> **Overall Status:** PlugCore has broad functional coverage and a shipped React operator UI. The 2026-04-04 re-audit remains the current UI truth: `P100–P106` materially improved the product but did not certify it as enterprise-grade, and `P106-T2`'s "no further UI changes required" conclusion is invalidated. `P110` completed the docs-only truth reset, and Phase `P111` has now closed after reducing desktop primary navigation from 15 destinations to 9, compressing contextual shell chrome from `161.9px` to `92px` on the audited secondary routes, and keeping the mobile drawer within one screen at `430x1200`. `P112-T1` has now shipped `Geist Sans` plus explicit page-title/section/body/meta/label/code roles across the React operator UI, `P112-T2` is the active UI follow-up for left-edge grid enforcement, `P82-T4` remains the active security follow-up, and `P94` plus `P108` can still run in parallel (no UI dependencies).
+> **Current Phase:** P113 — Shell/page-template/container reset (UI path) / P82 — Enterprise security posture and IAM foundation (security path)
+> **Current Task:** P113-T1 — Above-the-fold module budget and support-rail width
+> **Overall Status:** PlugCore has broad functional coverage and a shipped React operator UI. The 2026-04-04 re-audit remains the current UI truth: `P100–P106` materially improved the product but did not certify it as enterprise-grade, and `P106-T2`'s "no further UI changes required" conclusion is invalidated. `P110` completed the docs-only truth reset, and Phase `P111` has now closed after reducing desktop primary navigation from 15 destinations to 9, compressing contextual shell chrome from `161.9px` to `92px` on the audited secondary routes, and keeping the mobile drawer within one screen at `430x1200`. Phase `P112` is now complete after enforcing one left-edge grid across the shared authoring/review and ops surfaces, bringing the audited support rails down to `320px` (`27.97%` on the `1160px` authoring grid, `28.06%` on Event Inspector, `28.78%` on Channels/Spillover/Metrics, and `24.48%` on Simulator) with desktop/mobile Playwright evidence under `output/playwright/p112-t2/`. `P113-T1` is now the active UI follow-up, `P82-T4` remains the active security follow-up, and `P94` plus `P108` can still run in parallel (no UI dependencies).
 
 ---
 
@@ -211,7 +212,7 @@
 | | **--- Enterprise UI Recovery II (Active UI Path) ---** | | | |
 | P110 | Truth reset and roadmap correction | done | 1 | 1 |
 | P111 | Shell navigation and route architecture recovery | done | 2 | 2 |
-| P112 | Typography and alignment system replacement | pending | 2 | 1 |
+| P112 | Typography and alignment system replacement | done | 2 | 2 |
 | P113 | Shell/page-template/container reset | pending | 2 | 0 |
 | P114 | Dashboard first-impression rebuild | pending | 1 | 0 |
 | P115 | Runtime operations surface recovery | pending | 2 | 0 |
@@ -219,7 +220,7 @@
 | P117 | Policy library and config-review recovery | pending | 2 | 0 |
 | P118 | Discovery, catalog, and help recovery | pending | 2 | 0 |
 | P119 | Final token polish, responsive hardening, and certification | pending | 2 | 0 |
-| **Total** | | | **251** | **186** |
+| **Total** | | | **251** | **187** |
 
 ---
 
@@ -688,6 +689,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-04-04 | P112-T2 | Completed the second Recovery II typography/alignment slice by tightening the shared support-rail max width from `21.5rem` to `20rem`, converting Channels from an equal two-column grid into the shared dominant main/support layout, capturing full desktop/mobile Playwright evidence for all 15 operator routes under `output/playwright/p112-t2/`, and recording R3 measurements in `output/playwright/p112-t2/measurements/r3-summary.json` showing authoring/review rails at `27.97%`, Event Inspector at `28.06%`, Channels/Spillover/Metrics at `28.78%`, and Simulator at `24.48%`. Re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 939 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P112-T1 | Completed the first Recovery II typography slice by replacing the shipped operator UI face with `Geist Sans`, defining explicit page-title/section/body/meta/label/code roles across the shared shell, authoring, auth, and primitive surfaces while preserving `IBM Plex Mono` for code, capturing representative desktop/mobile Playwright evidence under `output/playwright/p112-t1/`, and re-running `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 939 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P111-T2 | Completed the second Recovery II shell slice by compressing the desktop shell into a `41px` topbar plus `51px` contextual subnav on `/channels` and `/configuration` (down from `161.9px` total chrome to `92px`), tightening the mobile drawer spacing while preserving one-screen scanability at `430x1200`, capturing before/after desktop/mobile Playwright evidence under `output/playwright/p111-t2/`, and re-running `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 939 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P111-T1 | Completed the first Recovery II shell-navigation slice by reducing the desktop primary sidebar from 15 destinations to 9, preserving `/channels`, `/metrics`, `/spillover`, `/reuse`, `/processing`, and `/configuration` as direct deep-link routes surfaced through delivery/configuration contextual subnavs instead of top-level sidebar items, and capturing before/after desktop/mobile Playwright evidence under `output/playwright/p111-t1/`. Re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 939 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
@@ -1164,7 +1166,7 @@
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
 | P112-T1 | Typeface replacement and role definition | done | P111-T2 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `package{,-lock}.json`, `src/ui/react-app/src/{app,shell}.tsx`, `src/ui/react-app/src/components/{admin-auth,authoring,ui}.tsx`, `src/ui/react-app/src/styles.css`, `tests/unit/ui-react/shared-ui-components.test.tsx`, `output/playwright/p112-t1/{before,after}/**` | `Playwright before/after at 1440x1600 and 430x1200 under output/playwright/p112-t1/` for Dashboard (no-traffic), Setup, Outputs, Configuration, Capabilities, Recipes, Learn, Events (live), Delivery, and the mobile shell drawer; `npm run lint`; `npm run build`; `npm test` | Bundled `Geist Sans` into the shipped UI build, defined explicit page-title/section/body/meta/label/code roles across shared shell and surface primitives, propagated the role classes through representative route building blocks, and preserved `IBM Plex Mono` for dense code/config evidence. |
-| P112-T2 | Left-edge grid enforcement | pending | P112-T1 | — | — | — | — | — | One left-edge grid across headers, rails, forms, and dense rows. R3 must pass. |
+| P112-T2 | Left-edge grid enforcement | done | P112-T1 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `src/ui/react-app/src/styles.css`, `tests/unit/ui-react/shared-ui-components.test.tsx`, `output/playwright/p112-t2/{before,after,measurements}/**` | `Playwright before/after at 1440x1600 and 430x1200 under output/playwright/p112-t2/` for all 15 operator routes plus shell; `output/playwright/p112-t2/measurements/r3-summary.json` confirming authoring/review support rails at `27.97%`, Event Inspector at `28.06%`, Channels/Spillover/Metrics at `28.78%`, and Simulator at `24.48%`; `npm run lint`; `npm run build`; `npm test` | Reduced the shared support-rail max token from `21.5rem` to `20rem`, reused that tighter rail on the authoring/review templates, and converted Channels from an equal two-column layout into the same dominant main/support grid so the audited authoring and ops routes all meet the Recovery II left-edge/R3 guardrail. |
 
 ### Phase 113: Shell/Page-Template/Container Reset (Recovery II)
 
@@ -1218,17 +1220,17 @@
 
 ## Next Recommended Task
 
-**P112-T2** — Left-edge grid enforcement (see Phase 112 above). This is the active UI path.
+**P113-T1** — Above-the-fold module budget and support-rail width (see Phase 113 above). This is the active UI path.
 
 **Parallel security track:** `P82-T4` (supply chain and SBOM documentation) remains active. `P94-T1` can run in parallel with both tracks.
 
-**Planning correction (2026-04-04):** The 2026-04-04 re-audit found that `P100–P106` materially improved the product but did not certify it as enterprise-grade. `P106-T2`'s "no further UI changes required" conclusion is **invalidated**. `P100–P106` are reclassified as **partial success**. `P110` completed the docs-only truth reset, and the active implementation path now continues at **`P112–P119`** after Phase `P111` closed with measurable R1/R2/R7 evidence and `P112-T1` shipped the new typography role system.
+**Planning correction (2026-04-04):** The 2026-04-04 re-audit found that `P100–P106` materially improved the product but did not certify it as enterprise-grade. `P106-T2`'s "no further UI changes required" conclusion is **invalidated**. `P100–P106` are reclassified as **partial success**. `P110` completed the docs-only truth reset, and the active implementation path now continues at **`P113–P119`** after Phase `P111` closed with measurable R1/R2/R7 evidence and Phase `P112` closed with measured R3 alignment evidence.
 
 **Active UI path (P110–P119):**
 - **P110** (Truth Reset) — complete; docs-only roadmap correction.
 - **P111** (Shell Navigation) — complete; desktop nav is capped at 9 primary destinations and contextual shell chrome now measures `92px` on the audited secondary routes.
-- **P112** (Typography) — `P112-T1` complete with `Geist Sans` and explicit page-title/section/body/meta/label/code roles; `P112-T2` now active for left-edge grid enforcement.
-- **P113** (Page Templates) — ≤4 above-the-fold modules, support rails ≤24%, no nested chrome.
+- **P112** (Typography) — complete; `Geist Sans`, explicit text roles, and measured R3 left-edge alignment are now in place across the audited authoring/review and ops routes.
+- **P113** (Page Templates) — active; ≤4 above-the-fold modules, support rails ≤24%, no nested chrome.
 - **P114** (Dashboard) — one dominant CTA (no-traffic), one primary evidence block (with-traffic).
 - **P115** (Runtime Ops) — evidence-first events, row-first channels, denser delivery/spillover/metrics/simulator.
 - **P116** (Guided Workflows) — one authoring column, summary-before-code review, separate output templates.
@@ -1269,7 +1271,7 @@
 >
 > **Product identity:** PlugCore is a **drop-in observability sidecar** that competes on Developer Experience and time-to-first-log, not raw proxy throughput. The UI is the primary configuration surface; YAML is the advanced escape hatch.
 >
-> **Current state (186 tasks done, remaining roadmap work concentrated in Recovery II implementation and enterprise hardening, 4 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, partner profiles, reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, config history/rollback, event inspector search, payload simulation, guided onboarding, a focused admin service layer, SSE-driven runtime updates with `ETag` support, a Vite-built React operator UI served at `/ui`, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, default-enabled in-memory admin rate limiting, structured auth audit logging, loopback-only admin binding by default, admin/viewer RBAC, and the documented browser-auth CSRF threat model. The product is functionally broad, but the 2026-04-04 re-audit reset the UI truth: `P100–P106` materially improved the interface without certifying it, `P110` reconciled the planning docs to that truth, Phase `P111` shipped both shell-recovery slices with contextual chrome down to `92px` on the audited secondary routes, and `P112-T1` has now shipped the `Geist Sans` typography replacement plus explicit text-role system. `P112-T2` is the next UI implementation slice, `P82-T4` remains the parallel security follow-up, `P94-T1` and `P108-T1` still can run in parallel, and `P98` now depends on the stabilized post-`P119` visual system.
+> **Current state (187 tasks done, remaining roadmap work concentrated in Recovery II implementation and enterprise hardening, 4 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, partner profiles, reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, config history/rollback, event inspector search, payload simulation, guided onboarding, a focused admin service layer, SSE-driven runtime updates with `ETag` support, a Vite-built React operator UI served at `/ui`, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, default-enabled in-memory admin rate limiting, structured auth audit logging, loopback-only admin binding by default, admin/viewer RBAC, and the documented browser-auth CSRF threat model. The product is functionally broad, but the 2026-04-04 re-audit reset the UI truth: `P100–P106` materially improved the interface without certifying it, `P110` reconciled the planning docs to that truth, Phase `P111` shipped both shell-recovery slices with contextual chrome down to `92px` on the audited secondary routes, and Phase `P112` has now enforced the shared left-edge grid with measured authoring/review rails at `27.97%` and ops rails at `24.48–28.78%`. `P113-T1` is the next UI implementation slice, `P82-T4` remains the parallel security follow-up, `P94-T1` and `P108-T1` still can run in parallel, and `P98` now depends on the stabilized post-`P119` visual system.
 >
 > **PRIORITY ORDER (strictly enforced):**
 >
@@ -1296,8 +1298,8 @@
 > 21. ~~**Admin auth + UI integration and security hardening `P81`** — COMPLETE.~~
 > 22. ~~**Enterprise UI Recovery II: Truth reset `P110`** — done.~~
 > 23. ~~**Enterprise UI Recovery II: Shell navigation `P111`** — done.~~
-> 24. **Enterprise UI Recovery II: Typography replacement `P112`** — PENDING. Active UI path starts here.
-> 25. **Enterprise UI Recovery II: Page-template/container reset `P113`** — PENDING.
+> 24. ~~**Enterprise UI Recovery II: Typography replacement `P112`** — done.~~
+> 25. **Enterprise UI Recovery II: Page-template/container reset `P113`** — PENDING. Active UI path starts here.
 > 26. **Enterprise UI Recovery II: Dashboard rebuild `P114`** — PENDING.
 > 27. **Enterprise UI Recovery II: Runtime ops recovery `P115`** — PENDING.
 > 28. **Enterprise UI Recovery II: Guided workflow recovery `P116`** — PENDING.

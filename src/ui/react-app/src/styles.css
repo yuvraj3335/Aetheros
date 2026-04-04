@@ -63,7 +63,7 @@
   --shell-inline-padding: var(--space-4);
   --route-content-inline: var(--space-2);
   --support-rail-min: 18rem;
-  --support-rail-max: 21.5rem;
+  --support-rail-max: 20rem;
   --alignment-meta-width: 10.5rem;
   --alignment-action-width: 13rem;
   --font-family-sans: "Geist Sans", "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif;
@@ -2257,8 +2257,8 @@ textarea {
 
 .channels-surface-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(var(--support-rail-min), var(--support-rail-max));
+  gap: 1rem;
   align-items: start;
 }
 

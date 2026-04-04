@@ -1,0 +1,462 @@
+- main [ref=e4]:
+  - generic [ref=e5]:
+    - generic [ref=e6]:
+      - button "Open navigation" [ref=e7] [cursor=pointer]: ☰
+      - generic [ref=e8]:
+        - generic [ref=e9]: Runtime
+        - generic [ref=e10]:
+          - generic [ref=e11]: Admin up 28m 16s
+          - generic [ref=e12]: Logging active
+      - generic [ref=e13]:
+        - generic [ref=e14]: Current job
+        - paragraph [ref=e15]: Route questions into the live admin API
+    - generic [ref=e16]:
+      - button "Admin auth" [ref=e17] [cursor=pointer]
+      - link "Open help" [ref=e18] [cursor=pointer]:
+        - /url: /ui/learn#question-index
+      - link "API docs" [ref=e19] [cursor=pointer]:
+        - /url: /api-docs
+  - generic [ref=e21]:
+    - generic [ref=e23]:
+      - paragraph [ref=e25]: Reference
+      - generic [ref=e26]:
+        - generic [ref=e27]:
+          - heading "Guides & API" [level=1] [ref=e28]
+          - paragraph [ref=e29]: Route operator questions into the right workflow, then inspect the live admin endpoint behind the current sidecar.
+        - paragraph [ref=e31]: "Starter recipes now own the outcome-led rollout guides. This route stays focused on one job: answer the question, open the owning PlugCore workflow, and inspect the live admin contract without leaving the product."
+    - generic [ref=e32]:
+      - generic [ref=e34]:
+        - generic [ref=e35]:
+          - generic [ref=e36]:
+            - paragraph [ref=e37]: Operator help desk
+            - heading "Start with the question, stay with the live route" [level=2] [ref=e38]
+            - paragraph [ref=e39]: Search the operator question index, jump to the owning workflow, and keep one live admin endpoint workspace ready for request previews and Try It calls.
+          - generic [ref=e40]:
+            - generic [ref=e41]: 36 answers
+            - generic [ref=e42]: 38 endpoints
+        - generic [ref=e43]:
+          - generic [ref=e44]:
+            - generic [ref=e45]:
+              - generic [ref=e46]:
+                - paragraph [ref=e47]: Question index
+                - heading "Start from the operator question" [level=3] [ref=e48]
+                - paragraph [ref=e49]: Search the answer desk first, then inspect the live endpoint only when you need contract-level detail or a real request preview.
+              - generic [ref=e50]: 36 matching prompts
+            - generic [ref=e51]:
+              - generic [ref=e53]: Search the question desk
+              - textbox "Search the question desk" [ref=e55]:
+                - /placeholder: datadog audit recent events simulate
+            - generic [ref=e56]:
+              - article [ref=e57]:
+                - generic [ref=e58]:
+                  - generic [ref=e59]:
+                    - strong [ref=e60]: How do I add or inspect remote destinations?
+                    - generic [ref=e61]: Route
+                  - paragraph [ref=e62]: "GET /plugins/{name} backs this workflow in the admin API."
+                - generic [ref=e63]:
+                  - link "Open Destinations" [ref=e64] [cursor=pointer]:
+                    - /url: /ui/outputs
+                  - link "Inspect endpoint" [ref=e65] [cursor=pointer]:
+                    - /url: /ui/learn#api-getPluginDetail
+              - article [ref=e66]:
+                - generic [ref=e67]:
+                  - generic [ref=e68]:
+                    - strong [ref=e69]: How do I add OTLP bearer auth and resource attributes?
+                    - generic [ref=e70]: Workflow
+                  - paragraph [ref=e71]: Forward logs to an OTLP/HTTP collector with gzip compression, resource attributes, and bearer-token env wiring.
+                - generic [ref=e72]:
+                  - link "Open OTLP path" [ref=e73] [cursor=pointer]:
+                    - /url: /ui/setup?welcome=otlp
+                  - link "Open Delivery" [ref=e74] [cursor=pointer]:
+                    - /url: /ui/delivery
+              - article [ref=e75]:
+                - generic [ref=e76]:
+                  - generic [ref=e77]:
+                    - strong [ref=e78]: How do I browse what PlugCore can do?
+                    - generic [ref=e79]: Route
+                  - paragraph [ref=e80]: GET /capabilities backs this workflow in the admin API.
+                - generic [ref=e81]:
+                  - link "Open Catalog" [ref=e82] [cursor=pointer]:
+                    - /url: /ui/capabilities
+                  - link "Inspect endpoint" [ref=e83] [cursor=pointer]:
+                    - /url: /ui/learn#api-getCapabilities
+              - article [ref=e84]:
+                - generic [ref=e85]:
+                  - generic [ref=e86]:
+                    - strong [ref=e87]: How do I call GET /config?
+                    - generic [ref=e88]: API
+                  - paragraph [ref=e89]: Current bootstrap config snapshot or an unavailable message.
+                - generic [ref=e90]:
+                  - link "GET /config" [ref=e91] [cursor=pointer]:
+                    - /url: /ui/learn#api-getConfig
+                  - link "Open Swagger UI" [ref=e92] [cursor=pointer]:
+                    - /url: /ui/api-docs
+              - article [ref=e93]:
+                - generic [ref=e94]:
+                  - generic [ref=e95]:
+                    - strong [ref=e96]: "How do I call GET /config/export/{format}?"
+                    - generic [ref=e97]: API
+                  - paragraph [ref=e98]: Current PlugCore logging config rendered in the requested export format.
+                - generic [ref=e99]:
+                  - 'link "GET /config/export/{format}" [ref=e100] [cursor=pointer]':
+                    - /url: /ui/learn#api-exportConfig
+                  - link "Open Swagger UI" [ref=e101] [cursor=pointer]:
+                    - /url: /ui/api-docs
+              - article [ref=e102]:
+                - generic [ref=e103]:
+                  - generic [ref=e104]:
+                    - strong [ref=e105]: How do I call GET /events/aggregate?
+                    - generic [ref=e106]: API
+                  - paragraph [ref=e107]: Aggregated inspector event summary.
+                - generic [ref=e108]:
+                  - link "GET /events/aggregate" [ref=e109] [cursor=pointer]:
+                    - /url: /ui/learn#api-getAggregateEvents
+                  - link "Open Swagger UI" [ref=e110] [cursor=pointer]:
+                    - /url: /ui/api-docs
+              - article [ref=e111]:
+                - generic [ref=e112]:
+                  - generic [ref=e113]:
+                    - strong [ref=e114]: How do I call GET /events/recent?
+                    - generic [ref=e115]: API
+                  - paragraph [ref=e116]: Recent inspector events.
+                - generic [ref=e117]:
+                  - link "GET /events/recent" [ref=e118] [cursor=pointer]:
+                    - /url: /ui/learn#api-getRecentEvents
+                  - link "Open Swagger UI" [ref=e119] [cursor=pointer]:
+                    - /url: /ui/api-docs
+              - article [ref=e120]:
+                - generic [ref=e121]:
+                  - generic [ref=e122]:
+                    - strong [ref=e123]: How do I call GET /health?
+                    - generic [ref=e124]: API
+                  - paragraph [ref=e125]: Current admin API health summary.
+                - generic [ref=e126]:
+                  - link "GET /health" [ref=e127] [cursor=pointer]:
+                    - /url: /ui/learn#api-getHealth
+                  - link "Open Swagger UI" [ref=e128] [cursor=pointer]:
+                    - /url: /ui/api-docs
+            - button "Show all 36 answers" [ref=e130] [cursor=pointer]:
+              - generic [ref=e131]: Show all 36 answers
+            - generic [ref=e132]:
+              - generic [ref=e133]:
+                - generic [ref=e134]:
+                  - paragraph [ref=e135]: Live endpoint list
+                  - heading "Inspect the live admin endpoint" [level=3] [ref=e136]
+                  - paragraph [ref=e137]: Filter the OpenAPI-backed route list and keep one endpoint selected while you adjust request inputs or switch between read and mutating operations.
+                - generic [ref=e138]: 38 visible
+              - generic [ref=e139]:
+                - generic [ref=e141]: Filter live endpoints
+                - textbox "Filter live endpoints" [ref=e143]:
+                  - /placeholder: health metrics events rules
+              - generic [ref=e144]:
+                - button "GET /config Current bootstrap config snapshot or an unavailable message. Config" [ref=e145] [cursor=pointer]:
+                  - generic [ref=e146]:
+                    - generic [ref=e147]: GET
+                    - generic [ref=e148]: /config
+                  - paragraph [ref=e149]: Current bootstrap config snapshot or an unavailable message.
+                  - paragraph [ref=e150]: Config
+                - 'button "GET /config/export/{format} Current PlugCore logging config rendered in the requested export format. Config" [ref=e151] [cursor=pointer]':
+                  - generic [ref=e152]:
+                    - generic [ref=e153]: GET
+                    - generic [ref=e154]: "/config/export/{format}"
+                  - paragraph [ref=e155]: Current PlugCore logging config rendered in the requested export format.
+                  - paragraph [ref=e156]: Config
+                - button "POST /config/import Imported config translated into a PlugCore logging-config draft. Config" [ref=e157] [cursor=pointer]:
+                  - generic [ref=e158]:
+                    - generic [ref=e159]: POST
+                    - generic [ref=e160]: /config/import
+                  - paragraph [ref=e161]: Imported config translated into a PlugCore logging-config draft.
+                  - paragraph [ref=e162]: Config
+                - button "POST /config/validate Human-readable validation diagnostics for a bootstrap or logging config draft. Config" [ref=e163] [cursor=pointer]:
+                  - generic [ref=e164]:
+                    - generic [ref=e165]: POST
+                    - generic [ref=e166]: /config/validate
+                  - paragraph [ref=e167]: Human-readable validation diagnostics for a bootstrap or logging config draft.
+                  - paragraph [ref=e168]: Config
+                - button "PUT /config Updated runtime config snapshot. Config" [ref=e169] [cursor=pointer]:
+                  - generic [ref=e170]:
+                    - generic [ref=e171]: PUT
+                    - generic [ref=e172]: /config
+                  - paragraph [ref=e173]: Updated runtime config snapshot.
+                  - paragraph [ref=e174]: Config
+                - button "GET /events/aggregate Aggregated inspector event summary. Events" [ref=e175] [cursor=pointer]:
+                  - generic [ref=e176]:
+                    - generic [ref=e177]: GET
+                    - generic [ref=e178]: /events/aggregate
+                  - paragraph [ref=e179]: Aggregated inspector event summary.
+                  - paragraph [ref=e180]: Events
+                - button "GET /events/recent Recent inspector events. Events" [ref=e181] [cursor=pointer]:
+                  - generic [ref=e182]:
+                    - generic [ref=e183]: GET
+                    - generic [ref=e184]: /events/recent
+                  - paragraph [ref=e185]: Recent inspector events.
+                  - paragraph [ref=e186]: Events
+                - button "POST /events/privacy-preview Privacy preview result. Events" [ref=e187] [cursor=pointer]:
+                  - generic [ref=e188]:
+                    - generic [ref=e189]: POST
+                    - generic [ref=e190]: /events/privacy-preview
+                  - paragraph [ref=e191]: Privacy preview result.
+                  - paragraph [ref=e192]: Events
+                - button "POST /events/simulate Event simulation preview. Events" [ref=e193] [cursor=pointer]:
+                  - generic [ref=e194]:
+                    - generic [ref=e195]: POST
+                    - generic [ref=e196]: /events/simulate
+                  - paragraph [ref=e197]: Event simulation preview.
+                  - paragraph [ref=e198]: Events
+                - button "DELETE /events Inspector buffer cleared. Events" [ref=e199] [cursor=pointer]:
+                  - generic [ref=e200]:
+                    - generic [ref=e201]: DELETE
+                    - generic [ref=e202]: /events
+                  - paragraph [ref=e203]: Inspector buffer cleared.
+                  - paragraph [ref=e204]: Events
+                - button "GET /health Current admin API health summary. Health" [ref=e205] [cursor=pointer]:
+                  - generic [ref=e206]:
+                    - generic [ref=e207]: GET
+                    - generic [ref=e208]: /health
+                  - paragraph [ref=e209]: Current admin API health summary.
+                  - paragraph [ref=e210]: Health
+                - button "GET /metrics Prometheus metrics export. Metrics" [ref=e211] [cursor=pointer]:
+                  - generic [ref=e212]:
+                    - generic [ref=e213]: GET
+                    - generic [ref=e214]: /metrics
+                  - paragraph [ref=e215]: Prometheus metrics export.
+                  - paragraph [ref=e216]: Metrics
+                - button "GET /metrics/alerts Active threshold posture and alert recommendations. Metrics" [ref=e217] [cursor=pointer]:
+                  - generic [ref=e218]:
+                    - generic [ref=e219]: GET
+                    - generic [ref=e220]: /metrics/alerts
+                  - paragraph [ref=e221]: Active threshold posture and alert recommendations.
+                  - paragraph [ref=e222]: Metrics
+                - button "GET /metrics/json Structured metrics export. Metrics" [ref=e223] [cursor=pointer]:
+                  - generic [ref=e224]:
+                    - generic [ref=e225]: GET
+                    - generic [ref=e226]: /metrics/json
+                  - paragraph [ref=e227]: Structured metrics export.
+                  - paragraph [ref=e228]: Metrics
+                - button "GET /metrics/transitions Recent destination health transitions. Metrics" [ref=e229] [cursor=pointer]:
+                  - generic [ref=e230]:
+                    - generic [ref=e231]: GET
+                    - generic [ref=e232]: /metrics/transitions
+                  - paragraph [ref=e233]: Recent destination health transitions.
+                  - paragraph [ref=e234]: Metrics
+                - button "GET /plugins Registered plugins. Plugins" [ref=e235] [cursor=pointer]:
+                  - generic [ref=e236]:
+                    - generic [ref=e237]: GET
+                    - generic [ref=e238]: /plugins
+                  - paragraph [ref=e239]: Registered plugins.
+                  - paragraph [ref=e240]: Plugins
+                - 'button "GET /plugins/{name} Plugin detail response. Plugins" [ref=e241] [cursor=pointer]':
+                  - generic [ref=e242]:
+                    - generic [ref=e243]: GET
+                    - generic [ref=e244]: "/plugins/{name}"
+                  - paragraph [ref=e245]: Plugin detail response.
+                  - paragraph [ref=e246]: Plugins
+                - 'button "GET /plugins/{name}/config/history Redacted plugin config revision history. Plugins" [ref=e247] [cursor=pointer]':
+                  - generic [ref=e248]:
+                    - generic [ref=e249]: GET
+                    - generic [ref=e250]: "/plugins/{name}/config/history"
+                  - paragraph [ref=e251]: Redacted plugin config revision history.
+                  - paragraph [ref=e252]: Plugins
+                - 'button "GET /plugins/{name}/config/history/{revisionId} Single redacted plugin revision. Plugins" [ref=e253] [cursor=pointer]':
+                  - generic [ref=e254]:
+                    - generic [ref=e255]: GET
+                    - generic [ref=e256]: "/plugins/{name}/config/history/{revisionId}"
+                  - paragraph [ref=e257]: Single redacted plugin revision.
+                  - paragraph [ref=e258]: Plugins
+                - 'button "GET /plugins/{name}/config/history/diff Diff between two redacted plugin revisions. Plugins" [ref=e259] [cursor=pointer]':
+                  - generic [ref=e260]:
+                    - generic [ref=e261]: GET
+                    - generic [ref=e262]: "/plugins/{name}/config/history/diff"
+                  - paragraph [ref=e263]: Diff between two redacted plugin revisions.
+                  - paragraph [ref=e264]: Plugins
+                - 'button "POST /plugins/{name}/config/history/{revisionId}/rollback Rolled back plugin config. Plugins" [ref=e265] [cursor=pointer]':
+                  - generic [ref=e266]:
+                    - generic [ref=e267]: POST
+                    - generic [ref=e268]: "/plugins/{name}/config/history/{revisionId}/rollback"
+                  - paragraph [ref=e269]: Rolled back plugin config.
+                  - paragraph [ref=e270]: Plugins
+                - 'button "POST /plugins/{name}/config/history/apply Applied plugin config revision. Plugins" [ref=e271] [cursor=pointer]':
+                  - generic [ref=e272]:
+                    - generic [ref=e273]: POST
+                    - generic [ref=e274]: "/plugins/{name}/config/history/apply"
+                  - paragraph [ref=e275]: Applied plugin config revision.
+                  - paragraph [ref=e276]: Plugins
+                - 'button "POST /plugins/{name}/disable Plugin disabled. Plugins" [ref=e277] [cursor=pointer]':
+                  - generic [ref=e278]:
+                    - generic [ref=e279]: POST
+                    - generic [ref=e280]: "/plugins/{name}/disable"
+                  - paragraph [ref=e281]: Plugin disabled.
+                  - paragraph [ref=e282]: Plugins
+                - 'button "POST /plugins/{name}/enable Plugin enabled. Plugins" [ref=e283] [cursor=pointer]':
+                  - generic [ref=e284]:
+                    - generic [ref=e285]: POST
+                    - generic [ref=e286]: "/plugins/{name}/enable"
+                  - paragraph [ref=e287]: Plugin enabled.
+                  - paragraph [ref=e288]: Plugins
+                - 'button "POST /plugins/{name}/preflight Preflight result payload. Plugins" [ref=e289] [cursor=pointer]':
+                  - generic [ref=e290]:
+                    - generic [ref=e291]: POST
+                    - generic [ref=e292]: "/plugins/{name}/preflight"
+                  - paragraph [ref=e293]: Preflight result payload.
+                  - paragraph [ref=e294]: Plugins
+                - 'button "POST /plugins/{name}/runtime/actions/{action} Runtime action result payload. Plugins" [ref=e295] [cursor=pointer]':
+                  - generic [ref=e296]:
+                    - generic [ref=e297]: POST
+                    - generic [ref=e298]: "/plugins/{name}/runtime/actions/{action}"
+                  - paragraph [ref=e299]: Runtime action result payload.
+                  - paragraph [ref=e300]: Plugins
+                - 'button "PUT /plugins/{name}/config Updated plugin config and revision metadata. Plugins" [ref=e301] [cursor=pointer]':
+                  - generic [ref=e302]:
+                    - generic [ref=e303]: PUT
+                    - generic [ref=e304]: "/plugins/{name}/config"
+                  - paragraph [ref=e305]: Updated plugin config and revision metadata.
+                  - paragraph [ref=e306]: Plugins
+                - button "GET /recipes Built-in config recipes for common PlugCore scenarios. Recipes" [ref=e307] [cursor=pointer]:
+                  - generic [ref=e308]:
+                    - generic [ref=e309]: GET
+                    - generic [ref=e310]: /recipes
+                  - paragraph [ref=e311]: Built-in config recipes for common PlugCore scenarios.
+                  - paragraph [ref=e312]: Recipes
+                - button "POST /recipes/apply Applied recipe config and recorded a new logging revision. Recipes" [ref=e313] [cursor=pointer]:
+                  - generic [ref=e314]:
+                    - generic [ref=e315]: POST
+                    - generic [ref=e316]: /recipes/apply
+                  - paragraph [ref=e317]: Applied recipe config and recorded a new logging revision.
+                  - paragraph [ref=e318]: Recipes
+                - button "GET /rules Current rule list. Rules" [ref=e319] [cursor=pointer]:
+                  - generic [ref=e320]:
+                    - generic [ref=e321]: GET
+                    - generic [ref=e322]: /rules
+                  - paragraph [ref=e323]: Current rule list.
+                  - paragraph [ref=e324]: Rules
+                - button "POST /rules Created rule. Rules" [ref=e325] [cursor=pointer]:
+                  - generic [ref=e326]:
+                    - generic [ref=e327]: POST
+                    - generic [ref=e328]: /rules
+                  - paragraph [ref=e329]: Created rule.
+                  - paragraph [ref=e330]: Rules
+                - button "POST /rules/test Rule dry-run result. Rules" [ref=e331] [cursor=pointer]:
+                  - generic [ref=e332]:
+                    - generic [ref=e333]: POST
+                    - generic [ref=e334]: /rules/test
+                  - paragraph [ref=e335]: Rule dry-run result.
+                  - paragraph [ref=e336]: Rules
+                - 'button "PUT /rules/{id} Updated rule. Rules" [ref=e337] [cursor=pointer]':
+                  - generic [ref=e338]:
+                    - generic [ref=e339]: PUT
+                    - generic [ref=e340]: "/rules/{id}"
+                  - paragraph [ref=e341]: Updated rule.
+                  - paragraph [ref=e342]: Rules
+                - 'button "DELETE /rules/{id} Deleted rule. Rules" [ref=e343] [cursor=pointer]':
+                  - generic [ref=e344]:
+                    - generic [ref=e345]: DELETE
+                    - generic [ref=e346]: "/rules/{id}"
+                  - paragraph [ref=e347]: Deleted rule.
+                  - paragraph [ref=e348]: Rules
+                - button "GET /sse Server-sent event stream for realtime operator UI updates. SSE" [ref=e349] [cursor=pointer]:
+                  - generic [ref=e350]:
+                    - generic [ref=e351]: GET
+                    - generic [ref=e352]: /sse
+                  - paragraph [ref=e353]: Server-sent event stream for realtime operator UI updates.
+                  - paragraph [ref=e354]: SSE
+                - button "GET /capabilities Capability catalog. UI" [ref=e355] [cursor=pointer]:
+                  - generic [ref=e356]:
+                    - generic [ref=e357]: GET
+                    - generic [ref=e358]: /capabilities
+                  - paragraph [ref=e359]: Capability catalog.
+                  - paragraph [ref=e360]: UI
+                - button "GET /ui React/Vite operator UI HTML entrypoint. UI" [ref=e361] [cursor=pointer]:
+                  - generic [ref=e362]:
+                    - generic [ref=e363]: GET
+                    - generic [ref=e364]: /ui
+                  - paragraph [ref=e365]: React/Vite operator UI HTML entrypoint.
+                  - paragraph [ref=e366]: UI
+                - button "GET /ui-legacy Compatibility alias for the React/Vite operator UI entrypoint. UI" [ref=e367] [cursor=pointer]:
+                  - generic [ref=e368]:
+                    - generic [ref=e369]: GET
+                    - generic [ref=e370]: /ui-legacy
+                  - paragraph [ref=e371]: Compatibility alias for the React/Vite operator UI entrypoint.
+                  - paragraph [ref=e372]: UI
+          - generic [ref=e373]:
+            - generic [ref=e374]:
+              - generic [ref=e375]:
+                - paragraph [ref=e376]: Selected endpoint
+                - heading "GET /config" [level=3] [ref=e377]
+                - paragraph [ref=e378]: Current bootstrap config snapshot or an unavailable message.
+              - generic [ref=e379]:
+                - generic [ref=e380]: Config
+                - generic [ref=e381]: read-safe
+            - generic [ref=e382]: Try It runs against the same admin surface the UI uses. Mutating endpoints stay behind an explicit browser confirmation before the request is sent.
+            - generic [ref=e383]:
+              - generic [ref=e384]:
+                - generic [ref=e386]: Path params JSON
+                - textbox "Path params JSON" [ref=e388]
+              - generic [ref=e389]:
+                - generic [ref=e391]: Query params JSON
+                - textbox "Query params JSON" [ref=e393]
+              - generic [ref=e394]:
+                - generic [ref=e396]: Headers JSON
+                - textbox "Headers JSON" [ref=e398]
+              - generic [ref=e399]:
+                - generic [ref=e401]: Request body JSON
+                - textbox "Request body JSON" [ref=e403]
+            - generic [ref=e404]:
+              - generic [ref=e405]:
+                - paragraph [ref=e406]: Request preview
+                - generic [ref=e407]:
+                  - text: http
+                  - code [ref=e408]: GET /config
+              - generic [ref=e409]:
+                - paragraph [ref=e410]: Example response
+                - generic [ref=e411]:
+                  - text: json
+                  - code [ref=e412]: "{ \"server\": \"[truncated]\", \"proxy\": \"[truncated]\", \"admin\": \"[truncated]\", \"plugins\": { \"exampleKey\": \"[truncated]\" }, \"rules\": [ \"[truncated]\" ] }"
+            - generic [ref=e413]:
+              - link "Open Swagger UI" [ref=e414] [cursor=pointer]:
+                - /url: /api-docs
+              - button "Try GET /config" [ref=e415] [cursor=pointer]:
+                - generic [ref=e416]: Try It
+            - generic [ref=e418]:
+              - heading "No response captured yet" [level=3] [ref=e419]
+              - paragraph [ref=e420]: Run Try It when you want to execute the selected endpoint against the current PlugCore instance.
+      - complementary [ref=e421]:
+        - complementary [ref=e422]:
+          - generic [ref=e423]:
+            - paragraph [ref=e424]: Source of truth
+            - heading "One help desk, not a second tutorial library" [level=3] [ref=e425]
+            - paragraph [ref=e426]: Outcome-led rollout guidance now lives on Starter recipes. Catalog owns feature inventory. This page stays focused on question routing plus the live admin contract.
+            - generic [ref=e427]:
+              - generic [ref=e428]:
+                - term [ref=e429]: Operator questions
+                - definition [ref=e430]: "36"
+              - generic [ref=e431]:
+                - term [ref=e432]: Recipes
+                - definition [ref=e433]: "7"
+              - generic [ref=e434]:
+                - term [ref=e435]: Capabilities
+                - definition [ref=e436]: "11"
+              - generic [ref=e437]:
+                - term [ref=e438]: Endpoints
+                - definition [ref=e439]: "38"
+          - generic [ref=e440]:
+            - link "Open question index" [ref=e441] [cursor=pointer]:
+              - /url: /ui/learn#question-index
+            - link "Open Swagger UI" [ref=e442] [cursor=pointer]:
+              - /url: /api-docs
+            - link "Open Starter recipes" [ref=e443] [cursor=pointer]:
+              - /url: /ui/recipes
+            - link "Open Catalog" [ref=e444] [cursor=pointer]:
+              - /url: /ui/capabilities
+    - generic [ref=e445]:
+      - generic [ref=e446]:
+        - term [ref=e447]: Operator questions
+        - definition [ref=e448]: "36"
+        - paragraph [ref=e449]: Searchable prompts route operators to the owning workflow first and the live endpoint second.
+      - generic [ref=e450]:
+        - term [ref=e451]: Live API endpoints
+        - definition [ref=e452]: "38"
+        - paragraph [ref=e453]: Descriptions, examples, and Try It flows still come straight from /api-docs/json.
+      - generic [ref=e454]:
+        - term [ref=e455]: Guide ownership
+        - definition [ref=e456]: Starter recipes
+        - paragraph [ref=e457]: Outcome-led rollout companions stay with Starter recipes so Learn can stay single-purpose.

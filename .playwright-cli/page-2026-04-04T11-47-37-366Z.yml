@@ -1,0 +1,205 @@
+- generic [ref=e3]:
+  - complementary "Primary navigation" [ref=e4]:
+    - generic [ref=e5]:
+      - paragraph [ref=e7]: PlugCore
+      - heading "Operator UI" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Observe traffic, shape logs, and ship them from one workspace.
+    - navigation [ref=e11]:
+      - generic [ref=e12]:
+        - paragraph [ref=e13]: Start Here
+        - generic [ref=e14]:
+          - link "Dashboard" [ref=e15] [cursor=pointer]:
+            - /url: /ui
+            - generic [ref=e16]: Dashboard
+          - link "Setup" [ref=e17] [cursor=pointer]:
+            - /url: /ui/setup
+            - generic [ref=e18]: Setup
+            - generic [ref=e19]: 3/5 complete
+          - link "Starter recipes" [ref=e20] [cursor=pointer]:
+            - /url: /ui/recipes
+            - generic [ref=e21]: Starter recipes
+      - generic [ref=e22]:
+        - paragraph [ref=e23]: Inspect
+        - generic [ref=e24]:
+          - link "Live events" [ref=e25] [cursor=pointer]:
+            - /url: /ui/events
+            - generic [ref=e26]: Live events
+          - link "Payload tests" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+            - generic [ref=e28]: Payload tests
+      - generic [ref=e29]:
+        - paragraph [ref=e30]: Ship
+        - generic [ref=e31]:
+          - link "Destinations" [ref=e32] [cursor=pointer]:
+            - /url: /ui/outputs
+            - generic [ref=e33]: Destinations
+          - link "Delivery" [ref=e34] [cursor=pointer]:
+            - /url: /ui/delivery
+            - generic [ref=e35]: Delivery
+      - generic [ref=e36]:
+        - paragraph [ref=e37]: Reference
+        - generic [ref=e38]:
+          - link "Catalog" [ref=e39] [cursor=pointer]:
+            - /url: /ui/capabilities
+            - generic [ref=e40]: Catalog
+          - link "Guides & API" [ref=e41] [cursor=pointer]:
+            - /url: /ui/learn
+            - generic [ref=e42]: Guides & API
+  - main [ref=e43]:
+    - generic [ref=e44]:
+      - generic [ref=e45]:
+        - generic [ref=e46]:
+          - generic [ref=e47]: Runtime
+          - generic [ref=e48]:
+            - generic [ref=e49]: Admin up 32m 28s
+            - generic [ref=e50]: Logging active
+        - generic [ref=e51]:
+          - generic [ref=e52]: Current job
+          - paragraph [ref=e53]: Read delivery telemetry
+      - generic [ref=e54]:
+        - button "Admin auth" [ref=e55] [cursor=pointer]
+        - link "Open help" [ref=e56] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e57] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e58]:
+      - paragraph [ref=e59]: Operate delivery
+      - navigation "Delivery workspace navigation" [ref=e60]:
+        - link "Channel policy" [ref=e61] [cursor=pointer]:
+          - /url: /ui/channels
+          - generic [ref=e62]: Channel policy
+        - link "Metrics" [ref=e63] [cursor=pointer]:
+          - /url: /ui/metrics
+          - generic [ref=e64]: Metrics
+        - link "Delivery" [ref=e65] [cursor=pointer]:
+          - /url: /ui/delivery
+          - generic [ref=e66]: Delivery
+        - link "Recovery queue" [ref=e67] [cursor=pointer]:
+          - /url: /ui/spillover
+          - generic [ref=e68]: Recovery queue
+    - generic [ref=e70]:
+      - generic [ref=e72]:
+        - paragraph [ref=e74]: Inspect
+        - generic [ref=e76]:
+          - heading "Metrics & Alerts" [level=1] [ref=e77]
+          - paragraph [ref=e78]: Review live telemetry, scrape posture, and recent delivery changes in one place.
+      - generic [ref=e79]:
+        - article [ref=e80]:
+          - generic [ref=e81]:
+            - paragraph [ref=e82]: Overall Health
+            - generic [ref=e84]:
+              - generic [ref=e87]: healthy
+              - generic [ref=e90]: idle
+          - paragraph [ref=e91]: Admin metrics and the runtime delivery health tracker are currently aligned
+        - article [ref=e92]:
+          - generic [ref=e93]:
+            - paragraph [ref=e94]: Threshold Posture
+            - generic [ref=e98]: healthy
+          - paragraph [ref=e99]: 0 active alert(s) in the current posture
+        - article [ref=e100]:
+          - generic [ref=e101]:
+            - paragraph [ref=e102]: Sent
+            - generic [ref=e103]: "0"
+          - paragraph [ref=e104]: Channel-level delivery counter total
+        - article [ref=e105]:
+          - generic [ref=e106]:
+            - paragraph [ref=e107]: Dropped
+            - generic [ref=e108]: "0"
+          - paragraph [ref=e109]: Events shed under the current pressure posture
+        - article [ref=e110]:
+          - generic [ref=e111]:
+            - paragraph [ref=e112]: Queue Depth
+            - generic [ref=e113]: "0"
+          - paragraph [ref=e114]: 0 spillover item(s) also staged
+        - article [ref=e115]:
+          - generic [ref=e116]:
+            - paragraph [ref=e117]: Needs Attention
+            - generic [ref=e118]: "0"
+          - paragraph [ref=e119]: 0 recent transition(s) in view
+      - generic [ref=e120]:
+        - generic [ref=e122]:
+          - heading "Telemetry workspace" [level=2] [ref=e123]
+          - paragraph [ref=e124]: Per-destination telemetry stays primary while alert guidance and scrape posture remain available in a compressed support rail.
+        - generic [ref=e126]:
+          - generic [ref=e127]:
+            - generic [ref=e129]:
+              - heading "Per-Destination Telemetry" [level=3] [ref=e130]
+              - paragraph [ref=e131]: Health, pressure, queue, spillover, and delivery counters per live destination.
+            - table [ref=e133]:
+              - rowgroup [ref=e134]:
+                - row "Destination Health Queue Spillover Delivery Failures" [ref=e135]:
+                  - columnheader "Destination" [ref=e136]
+                  - columnheader "Health" [ref=e137]
+                  - columnheader "Queue" [ref=e138]
+                  - columnheader "Spillover" [ref=e139]
+                  - columnheader "Delivery" [ref=e140]
+                  - columnheader "Failures" [ref=e141]
+              - rowgroup [ref=e142]:
+                - row "browser-e2e-http Channel default Transport http healthy idle 0 0.0% utilized 0 0.0% utilized 0 sent 0 dropped 0" [ref=e143]:
+                  - cell "browser-e2e-http Channel default Transport http" [ref=e144]:
+                    - generic [ref=e145]:
+                      - generic [ref=e146]: browser-e2e-http
+                      - generic [ref=e147]:
+                        - generic [ref=e148]:
+                          - generic [ref=e149]: Channel
+                          - generic [ref=e150]: default
+                        - generic [ref=e151]:
+                          - generic [ref=e152]: Transport
+                          - generic [ref=e153]: http
+                  - cell "healthy idle" [ref=e154]:
+                    - generic [ref=e155]:
+                      - generic [ref=e158]: healthy
+                      - generic [ref=e161]: idle
+                  - cell "0 0.0% utilized" [ref=e162]:
+                    - generic [ref=e163]:
+                      - generic [ref=e164]: "0"
+                      - generic [ref=e165]: 0.0% utilized
+                  - cell "0 0.0% utilized" [ref=e166]:
+                    - generic [ref=e167]:
+                      - generic [ref=e168]: "0"
+                      - generic [ref=e169]: 0.0% utilized
+                  - cell "0 sent 0 dropped" [ref=e170]:
+                    - generic [ref=e171]:
+                      - generic [ref=e172]: 0 sent
+                      - generic [ref=e173]: 0 dropped
+                  - cell "0" [ref=e174]
+            - generic [ref=e175]:
+              - heading "Recent health transitions" [level=4] [ref=e177]
+              - generic [ref=e179]:
+                - heading "No recent transitions" [level=3] [ref=e180]
+                - paragraph [ref=e181]: Destinations have not changed health state recently.
+          - complementary [ref=e182]:
+            - generic [ref=e183]:
+              - heading "Alert guidance" [level=4] [ref=e185]
+              - generic [ref=e186]:
+                - generic [ref=e189]: healthy
+                - generic [ref=e192]: Quiet posture
+              - list [ref=e193]:
+                - listitem [ref=e194]: No delivery thresholds are currently breached.
+              - generic [ref=e196]:
+                - generic [ref=e197]:
+                  - heading "PromQL recommendations" [level=3] [ref=e198]
+                  - paragraph [ref=e199]: Keep the concrete alert queries close to the telemetry, but expand them only when you need to copy or review them.
+                - generic [ref=e200]:
+                  - generic [ref=e201]: 11 rules
+                  - button "Show PromQL rules" [ref=e203] [cursor=pointer]:
+                    - generic [ref=e204]: Show PromQL rules
+            - generic [ref=e205]:
+              - heading "Scrape Endpoints" [level=4] [ref=e207]
+              - paragraph [ref=e208]: Every runtime surface here maps back to one of these machine-readable endpoints.
+              - generic [ref=e209]:
+                - generic [ref=e210]:
+                  - generic [ref=e211]:
+                    - strong [ref=e212]: Prometheus
+                    - paragraph [ref=e213]: Scrape-ready metrics in Prometheus exposition format.
+                  - code [ref=e214]: GET /metrics
+                - generic [ref=e215]:
+                  - generic [ref=e216]:
+                    - strong [ref=e217]: Structured JSON
+                    - paragraph [ref=e218]: Typed delivery telemetry with per-destination counters and health posture.
+                  - code [ref=e219]: GET /metrics/json
+                - generic [ref=e220]:
+                  - generic [ref=e221]:
+                    - strong [ref=e222]: Health Transitions
+                    - paragraph [ref=e223]: Recent health-state transitions for queues, destinations, and recovery flows.
+                  - code [ref=e224]: GET /metrics/transitions

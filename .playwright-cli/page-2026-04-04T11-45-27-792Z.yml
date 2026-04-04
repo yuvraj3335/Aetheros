@@ -1,0 +1,215 @@
+- main [ref=e4]:
+  - generic [ref=e5]:
+    - generic [ref=e6]:
+      - button "Open navigation" [ref=e7] [cursor=pointer]: ☰
+      - generic [ref=e8]:
+        - generic [ref=e9]: Runtime
+        - generic [ref=e10]:
+          - generic [ref=e11]: Admin up 30m 18s
+          - generic [ref=e12]: Logging active
+      - generic [ref=e13]:
+        - generic [ref=e14]: Current job
+        - paragraph [ref=e15]: Compare default and audit policy
+    - generic [ref=e16]:
+      - button "Admin auth" [ref=e17] [cursor=pointer]
+      - link "Open help" [ref=e18] [cursor=pointer]:
+        - /url: /ui/learn#question-index
+      - link "API docs" [ref=e19] [cursor=pointer]:
+        - /url: /api-docs
+  - generic [ref=e20]:
+    - paragraph [ref=e21]: Operate delivery
+    - navigation "Delivery workspace navigation" [ref=e22]:
+      - link "Channel policy" [ref=e23] [cursor=pointer]:
+        - /url: /ui/channels
+        - generic [ref=e24]: Channel policy
+      - link "Metrics" [ref=e25] [cursor=pointer]:
+        - /url: /ui/metrics
+        - generic [ref=e26]: Metrics
+      - link "Delivery" [ref=e27] [cursor=pointer]:
+        - /url: /ui/delivery
+        - generic [ref=e28]: Delivery
+      - link "Recovery queue" [ref=e29] [cursor=pointer]:
+        - /url: /ui/spillover
+        - generic [ref=e30]: Recovery queue
+  - generic [ref=e32]:
+    - generic [ref=e34]:
+      - paragraph [ref=e36]: Runtime Policy
+      - generic [ref=e37]:
+        - heading "Channels" [level=1] [ref=e39]
+        - paragraph [ref=e41]: Default and audit channels share the same runtime core, but their capture, sampling, privacy, and remote-delivery posture can diverge. This view keeps both explicit.
+    - generic [ref=e42]:
+      - article [ref=e43]:
+        - generic [ref=e44]:
+          - paragraph [ref=e45]: Channels In View
+          - generic [ref=e46]: "2"
+        - paragraph [ref=e47]: Default and audit stay visible even when one is idle or disabled
+      - article [ref=e48]:
+        - generic [ref=e49]:
+          - paragraph [ref=e50]: Remote Destinations
+          - generic [ref=e51]: "2"
+        - paragraph [ref=e52]: HTTP, OTLP, and sink-backed targets across both channels
+      - article [ref=e53]:
+        - generic [ref=e54]:
+          - paragraph [ref=e55]: Local Outputs
+          - generic [ref=e56]: "2"
+        - paragraph [ref=e57]: Channels still writing to stdout or file-backed local outputs
+      - article [ref=e58]:
+        - generic [ref=e59]:
+          - paragraph [ref=e60]: Needs Attention
+          - generic [ref=e64]: disabled
+        - paragraph [ref=e65]: 1 channel need attention
+    - generic [ref=e66]:
+      - generic [ref=e68]:
+        - heading "Channel posture" [level=2] [ref=e69]
+        - paragraph [ref=e70]: Each channel now reads as one dense operating panel, so delivery policy and privacy posture stay comparable without a sprawling comparison grid.
+      - generic [ref=e72]:
+        - article [ref=e73]:
+          - generic [ref=e74]:
+            - generic [ref=e75]:
+              - paragraph [ref=e76]: Primary
+              - heading "Default channel" [level=3] [ref=e77]
+              - paragraph [ref=e78]: Primary request and response delivery posture, including the sampling and privacy rules most operators tune first.
+            - generic [ref=e79]:
+              - generic [ref=e86]: healthy
+              - generic [ref=e89]: idle
+          - generic [ref=e90]:
+            - generic [ref=e91]:
+              - heading "Overview" [level=4] [ref=e93]
+              - generic [ref=e94]:
+                - generic [ref=e95]:
+                  - term [ref=e96]: Status
+                  - definition [ref=e97]:
+                    - generic [ref=e100]: healthy
+                - generic [ref=e101]:
+                  - term [ref=e102]: Pressure
+                  - definition [ref=e103]:
+                    - generic [ref=e106]: idle
+                - generic [ref=e107]:
+                  - term [ref=e108]: Level
+                  - definition
+                - generic [ref=e109]:
+                  - term [ref=e110]: Local mode
+                  - definition [ref=e111]: shared-request-logger
+                - generic [ref=e112]:
+                  - term [ref=e113]: Destinations
+                  - definition [ref=e114]: 1 configured
+            - generic [ref=e115]:
+              - heading "Sampling" [level=4] [ref=e117]
+              - generic [ref=e118]:
+                - generic [ref=e119]:
+                  - term [ref=e120]: Success rate
+                  - definition [ref=e121]: 1%
+                - generic [ref=e122]:
+                  - term [ref=e123]: Error rate
+                  - definition [ref=e124]: 1%
+                - generic [ref=e125]:
+                  - term [ref=e126]: Slow rate
+                  - definition [ref=e127]: 1%
+                - generic [ref=e128]:
+                  - term [ref=e129]: Slow threshold
+                  - definition [ref=e130]: 3 s
+            - generic [ref=e131]:
+              - heading "Privacy" [level=4] [ref=e133]
+              - generic [ref=e134]:
+                - generic [ref=e135]:
+                  - term [ref=e136]: Redaction profile
+                  - definition [ref=e137]: strict
+                - generic [ref=e138]:
+                  - term [ref=e139]: Masking profile
+                  - definition [ref=e140]: disabled
+                - generic [ref=e141]:
+                  - term [ref=e142]: Header rules
+                  - definition [ref=e143]: "6"
+                - generic [ref=e144]:
+                  - term [ref=e145]: Body field rules
+                  - definition [ref=e146]: "8"
+            - generic [ref=e147]:
+              - heading "Remote mix" [level=4] [ref=e149]
+              - generic [ref=e150]:
+                - generic [ref=e151]:
+                  - term [ref=e152]: HTTP destinations
+                  - definition [ref=e153]: "1"
+                - generic [ref=e154]:
+                  - term [ref=e155]: OTLP destinations
+                  - definition [ref=e156]: "0"
+                - generic [ref=e157]:
+                  - term [ref=e158]: Sink groups
+                  - definition [ref=e159]: "0"
+                - generic [ref=e160]:
+                  - term [ref=e161]: Degraded destinations
+                  - definition [ref=e162]: "0"
+        - article [ref=e163]:
+          - generic [ref=e164]:
+            - generic [ref=e165]:
+              - paragraph [ref=e166]: Audit
+              - heading "Audit channel" [level=3] [ref=e167]
+              - paragraph [ref=e168]: Audit delivery posture stays explicit even when the channel is dormant, so review and rollout decisions stay readable.
+            - generic [ref=e169]:
+              - generic [ref=e176]: disabled
+              - generic [ref=e179]: idle
+          - generic [ref=e180]:
+            - generic [ref=e181]:
+              - heading "Overview" [level=4] [ref=e183]
+              - generic [ref=e184]:
+                - generic [ref=e185]:
+                  - term [ref=e186]: Status
+                  - definition [ref=e187]:
+                    - generic [ref=e190]: disabled
+                - generic [ref=e191]:
+                  - term [ref=e192]: Pressure
+                  - definition [ref=e193]:
+                    - generic [ref=e196]: idle
+                - generic [ref=e197]:
+                  - term [ref=e198]: Level
+                  - definition
+                - generic [ref=e199]:
+                  - term [ref=e200]: Local mode
+                  - definition [ref=e201]: shared-request-logger
+                - generic [ref=e202]:
+                  - term [ref=e203]: Destinations
+                  - definition [ref=e204]: 1 configured
+            - generic [ref=e205]:
+              - heading "Sampling" [level=4] [ref=e207]
+              - generic [ref=e208]:
+                - generic [ref=e209]:
+                  - term [ref=e210]: Success rate
+                  - definition [ref=e211]: 1%
+                - generic [ref=e212]:
+                  - term [ref=e213]: Error rate
+                  - definition [ref=e214]: 1%
+                - generic [ref=e215]:
+                  - term [ref=e216]: Slow rate
+                  - definition [ref=e217]: 1%
+                - generic [ref=e218]:
+                  - term [ref=e219]: Slow threshold
+                  - definition [ref=e220]: 3 s
+            - generic [ref=e221]:
+              - heading "Privacy" [level=4] [ref=e223]
+              - generic [ref=e224]:
+                - generic [ref=e225]:
+                  - term [ref=e226]: Redaction profile
+                  - definition [ref=e227]: strict
+                - generic [ref=e228]:
+                  - term [ref=e229]: Masking profile
+                  - definition [ref=e230]: disabled
+                - generic [ref=e231]:
+                  - term [ref=e232]: Header rules
+                  - definition [ref=e233]: "6"
+                - generic [ref=e234]:
+                  - term [ref=e235]: Body field rules
+                  - definition [ref=e236]: "8"
+            - generic [ref=e237]:
+              - heading "Remote mix" [level=4] [ref=e239]
+              - generic [ref=e240]:
+                - generic [ref=e241]:
+                  - term [ref=e242]: HTTP destinations
+                  - definition [ref=e243]: "1"
+                - generic [ref=e244]:
+                  - term [ref=e245]: OTLP destinations
+                  - definition [ref=e246]: "0"
+                - generic [ref=e247]:
+                  - term [ref=e248]: Sink groups
+                  - definition [ref=e249]: "0"
+                - generic [ref=e250]:
+                  - term [ref=e251]: Degraded destinations
+                  - definition [ref=e252]: "0"

@@ -1,0 +1,211 @@
+[
+  {
+    "label": "setup",
+    "before": {
+      "pathname": "/ui/setup",
+      "supportRatio": 0.3006993006993007,
+      "mainShare": 0.6993006993006993,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": null
+    },
+    "after": {
+      "pathname": "/ui/setup",
+      "supportRatio": 0.27972027972027974,
+      "mainShare": 0.7202797202797203,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": null
+    }
+  },
+  {
+    "label": "configuration",
+    "before": {
+      "pathname": "/ui/configuration",
+      "supportRatio": 0.3006993006993007,
+      "mainShare": 0.6993006993006993,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": 248
+    },
+    "after": {
+      "pathname": "/ui/configuration",
+      "supportRatio": 0.27972027972027974,
+      "mainShare": 0.7202797202797203,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": 248
+    }
+  },
+  {
+    "label": "outputs",
+    "before": {
+      "pathname": "/ui/outputs",
+      "supportRatio": 0.3006993006993007,
+      "mainShare": 0.6993006993006993,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": null
+    },
+    "after": {
+      "pathname": "/ui/outputs",
+      "supportRatio": 0.27972027972027974,
+      "mainShare": 0.7202797202797203,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": null
+    }
+  },
+  {
+    "label": "reuse",
+    "before": {
+      "pathname": "/ui/reuse",
+      "supportRatio": 0.3006993006993007,
+      "mainShare": 0.6993006993006993,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": 248
+    },
+    "after": {
+      "pathname": "/ui/reuse",
+      "supportRatio": 0.27972027972027974,
+      "mainShare": 0.7202797202797203,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": 248
+    }
+  },
+  {
+    "label": "processing",
+    "before": {
+      "pathname": "/ui/processing",
+      "supportRatio": 0.3006993006993007,
+      "mainShare": 0.6993006993006993,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": 248
+    },
+    "after": {
+      "pathname": "/ui/processing",
+      "supportRatio": 0.27972027972027974,
+      "mainShare": 0.7202797202797203,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": 248
+    }
+  },
+  {
+    "label": "channels",
+    "before": {
+      "pathname": "/ui/channels",
+      "supportRatio": 0.5,
+      "mainShare": 0.5,
+      "layoutWidth": 1128,
+      "headerLeft": 264,
+      "contentLeft": null
+    },
+    "after": {
+      "pathname": "/ui/channels",
+      "supportRatio": 0.28776978417266186,
+      "mainShare": 0.7122302158273381,
+      "layoutWidth": 1128,
+      "headerLeft": 264,
+      "contentLeft": null
+    }
+  },
+  {
+    "label": "events",
+    "before": {
+      "pathname": "/ui/events",
+      "supportRatio": 0.2805755395683453,
+      "mainShare": 0.7194244604316546,
+      "layoutWidth": 1128,
+      "headerLeft": 264,
+      "contentLeft": 264
+    },
+    "after": {
+      "pathname": "/ui/events",
+      "supportRatio": 0.2805755395683453,
+      "mainShare": 0.7194244604316546,
+      "layoutWidth": 1128,
+      "headerLeft": 264,
+      "contentLeft": 264
+    }
+  },
+  {
+    "label": "delivery",
+    "before": {
+      "pathname": "/ui/delivery",
+      "supportRatio": null,
+      "mainShare": null,
+      "layoutWidth": null,
+      "headerLeft": 264,
+      "contentLeft": 264
+    },
+    "after": {
+      "pathname": "/ui/delivery",
+      "supportRatio": null,
+      "mainShare": null,
+      "layoutWidth": null,
+      "headerLeft": 264,
+      "contentLeft": 264
+    }
+  },
+  {
+    "label": "spillover",
+    "before": {
+      "pathname": "/ui/spillover",
+      "supportRatio": 0.28776978417266186,
+      "mainShare": 0.7122302158273381,
+      "layoutWidth": 1128,
+      "headerLeft": 264,
+      "contentLeft": null
+    },
+    "after": {
+      "pathname": "/ui/spillover",
+      "supportRatio": 0.28776978417266186,
+      "mainShare": 0.7122302158273381,
+      "layoutWidth": 1128,
+      "headerLeft": 264,
+      "contentLeft": null
+    }
+  },
+  {
+    "label": "metrics",
+    "before": {
+      "pathname": "/ui/metrics",
+      "supportRatio": 0.28776978417266186,
+      "mainShare": 0.7122302158273381,
+      "layoutWidth": 1128,
+      "headerLeft": 264,
+      "contentLeft": null
+    },
+    "after": {
+      "pathname": "/ui/metrics",
+      "supportRatio": 0.28776978417266186,
+      "mainShare": 0.7122302158273381,
+      "layoutWidth": 1128,
+      "headerLeft": 264,
+      "contentLeft": null
+    }
+  },
+  {
+    "label": "simulator",
+    "before": {
+      "pathname": "/ui/simulator",
+      "supportRatio": 0.24475524475524477,
+      "mainShare": 0.7552447552447552,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": 248
+    },
+    "after": {
+      "pathname": "/ui/simulator",
+      "supportRatio": 0.24475524475524477,
+      "mainShare": 0.7552447552447552,
+      "layoutWidth": 1160,
+      "headerLeft": 264,
+      "contentLeft": 248
+    }
+  }
+]

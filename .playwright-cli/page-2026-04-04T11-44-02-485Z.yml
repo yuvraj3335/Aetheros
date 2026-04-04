@@ -1,0 +1,216 @@
+- main [ref=e4]:
+  - generic [ref=e5]:
+    - generic [ref=e6]:
+      - button "Open navigation" [ref=e7] [cursor=pointer]: ☰
+      - generic [ref=e8]:
+        - generic [ref=e9]: Runtime
+        - generic [ref=e10]:
+          - generic [ref=e11]: Admin up 28m 53s
+          - generic [ref=e12]: Logging active
+      - generic [ref=e13]:
+        - generic [ref=e14]: Current job
+        - paragraph [ref=e15]: Shape events before delivery
+    - generic [ref=e16]:
+      - button "Admin auth" [ref=e17] [cursor=pointer]
+      - link "Open help" [ref=e18] [cursor=pointer]:
+        - /url: /ui/learn#question-index
+      - link "API docs" [ref=e19] [cursor=pointer]:
+        - /url: /api-docs
+  - generic [ref=e20]:
+    - paragraph [ref=e21]: Configure delivery
+    - navigation "Configuration workspace navigation" [ref=e22]:
+      - link "Destinations" [ref=e23] [cursor=pointer]:
+        - /url: /ui/outputs
+        - generic [ref=e24]: Destinations
+      - link "Shared templates" [ref=e25] [cursor=pointer]:
+        - /url: /ui/reuse
+        - generic [ref=e26]: Shared templates
+      - link "Processing" [ref=e27] [cursor=pointer]:
+        - /url: /ui/processing
+        - generic [ref=e28]: Processing
+      - link "Advanced config" [ref=e29] [cursor=pointer]:
+        - /url: /ui/configuration
+        - generic [ref=e30]: Advanced config
+  - generic [ref=e32]:
+    - generic [ref=e33]:
+      - generic [ref=e35]:
+        - generic [ref=e36]:
+          - heading "Processing" [level=1] [ref=e37]
+          - paragraph [ref=e38]: Manage enrichment profiles, processor templates, privacy profiles, and safe before/after preview workflows.
+        - paragraph [ref=e40]: Processing assets shape events before they reach delivery. This page keeps reusable transforms, redaction policy, and preview tooling in one calmer authoring surface without bypassing server-side validation.
+      - generic [ref=e42]:
+        - link "Learn more" [ref=e43] [cursor=pointer]:
+          - /url: /ui/capabilities#capability-enrichment-profiles
+        - button "Help for Enrichment Profiles" [ref=e45] [cursor=pointer]: i
+    - generic [ref=e46]:
+      - generic [ref=e47]:
+        - generic [ref=e48]:
+          - paragraph [ref=e49]: Processing authoring
+          - heading "Author one reusable transform or privacy asset at a time" [level=2] [ref=e50]
+          - paragraph [ref=e51]: Keep the active processing draft in one dominant workspace, then use the live library and privacy preview as supporting evidence after the merged config already reads clearly.
+        - generic [ref=e52]:
+          - generic [ref=e53]:
+            - term [ref=e54]: Enrichment profiles
+            - definition [ref=e55]: "0"
+            - paragraph [ref=e56]: Static fields and shared context operators can attach without duplicating them across channels.
+          - generic [ref=e57]:
+            - term [ref=e58]: Processor templates
+            - definition [ref=e59]: "0"
+            - paragraph [ref=e60]: Reusable processor chains the runtime can resolve into the effective enrichment pipeline.
+          - generic [ref=e61]:
+            - term [ref=e62]: Privacy profiles
+            - definition [ref=e63]: "0"
+            - paragraph [ref=e64]: Redaction and masking assets that keep the event stream safe before delivery leaves the sidecar.
+      - generic [ref=e65]:
+        - paragraph [ref=e66]: Current draft
+        - heading "Keep the transform story traceable" [level=3] [ref=e67]
+        - paragraph [ref=e68]: Asset type, name, merged-config review, and privacy-preview evidence should all point to the same processing change before you apply it.
+        - generic [ref=e69]:
+          - generic [ref=e70]:
+            - term [ref=e71]: Selected asset
+            - definition [ref=e72]: Enrichment profile
+          - generic [ref=e73]:
+            - term [ref=e74]: Asset name
+            - definition [ref=e75]: Not set yet
+          - generic [ref=e76]:
+            - term [ref=e77]: Preview status
+            - definition [ref=e78]: Waiting for draft input
+          - generic [ref=e79]:
+            - term [ref=e80]: Library footprint
+            - definition [ref=e81]: Library is still empty
+    - generic [ref=e82]:
+      - generic [ref=e84]:
+        - generic [ref=e85]:
+          - generic [ref=e86]:
+            - heading "Create or update processing assets" [level=2] [ref=e87]
+            - paragraph [ref=e88]: Keep one reusable processing or privacy draft in focus, then use library and preview evidence as supporting surfaces below.
+          - generic [ref=e90]:
+            - link "Learn more" [ref=e91] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-enrichment-profiles
+            - button "Help for Enrichment Profiles" [ref=e93] [cursor=pointer]: i
+        - generic [ref=e94]:
+          - generic [ref=e95]:
+            - generic [ref=e96]:
+              - paragraph [ref=e97]: Processing asset draft
+              - heading "Build one reusable processing asset before it joins the live transform library" [level=3] [ref=e98]
+              - paragraph [ref=e99]: Keep enrichment, processor, and privacy authoring centered here. The library and privacy preview move below as supporting evidence so you can follow one asset from JSON to review without three parallel workspaces competing.
+            - generic [ref=e100]:
+              - paragraph [ref=e101]: Draft scope
+              - generic [ref=e102]:
+                - generic [ref=e103]:
+                  - term [ref=e104]: Selected asset
+                  - definition [ref=e105]: Enrichment profile
+                - generic [ref=e106]:
+                  - term [ref=e107]: Asset name
+                  - definition [ref=e108]: Not set yet
+                - generic [ref=e109]:
+                  - term [ref=e110]: Merge model
+                  - definition [ref=e111]: Live config + one processing draft
+          - generic [ref=e112]:
+            - generic [ref=e113]:
+              - generic [ref=e115]:
+                - heading "Asset details" [level=3] [ref=e116]
+                - paragraph [ref=e117]: Choose whether you are editing enrichment, processors, redaction, or masking, then name the reusable asset clearly before you define its JSON.
+              - generic [ref=e118]:
+                - generic [ref=e119]:
+                  - generic [ref=e120]:
+                    - generic [ref=e121]: Kind
+                    - button "Help for Kind" [ref=e123] [cursor=pointer]: i
+                  - combobox "Kind" [ref=e125]:
+                    - option "Enrichment profile" [selected]
+                    - option "Processor template"
+                    - option "Redaction profile"
+                    - option "Masking profile"
+                - generic [ref=e126]:
+                  - generic [ref=e127]:
+                    - generic [ref=e128]: Name
+                    - button "Help for Name" [ref=e130] [cursor=pointer]: i
+                  - textbox "Name" [ref=e132]
+                - generic [ref=e133]:
+                  - generic [ref=e134]:
+                    - generic [ref=e135]: Change summary
+                    - button "Help for Change summary" [ref=e137] [cursor=pointer]: i
+                  - textbox "Change summary" [ref=e139]
+            - generic [ref=e140]:
+              - generic [ref=e142]:
+                - heading "Template / profile JSON" [level=3] [ref=e143]
+                - paragraph [ref=e144]: Paste the exact reusable processing or privacy payload you want the runtime to resolve.
+              - generic [ref=e146]:
+                - generic [ref=e147]:
+                  - generic [ref=e148]: Template / profile JSON
+                  - button "Help for Template / profile JSON" [ref=e150] [cursor=pointer]: i
+                - textbox "Template / profile JSON" [ref=e152]:
+                  - /placeholder: "{\"staticFields\":{\"team\":\"payments\"}}"
+            - generic [ref=e154]:
+              - generic [ref=e155]:
+                - heading "Preview" [level=3] [ref=e156]
+                - paragraph [ref=e157]: Review the merged processing config before you export YAML, apply it, or run the privacy preview.
+              - generic [ref=e158]:
+                - generic [ref=e159]: Waiting for draft input
+                - button "Show processing preview" [ref=e161] [cursor=pointer]:
+                  - generic [ref=e162]: Show processing preview
+          - generic [ref=e163]:
+            - button "Apply processing config" [disabled] [ref=e164]:
+              - generic [ref=e165]: Apply processing config
+            - button "Export YAML" [disabled] [ref=e166]:
+              - generic [ref=e167]: Export YAML
+      - complementary [ref=e168]:
+        - generic [ref=e171]:
+          - generic [ref=e172]:
+            - paragraph [ref=e173]: Apply Path
+            - heading "Draft processing assets" [level=3] [ref=e174]
+            - paragraph [ref=e175]: Build one reusable processing asset at a time, preview the merged logging config, then commit it through config history once it looks right.
+          - button "Show processing guide" [ref=e178] [cursor=pointer]:
+            - generic [ref=e179]: Show processing guide
+    - generic [ref=e180]:
+      - generic [ref=e181]:
+        - generic [ref=e182]:
+          - generic [ref=e183]:
+            - heading "Processing library" [level=2] [ref=e184]
+            - paragraph [ref=e185]: Review the live enrichment and privacy assets as supporting reference while the active draft and review stay above.
+          - generic [ref=e187]:
+            - link "Learn more" [ref=e188] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-enrichment-profiles
+            - button "Help for Enrichment Profiles" [ref=e190] [cursor=pointer]: i
+        - generic [ref=e193]:
+          - heading "No reusable processing assets live yet." [level=3] [ref=e194]
+          - paragraph [ref=e195]: Create an enrichment, processor, redaction, or masking asset above to start building the transform library.
+      - generic [ref=e196]:
+        - generic [ref=e197]:
+          - generic [ref=e198]:
+            - heading "Privacy preview" [level=2] [ref=e199]
+            - paragraph [ref=e200]: Run a safe before/after preview after the draft reads clearly, without letting the preview editor compete equally with the main authoring workspace.
+          - generic [ref=e202]:
+            - link "Learn more" [ref=e203] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-privacy-preview
+            - button "Help for Privacy Preview" [ref=e205] [cursor=pointer]: i
+        - generic [ref=e206]:
+          - generic [ref=e207]:
+            - generic [ref=e208]:
+              - generic [ref=e209]:
+                - paragraph [ref=e210]: Preview evidence
+                - heading "Test one recent or guided event against the draft you are reviewing" [level=3] [ref=e211]
+                - paragraph [ref=e212]: The privacy preview stays secondary to the asset draft. Use it to confirm field-level behavior once the merged config already reads clearly in the authoring workspace above.
+              - generic [ref=e213]:
+                - paragraph [ref=e214]: Preview mode
+                - generic [ref=e215]:
+                  - generic [ref=e216]:
+                    - term [ref=e217]: Source
+                    - definition [ref=e218]: Guided sample
+                  - generic [ref=e219]:
+                    - term [ref=e220]: Config override
+                    - definition [ref=e221]: Using live config only
+                  - generic [ref=e222]:
+                    - term [ref=e223]: Recent events
+                    - definition [ref=e224]: Available
+                - button "Run privacy preview" [ref=e226] [cursor=pointer]:
+                  - generic [ref=e227]: Run privacy preview
+            - generic [ref=e229]:
+              - generic [ref=e230]:
+                - heading "Preview source and sample" [level=3] [ref=e231]
+                - paragraph [ref=e232]: Choose whether the preview should start from a captured event or from a guided sample you can edit directly.
+              - generic [ref=e233]:
+                - generic [ref=e234]: Guided sample mode
+                - button "Edit preview source" [ref=e236] [cursor=pointer]:
+                  - generic [ref=e237]: Edit preview source
+          - generic [ref=e238]: Run a privacy preview to compare the raw event, the protected event, and the exact field-level changes here.

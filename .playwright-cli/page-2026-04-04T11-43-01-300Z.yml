@@ -1,0 +1,411 @@
+- generic [ref=e3]:
+  - complementary "Primary navigation" [ref=e4]:
+    - generic [ref=e5]:
+      - paragraph [ref=e7]: PlugCore
+      - heading "Operator UI" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Observe traffic, shape logs, and ship them from one workspace.
+    - navigation [ref=e11]:
+      - generic [ref=e12]:
+        - paragraph [ref=e13]: Start Here
+        - generic [ref=e14]:
+          - link "Dashboard" [ref=e15] [cursor=pointer]:
+            - /url: /ui
+            - generic [ref=e16]: Dashboard
+          - link "Setup" [ref=e17] [cursor=pointer]:
+            - /url: /ui/setup
+            - generic [ref=e18]: Setup
+            - generic [ref=e19]: 3/5 complete
+          - link "Starter recipes" [ref=e20] [cursor=pointer]:
+            - /url: /ui/recipes
+            - generic [ref=e21]: Starter recipes
+      - generic [ref=e22]:
+        - paragraph [ref=e23]: Inspect
+        - generic [ref=e24]:
+          - link "Live events" [ref=e25] [cursor=pointer]:
+            - /url: /ui/events
+            - generic [ref=e26]: Live events
+          - link "Payload tests" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+            - generic [ref=e28]: Payload tests
+      - generic [ref=e29]:
+        - paragraph [ref=e30]: Ship
+        - generic [ref=e31]:
+          - link "Destinations" [ref=e32] [cursor=pointer]:
+            - /url: /ui/outputs
+            - generic [ref=e33]: Destinations
+          - link "Delivery" [ref=e34] [cursor=pointer]:
+            - /url: /ui/delivery
+            - generic [ref=e35]: Delivery
+      - generic [ref=e36]:
+        - paragraph [ref=e37]: Reference
+        - generic [ref=e38]:
+          - link "Catalog" [ref=e39] [cursor=pointer]:
+            - /url: /ui/capabilities
+            - generic [ref=e40]: Catalog
+          - link "Guides & API" [ref=e41] [cursor=pointer]:
+            - /url: /ui/learn
+            - generic [ref=e42]: Guides & API
+  - main [ref=e43]:
+    - generic [ref=e44]:
+      - generic [ref=e45]:
+        - generic [ref=e46]:
+          - generic [ref=e47]: Runtime
+          - generic [ref=e48]:
+            - generic [ref=e49]: Admin up 27m 52s
+            - generic [ref=e50]: Logging active
+        - generic [ref=e51]:
+          - generic [ref=e52]: Current job
+          - paragraph [ref=e53]: Review the full logging config
+      - generic [ref=e54]:
+        - button "Admin auth" [ref=e55] [cursor=pointer]
+        - link "Open help" [ref=e56] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e57] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e58]:
+      - paragraph [ref=e59]: Configure delivery
+      - navigation "Configuration workspace navigation" [ref=e60]:
+        - link "Destinations" [ref=e61] [cursor=pointer]:
+          - /url: /ui/outputs
+          - generic [ref=e62]: Destinations
+        - link "Shared templates" [ref=e63] [cursor=pointer]:
+          - /url: /ui/reuse
+          - generic [ref=e64]: Shared templates
+        - link "Processing" [ref=e65] [cursor=pointer]:
+          - /url: /ui/processing
+          - generic [ref=e66]: Processing
+        - link "Advanced config" [ref=e67] [cursor=pointer]:
+          - /url: /ui/configuration
+          - generic [ref=e68]: Advanced config
+    - generic [ref=e70]:
+      - generic [ref=e71]:
+        - generic [ref=e72]:
+          - paragraph [ref=e74]: Build
+          - generic [ref=e76]:
+            - heading "Configuration" [level=1] [ref=e77]
+            - paragraph [ref=e78]: Edit the live logging config, validate changes, and review history without leaving the config path.
+        - generic [ref=e80]:
+          - link "Learn more" [ref=e81] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-config-history
+          - button "Help for Config Change Control" [ref=e83] [cursor=pointer]: i
+      - generic [ref=e84]:
+        - generic [ref=e85]:
+          - generic [ref=e86]:
+            - paragraph [ref=e87]: Config review
+            - heading "Keep one logging revision under review" [level=2] [ref=e88]
+            - paragraph [ref=e89]: Edit the live JSON once, validate it against the server contract, then apply it through config history when the revision note and diagnostics read clearly.
+          - generic [ref=e90]:
+            - generic [ref=e91]:
+              - term [ref=e92]: Draft
+              - definition [ref=e93]: Synced to saved config
+              - paragraph [ref=e94]: Editor matches the current stored config revision.
+            - generic [ref=e95]:
+              - term [ref=e96]: Validation
+              - definition [ref=e97]: No draft changes
+              - paragraph [ref=e98]: Server diagnostics group the highest-signal issues before a revision is written.
+            - generic [ref=e99]:
+              - term [ref=e100]: Revision trail
+              - definition [ref=e101]: logging-cfg-2
+              - paragraph [ref=e102]: 2 stored revisions remain available for diff and rollback.
+            - generic [ref=e103]:
+              - term [ref=e104]: Shareable export
+              - definition [ref=e105]: Preview blocked
+              - paragraph [ref=e106]: Exports always reflect the persisted config snapshot rather than this unsaved draft.
+        - generic [ref=e107]:
+          - paragraph [ref=e108]: What to confirm now
+          - heading "Review before you write a revision" [level=3] [ref=e109]
+          - paragraph [ref=e110]: This route keeps editing, validation, history, and export evidence in one review path so raw config no longer has to carry the entire experience alone.
+          - generic [ref=e111]:
+            - generic [ref=e112]:
+              - term [ref=e113]: Change record
+              - definition [ref=e114]: Uses default apply summary
+            - generic [ref=e115]:
+              - term [ref=e116]: Merge model
+              - definition [ref=e117]: Live config snapshot + one JSON draft
+      - generic [ref=e118]:
+        - generic [ref=e120]:
+          - generic [ref=e121]:
+            - generic [ref=e122]:
+              - heading "Logging config editor" [level=2] [ref=e123]
+              - paragraph [ref=e124]: All edits still apply through config-history so changes remain auditable.
+            - generic [ref=e126]:
+              - link "Learn more" [ref=e127] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-config-history
+              - button "Help for Config Change Control" [ref=e129] [cursor=pointer]: i
+          - generic [ref=e130]:
+            - generic [ref=e131]:
+              - generic [ref=e132]:
+                - paragraph [ref=e133]: Review before apply
+                - heading "Keep the JSON draft, diagnostics, and revision note in one workspace" [level=3] [ref=e134]
+                - paragraph [ref=e135]: The live config stays editable here, server validation stays attached to the same draft, and config history remains the only write path when you confirm the revision.
+                - generic [ref=e136]:
+                  - generic [ref=e137]:
+                    - term [ref=e138]: Draft
+                    - definition [ref=e139]: Synced to saved config
+                    - paragraph [ref=e140]: Editor matches the current stored config revision.
+                  - generic [ref=e141]:
+                    - term [ref=e142]: Validation
+                    - definition [ref=e143]: No draft changes
+                    - paragraph [ref=e144]: Server diagnostics group the highest-signal issues before a revision is written.
+                  - generic [ref=e145]:
+                    - term [ref=e146]: Revision trail
+                    - definition [ref=e147]: logging-cfg-2
+                    - paragraph [ref=e148]: 2 stored revisions remain available for diff and rollback.
+                  - generic [ref=e149]:
+                    - term [ref=e150]: Shareable export
+                    - definition [ref=e151]: Preview blocked
+                    - paragraph [ref=e152]: Exports always reflect the persisted config snapshot rather than this unsaved draft.
+              - generic [ref=e153]:
+                - paragraph [ref=e154]: Before you apply
+                - generic [ref=e155]:
+                  - generic [ref=e156]:
+                    - term [ref=e157]: Change record
+                    - definition [ref=e158]: Uses default apply summary
+                  - generic [ref=e159]:
+                    - term [ref=e160]: Merge model
+                    - definition [ref=e161]: Live config snapshot + one JSON draft
+                  - generic [ref=e162]:
+                    - term [ref=e163]: History posture
+                    - definition [ref=e164]: Apply writes a new revision after logging-cfg-2
+            - generic [ref=e165]:
+              - generic [ref=e166]:
+                - generic [ref=e168]:
+                  - heading "Draft details" [level=3] [ref=e169]
+                  - paragraph [ref=e170]: Keep the JSON editor and revision summary together so you can see exactly what will land in config history before you apply it.
+                - generic [ref=e171]:
+                  - generic [ref=e172]:
+                    - generic [ref=e173]:
+                      - generic [ref=e174]: Change summary
+                      - button "Help for Change summary" [ref=e176] [cursor=pointer]: i
+                    - textbox "Change summary" [ref=e178]:
+                      - /placeholder: Describe what this change does
+                  - generic [ref=e179]:
+                    - generic [ref=e180]:
+                      - generic [ref=e181]: Logging config JSON
+                      - button "Help for Logging config JSON" [ref=e183] [cursor=pointer]: i
+                    - textbox "Logging config JSON" [ref=e185]: "{ \"preset\": \"service\", \"outputs\": { \"http\": [ { \"id\": \"browser-e2e-http\", \"enabled\": true, \"url\": \"http://127.0.0.1:55885\", \"profile\": \"generic\" } ] } }"
+              - generic [ref=e187]:
+                - generic [ref=e188]:
+                  - heading "Validation review" [level=3] [ref=e189]
+                  - paragraph [ref=e190]: Run validation before apply so PlugCore can group the highest-signal config errors and warnings for you.
+                - button "Show validation review" [ref=e193] [cursor=pointer]:
+                  - generic [ref=e194]: Show validation review
+        - complementary [ref=e195]:
+          - generic [ref=e196]:
+            - generic [ref=e198]:
+              - generic [ref=e199]:
+                - paragraph [ref=e200]: Apply path
+                - heading "Keep one revision decision in view" [level=3] [ref=e201]
+                - paragraph [ref=e202]: Apply, validation, and YAML export all stay tied to the same live config snapshot so the admin API only records one deliberate revision.
+              - button "Show review guide" [ref=e205] [cursor=pointer]:
+                - generic [ref=e206]: Show review guide
+            - generic [ref=e207]:
+              - button "Apply config" [ref=e208] [cursor=pointer]:
+                - generic [ref=e209]: Apply config
+              - button "Validate config" [ref=e210] [cursor=pointer]:
+                - generic [ref=e211]: Validate config
+              - button "Reset to saved config" [disabled] [ref=e212]:
+                - generic [ref=e213]: Reset to saved config
+              - button "Export YAML" [ref=e214] [cursor=pointer]:
+                - generic [ref=e215]: Export YAML
+      - generic [ref=e216]:
+        - generic [ref=e217]:
+          - generic [ref=e218]:
+            - generic [ref=e219]:
+              - heading "Config history" [level=2] [ref=e220]
+              - paragraph [ref=e221]: Inspect revisions, open sanitized snapshots and diffs, then roll back safely.
+            - generic [ref=e223]:
+              - link "Learn more" [ref=e224] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-config-history
+              - button "Help for Config Change Control" [ref=e226] [cursor=pointer]: i
+          - generic [ref=e228]:
+            - generic [ref=e229]:
+              - generic [ref=e230]:
+                - generic [ref=e232]:
+                  - heading "Revision controls" [level=3] [ref=e233]
+                  - paragraph [ref=e234]: Pick a stored revision first, then preview the snapshot, inspect its diff, or roll back when you are ready.
+                - generic [ref=e235]:
+                  - generic [ref=e236]:
+                    - generic [ref=e237]:
+                      - generic [ref=e238]: Selected revision
+                      - button "Help for Selected revision" [ref=e240] [cursor=pointer]: i
+                    - combobox "Selected revision" [ref=e242]:
+                      - option "Choose a revision" [selected]
+                      - option "#2 logging-cfg-2 (current)"
+                      - option "#1 logging-cfg-1"
+                  - generic [ref=e243]:
+                    - button "View revision" [disabled] [ref=e244]:
+                      - generic [ref=e245]: View revision
+                    - button "View diff" [disabled] [ref=e246]:
+                      - generic [ref=e247]: View diff
+                    - button "Roll back" [disabled] [ref=e248]:
+                      - generic [ref=e249]: Roll back
+              - table [ref=e251]:
+                - rowgroup [ref=e252]:
+                  - row "Revision When Source Summary Changes" [ref=e253]:
+                    - columnheader "Revision" [ref=e254]
+                    - columnheader "When" [ref=e255]
+                    - columnheader "Source" [ref=e256]
+                    - columnheader "Summary" [ref=e257]
+                    - columnheader "Changes" [ref=e258]
+                - rowgroup [ref=e259]:
+                  - row "logging-cfg-2 Apr 4, 2026, 4:45 PM 28 minutes ago admin-api Seed remote HTTP output for P112-T2 baseline evidence 1" [ref=e260]:
+                    - cell "logging-cfg-2" [ref=e261]
+                    - cell "Apr 4, 2026, 4:45 PM 28 minutes ago" [ref=e262]:
+                      - generic [ref=e263]:
+                        - generic [ref=e264]: Apr 4, 2026, 4:45 PM
+                        - generic [ref=e265]: 28 minutes ago
+                    - cell "admin-api" [ref=e266]
+                    - cell "Seed remote HTTP output for P112-T2 baseline evidence" [ref=e267]
+                    - cell "1" [ref=e268]
+                  - row "logging-cfg-1 Apr 4, 2026, 4:45 PM 28 minutes ago bootstrap Initial configuration 1" [ref=e269]:
+                    - cell "logging-cfg-1" [ref=e270]
+                    - cell "Apr 4, 2026, 4:45 PM 28 minutes ago" [ref=e271]:
+                      - generic [ref=e272]:
+                        - generic [ref=e273]: Apr 4, 2026, 4:45 PM
+                        - generic [ref=e274]: 28 minutes ago
+                    - cell "bootstrap" [ref=e275]
+                    - cell "Initial configuration" [ref=e276]
+                    - cell "1" [ref=e277]
+            - generic [ref=e280]:
+              - generic [ref=e281]:
+                - paragraph [ref=e282]: Preview
+                - heading "Selected history payload" [level=3] [ref=e283]
+                - paragraph [ref=e284]: History previews stay sanitized. Use them to inspect stored snapshots and diffs without accidentally treating the editor draft as the source of truth.
+              - button "Show history payload" [ref=e287] [cursor=pointer]:
+                - generic [ref=e288]: Show history payload
+        - generic [ref=e289]:
+          - generic [ref=e290]:
+            - generic [ref=e291]:
+              - heading "Import / Export" [level=2] [ref=e292]
+              - paragraph [ref=e293]: Translate OTel Collector or Fluent Bit outputs into a PlugCore draft, then export the current config in a reusable format.
+            - generic [ref=e295]:
+              - link "Learn more" [ref=e296] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-config-interop
+              - button "Help for Config Import / Export" [ref=e298] [cursor=pointer]: i
+          - generic [ref=e300]:
+            - generic [ref=e301]:
+              - generic [ref=e303]:
+                - heading "Import preview" [level=2] [ref=e304]
+                - paragraph [ref=e305]: Translate external config into a PlugCore draft before you load it into the live editor.
+              - generic [ref=e306]:
+                - generic [ref=e308]:
+                  - heading "Source details" [level=3] [ref=e309]
+                  - paragraph [ref=e310]: Drop a file, paste config text, translate it, and load the resulting PlugCore draft into the editor once it looks right.
+                - generic [ref=e311]:
+                  - generic [ref=e312]:
+                    - generic [ref=e313]:
+                      - generic [ref=e314]: Source format
+                      - button "Help for Source format" [ref=e316] [cursor=pointer]: i
+                    - combobox "Source format" [ref=e318]:
+                      - option "OTel Collector" [selected]
+                      - option "Fluent Bit"
+                      - option "PlugCore YAML"
+                      - option "PlugCore JSON"
+                    - generic [ref=e319]: Collector YAML with exporters and logs pipelines.
+                  - button "Import config file" [ref=e320]
+                  - generic [ref=e321] [cursor=pointer]:
+                    - strong [ref=e322]: Drop a config file here or click to choose one
+                    - generic [ref=e323]: "Accepted: OTel Collector YAML, Fluent Bit output blocks, and native PlugCore YAML/JSON."
+                  - generic [ref=e324]:
+                    - generic [ref=e325]:
+                      - generic [ref=e326]:
+                        - generic [ref=e327]: Source config
+                        - button "Help for Source config" [ref=e329] [cursor=pointer]: i
+                      - textbox "Source config" [ref=e331]:
+                        - /placeholder: Paste OTel Collector YAML, Fluent Bit [OUTPUT] blocks, or PlugCore config here.
+                      - generic [ref=e332]: Paste config here if you prefer not to upload a file.
+                    - generic [ref=e333]:
+                      - generic [ref=e334]:
+                        - generic [ref=e335]: Translated PlugCore config
+                        - button "Help for Translated PlugCore config" [ref=e337] [cursor=pointer]: i
+                      - generic [ref=e339]: Translate a source config to preview the PlugCore logging draft here.
+                      - generic [ref=e340]: Translate to see the PlugCore draft that will load into the JSON editor.
+              - generic [ref=e341]:
+                - button "Translate config" [ref=e342] [cursor=pointer]:
+                  - generic [ref=e343]: Translate config
+                - button "Load into editor" [disabled] [ref=e344]:
+                  - generic [ref=e345]: Load into editor
+            - generic [ref=e346]:
+              - generic [ref=e348]:
+                - heading "Export preview" [level=2] [ref=e349]
+                - paragraph [ref=e350]: Render the persisted config into a shareable format without mixing in unsaved editor state.
+              - generic [ref=e353]:
+                - generic [ref=e354]:
+                  - paragraph [ref=e355]: Export
+                  - heading "Render the current config" [level=3] [ref=e356]
+                  - paragraph [ref=e357]: Choose the format you want to share. Export preview always reflects the current live logging config snapshot rather than any unsaved editor draft.
+                - button "Show export details" [ref=e360] [cursor=pointer]:
+                  - generic [ref=e361]: Show export details
+              - button "Download export" [disabled] [ref=e363]:
+                - generic [ref=e364]: Download export
+              - generic [ref=e365]: OTel export preview needs at least one enabled OTLP destination or a supported HTTP partner output (Datadog, Splunk HEC, Elastic, or Loki).
+        - generic [ref=e366]:
+          - generic [ref=e367]:
+            - generic [ref=e368]:
+              - heading "Rules" [level=2] [ref=e369]
+              - paragraph [ref=e370]: Create, update, test, and delete route-level logging rules.
+            - generic [ref=e372]:
+              - link "Learn more" [ref=e373] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-rule-overrides
+              - button "Help for Rule-Driven Overrides" [ref=e375] [cursor=pointer]: i
+          - generic [ref=e377]:
+            - generic [ref=e379]:
+              - generic [ref=e381]:
+                - heading "Rule inventory" [level=3] [ref=e382]
+                - paragraph [ref=e383]: Keep the live rule table visible while you draft changes so match stats and dry-run actions stay easy to compare.
+              - generic [ref=e386]:
+                - heading "No rows" [level=3] [ref=e387]
+                - paragraph [ref=e388]: No rules configured yet. Create a rule to tailor logging by route or client.
+            - generic [ref=e389]:
+              - generic [ref=e390]:
+                - generic [ref=e392]:
+                  - heading "Rule draft" [level=3] [ref=e393]
+                  - paragraph [ref=e394]: Create or update one rule at a time, then use the table actions to dry-run or edit an existing rule without losing the current draft context.
+                - generic [ref=e395]:
+                  - generic [ref=e396]:
+                    - generic [ref=e397]:
+                      - generic [ref=e398]: Mode
+                      - button "Help for Mode" [ref=e400] [cursor=pointer]: i
+                    - combobox "Mode" [ref=e402]:
+                      - option "Create" [selected]
+                      - option "Update"
+                  - generic [ref=e403]:
+                    - generic [ref=e404]:
+                      - generic [ref=e405]: Rule ID
+                      - button "Help for Rule ID" [ref=e407] [cursor=pointer]: i
+                    - textbox "Rule ID" [ref=e409]
+                    - generic [ref=e410]: Optional. Leave blank to let PlugCore generate an ID for a new rule.
+                  - generic [ref=e411]:
+                    - generic [ref=e412]:
+                      - generic [ref=e413]: Enabled
+                      - button "Help for Enabled" [ref=e415] [cursor=pointer]: i
+                    - combobox "Enabled" [ref=e417]:
+                      - option "enabled" [selected]
+                      - option "disabled"
+                  - generic [ref=e418]:
+                    - generic [ref=e419]:
+                      - generic [ref=e420]: Path
+                      - button "Help for Path" [ref=e422] [cursor=pointer]: i
+                    - textbox "Path" [ref=e424]:
+                      - /placeholder: /checkout
+                  - generic [ref=e425]:
+                    - generic [ref=e426]:
+                      - generic [ref=e427]: Methods
+                      - button "Help for Methods" [ref=e429] [cursor=pointer]: i
+                    - textbox "Methods" [ref=e431]:
+                      - /placeholder: GET, POST
+                  - generic [ref=e432]:
+                    - generic [ref=e433]:
+                      - generic [ref=e434]: Client IP
+                      - button "Help for Client IP" [ref=e436] [cursor=pointer]: i
+                    - textbox "Client IP" [ref=e438]:
+                      - /placeholder: 10.0.0.0/24
+              - generic [ref=e440]:
+                - generic [ref=e441]:
+                  - heading "JSON overrides" [level=3] [ref=e442]
+                  - paragraph [ref=e443]: Keep headers, config overrides, and delivery overrides together so route-level divergence is still readable before you send the request.
+                - button "Show JSON overrides" [ref=e446] [cursor=pointer]:
+                  - generic [ref=e447]: Show JSON overrides
+              - button "Create rule" [ref=e449] [cursor=pointer]:
+                - generic [ref=e450]: Create rule
