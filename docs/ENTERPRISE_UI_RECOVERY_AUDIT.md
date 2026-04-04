@@ -1,13 +1,15 @@
 # Enterprise UI Recovery Audit
 
-> **Date:** 2026-04-03
+> **Date:** 2026-04-03 (initial), 2026-04-04 (re-audit)
 > **Scope:** Full operator UI audit across all reachable routes and major states
-> **Evidence:** `output/playwright/ui-recovery-audit-2026-04-03/`
-> **Related planning phases:** `P99` complete, `P100–P106` newly seeded
+> **Evidence:** `output/playwright/ui-recovery-audit-2026-04-03/` (initial), `output/playwright/ui-recovery-audit-2026-04-04/` (re-audit)
+> **Related planning phases:** `P99` complete, `P100–P106` historically complete (partial success), `P110` complete, `P111–P119` active
 
 ---
 
 ## 1. Executive Verdict
+
+### 1.1 Initial Verdict (2026-04-03)
 
 The current UI is **functionally useful but not enterprise-grade**.
 
@@ -204,3 +206,86 @@ Every `P100–P106` task must:
 
 No future UI task should be marked done simply because the page is "cleaner" or "passes tests". The success bar is a visibly more premium, more legible, more trustworthy product.
 
+---
+
+## 8. Re-Audit Verdict (2026-04-04)
+
+### 8.1 Updated Executive Verdict
+
+`P100–P106` **materially improved** the UI from the 2026-04-03 baseline. The product is cleaner, better-grouped, and better-typed than before. However, the 2026-04-04 re-audit concludes that the product **remains structurally bloated, visually passive, navigation-heavy, and over-claimed as "complete"** in the roadmap docs.
+
+**`P106-T2`'s "no further UI changes required" conclusion is explicitly invalidated by this re-audit.**
+
+`P100–P106` should be treated as **partial success**, not final certification.
+
+### 8.2 Re-Audit Evidence
+
+Evidence for this pass lives under `output/playwright/ui-recovery-audit-2026-04-04/`.
+
+### 8.3 Route-by-Route Re-Audit Findings
+
+| Route / State | Evidence | Severity | What is still wrong | Why | Recommended fix |
+|---|---|---|---|---|---|
+| Shell desktop + mobile | `dashboard-with-traffic.png`, `dashboard-mobile-nav-open.png` | Critical | Sidebar still exposes too many destinations, group labels are abstract, topbar burns valuable height, mobile drawer is a long undifferentiated list | The shell should create orientation, not require decoding | Smaller primary nav, contextual subnav for secondary routes, lower-chrome shell |
+| Dashboard no-traffic + with-traffic | `dashboard-no-traffic.png`, `dashboard-with-traffic.png` | Critical | Page splits attention across story, next-step rail, quick paths, channel posture, catalog, and large raw-event block | A dashboard should tell one primary story fast | One dominant hero/evidence stack, compress all secondary guidance |
+| Setup default + partner welcome + review | `setup-default.png`, `setup-welcome-datadog.png`, `setup-review-datadog.png` | Critical | Main column feels thin, right rail feels detached, review reads like form chrome plus JSON rather than a premium approval surface | Setup is the highest-trust onboarding workflow | Stronger guided authoring template and summary-first review stage |
+| Capabilities | `capabilities-viewport.png` | Critical | Reads like an internal documentation catalog: too much prose, repeated text blocks, weak row rhythm, disconnected CTAs | A catalog page should reward scan, grouping, and comparison | Category-led navigator plus denser product-style rows |
+| Recipes | `recipes-viewport.png` | High | Collection strip, review area, and companion rail compete; page feels like stacked comparison modules | Operators should compare, choose, preview, and apply with minimal parsing | One dominant shortlist/review workspace and quieter secondary guidance |
+| Learn / Help | `learn-viewport.png` | Critical | Route has two primaries: question index and API explorer; feels like a documentation page glued to a form-driven tool | A help surface needs one job and one clear interaction model | Question-first help desk and subordinate live-endpoint workspace |
+| Outputs empty/draft/seeded | `outputs-draft.png`, `outputs-viewport.png` | High | Authoring guidance, runtime truth, and draft actions sit as peers; empty/draft states waste space | Destination management should either help create or inspect, not both at equal weight | Separate empty, draft, and configured templates |
+| Event Inspector | `events-with-traffic.png` | High | Too much above-the-fold chrome, too little dense evidence design; event rows are too small a story for the space | Inspector should feel like the primary runtime proof surface | Denser table/list workspace and subordinate slices/paths/filters |
+| Payload Simulator | `simulator-empty.png`, `simulator-result.png` | Medium | Result state splits reading path between instructional copy, side controls, and evidence tabs | Simulator should read as one compare-and-decide tool | Stronger result-first layout and tighter source/target control rail |
+| Channels | `channels.png` | High | Mirrored default/audit columns read like abstract config slabs | Channel policy should scan like a runtime comparison, not a side-by-side spec sheet | Row-first comparison and shared metrics spine |
+| Delivery, Spillover, Metrics | `delivery.png`, `spillover.png`, `metrics.png` | High | Too empty, too static, too light on operational architecture; feel under-designed rather than premium | Sparse data surfaces still need strong row structure and action posture | Denser main workspaces and less passive support rails |
+| Reuse + Processing | `reuse.png`, `processing.png` | High | Large form areas, blank textareas, thin preview sections create internal-tool feeling | Reusable assets should feel like managed libraries, not loose JSON forms | Library-first row architecture and editor/review panes that only appear when active |
+| Configuration | `configuration.png`, `configuration-viewport.png` | Critical | Duplicates summary facts, buries editor below long review preamble, feels bureaucratic rather than confident | Config review is the highest-risk authoring surface and should make decision-making easier, not heavier | Summary once, editor above the fold, tighter review/apply rail |
+| Mobile setup + discovery | `setup-mobile-datadog.png`, `capabilities-mobile.png` | High | Recovery does not collapse elegantly; long pages become vertical walls with weak hierarchy | Mobile should preserve the same mental model, not just stack the desktop | Mobile-specific section budgets and earlier disclosure |
+
+### 8.4 Planning Correction
+
+- `P100–P106` are reclassified as **partial success** (materially improved but did not certify the UI as enterprise-grade).
+- `P106-T2`'s certification is **invalidated** — the "no further UI changes required" conclusion was premature.
+- A new **Recovery II programme (`P110–P119`)** is seeded as the active UI path forward.
+- `P110` is the docs-only truth reset completed in this pass. `P111–P118` are structural implementation slices. `P119` is the final certification gate.
+- `P94` and `P108` may still run in parallel (no UI dependencies). Remaining `P82–P109` work is no longer the next recommended track for UI improvement.
+
+### 8.5 Recovery II Programme (P110–P119)
+
+| Phase | Objective |
+|---|---|
+| `P110` | Truth reset and roadmap correction (complete in this pass — docs only) |
+| `P111` | Shell navigation and route architecture recovery |
+| `P112` | Typography and alignment system replacement |
+| `P113` | Shell/page-template/container reset |
+| `P114` | Dashboard first-impression rebuild |
+| `P115` | Runtime operations surface recovery |
+| `P116` | Guided workflow recovery |
+| `P117` | Policy library and config-review recovery |
+| `P118` | Discovery, catalog, and help recovery |
+| `P119` | Final token polish, responsive hardening, and certification |
+
+### 8.6 New Measurable Criteria (R1–R8)
+
+These criteria replace the earlier D1–D8 depth criteria and the invalidated P106-T2 certification:
+
+| ID | Criterion | Target |
+|---|---|---|
+| R1 | Primary nav destination count | ≤10 |
+| R2 | Shell chrome height budget (desktop) | ≤96px above page content |
+| R3 | Dominant workspace width | ≥70% on authoring/review routes, ≥65% on ops routes |
+| R4 | Duplicated summary blocks above the fold | Zero |
+| R5 | Above-the-fold module count on key routes | ≤4 |
+| R6 | Summary-before-code ordering on review surfaces | 100% compliance |
+| R7 | Mobile drawer scanability | One-screen before scroll |
+| R8 | Route-specific CTA clarity | Dashboard/Setup/Outputs/Recipes each have one dominant CTA |
+
+### 8.7 Updated Quality Gates for Recovery II
+
+Every `P111–P119` task must:
+
+- Start from the 2026-04-04 re-audit evidence in `output/playwright/ui-recovery-audit-2026-04-04/`
+- Capture both full-page and viewport screenshots at `1440x1600` and `430x1200` for affected routes
+- Report before/after notes with section counts, focal ratios, and duplication counts
+- Measure against R1–R8 criteria where applicable
+- Preserve backend/API behavior and existing route URLs
+- When the sidebar is simplified, old paths become deep-link aliases or contextual tabs rather than breaking links

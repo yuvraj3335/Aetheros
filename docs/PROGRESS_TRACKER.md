@@ -73,10 +73,12 @@
 <!-- Changed 2026-04-04: completed P82-T1 by adding a dedicated `admin.host` contract that defaults the admin listener to `127.0.0.1`, preserving zero-config local workflows while requiring explicit opt-in for wider admin exposure, and advancing the next recommended task to P82-T2 while leaving P94 available in parallel. -->
 <!-- Changed 2026-04-04: completed P82-T2 by adding admin/viewer API-key roles with default-admin compatibility, enforcing viewer `403` responses on mutating admin operations while preserving read access, documenting the RBAC contract in docs/SECURITY_HARDENING.md, and advancing the next recommended task to P82-T3 while leaving P94 available in parallel. -->
 <!-- Changed 2026-04-04: completed P82-T3 by documenting the browser-auth CSRF threat model in docs/SECURITY_HARDENING.md plus docs/plugcore-threat-model.md, confirming the shipped PlugCore-owned browser flow uses sessionStorage-backed explicit headers instead of PlugCore-issued cookies/sessions, and advancing the next recommended task to P82-T4 while leaving P94 available in parallel. -->
+<!-- Changed 2026-04-04: 2026-04-04 re-audit found P100–P106 materially improved the UI but did not certify it as enterprise-grade. P106-T2 certification invalidated. P100–P106 reclassified as partial success. Seeded Recovery II programme P110–P119 as the active UI path. P110-T1 (truth reset) is the next recommended task for UI work. P82-T4 remains active for security work. Total task count updated to 251. -->
+<!-- Changed 2026-04-04: completed P110-T1 by reconciling the audit, architecture, roadmap, tracker, and agent docs around the 2026-04-04 re-audit, explicitly invalidating P106-T2 certification claims, closing Phase 110, and advancing the active UI path to P111-T1 without changing product code. -->
 > **Last Updated:** 2026-04-04
-> **Current Phase:** P82 — Enterprise security posture and IAM foundation
-> **Current Task:** P82-T4 — Supply chain and SBOM documentation
-> **Overall Status:** PlugCore has broad functional coverage and a shipped React operator UI, and the 2026-04-03 enterprise recovery audit has now been fully closed out: `P99` documented the real UI gap, `P100` recovered shell navigation and handoffs, `P101` restored typography/density/alignment, `P102` reset containers and page templates, `P103` rebuilt dashboard/runtime surfaces, `P104` rebuilt guided workflow and review surfaces, `P105` rebuilt discovery/catalog/learning surfaces, and `P106` finished with shared token refinement plus a full desktop/mobile certification audit. The narrower `P93` plan remains superseded. **The pre-auth UI recovery programme is complete, `P81` is fully complete, `P82-T1` is complete through loopback-only admin binding by default, `P82-T2` is now complete through admin/viewer RBAC for API keys, `P82-T3` is now complete through the browser-auth CSRF threat model, `P82-T4` is the active hardening follow-up, and `P94` remains available to run in parallel because dependency patching has no UI coupling.**
+> **Current Phase:** P111 — Shell navigation and route architecture recovery (UI path) / P82 — Enterprise security posture and IAM foundation (security path)
+> **Current Task:** P111-T1 — Primary nav reduction and contextual subnav
+> **Overall Status:** PlugCore has broad functional coverage and a shipped React operator UI. The 2026-04-04 re-audit remains the current UI truth: `P100–P106` materially improved the product but did not certify it as enterprise-grade, and `P106-T2`'s "no further UI changes required" conclusion is invalidated. `P110` has now completed the docs-only truth reset, so Recovery II implementation begins at `P111` with measurable R1–R8 criteria defined in `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.11.7. `P82-T4` remains the active security follow-up. `P94` and `P108` can run in parallel (no UI dependencies).
 
 ---
 
@@ -167,13 +169,13 @@
 | P92 | Spacing, edge states, and final premium audit | done | 2 | 2 |
 | P93 | Information architecture and navigation rationalization | superseded | 3 | 0 |
 | P99 | Enterprise UI recovery audit and planning correction | done | 1 | 1 |
-| P100 | Shell navigation and route architecture recovery | done | 3 | 3 |
-| P101 | Typography, density, and alignment system recovery | done | 3 | 3 |
-| P102 | Container reduction and canonical page-template recovery | done | 3 | 3 |
-| P103 | Dashboard and runtime operations surface recovery | done | 3 | 3 |
-| P104 | Guided workflow and config-review recovery | done | 3 | 3 |
-| P105 | Discovery, catalog, and learning surface recovery | done | 3 | 3 |
-| P106 | Visual token refinement and final enterprise certification | done | 2 | 2 |
+| P100 | Shell navigation and route architecture recovery | partial | 3 | 3 |
+| P101 | Typography, density, and alignment system recovery | partial | 3 | 3 |
+| P102 | Container reduction and canonical page-template recovery | partial | 3 | 3 |
+| P103 | Dashboard and runtime operations surface recovery | partial | 3 | 3 |
+| P104 | Guided workflow and config-review recovery | partial | 3 | 3 |
+| P105 | Discovery, catalog, and learning surface recovery | partial | 3 | 3 |
+| P106 | Visual token refinement and final enterprise certification | partial | 2 | 2 |
 | | **--- Admin Auth + UI Integration and Enterprise Security Hardening ---** | | | |
 | P81 | Admin auth + UI integration and security hardening | done | 6 | 6 |
 | | **--- Enterprise Security Posture and IAM Foundation ---** | | | |
@@ -203,7 +205,18 @@
 | P108 | Deployment manifest and build hardening | pending | 2 | 0 |
 | | **--- Config Validation and Input Safety Hardening ---** | | | |
 | P109 | Config validation and input safety hardening | pending | 2 | 0 |
-| **Total** | | | **232** | **182** |
+| | **--- Enterprise UI Recovery II (Active UI Path) ---** | | | |
+| P110 | Truth reset and roadmap correction | done | 1 | 1 |
+| P111 | Shell navigation and route architecture recovery | pending | 2 | 0 |
+| P112 | Typography and alignment system replacement | pending | 2 | 0 |
+| P113 | Shell/page-template/container reset | pending | 2 | 0 |
+| P114 | Dashboard first-impression rebuild | pending | 1 | 0 |
+| P115 | Runtime operations surface recovery | pending | 2 | 0 |
+| P116 | Guided workflow recovery | pending | 2 | 0 |
+| P117 | Policy library and config-review recovery | pending | 2 | 0 |
+| P118 | Discovery, catalog, and help recovery | pending | 2 | 0 |
+| P119 | Final token polish, responsive hardening, and certification | pending | 2 | 0 |
+| **Total** | | | **251** | **183** |
 
 ---
 
@@ -672,6 +685,7 @@
 
 | Date | Task ID | Summary | Agent |
 |------|---------|---------|-------|
+| 2026-04-04 | P110-T1 | Completed the docs-only Recovery II truth reset by reconciling `AGENTS.md`, `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`, `docs/MASTER_PLAN.md`, `docs/PROGRESS_TRACKER.md`, and `docs/UI_BACKEND_ARCHITECTURE.md` around the 2026-04-04 re-audit, reclassifying `P100–P106` as partial success, explicitly invalidating the `P106-T2` certification claims, closing Phase 110, and moving the active UI path to `P111-T1`. Verified the five planning docs are consistent and that no application code changed. | Codex GPT-5 |
 | 2026-04-04 | P82-T3 | Completed the browser-auth CSRF hardening slice by documenting the shipped threat model in `docs/SECURITY_HARDENING.md` plus `docs/plugcore-threat-model.md`, confirming PlugCore's first-party browser auth stays on sessionStorage-backed explicit headers rather than PlugCore-issued cookies or server-side sessions, and capturing the residual CSRF responsibility for upstream cookie- or cert-backed browser auth outside PlugCore. Re-ran `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 937 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P82-T2 | Completed the RBAC foundation slice by adding `admin` and `viewer` roles to admin API keys with default-`admin` compatibility, enforcing viewer `403` responses on mutating admin operations while preserving authenticated read access, aligning the OpenAPI/bootstrap schema/generated types with the new role contract, and documenting recommended admin/viewer key usage in `docs/SECURITY_HARDENING.md`. Re-ran focused admin/config regressions, `npm run lint`, `npm run build`, and full `npm test` successfully (88 Vitest files, 937 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P82-T1 | Completed the secure-default admin posture slice by adding a dedicated `admin.host` config contract that defaults the admin listener to `127.0.0.1`, updating the loader/default config/OpenAPI/security guide so zero-config local startup stays intact, adding focused regressions for config normalization, CLI startup, actual admin host binding, and the packaged CLI build wiring, and advancing the active security roadmap slice to `P82-T2`. Re-ran focused admin/config/CLI/packaging regressions, `npm run lint`, `npm run build`, explicit `npm exec -- plugcore start` boot validation, and full `npm test` successfully (88 Vitest files, 934 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
@@ -681,7 +695,7 @@
 | 2026-04-04 | P81-T3 | Completed the admin rate-limiting hardening slice by adding a shared in-memory fixed-window limiter for the Fastify admin surface, default-enabled global request throttling plus per-IP auth-failure throttling, a documented `admin.rateLimit` config contract across the bootstrap schema/OpenAPI/default config, and focused regressions proving repeated auth failures and real HTTP admin traffic now return `429` with `Retry-After`. Re-ran focused config/admin regressions, `npm run lint`, `npm run build`, and full `npm test` successfully (86 Vitest files, 921 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P81-T2 | Completed the admin error-serialization hardening slice by replacing the Fastify fallback `reply.send(error)` path with explicit server-side error logging plus a generic `{ error: "Internal server error" }` 500 response for uncaught admin exceptions, while preserving the existing PlugCore-formatted validation diagnostics. Added a focused regression that injects an uncaught route error, asserts the client never sees leaked stack/internal fields, and verifies the original error is logged server-side. Re-ran focused admin regressions, `npm run lint`, `npm run build`, and full `npm test` successfully (86 Vitest files, 916 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P81-T1 | Completed the highest-severity post-recovery auth gap by wiring the React operator UI to browser-scoped admin credentials: added a topbar auth entry point plus recovery prompt, stored the operator-supplied API key in `sessionStorage`, attached explicit `X-API-Key` headers on admin requests, preserved mTLS/proxy-auth deployments that do not need a stored browser key, taught the SSE bridge to switch to authenticated fetch-based streaming when a key is present, enabled the Playwright browser harness under admin auth, and added regressions for missing-key 401s plus successful recovery. Re-ran focused UI auth/unit coverage, auth-enabled browser E2E, `npm run lint`, `npm run build`, and `npm test` successfully (86 Vitest files, 915 tests, and 4 Playwright browser flows passing). | Codex GPT-5 |
-| 2026-04-04 | P106-T2 | Completed the final enterprise UI certification gate as an audit-only pass: captured comprehensive desktop/mobile Playwright evidence for every operator route plus major first-run/configured states under `output/playwright/p106-t2/{before,after}/`, wrote the route-by-route certification report in `output/playwright/p106-t2/certification-report.md`, confirmed the recovered shell, discovery, workflow, review, and runtime surfaces no longer read as boxy, cluttered, or under-designed, and re-ran the full validation stack successfully with `npm run lint`, `npm run build`, and `npm test` (85 Vitest files, 912 tests, and 3 Playwright browser flows passing). No additional UI code changes were required in this final gate. | Codex GPT-5 |
+| 2026-04-04 | P106-T2 | Completed the final enterprise UI certification gate as an audit-only pass: captured comprehensive desktop/mobile Playwright evidence for every operator route plus major first-run/configured states under `output/playwright/p106-t2/{before,after}/`, wrote the route-by-route certification report in `output/playwright/p106-t2/certification-report.md`, confirmed the recovered shell, discovery, workflow, review, and runtime surfaces no longer read as boxy, cluttered, or under-designed, and re-ran the full validation stack successfully with `npm run lint`, `npm run build`, and `npm test` (85 Vitest files, 912 tests, and 3 Playwright browser flows passing). No additional UI code changes were required in this final gate. This certification conclusion was later invalidated by the 2026-04-04 re-audit and superseded by `P110–P119`. | Codex GPT-5 |
 | 2026-04-04 | P106-T1 | Completed the shared visual-token refinement slice for the React operator UI: retuned the shared CSS token layer so controls, tables, code/config blocks, inline status, dense metadata, and support rails now read as one calmer but more confident enterprise surface without changing any admin/runtime/config behavior. Captured Playwright CLI before/after screenshots under `output/playwright/p106-t1/{before,after}/` for Dashboard, Metrics, Event Inspector, Capabilities, Learn, Outputs, and Configuration; visually verified clearer button hierarchy, stronger table/code framing, a more legible rail boundary, and tighter status/metadata treatment across the representative overview, operations, discovery, authoring, and review templates; then re-ran focused UI regressions plus full `npm run lint`, `npm run build`, and `npm test` successfully (85 Vitest files, 912 tests, and 3 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P105-T3 | Completed the final discovery/catalog recovery slice for the React operator UI: rebuilt `/ui/learn` so the route now has one clear primary job, opening with a question-first operator help desk and one live admin-endpoint workspace instead of parallel tutorial, API, and supporting surfaces competing at the same weight. Captured Playwright CLI before/after screenshots under `output/playwright/p105-t3/{before,after}/` for the default view and preserved deep-link `#api-getHealth`; visually verified that Learn now keeps the question desk, endpoint list, and selected-endpoint review inside one continuous primary surface, routes outcome-led tutorial ownership back to Recipes, and preserves hash-based endpoint focus; then re-ran focused UI regressions plus full `npm run lint`, `npm run build`, and `npm test` successfully (85 Vitest files, 911 tests, and 3 Playwright browser flows passing). | Codex GPT-5 |
 | 2026-04-04 | P105-T2 | Completed the second discovery/catalog recovery slice for the React operator UI: rebuilt `/ui/recipes` so the route now opens with a collection-led comparison flow, a shortlist review stage, one dominant recipe-review workspace, and a calmer support rail whose guided-path companion stays subordinate instead of competing as a parallel primary surface. Captured Playwright CLI before/after screenshots under `output/playwright/p105-t2/{before,after}/` for the default, Datadog/tutorial-integrated, and customize states; visually verified that the page now leads with clearer comparison choices, keeps the generated bundle and apply path in one continuous review surface, and demotes tutorial guidance into an optional companion disclosure; and re-ran focused UI regressions plus full `npm run lint`, `npm run build`, and `npm test` successfully (85 Vitest files, 911 tests, and 3 Playwright browser flows passing). | Codex GPT-5 |
@@ -992,7 +1006,7 @@
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
 | P106-T1 | Final visual-token, control, and code-view refinement | done | P105-T3 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `src/ui/react-app/src/styles.css`, `tests/unit/ui-react/shared-ui-components.test.tsx`, `output/playwright/p106-t1/{before,after}/*` | Playwright before/after screenshots for Dashboard, Metrics, Event Inspector, Capabilities, Learn, Outputs, and Configuration under `output/playwright/p106-t1/{before,after}/`; `npx vitest run tests/unit/ui-react/shared-ui-components.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-guardrails.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npx playwright test tests/e2e/operator-ui.spec.ts`; `npm run lint`; `npm run build`; `npm test`. | Refined the shared token layer so buttons/inputs, notices, data tables, code/config blocks, inline status dots, dense metadata, and support rails read as one cohesive enterprise surface without changing route behavior, admin flows, or runtime/config semantics. |
-| P106-T2 | Full-route enterprise certification audit | done | P106-T1 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `output/playwright/p106-t2/{before,after}/**`, `output/playwright/p106-t2/certification-report.md` | Comprehensive Playwright desktop/mobile evidence for all operator routes and major states under `output/playwright/p106-t2/{before,after}/`, including first-run + configured route families, mobile shell open state, Setup welcome-path evidence, and simulator result evidence; written route-by-route report in `output/playwright/p106-t2/certification-report.md`; `npm run lint`; `npm run build`; `npm test`. | Audit-only completion: verified navigation clarity, hierarchy strength, container reduction, typography quality, alignment discipline, density control, and review/config confidence across the recovered UI. No additional product-code or CSS changes were required, so the after evidence mirrors the certified baseline captures and serves as the final pre-auth UI gate record. |
+| P106-T2 | Full-route enterprise certification audit | done | P106-T1 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md`, `output/playwright/p106-t2/{before,after}/**`, `output/playwright/p106-t2/certification-report.md` | Comprehensive Playwright desktop/mobile evidence for all operator routes and major states under `output/playwright/p106-t2/{before,after}/`, including first-run + configured route families, mobile shell open state, Setup welcome-path evidence, and simulator result evidence; written route-by-route report in `output/playwright/p106-t2/certification-report.md`; `npm run lint`; `npm run build`; `npm test`. | Audit-only completion: verified navigation clarity, hierarchy strength, container reduction, typography quality, alignment discipline, density control, and review/config confidence across the recovered UI. No additional product-code or CSS changes were required at the time, but this certification conclusion was later invalidated by the 2026-04-04 re-audit and superseded by `P110–P119`. |
 
 ### Phase 81: Admin Auth + UI Integration and Enterprise Security Hardening
 
@@ -1018,7 +1032,7 @@
 
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
-| P83-T1 | UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | pending | P106-T2 | — | — | — | — | — | §3 V1 problems read as current. Agent prompt (§10) references P66/P68 as future. This cleanup should land after the broader UI recovery so the docs reflect the stabilized post-recovery architecture. |
+| P83-T1 | UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | pending | P119-T2 | — | — | — | — | — | §3 V1 problems read as current. Agent prompt (§10) references P66/P68 as future. This cleanup should land after the broader UI recovery so the docs reflect the stabilized post-recovery architecture. |
 | P83-T2 | Cross-reference numbering and design standards deduplication | pending | P83-T1 | — | — | — | — | — | §11.3.1 in MASTER_PLAN vs §11 in architecture doc — same content, different numbers. Choose one source of truth. |
 | P83-T3 | Progress tracker stale path and historical cleanup | pending | P83-T2 | — | — | — | — | — | Old path references (e.g., `src/ui/operator-ui/`), 32+ `<!-- Changed -->` comments in architecture doc. Consolidate change logs. |
 
@@ -1100,7 +1114,7 @@
 
 | Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
 |---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
-| P98-T1 | Dark mode CSS support | pending | P106-T2 | — | — | — | — | — | No `@media (prefers-color-scheme: dark)` rules exist anywhere in `src/ui/react-app/src/styles.css`. Only light theme in `:root`. Add dark theme overrides for all CSS custom properties and a manual theme toggle in the shell persisting to localStorage. Verify WCAG AA contrast for all 15 routes in dark mode after the recovery programme stabilizes the shared visual tokens. |
+| P98-T1 | Dark mode CSS support | pending | P119-T2 | — | — | — | — | — | No `@media (prefers-color-scheme: dark)` rules exist anywhere in `src/ui/react-app/src/styles.css`. Only light theme in `:root`. Add dark theme overrides for all CSS custom properties and a manual theme toggle in the shell persisting to localStorage. Verify WCAG AA contrast for all 15 routes in dark mode after the recovery programme stabilizes the shared visual tokens. |
 | P98-T2 | Loading skeletons and progressive loading UX | pending | P98-T1 | — | — | — | — | — | All pages show blank/empty state during data fetch with no loading placeholder. Add skeleton components for the 5 highest-traffic pages: Dashboard, Channels, Delivery, Metrics, Events Inspector. Prevents layout shift and improves perceived performance. |
 | P98-T3 | API error standardization and request ID propagation | pending | P81-T2 | — | — | — | — | — | Admin API returns inconsistent error shapes. Standardize to `{ error: { code: string, message: string, requestId: string } }`. Include the existing `request.id` UUID in all error responses for log correlation. P81-T2 prevents stack trace leaks; this task standardizes the positive error shape and adds machine-readable codes. Update OpenAPI spec. |
 | P98-T4 | Code/config syntax highlighting in operator UI | pending | P98-T3 | — | — | — | — | — | `CodeBlock` in `ui.tsx:232-244` has `data-language` attr but **no syntax highlighting library** — all JSON/YAML/config renders as plain monospace. Add lightweight highlighting (highlight.js or shiki) for JSON, YAML, and bash. |
@@ -1126,34 +1140,113 @@
 | P109-T1 | Numeric range validation and API key format checks | pending | P79-T3 | — | — | — | — | — | Config accepts port outside 1-65535, negative timeouts, zero body limits. Env var `parseInt`/`parseFloat` can produce NaN/Infinity. API keys have no minimum length. Add range validation, NaN checks, and 16-char minimum for keys. |
 | P109-T2 | CLI API client TLS verification and URL validation | pending | P109-T1 | — | — | — | — | — | CLI API client (`api-client.ts`) trusts all certificates — MITM can intercept admin credentials. Add TLS verification by default with `--insecure` opt-out. Validate CLI `--target` and `--admin-url` formats. |
 
+### Phase 110: Truth Reset and Roadmap Correction (Recovery II)
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P110-T1 | Full truth reset and Recovery II roadmap seeding | done | P106-T2 | Codex GPT-5 | 2026-04-04 | 2026-04-04 | `AGENTS.md`, `docs/{ENTERPRISE_UI_RECOVERY_AUDIT,MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | Verified the five planning docs are aligned on the 2026-04-04 re-audit truth and Recovery II roadmap; verified no application code changed. | Reconciled stale "P106 complete/certified" language, made the 2026-04-04 re-audit the canonical UI truth, marked `P100–P106` as partial success, and handed the active UI path to `P111-T1` without touching product code. |
+
+### Phase 111: Shell Navigation and Route Architecture Recovery (Recovery II)
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P111-T1 | Primary nav reduction and contextual subnav | pending | P110-T1 | — | — | — | — | — | Desktop primary nav capped at 10 destinations. `/channels`, `/metrics`, `/spillover`, `/reuse`, `/processing`, `/configuration` become deep-link aliases or contextual tabs. R1 must pass. |
+| P111-T2 | Mobile drawer hierarchy and shell chrome budget | pending | P111-T1 | — | — | — | — | — | Mobile drawer fits one screen before scroll (R7). Shell chrome ≤96px on desktop (R2). |
+
+### Phase 112: Typography and Alignment System Replacement (Recovery II)
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P112-T1 | Typeface replacement and role definition | pending | P111-T2 | — | — | — | — | — | Bundle `Geist Sans` as primary UI face. Define explicit roles for page title/section/body/meta/label/code. |
+| P112-T2 | Left-edge grid enforcement | pending | P112-T1 | — | — | — | — | — | One left-edge grid across headers, rails, forms, and dense rows. R3 must pass. |
+
+### Phase 113: Shell/Page-Template/Container Reset (Recovery II)
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P113-T1 | Above-the-fold module budget and support-rail width | pending | P112-T2 | — | — | — | — | — | Key routes have at most 4 above-the-fold modules (R5). Support rails ≤24% width. Nested chrome eliminated. |
+| P113-T2 | Shell chrome height budget enforcement | pending | P113-T1 | — | — | — | — | — | Shell chrome ≤96px on desktop (R2). Zero duplicated summary blocks above fold (R4). |
+
+### Phase 114: Dashboard First-Impression Rebuild (Recovery II)
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P114-T1 | Dashboard no-traffic and with-traffic rebuild | pending | P113-T2 | — | — | — | — | — | No-traffic: one dominant CTA (R8). With-traffic: one primary evidence block. No duplicated summary facts above fold (R4). |
+
+### Phase 115: Runtime Operations Surface Recovery (Recovery II)
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P115-T1 | Events and Channels dense-workspace rebuild | pending | P114-T1 | — | — | — | — | — | Events becomes evidence-first with denser workspace. Channels uses row-first comparison. R3 must pass. |
+| P115-T2 | Delivery, Spillover, Metrics, and Simulator recovery | pending | P115-T1 | — | — | — | — | — | Denser primary workspaces. Simulator result order: summary → run facts → evidence tabs. No "empty but crowded" pages. |
+
+### Phase 116: Guided Workflow Recovery (Recovery II)
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P116-T1 | Setup guided authoring and review recovery | pending | P115-T2 | — | — | — | — | — | One dominant authoring column. No detached summary rail. Summary before raw config on review (R6). R3 must pass. |
+| P116-T2 | Outputs empty/draft/configured template split | pending | P116-T1 | — | — | — | — | — | Separate templates for empty/draft/configured states. R8 must pass for Outputs. |
+
+### Phase 117: Policy Library and Config-Review Recovery (Recovery II)
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P117-T1 | Configuration editor-above-fold and review-rail reset | pending | P116-T2 | — | — | — | — | — | Editor above the fold. No duplicated summary blocks (R4). Summary-before-code on review (R6). |
+| P117-T2 | Reuse and Processing library-first recovery | pending | P117-T1 | — | — | — | — | — | Library-first row surfaces. Editor/review panes appear only when active. |
+
+### Phase 118: Discovery, Catalog, and Help Recovery (Recovery II)
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P118-T1 | Capabilities category-led navigator | pending | P117-T2 | — | — | — | — | — | Category-led scan rows instead of documentation catalog. R5 must pass. |
+| P118-T2 | Recipes comparison flow and Learn single-purpose reset | pending | P118-T1 | — | — | — | — | — | Recipes: compare/select/review/apply flow. Learn: single-purpose question desk + subordinate API workspace. R8 must pass for Recipes. |
+
+### Phase 119: Final Token Polish, Responsive Hardening, and Certification (Recovery II)
+
+| Task ID | Title | Status | Dependencies | Owner/Agent | Started | Completed | Files Changed | Validation | Notes |
+|---------|-------|--------|-------------|-------------|---------|-----------|---------------|------------|-------|
+| P119-T1 | Visual token refinement and responsive hardening | pending | P118-T2 | — | — | — | — | — | Shared token layer refined. Mobile-specific section budgets. All routes render at both target resolutions. |
+| P119-T2 | Route-by-route certification and tracker close-out | pending | P119-T1 | — | — | — | — | — | Complete desktop/mobile re-audit. Per-route certification report. No route marked complete without R1–R8. Final UI certification gate. |
+
 ---
 
 ## Next Recommended Task
 
-**P82-T4** — Supply chain and SBOM documentation (see Phase 82 above plus the admin hardening notes in `docs/MASTER_PLAN.md`).
+**P111-T1** — Primary nav reduction and contextual subnav (see Phase 111 above). This is the active UI path.
 
-`P99`, `P100`, `P101`, `P102`, `P103`, `P104`, `P105`, and `P106` are complete, and `P81` is now fully complete through browser-scoped admin auth, uncaught-error sanitization, in-memory admin rate limiting, the admin mTLS trust model narrative, explicit admin HTTP hardening, and structured auth audit logging.
+**Parallel security track:** `P82-T4` (supply chain and SBOM documentation) remains active. `P94-T1` can run in parallel with both tracks.
 
-**Parallel-safe follow-up:** `P94-T1` can still run immediately alongside `P82-T4` because dependency patching has no UI or auth-flow coupling.
+**Planning correction (2026-04-04):** The 2026-04-04 re-audit found that `P100–P106` materially improved the product but did not certify it as enterprise-grade. `P106-T2`'s "no further UI changes required" conclusion is **invalidated**. `P100–P106` are reclassified as **partial success**. `P110` completed the docs-only truth reset, and the active implementation path now continues at **`P111–P119`** with measurable R1–R8 criteria.
 
-**After P106:** The roadmap continues with enterprise-hardening phases:
-- **P81** (Admin Auth + UI Integration) — complete. The React UI now supports browser-scoped admin auth, the admin surface now sanitizes uncaught errors, enforces in-memory abuse limits, documents the mTLS trust model, hardens HTTP defaults, and emits structured auth audit logs.
-- **P82** (Enterprise Security Posture) — active. Secure-by-default admin binding, admin/viewer RBAC, and the browser-auth CSRF threat model are complete; supply chain/SBOM remains.
-- **P83** (Documentation Cleanup) — stale V1 problem statements, obsolete agent prompt, cross-reference numbering, comment log consolidation.
-- **P84** (Test Coverage Expansion) — E2E under admin auth, broader route coverage, WCAG accessibility foundation.
-- **P85** (Core Proxy/Admin Concurrency Hardening) — CRITICAL: mutation lock race condition enables data corruption under concurrent load, SSE pump/close race, proxy stream error handling, request body listener memory leak, missing backpressure, pipeline timer leak, rule count limit.
-- **P86** (Logging Delivery Reliability) — CRITICAL: no circuit breaker (endless retries), silent event drops with no alerting, config hot-reload race loses events, credential leak in error messages, builtin ReDoS, sampling drops slow 5xx errors, spillover deadlock risk, HTTP sink state race, inspector overflow.
-- **P87** (SSRF and Input Validation) — proxy and transport URLs not validated against private/metadata IPs, X-Forwarded-For accepts arbitrary strings as clientIp, config file path traversal, CRLF header injection.
-- **P88** (React UI Robustness) — no error boundaries (single error crashes UI), no fetch timeout/cancellation, unsafe API response access, no SSE reconnection limit, no destructive action confirmations, no form validation, hard-coded event limit.
+**Active UI path (P110–P119):**
+- **P110** (Truth Reset) — complete; docs-only roadmap correction.
+- **P111** (Shell Navigation) — primary nav capped at 10, contextual subnav, mobile drawer one-screen. Active now.
+- **P112** (Typography) — `Geist Sans` primary face, explicit type roles, one left-edge grid.
+- **P113** (Page Templates) — ≤4 above-the-fold modules, support rails ≤24%, no nested chrome.
+- **P114** (Dashboard) — one dominant CTA (no-traffic), one primary evidence block (with-traffic).
+- **P115** (Runtime Ops) — evidence-first events, row-first channels, denser delivery/spillover/metrics/simulator.
+- **P116** (Guided Workflows) — one authoring column, summary-before-code review, separate output templates.
+- **P117** (Config Review) — editor above fold, library-first reuse/processing.
+- **P118** (Discovery) — category-led capabilities, compare/select recipes, single-purpose learn.
+- **P119** (Final Certification) — route-by-route R1–R8 certification.
 
-**After P88:** Additional phases from full codebase audit:
-- **P95** (Code Quality Hardening) — rules engine ReDoS gap (`src/rules/matchers.ts:44`), codebase-wide `as unknown as T` cast audit (37 occurrences across 13 files), 5 files >1,000 LOC decomposition.
-- **P96** (Developer Tooling) — ESLint missing React hooks + jsx-a11y rules, CLI 100 console.log calls across 4 files (plugins/start/config/status).
-- **P97** (Performance) — policy resolution caching, stale src/redis/ reference cleanup, benchmarking suite.
-- **P98** (Frontend Polish) — dark mode CSS, loading skeletons, API error shape standardization, syntax highlighting.
-- **P107** (Observability Metrics) — zero exportable proxy/plugin/rule metrics; add request/response histograms, error breakdowns, plugin execution metrics.
-- **P108** (Deployment Hardening) — K8s manifest missing NetworkPolicy/PDB/affinity, Vite 571KB single chunk needs code splitting, Dockerfile needs multi-stage build.
-- **P109** (Config Validation) — missing numeric range validation, NaN/Infinity from env parsing, API key format checks, CLI TLS verification disabled, CLI URL validation.
+**Active security path:**
+- **P81** (Admin Auth) — complete.
+- **P82** (Enterprise Security Posture) — active; P82-T4 (SBOM) remains.
+- **P83** (Documentation Cleanup) — pending after P82.
+- **P84** (Test Coverage) — pending; depends on P81-T1 for auth E2E.
+- **P85** (Concurrency Hardening) — CRITICAL. Can parallel with P82.
+- **P86** (Delivery Reliability) — CRITICAL. Can parallel with P82.
+- **P87** (SSRF Hardening) — can parallel with P85.
+- **P88** (UI Robustness) — can parallel with P82.
+
+**Later phases:**
+- **P94** (Dependency Patching) — CAN RUN IMMEDIATELY in parallel. No UI dependencies.
+- **P95–P97** (Code Quality, Tooling, Performance) — after P88/P95.
+- **P98** (Frontend Polish) — after P119 + P81-T2.
+- **P107** (Observability Metrics) — after P85-T5.
+- **P108** (Deployment Hardening) — CAN RUN IN PARALLEL. No UI dependencies.
+- **P109** (Config Validation) — after P79-T3.
 
 ---
 
@@ -1161,16 +1254,16 @@
 
 > **For future coding agents:**
 >
-> 1. Read `AGENTS.md` — it now includes DX-first design principles, product identity, and an architecture direction reference
+> 1. Read `AGENTS.md` — it now includes DX-first design principles, product identity, an architecture direction reference, and Recovery II guardrails
 > 2. Read `docs/MASTER_PLAN.md` — vision, goals, phases, and backend+UI architecture migration plan
-> 3. Read `docs/UI_BACKEND_ARCHITECTURE.md` — if your task touches admin API or operator UI
-> 4. Read `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` and inspect the screenshot evidence in `output/playwright/ui-recovery-audit-2026-04-03/` before touching operator UI recovery work
+> 3. Read `docs/UI_BACKEND_ARCHITECTURE.md` — if your task touches admin API or operator UI (Section 11.11 defines the Recovery II architecture and R1–R8 criteria)
+> 4. Read `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md` — **Section 8 (2026-04-04 re-audit)** is the current truth; inspect evidence in `output/playwright/ui-recovery-audit-2026-04-04/`
 > 5. Read this tracker
-> 6. All seeded roadmap work through `P92` is historically complete, but the 2026-04-03 enterprise audit confirmed it was not enough. **`P99`, `P100`, `P101`, `P102`, `P103`, `P104`, `P105`, and `P106` are now complete.** The narrower `P93` plan is superseded. `P94` can still run in parallel because it has no UI dependencies. **All earlier code-health work, shipped-code improvements, enterprise reliability work through `P43-T1`, enterprise architecture work through `P69-T1`, DX-first work through `P50-T1`, UI design maturity `P80`, layout-architecture reset `P89`, typography/alignment enforcement `P90`, content composition `P91`, spacing/edge-state/final-audit `P92`, and admin auth hardening `P81` remain historically complete.**
+> 6. `P100–P106` are reclassified as **partial success** — they materially improved the product but the 2026-04-04 re-audit found it still structurally bloated, visually passive, and navigation-heavy. **`P106-T2`'s "no further UI changes required" conclusion is invalidated.** `P110` has now completed the docs-only truth reset, and the active UI path is now **`P111–P119` (Recovery II)** with measurable R1–R8 criteria. `P93` remains superseded. `P94` and `P108` can run in parallel (no UI dependencies). **All earlier work through `P92`, plus `P81`, remain historically complete.**
 >
 > **Product identity:** PlugCore is a **drop-in observability sidecar** that competes on Developer Experience and time-to-first-log, not raw proxy throughput. The UI is the primary configuration surface; YAML is the advanced escape hatch.
 >
-> **Current state (182 tasks done, remaining roadmap work concentrated in enterprise hardening, 4 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, 5 partner profiles (Datadog, Splunk HEC, Elastic, Loki, generic), reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, rule engine with match counters, config history/rollback, secret posture, event inspector with search/aggregation, payload simulator, delivery-readiness preflight checks, richer spillover operations telemetry and controls, guided partner onboarding, configurable delivery threshold policies surfaced through runtime/admin metrics with active alert posture and remediation guidance, a focused admin service layer, SSE-driven runtime updates with `ETag`-backed slow polling plus graceful fallback, a Vite-built React operator UI served at `/ui`, a `/ui-legacy` compatibility alias to the same SPA, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, default-enabled in-memory admin rate limiting plus per-IP auth-failure throttling, structured admin auth audit logging for success, failure, and rate-limit triggers, an explicit auditor narrative for the admin mTLS `rejectUnauthorized: false` trust model backed by a focused unauthorized-peer regression, a new secure-by-default admin bind that keeps the control plane on `127.0.0.1` unless operators opt into wider exposure, admin/viewer RBAC for API keys with viewer `403` enforcement on mutating operations, a documented browser-auth CSRF threat model that keeps the first-party PlugCore flow on sessionStorage-backed explicit headers while pushing any ambient browser auth CSRF responsibility to the upstream layer that introduces it, a strict admin-facing plugin interface boundary with registry leakage removed from `src/admin/`, an enterprise-operability doc set covering runbooks, failure modes, privacy/retention, and security hardening, a zero-config quick-start path with a first-run dashboard welcome and prefilled partner setup links, a built-in recipes gallery that can preview, customize, and apply 7 validated scenario configs, a config interoperability workflow that imports OTel Collector/Fluent Bit/native configs and exports the active logging config as OTel or PlugCore YAML/JSON, a contextual-help layer with learn-more links, a shipped Learn reference surface with one question-first help desk and a live API explorer, and a first-class Playwright browser harness that boots the real PlugCore/Admin stack in-process. The product is functionally broad, and the 2026-04-03 enterprise audit has now been fully closed out: `P99` documented the gap, `P100` recovered shell navigation and route handoffs, `P101` restored typography/density/alignment, `P102` reset containers and templates, `P103` rebuilt dashboard/runtime surfaces, `P104` rebuilt guided workflow and review surfaces, `P105` rebuilt discovery/catalog/learning surfaces, and `P106` completed with shared token refinement plus a full desktop/mobile certification audit. **P94 (dependency patching) can still run in parallel now** because it has no UI dependencies. `P82` (enterprise security posture) is the highest-priority follow-up. P95–P98 remain post-P88 quality phases, with P98 now depending on the recovered post-`P106` visual system.
+> **Current state (183 tasks done, remaining roadmap work concentrated in Recovery II implementation and enterprise hardening, 4 superseded):** PlugCore has a broad shipped backend including routed multi-destination delivery, partner profiles, reusable templates/defaults/enrichment/privacy profiles, TLS/mTLS, spillover, Prometheus metrics, config history/rollback, event inspector search, payload simulation, guided onboarding, a focused admin service layer, SSE-driven runtime updates with `ETag` support, a Vite-built React operator UI served at `/ui`, a canonical OpenAPI 3.1 contract with spec-backed runtime validation/docs, authenticated admin mutations with API keys and optional mTLS, default-enabled in-memory admin rate limiting, structured auth audit logging, loopback-only admin binding by default, admin/viewer RBAC, and the documented browser-auth CSRF threat model. The product is functionally broad, but the 2026-04-04 re-audit reset the UI truth: `P100–P106` materially improved the interface without certifying it, `P110` has now reconciled the planning docs to that truth, and `P111` is the next UI implementation slice. `P82-T4` remains the parallel security follow-up, `P94-T1` and `P108-T1` still can run in parallel, and `P98` now depends on the stabilized post-`P119` visual system.
 >
 > **PRIORITY ORDER (strictly enforced):**
 >
@@ -1187,29 +1280,40 @@
 > 11. ~~**Spacing, edge states, and final premium audit `P92`** — complete.~~
 > 12. ~~**Information architecture and navigation rationalization `P93`** — superseded by the broader recovery programme.~~
 > 13. ~~**Enterprise UI recovery audit and planning correction `P99`** — done.~~
-> 14. **Shell navigation and route architecture recovery `P100`** — COMPLETE.
-> 15. **Typography, density, and alignment system recovery `P101`** — COMPLETE.
-> 16. **Container reduction and canonical page-template recovery `P102`** — COMPLETE.
-> 17. **Dashboard and runtime operations surface recovery `P103`** — COMPLETE.
-> 18. **Guided workflow and config-review recovery `P104`** — COMPLETE.
-> 19. **Discovery, catalog, and learning surface recovery `P105`** — COMPLETE.
-> 20. **Visual token refinement and final enterprise certification `P106`** — COMPLETE.
-> 21. **Admin auth + UI integration and security hardening `P81`** — COMPLETE.
-> 22. **Enterprise security posture and IAM foundation `P82`** — PENDING.
-> 23. **Documentation consistency and staleness cleanup `P83`** — PENDING. Can run in parallel with P81/P82 after `P106`.
-> 24. **Test coverage expansion for enterprise scenarios `P84`** — PENDING. Depends on P81-T1 for auth E2E.
-> 25. **Core proxy/admin concurrency hardening `P85`** — PENDING. CRITICAL: mutation lock race, SSE race, memory leaks. Can run in parallel with P81.
-> 26. **Logging delivery reliability hardening `P86`** — PENDING. CRITICAL: no circuit breaker, silent drops, hot-reload race. Can run in parallel with P81.
-> 27. **SSRF and input validation hardening `P87`** — PENDING. Can run in parallel with P81/P85.
-> 28. **React UI robustness and error resilience `P88`** — PENDING. Can run in parallel with P81.
-> 29. **Dependency security patching `P94`** — PENDING. ⚠️ CAN RUN IMMEDIATELY in parallel with `P81` — no UI dependencies. 4 active npm vulnerabilities (2 HIGH).
-> 30. **Code quality and maintainability hardening `P95`** — PENDING. After P88.
-> 31. **Developer tooling and lint hardening `P96`** — PENDING. After P95.
-> 32. **Performance optimization `P97`** — PENDING. After P95 (can parallel with P96).
-> 33. **Frontend polish for enterprise UX `P98`** — PENDING. After `P106` + P81-T2.
-> 34. ~~**Enterprise reliability P40–P43** — all done.~~
-> 35. ~~**Architecture migration P59–P64** — OpenAPI contract formalization is now done.~~
-> 36. ~~**Enterprise architecture P69** — done.~~
-> 37. ~~**DX-first extension P44–P50** — all done.~~
+> 14. ~~**Shell navigation and route architecture recovery `P100`** — PARTIAL SUCCESS (2026-04-04 re-audit).~~
+> 15. ~~**Typography, density, and alignment system recovery `P101`** — PARTIAL SUCCESS.~~
+> 16. ~~**Container reduction and canonical page-template recovery `P102`** — PARTIAL SUCCESS.~~
+> 17. ~~**Dashboard and runtime operations surface recovery `P103`** — PARTIAL SUCCESS.~~
+> 18. ~~**Guided workflow and config-review recovery `P104`** — PARTIAL SUCCESS.~~
+> 19. ~~**Discovery, catalog, and learning surface recovery `P105`** — PARTIAL SUCCESS.~~
+> 20. ~~**Visual token refinement and final enterprise certification `P106`** — PARTIAL SUCCESS. P106-T2 certification invalidated.~~
+> 21. ~~**Admin auth + UI integration and security hardening `P81`** — COMPLETE.~~
+> 22. ~~**Enterprise UI Recovery II: Truth reset `P110`** — done.~~
+> 23. **Enterprise UI Recovery II: Shell navigation `P111`** — PENDING. Active UI path starts here.
+> 24. **Enterprise UI Recovery II: Typography replacement `P112`** — PENDING.
+> 25. **Enterprise UI Recovery II: Page-template/container reset `P113`** — PENDING.
+> 26. **Enterprise UI Recovery II: Dashboard rebuild `P114`** — PENDING.
+> 27. **Enterprise UI Recovery II: Runtime ops recovery `P115`** — PENDING.
+> 28. **Enterprise UI Recovery II: Guided workflow recovery `P116`** — PENDING.
+> 29. **Enterprise UI Recovery II: Policy library/config-review `P117`** — PENDING.
+> 30. **Enterprise UI Recovery II: Discovery/catalog/help `P118`** — PENDING.
+> 31. **Enterprise UI Recovery II: Final certification `P119`** — PENDING.
+> 32. **Enterprise security posture and IAM foundation `P82`** — PENDING. Can run in parallel with P110–P119.
+> 33. **Documentation consistency and staleness cleanup `P83`** — PENDING. After P119.
+> 34. **Test coverage expansion for enterprise scenarios `P84`** — PENDING. Depends on P81-T1.
+> 35. **Core proxy/admin concurrency hardening `P85`** — PENDING. CRITICAL. Can parallel with P110–P119.
+> 36. **Logging delivery reliability hardening `P86`** — PENDING. CRITICAL. Can parallel with P110–P119.
+> 37. **SSRF and input validation hardening `P87`** — PENDING. Can parallel with P85.
+> 38. **React UI robustness and error resilience `P88`** — PENDING. Can parallel with P110–P119.
+> 39. **Dependency security patching `P94`** — PENDING. ⚠️ CAN RUN IMMEDIATELY in parallel — no UI dependencies.
+> 40. **Code quality and maintainability hardening `P95`** — PENDING. After P88.
+> 41. **Developer tooling and lint hardening `P96`** — PENDING. After P95.
+> 42. **Performance optimization `P97`** — PENDING. After P95.
+> 43. **Frontend polish for enterprise UX `P98`** — PENDING. After `P119` + P81-T2.
+> 44. **Deployment hardening `P108`** — PENDING. CAN RUN IN PARALLEL — no UI dependencies.
+> 45. ~~**Enterprise reliability P40–P43** — all done.~~
+> 46. ~~**Architecture migration P59–P64** — done.~~
+> 47. ~~**Enterprise architecture P69** — done.~~
+> 48. ~~**DX-first extension P44–P50** — all done.~~
 >
-> The roadmap is now seeded through `P106` plus the later hardening phases. `P80`, `P89`, `P90`, `P91`, and `P92` remain historically complete, but the audit showed they were not enough to finish the UI until the broader `P100–P106` recovery programme landed. That recovery programme is now complete. Consume `P81` (critical auth gap) next, then `P82–P84`. `P85–P86` (concurrency and delivery reliability) are the highest-severity code-level fixes and can run in parallel with `P81`. `P87` (SSRF) and `P88` (UI robustness) can also run in parallel when their higher-priority gates are cleared. `P83` documentation cleanup should now follow the stabilized post-`P106` UI architecture. **P94 (dependency patching) can run in parallel with `P81` immediately.** P95–P98 remain post-P88 quality phases.
+> The roadmap is now seeded through `P119` plus hardening phases. `P100–P106` materially improved the product but the 2026-04-04 re-audit found they did not certify it. `P110` completed the docs-only truth reset, and **`P111–P119` (Recovery II) is the active UI path.** `P82` (security), `P85–P86` (concurrency/reliability), and `P94` (dependency patching) can run in parallel. `P83` documentation cleanup should follow after `P119`. `P98` (frontend polish) now depends on the stabilized post-`P119` visual system.

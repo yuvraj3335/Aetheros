@@ -67,10 +67,11 @@
 <!-- Changed 2026-04-04: completed P82-T1 on the same React/OpenAPI/Fastify architecture by adding a dedicated `admin.host` config contract that defaults the admin listener to `127.0.0.1`, preserving zero-config local flows while requiring explicit opt-in for remote admin exposure, and advancing the active hardening slice to P82-T2 without changing route/data-flow architecture. -->
 <!-- Changed 2026-04-04: completed P82-T2 on the same React/OpenAPI/Fastify architecture by adding admin/viewer API-key RBAC with default-admin compatibility, enforcing viewer `403` responses on mutating admin operations, and advancing the active hardening slice to P82-T3 without changing route/data-flow architecture. -->
 <!-- Changed 2026-04-04: completed P82-T3 on the same React/OpenAPI/Fastify architecture by documenting the browser-auth CSRF threat model, capturing the boundary between PlugCore's explicit-header browser flow and upstream ambient browser auth, and advancing the active hardening slice to P82-T4 without changing route/data-flow architecture. -->
+<!-- Changed 2026-04-04: completed P110-T1 by making the 2026-04-04 re-audit canonical in the architecture docs, reclassifying P100–P106 as partial success, invalidating P106-T2 certification, and advancing the active UI implementation slice to P111 without changing the shipped React/OpenAPI/Fastify architecture. -->
 
 > **Version:** 2.5.0
 > **Created:** 2026-03-29
-> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80 and P89–P92 are historically shipped but were not sufficient to reach the enterprise UI bar**; `P99` (enterprise UI recovery audit and planning correction) is complete; `P100` is complete through shell-navigation, shell-chrome, and route-purpose recovery; `P101` is complete through type-ramp, dense-content, and cross-route alignment recovery; `P102` is complete through the shared container-discipline reset, canonical page-template pass, and whitespace/support-rail normalization follow-through; `P103` is complete through the dashboard story, runtime-operations, and payload-simulator/evidence-surface recovery slices; `P104` is complete through the setup plus configuration/review-surface recovery slices; `P105` is complete through the discovery/catalog/learning recovery slices; `P106` is complete through the final full-route certification audit; and **P100–P106 are complete before auth work, `P81` is now complete with browser-scoped React admin auth, uncaught admin-error sanitization, in-memory admin rate limiting and abuse controls, the admin mTLS auditor narrative, explicit admin HTTP hardening, and structured auth audit logging, while `P82-T1` is now complete through loopback-only admin binding by default, `P82-T2` is now complete through admin/viewer RBAC for API keys, `P82-T3` is now complete through the browser-auth CSRF threat model, and `P82-T4` is the active next hardening phase**. The narrower `P93` plan is superseded. See Section 11 plus `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`.
+> **Status:** V2 migration complete — P64–P69 complete; post-V2 operator experience refinement P70–P75 complete; P76, P77, P78, and P79 are complete; **P80 and P89–P92 are historically shipped but were not sufficient to reach the enterprise UI bar**; `P99` is complete; `P100–P106` are historically complete as **partial success** after the 2026-04-04 re-audit invalidated `P106-T2`'s certification; `P110` is now complete as the docs-only truth reset; and `P111` is the active Recovery II UI implementation phase. `P81` is complete with browser-scoped React admin auth, uncaught admin-error sanitization, in-memory admin rate limiting and abuse controls, the admin mTLS auditor narrative, explicit admin HTTP hardening, and structured auth audit logging, while `P82-T1` through `P82-T3` are complete and `P82-T4` is the active next hardening phase. The narrower `P93` plan remains superseded. See Section 11 plus `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`.
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, design quality standards, and the contract between frontend and backend
 > **Supersedes:** Version 1.0.0 (zero-dependency hand-rolled reactive UI, shared TypeScript types, phases P59–P63)
 
@@ -663,9 +664,9 @@ All P93 tasks must satisfy these criteria in addition to the P89–P92 visual cr
   - Outputs with first destination configured → verify delivery posture → Channels
 - These CTAs must be in-page success-state elements, not hidden behind nav, sidebar, or topbar links
 
-### 11.10 Enterprise UI Recovery Architecture (P100–P106)
+### 11.10 Enterprise UI Recovery Architecture (P100–P106) — Historical Partial Success
 
-The `P99` audit established that PlugCore still needs a more opinionated architecture for shell/navigation, typography, page templates, dense operational surfaces, and review/config screens. `P100–P106` are not cosmetic cleanup. They are the architectural completion work required to make the shipped React UI feel like premium enterprise software.
+The `P99` audit established that PlugCore still needs a more opinionated architecture for shell/navigation, typography, page templates, dense operational surfaces, and review/config screens. `P100–P106` materially improved the product but the 2026-04-04 re-audit (Section 8 of `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`) concluded they did not certify it as enterprise-grade. **The `P106-T2` "no further UI changes required" conclusion is invalidated.** The active path forward is Section 11.11.
 
 #### 11.10.1 Shell and Navigation Model
 
@@ -728,7 +729,7 @@ Every `P100–P106` task must:
 
 ### 11.8 Historical P89–P93 Implementation Phases
 
-P89–P92 addressed structural layout architecture and composition problems that P80's CSS-level work could not fix, and the original P93 plan attempted to finish the remaining IA work. This section is retained as historical roadmap context only. The active path forward is now the broader `P100–P106` recovery programme described in Section 11.10.
+P89–P92 addressed structural layout architecture and composition problems that P80's CSS-level work could not fix, and the original P93 plan attempted to finish the remaining IA work. `P100–P106` materially improved the product but did not close the enterprise-quality gap (see Section 11.11). All of these sections are retained as historical roadmap context only. The active path forward is now the **Recovery II programme (`P110–P119`)** described in Section 11.11.
 
 | Phase | Tasks | Routes in Scope | Focus |
 |-------|-------|-----------------|-------|
@@ -737,3 +738,89 @@ P89–P92 addressed structural layout architecture and composition problems that
 | P91 | 2 tasks | **T1:** All 16 routes. **T2:** Dashboard, Setup, Configuration, Outputs, Reuse, Processing, Event Inspector, Channels, Capabilities, Recipes, Learn. | **Content composition** — dominant workspace enforcement on every route, progressive disclosure for secondary content |
 | P92 | 2 tasks | All 16 routes | **Spacing + final audit** — spacing scale normalization, edge state refinement, comprehensive Playwright CLI screenshot audit at 1440px and 768px for every route |
 | P93 | 3 tasks | Historical only | **Superseded.** The audit found that the original IA slice was too narrow. Its concerns are now absorbed by `P100`, `P104`, and `P105` inside the broader recovery programme. |
+
+### 11.11 Enterprise UI Recovery II Architecture (P110–P119)
+
+<!-- Added 2026-04-04: Re-audit found P100–P106 materially improved the UI but did not certify it. P106-T2 is invalidated. P110–P119 are the corrected active path. -->
+
+The 2026-04-04 re-audit (`docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`, Section 8) found that the product remains structurally bloated, visually passive, navigation-heavy, and over-claimed as complete. `P110–P119` correct these problems with a stronger structural programme and measurable acceptance criteria.
+
+#### 11.11.1 Corrected Shell Model
+
+- Desktop primary nav capped at **10 destinations**.
+- `/channels`, `/metrics`, `/spillover`, `/reuse`, `/processing`, and `/configuration` preserved as deep-link aliases or contextual tabs rather than primary sidebar items.
+- Mobile drawer fits within **one screen** before scroll.
+- Shell chrome above page content stays below **96px** on desktop.
+
+#### 11.11.2 Route Hierarchy
+
+- **Primary routes** (visible in sidebar): Dashboard, Setup, Outputs, Events, Capabilities, Recipes, Learn, Simulator, Delivery, Channels (max 10).
+- **Secondary routes** (deep-link aliases, contextual tabs, or subnav): Metrics, Spillover, Reuse, Processing, Configuration.
+- All existing URLs remain functional as deep-link aliases.
+
+#### 11.11.3 Typography System
+
+- **Primary UI face:** `Geist Sans` (bundled).
+- **Code/config face:** `IBM Plex Mono` (already bundled).
+- **Explicit roles:** page title, section heading, body copy, metadata/helper text, label, counter, inline status, code/config.
+- **One left-edge grid** enforced across headers, rails, forms, and dense rows.
+
+#### 11.11.4 Page-Template Rules
+
+- Dashboard/Setup/Configuration/Capabilities/Recipes/Learn have **at most 4 above-the-fold modules**.
+- Support rails stay at or below **24% width**.
+- Nested chrome is eliminated.
+- **Summary-before-code** ordering on all review surfaces.
+
+#### 11.11.5 Border Budget
+
+- Borders and cards are not the default structure.
+- Large bordered surfaces reserved for high-value evidence or editing workspaces only.
+- Nested bordered sections inside larger bordered panels are prohibited.
+
+#### 11.11.6 Dense-Surface Patterns
+
+- Event Inspector, Channels, Delivery, Spillover, Metrics, and Simulator use **purpose-built operational patterns** (not stacked content sections).
+- Data rows, filters, counters, and supporting summaries work together as one designed system.
+- The first scan reveals the route's primary operational story within seconds.
+
+#### 11.11.7 Measurable Criteria (R1–R8)
+
+These replace the earlier D1–D8 depth criteria and the invalidated P106-T2 certification:
+
+| ID | Criterion | Target |
+|---|---|---|
+| R1 | Primary nav destination count | ≤10 |
+| R2 | Shell chrome height budget (desktop) | ≤96px above page content |
+| R3 | Dominant workspace width | ≥70% on authoring/review routes, ≥65% on ops routes |
+| R4 | Duplicated summary blocks above the fold | Zero |
+| R5 | Above-the-fold module count on key routes | ≤4 |
+| R6 | Summary-before-code ordering on review surfaces | 100% compliance |
+| R7 | Mobile drawer scanability | One-screen before scroll |
+| R8 | Route-specific CTA clarity | Dashboard/Setup/Outputs/Recipes each have one dominant CTA |
+
+#### 11.11.8 Recovery II Evidence Requirements
+
+Every `P111–P119` implementation task must:
+
+- Start from the 2026-04-04 re-audit evidence in `output/playwright/ui-recovery-audit-2026-04-04/`
+- Capture both full-page and viewport screenshots at `1440x1600` and `430x1200` for affected routes
+- Report before/after notes with section counts, focal ratios, and duplication counts
+- Measure against R1–R8 criteria where applicable
+- Preserve backend/API behavior and existing route URLs
+- When the sidebar is simplified, old paths become deep-link aliases or contextual tabs rather than breaking links
+
+#### 11.11.9 Recovery II Programme Overview
+
+| Phase | Objective | Scope |
+|---|---|---|
+| `P110` | Truth reset and roadmap correction | Docs only — this pass |
+| `P111` | Shell navigation and route architecture recovery | `shell.tsx`, `navigation-model.ts`, `app.tsx`, `route-manifest.tsx`, `styles.css`, shell tests |
+| `P112` | Typography and alignment system replacement | `styles.css`, shared UI components, page headers, table rows, authoring primitives |
+| `P113` | Shell/page-template/container reset | `components/page-templates.tsx`, `shell.tsx`, `styles.css`, route wrappers |
+| `P114` | Dashboard first-impression rebuild | `dashboard-page.tsx`, overview helpers, shell handoff text |
+| `P115` | Runtime operations surface recovery | Events, Channels, Delivery, Spillover, Metrics, Simulator route files plus shared row/table/status helpers |
+| `P116` | Guided workflow recovery | `setup-page.tsx`, `outputs-page.tsx`, `components/authoring.tsx`, related shared styles/tests |
+| `P117` | Policy library and config-review recovery | `reuse-page.tsx`, `processing-page.tsx`, `configuration-page.tsx`, `page-templates.tsx`, shared code/review components |
+| `P118` | Discovery, catalog, and help recovery | Capabilities, Recipes, Learn route files, help/capability content helpers, shared catalog primitives |
+| `P119` | Final token polish, responsive hardening, and certification | `styles.css`, shared UI primitives, shell/tests, audit outputs, docs |
