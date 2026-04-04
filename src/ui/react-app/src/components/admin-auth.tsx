@@ -10,6 +10,13 @@ import {
 import { OPERATOR_QUERY_KEYS } from '../lib/api.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import { Button, Field, Notice, TextInput } from './ui.js';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from './ui/dialog.js';
 
 const AUTH_REFRESH_KEYS = [
   OPERATOR_QUERY_KEYS.health,
@@ -118,24 +125,20 @@ export function AdminAuthPrompt(): JSX.Element | null {
   };
 
   return (
-    <div className="admin-auth-layer" role="presentation">
-      <button
-        aria-label="Dismiss admin authentication prompt"
-        className="admin-auth-backdrop"
-        type="button"
-        onClick={() => closeAdminAuthPrompt()}
-      />
-      <section
-        aria-labelledby="admin-auth-title"
-        aria-modal="true"
-        className="admin-auth-dialog"
-        role="dialog"
-      >
-        <div className="admin-auth-copy">
+    <Dialog open={promptOpen} onOpenChange={(nextOpen) => {
+      if (!nextOpen) {
+        closeAdminAuthPrompt();
+      }
+    }}
+    >
+      <DialogContent className="gap-4" showCloseButton={false}>
+        <DialogHeader className="grid gap-2">
           <p className="eyebrow type-role-label">Admin auth</p>
-          <h2 id="admin-auth-title" className="type-role-section">{getPromptTitle(promptReason)}</h2>
-          <p className="muted-copy type-role-body">{getPromptDescription(promptReason)}</p>
-        </div>
+          <DialogTitle className="type-role-section">{getPromptTitle(promptReason)}</DialogTitle>
+          <DialogDescription className="muted-copy type-role-body">
+            {getPromptDescription(promptReason)}
+          </DialogDescription>
+        </DialogHeader>
 
         <Notice tone={promptReason === 'manual' ? 'info' : 'warning'}>
           {promptMessage}
@@ -148,7 +151,7 @@ export function AdminAuthPrompt(): JSX.Element | null {
         ) : null}
 
         <form
-          className="admin-auth-form"
+          className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             handleSave();
@@ -169,7 +172,7 @@ export function AdminAuthPrompt(): JSX.Element | null {
             />
           </Field>
 
-          <div className="button-row admin-auth-actions">
+          <div className="button-row justify-start">
             <Button tone="primary" type="submit" disabled={draft.trim().length === 0}>
               Save key
             </Button>
@@ -184,11 +187,11 @@ export function AdminAuthPrompt(): JSX.Element | null {
           </div>
         </form>
 
-        <p className="admin-auth-footnote">
+        <p className="m-0 text-[var(--text-muted)] text-[var(--type-supporting)] leading-[1.5]">
           mTLS and proxy-authenticated deployments remain supported: if requests already succeed without a saved key,
           leave this empty and continue through the upstream browser auth flow instead.
         </p>
-      </section>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

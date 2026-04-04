@@ -339,6 +339,8 @@ describe('shared UI components', () => {
     expect(pageHeader?.querySelector('.type-role-page-title')).not.toBeNull();
     expect(pageHeader?.querySelector('.page-subtitle.type-role-body')).not.toBeNull();
     expect(pageHeader?.querySelector('.section-support-page-header')).not.toBeNull();
+    expect(card).not.toBeNull();
+    expect(card as HTMLElement).toHaveAttribute('data-slot', 'card');
     expect(card?.querySelector('.card-header-copy')).not.toBeNull();
     expect(card?.querySelector('.type-role-section')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Review changes' })).toHaveAttribute('data-variant', 'primary');
@@ -346,6 +348,8 @@ describe('shared UI components', () => {
     expect(container.querySelector('.field-label.type-role-label')).not.toBeNull();
     expect(fieldControl?.querySelector('[data-slot="input"]')).not.toBeNull();
     expect(tableWrap).not.toBeNull();
+    expect(tableWrap as HTMLElement).toHaveAttribute('data-slot', 'table-container');
+    expect(tableWrap?.querySelector('[data-slot="table"]')).not.toBeNull();
     expect(screen.getByRole('columnheader', { name: 'Destination' })).toBeInTheDocument();
     expect(authoringStatStrip).not.toBeNull();
     expect(authoringLeadBand?.querySelector('.authoring-focus-band-main')).not.toBeNull();
@@ -481,9 +485,6 @@ describe('shared UI components', () => {
   });
 
   it('guards anti-pattern-remediating shared CSS rules used by multiple routes', () => {
-    const cardRule = extractStyleRule('card');
-    const cardHeaderRule = extractSelectorRule('.card-with-header .card-header');
-    const cardBodyRule = extractSelectorRule('.card-with-header .card-body');
     const metricRule = extractStyleRule('metric-card');
     const runtimePanelRule = extractStyleRule('runtime-detail-panel');
     const runtimePathRule = extractStyleRule('runtime-path-card');
@@ -508,7 +509,6 @@ describe('shared UI components', () => {
     const simulatorInputCardRule = extractStyleRule('simulator-input-card');
     const simulatorSupportRailRule = extractStyleRule('simulator-support-rail');
     const simulatorContextGridRule = extractStyleRule('simulator-context-grid');
-    const simulatorEvidenceTabRule = extractStyleRule('simulator-evidence-tab');
     const workflowHandoffSurfaceRule = extractStyleRule('workflow-handoff-surface');
     const setupJourneyBandRule = extractStyleRule('setup-journey-band');
     const setupStageFrameRule = extractStyleRule('setup-stage-frame');
@@ -539,8 +539,6 @@ describe('shared UI components', () => {
     const recipeSelectionSummaryTrimRule = extractSelectorRule('.recipe-selection-panel > .discovery-section-heading > div > .muted-copy');
     const pageHeaderActionsRule = extractSelectorRule('.section-support-page-header.section-support-with-actions');
     const disclosureToggleRule = extractStyleRule('disclosure-toggle');
-    const tableWrapRule = extractStyleRule('table-wrap');
-    const dataTableHeaderRule = extractSelectorRule('.data-table th');
     const codeBlockRule = extractStyleRule('code-block');
     const emptyStateRule = extractStyleRule('empty-state');
     const emptyStateStatusRule = extractStyleRule('empty-state-status');
@@ -549,10 +547,6 @@ describe('shared UI components', () => {
     const codeBlockReviewRule = extractStyleRule('code-block-review');
     const inlineCodeRule = extractStyleRule('inline-code');
 
-    expect(cardRule).toContain('border: 0');
-    expect(cardRule).toContain('background: transparent');
-    expect(cardHeaderRule).toContain('padding-bottom: 1rem');
-    expect(cardBodyRule).toContain('padding-top: 1rem');
     expect(metricRule).toContain('border: 0');
     expect(metricRule).toContain('background: transparent');
     expect(runtimePanelRule).toContain('border: 0');
@@ -588,8 +582,6 @@ describe('shared UI components', () => {
     expect(simulatorInputCardRule).toContain('background: hsl(0 0% 100% / 0.9)');
     expect(simulatorSupportRailRule).toContain('position: sticky');
     expect(simulatorContextGridRule).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
-    expect(simulatorEvidenceTabRule).toContain('border-top: 1px solid var(--border-subtle)');
-    expect(simulatorEvidenceTabRule).toContain('background: transparent');
     expect(workflowHandoffSurfaceRule).toContain('background: transparent');
     expect(setupJourneyBandRule).toContain('border-top: 1px solid var(--border-subtle)');
     expect(setupJourneyBandRule).toContain('border-bottom: 1px solid var(--border-subtle)');
@@ -635,10 +627,6 @@ describe('shared UI components', () => {
     expect(pageHeaderActionsRule).toContain('background: transparent');
     expect(disclosureToggleRule).toContain('border: 1px solid var(--border)');
     expect(disclosureToggleRule).toContain('background: linear-gradient');
-    expect(tableWrapRule).toContain('border: 1px solid var(--border)');
-    expect(tableWrapRule).toContain('background: linear-gradient');
-    expect(dataTableHeaderRule).toContain('background: linear-gradient');
-    expect(dataTableHeaderRule).toContain('box-shadow: inset 0 -1px 0 var(--border-subtle)');
     expect(codeBlockRule).toContain('background: linear-gradient');
     expect(codeBlockRule).toContain('box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.72)');
     expect(emptyStateRule).toContain('border: 0');

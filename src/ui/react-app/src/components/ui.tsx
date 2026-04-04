@@ -6,6 +6,12 @@ import { cn, formatMs, formatNumber, formatPercent } from '../lib/format.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import { Badge as ShadcnBadge } from './ui/badge.js';
 import { Button as ShadcnButton } from './ui/button.js';
+import {
+  CardAction as ShadcnCardAction,
+  Card as ShadcnCard,
+  CardContent as ShadcnCardContent,
+  CardHeader as ShadcnCardHeader,
+} from './ui/card.js';
 import { Input as ShadcnInput } from './ui/input.js';
 import {
   Select as ShadcnSelect,
@@ -14,6 +20,34 @@ import {
   SelectTrigger,
   SelectValue,
 } from './ui/select.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './ui/table.js';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from './ui/tooltip.js';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from './ui/tabs.js';
+
+export {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+};
 
 export interface TableColumn<Row> {
   key: string;
@@ -239,20 +273,36 @@ export function Card({
   className?: string;
 }): JSX.Element {
   const hasHeader = Boolean(title || actions);
+  const toneClassName = tone === 'warning'
+    ? 'border-t border-[var(--warning-border)] bg-[linear-gradient(180deg,var(--bg-panel)_0%,hsl(34_82%_38%_/_0.04)_100%)]'
+    : tone === 'error'
+      ? 'border-t border-[var(--error-border)] bg-[linear-gradient(180deg,var(--bg-panel)_0%,hsl(5_63%_46%_/_0.04)_100%)]'
+      : tone === 'info'
+        ? 'border-t border-[var(--accent-border)] bg-[linear-gradient(180deg,var(--bg-panel)_0%,hsl(204_66%_47%_/_0.04)_100%)]'
+        : undefined;
 
   return (
-    <section className={cn('card', hasHeader && 'card-with-header', tone && tone !== 'default' && `card-${tone}`, className)}>
-      {hasHeader ? (
-        <header className="card-header">
-          <div className="card-header-copy">
-            {title ? <h2 className="type-role-section">{title}</h2> : null}
-            {subtitle ? <p className="table-subtle type-role-meta">{subtitle}</p> : null}
-          </div>
-          <SectionSupport helpId={helpId} actions={actions} />
-        </header>
-      ) : null}
-      <div className="card-body">{children}</div>
-    </section>
+    <ShadcnCard
+      asChild
+      className={cn('card', hasHeader && 'card-with-header', toneClassName, className)}
+    >
+      <section>
+        {hasHeader ? (
+          <ShadcnCardHeader className="card-header">
+            <div className="card-header-copy">
+              {title ? <h2 className="type-role-section">{title}</h2> : null}
+              {subtitle ? <p className="table-subtle type-role-meta">{subtitle}</p> : null}
+            </div>
+            {actions || helpId ? (
+              <ShadcnCardAction>
+                <SectionSupport helpId={helpId} actions={actions} />
+              </ShadcnCardAction>
+            ) : null}
+          </ShadcnCardHeader>
+        ) : null}
+        <ShadcnCardContent className={cn('card-body', !hasHeader && 'pt-0')}>{children}</ShadcnCardContent>
+      </section>
+    </ShadcnCard>
   );
 }
 
@@ -370,30 +420,34 @@ export function DataTable<Row>({
   }
 
   return (
-    <div className={cn('table-wrap', className)}>
-      <table className="data-table">
-        <thead>
-          <tr>
+    <TableContainer className={cn('table-wrap', className)}>
+      <Table className="data-table">
+        <TableHeader>
+          <TableRow>
             {columns.map((column) => (
-              <th key={column.key} className={column.className} scope="col">
+              <TableHead key={column.key} className={column.className} scope="col">
                 {column.header ?? column.label ?? column.key}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, rowIndex) => (
-            <tr key={getRowKey ? getRowKey(row, rowIndex) : rowIndex}>
-              {columns.map((column) => (
-                <td key={`${getRowKey ? getRowKey(row, rowIndex) : rowIndex}-${column.key}`} className={column.className}>
-                  {column.render(row)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row, rowIndex) => {
+            const rowKey = getRowKey ? getRowKey(row, rowIndex) : rowIndex;
+
+            return (
+              <TableRow key={rowKey}>
+                {columns.map((column) => (
+                  <TableCell key={`${rowKey}-${column.key}`} className={column.className}>
+                    {column.render(row)}
+                  </TableCell>
+                ))}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 }
 
@@ -827,17 +881,26 @@ function CapabilityHelpButton({
         buttonRef.current?.focus();
       }}
     >
-      <button
-        aria-controls={panelId}
-        aria-expanded={open}
-        aria-label={label ? `Help for ${label}` : `Help for ${descriptor.capability.name}`}
-        className={cn('help-button', open && 'help-button-open')}
-        ref={buttonRef}
-        onClick={() => setOpen((current) => !current)}
-        type="button"
-      >
-        i
-      </button>
+      <TooltipProvider delayDuration={150}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              aria-controls={panelId}
+              aria-expanded={open}
+              aria-label={label ? `Help for ${label}` : `Help for ${descriptor.capability.name}`}
+              className={cn('help-button', open && 'help-button-open')}
+              ref={buttonRef}
+              onClick={() => setOpen((current) => !current)}
+              type="button"
+            >
+              i
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {label ? `Help for ${label}` : `Help for ${descriptor.capability.name}`}
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
       {open ? (
         <div id={panelId} className="help-popover" role="note">
           <p className="help-popover-kicker">{descriptor.category.name}</p>

@@ -4,6 +4,19 @@ import { render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Badge } from '../../../src/ui/react-app/src/components/ui/badge.js';
 import { Button } from '../../../src/ui/react-app/src/components/ui/button.js';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../../../src/ui/react-app/src/components/ui/card.js';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '../../../src/ui/react-app/src/components/ui/dialog.js';
 import { Input } from '../../../src/ui/react-app/src/components/ui/input.js';
 import { Label } from '../../../src/ui/react-app/src/components/ui/label.js';
 import {
@@ -17,6 +30,21 @@ import {
   SelectValue,
 } from '../../../src/ui/react-app/src/components/ui/select.js';
 import { Separator } from '../../../src/ui/react-app/src/components/ui/separator.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../../src/ui/react-app/src/components/ui/table.js';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../../../src/ui/react-app/src/components/ui/tabs.js';
 import {
   Tooltip,
   TooltipContent,
@@ -76,5 +104,67 @@ describe('shadcn component batch', () => {
     expect(screen.getByLabelText('Destination')).toHaveValue('stdout');
     expect(screen.getByRole('button', { name: 'Need help?' })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Protocol' })).toBeTruthy();
+  });
+
+  it('renders the migrated card, table, and tabs primitives without breaking accessibility roles', () => {
+    render(
+      <div>
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Delivery managers</CardTitle>
+              <CardDescription>Runtime queue posture stays visible here.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <TableContainer>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Destination</TableHead>
+                    <TableHead scope="col">Health</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <TableRow>
+                    <TableCell>primary-http</TableCell>
+                    <TableCell>healthy</TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </CardContent>
+        </Card>
+
+        <Tabs defaultValue="target">
+          <TabsList aria-label="Evidence views">
+            <TabsTrigger value="target">Destination payload</TabsTrigger>
+            <TabsTrigger value="canonical">Canonical event</TabsTrigger>
+          </TabsList>
+          <TabsContent value="target">Destination body</TabsContent>
+          <TabsContent value="canonical">Canonical body</TabsContent>
+        </Tabs>
+      </div>,
+    );
+
+    expect(screen.getByText('Delivery managers')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Destination' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'healthy' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Destination payload' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Destination body');
+  });
+
+  it('renders the migrated dialog primitive with an accessible title and description', () => {
+    render(
+      <Dialog open>
+        <DialogContent showCloseButton={false}>
+          <DialogTitle>Admin auth</DialogTitle>
+          <DialogDescription>Store a browser-scoped key for this tab.</DialogDescription>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Admin auth' })).toBeInTheDocument();
+    expect(screen.getByText('Store a browser-scoped key for this tab.')).toBeInTheDocument();
   });
 });

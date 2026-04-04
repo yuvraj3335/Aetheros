@@ -18,6 +18,10 @@ import {
   Notice,
   PageHeader,
   SelectInput,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   TextArea,
   TextInput,
 } from '../components/ui.js';
@@ -579,7 +583,11 @@ export function SimulatorPage(): JSX.Element {
               </section>
             </div>
 
-            <section className="simulator-evidence-stage">
+            <Tabs
+              className="simulator-evidence-stage gap-4"
+              value={activeEvidence?.id ?? selectedEvidenceView}
+              onValueChange={(nextValue) => setSelectedEvidenceView(nextValue as EvidenceViewId)}
+            >
               <div className="runtime-section-head">
                 <div className="runtime-section-copy">
                   <h3>{activeEvidence?.stageTitle ?? 'Routing summary'}</h3>
@@ -587,39 +595,41 @@ export function SimulatorPage(): JSX.Element {
                 </div>
               </div>
 
-              <div className="simulator-evidence-tabs" role="tablist" aria-label="Simulation evidence views">
+              <TabsList
+                aria-label="Simulation evidence views"
+                className="simulator-evidence-tabs grid h-auto w-full grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 rounded-none border-0 bg-transparent p-0"
+              >
                 {evidenceViews.map((view) => (
-                  <button
+                  <TabsTrigger
                     key={view.id}
-                    aria-controls={`simulation-evidence-panel-${view.id}`}
-                    aria-selected={activeEvidence?.id === view.id}
-                    className={`simulator-evidence-tab${activeEvidence?.id === view.id ? ' simulator-evidence-tab-active' : ''}`}
+                    className="simulator-evidence-tab h-auto w-full flex-col items-start justify-start gap-2 rounded-none border-0 border-t border-[var(--border-subtle)] bg-transparent px-0 py-4 text-left text-[var(--text)] shadow-none hover:border-[var(--border-strong)] hover:text-[var(--accent-deep)] data-[state=active]:border-[var(--accent-border)] data-[state=active]:bg-[hsl(204_66%_47%_/_0.05)] data-[state=active]:text-[var(--accent-deep)]"
                     id={`simulation-evidence-tab-${view.id}`}
                     onClick={() => setSelectedEvidenceView(view.id)}
-                    role="tab"
-                    type="button"
+                    value={view.id}
                   >
-                    <span className="simulator-evidence-tab-label">{view.tabLabel}</span>
-                    <span className="simulator-evidence-tab-meta">{view.meta}</span>
-                  </button>
+                    <span className="text-base font-semibold leading-[1.35]">{view.tabLabel}</span>
+                    <span className="text-[var(--type-secondary-label)] font-[var(--weight-secondary-label)] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                      {view.meta}
+                    </span>
+                  </TabsTrigger>
                 ))}
-              </div>
+              </TabsList>
 
-              {activeEvidence ? (
-                <div
-                  aria-labelledby={`simulation-evidence-tab-${activeEvidence.id}`}
-                  className="simulator-evidence-panel"
-                  id={`simulation-evidence-panel-${activeEvidence.id}`}
-                  role="tabpanel"
+              {evidenceViews.map((view) => (
+                <TabsContent
+                  key={view.id}
+                  className="simulator-evidence-panel mt-0"
+                  id={`simulation-evidence-panel-${view.id}`}
+                  value={view.id}
                 >
-                  {activeEvidence.value ? (
-                    <CodeBlock className={activeEvidence.codeClassName} language="json" value={safeJsonStringify(activeEvidence.value)} />
+                  {view.value ? (
+                    <CodeBlock className={`${view.codeClassName} min-h-[22rem]`} language="json" value={safeJsonStringify(view.value)} />
                   ) : (
-                    <EmptyState title={activeEvidence.emptyTitle} message={activeEvidence.emptyMessage} />
+                    <EmptyState title={view.emptyTitle} message={view.emptyMessage} />
                   )}
-                </div>
-              ) : null}
-            </section>
+                </TabsContent>
+              ))}
+            </Tabs>
           </section>
 
           <div className="simulator-support-rail">

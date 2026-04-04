@@ -1,20 +1,20 @@
 import '@testing-library/jest-dom/vitest';
 import { beforeAll, vi } from 'vitest';
 
+if (!('ResizeObserver' in globalThis)) {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class ResizeObserver {
+      disconnect(): void {}
+
+      observe(): void {}
+
+      unobserve(): void {}
+    },
+  );
+}
+
 beforeAll(() => {
-  if (!('ResizeObserver' in globalThis)) {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class ResizeObserver {
-        disconnect(): void {}
-
-        observe(): void {}
-
-        unobserve(): void {}
-      },
-    );
-  }
-
   if (typeof window === 'undefined' || typeof Element === 'undefined' || typeof HTMLElement === 'undefined') {
     return;
   }

@@ -12,6 +12,21 @@ import { getCapabilityCatalog } from '../../../src/ui/capabilities.js';
 import { OperatorUiApp } from '../../../src/ui/react-app/src/app.js';
 import { resetAdminAuthStateForTests } from '../../../src/ui/react-app/src/lib/admin-auth.js';
 
+function restoreUiDomGlobals(): void {
+  if (!('ResizeObserver' in globalThis)) {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class ResizeObserver {
+        disconnect(): void {}
+
+        observe(): void {}
+
+        unobserve(): void {}
+      },
+    );
+  }
+}
+
 function clone<TValue>(value: TValue): TValue {
   return JSON.parse(JSON.stringify(value)) as TValue;
 }
@@ -1232,6 +1247,7 @@ export function renderOperatorUiAt(pathname: string): RenderResult {
 
 export function resetOperatorUiTestState(): void {
   vi.unstubAllGlobals();
+  restoreUiDomGlobals();
   window.localStorage.clear();
   window.sessionStorage.clear();
   resetAdminAuthStateForTests();

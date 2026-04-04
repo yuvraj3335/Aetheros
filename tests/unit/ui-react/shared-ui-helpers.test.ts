@@ -31,11 +31,27 @@ const BASE_OPERATION: LearnApiOperation = {
   responseExample: undefined,
 };
 
+function restoreUiDomGlobals(): void {
+  if (!('ResizeObserver' in globalThis)) {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class ResizeObserver {
+        disconnect(): void {}
+
+        observe(): void {}
+
+        unobserve(): void {}
+      },
+    );
+  }
+}
+
 describe('shared UI helpers', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    restoreUiDomGlobals();
     document.body.innerHTML = '';
   });
 
