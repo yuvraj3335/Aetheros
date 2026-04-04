@@ -5,6 +5,7 @@ import type {
   AdminConfig,
   AdminApiKeyConfig,
   AdminAuthConfig,
+  AdminAuthRole,
   AdminCorsConfig,
   AdminGlobalRateLimitConfig,
   AdminHttpConfig,
@@ -621,8 +622,10 @@ function normalizeAdminApiKeys(rawApiKeys: unknown, env: Record<string, string>)
         continue;
       }
 
+      const rawRole = typeof entry.role === 'string' ? entry.role.trim() : '';
       apiKeys.push({
         name: typeof entry.name === 'string' ? entry.name.trim() : '',
+        role: rawRole.length > 0 ? rawRole as AdminAuthRole : 'admin',
         ...(typeof entry.value === 'string' ? { value: entry.value } : {}),
         ...(typeof entry.valueEnv === 'string' ? { valueEnv: entry.valueEnv.trim() } : {}),
         ...(typeof entry.valueFile === 'string' ? { valueFile: entry.valueFile.trim() } : {}),
@@ -637,6 +640,7 @@ function normalizeAdminApiKeys(rawApiKeys: unknown, env: Record<string, string>)
     if (!existingEntry) {
       apiKeys.push({
         name: envKeyName,
+        role: 'admin',
         valueEnv: 'PLUGCORE_ADMIN_API_KEY',
       });
     }

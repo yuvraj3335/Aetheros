@@ -5,6 +5,7 @@ This guide covers the shipped hardening surfaces in PlugCore's enterprise archit
 ## Baseline Hardening Checklist
 
 - Enable admin API authentication with at least one API key.
+- Use separate `viewer` and `admin` API keys when dashboards or read-only automation do not need mutation access.
 - Keep the default loopback-only admin bind (`admin.host: 127.0.0.1`) unless you intentionally need remote operator access.
 - Keep the default admin rate limits unless a trusted automation path requires different thresholds.
 - Turn on `requireAuthForReads` if the admin port is reachable outside a localhost-only environment.
@@ -26,6 +27,12 @@ PlugCore supports:
 
 If auth is configured, PlugCore authenticates every mutating endpoint plus two protected non-mutating workflows: `POST /plugins/logging/preflight` and `POST /config/import`. Read endpoints, UI/SSE routes, and read-style preview/test POST workflows follow `admin.auth.requireAuthForReads` instead.
 If both API keys and admin mTLS are configured, either a valid API key or a trusted client certificate can authenticate the request.
+
+API-key roles:
+
+- `admin`: full control-plane access, including config changes, rule mutation, runtime actions, and destructive operations
+- `viewer`: read access only; viewer keys can read every endpoint and can use authenticated non-mutating workflows such as `POST /config/import`, but PlugCore returns `403` for mutating operations
+- admin mTLS identities currently map to `admin` access; certificate role-mapping is not part of the shipped P82-T2 scope
 
 Secure-by-default posture:
 
@@ -55,13 +62,23 @@ admin:
   auth:
     apiKeys:
       - name: 'ops-primary'
+        role: 'admin'
         valueEnv: 'PLUGCORE_ADMIN_API_KEY'
+      - name: 'ops-viewer'
+        role: 'viewer'
+        valueEnv: 'PLUGCORE_ADMIN_VIEWER_API_KEY'
     requireAuthForReads: true
     mtls:
       certFile: './certs/admin-server.pem'
       keyFile: './certs/admin-server-key.pem'
       caFile: './certs/admin-clients-ca.pem'
 ```
+
+Role guidance:
+
+- Keep the browser operator UI on a `viewer` key unless that operator truly needs apply/rollback/runtime-control access.
+- Reserve `admin` keys for change workflows, break-glass operators, or tightly scoped automation.
+- If you omit `role`, PlugCore defaults the API key to `admin` so existing configs and `PLUGCORE_ADMIN_API_KEY` bootstraps stay compatible.
 
 ## Admin HTTP Surface Hardening
 
@@ -262,7 +279,6 @@ The items below remain open hardening work. They are tracked roadmap gaps, not s
 
 **Security and Auth Gaps (P81–P84):**
 
-- **Admin auth is still binary with no RBAC (P82-T2, severity-medium).** Any valid API key or trusted client certificate still grants full admin access; there are no viewer-scoped credentials or per-endpoint role boundaries yet.
 - **CSRF posture documentation is still pending for the browser auth flow (P82-T3, severity-low).** The React UI uses explicit JS-attached auth headers today, but the threat model and long-term browser-auth guidance still need to be documented formally.
 
 **Concurrency and Data Integrity Gaps (P85–P86):**
@@ -291,7 +307,7 @@ The items below remain open hardening work. They are tracked roadmap gaps, not s
 ### Acknowledged Design Limitations
 
 - Authentication is still optional when no admin auth config is provided. The shipped secure default is the localhost-only admin bind; remote exposure still requires operator judgment plus auth and network controls.
-- The shipped admin auth model is all-or-nothing admin access. There is no RBAC layer yet. P82-T2 seeds role-based access control.
+- Admin RBAC currently applies only to API keys. Trusted admin mTLS clients still map to full `admin` access because certificate role mapping is not part of the shipped scope.
 - Admin TLS and outbound delivery TLS do not hot reload.
 - Read endpoints and read-style preview/test workflows can remain unauthenticated unless `requireAuthForReads` is explicitly enabled; `POST /plugins/logging/preflight` and `POST /config/import` stay protected whenever admin auth is configured.
 - No CSRF protection is implemented because the current browser auth path uses an operator-entered API key attached through explicit JavaScript headers rather than cookies or other automatically attached browser credentials. P82-T3 will document this threat model explicitly.
@@ -309,9 +325,10 @@ After hardening, verify:
 
 1. `GET /health` requires auth when `requireAuthForReads` is enabled.
 2. Mutating requests fail with `401` when auth is missing or wrong.
-3. `POST /plugins/logging/preflight` and `POST /config/import` fail with `401` when admin auth is enabled and the request is unauthenticated.
-4. When admin mTLS is the auth path, requests without a trusted client certificate, with an untrusted client certificate, or without a usable certificate common name fail with `401`.
-5. `/plugins/logging` shows healthy secret posture for destinations that need auth or TLS.
-6. `POST /plugins/logging/runtime/actions/test` succeeds for each critical remote destination.
-7. Repeated failed auth attempts from the same IP eventually return `429` with a `Retry-After` header.
-8. Repeated requests beyond the configured global admin threshold return `429` with a `Retry-After` header.
+3. Viewer-scoped API keys can read authenticated endpoints but mutating requests fail with `403`.
+4. `POST /plugins/logging/preflight` and `POST /config/import` fail with `401` when admin auth is enabled and the request is unauthenticated.
+5. When admin mTLS is the auth path, requests without a trusted client certificate, with an untrusted client certificate, or without a usable certificate common name fail with `401`.
+6. `/plugins/logging` shows healthy secret posture for destinations that need auth or TLS.
+7. `POST /plugins/logging/runtime/actions/test` succeeds for each critical remote destination.
+8. Repeated failed auth attempts from the same IP eventually return `429` with a `Retry-After` header.
+9. Repeated requests beyond the configured global admin threshold return `429` with a `Retry-After` header.

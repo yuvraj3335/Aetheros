@@ -640,6 +640,11 @@ export interface components {
         };
         AdminApiKeyConfig: {
             name: string;
+            /**
+             * @default admin
+             * @enum {string}
+             */
+            role: "admin" | "viewer";
             value?: string;
             valueEnv?: string;
             valueFile?: string;
@@ -1631,6 +1636,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Runtime update failure. */
             default: {
                 headers: {
@@ -1837,6 +1851,15 @@ export interface operations {
             };
             /** @description Authentication required for mutating admin operations. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2073,6 +2096,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Runtime action failure. */
             default: {
                 headers: {
@@ -2110,6 +2142,24 @@ export interface operations {
             };
             /** @description Invalid preflight payload. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2170,6 +2220,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Plugin config update failure. */
             default: {
                 headers: {
@@ -2216,6 +2275,15 @@ export interface operations {
             };
             /** @description Authentication required for mutating admin operations. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2277,6 +2345,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Rollback failure. */
             default: {
                 headers: {
@@ -2317,6 +2394,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Plugin enable failure. */
             default: {
                 headers: {
@@ -2350,6 +2436,15 @@ export interface operations {
             };
             /** @description Authentication required for mutating admin operations. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2430,6 +2525,15 @@ export interface operations {
             };
             /** @description Authentication required for mutating admin operations. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2532,6 +2636,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /** @description Rule update failure. */
             default: {
                 headers: {
@@ -2565,6 +2678,15 @@ export interface operations {
             };
             /** @description Authentication required for mutating admin operations. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2701,6 +2823,15 @@ export interface operations {
             };
             /** @description Authentication required for mutating admin operations. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

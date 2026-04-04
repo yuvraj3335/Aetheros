@@ -1,0 +1,275 @@
+- generic [ref=e3]:
+  - complementary "Primary navigation" [ref=e4]:
+    - generic [ref=e5]:
+      - paragraph [ref=e7]: PlugCore
+      - heading "Operator UI" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Observe traffic, shape logs, and ship them from one workspace.
+    - navigation [ref=e11]:
+      - generic [ref=e12]:
+        - paragraph [ref=e13]: Start Here
+        - generic [ref=e14]:
+          - link "Dashboard" [ref=e15] [cursor=pointer]:
+            - /url: /ui
+            - generic [ref=e16]: Dashboard
+          - link "Setup" [ref=e17] [cursor=pointer]:
+            - /url: /ui/setup
+            - generic [ref=e18]: Setup
+            - generic [ref=e19]: 1/5 complete
+          - link "Starter recipes" [ref=e20] [cursor=pointer]:
+            - /url: /ui/recipes
+            - generic [ref=e21]: Starter recipes
+      - generic [ref=e22]:
+        - paragraph [ref=e23]: Inspect
+        - generic [ref=e24]:
+          - link "Live events" [ref=e25] [cursor=pointer]:
+            - /url: /ui/events
+            - generic [ref=e26]: Live events
+          - link "Payload tests" [ref=e27] [cursor=pointer]:
+            - /url: /ui/simulator
+            - generic [ref=e28]: Payload tests
+          - link "Channel policy" [ref=e29] [cursor=pointer]:
+            - /url: /ui/channels
+            - generic [ref=e30]: Channel policy
+          - link "Metrics" [ref=e31] [cursor=pointer]:
+            - /url: /ui/metrics
+            - generic [ref=e32]: Metrics
+      - generic [ref=e33]:
+        - paragraph [ref=e34]: Ship
+        - generic [ref=e35]:
+          - link "Destinations" [ref=e36] [cursor=pointer]:
+            - /url: /ui/outputs
+            - generic [ref=e37]: Destinations
+          - link "Delivery" [ref=e38] [cursor=pointer]:
+            - /url: /ui/delivery
+            - generic [ref=e39]: Delivery
+          - link "Recovery queue" [ref=e40] [cursor=pointer]:
+            - /url: /ui/spillover
+            - generic [ref=e41]: Recovery queue
+      - generic [ref=e42]:
+        - paragraph [ref=e43]: Build
+        - generic [ref=e44]:
+          - link "Shared templates" [ref=e45] [cursor=pointer]:
+            - /url: /ui/reuse
+            - generic [ref=e46]: Shared templates
+          - link "Processing" [ref=e47] [cursor=pointer]:
+            - /url: /ui/processing
+            - generic [ref=e48]: Processing
+          - link "Advanced config" [ref=e49] [cursor=pointer]:
+            - /url: /ui/configuration
+            - generic [ref=e50]: Advanced config
+      - generic [ref=e51]:
+        - paragraph [ref=e52]: Reference
+        - generic [ref=e53]:
+          - link "Catalog" [ref=e54] [cursor=pointer]:
+            - /url: /ui/capabilities
+            - generic [ref=e55]: Catalog
+          - link "Guides & API" [ref=e56] [cursor=pointer]:
+            - /url: /ui/learn
+            - generic [ref=e57]: Guides & API
+  - main [ref=e58]:
+    - generic [ref=e59]:
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]: Runtime
+          - generic [ref=e63]:
+            - generic [ref=e64]: Admin up 2m 51s
+            - generic [ref=e65]: Logging active
+        - generic [ref=e66]:
+          - generic [ref=e67]: Current job
+          - paragraph [ref=e68]: Build a safe logging draft
+      - generic [ref=e69]:
+        - button "Admin key saved" [ref=e70] [cursor=pointer]
+        - link "Open help" [ref=e71] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e72] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e74]:
+      - generic [ref=e75]:
+        - generic [ref=e76]:
+          - paragraph [ref=e78]: Start Here
+          - generic [ref=e80]:
+            - heading "Setup" [level=1] [ref=e81]
+            - paragraph [ref=e82]: Build a safe logging draft from the live config, preview it, and apply when ready.
+        - generic [ref=e84]:
+          - link "Learn more" [ref=e85] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-guided-setup
+          - button "Help for Guided Setup" [ref=e87] [cursor=pointer]: i
+      - generic [ref=e88]:
+        - generic [ref=e89]:
+          - generic [ref=e90]:
+            - paragraph [ref=e91]: Datadog path
+            - heading "Review the partner-aware path before you apply it" [level=2] [ref=e92]
+            - paragraph [ref=e93]: Datadog path loaded. The remote-destination step is prefilled with the Datadog profile, intake URL, and DD API key env placeholder.
+          - generic [ref=e94]:
+            - generic [ref=e95]:
+              - term [ref=e96]: Current step
+              - definition [ref=e97]: 3/7
+              - paragraph [ref=e98]: Remote Destination
+            - generic [ref=e99]:
+              - term [ref=e100]: Draft state
+              - definition [ref=e101]: Live config synced
+              - paragraph [ref=e102]: Run preflight on the review step when ready
+            - generic [ref=e103]:
+              - term [ref=e104]: Partner path
+              - definition [ref=e105]: Datadog
+              - paragraph [ref=e106]: Preset defaults loaded into the draft
+        - generic [ref=e107]:
+          - paragraph [ref=e108]: What to verify now
+          - heading "Add one destination cleanly" [level=3] [ref=e109]
+          - paragraph [ref=e110]: Keep the destination definition readable first, then layer auth and routing only where they actually clarify operator intent.
+          - generic [ref=e111]:
+            - generic [ref=e112]:
+              - term [ref=e113]: Destination
+              - definition [ref=e114]: http-dest-datadog
+            - generic [ref=e115]:
+              - term [ref=e116]: Auth
+              - definition [ref=e117]: header
+            - generic [ref=e118]:
+              - term [ref=e119]: Routing
+              - definition [ref=e120]: All matching events
+      - generic [ref=e121]:
+        - generic [ref=e123]:
+          - generic [ref=e124]:
+            - generic [ref=e125]:
+              - heading "Remote Destination" [level=2] [ref=e126]
+              - paragraph [ref=e127]: Add or tune the remote destination without losing the live config context.
+            - generic [ref=e129]:
+              - link "Learn more" [ref=e130] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-destination-workflows
+              - button "Help for Destination Workflows" [ref=e132] [cursor=pointer]: i
+          - generic [ref=e133]:
+            - generic [ref=e134]:
+              - generic [ref=e135]:
+                - paragraph [ref=e136]: Step 3 of 7
+                - heading "Add one destination cleanly" [level=3] [ref=e137]
+                - paragraph [ref=e138]: Keep the destination definition readable first, then layer auth and routing only where they actually clarify operator intent.
+              - generic [ref=e139]:
+                - paragraph [ref=e140]: Operator checklist
+                - list [ref=e141]:
+                  - listitem [ref=e142]: The wizard hydrates from the current live destination so review previews do not duplicate the active output.
+                  - listitem [ref=e143]: Reusable templates remain available, but the direct fields stay visible so operators can see what they are changing.
+            - generic [ref=e144]:
+              - generic [ref=e145]:
+                - generic [ref=e147]:
+                  - heading "Destination identity" [level=3] [ref=e148]
+                  - paragraph [ref=e149]: Keep the transport, endpoint, and reusable template visible in one place before you add auth or routing filters.
+                - generic [ref=e150]:
+                  - generic [ref=e151]:
+                    - generic [ref=e152]:
+                      - generic [ref=e153]: Destination type
+                      - button "Help for Destination type" [ref=e155] [cursor=pointer]: i
+                    - combobox "Destination type" [ref=e157]:
+                      - option "None"
+                      - option "HTTP" [selected]
+                      - option "OTLP"
+                      - option "Sink"
+                  - generic [ref=e158]:
+                    - generic [ref=e159]:
+                      - generic [ref=e160]: Destination id
+                      - button "Help for Destination id" [ref=e162] [cursor=pointer]: i
+                    - textbox "Destination id" [ref=e164]: http-dest-datadog
+                  - generic [ref=e165]:
+                    - generic [ref=e166]:
+                      - generic [ref=e167]: Destination URL
+                      - button "Help for Destination URL" [ref=e169] [cursor=pointer]: i
+                    - textbox "Destination URL" [ref=e171]: https://http-intake.logs.datadoghq.com/api/v2/logs
+                  - generic [ref=e172]:
+                    - generic [ref=e173]:
+                      - generic [ref=e174]: Profile or sink type
+                      - button "Help for Profile or sink type" [ref=e176] [cursor=pointer]: i
+                    - textbox "Profile or sink type" [ref=e178]: datadog
+                    - generic [ref=e179]: Use Datadog, Elastic, Loki, buffered-http, or a compatible runtime profile.
+                  - generic [ref=e180]:
+                    - generic [ref=e181]:
+                      - generic [ref=e182]: Reusable template
+                      - button "Help for Reusable template" [ref=e184] [cursor=pointer]: i
+                    - textbox "Reusable template" [ref=e186]
+              - generic [ref=e187]:
+                - generic [ref=e188]:
+                  - generic [ref=e189]:
+                    - heading "Authentication" [level=3] [ref=e190]
+                    - paragraph [ref=e191]: Only expand the credential shape you need so the transport intent stays readable to the next operator.
+                  - button "Hide authentication" [expanded] [ref=e194] [cursor=pointer]:
+                    - generic [ref=e195]: Hide authentication
+                - generic [ref=e196]:
+                  - generic [ref=e197]:
+                    - generic [ref=e198]:
+                      - generic [ref=e199]: Auth type
+                      - button "Help for Auth type" [ref=e201] [cursor=pointer]: i
+                    - combobox "Auth type" [ref=e203]:
+                      - option "none"
+                      - option "bearer"
+                      - option "basic"
+                      - option "header" [selected]
+                  - generic [ref=e204]:
+                    - generic [ref=e205]:
+                      - generic [ref=e206]: Header name
+                      - button "Help for Header name" [ref=e208] [cursor=pointer]: i
+                    - textbox "Header name" [ref=e210]: dd-api-key
+                  - generic [ref=e211]:
+                    - generic [ref=e212]:
+                      - generic [ref=e213]: Header value env var
+                      - button "Help for Header value env var" [ref=e215] [cursor=pointer]: i
+                    - textbox "Header value env var" [ref=e217]: DD_API_KEY
+              - generic [ref=e219]:
+                - generic [ref=e220]:
+                  - heading "Routing filters" [level=3] [ref=e221]
+                  - paragraph [ref=e222]: Add filters only when this destination should diverge from the default channel or event mix.
+                - button "Show routing filters" [ref=e225] [cursor=pointer]:
+                  - generic [ref=e226]: Show routing filters
+            - generic [ref=e227]:
+              - button "Back" [ref=e228] [cursor=pointer]:
+                - generic [ref=e229]: Back
+              - button "Next" [ref=e230] [cursor=pointer]:
+                - generic [ref=e231]: Next
+        - complementary [ref=e232]:
+          - generic [ref=e234]:
+            - generic [ref=e235]:
+              - paragraph [ref=e236]: First-run path
+              - heading "Datadog path loaded" [level=3] [ref=e237]
+              - paragraph [ref=e238]: Datadog path loaded. The remote-destination step is prefilled with the Datadog profile, intake URL, and DD API key env placeholder.
+            - button "Show setup context" [ref=e241] [cursor=pointer]:
+              - generic [ref=e242]: Show setup context
+          - generic [ref=e243]:
+            - generic [ref=e244]:
+              - generic [ref=e245]:
+                - heading "Wizard Progress" [level=2] [ref=e246]
+                - paragraph [ref=e247]: Track the sequence and use the current-step checklist without leaving the active form.
+              - generic [ref=e249]:
+                - link "Learn more" [ref=e250] [cursor=pointer]:
+                  - /url: /ui/capabilities#capability-guided-setup
+                - button "Help for Guided Setup" [ref=e252] [cursor=pointer]: i
+            - generic [ref=e253]:
+              - generic [ref=e254]:
+                - 'button "Step 1 of 7: Basics" [ref=e255] [cursor=pointer]':
+                  - generic [ref=e256]: "1"
+                  - strong [ref=e257]: Basics
+                - 'button "Step 2 of 7: Local Outputs" [ref=e258] [cursor=pointer]':
+                  - generic [ref=e259]: "2"
+                  - strong [ref=e260]: Local Outputs
+                - 'button "Step 3 of 7: Remote Destination" [ref=e261] [cursor=pointer]':
+                  - generic [ref=e262]: "3"
+                  - strong [ref=e263]: Remote Destination
+                - 'button "Step 4 of 7: Delivery" [ref=e264] [cursor=pointer]':
+                  - generic [ref=e265]: "4"
+                  - strong [ref=e266]: Delivery
+                - 'button "Step 5 of 7: Privacy" [ref=e267] [cursor=pointer]':
+                  - generic [ref=e268]: "5"
+                  - strong [ref=e269]: Privacy
+                - 'button "Step 6 of 7: Audit" [ref=e270] [cursor=pointer]':
+                  - generic [ref=e271]: "6"
+                  - strong [ref=e272]: Audit
+                - 'button "Step 7 of 7: Review" [ref=e273] [cursor=pointer]':
+                  - generic [ref=e274]: "7"
+                  - strong [ref=e275]: Review
+              - generic [ref=e277]:
+                - generic [ref=e278]:
+                  - paragraph [ref=e279]: Step 3 of 7
+                  - heading "Add one destination cleanly" [level=3] [ref=e280]
+                  - paragraph [ref=e281]: Use the current-step checklist without leaving the active form.
+                - generic [ref=e282]:
+                  - generic [ref=e284]:
+                    - generic [ref=e287]: Remote Destination
+                    - generic [ref=e290]: Datadog
+                  - button "Show checklist" [ref=e292] [cursor=pointer]:
+                    - generic [ref=e293]: Show checklist

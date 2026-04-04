@@ -24,8 +24,11 @@ export interface AdminConfig {
   rateLimit?: AdminRateLimitConfig;
 }
 
+export type AdminAuthRole = 'admin' | 'viewer';
+
 export interface AdminApiKeyConfig {
   name: string;
+  role?: AdminAuthRole;
   value?: string;
   valueEnv?: string;
   valueFile?: string;

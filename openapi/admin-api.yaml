@@ -83,6 +83,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Runtime update failure.
           content:
@@ -232,6 +238,12 @@ paths:
                 $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
           content:
             application/json:
               schema:
@@ -386,6 +398,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Runtime action failure.
           content:
@@ -398,6 +416,10 @@ paths:
     post:
       operationId: runPluginPreflight
       tags: [Plugins]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
       requestBody:
         required: false
         content:
@@ -413,6 +435,18 @@ paths:
                 $ref: '#/components/schemas/PluginPreflightResponse'
         '400':
           description: Invalid preflight payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
           content:
             application/json:
               schema:
@@ -458,6 +492,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Plugin config update failure.
           content:
@@ -495,6 +535,12 @@ paths:
                 $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
           content:
             application/json:
               schema:
@@ -541,6 +587,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Rollback failure.
           content:
@@ -570,6 +622,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Plugin enable failure.
           content:
@@ -595,6 +653,12 @@ paths:
                 $ref: '#/components/schemas/PluginToggleResponse'
         '401':
           description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
           content:
             application/json:
               schema:
@@ -650,6 +714,12 @@ paths:
                 $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
           content:
             application/json:
               schema:
@@ -724,6 +794,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Rule update failure.
           content:
@@ -746,6 +822,12 @@ paths:
                 $ref: '#/components/schemas/RuleDeleteResponse'
         '401':
           description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
           content:
             application/json:
               schema:
@@ -841,6 +923,12 @@ paths:
                 $ref: '#/components/schemas/EventsClearResponse'
         '401':
           description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
           content:
             application/json:
               schema:
@@ -1270,6 +1358,10 @@ components:
       properties:
         name:
           type: string
+        role:
+          type: string
+          enum: [admin, viewer]
+          default: admin
         value:
           type: string
         valueEnv:

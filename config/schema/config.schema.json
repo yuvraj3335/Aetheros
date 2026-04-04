@@ -42,6 +42,7 @@
                 "required": ["name"],
                 "properties": {
                   "name": { "type": "string" },
+                  "role": { "type": "string", "enum": ["admin", "viewer"], "default": "admin" },
                   "value": { "type": "string" },
                   "valueEnv": { "type": "string" },
                   "valueFile": { "type": "string" }

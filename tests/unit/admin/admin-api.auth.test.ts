@@ -32,12 +32,14 @@ describe('Admin API auth', () => {
   async function restartWithApiKey(options?: {
     requireAuthForReads?: boolean;
     key?: string;
+    role?: 'admin' | 'viewer';
     rateLimit?: AdminApiHarness['config']['admin']['rateLimit'];
   }): Promise<void> {
     harness.config.admin.auth = {
       apiKeys: [
         {
           name: 'ops-primary',
+          role: options?.role ?? 'admin',
           value: options?.key ?? 'top-secret-admin-key',
         },
       ],
@@ -268,6 +270,75 @@ service:
     expect(authenticated.statusCode).toBe(200);
   });
 
+  it('allows viewer-scoped keys on reads but rejects mutating routes', async () => {
+    await restartWithApiKey({
+      requireAuthForReads: true,
+      role: 'viewer',
+    });
+    harness.adminLogger.info.mockClear();
+    harness.adminAuditLogger.info.mockClear();
+
+    const readRes = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/plugins/logging',
+      headers: bearerHeaders('top-secret-admin-key'),
+    });
+    expect(readRes.statusCode).toBe(200);
+
+    const importRes = await harness.admin.fastify.inject({
+      method: 'POST',
+      url: '/config/import',
+      headers: bearerHeaders('top-secret-admin-key'),
+      payload: {
+        format: 'otel',
+        content: `
+exporters:
+  otlphttp/main:
+    endpoint: https://otel.example.com
+service:
+  pipelines:
+    logs:
+      exporters: [otlphttp/main]
+`,
+      },
+    });
+    expect(importRes.statusCode).toBe(200);
+
+    const mutationRes = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      headers: bearerHeaders('top-secret-admin-key'),
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+    expect(mutationRes.statusCode).toBe(403);
+    expect(mutationRes.json()).toEqual({
+      error: 'Admin API requires an admin-scoped credential for this operation',
+    });
+    expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
+    expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.success',
+        actor: 'ops-primary',
+        authRole: 'viewer',
+        operationId: 'updateConfig',
+      }),
+      'Admin authentication succeeded',
+    );
+    expect(harness.adminLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor: 'ops-primary',
+        authRole: 'viewer',
+        operationId: 'updateConfig',
+        statusCode: 403,
+      }),
+      'Admin API mutating operation completed',
+    );
+  });
+
   it('returns 429 after repeated authentication failures from the same IP', async () => {
     await restartWithApiKey({
       rateLimit: {
@@ -400,6 +471,7 @@ service:
       apiKeys: [
         {
           name: 'ops-primary',
+          role: 'admin',
           value: '[REDACTED]',
         },
       ],
@@ -462,6 +534,7 @@ service:
         auditEvent: 'admin.auth.success',
         actor: 'ops-primary',
         authMethod: 'api-key',
+        authRole: 'admin',
         keyName: 'ops-primary',
         sourceIp: '203.0.113.42',
         operationId: 'updateConfig',
@@ -472,6 +545,7 @@ service:
       expect.objectContaining({
         actor: 'ops-primary',
         authMethod: 'api-key',
+        authRole: 'admin',
         operationId: 'updateConfig',
         statusCode: 200,
       }),

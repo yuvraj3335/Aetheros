@@ -93,6 +93,7 @@ describe('validateConfig', () => {
           apiKeys: [
             {
               name: 'ops-primary',
+              role: 'admin',
               value: 'top-secret-admin-key',
             },
           ],
@@ -232,6 +233,28 @@ describe('validateConfig', () => {
         expect.objectContaining({
           path: '/admin/auth/apiKeys/1/name',
           message: expect.stringContaining('duplicate admin API key name'),
+        }),
+      ]),
+    );
+  });
+
+  it('rejects invalid admin API key roles', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        auth: {
+          apiKeys: [
+            { name: 'ops-primary', role: 'owner', value: 'one' },
+          ],
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/auth/apiKeys/0/role',
         }),
       ]),
     );

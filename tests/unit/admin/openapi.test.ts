@@ -175,6 +175,15 @@ describe('admin OpenAPI integration', () => {
           AdminMutualTlsAuth: { type: 'mutualTLS' },
         },
         schemas: {
+          AdminApiKeyConfig: {
+            properties: expect.objectContaining({
+              role: expect.objectContaining({
+                type: 'string',
+                enum: ['admin', 'viewer'],
+                default: 'admin',
+              }),
+            }),
+          },
           AdminConfig: {
             properties: expect.objectContaining({
               host: expect.objectContaining({
@@ -214,6 +223,7 @@ describe('admin OpenAPI integration', () => {
             ],
             responses: expect.objectContaining({
               '401': expect.any(Object),
+              '403': expect.any(Object),
             }),
           }),
         },
@@ -238,6 +248,20 @@ describe('admin OpenAPI integration', () => {
             ],
             responses: expect.objectContaining({
               '401': expect.any(Object),
+              '403': expect.any(Object),
+            }),
+          }),
+        },
+        '/plugins/{name}/preflight': {
+          post: expect.objectContaining({
+            security: [
+              { AdminApiKeyBearerAuth: [] },
+              { AdminApiKeyHeaderAuth: [] },
+              { AdminMutualTlsAuth: [] },
+            ],
+            responses: expect.objectContaining({
+              '401': expect.any(Object),
+              '403': expect.any(Object),
             }),
           }),
         },

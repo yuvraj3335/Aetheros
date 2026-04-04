@@ -7,6 +7,7 @@ import type {
   AdminApiKeyConfig,
   AdminAuthConfig,
   AdminAuthFailureRateLimitConfig,
+  AdminAuthRole,
   AdminConfig,
   AdminGlobalRateLimitConfig,
   AdminMtlsConfig,
@@ -27,6 +28,7 @@ declare module 'fastify' {
 export interface AdminRequestAuthIdentity {
   actor: string;
   method: 'api-key' | 'mtls';
+  role: AdminAuthRole;
   keyName?: string;
   certificateCn?: string;
 }
@@ -42,6 +44,7 @@ type AdminAuthFailureReason =
 
 interface ResolvedAdminApiKey {
   name: string;
+  role: AdminAuthRole;
   secret: string;
   source: string;
 }
@@ -168,9 +171,18 @@ export function registerAdminSecurity(
         auditEvent: 'admin.auth.success',
         actor: authAttempt.identity.actor,
         authMethod: authAttempt.identity.method,
+        authRole: authAttempt.identity.role,
         keyName: authAttempt.identity.keyName ?? null,
         certificateCn: authAttempt.identity.certificateCn ?? null,
       }, 'Admin authentication succeeded');
+
+      if (!isAuthorizedForRequest(request, authAttempt.identity)) {
+        reply.status(403).send({
+          error: 'Admin API requires an admin-scoped credential for this operation',
+        });
+        return;
+      }
+
       return;
     }
 
@@ -222,6 +234,7 @@ export function registerAdminSecurity(
     options.logger?.info({
       actor: request.adminAuth?.actor ?? null,
       authMethod: request.adminAuth?.method ?? null,
+      authRole: request.adminAuth?.role ?? null,
       operationId: getOperationId(request),
       method: request.method,
       route: request.routeOptions.url,
@@ -251,6 +264,7 @@ export function sanitizeAdminAuthConfig(authConfig: AdminAuthConfig): AdminAuthC
       ? {
         apiKeys: authConfig.apiKeys.map((apiKey) => ({
           ...apiKey,
+          role: typeof apiKey.role === 'string' && apiKey.role.trim().length > 0 ? apiKey.role : 'admin',
           value: typeof apiKey.value === 'string' && apiKey.value.length > 0 ? '[REDACTED]' : undefined,
         })),
       }
@@ -288,6 +302,7 @@ function getConfiguredAdminApiKeys(authConfig: AdminAuthConfig | undefined): Adm
     if (!hasEnvEntry) {
       configured.push({
         name: DEFAULT_ENV_ADMIN_API_KEY_NAME,
+        role: 'admin',
         valueEnv: ADMIN_API_KEY_ENV,
       });
     }
@@ -313,8 +328,14 @@ function resolveAdminApiKey(apiKey: AdminApiKeyConfig, index: number): ResolvedA
       return null;
     }
 
+    const role = resolveAdminAuthRole(apiKey.role);
+    if (!role) {
+      return null;
+    }
+
     return {
       name: apiKey.name,
+      role,
       secret: resolved.value,
       source: resolved.source ?? 'inline',
     };
@@ -343,6 +364,17 @@ function isMutatingRequest(request: FastifyRequest): boolean {
   return typeof operationId === 'string' && MUTATING_OPERATION_IDS.has(operationId);
 }
 
+function isAuthorizedForRequest(
+  request: FastifyRequest,
+  identity: AdminRequestAuthIdentity,
+): boolean {
+  if (!isMutatingRequest(request)) {
+    return true;
+  }
+
+  return identity.role === 'admin';
+}
+
 function isAuthenticatedOperation(request: FastifyRequest): boolean {
   const operationId = getOperationId(request);
   return typeof operationId === 'string' && AUTHENTICATED_OPERATION_IDS.has(operationId);
@@ -365,6 +397,7 @@ function authenticateAdminRequest(
         identity: {
           actor: matchedApiKey.name,
           method: 'api-key',
+          role: matchedApiKey.role,
           keyName: matchedApiKey.name,
         },
         attemptedMethod: 'api-key',
@@ -429,8 +462,21 @@ function extractMtlsIdentity(request: FastifyRequest): AdminRequestAuthIdentity 
   return {
     actor: commonName,
     method: 'mtls',
+    role: 'admin',
     certificateCn: commonName,
   };
+}
+
+function resolveAdminAuthRole(role: string | undefined): AdminAuthRole | null {
+  if (role === undefined || role.trim().length === 0) {
+    return 'admin';
+  }
+
+  if (role === 'admin' || role === 'viewer') {
+    return role;
+  }
+
+  return null;
 }
 
 function resolveMtlsFailure(

@@ -242,10 +242,45 @@ describe('loadConfig', () => {
       apiKeys: [
         {
           name: 'env:PLUGCORE_ADMIN_API_KEY',
+          role: 'admin',
           valueEnv: 'PLUGCORE_ADMIN_API_KEY',
         },
       ],
     });
+  });
+
+  it('normalizes admin API key roles and defaults omitted roles to admin', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-auth-roles-'));
+    const configPath = path.join(tempDir, 'plugcore-auth-roles.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  auth:
+    apiKeys:
+      - name: 'ops-primary'
+        value: 'top-secret-admin-key'
+      - name: 'ops-viewer'
+        role: 'viewer'
+        valueFile: './viewer.key'
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin.auth).toEqual({
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          role: 'admin',
+          value: 'top-secret-admin-key',
+        },
+        {
+          name: 'ops-viewer',
+          role: 'viewer',
+          valueFile: './viewer.key',
+        },
+      ],
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
   it('preserves explicit admin host config and env overrides', () => {
