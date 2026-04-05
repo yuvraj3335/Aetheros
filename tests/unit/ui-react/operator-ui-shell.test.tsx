@@ -270,7 +270,7 @@ describe('React operator UI shell', () => {
 
     await screen.findByRole('heading', { name: 'Processing' });
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/ui-legacy');
-    await screen.findByText('Create or update processing assets');
+    await screen.findByRole('button', { name: 'Create processing asset' });
   });
 
   it('keeps discovery routes working under the /ui-legacy compatibility basename', async () => {

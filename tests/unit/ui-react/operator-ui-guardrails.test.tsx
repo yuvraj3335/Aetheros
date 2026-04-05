@@ -173,10 +173,8 @@ const routeGuardrailContracts = [
       '[data-slot="page-template-authoring"]',
       '[data-slot="page-template-body"]',
       '[data-slot="page-template-main"]',
-      '[data-slot="page-template-rail"]',
       '[data-slot="page-header"]',
       '[data-slot="surface-card"]',
-      '[data-slot="disclosure-section"]',
     ],
   },
   {
@@ -186,10 +184,8 @@ const routeGuardrailContracts = [
       '[data-slot="page-template-authoring"]',
       '[data-slot="page-template-body"]',
       '[data-slot="page-template-main"]',
-      '[data-slot="page-template-rail"]',
       '[data-slot="page-header"]',
       '[data-slot="surface-card"]',
-      '[data-slot="disclosure-section"]',
     ],
   },
   {

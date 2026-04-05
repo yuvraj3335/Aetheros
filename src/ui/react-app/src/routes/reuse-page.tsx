@@ -1,18 +1,30 @@
 import { useMemo, useState } from 'react';
 import { AuthoringGuide, AuthoringLeadBand, AuthoringSection } from '../components/authoring.js';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
+import {
+  Button,
+  Card,
+  CodeBlock,
+  EmptyState,
+  Field,
+  Notice,
+  PageHeader,
+  SelectInput,
+  TextArea,
+  TextInput,
+} from '../components/ui.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
-import { cn } from '../lib/format.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import {
   BODY_TEXT_CLASS,
   BUTTON_ROW_CLASS,
-  EMPHASIS_CODE_BLOCK_CLASS,
   EYEBROW_CLASS,
+  INLINE_META_CLASS,
+  MUTED_COPY_CLASS,
+  SECTION_TITLE_CLASS,
   SURFACE_CARD_CLASS,
 } from '../lib/ui-classnames.js';
-import { Button, Card, CodeBlock, DisclosureSection, EmptyState, Field, KeyValueList, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
 
 type ReuseKind =
   | 'remote-http-default'
@@ -30,16 +42,50 @@ interface ReuseDraft {
   changeSummary: string;
 }
 
+interface ReuseLibraryItem {
+  key: string;
+  title: string;
+  name: string;
+  detail: string;
+  actionKind: ReuseKind;
+  kindLabel: string;
+  value: Record<string, unknown>;
+}
+
+interface ReuseLibrarySection {
+  key: string;
+  title: string;
+  summary: string;
+  count: number;
+  emptyMessage: string;
+  items: ReuseLibraryItem[];
+}
+
 const DEFAULT_DRAFT: ReuseDraft = {
   kind: 'template-http',
   name: '',
   json: '',
   changeSummary: '',
 };
-const REVIEW_DISCLOSURE_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
+
+const LIBRARY_CARD_CLASS = `${SURFACE_CARD_CLASS} min-w-0 [&_[data-slot=card-content]]:gap-6`;
+const ACTIVE_CARD_CLASS = LIBRARY_CARD_CLASS;
+const ACTIVE_HEADER_CLASS = 'grid gap-3 border-b border-[var(--border-subtle)] pb-4';
+const LIBRARY_HEADER_CLASS = 'flex flex-wrap items-start justify-between gap-4';
+const LIBRARY_COPY_CLASS = 'grid min-w-0 gap-2';
+const LIBRARY_SECTION_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+const LIBRARY_ROW_CLASS = 'grid gap-3 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-0';
+const LIBRARY_ROW_HEADER_CLASS = 'flex flex-wrap items-start justify-between gap-4';
+const LIBRARY_ROW_TITLE_CLASS = 'flex flex-wrap items-center gap-2';
+const LIBRARY_ROW_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-start justify-start min-[960px]:justify-end`;
+const PREVIEW_SECTION_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
 
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
   return (helpId ? { ...props, helpId } : props) as Props;
+}
+
+function countEntries(value: Record<string, unknown> | undefined): number {
+  return Object.keys(value ?? {}).length;
 }
 
 function isReuseDraftPristine(draft: ReuseDraft): boolean {
@@ -146,8 +192,13 @@ function deleteReuseEntry(config: Record<string, unknown>, kind: ReuseKind, name
   return next;
 }
 
-function countEntries(value: Record<string, unknown> | undefined): number {
-  return Object.keys(value ?? {}).length;
+function createReuseDraftFromItem(item: ReuseLibraryItem): ReuseDraft {
+  return {
+    kind: item.actionKind,
+    name: requiresReuseDraftName(item.actionKind) ? item.name : '',
+    json: JSON.stringify(item.value, null, 2),
+    changeSummary: `Updated ${item.title}`,
+  };
 }
 
 export function ReusePage(): JSX.Element {
@@ -155,6 +206,8 @@ export function ReusePage(): JSX.Element {
   const applyMutation = useApplyLoggingConfigMutation();
   const { pushToast } = useOperatorUiState();
   const [draft, setDraft] = useState<ReuseDraft>(DEFAULT_DRAFT);
+  const [activePanel, setActivePanel] = useState<'draft' | 'review' | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<ReuseLibraryItem | null>(null);
 
   const config = pluginQuery.data?.config as Record<string, unknown> | undefined;
   const preview = useMemo(() => (config ? applyReuseDraft(config, draft) : null), [config, draft]);
@@ -168,119 +221,137 @@ export function ReusePage(): JSX.Element {
   const remoteDefaultCount = Number(Boolean(remoteDefaults.http)) + Number(Boolean(remoteDefaults.otlp)) + countEntries(remoteSinkDefaults);
   const outputTemplateCount = countEntries(httpTemplates) + countEntries(otlpTemplates) + countEntries(sinkTemplates);
   const totalReusableEntries = remoteDefaultCount + outputTemplateCount + countEntries(deliveryTemplates);
-  const draftKindLabel = getReuseKindLabel(draft.kind);
-  const previewStatus = preview?.error
-    ? 'Needs fixes'
-    : preview
-      ? 'Ready to review'
-      : 'Waiting for draft input';
-  const deleteRows = [
-    ...(remoteDefaults.http ? [{
-      key: 'remote-default-http',
-      kind: 'Remote default',
-      actionKind: 'remote-http-default' as ReuseKind,
-      name: 'http',
-      detail: 'Shared HTTP defaults applied before per-destination overrides.',
-    }] : []),
-    ...(remoteDefaults.otlp ? [{
-      key: 'remote-default-otlp',
-      kind: 'Remote default',
-      actionKind: 'remote-otlp-default' as ReuseKind,
-      name: 'otlp',
-      detail: 'Shared OTLP defaults applied before per-destination overrides.',
-    }] : []),
-    ...Object.keys(remoteSinkDefaults).map((name) => ({
-      key: `remote-sink-${name}`,
-      kind: 'Remote sink default',
-      actionKind: 'remote-sink-default' as ReuseKind,
-      name,
-      detail: 'Shared sink-type defaults available to downstream sink definitions.',
-    })),
-    ...Object.keys(deliveryTemplates).map((name) => ({
-      key: `delivery-${name}`,
-      kind: 'Delivery template',
-      actionKind: 'delivery-template' as ReuseKind,
-      name,
-      detail: 'Shared queue, retry, and spillover defaults for delivery policy.',
-    })),
-    ...Object.keys(httpTemplates).map((name) => ({
-      key: `http-${name}`,
-      kind: 'HTTP output template',
-      actionKind: 'template-http' as ReuseKind,
-      name,
-      detail: 'Reusable HTTP destination template.',
-    })),
-    ...Object.keys(otlpTemplates).map((name) => ({
-      key: `otlp-${name}`,
-      kind: 'OTLP output template',
-      actionKind: 'template-otlp' as ReuseKind,
-      name,
-      detail: 'Reusable OTLP destination template.',
-    })),
-    ...Object.keys(sinkTemplates).map((name) => ({
-      key: `sink-${name}`,
-      kind: 'Sink output template',
-      actionKind: 'template-sink' as ReuseKind,
-      name,
-      detail: 'Reusable sink-backed destination template.',
-    })),
-  ];
-  const librarySections = [
+
+  const librarySections = useMemo<ReuseLibrarySection[]>(() => [
     {
       key: 'remote-defaults',
       title: 'Remote defaults',
-      summary: 'Shared HTTP, OTLP, and sink defaults resolved before any concrete destination overrides.',
+      summary: 'Shared HTTP, OTLP, and sink defaults that the runtime resolves before destination-specific overrides.',
       count: remoteDefaultCount,
+      emptyMessage: 'No remote defaults are configured yet.',
       items: [
-        ...(remoteDefaults.http ? [{ key: 'remote-http', name: 'http', detail: 'HTTP remote default' }] : []),
-        ...(remoteDefaults.otlp ? [{ key: 'remote-otlp', name: 'otlp', detail: 'OTLP remote default' }] : []),
+        ...(remoteDefaults.http ? [{
+          key: 'remote-default-http',
+          title: 'HTTP default',
+          name: 'http',
+          detail: 'Shared HTTP request defaults that every downstream destination can inherit.',
+          actionKind: 'remote-http-default' as ReuseKind,
+          kindLabel: getReuseKindLabel('remote-http-default'),
+          value: remoteDefaults.http as Record<string, unknown>,
+        }] : []),
+        ...(remoteDefaults.otlp ? [{
+          key: 'remote-default-otlp',
+          title: 'OTLP default',
+          name: 'otlp',
+          detail: 'Shared OTLP delivery posture resolved before per-output overrides.',
+          actionKind: 'remote-otlp-default' as ReuseKind,
+          kindLabel: getReuseKindLabel('remote-otlp-default'),
+          value: remoteDefaults.otlp as Record<string, unknown>,
+        }] : []),
         ...Object.keys(remoteSinkDefaults).map((name) => ({
           key: `remote-sink-default-${name}`,
+          title: name,
           name,
-          detail: 'Sink-type remote default',
+          detail: 'Sink-type remote defaults available to downstream sink-backed outputs.',
+          actionKind: 'remote-sink-default' as ReuseKind,
+          kindLabel: getReuseKindLabel('remote-sink-default'),
+          value: remoteSinkDefaults[name] as Record<string, unknown>,
         })),
       ],
-      previewValue: remoteDefaults,
     },
     {
       key: 'output-templates',
       title: 'Output templates',
-      summary: 'Named HTTP, OTLP, and sink templates downstream authors can resolve into concrete outputs.',
+      summary: 'Named HTTP, OTLP, and sink templates that guided destination workflows can resolve into concrete outputs.',
       count: outputTemplateCount,
+      emptyMessage: 'No output templates are configured yet.',
       items: [
         ...Object.keys(httpTemplates).map((name) => ({
           key: `template-http-${name}`,
+          title: name,
           name,
-          detail: 'HTTP output template',
+          detail: 'Reusable HTTP output template.',
+          actionKind: 'template-http' as ReuseKind,
+          kindLabel: getReuseKindLabel('template-http'),
+          value: httpTemplates[name] as Record<string, unknown>,
         })),
         ...Object.keys(otlpTemplates).map((name) => ({
           key: `template-otlp-${name}`,
+          title: name,
           name,
-          detail: 'OTLP output template',
+          detail: 'Reusable OTLP output template.',
+          actionKind: 'template-otlp' as ReuseKind,
+          kindLabel: getReuseKindLabel('template-otlp'),
+          value: otlpTemplates[name] as Record<string, unknown>,
         })),
         ...Object.keys(sinkTemplates).map((name) => ({
           key: `template-sink-${name}`,
+          title: name,
           name,
-          detail: 'Sink output template',
+          detail: 'Reusable sink-backed output template.',
+          actionKind: 'template-sink' as ReuseKind,
+          kindLabel: getReuseKindLabel('template-sink'),
+          value: sinkTemplates[name] as Record<string, unknown>,
         })),
       ],
-      previewValue: templateOutputs,
     },
     {
       key: 'delivery-templates',
       title: 'Delivery templates',
       summary: 'Shared queue, retry, and spillover defaults that keep delivery posture consistent across channels.',
       count: countEntries(deliveryTemplates),
+      emptyMessage: 'No delivery templates are configured yet.',
       items: Object.keys(deliveryTemplates).map((name) => ({
         key: `delivery-template-${name}`,
+        title: name,
         name,
-        detail: 'Delivery template',
+        detail: 'Reusable delivery policy template.',
+        actionKind: 'delivery-template' as ReuseKind,
+        kindLabel: getReuseKindLabel('delivery-template'),
+        value: deliveryTemplates[name] as Record<string, unknown>,
       })),
-      previewValue: deliveryTemplates,
     },
-  ];
+  ], [deliveryTemplates, httpTemplates, otlpTemplates, outputTemplateCount, remoteDefaultCount, remoteDefaults.http, remoteDefaults.otlp, remoteSinkDefaults, sinkTemplates]);
+
+  const draftKindLabel = getReuseKindLabel(draft.kind);
+  const draftPreviewStatus = preview?.error
+    ? 'Needs fixes'
+    : preview
+      ? 'Ready to apply'
+      : 'Waiting for draft input';
+  const activeFocusLabel = activePanel === 'draft'
+    ? 'Draft open'
+    : activePanel === 'review'
+      ? 'Review open'
+      : 'Library only';
+  const activeAssetLabel = activePanel === 'draft'
+    ? draft.name.trim() || draftKindLabel
+    : reviewTarget?.title ?? 'No asset selected';
+
   const setDraftValue = <Key extends keyof ReuseDraft>(key: Key, value: ReuseDraft[Key]) => {
     setDraft((current) => ({ ...current, [key]: value }));
+  };
+
+  const openNewDraft = (kind: ReuseKind = DEFAULT_DRAFT.kind) => {
+    setDraft({ ...DEFAULT_DRAFT, kind });
+    setReviewTarget(null);
+    setActivePanel('draft');
+  };
+
+  const openDraftFromItem = (item: ReuseLibraryItem) => {
+    setDraft(createReuseDraftFromItem(item));
+    setReviewTarget(null);
+    setActivePanel('draft');
+  };
+
+  const openReviewForItem = (item: ReuseLibraryItem) => {
+    setReviewTarget(item);
+    setActivePanel('review');
+  };
+
+  const closeActivePanel = () => {
+    setActivePanel(null);
+    setReviewTarget(null);
   };
 
   const applyDraft = async () => {
@@ -298,230 +369,256 @@ export function ReusePage(): JSX.Element {
     if (response.ok) {
       pushToast('Reusable config applied.', 'success');
       setDraft(DEFAULT_DRAFT);
+      closeActivePanel();
     } else {
       pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to apply reusable config', 'error');
     }
   };
 
-  const handleDelete = async (kind: ReuseKind, name: string) => {
+  const handleDelete = async (item: ReuseLibraryItem) => {
     if (!config) {
       return;
     }
-    const nextConfig = deleteReuseEntry(config, kind, name);
+
+    const nextConfig = deleteReuseEntry(config, item.actionKind, item.name);
     const response = await applyMutation.mutateAsync({
       actor: 'operator-ui',
-      changeSummary: `Removed reusable config ${name || kind}`,
+      changeSummary: `Removed reusable config ${item.title}`,
       config: nextConfig,
     });
 
     if (response.ok) {
       pushToast('Reusable config removed.', 'success');
+      if (reviewTarget?.key === item.key) {
+        closeActivePanel();
+      }
     } else {
       pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to remove reusable config', 'error');
     }
   };
 
-  const draftCard = (
+  const draftCard = activePanel === 'draft' ? (
     <Card
       {...withHelpId({
         title: 'Create or update reusable config',
-        subtitle: 'Move one shared default or template from a narrow draft into the reusable library without letting raw JSON dominate the page.',
-        className: SURFACE_CARD_CLASS,
+        subtitle: 'Open one focused shared-definition draft only when you are actively changing a default or template.',
+        className: ACTIVE_CARD_CLASS,
       }, 'templates-defaults')}
     >
-      <section className="grid items-start gap-4 border-b border-[var(--border-subtle)] pb-4 min-[960px]:grid-cols-[minmax(0,1.15fr)_minmax(14rem,0.85fr)]">
-        <div className="min-w-0">
-          <p className={EYEBROW_CLASS}>Reusable asset draft</p>
-          <h3>Shape one shared definition before it joins the reusable library</h3>
-          <p className={BODY_TEXT_CLASS}>
-            Keep the current draft primary here. The live library moves below as supporting reference so operators can
-            compare scope and naming without bouncing between competing JSON blocks.
+      <div className={ACTIVE_HEADER_CLASS}>
+        <div>
+          <p className={EYEBROW_CLASS}>Active draft</p>
+          <h2 className={SECTION_TITLE_CLASS}>Keep one shared definition in focus</h2>
+          <p className={MUTED_COPY_CLASS}>
+            Start from the live library, then open a draft only for the asset you are naming, shaping, and applying
+            through config history.
           </p>
         </div>
-        <div className="min-w-0">
-          <p className={EYEBROW_CLASS}>Draft scope</p>
-          <KeyValueList
-            entries={[
-              { label: 'Selected kind', value: draftKindLabel },
-              { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },
-              { label: 'Merge model', value: 'Live config + one reusable draft' },
-            ]}
-          />
-        </div>
-      </section>
+      </div>
 
-      <div className="grid min-w-0 gap-4">
-        <AuthoringSection
-          title="Definition details"
-          summary="Choose the reusable asset type first, then name it clearly so outputs and delivery policies can reference it without guesswork."
-        >
-          <Field {...withHelpId({ label: 'Kind' }, 'templates-defaults')}>
-            <SelectInput
-              value={draft.kind}
-              onChange={(event) => setDraftValue('kind', event.currentTarget.value as ReuseKind)}
-            >
-              <option value="remote-http-default">Remote default: HTTP</option>
-              <option value="remote-otlp-default">Remote default: OTLP</option>
-              <option value="remote-sink-default">Remote default: sink type</option>
-              <option value="template-http">Template: HTTP output</option>
-              <option value="template-otlp">Template: OTLP output</option>
-              <option value="template-sink">Template: sink output</option>
-              <option value="delivery-template">Template: delivery</option>
-            </SelectInput>
-          </Field>
-          <Field
-            {...withHelpId({
-              label: 'Name / type',
-              hint: 'Required for sink defaults and named templates.',
-            }, 'templates-defaults')}
+      <AuthoringSection
+        title="Definition details"
+        summary="Choose the shared asset type first, then name it clearly so outputs and delivery policy can resolve it without guesswork."
+      >
+        <Field {...withHelpId({ label: 'Kind' }, 'templates-defaults')}>
+          <SelectInput
+            value={draft.kind}
+            onChange={(event) => setDraftValue('kind', event.currentTarget.value as ReuseKind)}
           >
-            <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
-          </Field>
-          <Field {...withHelpId({ label: 'Change summary' }, 'templates-defaults')}>
-            <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
-          </Field>
-        </AuthoringSection>
-
-        <AuthoringSection
-          title="Reusable config JSON"
-          summary="Paste the exact remote-default, output-template, or delivery-template payload you want the runtime to resolve."
-          layout="stack"
+            <option value="remote-http-default">Remote default: HTTP</option>
+            <option value="remote-otlp-default">Remote default: OTLP</option>
+            <option value="remote-sink-default">Remote default: sink type</option>
+            <option value="template-http">Template: HTTP output</option>
+            <option value="template-otlp">Template: OTLP output</option>
+            <option value="template-sink">Template: sink output</option>
+            <option value="delivery-template">Template: delivery</option>
+          </SelectInput>
+        </Field>
+        <Field
+          {...withHelpId({
+            label: 'Name / type',
+            hint: 'Required for sink defaults and every named template.',
+          }, 'templates-defaults')}
         >
-          <Field {...withHelpId({ label: 'Reusable config JSON' }, 'templates-defaults')}>
-            <TextArea
-              rows={14}
-              value={draft.json}
-              onChange={(event) => setDraftValue('json', event.currentTarget.value)}
-              placeholder='{"headers":{"x-env":"prod"},"timeoutMs":2000}'
-            />
-          </Field>
-        </AuthoringSection>
+          <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
+        </Field>
+        <Field {...withHelpId({ label: 'Change summary' }, 'templates-defaults')}>
+          <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
+        </Field>
+      </AuthoringSection>
 
-        <DisclosureSection
-          className={REVIEW_DISCLOSURE_CLASS}
-          defaultOpen={Boolean(preview?.error)}
-          meta={previewStatus}
-          openLabel="Show merged config preview"
-          closeLabel="Hide merged config preview"
-          summary="Review the merged config that will be applied through config history."
-          title="Preview"
-        >
+      <AuthoringSection
+        title="Reusable config JSON"
+        summary="Paste the exact remote-default, output-template, or delivery-template payload you want the runtime to resolve."
+        layout="stack"
+      >
+        <Field {...withHelpId({ label: 'Reusable config JSON' }, 'templates-defaults')}>
+          <TextArea
+            rows={14}
+            value={draft.json}
+            onChange={(event) => setDraftValue('json', event.currentTarget.value)}
+            placeholder='{"headers":{"x-env":"prod"},"timeoutMs":2000}'
+          />
+        </Field>
+      </AuthoringSection>
+
+      {!isReuseDraftPristine(draft) ? (
+        <section className={PREVIEW_SECTION_CLASS}>
+          <div className={LIBRARY_COPY_CLASS}>
+            <p className={EYEBROW_CLASS}>Merged review</p>
+            <h3 className={SECTION_TITLE_CLASS}>Check the resolved config before you apply it</h3>
+            <p className={BODY_TEXT_CLASS}>
+              Keep the merged preview secondary to the draft. Review it once the reusable definition itself reads clearly.
+            </p>
+          </div>
           {preview?.error ? (
             <Notice tone="danger">{preview.error}</Notice>
           ) : preview ? (
-            <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={JSON.stringify(preview.config, null, 2)} />
-          ) : (
-            <Notice tone="info">Fill in the reusable definition to generate a merged config preview here before you apply it.</Notice>
-          )}
-        </DisclosureSection>
-      </div>
+            <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
+          ) : null}
+        </section>
+      ) : null}
 
-      <div className={cn(BUTTON_ROW_CLASS, 'pt-2')}>
+      <div className={BUTTON_ROW_CLASS}>
         <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
           Apply reusable config
         </Button>
         <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-reuse-draft.yaml') : undefined}>
           Export YAML
         </Button>
+        <Button onClick={closeActivePanel}>Back to library</Button>
       </div>
     </Card>
-  );
+  ) : null;
+
+  const reviewCard = activePanel === 'review' && reviewTarget ? (
+    <Card
+      {...withHelpId({
+        title: 'Review reusable JSON',
+        subtitle: 'Inspect one live shared definition before you branch a new draft or remove it.',
+        className: ACTIVE_CARD_CLASS,
+      }, 'templates-defaults')}
+    >
+      <div className={ACTIVE_HEADER_CLASS}>
+        <div>
+          <p className={EYEBROW_CLASS}>{reviewTarget.kindLabel}</p>
+          <h2 className={SECTION_TITLE_CLASS}>{reviewTarget.title}</h2>
+          <p className={MUTED_COPY_CLASS}>{reviewTarget.detail}</p>
+        </div>
+      </div>
+
+      <CodeBlock language="json" value={JSON.stringify(reviewTarget.value, null, 2)} />
+
+      <div className={BUTTON_ROW_CLASS}>
+        <Button tone="primary" onClick={() => openDraftFromItem(reviewTarget)}>Edit draft</Button>
+        <Button tone="danger" onClick={() => void handleDelete(reviewTarget)}>Remove</Button>
+        <Button onClick={closeActivePanel}>Back to library</Button>
+      </div>
+    </Card>
+  ) : null;
 
   const libraryCard = (
     <Card
       {...withHelpId({
         title: 'Reusable library',
-        subtitle: 'Review the live defaults and templates as supporting reference while the active draft stays in the main workspace above.',
-        className: SURFACE_CARD_CLASS,
+        subtitle: 'Scan the live shared defaults and templates first, then open a focused draft only for the asset you want to change.',
+        className: LIBRARY_CARD_CLASS,
       }, 'templates-defaults')}
     >
+      <div className={LIBRARY_HEADER_CLASS}>
+        <div className={LIBRARY_COPY_CLASS}>
+          <p className={EYEBROW_CLASS}>Library-first workflow</p>
+          <h2 className={SECTION_TITLE_CLASS}>Start from the definitions that already exist</h2>
+          <p className={MUTED_COPY_CLASS}>
+            Reuse should read like a managed inventory, not a blank JSON form. Compare the live defaults and templates,
+            then open the editor only when you are actively revising one asset.
+          </p>
+        </div>
+        <div className={BUTTON_ROW_CLASS}>
+          <Button tone="primary" onClick={() => openNewDraft()}>
+            Create reusable asset
+          </Button>
+          {activePanel ? <Button onClick={closeActivePanel}>Close active panel</Button> : null}
+        </div>
+      </div>
+
       {totalReusableEntries === 0 ? (
         <EmptyState
+          actions={<Button tone="primary" onClick={() => openNewDraft()}>Create reusable asset</Button>}
           title="No reusable definitions live yet."
-          message="Create a shared default or template above to start building a reusable library for outputs and delivery policy."
+          message="Create a shared default or template when you are ready to add the first reusable building block."
         />
       ) : (
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           {librarySections.map((section) => (
-            <section key={section.key} className="grid gap-4 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-0">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="grid min-w-0 gap-2">
-                  <h3>{section.title}</h3>
-                  <p className={BODY_TEXT_CLASS}>{section.summary}</p>
-                </div>
-                <div className="grid min-w-0 gap-1 text-left min-[960px]:justify-items-end min-[960px]:text-right">
+            <section key={section.key} className={LIBRARY_SECTION_CLASS}>
+              <div className={LIBRARY_HEADER_CLASS}>
+                <div className={LIBRARY_COPY_CLASS}>
                   <p className={EYEBROW_CLASS}>{section.count} live</p>
-                  <p className={BODY_TEXT_CLASS}>Supporting reference</p>
+                  <h3 className={SECTION_TITLE_CLASS}>{section.title}</h3>
+                  <p className={BODY_TEXT_CLASS}>{section.summary}</p>
                 </div>
               </div>
 
               {section.items.length > 0 ? (
                 <div className="grid gap-2">
                   {section.items.map((item) => (
-                    <div key={item.key} className="flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-3 first:border-t-0 first:pt-0">
-                      <div className="grid min-w-0 gap-2">
-                        <strong>{item.name}</strong>
-                        <p className={BODY_TEXT_CLASS}>{item.detail}</p>
+                    <article key={item.key} className={LIBRARY_ROW_CLASS}>
+                      <div className={LIBRARY_ROW_HEADER_CLASS}>
+                        <div className={LIBRARY_COPY_CLASS}>
+                          <div className={LIBRARY_ROW_TITLE_CLASS}>
+                            <h4 className={SECTION_TITLE_CLASS}>{item.title}</h4>
+                            <span className={INLINE_META_CLASS}>{item.kindLabel}</span>
+                          </div>
+                          <p className={BODY_TEXT_CLASS}>{item.detail}</p>
+                        </div>
+                        <div className={LIBRARY_ROW_ACTIONS_CLASS}>
+                          <Button onClick={() => openDraftFromItem(item)}>Edit draft</Button>
+                          <Button tone="ghost" onClick={() => openReviewForItem(item)}>Review JSON</Button>
+                          <Button tone="danger" onClick={() => void handleDelete(item)}>Remove</Button>
+                        </div>
                       </div>
-                    </div>
+                    </article>
                   ))}
                 </div>
               ) : (
-                <Notice tone="info">No {section.title.toLowerCase()} are configured yet.</Notice>
+                <Notice tone="info">{section.emptyMessage}</Notice>
               )}
-
-              <DisclosureSection
-                className="grid gap-4 border-t border-[var(--border-subtle)] pt-4"
-                defaultOpen={false}
-                openLabel="Show resolved JSON"
-                closeLabel="Hide resolved JSON"
-                meta={`${section.count} live`}
-                summary="Open the raw JSON only when you need to verify exact shape or copy a definition into a new draft."
-                title="Resolved JSON"
-              >
-                {section.count > 0 ? (
-                  <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={JSON.stringify(section.previewValue, null, 2)} />
-                ) : (
-                  <Notice tone="info">There is no live JSON to review for this library section yet.</Notice>
-                )}
-              </DisclosureSection>
             </section>
           ))}
-
-          <section className="grid gap-4 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-0">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="grid min-w-0 gap-2">
-                <h3>Remove definitions</h3>
-                <p className={BODY_TEXT_CLASS}>
-                  Trim the live reusable library by name without giving deletions equal weight to the main authoring draft.
-                </p>
-              </div>
-              <div className="grid min-w-0 gap-1 text-left min-[960px]:justify-items-end min-[960px]:text-right">
-                <p className={EYEBROW_CLASS}>{deleteRows.length} removable</p>
-                <p className={BODY_TEXT_CLASS}>Use with care</p>
-              </div>
-            </div>
-
-            {deleteRows.length > 0 ? (
-              <div className="grid gap-2">
-                {deleteRows.map((row) => (
-                  <div key={row.key} className="flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-3 first:border-t-0 first:pt-0">
-                    <div className="grid min-w-0 gap-2">
-                      <strong>{row.name}</strong>
-                      <p className={BODY_TEXT_CLASS}>{row.kind}. {row.detail}</p>
-                    </div>
-                    <Button tone="danger" onClick={() => handleDelete(row.actionKind, row.name)}>Remove</Button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <Notice tone="info">No reusable entries are available for removal yet.</Notice>
-            )}
-          </section>
         </div>
       )}
     </Card>
   );
+
+  const rail = activePanel ? (
+    <AuthoringGuide
+      eyebrow="Current focus"
+      title={activePanel === 'draft' ? 'Reusable asset draft' : 'Reusable JSON review'}
+      summary={activePanel === 'draft'
+        ? 'Keep the draft narrow: one reusable asset, one merged preview, one config-history apply step.'
+        : 'Inspect the live JSON, then branch a focused draft only if you need to revise that specific shared definition.'}
+      className="border-t-0 px-[var(--route-content-inline)] py-4"
+      facts={[
+        { label: 'Active pane', value: activeFocusLabel },
+        { label: 'Current asset', value: activeAssetLabel },
+        { label: 'Selected kind', value: activePanel === 'draft' ? draftKindLabel : reviewTarget?.kindLabel ?? 'Not set' },
+        { label: 'Preview status', value: activePanel === 'draft' ? draftPreviewStatus : 'Live JSON review' },
+        { label: 'Library footprint', value: totalReusableEntries > 0 ? `${totalReusableEntries} live definitions` : 'Library is still empty' },
+      ]}
+      actions={<Button onClick={closeActivePanel}>Close active panel</Button>}
+    >
+      {activePanel === 'draft' ? (
+        preview?.error ? (
+          <Notice tone="danger">{preview.error}</Notice>
+        ) : (
+          <Notice tone="info">Apply and export stay on the active draft so the library itself keeps scanning like an inventory.</Notice>
+        )
+      ) : (
+        <Notice tone="info">Review raw JSON only for the definition you are actively inspecting. Keep the rest of the route library-first.</Notice>
+      )}
+    </AuthoringGuide>
+  ) : undefined;
 
   return (
     <AuthoringPageTemplate
@@ -542,13 +639,13 @@ export function ReusePage(): JSX.Element {
       lead={(
         <AuthoringLeadBand
           eyebrow="Reusable authoring"
-          title="Build one shared default or template at a time"
-          summary="Keep the current reusable draft in one dominant workspace, then use the library below as supporting evidence instead of letting every JSON block compete for attention."
+          title="Run shared defaults and templates like a managed library"
+          summary="Keep Reuse scan-friendly by starting from the live inventory. Open a focused draft or raw JSON review only when you are actively changing one shared definition."
           stats={[
             {
               label: 'Remote defaults',
               value: remoteDefaultCount,
-              detail: 'Shared HTTP, OTLP, and sink defaults the runtime resolves before explicit per-destination overrides.',
+              detail: 'Shared HTTP, OTLP, and sink defaults resolved before explicit per-destination overrides.',
             },
             {
               label: 'Output templates',
@@ -558,21 +655,21 @@ export function ReusePage(): JSX.Element {
             {
               label: 'Delivery templates',
               value: countEntries(deliveryTemplates),
-              detail: 'Shared queue, retry, and spillover defaults operators can reuse consistently.',
+              detail: 'Shared queue, retry, and spillover posture operators can reuse consistently.',
             },
           ]}
-          sideEyebrow="Current draft"
-          sideTitle="Keep the reusable story narrow"
-          sideSummary="Type, name, and merged-config evidence should all describe one reusable asset before it lands in the shared library."
+          sideEyebrow="Current focus"
+          sideTitle="Only open heavy surfaces when needed"
+          sideSummary="The library should stay primary. Editing and raw JSON review only appear when you are actively working on one asset."
           sideFacts={[
-            { label: 'Selected kind', value: draftKindLabel },
-            { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },
-            { label: 'Preview status', value: previewStatus },
+            { label: 'Active pane', value: activeFocusLabel },
+            { label: 'Current asset', value: activeAssetLabel },
+            { label: 'Preview status', value: activePanel === 'draft' ? draftPreviewStatus : 'Library-first default' },
             { label: 'Library footprint', value: totalReusableEntries > 0 ? `${totalReusableEntries} live definitions` : 'Library is still empty' },
           ]}
         />
       )}
-      mainClassName="grid gap-4"
+      mainClassName="grid gap-6"
       main={!config ? (
         <EmptyState
           actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading reusable config</Button> : undefined}
@@ -580,38 +677,14 @@ export function ReusePage(): JSX.Element {
           message="PlugCore has not exposed a logging config snapshot yet."
           tone={pluginQuery.isLoading ? 'loading' : 'error'}
         />
-      ) : draftCard}
-      rail={config ? (
-        <AuthoringGuide
-          eyebrow="Apply Path"
-          title="Draft reusable config"
-          summary="Build one reusable definition at a time, review one merged config, then commit it through the same config-history path used by the rest of the authoring UI."
-          className="border-t-0 px-[var(--route-content-inline)] py-4"
-          collapsible
-          defaultOpen={false}
-          openLabel="Show reusable-config guide"
-          closeLabel="Hide reusable-config guide"
-          facts={[
-            { label: 'Selected kind', value: draftKindLabel },
-            { label: 'Definition name', value: draft.name.trim() || 'Not set yet' },
-            { label: 'Preview status', value: previewStatus },
-            { label: 'Revision note', value: draft.changeSummary.trim() || 'Uses default apply summary' },
-            { label: 'Library scope', value: totalReusableEntries > 0 ? `${totalReusableEntries} live definitions` : 'No live definitions yet' },
-          ]}
-        >
-          {preview?.error ? (
-            <Notice tone="danger">{preview.error}</Notice>
-          ) : preview ? (
-            <Notice tone="info">Review the merged config inside the draft workspace before you apply or export it.</Notice>
-          ) : (
-            <Notice tone="info">
-              Keep shared defaults and templates intentionally narrow so operators can still understand what each
-              reusable asset is responsible for at a glance.
-            </Notice>
-          )}
-        </AuthoringGuide>
-      ) : undefined}
-      sections={config ? libraryCard : undefined}
+      ) : (
+        <>
+          {draftCard}
+          {reviewCard}
+          {libraryCard}
+        </>
+      )}
+      rail={config ? rail : undefined}
     />
   );
 }

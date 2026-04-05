@@ -983,15 +983,19 @@ describe('React operator UI pages', () => {
   it('renders the reusable config route', async () => {
     renderOperatorUiAt('/ui/reuse');
     await screen.findByRole('heading', { name: 'Reusable Config' });
-    await screen.findByText('Create or update reusable config');
+    await screen.findByRole('heading', { name: 'Reusable library' });
+    expect(await screen.findByRole('button', { name: 'Create reusable asset' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Reusable library' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Remove definitions' })).toBeInTheDocument();
+    expect(screen.queryByText('Create or update reusable config')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Apply reusable config' })).not.toBeInTheDocument();
   });
 
   it('keeps reusable-config apply actions disabled until the draft has a valid name and JSON body', async () => {
     renderOperatorUiAt('/ui/reuse');
 
     await screen.findByRole('heading', { name: 'Reusable Config' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Create reusable asset' }));
+
     await screen.findByText('Create or update reusable config');
     expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeDisabled();
 
@@ -999,16 +1003,29 @@ describe('React operator UI pages', () => {
       target: { value: '{"headers":{"x-env":"prod"}}' },
     });
 
-    expandDisclosure('Show merged config preview');
-    expect(await screen.findByText(/provide a name or sink type before previewing this reusable config/i)).toBeInTheDocument();
+    expect(
+      await screen.findAllByText(/provide a name or sink type before previewing this reusable config/i),
+    ).not.toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('Name / type'), {
       target: { value: 'datadog-shared' },
     });
 
-    expect(await screen.findByRole('heading', { name: 'Preview' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeEnabled();
+  });
+
+  it('opens reusable JSON review only when requested', async () => {
+    renderOperatorUiAt('/ui/reuse');
+
+    await screen.findByRole('heading', { name: 'Reusable Config' });
+    expect(screen.queryByText('Review reusable JSON')).not.toBeInTheDocument();
+
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Review JSON' }))[0]);
+
+    expect(await screen.findByText('Review reusable JSON')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to library' }));
+    expect(screen.queryByText('Review reusable JSON')).not.toBeInTheDocument();
   });
 
   it('shows a retryable unavailable state on the reusable-config route when the live config cannot load', async () => {
@@ -1028,15 +1045,19 @@ describe('React operator UI pages', () => {
   it('renders the processing route', async () => {
     renderOperatorUiAt('/ui/processing');
     await screen.findByRole('heading', { name: 'Processing' });
-    await screen.findByText('Create or update processing assets');
-    expect(screen.getByRole('heading', { name: 'Privacy preview' })).toBeInTheDocument();
-    expect(screen.getByText('Processing library')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Create processing asset' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Open privacy preview' })).toBeInTheDocument();
+    expect(await screen.findByText('Processing library')).toBeInTheDocument();
+    expect(screen.queryByText('Create or update processing assets')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Privacy preview' })).not.toBeInTheDocument();
   });
 
   it('keeps processing apply actions disabled until the draft has a valid name and JSON body', async () => {
     renderOperatorUiAt('/ui/processing');
 
     await screen.findByRole('heading', { name: 'Processing' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Create processing asset' }));
+
     await screen.findByText('Create or update processing assets');
     expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeDisabled();
 
@@ -1044,16 +1065,28 @@ describe('React operator UI pages', () => {
       target: { value: '{"staticFields":{"team":"payments"}}' },
     });
 
-    expandDisclosure('Show processing preview');
-    expect(await screen.findByText(/provide a profile or template name before previewing this processing config/i)).toBeInTheDocument();
+    expect(
+      await screen.findAllByText(/provide a profile or template name before previewing this processing config/i),
+    ).not.toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'payments-enrichment' },
     });
 
-    expect(await screen.findByRole('heading', { name: 'Preview' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeEnabled();
+  });
+
+  it('opens privacy preview only when requested on the processing route', async () => {
+    renderOperatorUiAt('/ui/processing');
+
+    await screen.findByRole('heading', { name: 'Processing' });
+    expect(screen.queryByRole('heading', { name: 'Privacy preview' })).not.toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open privacy preview' }));
+
+    expect(await screen.findAllByRole('heading', { name: 'Privacy preview' })).not.toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Hide preview' })).toBeInTheDocument();
   });
 
   it('shows a retryable unavailable state on the processing route when the live config cannot load', async () => {
