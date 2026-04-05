@@ -598,14 +598,11 @@ describe('React operator UI pages', () => {
   it('renders the outputs route', async () => {
     const { container } = renderOperatorUiAt('/ui/outputs');
     await screen.findByRole('heading', { name: 'Outputs' });
-    expect(await screen.findByRole('heading', { name: 'Destinations are configured. Set channel policy next' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Channel policy' })).toHaveAttribute('href', '/ui/channels');
+    expect(await screen.findByRole('heading', { name: 'Inspect live destinations before you change routing' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add destination' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Add destination draft' })).not.toBeInTheDocument();
-    expect(screen.getByText('Current destinations')).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { name: 'Add a destination' })).toHaveLength(1);
-    const outputsGuide = screen.getByRole('heading', { name: 'Add a destination' });
-    const outputsRail = container.querySelector('[data-slot="page-template-rail"]');
-    expect(outputsRail).toContainElement(outputsGuide);
+    expect(screen.getByText('Live destination inventory')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="page-template-rail"]')).toBeNull();
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
     expect(container.querySelector('[data-slot="table-container"]')).not.toBeNull();
   });
@@ -633,16 +630,15 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/outputs');
 
     await screen.findByRole('heading', { name: 'Outputs' });
-    expect(await screen.findByRole('heading', { name: 'No remote outputs configured.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Create the first remote destination' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add destination' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add HTTP destination' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add OTLP destination' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add sink destination' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'No remote outputs configured.' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add first destination' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add OTLP destination' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add first destination' }));
 
     expect(await screen.findByRole('heading', { name: 'Add destination draft' })).toBeInTheDocument();
-    expectComboboxSelection('Destination type', 'OTLP destination');
+    expectComboboxSelection('Destination type', 'HTTP destination');
   });
 
   it('applies a destination draft from the outputs route', async () => {
@@ -660,12 +656,11 @@ describe('React operator UI pages', () => {
       });
       fireEvent.click(addDestinationButton);
     } else {
-      const addHttpDestinationButton = screen.queryByRole('button', { name: 'Add HTTP destination' });
-      if (addHttpDestinationButton) {
-        fireEvent.click(addHttpDestinationButton);
+      const addFirstDestinationButton = screen.queryByRole('button', { name: 'Add first destination' });
+      if (addFirstDestinationButton) {
+        fireEvent.click(addFirstDestinationButton);
       } else {
-        const startHttpDraftButton = await screen.findByRole('button', { name: 'Start HTTP draft' });
-        fireEvent.click(startHttpDraftButton);
+        throw new Error('Expected an Outputs draft CTA to be available');
       }
     }
 

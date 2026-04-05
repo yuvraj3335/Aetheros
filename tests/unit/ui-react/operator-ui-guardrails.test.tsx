@@ -79,10 +79,9 @@ const routeGuardrailContracts = [
     selectors: [
       '.contextual-subnav-shell',
       '[data-slot="contextual-subnav"]',
-      '[data-slot="page-template-authoring"]',
+      '[data-slot="page-template-authoring"][data-has-rail="false"]',
       '[data-slot="page-template-body"]',
       '[data-slot="page-template-main"]',
-      '[data-slot="page-template-rail"]',
       '[data-slot="page-header"]',
       '[data-slot="workflow-handoff"]',
     ],

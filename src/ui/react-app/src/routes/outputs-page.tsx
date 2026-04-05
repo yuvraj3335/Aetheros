@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { LoggingPluginDetailResponse } from '../../../../shared/api-types.js';
-import { AuthoringGuide, AuthoringLeadBand, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
+import { AuthoringLeadBand, AuthoringSection, AuthoringStatStrip } from '../components/authoring.js';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { cn, formatNumber } from '../lib/format.js';
@@ -20,7 +20,6 @@ import {
 } from '../lib/ui-classnames.js';
 import {
   Button,
-  ButtonLink,
   Card,
   CodeBlock,
   DataTable,
@@ -270,8 +269,6 @@ export function OutputsPage(): JSX.Element {
       setDraft((current) => ({ ...current, type }));
     }
   };
-  const showHeaderDraftAction = showForm || outputs.length > 0;
-  const showGuideDraftActions = showForm || outputs.length > 0;
 
   const applyDraft = async () => {
     if (!pluginQuery.data?.config || !preview || preview.error) {
@@ -293,82 +290,42 @@ export function OutputsPage(): JSX.Element {
       pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to apply destination', 'error');
     }
   };
-
-  const destinationGuide = (
-    <AuthoringGuide
-      className="border-t-0 px-[var(--route-content-inline)] py-4"
-      eyebrow="Authoring"
-      title="Add a destination"
-      summary="Start from the transport you need, then keep auth and routing as small as possible."
-      collapsible
-      defaultOpen={false}
-      openLabel="Show authoring guide"
-      closeLabel="Hide authoring guide"
-      facts={[
-        { label: 'Selected draft', value: draftTypeLabel },
-        {
-          label: 'Preview state',
-          value: preview?.error ? 'fix local draft errors first' : preview ? 'merged config ready to review' : 'waiting for live config',
-        },
-        { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
-      ]}
-      actions={(
-        showGuideDraftActions ? (
-          <>
-            <Button tone={showForm && draft.type === 'http' ? 'primary' : 'default'} onClick={() => openDraft('http')}>Start HTTP draft</Button>
-            <Button tone={showForm && draft.type === 'otlp' ? 'primary' : 'outline'} onClick={() => openDraft('otlp')}>Start OTLP draft</Button>
-            <Button tone={showForm && draft.type === 'sinks' ? 'primary' : 'outline'} onClick={() => openDraft('sinks')}>Start sink draft</Button>
-          </>
-        ) : undefined
-      )}
-    >
-      <Notice tone="info">
-        Opening a draft never patches the runtime directly. It previews a full merged logging config and applies through config history once you confirm it.
-      </Notice>
-      <p className={BODY_TEXT_CLASS}>
-        {showForm
-          ? 'Keep the table for live truth and this panel for authoring. That split makes sparse setups feel intentional instead of empty, and busy setups easier to scan.'
-          : 'Keep the current-destination view as the live truth, then open one draft only when you are ready to change routing.'}
-      </p>
-    </AuthoringGuide>
-  );
-
-  const draftGuide = (
-    <AuthoringGuide
-      className="border-t-0 px-[var(--route-content-inline)] py-4"
-      eyebrow="Apply path"
-      title="Apply destination draft"
-      summary="Keep the draft narrow, review one merged config, then commit it through config history once it reads clearly."
-      collapsible
-      defaultOpen={false}
-      openLabel="Show destination apply guide"
-      closeLabel="Hide destination apply guide"
-      facts={[
-        { label: 'Selected transport', value: draftTypeLabel },
-        { label: 'Preview state', value: previewStatus },
-        { label: 'Live destinations', value: formatNumber(totalDestinations) },
-        { label: 'Apply note', value: draft.changeSummary.trim() || 'Uses default apply summary' },
-      ]}
-    >
-      {preview?.error ? (
-        <Notice tone="danger">{preview.error}</Notice>
-      ) : preview ? (
-        <Notice tone="info">Review the merged config below before you apply or export this destination draft.</Notice>
-      ) : (
-        <p className={BODY_TEXT_CLASS}>
-          Fill in the transport basics first, then open the merged config preview when you are ready to review.
-        </p>
-      )}
-    </AuthoringGuide>
-  );
+  const destinationStats = [
+    {
+      label: 'Destinations',
+      value: formatNumber(totalDestinations),
+      detail: 'Live HTTP, OTLP, and sink-backed runtime rows across both channels',
+    },
+    {
+      label: 'Healthy now',
+      value: formatNumber(healthyDestinations),
+      detail: totalDestinations > 0
+        ? 'Destinations currently reporting healthy runtime posture'
+        : 'Add a destination to start building remote posture',
+    },
+    {
+      label: 'Needs attention',
+      value: formatNumber(destinationsNeedingAttention),
+      detail: 'Rows currently degraded, retrying, paused, or otherwise non-healthy',
+    },
+    {
+      label: 'Channels covered',
+      value: formatNumber(channelsRepresented),
+      detail: channelsRepresented > 0
+        ? 'Default and audit stay visible in one runtime view'
+        : 'No channel-specific delivery rows yet',
+    },
+  ];
+  const inventoryCardTitle = showForm ? 'Current destination inventory' : 'Live destination inventory';
+  const inventoryCardSubtitle = showForm
+    ? 'Keep the runtime inventory below the draft so you can compare the proposed destination against the live topology without splitting attention above the fold.'
+    : 'Review the live destination managers first, then open one draft only when the current topology reads clearly.';
 
   const inventoryCard = (
     <Card
       {...withHelpId({
-        title: showForm ? 'Live destination inventory' : 'Current destinations',
-        subtitle: showForm
-          ? 'Keep the runtime table close while you draft so you can compare the current topology against the proposed change.'
-          : 'The runtime table below mirrors the live destination managers exposed by the logging plugin.',
+        title: inventoryCardTitle,
+        subtitle: inventoryCardSubtitle,
         className: SURFACE_CARD_CLASS,
       }, 'destination-workflows')}
     >
@@ -429,32 +386,7 @@ export function OutputsPage(): JSX.Element {
       )}
       <AuthoringStatStrip
         className="border-t border-[var(--border-subtle)] pt-4 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]"
-        stats={[
-          {
-            label: 'Destinations',
-            value: formatNumber(totalDestinations),
-            detail: 'Live HTTP, OTLP, and sink-backed runtime rows across both channels',
-          },
-          {
-            label: 'Healthy now',
-            value: formatNumber(healthyDestinations),
-            detail: totalDestinations > 0
-              ? 'Destinations currently reporting healthy runtime posture'
-              : 'Add a destination to start building remote posture',
-          },
-          {
-            label: 'Needs attention',
-            value: formatNumber(destinationsNeedingAttention),
-            detail: 'Rows currently degraded, retrying, paused, or otherwise non-healthy',
-          },
-          {
-            label: 'Channels covered',
-            value: formatNumber(channelsRepresented),
-            detail: channelsRepresented > 0
-              ? 'Default and audit stay visible in one runtime view'
-              : 'No channel-specific delivery rows yet',
-          },
-        ]}
+        stats={destinationStats}
       />
     </Card>
   );
@@ -659,6 +591,151 @@ export function OutputsPage(): JSX.Element {
     </Card>
   );
 
+  const emptyContextCard = (
+    <Card
+      {...withHelpId({
+        title: 'What the first destination changes',
+        subtitle: 'Keep the first apply narrow and reviewable so this route turns into a calm inspection surface as soon as remote delivery is live.',
+        className: SURFACE_CARD_CLASS,
+      }, 'destination-workflows')}
+    >
+      <div className="grid gap-5 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.8fr)]">
+        <div className="grid gap-3">
+          <p className={BODY_TEXT_CLASS}>
+            Open one draft, set the endpoint and only the auth you need, then confirm the merged config before
+            it reaches config history. The live inventory table appears as soon as the first remote destination is configured.
+          </p>
+          <Notice tone="info">
+            Start with the default HTTP draft for the quickest path, then switch Destination type inside the form if you need OTLP or a sink-backed output instead.
+          </Notice>
+        </div>
+        <KeyValueList
+          entries={[
+            { label: 'Apply path', value: 'Merged config preview -> config history' },
+            { label: 'Local posture', value: 'Stdout and file outputs stay unchanged' },
+            { label: 'Next surface', value: 'Channel policy after the first remote path' },
+          ]}
+        />
+      </div>
+    </Card>
+  );
+
+  const draftPostureCard = (
+    <Card
+      {...withHelpId({
+        title: 'Current destination posture',
+        subtitle: 'There is no live remote topology yet, so keep the first draft tight and let the merged preview carry the review.',
+        className: SURFACE_CARD_CLASS,
+      }, 'destination-workflows')}
+    >
+      <AuthoringStatStrip
+        className="[grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]"
+        stats={destinationStats}
+      />
+      <Notice tone="info">
+        Local-only logging continues until you apply the first remote destination.
+      </Notice>
+    </Card>
+  );
+
+  const runtimeLead = (
+    <WorkflowHandoff
+      className="bg-transparent px-0"
+      eyebrow="Runtime"
+      title={runtimeLoading ? 'Loading destination runtime' : 'Destination runtime needs attention'}
+      summary={runtimeLoading
+        ? 'PlugCore is gathering the current delivery topology so this route can split cleanly between inspection and authoring.'
+        : 'The live destination runtime is unavailable, so inspect the recovery message below before you start another draft.'}
+      detail={runtimeLoading
+        ? 'Wait for the live health, queue, and channel data before reviewing remote delivery posture.'
+        : 'Use the retry control in the runtime card below after the admin API is healthy again.'}
+    />
+  );
+
+  const emptyLead = (
+    <WorkflowHandoff
+      className="bg-transparent px-0"
+      eyebrow="Start here"
+      title="Create the first remote destination"
+      summary="Open one draft, define the endpoint you need, then review the merged config before the first remote path goes live."
+      detail="Start with the default HTTP draft for speed. You can switch Destination type inside the draft if you need OTLP or a sink-backed path instead."
+      actions={<Button tone="primary" onClick={() => openDraft('http')}>Add first destination</Button>}
+    />
+  );
+
+  const configuredLead = (
+    <WorkflowHandoff
+      className="bg-transparent px-0"
+      eyebrow="Inspect first"
+      title="Inspect live destinations before you change routing"
+      summary="The inventory table below is the live truth for HTTP, OTLP, and sink-backed delivery across the default and audit channels."
+      detail={destinationsNeedingAttention > 0
+        ? `${formatNumber(destinationsNeedingAttention)} destination(s) currently need attention. Verify the live topology first, then add another destination only when the current rows already read clearly.`
+        : `All ${formatNumber(totalDestinations)} live destination row(s) are currently healthy. Add another destination only when you need a new remote path, then tune channel policy once the inventory matches the routes you want to ship.`}
+      actions={<Button tone="primary" onClick={() => openDraft('http')}>Add destination</Button>}
+    >
+      <KeyValueList
+        entries={[
+          { label: 'Live destinations', value: formatNumber(totalDestinations) },
+          { label: 'Healthy now', value: formatNumber(healthyDestinations) },
+          { label: 'Channels covered', value: formatNumber(channelsRepresented) },
+        ]}
+      />
+    </WorkflowHandoff>
+  );
+
+  const draftLead = (
+    <AuthoringLeadBand
+      eyebrow="Destination draft"
+      title={`Shape one ${draftTypeLabel.toLowerCase()} destination before it joins the live topology`}
+      summary="Use the authoring workspace to define the transport, then compare it against the current destination posture below instead of juggling equal-weight workspaces above the fold."
+      stats={[
+        {
+          label: 'Selected transport',
+          value: draftTypeLabel,
+          detail: 'Switch the draft type in Destination basics if you need a different transport.',
+        },
+        {
+          label: 'Preview state',
+          value: previewStatus,
+          detail: preview?.error ? 'Resolve the draft issues before you apply.' : 'Keep raw config as supporting evidence, not the main surface.',
+        },
+        {
+          label: 'Live destinations',
+          value: formatNumber(totalDestinations),
+          detail: totalDestinations > 0 ? 'Compare this draft against the live inventory below.' : 'This draft will define the first remote delivery path.',
+        },
+      ]}
+      sideEyebrow="What to verify now"
+      sideTitle="Keep one change under review"
+      sideSummary="Transport, auth, routing, and merged-config evidence should all point to the same destination story before you apply."
+      sideFacts={[
+        { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
+        { label: 'Inventory posture', value: totalDestinations > 0 ? `${formatNumber(destinationsNeedingAttention)} need attention` : 'No live destinations yet' },
+      ]}
+    />
+  );
+
+  const draftSections = !pluginQuery.data?.runtime?.channels || outputs.length > 0
+    ? inventoryCard
+    : draftPostureCard;
+
+  const lead = showForm
+    ? draftLead
+    : !pluginQuery.data?.runtime?.channels
+      ? runtimeLead
+      : outputs.length === 0
+        ? emptyLead
+        : configuredLead;
+  const main = showForm
+    ? draftCard
+    : !pluginQuery.data?.runtime?.channels
+      ? inventoryCard
+      : outputs.length === 0
+        ? emptyContextCard
+        : inventoryCard;
+  const sections = showForm ? draftSections : undefined;
+
   return (
     <AuthoringPageTemplate
       header={(
@@ -672,85 +749,13 @@ export function OutputsPage(): JSX.Element {
                 through the same merged config-history path used everywhere else in the operator UI.
               </p>
             ),
-            actions: showHeaderDraftAction ? (
-              <Button tone="primary" disabled={configLoading || configUnavailable} onClick={() => setShowForm((current) => !current)}>
-                {configLoading ? 'Loading config...' : showForm ? 'Close draft' : 'Add destination'}
-              </Button>
-            ) : undefined,
           }, 'destination-workflows')}
         />
       )}
-      lead={showForm ? (
-        <AuthoringLeadBand
-          eyebrow="Destination draft"
-          title={`Shape one ${draftTypeLabel.toLowerCase()} destination before it joins the live topology`}
-          summary="Use the authoring workspace to define the transport, then compare it against the live destination inventory below instead of juggling two equally loud surfaces."
-          stats={[
-            {
-              label: 'Selected transport',
-              value: draftTypeLabel,
-              detail: 'Switch the draft type in Destination basics if you need a different transport.',
-            },
-            {
-              label: 'Preview state',
-              value: previewStatus,
-              detail: preview?.error ? 'Resolve the draft issues before you apply.' : 'Keep raw config as supporting evidence, not the main surface.',
-            },
-            {
-              label: 'Live destinations',
-              value: formatNumber(totalDestinations),
-              detail: totalDestinations > 0 ? 'Compare this draft against the runtime inventory below.' : 'This draft will define the first remote delivery path.',
-            },
-          ]}
-          sideEyebrow="What to verify now"
-          sideTitle="Keep one change under review"
-          sideSummary="Transport, auth, routing, and merged-config evidence should all point to the same destination story before you apply."
-          sideFacts={[
-            { label: 'Change record', value: draft.changeSummary.trim() || 'Uses default apply summary' },
-            { label: 'Inventory posture', value: totalDestinations > 0 ? `${formatNumber(destinationsNeedingAttention)} need attention` : 'No live destinations yet' },
-          ]}
-        />
-      ) : outputs.length === 0 ? (
-        <WorkflowHandoff
-          className="bg-transparent px-0"
-          eyebrow="Start here"
-          title="Create the first remote destination"
-          summary="Pick the transport that matches the system you want to send logs to first, then add channel policy once the remote path exists."
-          detail="All three paths still apply through config history, so even your first destination stays reviewable and reversible."
-          actions={(
-            <>
-              <Button tone="primary" onClick={() => openDraft('http')}>Add HTTP destination</Button>
-              <Button tone="outline" onClick={() => openDraft('otlp')}>Add OTLP destination</Button>
-              <Button tone="outline" onClick={() => openDraft('sinks')}>Add sink destination</Button>
-            </>
-          )}
-        />
-      ) : (
-        <WorkflowHandoff
-          className="bg-transparent px-0"
-          eyebrow="Next move"
-          title="Destinations are configured. Set channel policy next"
-          summary="Use Channel policy to decide how default and audit traffic should flow across these destinations before you tune delivery controls."
-          detail={destinationsNeedingAttention > 0
-            ? `${formatNumber(totalDestinations)} destination(s) are configured across ${formatNumber(channelsRepresented)} channel(s), and ${formatNumber(destinationsNeedingAttention)} currently need attention in the live table below.`
-            : `${formatNumber(totalDestinations)} destination(s) are configured across ${formatNumber(channelsRepresented)} channel(s), and the live table below shows their current health and queue posture.`}
-          actions={(
-            <>
-              <ButtonLink to="/channels" tone="primary">
-                Open Channel policy
-              </ButtonLink>
-              <ButtonLink to="/delivery">
-                Open Delivery
-              </ButtonLink>
-            </>
-          )}
-        />
-      )}
-      bodyClassName="grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]"
+      lead={lead}
       mainClassName="grid gap-4"
-      main={showForm ? draftCard : inventoryCard}
-      rail={showForm ? draftGuide : destinationGuide}
-      sections={showForm ? inventoryCard : undefined}
+      main={main}
+      sections={sections}
     />
   );
 }
