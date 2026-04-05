@@ -135,17 +135,31 @@ describe('React operator UI pages', () => {
   it('renders the capabilities route', async () => {
     renderOperatorUiAt('/ui/capabilities');
     await screen.findByRole('heading', { name: 'Capabilities' });
-    expect(await screen.findByRole('heading', { name: 'Use the catalog to leave the catalog' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Choose a product area first' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Jump to Guided Workflows' })).toHaveAttribute('href', '/ui/capabilities#category-guided-workflows');
+    expect(await screen.findByRole('heading', { name: 'Browse by product area instead of reading the whole catalog top to bottom.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Choose one route family, then scan its shipped rows.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Guided Workflows' })).toBeInTheDocument();
+    const categoryNavigator = screen.getByLabelText('Capability category navigator');
+    const currentCategoryLink = within(categoryNavigator).getAllByRole('link').find((link) => link.getAttribute('aria-current') === 'location');
+    expect(currentCategoryLink).not.toBeUndefined();
+    expect(currentCategoryLink).toHaveAttribute('href', '/ui/capabilities#category-guided-workflows');
     expect(screen.getAllByRole('link', { name: 'Open Setup' }).every((link) => link.getAttribute('href') === '/ui/setup')).toBe(true);
     expect(screen.getAllByRole('link', { name: 'Browse Starter recipes' }).every((link) => link.getAttribute('href') === '/ui/recipes')).toBe(true);
     expect(screen.getAllByRole('link', { name: 'Open Guides & API' }).every((link) => link.getAttribute('href') === '/ui/learn')).toBe(true);
-    expect(await screen.findAllByRole('heading', { name: 'Guided Workflows' })).not.toHaveLength(0);
-    expect(await screen.findAllByRole('heading', { name: 'HTTP Logging' })).not.toHaveLength(0);
     expect(screen.getByText(/Guided setup keeps the five-minute promise/i)).toBeInTheDocument();
     expect(screen.getByText('Most dense area')).toBeInTheDocument();
-    expect(screen.getByText('event-inspector')).toBeInTheDocument();
+    expect(screen.getByText('Why this area exists')).toBeInTheDocument();
+  });
+
+  it('keeps capability hash links mapped to the owning selected category', async () => {
+    renderOperatorUiAt('/ui/capabilities#capability-file-outputs');
+
+    await screen.findByRole('heading', { name: 'Capabilities' });
+    expect(await screen.findByRole('heading', { name: 'Local Outputs' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Rolling File Outputs' })).toBeInTheDocument();
+    const categoryNavigator = screen.getByLabelText('Capability category navigator');
+    const activeCategoryLink = within(categoryNavigator).getAllByRole('link').find((link) => link.getAttribute('aria-current') === 'location');
+    expect(activeCategoryLink).not.toBeUndefined();
+    expect(activeCategoryLink).toHaveAttribute('href', '/ui/capabilities#category-local-outputs');
   });
 
   it('shows a retryable unavailable state on the capabilities route when the catalog request fails', async () => {

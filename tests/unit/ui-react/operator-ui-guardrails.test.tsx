@@ -90,12 +90,13 @@ const routeGuardrailContracts = [
     pathname: '/ui/capabilities',
     heading: 'Capabilities',
     selectors: [
-      '[data-slot="page-template-discovery"]',
+      '[data-slot="page-template-discovery"][data-has-lead="true"][data-has-rail="false"]',
       '[data-slot="page-template-body"]',
       '[data-slot="page-template-main"]',
-      '[data-slot="page-template-rail"]',
       '[data-slot="page-header"]',
-      'section[aria-label="Capability category navigator"]',
+      '[data-slot="capability-category-nav"]',
+      '[data-slot="capability-workspace"]',
+      '[data-slot="capability-row"]',
     ],
   },
   {
