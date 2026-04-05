@@ -19,7 +19,6 @@ import { alertsQueryOptions, metricsQueryOptions } from '../lib/api.js';
 import { formatNumber, formatPercent, formatTime } from '../lib/format.js';
 import {
   BODY_TEXT_CLASS,
-  FEATURE_LIST_CLASS,
   INLINE_BADGE_LIST_CLASS,
   INLINE_CODE_CLASS,
   KEY_VALUE_STACK_CLASS,
@@ -282,9 +281,12 @@ export function MetricsPage(): JSX.Element {
                         { label: 'Noisy transitions', value: formatNumber(alerts.summary.noisyTransitions ?? 0) },
                       ]}
                     />
-                    <ul className={FEATURE_LIST_CLASS}>
+                    <ul className="m-0 list-none grid gap-1 pl-0">
                       {alerts.summary.guidance.map((item) => (
-                        <li key={item}>{item}</li>
+                        <li key={item} className="flex items-baseline gap-2 text-sm text-[var(--text-muted)] leading-relaxed">
+                          <span aria-hidden className="shrink-0 select-none text-xs text-[var(--text-dim)]">—</span>
+                          {item}
+                        </li>
                       ))}
                     </ul>
                     {alerts.recommendations?.length ? (

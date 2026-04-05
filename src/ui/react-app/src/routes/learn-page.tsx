@@ -1,16 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { ChevronDownIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AuthoringStatStrip } from '../components/authoring.js';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import {
-  DisclosureSection,
   Button,
   ButtonAnchor,
-  ButtonLink,
   ConfigViewer,
   EmptyState,
-  Field,
+  MethodRoute,
   Notice,
   PageHeader,
   TextArea,
@@ -30,71 +28,89 @@ import {
   type LearnHowToEntry,
 } from '../lib/learn.js';
 import { cn, safeJsonStringify } from '../lib/format.js';
-import { getOperatorRouteLabel } from '../navigation-model.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import {
-  BUTTON_ROW_CLASS,
-  DISCOVERY_INLINE_LIST_CLASS,
   DISCOVERY_INLINE_META_CLASS,
-  MUTED_COPY_CLASS,
-  PAGE_SUBTITLE_CLASS,
-  SECTION_TITLE_CLASS,
-  STACK_TIGHT_CLASS,
+  ICON_BUTTON_FOCUS_CLASS,
   SURFACE_LINK_CLASS,
-  TABLE_SUBTLE_CLASS,
+  TEXT_LINK_CLASS,
 } from '../lib/ui-classnames.js';
 
 const DEFAULT_VISIBLE_QUESTION_COUNT = 8;
-const WORKSPACE_CLASS = 'grid gap-8 px-[var(--route-content-inline)]';
-const QUESTION_SECTION_CLASS = 'grid gap-4';
-const QUESTION_HEADER_CLASS = 'grid gap-4 border-y border-[var(--border-subtle)] py-6';
+const DEFAULT_VISIBLE_ENDPOINT_COUNT = 20;
+
+// ─── Layout ──────────────────────────────────────────────────────────────────
+const WORKSPACE_CLASS = 'grid gap-10 px-[var(--route-content-inline)]';
+
+// ─── Question index ───────────────────────────────────────────────────────────
+const QUESTION_SECTION_CLASS = 'grid gap-5';
+const SECTION_HEADER_CLASS =
+  'flex items-baseline justify-between gap-4 border-b border-[var(--border-subtle)] pb-3';
 const QUESTION_LIST_CLASS = 'grid gap-0';
 const QUESTION_ROW_CLASS =
-  'grid items-start gap-4 border-t border-[var(--border-subtle)] py-5 first:border-t-0 first:pt-0 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(12rem,var(--alignment-action-width))]';
-const ACTION_COLUMN_CLASS = 'items-stretch justify-start [&>*]:w-full';
-const API_SECTION_CLASS = 'grid gap-5 border-t border-[var(--border-subtle)] pt-6';
-const API_LIST_CLASS = 'grid max-h-[24rem] gap-2 overflow-auto';
-const API_ITEM_CLASS =
-  'grid w-full gap-2 rounded-[var(--radius-lg)] border border-transparent bg-transparent px-4 py-4 text-left text-[var(--text)] transition-[border-color,background-color,box-shadow,color]';
-const API_ITEM_ACTIVE_CLASS = 'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)]';
-const API_ITEM_HEADING_CLASS = 'grid items-start gap-2 min-[720px]:grid-cols-[minmax(4.75rem,5.5rem)_minmax(0,1fr)]';
-const ENDPOINT_CARD_CLASS =
-  'grid gap-5 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-5 py-5 shadow-none ring-1 ring-[var(--border-subtle)]/60';
-const ENDPOINT_HEADER_CLASS = 'grid gap-4 border-b border-[var(--border-subtle)] pb-4';
-const ENDPOINT_META_GRID_CLASS = 'grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]';
-const ENDPOINT_META_CARD_CLASS = 'grid gap-1 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0';
-const CODE_GRID_CLASS = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]';
-const REQUEST_DISCLOSURE_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
+  'group flex flex-col gap-3 border-b border-[var(--border-subtle)] py-4 first:pt-0 last:border-b-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6';
+const QUESTION_ACTIONS_CLASS = 'flex shrink-0 items-center gap-3 sm:mt-0 mt-1';
 
-function buildRequestPreview(selectedMethod: string, selectedPath: string, draft: LearnApiDraft): string {
+// ─── API explorer ─────────────────────────────────────────────────────────────
+const API_SECTION_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-6';
+
+// Endpoint switcher trigger row
+const SWITCHER_TRIGGER_CLASS =
+  'flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2 text-left transition-[border-color,background-color] duration-[var(--motion-fast)] hover:border-[var(--border)] hover:bg-[var(--surface-hover)]';
+const SWITCHER_TRIGGER_OPEN_CLASS =
+  'border-[var(--border)] bg-[var(--surface-hover)]';
+
+// Endpoint list
+const ENDPOINT_LIST_CLASS =
+  'grid gap-px rounded-[var(--radius-sm)] border border-[var(--border-subtle)] overflow-hidden bg-[var(--border-subtle)]';
+const ENDPOINT_ITEM_CLASS =
+  'flex w-full items-baseline gap-2.5 bg-[var(--bg-panel)] px-3 py-2 text-left transition-[background-color,color] duration-[var(--motion-fast)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent-ring)]';
+const ENDPOINT_ITEM_ACTIVE_CLASS =
+  'bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)] hover:bg-[var(--surface-accent-soft)]';
+const ENDPOINT_ITEM_FOCUSED_CLASS =
+  'bg-[var(--surface-hover)]';
+
+// Endpoint detail
+const ENDPOINT_BAR_CLASS =
+  'flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-[var(--border-subtle)] pb-4';
+const ENDPOINT_META_CLASS = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1';
+const ENDPOINT_ACTIONS_CLASS = 'flex shrink-0 items-center gap-2';
+const DETAIL_SECTION_CLASS = 'grid gap-5';
+const CODE_GRID_CLASS =
+  'grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]';
+
+// Request inputs
+const INPUTS_TOGGLE_CLASS =
+  'flex w-full items-center justify-between gap-2 py-2 text-left';
+const INPUT_FIELD_CLASS = 'grid gap-1.5';
+const INPUT_LABEL_CLASS =
+  'text-[0.7rem] font-[600] uppercase tracking-[0.06em] text-[var(--text-muted)]';
+const TEXTAREA_CLASS =
+  '[font-family:var(--font-family-mono)] text-[0.8rem] leading-[1.6] min-h-[80px] resize-y bg-[var(--surface-code)] border-[var(--border-subtle)] shadow-inner';
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function buildRequestPreview(
+  selectedMethod: string,
+  selectedPath: string,
+  draft: LearnApiDraft,
+): string {
   const parts = [`${selectedMethod} ${selectedPath}`];
-
-  if (draft.headersText.trim()) {
-    parts.push('\nHeaders:\n' + draft.headersText.trim());
-  }
-  if (draft.pathParamsText.trim()) {
-    parts.push('\nPath params:\n' + draft.pathParamsText.trim());
-  }
-  if (draft.queryText.trim()) {
-    parts.push('\nQuery params:\n' + draft.queryText.trim());
-  }
-  if (draft.bodyText.trim()) {
-    parts.push('\nBody:\n' + draft.bodyText.trim());
-  }
-
+  if (draft.headersText.trim()) parts.push('\nHeaders:\n' + draft.headersText.trim());
+  if (draft.pathParamsText.trim()) parts.push('\nPath params:\n' + draft.pathParamsText.trim());
+  if (draft.queryText.trim()) parts.push('\nQuery params:\n' + draft.queryText.trim());
+  if (draft.bodyText.trim()) parts.push('\nBody:\n' + draft.bodyText.trim());
   return parts.join('\n');
 }
 
-function getHashTarget(to: LearnHowToEntry['primaryTo'] | LearnHowToEntry['secondaryTo']): string | null {
-  if (!to) {
-    return null;
-  }
-
+function getHashTarget(
+  to: LearnHowToEntry['primaryTo'] | LearnHowToEntry['secondaryTo'],
+): string | null {
+  if (!to) return null;
   if (typeof to === 'string') {
-    const hashIndex = to.indexOf('#');
-    return hashIndex === -1 ? null : to.slice(hashIndex + 1);
+    const idx = to.indexOf('#');
+    return idx === -1 ? null : to.slice(idx + 1);
   }
-
   return typeof to.hash === 'string' && to.hash.startsWith('#')
     ? to.hash.slice(1)
     : null;
@@ -102,15 +118,69 @@ function getHashTarget(to: LearnHowToEntry['primaryTo'] | LearnHowToEntry['secon
 
 function getEntryKindLabel(kind: LearnHowToEntry['kind']): string {
   switch (kind) {
-    case 'api':
-      return 'API';
-    case 'tutorial':
-      return 'Workflow';
-    case 'workflow':
-    default:
-      return 'Route';
+    case 'api': return 'API';
+    case 'tutorial': return 'Workflow';
+    default: return 'Route';
   }
 }
+
+// ─── Endpoint switcher trigger ────────────────────────────────────────────────
+
+function EndpointSwitcherTrigger({
+  activeMethod,
+  activePath,
+  count,
+  open,
+  listId,
+  activeDescendantId,
+  onToggle,
+  onKeyDown,
+}: {
+  activeMethod: string;
+  activePath: string;
+  count: number;
+  open: boolean;
+  listId: string;
+  activeDescendantId: string | undefined;
+  onToggle: () => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => void;
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={listId}
+      aria-haspopup="listbox"
+      aria-activedescendant={open ? activeDescendantId : undefined}
+      className={cn(
+        SWITCHER_TRIGGER_CLASS,
+        open && SWITCHER_TRIGGER_OPEN_CLASS,
+        ICON_BUTTON_FOCUS_CLASS,
+      )}
+      onClick={onToggle}
+      onKeyDown={onKeyDown}
+    >
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="text-[0.72rem] font-[520] uppercase tracking-[0.05em] text-[var(--text-muted)]">
+          Endpoint
+        </span>
+        <MethodRoute method={activeMethod} path={activePath} size="sm" />
+      </span>
+      <span className="flex shrink-0 items-center gap-2">
+        <span className="tabular-nums text-[0.72rem] text-[var(--text-muted)]">{count}</span>
+        <ChevronDownIcon
+          aria-hidden
+          className={cn(
+            'size-3.5 shrink-0 text-[var(--text-muted)] transition-transform duration-[var(--motion-fast)]',
+            open && 'rotate-180',
+          )}
+        />
+      </span>
+    </button>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function LearnPage(): JSX.Element {
   const { pushToast } = useOperatorUiState();
@@ -132,14 +202,11 @@ export function LearnPage(): JSX.Element {
     [operations, tutorials],
   );
   const operationsByAnchor = useMemo(
-    () => new Map(operations.map((operation) => [operation.anchorId, operation])),
+    () => new Map(operations.map((op) => [op.anchorId, op])),
     [operations],
   );
   const hashOperationId = useMemo(() => {
-    if (!location.hash) {
-      return null;
-    }
-
+    if (!location.hash) return null;
     return operationsByAnchor.get(location.hash.slice(1))?.id ?? null;
   }, [location.hash, operationsByAnchor]);
 
@@ -148,6 +215,10 @@ export function LearnPage(): JSX.Element {
   const [apiSearch, setApiSearch] = useState('');
   const [selectedOperationId, setSelectedOperationId] = useState('');
   const [endpointListOpen, setEndpointListOpen] = useState(false);
+  const [showAllEndpoints, setShowAllEndpoints] = useState(false);
+  // Keyboard-focused index within the visible endpoint list (-1 = none)
+  const [focusedEndpointIndex, setFocusedEndpointIndex] = useState(-1);
+  const [inputsOpen, setInputsOpen] = useState(false);
   const [draft, setDraft] = useState<LearnApiDraft>({
     pathParamsText: '',
     queryText: '',
@@ -156,102 +227,123 @@ export function LearnPage(): JSX.Element {
   });
   const [apiResult, setApiResult] = useState<LearnApiExecutionResult | null>(null);
 
-  const setDraftValue = <Key extends keyof LearnApiDraft>(key: Key, value: LearnApiDraft[Key]) => {
-    setDraft((current) => ({ ...current, [key]: value }));
-  };
+  const endpointListRef = useRef<HTMLDivElement>(null);
+  const endpointListId = 'endpoint-listbox';
+
+  const setDraftValue = <Key extends keyof LearnApiDraft>(
+    key: Key,
+    value: LearnApiDraft[Key],
+  ) => setDraft((c) => ({ ...c, [key]: value }));
 
   const filteredHowToEntries = useMemo(
     () => filterLearnHowToEntries(howToEntries, howToSearch),
     [howToEntries, howToSearch],
   );
-  const visibleHowToEntries = useMemo(() => {
-    if (howToSearch.trim().length > 0 || showAllQuestions) {
-      return filteredHowToEntries;
-    }
-
-    return filteredHowToEntries.slice(0, DEFAULT_VISIBLE_QUESTION_COUNT);
-  }, [filteredHowToEntries, howToSearch, showAllQuestions]);
+  const visibleHowToEntries = useMemo(
+    () =>
+      howToSearch.trim().length > 0 || showAllQuestions
+        ? filteredHowToEntries
+        : filteredHowToEntries.slice(0, DEFAULT_VISIBLE_QUESTION_COUNT),
+    [filteredHowToEntries, howToSearch, showAllQuestions],
+  );
   const hasMoreQuestions = filteredHowToEntries.length > visibleHowToEntries.length;
+
   const filteredOperations = useMemo(
     () => filterLearnApiOperations(operations, apiSearch),
     [apiSearch, operations],
   );
   const activeOperation = useMemo(
-    () => filteredOperations.find((operation) => operation.id === selectedOperationId) ?? filteredOperations[0] ?? null,
+    () =>
+      filteredOperations.find((op) => op.id === selectedOperationId) ??
+      filteredOperations[0] ??
+      null,
     [filteredOperations, selectedOperationId],
   );
 
-  useEffect(() => {
-    if (!location.hash) {
-      return;
+  // The visible slice: always includes the active item even if it falls beyond the limit.
+  const visibleOperations = useMemo(() => {
+    if (showAllEndpoints) return filteredOperations;
+    const slice = filteredOperations.slice(0, DEFAULT_VISIBLE_ENDPOINT_COUNT);
+    if (
+      activeOperation &&
+      !slice.some((op) => op.id === activeOperation.id)
+    ) {
+      return [...slice, activeOperation];
     }
+    return slice;
+  }, [filteredOperations, showAllEndpoints, activeOperation]);
 
+  const hasMoreEndpoints =
+    !showAllEndpoints && filteredOperations.length > DEFAULT_VISIBLE_ENDPOINT_COUNT;
+
+  // The id of the currently keyboard-focused item (for aria-activedescendant).
+  const focusedOperation = visibleOperations[focusedEndpointIndex] ?? null;
+
+  // ── Effects ────────────────────────────────────────────────────────────────
+
+  // Hash-driven scroll + selection
+  useEffect(() => {
+    if (!location.hash) return;
     const hashTarget = location.hash.slice(1);
     const operation = operationsByAnchor.get(hashTarget);
     if (operation) {
       setApiSearch('');
       setSelectedOperationId(operation.id);
-
-      if (typeof window !== 'undefined') {
-        window.requestAnimationFrame(() => {
-          document.getElementById('api-explorer')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        });
-      }
+      window.requestAnimationFrame(() => {
+        document.getElementById('api-explorer')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
       return;
     }
-
-    const target = document.getElementById(hashTarget);
-    target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    document.getElementById(hashTarget)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [capabilitiesQuery.data, location.hash, openApiQuery.data, operationsByAnchor, recipesQuery.data]);
 
+  // Keep selected operation valid when filter changes
   useEffect(() => {
-    if (filteredOperations.length === 0) {
+    if (filteredOperations.length === 0) return;
+    if (hashOperationId && filteredOperations.some((op) => op.id === hashOperationId)) {
+      if (selectedOperationId !== hashOperationId) setSelectedOperationId(hashOperationId);
       return;
     }
-
-    if (hashOperationId && filteredOperations.some((operation) => operation.id === hashOperationId)) {
-      if (selectedOperationId !== hashOperationId) {
-        setSelectedOperationId(hashOperationId);
-      }
-      return;
-    }
-
-    const selectedStillVisible = filteredOperations.some((operation) => operation.id === selectedOperationId);
-    if (!selectedOperationId || !selectedStillVisible) {
+    const stillVisible = filteredOperations.some((op) => op.id === selectedOperationId);
+    if (!selectedOperationId || !stillVisible) {
       setSelectedOperationId(filteredOperations[0]!.id);
     }
   }, [filteredOperations, hashOperationId, selectedOperationId]);
 
+  // Reset draft + inputs when active endpoint changes
   useEffect(() => {
-    if (!activeOperation) {
-      return;
-    }
-
+    if (!activeOperation) return;
     setDraft(createLearnApiDraft(activeOperation));
     setApiResult(null);
+    setInputsOpen(false);
   }, [activeOperation?.id]);
 
+  // Question search resets show-all
   useEffect(() => {
-    if (howToSearch.trim().length > 0) {
-      setShowAllQuestions(true);
-      return;
-    }
-
-    setShowAllQuestions(false);
+    setShowAllQuestions(howToSearch.trim().length > 0);
   }, [howToSearch]);
 
+  // API search opens list and resets show-all + focus
   useEffect(() => {
-    if (apiSearch.trim().length > 0) {
-      setEndpointListOpen(true);
-    }
+    if (apiSearch.trim().length > 0) setEndpointListOpen(true);
+    setShowAllEndpoints(false);
+    setFocusedEndpointIndex(-1);
   }, [apiSearch]);
+
+  // Scroll focused item into view inside the list
+  useEffect(() => {
+    if (!endpointListOpen || focusedEndpointIndex < 0) return;
+    const list = endpointListRef.current;
+    if (!list) return;
+    const item = list.querySelector<HTMLElement>(`[data-index="${focusedEndpointIndex}"]`);
+    item?.scrollIntoView({ block: 'nearest' });
+  }, [endpointListOpen, focusedEndpointIndex]);
+
+  // ── Handlers ──────────────────────────────────────────────────────────────
 
   const apiExecutionMutation = useMutation({
     mutationFn: async () => {
-      if (!activeOperation) {
-        throw new Error('Choose an endpoint first');
-      }
-
+      if (!activeOperation) throw new Error('Choose an endpoint first');
       return executeLearnApiRequest(activeOperation, draft);
     },
     onSuccess: (result) => {
@@ -264,53 +356,82 @@ export function LearnPage(): JSX.Element {
   });
 
   const focusOperation = (hashTarget: string | null): void => {
-    if (!hashTarget) {
-      return;
-    }
-
+    if (!hashTarget) return;
     const operation = operationsByAnchor.get(hashTarget);
-    if (!operation) {
-      return;
-    }
-
+    if (!operation) return;
     setApiSearch('');
     setSelectedOperationId(operation.id);
-
-    if (typeof window !== 'undefined') {
-      window.requestAnimationFrame(() => {
-        document.getElementById('api-explorer')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      });
-    }
+    window.requestAnimationFrame(() => {
+      document.getElementById('api-explorer')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
   };
 
   const runApiRequest = (): void => {
-    if (!activeOperation) {
-      return;
-    }
-
+    if (!activeOperation) return;
     const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(activeOperation.method);
-    if (isMutating && typeof window !== 'undefined') {
+    if (isMutating) {
       const confirmed = window.confirm(
         `${activeOperation.method} ${activeOperation.path} can change the running PlugCore instance. Execute it anyway?`,
       );
-      if (!confirmed) {
-        return;
-      }
+      if (!confirmed) return;
     }
-
     apiExecutionMutation.mutate();
   };
+
+  const handleSwitcherKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>): void => {
+    if (!endpointListOpen) {
+      if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setEndpointListOpen(true);
+        setFocusedEndpointIndex(
+          visibleOperations.findIndex((op) => op.id === activeOperation?.id),
+        );
+      }
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setEndpointListOpen(false);
+      setFocusedEndpointIndex(-1);
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setFocusedEndpointIndex((i) =>
+        i < visibleOperations.length - 1 ? i + 1 : 0,
+      );
+      return;
+    }
+
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setFocusedEndpointIndex((i) =>
+        i > 0 ? i - 1 : visibleOperations.length - 1,
+      );
+      return;
+    }
+
+    if ((e.key === 'Enter' || e.key === ' ') && focusedEndpointIndex >= 0) {
+      e.preventDefault();
+      const op = visibleOperations[focusedEndpointIndex];
+      if (op) {
+        setSelectedOperationId(op.id);
+        setEndpointListOpen(false);
+        setFocusedEndpointIndex(-1);
+      }
+    }
+  };
+
+  // ── Derived state ──────────────────────────────────────────────────────────
 
   const hasError = capabilitiesQuery.isError || recipesQuery.isError || openApiQuery.isError;
   const apiExplorerLoading = openApiQuery.isLoading && operations.length === 0;
   const apiExplorerUnavailable = !openApiQuery.isLoading && operations.length === 0;
   const apiFilterEmpty = operations.length > 0 && filteredOperations.length === 0;
-  const sourceFacts = [
-    { label: 'Operator questions', value: howToEntries.length },
-    { label: 'Recipes', value: recipesQuery.data?.recipes.length ?? 0 },
-    { label: 'Capabilities', value: capabilitiesQuery.data?.categories.length ?? 0 },
-    { label: 'Endpoints', value: operations.length },
-  ];
+
+  // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
     <DiscoveryPageTemplate
@@ -323,90 +444,68 @@ export function LearnPage(): JSX.Element {
       )}
       notices={hasError ? (
         <Notice tone="danger">
-          The help desk could not load one of its source documents. Workflow prompts or API metadata may be incomplete until the
-          admin endpoints recover.
+          Help desk could not load one or more source documents. Workflow prompts or API metadata may be incomplete.
         </Notice>
       ) : undefined}
       main={(
         <section className={WORKSPACE_CLASS}>
-          <section className={QUESTION_SECTION_CLASS} id="question-index">
-            <header className={QUESTION_HEADER_CLASS}>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className={STACK_TIGHT_CLASS}>
-                  <p className={DISCOVERY_INLINE_META_CLASS}>Operator help desk</p>
-                  <h2 className={SECTION_TITLE_CLASS}>Start with the question, stay with the live route</h2>
-                  <p className={PAGE_SUBTITLE_CLASS}>
-                    Search the operator question index first, then inspect the live endpoint workspace only when you need
-                    contract-level detail or a real request preview.
-                  </p>
-                </div>
-                <div className={DISCOVERY_INLINE_LIST_CLASS}>
-                  <span className={DISCOVERY_INLINE_META_CLASS}>{filteredHowToEntries.length} answers</span>
-                  <span className={DISCOVERY_INLINE_META_CLASS}>{operations.length} endpoints</span>
-                </div>
-              </div>
 
-              <div className={BUTTON_ROW_CLASS}>
-                <Link className={SURFACE_LINK_CLASS} to={{ pathname: '/learn', hash: '#question-index' }}>
-                  Open question index
-                </Link>
-                <ButtonLink tone="ghost" to="/recipes">{`Open ${getOperatorRouteLabel('/recipes')}`}</ButtonLink>
-                <ButtonLink tone="ghost" to="/capabilities">{`Open ${getOperatorRouteLabel('/capabilities')}`}</ButtonLink>
-              </div>
+          {/* ── Question index ─────────────────────────────────────────── */}
+          <section className={QUESTION_SECTION_CLASS} id="question-index">
+            <header className={SECTION_HEADER_CLASS}>
+              <h2 className="m-0 text-sm font-semibold text-[var(--text)]">
+                Questions
+                <span className="ml-2 text-[0.8rem] font-normal tabular-nums text-[var(--text-muted)]">
+                  {filteredHowToEntries.length}
+                </span>
+              </h2>
             </header>
 
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className={STACK_TIGHT_CLASS}>
-                <p className={DISCOVERY_INLINE_META_CLASS}>Question index</p>
-                <h3 className={SECTION_TITLE_CLASS}>Start from the operator question</h3>
-                <p className={PAGE_SUBTITLE_CLASS}>
-                  Keep the question desk dominant. Each answer routes to the owning workflow first, then to the live endpoint
-                  only when you want API-level detail.
-                </p>
-              </div>
-              <span className={DISCOVERY_INLINE_META_CLASS}>{filteredHowToEntries.length} matching prompts</span>
-            </div>
-
-            <Field label="Search the question desk">
-              <TextInput
-                placeholder="datadog audit recent events simulate"
-                value={howToSearch}
-                onChange={(event) => setHowToSearch(event.currentTarget.value)}
-              />
-            </Field>
+            <TextInput
+              placeholder="Search — datadog audit events simulate…"
+              value={howToSearch}
+              onChange={(e) => setHowToSearch(e.currentTarget.value)}
+              aria-label="Search the question index"
+            />
 
             {filteredHowToEntries.length === 0 ? (
               <EmptyState
                 title="No matching guidance"
-                message={`Try a workflow, destination, or runtime surface like ${getOperatorRouteLabel('/delivery')}, ${getOperatorRouteLabel('/events')}, or Datadog.`}
+                message="Try a workflow, destination, or runtime surface."
               />
             ) : (
               <div className={QUESTION_LIST_CLASS}>
                 {visibleHowToEntries.map((entry) => (
                   <article key={entry.id} className={QUESTION_ROW_CLASS}>
-                    <div className="grid min-w-0 gap-2">
-                      <div className={DISCOVERY_INLINE_LIST_CLASS}>
-                        <strong>{entry.question}</strong>
-                        <span className={DISCOVERY_INLINE_META_CLASS}>{getEntryKindLabel(entry.kind)}</span>
+                    <div className="grid min-w-0 gap-1">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span className="text-[0.9rem] font-[530] leading-snug text-[var(--text)]">
+                          {entry.question}
+                        </span>
+                        <span className={cn(DISCOVERY_INLINE_META_CLASS, 'shrink-0')}>
+                          {getEntryKindLabel(entry.kind)}
+                        </span>
                       </div>
-                      <p className={MUTED_COPY_CLASS}>{entry.summary}</p>
+                      <p className="m-0 text-[0.8rem] text-[var(--text-muted)] leading-[1.5]">
+                        {entry.summary}
+                      </p>
                     </div>
-                    <div className={cn(BUTTON_ROW_CLASS, ACTION_COLUMN_CLASS)}>
+                    <div className={QUESTION_ACTIONS_CLASS}>
                       <Link
-                        className={SURFACE_LINK_CLASS}
+                        className={cn(TEXT_LINK_CLASS, 'text-[0.85rem]')}
                         to={entry.primaryTo}
                         onClick={() => focusOperation(getHashTarget(entry.primaryTo))}
                       >
                         {entry.primaryLabel}
                       </Link>
                       {entry.secondaryLabel && entry.secondaryTo ? (
-                        <ButtonLink
-                          tone="ghost"
+                        <Link
+                          className={cn(TEXT_LINK_CLASS, 'text-[0.85rem]')}
                           to={entry.secondaryTo}
                           onClick={() => focusOperation(getHashTarget(entry.secondaryTo))}
                         >
                           {entry.secondaryLabel}
-                        </ButtonLink>
+                        </Link>
                       ) : null}
                     </div>
                   </article>
@@ -415,141 +514,164 @@ export function LearnPage(): JSX.Element {
             )}
 
             {hasMoreQuestions ? (
-              <div className={BUTTON_ROW_CLASS}>
-                <Button onClick={() => setShowAllQuestions(true)}>
-                  {`Show all ${filteredHowToEntries.length} answers`}
-                </Button>
-              </div>
+              <button
+                type="button"
+                className={cn(TEXT_LINK_CLASS, 'text-[0.85rem] self-start')}
+                onClick={() => setShowAllQuestions(true)}
+              >
+                Show all {filteredHowToEntries.length} answers
+              </button>
             ) : null}
           </section>
 
+          {/* ── Live endpoint explorer ─────────────────────────────────── */}
           <section className={API_SECTION_CLASS} id="api-explorer">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className={STACK_TIGHT_CLASS}>
-                <p className={DISCOVERY_INLINE_META_CLASS}>Live endpoint workspace</p>
-                <h3 className={SECTION_TITLE_CLASS}>Inspect the live admin endpoint</h3>
-                <p className={PAGE_SUBTITLE_CLASS}>
-                  The question desk stays primary. Use the endpoint workspace as a subordinate tool for request previews,
-                  examples, and Try It calls when the workflow needs live contract evidence.
-                </p>
-              </div>
-              <div className={DISCOVERY_INLINE_LIST_CLASS}>
-                <span className={DISCOVERY_INLINE_META_CLASS}>{filteredOperations.length} visible</span>
-                <span className={DISCOVERY_INLINE_META_CLASS}>{operations.length} total endpoints</span>
-              </div>
-            </div>
 
-            <Field label="Filter live endpoints">
-              <TextInput
-                placeholder="health metrics events rules"
-                value={apiSearch}
-                onChange={(event) => setApiSearch(event.currentTarget.value)}
-              />
-            </Field>
+            <header className={SECTION_HEADER_CLASS}>
+              <h2 className="m-0 text-sm font-semibold text-[var(--text)]">
+                Live endpoints
+                <span className="ml-2 text-[0.8rem] font-normal tabular-nums text-[var(--text-muted)]">
+                  {filteredOperations.length}/{operations.length}
+                </span>
+              </h2>
+            </header>
+
+            <TextInput
+              placeholder="Filter — health metrics events rules…"
+              value={apiSearch}
+              onChange={(e) => setApiSearch(e.currentTarget.value)}
+              aria-label="Filter live endpoints"
+            />
 
             {apiExplorerLoading ? (
               <EmptyState
-                title="Loading API endpoints"
-                message="OpenAPI metadata is still loading from /api-docs/json."
+                title="Loading endpoints"
+                message="OpenAPI metadata is loading from /api-docs/json."
                 tone="loading"
               />
             ) : apiExplorerUnavailable ? (
               <EmptyState
-                actions={<Button onClick={() => void openApiQuery.refetch()}>Retry loading API endpoints</Button>}
+                actions={<Button size="sm" onClick={() => void openApiQuery.refetch()}>Retry</Button>}
                 title="Live API metadata unavailable"
-                message="The OpenAPI document is unavailable, so the live request preview cannot load yet."
+                message="The OpenAPI document could not be loaded."
                 tone="error"
               />
             ) : apiFilterEmpty ? (
-              <>
-                <EmptyState
-                  title="No matching endpoints"
-                  message="Clear the filter or try health, metrics, events, or rules."
-                />
-                <EmptyState
-                  title="Filter hides every endpoint"
-                  message="Clear the endpoint filter to restore the live request preview and Try It controls."
-                />
-              </>
+              <EmptyState
+                title="No matching endpoints"
+                message="Clear the filter or try health, metrics, events, or rules."
+              />
             ) : activeOperation ? (
-              <>
-                <DisclosureSection
-                  title="Switch endpoint"
-                  summary="Keep the full route list tucked behind one control until you need a different live contract."
-                  meta={`${filteredOperations.length} visible`}
+              <div className="grid gap-3">
+
+                {/* Switcher trigger */}
+                <EndpointSwitcherTrigger
+                  activeMethod={activeOperation.method}
+                  activePath={activeOperation.path}
+                  count={filteredOperations.length}
                   open={endpointListOpen}
-                  onOpenChange={setEndpointListOpen}
-                  openLabel="Show endpoint list"
-                  closeLabel="Hide endpoint list"
-                >
-                  <div className={API_LIST_CLASS}>
-                    {filteredOperations.map((operation) => (
+                  listId={endpointListId}
+                  activeDescendantId={focusedOperation?.anchorId}
+                  onToggle={() => {
+                    setEndpointListOpen((v) => !v);
+                    setFocusedEndpointIndex(
+                      endpointListOpen
+                        ? -1
+                        : visibleOperations.findIndex((op) => op.id === activeOperation.id),
+                    );
+                  }}
+                  onKeyDown={handleSwitcherKeyDown}
+                />
+
+                {/* Endpoint list */}
+                {endpointListOpen ? (
+                  <div
+                    ref={endpointListRef}
+                    id={endpointListId}
+                    role="listbox"
+                    aria-label="Endpoints"
+                    className={ENDPOINT_LIST_CLASS}
+                  >
+                    {visibleOperations.map((op, idx) => (
                       <button
-                        key={operation.id}
-                        className={cn(API_ITEM_CLASS, operation.id === activeOperation.id && API_ITEM_ACTIVE_CLASS)}
-                        id={operation.anchorId}
-                        onClick={() => setSelectedOperationId(operation.id)}
+                        key={op.id}
+                        role="option"
+                        aria-selected={op.id === activeOperation.id}
+                        data-index={idx}
+                        id={op.anchorId}
                         type="button"
+                        className={cn(
+                          ENDPOINT_ITEM_CLASS,
+                          op.id === activeOperation.id && ENDPOINT_ITEM_ACTIVE_CLASS,
+                          idx === focusedEndpointIndex &&
+                            op.id !== activeOperation.id &&
+                            ENDPOINT_ITEM_FOCUSED_CLASS,
+                        )}
+                        onClick={() => {
+                          setSelectedOperationId(op.id);
+                          setEndpointListOpen(false);
+                          setFocusedEndpointIndex(-1);
+                        }}
+                        onMouseEnter={() => setFocusedEndpointIndex(idx)}
                       >
-                        <div className={API_ITEM_HEADING_CLASS}>
-                          <span className={DISCOVERY_INLINE_META_CLASS}>{operation.method}</span>
-                          <span>{operation.path}</span>
-                        </div>
-                        <p className={MUTED_COPY_CLASS}>{operation.description}</p>
-                        <p className={TABLE_SUBTLE_CLASS}>{operation.tag}</p>
+                        <MethodRoute method={op.method} path={op.path} size="sm" />
+                        {op.id !== activeOperation.id ? (
+                          <span className="min-w-0 truncate text-[0.75rem] text-[var(--text-muted)]">
+                            {op.description}
+                          </span>
+                        ) : null}
                       </button>
                     ))}
+                    {hasMoreEndpoints ? (
+                      <button
+                        type="button"
+                        className="w-full bg-[var(--bg-panel)] px-3 py-2 text-left text-[0.78rem] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
+                        onClick={() => setShowAllEndpoints(true)}
+                      >
+                        Show all {filteredOperations.length} endpoints
+                      </button>
+                    ) : null}
                   </div>
-                </DisclosureSection>
+                ) : null}
 
-                <section className={ENDPOINT_CARD_CLASS}>
-                  <header className={ENDPOINT_HEADER_CLASS}>
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className={STACK_TIGHT_CLASS}>
-                        <p className={DISCOVERY_INLINE_META_CLASS}>Selected endpoint</p>
-                        <h3 className={SECTION_TITLE_CLASS}>{activeOperation.label}</h3>
-                        <p className={PAGE_SUBTITLE_CLASS}>{activeOperation.description}</p>
-                      </div>
-                      <div className={BUTTON_ROW_CLASS}>
-                        <ButtonAnchor href="/api-docs" tone="ghost">Open Swagger UI</ButtonAnchor>
-                        <Button
-                          tone="primary"
-                          aria-label={`Try ${activeOperation.label}`}
-                          disabled={apiExecutionMutation.isPending}
-                          onClick={runApiRequest}
-                        >
-                          Try It
-                        </Button>
-                      </div>
+                {/* Endpoint detail */}
+                <section className={DETAIL_SECTION_CLASS}>
+
+                  {/* Bar: method + path + tag + auth + actions */}
+                  <div className={ENDPOINT_BAR_CLASS}>
+                    <div className={ENDPOINT_META_CLASS}>
+                      <MethodRoute method={activeOperation.method} path={activeOperation.path} />
+                      <span aria-hidden className="select-none text-[var(--border-strong)]">·</span>
+                      <span className="text-[0.78rem] text-[var(--text-muted)]">{activeOperation.tag}</span>
+                      <span aria-hidden className="select-none text-[var(--border-strong)]">·</span>
+                      <span className="text-[0.78rem] text-[var(--text-muted)]">
+                        {activeOperation.requiresAuth ? 'auth required' : 'read-safe'}
+                      </span>
                     </div>
+                    <div className={ENDPOINT_ACTIONS_CLASS}>
+                      <ButtonAnchor href="/api-docs" tone="ghost" size="xs">
+                        Swagger
+                      </ButtonAnchor>
+                      <Button
+                        tone="primary"
+                        size="xs"
+                        aria-label={`Run ${activeOperation.label}`}
+                        disabled={apiExecutionMutation.isPending}
+                        onClick={runApiRequest}
+                      >
+                        {apiExecutionMutation.isPending ? 'Running…' : 'Run'}
+                      </Button>
+                    </div>
+                  </div>
 
-                    <dl className={ENDPOINT_META_GRID_CLASS}>
-                      <div className={ENDPOINT_META_CARD_CLASS}>
-                        <dt className={DISCOVERY_INLINE_META_CLASS}>Tag</dt>
-                        <dd className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
-                          {activeOperation.tag}
-                        </dd>
-                      </div>
-                      <div className={ENDPOINT_META_CARD_CLASS}>
-                        <dt className={DISCOVERY_INLINE_META_CLASS}>Config</dt>
-                        <dd className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
-                          {activeOperation.requiresAuth ? 'auth required' : 'read-safe'}
-                        </dd>
-                      </div>
-                      <div className={ENDPOINT_META_CARD_CLASS}>
-                        <dt className={DISCOVERY_INLINE_META_CLASS}>Visible endpoints</dt>
-                        <dd className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
-                          {filteredOperations.length}
-                        </dd>
-                      </div>
-                    </dl>
-                  </header>
+                  {/* Description */}
+                  {activeOperation.description ? (
+                    <p className="m-0 text-[0.82rem] text-[var(--text-muted)] leading-[1.55]">
+                      {activeOperation.description}
+                    </p>
+                  ) : null}
 
-                  <Notice tone="info">
-                    Try It runs against the same admin surface the UI uses. Mutating endpoints stay behind an explicit browser
-                    confirmation before the request is sent.
-                  </Notice>
-
+                  {/* Request + response panels */}
                   <div className={CODE_GRID_CLASS}>
                     <ConfigViewer
                       title="Request preview"
@@ -563,50 +685,71 @@ export function LearnPage(): JSX.Element {
                     />
                   </div>
 
-                  <DisclosureSection
-                    className={REQUEST_DISCLOSURE_CLASS}
-                    title="Request inputs"
-                    summary="Only open the raw JSON inputs when you want to override the selected endpoint's example request."
-                    defaultOpen={false}
-                    openLabel="Show request inputs"
-                    closeLabel="Hide request inputs"
-                  >
-                    <div className={CODE_GRID_CLASS}>
-                      <Field label="Path params JSON">
-                        <TextArea
-                          className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
-                          rows={4}
-                          value={draft.pathParamsText}
-                          onChange={(event) => setDraftValue('pathParamsText', event.currentTarget.value)}
-                        />
-                      </Field>
-                      <Field label="Query params JSON">
-                        <TextArea
-                          className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
-                          rows={4}
-                          value={draft.queryText}
-                          onChange={(event) => setDraftValue('queryText', event.currentTarget.value)}
-                        />
-                      </Field>
-                      <Field label="Headers JSON">
-                        <TextArea
-                          className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
-                          rows={4}
-                          value={draft.headersText}
-                          onChange={(event) => setDraftValue('headersText', event.currentTarget.value)}
-                        />
-                      </Field>
-                      <Field label="Request body JSON">
-                        <TextArea
-                          className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
-                          rows={8}
-                          value={draft.bodyText}
-                          onChange={(event) => setDraftValue('bodyText', event.currentTarget.value)}
-                        />
-                      </Field>
-                    </div>
-                  </DisclosureSection>
+                  {/* Request inputs — inline toggle */}
+                  <div className="grid gap-3 border-t border-[var(--border-subtle)] pt-3">
+                    <button
+                      type="button"
+                      aria-expanded={inputsOpen}
+                      className={cn(INPUTS_TOGGLE_CLASS, ICON_BUTTON_FOCUS_CLASS)}
+                      onClick={() => setInputsOpen((v) => !v)}
+                    >
+                      <span className="text-[0.78rem] font-[510] text-[var(--text-muted)]">
+                        Request inputs
+                      </span>
+                      <ChevronDownIcon
+                        aria-hidden
+                        className={cn(
+                          'size-3.5 shrink-0 text-[var(--text-muted)] transition-transform duration-[var(--motion-fast)]',
+                          inputsOpen && 'rotate-180',
+                        )}
+                      />
+                    </button>
 
+                    {inputsOpen ? (
+                      <div className="grid gap-6 mt-2">
+                        <div className="grid gap-6 min-[800px]:grid-cols-3">
+                          <div className={INPUT_FIELD_CLASS}>
+                            <label className={INPUT_LABEL_CLASS}>Path params</label>
+                            <TextArea
+                              className={TEXTAREA_CLASS}
+                              value={draft.pathParamsText}
+                              onChange={(e) => setDraftValue('pathParamsText', e.currentTarget.value)}
+                              aria-label="Path params JSON"
+                            />
+                          </div>
+                          <div className={INPUT_FIELD_CLASS}>
+                            <label className={INPUT_LABEL_CLASS}>Query params</label>
+                            <TextArea
+                              className={TEXTAREA_CLASS}
+                              value={draft.queryText}
+                              onChange={(e) => setDraftValue('queryText', e.currentTarget.value)}
+                              aria-label="Query params JSON"
+                            />
+                          </div>
+                          <div className={INPUT_FIELD_CLASS}>
+                            <label className={INPUT_LABEL_CLASS}>Headers</label>
+                            <TextArea
+                              className={TEXTAREA_CLASS}
+                              value={draft.headersText}
+                              onChange={(e) => setDraftValue('headersText', e.currentTarget.value)}
+                              aria-label="Headers JSON"
+                            />
+                          </div>
+                        </div>
+                        <div className={INPUT_FIELD_CLASS}>
+                          <label className={INPUT_LABEL_CLASS}>Body</label>
+                          <TextArea
+                            className={cn(TEXTAREA_CLASS, 'min-h-[200px]')}
+                            value={draft.bodyText}
+                            onChange={(e) => setDraftValue('bodyText', e.currentTarget.value)}
+                            aria-label="Request body JSON"
+                          />
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {/* Response output */}
                   {apiResult ? (
                     <ConfigViewer
                       title={`${apiResult.status} ${apiResult.ok ? 'OK' : 'Error'}`}
@@ -614,48 +757,25 @@ export function LearnPage(): JSX.Element {
                       value={apiResult.bodyText}
                     />
                   ) : (
-                    <EmptyState
-                      title="No response captured yet"
-                      message="Run Try It when you want to execute the selected endpoint against the current PlugCore instance."
-                    />
+                    <p className="m-0 text-[0.78rem] text-[var(--text-muted)]">
+                      Press{' '}
+                      <span className="font-[560] text-[var(--text-soft)]">Run</span>{' '}
+                      to execute this endpoint against the live PlugCore instance.
+                    </p>
                   )}
+
                 </section>
-              </>
+              </div>
             ) : (
               <EmptyState
                 title="No endpoint selected"
-                message="Pick a route from the live endpoint list to inspect its request preview and example response."
+                message="Pick a route from the endpoint list."
               />
             )}
+
           </section>
+
         </section>
-      )}
-      summary={(
-        <AuthoringStatStrip
-          className="grid gap-4 border-b border-[var(--border-subtle)] pb-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]"
-          stats={[
-            {
-              label: 'Operator questions',
-              value: howToEntries.length,
-              detail: 'Searchable prompts route operators to the owning workflow first and the live endpoint second.',
-            },
-            {
-              label: 'Live API endpoints',
-              value: operations.length,
-              detail: 'Descriptions, examples, and Try It flows still come straight from /api-docs/json.',
-            },
-            {
-              label: 'Guide ownership',
-              value: getOperatorRouteLabel('/recipes'),
-              detail: 'Outcome-led rollout companions stay with Starter recipes so Learn can stay single-purpose.',
-            },
-            {
-              label: 'Source coverage',
-              value: `${sourceFacts[1]?.value ?? 0}/${sourceFacts[2]?.value ?? 0}/${sourceFacts[3]?.value ?? 0}`,
-              detail: 'Recipes, capabilities, and endpoints still feed the same help desk data model after the layout reset.',
-            },
-          ]}
-        />
       )}
     />
   );

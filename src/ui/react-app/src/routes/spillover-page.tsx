@@ -559,9 +559,12 @@ export function SpilloverPage(): JSX.Element {
                 <div className={SURFACE_SECTION_HEAD_CLASS}>
                   <h4 className={SECTION_TITLE_CLASS}>Operator guidance</h4>
                 </div>
-                <ul className="m-0 list-disc grid gap-2 pl-4 text-[var(--text-muted)]">
+                <ul className="m-0 list-none grid gap-1.5 pl-0">
                   {operations.summary.guidance.map((item) => (
-                    <li key={item}>{item}</li>
+                    <li key={item} className="flex items-baseline gap-2 text-sm text-[var(--text-muted)]">
+                      <span aria-hidden className="text-[var(--text-dim)] select-none">—</span>
+                      {item}
+                    </li>
                   ))}
                 </ul>
               </section>

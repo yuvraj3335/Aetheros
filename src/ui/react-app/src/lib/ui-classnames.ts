@@ -27,8 +27,11 @@ export const TABLE_SUBTLE_CLASS =
   'm-0 mt-2 text-[var(--text-muted)] [font-size:calc(var(--type-secondary-label)+0.06rem)] font-semibold leading-[1.5] tracking-[0.06em]';
 export const TABLE_PRIMARY_CLASS =
   'text-[var(--type-supporting-meta)] font-[var(--weight-role-meta)] leading-[1.45] text-[var(--text-soft)]';
+// Badge/chip labels: uppercase tracking. Use for short tags, method badges, KV field labels.
 export const INLINE_META_CLASS =
   'text-[var(--type-secondary-label)] font-[var(--weight-secondary-label)] uppercase tracking-[0.08em] text-[var(--text-muted)]';
+// Prose section labels: lowercase, no tracking. Use for section sub-labels, dt elements, fact headings.
+export const SECTION_LABEL_CLASS = 'text-xs font-medium text-[var(--text-muted)]';
 export const MONO_TEXT_CLASS = `text-[var(--text-soft)] leading-[1.52] ${CODE_BASE_CLASS}`;
 export const TIMESTAMP_TEXT_CLASS = `text-[var(--text-soft)] leading-[1.45] ${CODE_BASE_CLASS}`;
 export const INLINE_CODE_CLASS =

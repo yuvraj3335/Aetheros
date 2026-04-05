@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import { Button, ButtonLink, EmptyState, PageHeader } from '../components/ui.js';
@@ -10,9 +10,6 @@ import { getOperatorRouteLabel } from '../navigation-model.js';
 import {
   BUTTON_ROW_CLASS,
   DISCOVERY_INLINE_META_CLASS,
-  DISCOVERY_INLINE_META_MONO_CLASS,
-  INLINE_CODE_CLASS,
-  SURFACE_LINK_CLASS,
   TEXT_LINK_CLASS,
 } from '../lib/ui-classnames.js';
 
@@ -98,7 +95,7 @@ const CATEGORY_NAV_CLASS =
 // Horizontal scroll on mobile → vertical compact list on desktop
 const CATEGORY_NAV_LIST_CLASS =
   'flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[1101px]:grid min-[1101px]:gap-0.5 min-[1101px]:overflow-visible min-[1101px]:pb-0';
-// Nav item: pill on mobile, compact row on desktop. py-2 (tighter than first pass py-3).
+// Nav item: pill on mobile, compact row on desktop
 const CATEGORY_NAV_ITEM_CLASS =
   'group snap-start min-w-[11rem] rounded-[var(--radius-sm)] border border-transparent bg-transparent px-3 py-2 text-left no-underline transition-[background-color,border-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 min-[1101px]:min-w-0';
 const CATEGORY_NAV_ITEM_ACTIVE_CLASS =
@@ -109,18 +106,26 @@ const CATEGORY_WORKSPACE_CLASS = 'grid gap-5 min-[721px]:gap-6';
 
 // Capability row list
 const CAPABILITY_LIST_CLASS = 'grid gap-0';
-// Two-column at 1101px+: content | 11rem action rail
+// Two-column at 1101px+: content | 9rem action rail
 const CAPABILITY_ROW_CLASS =
-  'grid items-start gap-4 border-t border-[var(--border-subtle)] py-5 first:border-t-0 first:pt-0 min-[1101px]:grid-cols-[minmax(0,1fr)_11rem]';
+  'grid items-start gap-4 border-t border-[var(--border-subtle)] py-5 first:border-t-0 first:pt-0 min-[1101px]:grid-cols-[minmax(0,1fr)_9rem]';
 // Active deep-link state
 const CAPABILITY_ROW_FOCUS_CLASS =
   'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)]';
-// Why/Example surface box — enclosed to distinguish from raw text
-const CAPABILITY_FACT_BOX_CLASS =
-  'grid gap-3 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-3 min-[721px]:grid-cols-2';
-// Right-column action rail — left-bordered on desktop
+
+// Right-column action rail — left-bordered on desktop, tighter
 const CAPABILITY_ACTIONS_CLASS =
-  'grid content-start gap-2.5 min-[1101px]:border-l min-[1101px]:border-[var(--border-subtle)] min-[1101px]:pl-4';
+  'grid content-start gap-2 min-[1101px]:border-l min-[1101px]:border-[var(--border-subtle)] min-[1101px]:pl-4';
+
+// ─── Quiet route label — replaces the bulky chip ───────────────────────────
+// Renders `GET /ui/setup` as quiet subdued monospace metadata inline with title.
+const ROUTE_LABEL_CLASS =
+  'text-[0.72rem] font-[450] leading-none tracking-[0.01em] text-[var(--text-dim)] [font-family:var(--font-family-mono)] select-all';
+
+// ─── Fact row: Why / Example — lighter treatment, no border box ───────────
+// Two columns on wider layout, pure text surface
+const FACT_ROW_CLASS = 'grid gap-x-6 gap-y-3 min-[721px]:grid-cols-2 pt-0.5';
+const FACT_LABEL_CLASS = 'text-[0.7rem] font-semibold uppercase tracking-[0.07em] text-[var(--text-dim)]';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -173,6 +178,56 @@ function getCategoryWorkflowHint(categoryId: string): CategoryWorkflowHint {
   };
 }
 
+// ─── ExpandableDetails — proper interactive disclosure ───────────────────────
+
+function ExpandableDetails({
+  preview,
+  remaining,
+}: {
+  preview: string[];
+  remaining: string[];
+}): JSX.Element {
+  const [expanded, setExpanded] = useState(false);
+  const allItems = expanded ? [...preview, ...remaining] : preview;
+
+  return (
+    <div className="grid gap-1">
+      <ul className="m-0 list-none grid gap-1 pl-0">
+        {allItems.map((detail) => (
+          <li
+            key={detail}
+            className="flex items-baseline gap-2 text-sm text-[var(--text-muted)] leading-relaxed"
+          >
+            <span
+              aria-hidden
+              className="shrink-0 select-none text-xs text-[var(--text-dim)]"
+            >
+              —
+            </span>
+            {detail}
+          </li>
+        ))}
+      </ul>
+      {remaining.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => { setExpanded((v) => !v); }}
+          className={cn(
+            'mt-0.5 ml-[1.25rem] w-fit cursor-pointer appearance-none border-0 bg-transparent p-0 text-xs font-medium leading-none text-[var(--accent-deep)] underline-offset-2',
+            'transition-colors duration-[var(--motion-fast)] hover:text-[var(--accent)] hover:underline',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 rounded-[2px]',
+          )}
+        >
+          {expanded
+            ? 'Show less'
+            : `+${remaining.length} more`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export function CapabilitiesPage(): JSX.Element {
@@ -187,15 +242,6 @@ export function CapabilitiesPage(): JSX.Element {
     !capabilitiesQuery.data;
   const categories = capabilitiesQuery.data?.categories ?? [];
   const totalCapabilities = countCapabilities(categories);
-
-  const densestCategory = categories.reduce<
-    CapabilitiesResponse['categories'][number] | null
-  >((current, category) => {
-    if (!current || category.capabilities.length > current.capabilities.length) {
-      return category;
-    }
-    return current;
-  }, null);
 
   const selectedState = getCategoryFromHash(categories, location.hash);
   const selectedCategory = selectedState.category;
@@ -219,7 +265,7 @@ export function CapabilitiesPage(): JSX.Element {
       )}
       lead={capabilitiesQuery.data ? (
         <section className={LEAD_CLASS} data-slot="catalog-lead">
-          {/* Compact stats strip + CTAs — no duplicate heading */}
+          {/* Compact stats strip + CTAs */}
           <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
             <dl className="flex flex-wrap items-start gap-x-8 gap-y-3">
               <div className="grid gap-0.5">
@@ -234,23 +280,13 @@ export function CapabilitiesPage(): JSX.Element {
                   {totalCapabilities}
                 </dd>
               </div>
-              {densestCategory ? (
-                <div className="grid gap-0.5">
-                  <dt className={DISCOVERY_INLINE_META_CLASS}>Most detailed</dt>
-                  <dd className="m-0 text-sm font-medium text-[var(--text)]">
-                    {densestCategory.name}
-                    <span className="ml-1.5 text-xs font-normal text-[var(--text-muted)]">
-                      ({densestCategory.capabilities.length})
-                    </span>
-                  </dd>
-                </div>
-              ) : null}
             </dl>
+            {/* Lead CTAs — sm size, secondary demoted to ghost */}
             <div className={BUTTON_ROW_CLASS}>
-              <ButtonLink to="/setup">
+              <ButtonLink size="sm" to="/setup">
                 {`Open ${getOperatorRouteLabel('/setup')}`}
               </ButtonLink>
-              <ButtonLink tone="outline" to="/recipes">
+              <ButtonLink size="sm" tone="ghost" to="/recipes">
                 {`Browse ${getOperatorRouteLabel('/recipes')}`}
               </ButtonLink>
             </div>
@@ -329,7 +365,7 @@ export function CapabilitiesPage(): JSX.Element {
                         {category.capabilities.length}
                       </span>
                     </div>
-                    {/* Route hint — desktop only, keeps mobile items tight */}
+                    {/* Route hint — desktop only */}
                     <span className="mt-0.5 hidden text-xs text-[var(--text-dim)] min-[1101px]:block">
                       {getOperatorRouteLabel(hint.primaryPath)}
                     </span>
@@ -349,7 +385,7 @@ export function CapabilitiesPage(): JSX.Element {
             data-slot="capability-workspace"
             id={getCategoryAnchorId(selectedCategory.id)}
           >
-            {/* Category header: title + description + single primary CTA */}
+            {/* Category header: title + description + single quiet CTA */}
             <header className="grid gap-2 border-b border-[var(--border-subtle)] pb-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="grid min-w-0 gap-1">
@@ -363,8 +399,10 @@ export function CapabilitiesPage(): JSX.Element {
                     {selectedCategory.description}
                   </p>
                 </div>
+                {/* Category CTA — sm size, less dominant */}
                 <ButtonLink
                   className="shrink-0"
+                  size="sm"
                   to={getCategoryWorkflowHint(selectedCategory.id).primaryPath}
                 >
                   {getCategoryWorkflowHint(selectedCategory.id).primaryLabel}
@@ -386,8 +424,7 @@ export function CapabilitiesPage(): JSX.Element {
             <div className={CAPABILITY_LIST_CLASS}>
               {selectedCategory.capabilities.map((capability) => {
                 const detailPreview = capability.details.slice(0, 2);
-                const remainingDetails =
-                  capability.details.length - detailPreview.length;
+                const remainingDetails = capability.details.slice(2);
                 const hint = getCategoryWorkflowHint(selectedCategory.id);
 
                 return (
@@ -402,18 +439,20 @@ export function CapabilitiesPage(): JSX.Element {
                     data-slot="capability-row"
                     id={getCapabilityAnchorId(capability.id)}
                   >
-                    {/* Main body: name, summary, fact box, details */}
+                    {/* Main body: name, route label, summary, fact rows, details */}
                     <div className="grid gap-3">
-                      {/* Title row with optional config hint */}
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      {/* Title row — name + quiet route/id label inline */}
+                      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                         <h3 className="m-0 text-sm font-semibold tracking-tight text-[var(--text)]">
                           {capability.name}
                         </h3>
-                        {capability.configHint ? (
-                          <code className={INLINE_CODE_CLASS}>
-                            {capability.configHint}
-                          </code>
-                        ) : null}
+                        {/* Capability ID as quiet monospace metadata, not a chip */}
+                        <span
+                          className={ROUTE_LABEL_CLASS}
+                          title="Capability ID"
+                        >
+                          {capability.configHint ?? capability.id}
+                        </span>
                       </div>
 
                       {/* Summary */}
@@ -421,21 +460,17 @@ export function CapabilitiesPage(): JSX.Element {
                         {capability.summary}
                       </p>
 
-                      {/* Why it matters / Example — enclosed surface box */}
+                      {/* Why it matters / Example — no border box, inline label + prose */}
                       {capability.help ? (
-                        <div className={CAPABILITY_FACT_BOX_CLASS}>
+                        <div className={FACT_ROW_CLASS}>
                           <div className="grid gap-1">
-                            <span className={DISCOVERY_INLINE_META_CLASS}>
-                              Why it matters
-                            </span>
+                            <span className={FACT_LABEL_CLASS}>Why it matters</span>
                             <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">
                               {capability.help.whyItMatters}
                             </p>
                           </div>
                           <div className="grid gap-1">
-                            <span className={DISCOVERY_INLINE_META_CLASS}>
-                              Example
-                            </span>
+                            <span className={FACT_LABEL_CLASS}>Example</span>
                             <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">
                               {capability.help.example}
                             </p>
@@ -443,41 +478,22 @@ export function CapabilitiesPage(): JSX.Element {
                         </div>
                       ) : null}
 
-                      {/* Supporting detail bullets */}
+                      {/* Supporting detail bullets with proper expand/collapse */}
                       {detailPreview.length > 0 ? (
-                        <ul className="m-0 list-none grid gap-1 pl-0">
-                          {detailPreview.map((detail) => (
-                            <li
-                              key={detail}
-                              className="flex items-baseline gap-2 text-sm text-[var(--text-muted)] leading-relaxed"
-                            >
-                              <span
-                                aria-hidden
-                                className="shrink-0 select-none text-xs text-[var(--text-dim)]"
-                              >
-                                —
-                              </span>
-                              {detail}
-                            </li>
-                          ))}
-                          {remainingDetails > 0 ? (
-                            <li className="pl-[1.25rem] text-xs text-[var(--text-dim)]">
-                              +{remainingDetails} more
-                            </li>
-                          ) : null}
-                        </ul>
+                        <ExpandableDetails
+                          preview={detailPreview}
+                          remaining={remainingDetails}
+                        />
                       ) : null}
                     </div>
 
-                    {/* Action rail: capability ID + route CTA + guides link */}
+                    {/* Action rail: quiet link CTA + guides text link */}
                     <div className={CAPABILITY_ACTIONS_CLASS}>
-                      <code className={DISCOVERY_INLINE_META_MONO_CLASS}>
-                        {capability.id}
-                      </code>
                       <Link
                         className={cn(
-                          SURFACE_LINK_CLASS,
-                          'w-full justify-start px-3 text-[0.86rem]',
+                          'inline-flex items-center gap-1 text-[0.82rem] font-medium leading-snug text-[var(--text-soft)] no-underline',
+                          'transition-colors duration-[var(--motion-fast)] hover:text-[var(--text)]',
+                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 rounded-[2px]',
                         )}
                         to={hint.primaryPath}
                       >

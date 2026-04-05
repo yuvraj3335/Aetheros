@@ -30,10 +30,7 @@ import { cn, formatNumber, formatRelativeTime, formatUptimeMs, safeJsonStringify
 import { buildSetupProgress } from '../lib/setup-progress.js';
 import {
   BUTTON_ROW_CLASS,
-  EYEBROW_CLASS,
-  MUTED_COPY_CLASS,
   PANEL_LINK_CLASS,
-  SECTION_TITLE_CLASS,
   STRIP_METRIC_GRID_CLASS,
 } from '../lib/ui-classnames.js';
 import { getOperatorRouteLabel } from '../navigation-model.js';
@@ -472,7 +469,7 @@ export function DashboardPage(): JSX.Element {
 
         <div className={SHEET_BODY_CLASS}>
           <section className={SHEET_SECTION_CLASS}>
-            <p className={EYEBROW_CLASS}>Quick paths</p>
+            <p className="m-0 text-xs font-medium text-[var(--text-muted)]">Quick paths</p>
             <div className={QUICK_LINK_GRID_CLASS}>
               {DASHBOARD_QUICK_PATHS.map((link) => (
                 <Link key={link.to} className={PANEL_LINK_CLASS} to={link.to}>
@@ -483,9 +480,9 @@ export function DashboardPage(): JSX.Element {
           </section>
 
           <section className={SHEET_SECTION_CLASS}>
-            <p className={EYEBROW_CLASS}>Channel posture</p>
+            <p className="m-0 text-xs font-medium text-[var(--text-muted)]">Channel posture</p>
             {!runtime?.channels ? (
-              <p className={MUTED_COPY_CLASS}>
+              <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">
                 {pluginQuery.isError
                   ? 'PlugCore could not load default and audit channel posture. Retry after the admin API reconnects.'
                   : 'Loading default and audit channel runtime.'}
@@ -501,7 +498,7 @@ export function DashboardPage(): JSX.Element {
                     <div key={channelName} className={LIST_ROW_CLASS}>
                       <div>
                         <strong className="text-[0.88rem]">{channelName === 'default' ? 'Default channel' : 'Audit channel'}</strong>
-                        <p className={MUTED_COPY_CLASS}>
+                        <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">
                           {channel.preset} preset · {channel.schemaProfile} schema · {channel.level} level
                         </p>
                       </div>
@@ -517,23 +514,23 @@ export function DashboardPage(): JSX.Element {
           </section>
 
           <section className={SHEET_SECTION_CLASS}>
-            <p className={EYEBROW_CLASS}>Capability catalog</p>
+            <p className="m-0 text-xs font-medium text-[var(--text-muted)]">Capability catalog</p>
             {!capabilitiesQuery.data ? (
-              <p className={MUTED_COPY_CLASS}>
+              <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">
                 {capabilitiesQuery.isError
                   ? 'PlugCore could not load the capability catalog. Inline help links will return when the admin API responds again.'
                   : 'Pulling the current guided workflows and help content from the admin API.'}
               </p>
             ) : (
               <div className={LIST_STACK_CLASS}>
-                <p className={MUTED_COPY_CLASS}>
+                <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">
                   {formatNumber(capabilitiesQuery.data.categories.length)} categories · {formatNumber(totalCapabilities)} capabilities
                 </p>
                 {capabilityHighlights.map((category) => (
                   <div key={category.id} className={LIST_ROW_CLASS}>
                     <div>
                       <strong className="text-[0.88rem]">{category.name}</strong>
-                      <p className={MUTED_COPY_CLASS}>{category.description}</p>
+                      <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">{category.description}</p>
                     </div>
                     <Badge tone="info">{category.capabilities.length} capabilities</Badge>
                   </div>
@@ -547,7 +544,7 @@ export function DashboardPage(): JSX.Element {
 
           {showWelcome ? (
             <section className={SHEET_SECTION_CLASS}>
-              <p className={EYEBROW_CLASS}>Partner presets</p>
+              <p className="m-0 text-xs font-medium text-[var(--text-muted)]">Partner presets</p>
               <div className={WELCOME_PATH_GRID_CLASS}>
                 {FIRST_RUN_PATHS.map((path) => (
                   <Link
@@ -565,13 +562,13 @@ export function DashboardPage(): JSX.Element {
 
           {showingWithTraffic && recentTransitions.length > 0 ? (
             <section className={SHEET_SECTION_CLASS}>
-              <p className={EYEBROW_CLASS}>Recent delivery movement</p>
+              <p className="m-0 text-xs font-medium text-[var(--text-muted)]">Recent delivery movement</p>
               <div className={LIST_STACK_CLASS}>
                 {recentTransitions.map((transition) => (
                   <div key={`${transition.timestamp}-${transition.destinationId}-${transition.to}`} className={LIST_ROW_CLASS}>
                     <div>
                       <strong className="text-[0.88rem]">{transition.destinationId}</strong>
-                      <p className={MUTED_COPY_CLASS}>
+                      <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">
                         {transition.channel} / {transition.transport} · {formatRelativeTime(transition.timestamp)}
                       </p>
                     </div>

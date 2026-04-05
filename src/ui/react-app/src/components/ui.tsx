@@ -79,6 +79,7 @@ export interface TableColumn<Row> {
 
 type BadgeTone = 'muted' | 'success' | 'warning' | 'error' | 'info' | 'default' | 'danger';
 type ButtonTone = 'default' | 'outline' | 'primary' | 'success' | 'warning' | 'error' | 'danger' | 'ghost';
+type ButtonSize = 'default' | 'xs' | 'sm' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg';
 
 type SelectOptionDescriptor = {
   disabled: boolean;
@@ -651,6 +652,69 @@ export function Field({
   );
 }
 
+// Stacked variant: label sits above the control, no horizontal split allocation.
+// Use instead of Field when the control needs full width (textareas, code inputs).
+export function StackedField({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}): JSX.Element {
+  const generatedId = useId();
+  const hintId = useId();
+  const control = withFieldMetadata(children, generatedId, hint ? hintId : undefined);
+  const controlId = isValidElement(control) && 'id' in (control.props as Record<string, unknown>)
+    ? (control.props as Record<string, unknown>).id as string | undefined
+    : undefined;
+
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex items-center gap-1.5">
+        {controlId ? (
+          <label className="text-[0.8rem] font-medium text-[var(--text-muted)]" htmlFor={controlId}>
+            {label}
+          </label>
+        ) : (
+          <span className="text-[0.8rem] font-medium text-[var(--text-muted)]">{label}</span>
+        )}
+      </div>
+      {hint ? <span id={hintId} className={FIELD_HINT_CLASS}>{hint}</span> : null}
+      {control}
+    </div>
+  );
+}
+
+// Compact HTTP method chip + path. size="sm" for lists/triggers, size="md" for detail headers.
+const METHOD_CHIP_CLASS =
+  'shrink-0 font-mono text-[0.65rem] font-[600] uppercase tracking-[0.06em] text-[var(--text-muted)]';
+
+export function MethodRoute({
+  method,
+  path,
+  size = 'md',
+}: {
+  method: string;
+  path: string;
+  size?: 'sm' | 'md';
+}): JSX.Element {
+  return (
+    <span className={cn('flex items-baseline', size === 'sm' ? 'gap-1.5' : 'gap-2')}>
+      <span className={METHOD_CHIP_CLASS}>{method}</span>
+      <code
+        className={cn(
+          'font-mono text-[var(--text)]',
+          size === 'sm' ? 'text-[0.78rem]' : 'text-[0.85rem]',
+        )}
+      >
+        {path}
+      </code>
+    </span>
+  );
+}
+
 export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>): JSX.Element {
   return <ShadcnInput {...props} />;
 }
@@ -731,11 +795,13 @@ export function TextArea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
 export function Button({
   children,
   tone = 'default',
+  size,
   busy = false,
   className,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   tone?: ButtonTone;
+  size?: ButtonSize;
   busy?: boolean;
 }): JSX.Element {
   const isDisabled = props.disabled || busy;
@@ -746,6 +812,7 @@ export function Button({
       className={className}
       data-busy={busy ? 'true' : undefined}
       disabled={isDisabled}
+      size={size}
       type={props.type ?? 'button'}
       variant={mapButtonToneToVariant(tone)}
     >
@@ -764,13 +831,15 @@ export function Button({
 export function ButtonLink({
   children,
   tone = 'default',
+  size,
   className,
   ...props
 }: LinkProps & {
   tone?: ButtonTone;
+  size?: ButtonSize;
 }): JSX.Element {
   return (
-    <ShadcnButton asChild className={className} variant={mapButtonToneToVariant(tone)}>
+    <ShadcnButton asChild className={className} variant={mapButtonToneToVariant(tone)} size={size}>
       <Link {...props}>{children}</Link>
     </ShadcnButton>
   );
@@ -779,13 +848,15 @@ export function ButtonLink({
 export function ButtonAnchor({
   children,
   tone = 'default',
+  size,
   className,
   ...props
 }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
   tone?: ButtonTone;
+  size?: ButtonSize;
 }): JSX.Element {
   return (
-    <ShadcnButton asChild className={className} variant={mapButtonToneToVariant(tone)}>
+    <ShadcnButton asChild className={className} variant={mapButtonToneToVariant(tone)} size={size}>
       <a {...props}>{children}</a>
     </ShadcnButton>
   );
@@ -933,7 +1004,7 @@ export function DisclosureSection({
       <div className="flex flex-wrap justify-between gap-2" data-slot="disclosure-header">
         <div className="grid min-w-0 gap-0.5" data-slot="disclosure-copy">
           {eyebrow ? <p className={EYEBROW_CLASS}>{eyebrow}</p> : null}
-          <h3 className="m-0 text-sm font-semibold text-[var(--text)]">{title}</h3>
+          <h3 className="m-0 text-sm font-[490] text-[var(--text)]">{title}</h3>
           {summary ? <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">{summary}</p> : null}
         </div>
         <div className="ml-auto flex flex-wrap justify-end gap-2" data-slot="disclosure-header-side">
