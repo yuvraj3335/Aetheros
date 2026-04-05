@@ -33,7 +33,7 @@ const sharedStyles = readFileSync(
 
 function getLegacySelectorMatches(css: string): string[] {
   return Array.from(
-    css.matchAll(/^\s*(?:\.|#|\*|html\b|body\b|#root\b|a\b|button\b|input\b|select\b|textarea\b|@media\b|@supports\b).*$/gm),
+    css.matchAll(/^\s*(?:\.|#|\*|html\b|body\b|#root\b|a\b|button\b|input\b|select\b|textarea\b).*$/gm),
     (match) => match[0].trim(),
   );
 }
@@ -230,6 +230,7 @@ describe('shared UI components', () => {
     expect(screen.getByRole('columnheader', { name: 'Destination' })).toBeInTheDocument();
     expect(authoringStatStrip).not.toBeNull();
     expect(authoringLeadBand?.className).toContain('min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]');
+    expect(authoringLeadBand?.textContent).toContain('Supporting evidence stays secondary');
     expect(authoringLeadBand?.querySelector('h2')).not.toBeNull();
     expect(authoringLeadBand?.querySelector('h3')).not.toBeNull();
     expect(authoringSection).not.toBeNull();

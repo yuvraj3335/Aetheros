@@ -87,13 +87,14 @@ const EXPORT_FORMAT_OPTIONS: Array<{ value: ConfigExportResponse['format']; labe
 ];
 
 const OTEL_EXPORTABLE_HTTP_PROFILES = new Set(['datadog', 'splunk-hec', 'elastic', 'loki']);
-const MAIN_CARD_CLASS = `${SURFACE_CARD_CLASS} min-w-0 [&_[data-slot=card-content]]:gap-6`;
+const MAIN_CARD_CLASS =
+  `${SURFACE_CARD_CLASS} min-w-0 [&_[data-slot=card-header]]:hidden min-[721px]:[&_[data-slot=card-header]]:flex [&_[data-slot=card-content]]:gap-5 min-[721px]:[&_[data-slot=card-content]]:gap-6`;
 const SUPPORT_CARD_CLASS =
   'border-0 bg-transparent shadow-none [&_[data-slot=card-header]]:px-[var(--route-content-inline)] [&_[data-slot=card-content]]:gap-6 [&_[data-slot=card-content]]:px-[var(--route-content-inline)]';
-const PRIMARY_COLUMN_CLASS = 'grid min-w-0 gap-4';
-const SUPPORT_STACK_CLASS = 'grid gap-6';
+const PRIMARY_COLUMN_CLASS = 'grid min-w-0 gap-3 min-[721px]:gap-4';
+const SUPPORT_STACK_CLASS = 'grid gap-5 min-[721px]:gap-6';
 const SPLIT_SUPPORT_LAYOUT_CLASS =
-  'grid items-start gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))] min-[1101px]:[&>*:last-child]:sticky min-[1101px]:[&>*:last-child]:top-[calc(var(--sticky-top)+0.2rem)] min-[1101px]:[&>*:last-child]:self-start';
+  'grid items-start gap-3 min-[721px]:gap-4 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))] min-[1101px]:[&>*:last-child]:sticky min-[1101px]:[&>*:last-child]:top-[calc(var(--sticky-top)+0.2rem)] min-[1101px]:[&>*:last-child]:self-start';
 const NESTED_CARD_CLASS =
   'grid gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0';
 const NESTED_CARD_HEADER_CLASS = 'flex flex-wrap items-center justify-between gap-4';
@@ -106,9 +107,9 @@ const IMPORT_DROPZONE_CLASS =
   'grid gap-2 rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] bg-[var(--bg-panel-strong)] p-4 transition-[border-color,background-color] hover:border-[var(--accent-border)] hover:bg-[var(--surface-hover)]';
 const IMPORT_DROPZONE_ACTIVE_CLASS =
   'border-[var(--accent-border)] bg-[var(--surface-hover)]';
-const DECISION_RAIL_CLASS = 'grid gap-5';
+const DECISION_RAIL_CLASS = 'grid gap-4';
 const DECISION_SECTION_CLASS =
-  'grid gap-3 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+  'grid gap-2 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0 min-[721px]:gap-3 min-[721px]:pt-4';
 const DECISION_ACTIONS_CLASS = 'grid gap-2';
 const REVIEW_EVIDENCE_CLASS = 'grid gap-4';
 

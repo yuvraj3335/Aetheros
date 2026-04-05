@@ -31,7 +31,7 @@ describe('shared page templates', () => {
 
     const overview = container.querySelector('[data-slot="page-template-overview"]');
     expect(overview?.className).toContain('grid');
-    expect(overview?.className).toContain('gap-8');
+    expect(overview?.className).toContain('gap-6');
     expect(overview?.className).toContain('w-full');
     expect(overview).toHaveAttribute('data-has-summary', 'true');
 
@@ -45,7 +45,7 @@ describe('shared page templates', () => {
 
     const operations = container.querySelector('[data-slot="page-template-operations"]');
     expect(operations?.className).toContain('grid');
-    expect(operations?.className).toContain('gap-6');
+    expect(operations?.className).toContain('gap-5');
     expect(operations?.className).toContain('w-full');
     expect(operations).toHaveAttribute('data-has-lead', 'true');
     expect(operations).toHaveAttribute('data-has-summary', 'false');
@@ -66,15 +66,15 @@ describe('shared page templates', () => {
     const discoveryRail = container.querySelector('[data-slot="page-template-rail"]');
 
     expect(discovery?.className).toContain('grid');
-    expect(discovery?.className).toContain('gap-8');
+    expect(discovery?.className).toContain('gap-6');
     expect(discoveryBody?.className).toContain('grid');
     expect(discoveryBody?.className).toContain('items-start');
-    expect(discoveryBody?.className).toContain('gap-6');
+    expect(discoveryBody?.className).toContain('gap-5');
     expect(discoveryMain?.className).toContain('order-1');
     expect(discoveryMain?.className).toContain('min-[721px]:order-none');
     expect(discoveryRail?.className).toContain('order-2');
     expect(discoveryRail?.className).toContain('border-t');
-    expect(discoveryRail?.className).toContain('pt-6');
+    expect(discoveryRail?.className).toContain('pt-4');
     expect(discoveryRail?.className).toContain('min-[1101px]:sticky');
     expect(discoveryRail?.className).toContain('min-[1101px]:top-[calc(var(--sticky-top)+0.2rem)]');
     expect(discoveryRail?.className).toContain('min-[1101px]:max-w-[14rem]');

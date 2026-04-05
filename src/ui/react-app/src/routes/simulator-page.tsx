@@ -455,7 +455,7 @@ export function SimulatorPage(): JSX.Element {
           />
         </MetricGrid>
       ) : (
-        <MetricGrid className={RUNTIME_METRIC_STRIP_CLASS}>
+        <MetricGrid className={cn(RUNTIME_METRIC_STRIP_CLASS, 'hidden min-[721px]:grid')}>
           <MetricCard
             className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Source Mode"

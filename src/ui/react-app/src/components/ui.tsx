@@ -263,17 +263,17 @@ export function PageHeader({
 }): JSX.Element {
   return (
     <header
-      className="grid items-start gap-4 border-b border-[var(--border-subtle)] px-[var(--route-content-inline)] py-[0.5rem] min-[960px]:grid-cols-[minmax(0,1fr)_auto]"
+      className="grid items-start gap-3 border-b border-[var(--border-subtle)] px-[var(--route-content-inline)] py-[0.35rem] min-[960px]:grid-cols-[minmax(0,1fr)_auto] min-[960px]:gap-4"
       data-slot="page-header"
     >
-      <div className="grid min-w-0 gap-2" data-slot="page-header-main">
+      <div className="grid min-w-0 gap-1.5" data-slot="page-header-main">
         {eyebrow ? (
-          <div className="flex items-center gap-2" data-slot="page-header-meta">
+          <div className="hidden items-center gap-2 min-[721px]:flex" data-slot="page-header-meta">
             <p className={EYEBROW_CLASS}>{eyebrow}</p>
           </div>
         ) : null}
-        <div className="grid max-w-[48rem] gap-2" data-slot="page-header-copy">
-          <div className="grid gap-2" data-slot="page-header-heading">
+        <div className="grid max-w-[48rem] gap-1.5" data-slot="page-header-copy">
+          <div className="grid gap-1.5" data-slot="page-header-heading">
             <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
             {subtitle ? (
               <p className={cn(BODY_SOFT_TEXT_CLASS, 'max-w-[44rem]')} data-slot="page-subtitle">
@@ -948,8 +948,8 @@ function SectionSupport({
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-wrap items-start justify-end gap-2',
-        variant === 'page-header' && 'pt-2 min-[960px]:pt-0',
+        'flex min-w-0 flex-wrap items-start gap-1.5 min-[960px]:justify-end min-[960px]:gap-2',
+        variant === 'page-header' && 'justify-start pt-1 min-[960px]:pt-0',
       )}
       data-slot="section-support"
     >

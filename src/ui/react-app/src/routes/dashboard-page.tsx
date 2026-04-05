@@ -79,13 +79,13 @@ const DASHBOARD_QUICK_PATHS = [
   { to: '/configuration', label: getOperatorRouteLabel('/configuration') },
 ] as const;
 const DASHBOARD_LAYOUT_CLASS =
-  'grid items-start gap-8 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(16rem,var(--support-rail-max))]';
+  'grid items-start gap-6 min-[1101px]:gap-8 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(16rem,var(--support-rail-max))]';
 const HERO_SURFACE_CLASS =
-  'grid gap-5 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.96)_0%,hsl(214_45%_99%_/_0.76)_100%)] px-[var(--route-content-inline)] py-6 shadow-none';
+  'grid gap-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)]/70 bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.96)_0%,hsl(214_45%_99%_/_0.76)_100%)] px-[var(--route-content-inline)] py-5 shadow-none min-[721px]:gap-5 min-[721px]:py-6';
 const HERO_SPLIT_CLASS =
   'grid items-start gap-6 min-[1101px]:grid-cols-[minmax(0,1.2fr)_minmax(300px,0.9fr)]';
 const HERO_COPY_CLASS = 'grid gap-4';
-const HERO_RAIL_CLASS = 'grid content-start gap-4';
+const HERO_RAIL_CLASS = 'grid content-start gap-3 min-[721px]:gap-4';
 const HERO_HEADER_CLASS =
   'flex flex-col gap-4 min-[721px]:flex-row min-[721px]:items-start min-[721px]:justify-between';
 const SECTION_COPY_CLASS = 'grid min-w-0 gap-2';
@@ -94,7 +94,7 @@ const STAGE_META_CLASS =
   'm-0 text-[var(--text-muted)] text-[var(--type-secondary-label)] font-semibold leading-[1.5] tracking-[0.04em]';
 const SECTION_STACK_CLASS = 'grid gap-4';
 const RAIL_SECTION_CLASS =
-  'grid gap-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.7)] px-5 py-5 shadow-none';
+  'grid gap-4 rounded-[var(--radius-md)] border border-[var(--border-subtle)]/70 bg-[hsl(0_0%_100%_/_0.56)] px-4 py-4 shadow-none';
 const RAIL_DISCLOSURE_STACK_CLASS = 'grid gap-4';
 const QUICK_LINK_GRID_CLASS = 'grid gap-3';
 const LIST_STACK_CLASS = 'grid gap-2';
@@ -105,7 +105,7 @@ const WELCOME_PATH_GRID_CLASS = 'grid gap-3';
 const WELCOME_PATH_CARD_CLASS =
   'grid gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-4 text-inherit no-underline transition-colors hover:border-[var(--border)] hover:text-[var(--accent-deep)]';
 const EVIDENCE_PANEL_CLASS =
-  'grid gap-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.86)] px-5 py-5 shadow-none';
+  'grid gap-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)]/70 bg-[hsl(0_0%_100%_/_0.82)] px-4 py-4 shadow-none min-[721px]:px-5 min-[721px]:py-5';
 function countDestinations(runtime: NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime'] | undefined): number {
   if (!runtime?.channels) {
     return 0;

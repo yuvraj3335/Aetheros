@@ -31,7 +31,10 @@ function CardHeader({
   return (
     <div
       data-slot="card-header"
-      className={cn('flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4', className)}
+      className={cn(
+        'flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3 min-[721px]:gap-4 min-[721px]:pb-4',
+        className,
+      )}
       {...props}
     />
   );
@@ -83,7 +86,7 @@ function CardContent({
   return (
     <div
       data-slot="card-content"
-      className={cn('grid gap-4 pt-4', className)}
+      className={cn('grid gap-3 pt-3 min-[721px]:gap-4 min-[721px]:pt-4', className)}
       {...props}
     />
   );
@@ -96,7 +99,7 @@ function CardFooter({
   return (
     <div
       data-slot="card-footer"
-      className={cn('flex items-center gap-3 border-t border-[var(--border-subtle)] pt-4', className)}
+      className={cn('flex items-center gap-3 border-t border-[var(--border-subtle)] pt-3 min-[721px]:pt-4', className)}
       {...props}
     />
   );

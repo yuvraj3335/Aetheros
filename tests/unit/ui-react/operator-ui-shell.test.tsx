@@ -61,12 +61,15 @@ describe('React operator UI shell', () => {
 
     const shellRoot = container.querySelector('.app-shell');
     const topbar = container.querySelector('.topbar');
+    const topbarContext = container.querySelector('[data-slot="topbar-context"]');
     const contextualSubnav = container.querySelector('.contextual-subnav-shell');
     const menuButton = screen.getByRole('button', { name: 'Open navigation' });
     const activePrimaryLink = within(screen.getByLabelText('Primary navigation')).getByRole('link', { name: 'Delivery' });
 
     expect(shellRoot?.className).toContain('lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]');
     expect(topbar?.className).toContain('lg:h-[40px]');
+    expect(topbarContext?.className).toContain('hidden');
+    expect(topbarContext?.className).toContain('lg:flex');
     expect(contextualSubnav?.className).toContain('lg:h-[50px]');
     expect(menuButton.className).toContain('lg:hidden');
     expect(activePrimaryLink.className).toContain('border-l-[var(--accent)]');

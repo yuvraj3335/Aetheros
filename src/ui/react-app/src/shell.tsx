@@ -221,10 +221,10 @@ export function AppShell(): JSX.Element {
 
         <main className="main-shell flex min-h-screen min-w-0 flex-col bg-transparent">
           <header
-            className="topbar sticky top-0 z-[18] flex flex-col gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-topbar)] px-[var(--shell-inline-padding)] py-2 backdrop-blur-[14px] lg:h-[40px] lg:flex-row lg:items-center lg:justify-between lg:gap-3"
+            className="topbar sticky top-0 z-[18] flex flex-col gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-topbar)] px-[var(--shell-inline-padding)] py-1.5 backdrop-blur-[14px] sm:gap-2 lg:h-[40px] lg:flex-row lg:items-center lg:justify-between lg:gap-3"
             data-slot="shell-topbar"
           >
-            <div className="topbar-leading flex min-w-0 flex-col gap-2 lg:flex-1 lg:flex-row lg:items-center lg:gap-3">
+            <div className="topbar-leading flex min-w-0 flex-col gap-1.5 lg:flex-1 lg:flex-row lg:items-center lg:gap-3">
               <SheetTrigger asChild>
                 <Button
                   aria-controls="operator-mobile-navigation"
@@ -239,11 +239,11 @@ export function AppShell(): JSX.Element {
                 </Button>
               </SheetTrigger>
 
-              <div aria-live="polite" className="topbar-status flex min-w-0 flex-col gap-2 text-[var(--text-muted)] sm:flex-row sm:items-center sm:gap-2 lg:flex-1">
-                <span className={cn(LABEL_TEXT_CLASS, 'shrink-0 text-[var(--text-muted)]')}>
+              <div aria-live="polite" className="topbar-status flex min-w-0 items-center gap-2 text-[var(--text-muted)] lg:flex-1">
+                <span className={cn(LABEL_TEXT_CLASS, 'hidden shrink-0 text-[var(--text-muted)] sm:inline-flex')}>
                   Runtime
                 </span>
-                <div className={cn('topbar-status-list flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto pb-2 sm:pb-0', SHELL_SCROLLBAR_CLASS)}>
+                <div className={cn('topbar-status-list flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto', SHELL_SCROLLBAR_CLASS)}>
                   <span className={getStatusItemClassName()}>{healthStatus}</span>
                   <span className={getStatusItemClassName()}>{loggingStatus}</span>
                   {liveUpdatesStatus ? (
@@ -252,17 +252,20 @@ export function AppShell(): JSX.Element {
                 </div>
               </div>
 
-              <div className="topbar-context flex min-w-0 flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3 sm:border-t-0 sm:pt-0 lg:flex-[0_1_19rem] lg:border-l lg:pl-3">
+              <div
+                className="topbar-context hidden min-w-0 items-center gap-2 border-l border-[var(--border-subtle)] pl-3 lg:flex lg:flex-[0_1_19rem]"
+                data-slot="topbar-context"
+              >
                 <span className={cn(LABEL_TEXT_CLASS, 'shrink-0 text-[var(--text-muted)]')}>
                   Current job
                 </span>
-                <p className={cn(META_TEXT_CLASS, 'm-0 min-w-0 text-[var(--text)] sm:flex-1 sm:truncate lg:max-w-none')}>
+                <p className={cn(META_TEXT_CLASS, 'm-0 min-w-0 flex-1 truncate text-[var(--text)]')}>
                   {activeRoute?.purpose ?? 'Navigate the operator workspace'}
                 </p>
               </div>
             </div>
 
-            <div className={cn('topbar-actions flex w-full flex-nowrap items-center gap-2 overflow-x-auto pb-2 sm:w-auto lg:min-w-0 lg:justify-end lg:pb-0', SHELL_SCROLLBAR_CLASS)}>
+            <div className={cn('topbar-actions flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:gap-2 sm:pb-0 lg:w-auto lg:min-w-0 lg:justify-end lg:pb-0', SHELL_SCROLLBAR_CLASS)}>
               <AdminAuthAction />
               {learnContext ? (
                 <Link
@@ -281,15 +284,15 @@ export function AppShell(): JSX.Element {
 
           {contextualNav ? (
             <div
-              className="contextual-subnav-shell flex min-w-0 flex-col gap-2 border-b border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.9)] px-[var(--shell-inline-padding)] py-2 sm:flex-row sm:items-center sm:gap-3 lg:h-[50px]"
+              className="contextual-subnav-shell flex min-w-0 items-center gap-2 border-b border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.9)] px-[var(--shell-inline-padding)] py-1.5 sm:gap-3 lg:h-[50px]"
               data-slot="contextual-subnav"
             >
-              <p className={cn(LABEL_TEXT_CLASS, 'shrink-0 whitespace-nowrap text-[var(--text-muted)]')}>
+              <p className={cn(LABEL_TEXT_CLASS, 'hidden shrink-0 whitespace-nowrap text-[var(--text-muted)] sm:block')}>
                 {contextualNav.definition.label}
               </p>
               <nav
                 aria-label={contextualNav.definition.ariaLabel}
-                className={cn('contextual-subnav flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto pb-2 sm:pb-0', SHELL_SCROLLBAR_CLASS)}
+                className={cn('contextual-subnav flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto', SHELL_SCROLLBAR_CLASS)}
               >
                 {contextualNav.items.map((item) => (
                   <NavLink
@@ -305,7 +308,7 @@ export function AppShell(): JSX.Element {
             </div>
           ) : null}
 
-          <div className="flex-1 px-[var(--shell-inline-padding)] py-6" data-route-template={activeRoute?.template}>
+          <div className="flex-1 px-[var(--shell-inline-padding)] py-4 min-[721px]:py-6" data-route-template={activeRoute?.template}>
             <Outlet />
           </div>
         </main>

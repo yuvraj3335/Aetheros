@@ -4,24 +4,24 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 
 :root {
-  --bg: hsl(220 20% 98%);
+  --bg: hsl(220 20% 98.5%);
   --bg-panel: hsl(0 0% 100%);
-  --bg-panel-strong: hsl(210 24% 99%);
+  --bg-panel-strong: hsl(210 26% 99%);
   --bg-panel-accent: hsl(212 32% 98%);
-  --bg-sidebar: hsl(220 20% 97%);
+  --bg-sidebar: hsl(220 20% 97.5%);
   --bg-sidebar-border: hsl(214 16% 88%);
   --bg-sidebar-elevated: hsl(0 0% 100% / 0.9);
   --bg-topbar: hsl(0 0% 100% / 0.95);
   --bg-overlay: hsl(214 34% 16% / 0.24);
   --surface-field: hsl(0 0% 100%);
   --surface-field-hover: hsl(210 22% 98%);
-  --surface-hover: hsl(214 30% 95%);
+  --surface-hover: hsl(214 28% 96%);
   --surface-active: hsl(214 24% 92%);
   --surface-accent: hsl(212 66% 96%);
   --surface-accent-hover: hsl(212 58% 93%);
   --surface-accent-soft: hsl(212 82% 42% / 0.08);
   --surface-code: hsl(220 20% 98%);
-  --surface-muted: hsl(214 22% 95%);
+  --surface-muted: hsl(214 18% 96%);
   --text: hsl(222 47% 11%);
   --text-muted: hsl(216 14% 40%);
   --text-placeholder: hsl(216 12% 58%);
@@ -31,7 +31,7 @@
   --text-on-accent: hsl(0 0% 100%);
   --border: hsl(214 16% 86%);
   --border-strong: hsl(214 12% 78%);
-  --border-subtle: hsl(214 18% 90%);
+  --border-subtle: hsl(214 20% 91.5%);
   --border-inverse: hsl(214 24% 24% / 0.08);
   --accent: hsl(212 82% 42%);
   --accent-deep: hsl(215 76% 34%);
@@ -46,12 +46,12 @@
   --error: hsl(5 63% 46%);
   --error-soft: hsl(5 63% 46% / 0.1);
   --error-border: hsl(5 63% 46% / 0.18);
-  --shadow: 0 16px 36px -30px hsl(220 36% 16% / 0.16), 0 10px 22px -18px hsl(220 36% 18% / 0.06);
-  --shadow-soft: 0 12px 24px -24px hsl(220 30% 18% / 0.12);
+  --shadow: 0 14px 28px -28px hsl(220 36% 16% / 0.14), 0 8px 18px -20px hsl(220 36% 18% / 0.05);
+  --shadow-soft: 0 10px 18px -22px hsl(220 30% 18% / 0.1);
   --radius-xs: 0.3rem;
   --radius-sm: 0.5rem;
-  --radius-md: 0.68rem;
-  --radius-lg: 0.82rem;
+  --radius-md: 0.64rem;
+  --radius-lg: 0.78rem;
   --radius-pill: 999px;
   --motion-fast: 160ms;
   --motion-base: 220ms;
@@ -96,4 +96,15 @@
   --weight-section-title: var(--weight-role-section);
   --weight-primary-value: var(--weight-role-counter);
   --weight-secondary-label: var(--weight-role-label);
+}
+
+@media (max-width: 720px) {
+  :root {
+    --shell-inline-padding: 1rem;
+    --route-content-inline: 0.875rem;
+    --sticky-top: 4.25rem;
+    --type-role-page-title: 2.05rem;
+    --type-role-section: 1.16rem;
+    --type-role-counter: 1.42rem;
+  }
 }

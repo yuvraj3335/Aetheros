@@ -19,13 +19,13 @@ interface SplitTemplateProps extends TemplateBaseProps {
 }
 
 const TEMPLATE_ROOT_CLASS = 'w-full min-w-0';
-const PAGE_LAYOUT_CLASS = 'grid gap-8';
-const PAGE_STACK_CLASS = 'grid gap-6';
+const PAGE_LAYOUT_CLASS = 'grid gap-6 min-[721px]:gap-8';
+const PAGE_STACK_CLASS = 'grid gap-5 min-[721px]:gap-6';
 const SPLIT_BODY_CLASS =
-  'grid items-start gap-6 min-[721px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]';
+  'grid items-start gap-5 min-[721px]:gap-6 min-[721px]:grid-cols-[minmax(0,1fr)_minmax(var(--support-rail-min),var(--support-rail-max))]';
 const SPLIT_MAIN_CLASS = 'order-1 min-w-0 min-[721px]:order-none';
 const SPLIT_RAIL_CLASS = cn(
-  'order-2 grid min-w-0 content-start gap-4 self-start border-t border-[var(--border-subtle)] pt-6 min-[721px]:order-none min-[721px]:border-t-0 min-[721px]:border-l min-[721px]:pt-0 min-[721px]:pl-6',
+  'order-2 grid min-w-0 content-start gap-3 self-start border-t border-[var(--border-subtle)] pt-4 min-[721px]:order-none min-[721px]:gap-4 min-[721px]:border-t-0 min-[721px]:border-l min-[721px]:pt-0 min-[721px]:pl-6',
   'min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.2rem)] min-[1101px]:max-w-[14rem]',
 );
 

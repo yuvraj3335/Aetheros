@@ -88,11 +88,11 @@ const CATEGORY_WORKFLOW_HINTS: Record<string, CategoryWorkflowHint> = {
 };
 
 const LEAD_CLASS =
-  'grid gap-6 border-y border-[var(--border-subtle)] px-[var(--route-content-inline)] py-6 min-[1101px]:grid-cols-[minmax(0,1.08fr)_minmax(18rem,0.92fr)]';
+  'hidden gap-6 border-y border-[var(--border-subtle)] px-[var(--route-content-inline)] py-6 min-[721px]:grid min-[1101px]:grid-cols-[minmax(0,1.08fr)_minmax(18rem,0.92fr)]';
 const LEAD_FACT_LIST_CLASS =
   'grid gap-4 [grid-template-columns:repeat(2,minmax(0,1fr))] [&>*:last-child]:col-span-2 min-[721px]:grid-cols-3 min-[721px]:[&>*:last-child]:col-span-1 min-[1101px]:grid-cols-1 min-[1101px]:[&>*:last-child]:col-span-1';
 const LEAD_FACT_CLASS = 'grid gap-1 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0';
-const WORKSPACE_CLASS = 'grid gap-8 px-[var(--route-content-inline)] min-[1101px]:grid-cols-[minmax(15rem,0.3fr)_minmax(0,1fr)]';
+const WORKSPACE_CLASS = 'grid gap-6 px-[var(--route-content-inline)] min-[1101px]:gap-8 min-[1101px]:grid-cols-[minmax(15rem,0.3fr)_minmax(0,1fr)]';
 const CATEGORY_NAV_CLASS = 'grid gap-4 min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.25rem)]';
 const CATEGORY_NAV_LIST_CLASS =
   'flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[1101px]:grid min-[1101px]:gap-2 min-[1101px]:overflow-visible min-[1101px]:pb-0';
@@ -100,7 +100,7 @@ const CATEGORY_NAV_ITEM_CLASS =
   'group min-w-[14rem] snap-start rounded-[var(--radius-lg)] border border-transparent bg-transparent px-4 py-4 text-left no-underline transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-subtle)] hover:bg-[var(--surface-hover)] min-[1101px]:min-w-0';
 const CATEGORY_NAV_ITEM_ACTIVE_CLASS =
   'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)]';
-const CATEGORY_WORKSPACE_CLASS = 'grid gap-6';
+const CATEGORY_WORKSPACE_CLASS = 'grid gap-5 min-[721px]:gap-6';
 const CATEGORY_WORKSPACE_HEADER_CLASS =
   'grid gap-5 border-b border-[var(--border-subtle)] pb-5 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.7fr)]';
 const CATEGORY_META_GRID_CLASS =
