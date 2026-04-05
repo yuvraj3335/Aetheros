@@ -8,10 +8,8 @@ import {
   useAdminAuthState,
 } from '../lib/admin-auth.js';
 import { OPERATOR_QUERY_KEYS } from '../lib/api.js';
-import { cn } from '../lib/format.js';
-import { BODY_TEXT_CLASS, BUTTON_ROW_CLASS, EYEBROW_CLASS, SECTION_TITLE_CLASS } from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import { Button, Field, Notice, TextInput } from './ui.js';
+import { Button, TextInput } from './ui.js';
 import {
   Dialog,
   DialogContent,
@@ -40,26 +38,14 @@ const AUTH_REFRESH_KEYS = [
 
 function getPromptTitle(reason: ReturnType<typeof useAdminAuthState>['promptReason']): string {
   if (reason === 'expired') {
-    return 'Saved admin key was rejected';
+    return 'Session expired';
   }
 
   if (reason === 'missing') {
-    return 'Admin authentication required';
+    return 'Authentication required';
   }
 
   return 'Admin authentication';
-}
-
-function getPromptDescription(reason: ReturnType<typeof useAdminAuthState>['promptReason']): string {
-  if (reason === 'expired') {
-    return 'Replace the browser-scoped key for this tab, then retry the action that failed.';
-  }
-
-  if (reason === 'missing') {
-    return 'Store an admin API key for this browser tab so secured mutation workflows can continue without leaving the UI.';
-  }
-
-  return 'Store an admin API key for this browser tab when this deployment uses API-key auth. If the deployment authenticates through mTLS or an upstream proxy, you can leave this empty and continue through that flow instead.';
 }
 
 export function AdminAuthAction(): JSX.Element {
@@ -67,7 +53,7 @@ export function AdminAuthAction(): JSX.Element {
 
   return (
     <ShadcnButton
-      className="h-8 shrink-0 rounded-full border-transparent bg-transparent px-3 py-0 text-[0.85rem] font-medium tracking-[-0.01em] text-[var(--text-muted)] shadow-none hover:border-[var(--border-subtle)] hover:bg-[hsl(0_0%_100%_/_0.84)] hover:text-[var(--text)]"
+      className="inline-flex h-7 shrink-0 items-center justify-center rounded-md border-transparent bg-transparent px-2.5 py-0 text-xs font-medium text-[var(--text-muted)] shadow-none transition-colors hover:border-[var(--border-subtle)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
       size="sm"
       type="button"
       variant="ghost"
@@ -136,66 +122,68 @@ export function AdminAuthPrompt(): JSX.Element | null {
       }
     }}
     >
-      <DialogContent className="gap-4" showCloseButton={false}>
-        <DialogHeader className="grid gap-2">
-          <p className={EYEBROW_CLASS}>Admin auth</p>
-          <DialogTitle className={SECTION_TITLE_CLASS}>{getPromptTitle(promptReason)}</DialogTitle>
-          <DialogDescription className={BODY_TEXT_CLASS}>
-            {getPromptDescription(promptReason)}
-          </DialogDescription>
-        </DialogHeader>
-
-        <Notice tone={promptReason === 'manual' ? 'info' : 'warning'}>
-          {promptMessage}
-        </Notice>
-
-        {apiKey.length > 0 ? (
-          <Notice tone="info">
-            A key is already stored for this browser tab. Saving a new value replaces it.
-          </Notice>
-        ) : null}
+      <DialogContent className="max-w-md gap-0 overflow-hidden p-0" showCloseButton={false}>
+        <div className="p-6 pb-4">
+          <DialogHeader className="grid gap-1.5">
+            <DialogTitle className="text-lg font-semibold tracking-tight">
+              {getPromptTitle(promptReason)}
+            </DialogTitle>
+            <DialogDescription className="text-[0.85rem] leading-[1.5] text-[var(--text-muted)]">
+              {promptMessage}
+            </DialogDescription>
+          </DialogHeader>
+        </div>
 
         <form
-          className="grid gap-4"
+          className="grid gap-0"
           onSubmit={(event) => {
             event.preventDefault();
             handleSave();
           }}
         >
-          <Field
-            label="Admin API key"
-            hint="Stored in sessionStorage for this browser tab only. PlugCore does not create cookies or server-side sessions for this flow."
-          >
-            <TextInput
-              autoFocus
-              autoComplete="off"
-              name="admin-api-key"
-              placeholder="paste-admin-api-key"
-              type="password"
-              value={draft}
-              onChange={(event) => setDraft(event.currentTarget.value)}
-            />
-          </Field>
+          <div className="px-6 pb-6">
+            <div className="grid gap-2">
+              <label className="text-sm font-medium text-[var(--text)]" htmlFor="admin-api-key">
+                Admin API key
+              </label>
+              <TextInput
+                autoComplete="off"
+                autoFocus
+                className="font-mono text-sm"
+                id="admin-api-key"
+                name="admin-api-key"
+                onChange={(event) => setDraft(event.currentTarget.value)}
+                placeholder="paste-admin-api-key"
+                type="password"
+                value={draft}
+              />
+              {apiKey.length > 0 ? (
+                <p className="text-[0.8rem] text-[var(--text-muted)]">
+                  A key is already stored. Saving a new value will replace it.
+                </p>
+              ) : null}
+            </div>
+          </div>
 
-          <div className={cn(BUTTON_ROW_CLASS, 'justify-start')}>
-            <Button tone="primary" type="submit" disabled={draft.trim().length === 0}>
-              Save key
-            </Button>
-            {apiKey.length > 0 ? (
-              <Button tone="ghost" type="button" onClick={handleClear}>
-                Clear saved key
+          <div className="flex items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-6 py-4">
+            <p className="text-xs text-[var(--text-muted)]">
+              Stored locally in <code className="font-mono text-[0.7rem]">sessionStorage</code>
+            </p>
+            <div className="flex items-center gap-2">
+              <Button tone="ghost" type="button" onClick={() => closeAdminAuthPrompt()}>
+                Cancel
               </Button>
-            ) : null}
-            <Button tone="ghost" type="button" onClick={() => closeAdminAuthPrompt()}>
-              Close
-            </Button>
+              {apiKey.length > 0 ? (
+                <Button className="text-[var(--error)] hover:bg-[var(--error-surface)] hover:text-[var(--error-deep)]" tone="ghost" type="button" onClick={handleClear}>
+                  Clear key
+                </Button>
+              ) : null}
+              <Button disabled={draft.trim().length === 0} tone="primary" type="submit">
+                Save key
+              </Button>
+            </div>
           </div>
         </form>
-
-        <p className="m-0 text-[var(--text-muted)] text-[var(--type-supporting)] leading-[1.5]">
-          mTLS and proxy-authenticated deployments remain supported: if requests already succeed without a saved key,
-          leave this empty and continue through the upstream browser auth flow instead.
-        </p>
       </DialogContent>
     </Dialog>
   );

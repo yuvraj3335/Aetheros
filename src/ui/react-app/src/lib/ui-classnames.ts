@@ -1,5 +1,5 @@
 const LABEL_BASE_CLASS =
-  'm-0 text-[var(--type-role-label)] font-[var(--weight-role-label)] uppercase tracking-[0.11em] leading-[1.35]';
+  'm-0 text-[var(--type-role-label)] font-[var(--weight-role-label)] leading-[1.35] tracking-[0.01em]';
 const BODY_BASE_CLASS =
   'text-[var(--type-role-body)] font-[var(--weight-role-body)] leading-[1.62] [text-wrap:pretty]';
 const CODE_BASE_CLASS =

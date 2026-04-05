@@ -304,14 +304,8 @@ export function SpilloverPage(): JSX.Element {
       className={RUNTIME_PAGE_CLASS}
       header={(
         <PageHeader
-          eyebrow="Recovery"
-          title="Spillover Ops"
-          description={(
-            <p>
-              Durable spillover keeps PlugCore fail-open during downstream trouble. Inspect backlog posture and
-              run replay or purge controls before touching the disk spool.
-            </p>
-          )}
+          title="Spillover"
+          subtitle="Inspect backlog posture and run replay or purge controls."
           actions={(
             <div className={BUTTON_ROW_CLASS}>
               <Button

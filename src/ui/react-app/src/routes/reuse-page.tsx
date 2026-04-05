@@ -1,12 +1,9 @@
-import { useMemo, useState } from 'react';
-import { AuthoringGuide, AuthoringLeadBand, AuthoringSection } from '../components/authoring.js';
-import { AuthoringPageTemplate } from '../components/page-templates.js';
+import { useMemo, useState, type ReactNode } from 'react';
+import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Button,
-  Card,
-  CodeBlock,
+  ConfigViewer,
   EmptyState,
-  Field,
   Notice,
   PageHeader,
   SelectInput,
@@ -16,15 +13,6 @@ import {
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import {
-  BODY_TEXT_CLASS,
-  BUTTON_ROW_CLASS,
-  EYEBROW_CLASS,
-  INLINE_META_CLASS,
-  MUTED_COPY_CLASS,
-  SECTION_TITLE_CLASS,
-  SURFACE_CARD_CLASS,
-} from '../lib/ui-classnames.js';
 
 type ReuseKind =
   | 'remote-http-default'
@@ -68,20 +56,18 @@ const DEFAULT_DRAFT: ReuseDraft = {
   changeSummary: '',
 };
 
-const LIBRARY_CARD_CLASS = `${SURFACE_CARD_CLASS} min-w-0 [&_[data-slot=card-content]]:gap-6`;
-const ACTIVE_CARD_CLASS = LIBRARY_CARD_CLASS;
-const ACTIVE_HEADER_CLASS = 'grid gap-3 border-b border-[var(--border-subtle)] pb-4';
-const LIBRARY_HEADER_CLASS = 'flex flex-wrap items-start justify-between gap-4';
-const LIBRARY_COPY_CLASS = 'grid min-w-0 gap-2';
-const LIBRARY_SECTION_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
-const LIBRARY_ROW_CLASS = 'grid gap-3 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-0';
-const LIBRARY_ROW_HEADER_CLASS = 'flex flex-wrap items-start justify-between gap-4';
-const LIBRARY_ROW_TITLE_CLASS = 'flex flex-wrap items-center gap-2';
-const LIBRARY_ROW_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-start justify-start min-[960px]:justify-end`;
-const PREVIEW_SECTION_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
-
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
   return (helpId ? { ...props, helpId } : props) as Props;
+}
+
+function FormField({ label, hint, children }: { label: string; hint?: string; children: ReactNode }): JSX.Element {
+  return (
+    <div className="grid gap-1.5">
+      <span className="text-[0.8rem] font-[500] text-[var(--text)]">{label}</span>
+      {hint ? <p className="m-0 -mt-0.5 text-[0.73rem] leading-snug text-[var(--text-muted)]">{hint}</p> : null}
+      {children}
+    </div>
+  );
 }
 
 function countEntries(value: Record<string, unknown> | undefined): number {
@@ -314,19 +300,6 @@ export function ReusePage(): JSX.Element {
   ], [deliveryTemplates, httpTemplates, otlpTemplates, outputTemplateCount, remoteDefaultCount, remoteDefaults.http, remoteDefaults.otlp, remoteSinkDefaults, sinkTemplates]);
 
   const draftKindLabel = getReuseKindLabel(draft.kind);
-  const draftPreviewStatus = preview?.error
-    ? 'Needs fixes'
-    : preview
-      ? 'Ready to apply'
-      : 'Waiting for draft input';
-  const activeFocusLabel = activePanel === 'draft'
-    ? 'Draft open'
-    : activePanel === 'review'
-      ? 'Review open'
-      : 'Library only';
-  const activeAssetLabel = activePanel === 'draft'
-    ? draft.name.trim() || draftKindLabel
-    : reviewTarget?.title ?? 'No asset selected';
 
   const setDraftValue = <Key extends keyof ReuseDraft>(key: Key, value: ReuseDraft[Key]) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -397,294 +370,189 @@ export function ReusePage(): JSX.Element {
     }
   };
 
-  const draftCard = activePanel === 'draft' ? (
-    <Card
-      {...withHelpId({
-        title: 'Create or update reusable config',
-        subtitle: 'Open one focused shared-definition draft only when you are actively changing a default or template.',
-        className: ACTIVE_CARD_CLASS,
-      }, 'templates-defaults')}
-    >
-      <div className={ACTIVE_HEADER_CLASS}>
-        <div>
-          <p className={EYEBROW_CLASS}>Active draft</p>
-          <h2 className={SECTION_TITLE_CLASS}>Keep one shared definition in focus</h2>
-          <p className={MUTED_COPY_CLASS}>
-            Start from the live library, then open a draft only for the asset you are naming, shaping, and applying
-            through config history.
-          </p>
-        </div>
-      </div>
-
-      <AuthoringSection
-        title="Definition details"
-        summary="Choose the shared asset type first, then name it clearly so outputs and delivery policy can resolve it without guesswork."
-      >
-        <Field {...withHelpId({ label: 'Kind' }, 'templates-defaults')}>
-          <SelectInput
-            value={draft.kind}
-            onChange={(event) => setDraftValue('kind', event.currentTarget.value as ReuseKind)}
-          >
-            <option value="remote-http-default">Remote default: HTTP</option>
-            <option value="remote-otlp-default">Remote default: OTLP</option>
-            <option value="remote-sink-default">Remote default: sink type</option>
-            <option value="template-http">Template: HTTP output</option>
-            <option value="template-otlp">Template: OTLP output</option>
-            <option value="template-sink">Template: sink output</option>
-            <option value="delivery-template">Template: delivery</option>
-          </SelectInput>
-        </Field>
-        <Field
-          {...withHelpId({
-            label: 'Name / type',
-            hint: 'Required for sink defaults and every named template.',
-          }, 'templates-defaults')}
-        >
-          <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
-        </Field>
-        <Field {...withHelpId({ label: 'Change summary' }, 'templates-defaults')}>
-          <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
-        </Field>
-      </AuthoringSection>
-
-      <AuthoringSection
-        title="Reusable config JSON"
-        summary="Paste the exact remote-default, output-template, or delivery-template payload you want the runtime to resolve."
-        layout="stack"
-      >
-        <Field {...withHelpId({ label: 'Reusable config JSON' }, 'templates-defaults')}>
-          <TextArea
-            rows={14}
-            value={draft.json}
-            onChange={(event) => setDraftValue('json', event.currentTarget.value)}
-            placeholder='{"headers":{"x-env":"prod"},"timeoutMs":2000}'
-          />
-        </Field>
-      </AuthoringSection>
-
-      {!isReuseDraftPristine(draft) ? (
-        <section className={PREVIEW_SECTION_CLASS}>
-          <div className={LIBRARY_COPY_CLASS}>
-            <p className={EYEBROW_CLASS}>Merged review</p>
-            <h3 className={SECTION_TITLE_CLASS}>Check the resolved config before you apply it</h3>
-            <p className={BODY_TEXT_CLASS}>
-              Keep the merged preview secondary to the draft. Review it once the reusable definition itself reads clearly.
-            </p>
-          </div>
-          {preview?.error ? (
-            <Notice tone="danger">{preview.error}</Notice>
-          ) : preview ? (
-            <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
-          ) : null}
-        </section>
-      ) : null}
-
-      <div className={BUTTON_ROW_CLASS}>
-        <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
-          Apply reusable config
-        </Button>
-        <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-reuse-draft.yaml') : undefined}>
-          Export YAML
-        </Button>
-        <Button onClick={closeActivePanel}>Back to library</Button>
-      </div>
-    </Card>
-  ) : null;
-
-  const reviewCard = activePanel === 'review' && reviewTarget ? (
-    <Card
-      {...withHelpId({
-        title: 'Review reusable JSON',
-        subtitle: 'Inspect one live shared definition before you branch a new draft or remove it.',
-        className: ACTIVE_CARD_CLASS,
-      }, 'templates-defaults')}
-    >
-      <div className={ACTIVE_HEADER_CLASS}>
-        <div>
-          <p className={EYEBROW_CLASS}>{reviewTarget.kindLabel}</p>
-          <h2 className={SECTION_TITLE_CLASS}>{reviewTarget.title}</h2>
-          <p className={MUTED_COPY_CLASS}>{reviewTarget.detail}</p>
-        </div>
-      </div>
-
-      <CodeBlock language="json" value={JSON.stringify(reviewTarget.value, null, 2)} />
-
-      <div className={BUTTON_ROW_CLASS}>
-        <Button tone="primary" onClick={() => openDraftFromItem(reviewTarget)}>Edit draft</Button>
-        <Button tone="danger" onClick={() => void handleDelete(reviewTarget)}>Remove</Button>
-        <Button onClick={closeActivePanel}>Back to library</Button>
-      </div>
-    </Card>
-  ) : null;
-
-  const libraryCard = (
-    <Card
-      {...withHelpId({
-        title: 'Reusable library',
-        subtitle: 'Scan the live shared defaults and templates first, then open a focused draft only for the asset you want to change.',
-        className: LIBRARY_CARD_CLASS,
-      }, 'templates-defaults')}
-    >
-      <div className={LIBRARY_HEADER_CLASS}>
-        <div className={LIBRARY_COPY_CLASS}>
-          <p className={EYEBROW_CLASS}>Library-first workflow</p>
-          <h2 className={SECTION_TITLE_CLASS}>Start from the definitions that already exist</h2>
-          <p className={MUTED_COPY_CLASS}>
-            Reuse should read like a managed inventory, not a blank JSON form. Compare the live defaults and templates,
-            then open the editor only when you are actively revising one asset.
-          </p>
-        </div>
-        <div className={BUTTON_ROW_CLASS}>
-          <Button tone="primary" onClick={() => openNewDraft()}>
-            Create reusable asset
-          </Button>
-          {activePanel ? <Button onClick={closeActivePanel}>Close active panel</Button> : null}
-        </div>
-      </div>
-
-      {totalReusableEntries === 0 ? (
-        <EmptyState
-          actions={<Button tone="primary" onClick={() => openNewDraft()}>Create reusable asset</Button>}
-          title="No reusable definitions live yet."
-          message="Create a shared default or template when you are ready to add the first reusable building block."
-        />
-      ) : (
-        <div className="grid gap-5">
-          {librarySections.map((section) => (
-            <section key={section.key} className={LIBRARY_SECTION_CLASS}>
-              <div className={LIBRARY_HEADER_CLASS}>
-                <div className={LIBRARY_COPY_CLASS}>
-                  <p className={EYEBROW_CLASS}>{section.count} live</p>
-                  <h3 className={SECTION_TITLE_CLASS}>{section.title}</h3>
-                  <p className={BODY_TEXT_CLASS}>{section.summary}</p>
-                </div>
-              </div>
-
-              {section.items.length > 0 ? (
-                <div className="grid gap-2">
-                  {section.items.map((item) => (
-                    <article key={item.key} className={LIBRARY_ROW_CLASS}>
-                      <div className={LIBRARY_ROW_HEADER_CLASS}>
-                        <div className={LIBRARY_COPY_CLASS}>
-                          <div className={LIBRARY_ROW_TITLE_CLASS}>
-                            <h4 className={SECTION_TITLE_CLASS}>{item.title}</h4>
-                            <span className={INLINE_META_CLASS}>{item.kindLabel}</span>
-                          </div>
-                          <p className={BODY_TEXT_CLASS}>{item.detail}</p>
-                        </div>
-                        <div className={LIBRARY_ROW_ACTIONS_CLASS}>
-                          <Button onClick={() => openDraftFromItem(item)}>Edit draft</Button>
-                          <Button tone="ghost" onClick={() => openReviewForItem(item)}>Review JSON</Button>
-                          <Button tone="danger" onClick={() => void handleDelete(item)}>Remove</Button>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <Notice tone="info">{section.emptyMessage}</Notice>
-              )}
-            </section>
-          ))}
-        </div>
-      )}
-    </Card>
-  );
-
-  const rail = activePanel ? (
-    <AuthoringGuide
-      eyebrow="Current focus"
-      title={activePanel === 'draft' ? 'Reusable asset draft' : 'Reusable JSON review'}
-      summary={activePanel === 'draft'
-        ? 'Keep the draft narrow: one reusable asset, one merged preview, one config-history apply step.'
-        : 'Inspect the live JSON, then branch a focused draft only if you need to revise that specific shared definition.'}
-      className="border-t-0 px-[var(--route-content-inline)] py-4"
-      facts={[
-        { label: 'Active pane', value: activeFocusLabel },
-        { label: 'Current asset', value: activeAssetLabel },
-        { label: 'Selected kind', value: activePanel === 'draft' ? draftKindLabel : reviewTarget?.kindLabel ?? 'Not set' },
-        { label: 'Preview status', value: activePanel === 'draft' ? draftPreviewStatus : 'Live JSON review' },
-        { label: 'Library footprint', value: totalReusableEntries > 0 ? `${totalReusableEntries} live definitions` : 'Library is still empty' },
-      ]}
-      actions={<Button onClick={closeActivePanel}>Close active panel</Button>}
-    >
-      {activePanel === 'draft' ? (
-        preview?.error ? (
-          <Notice tone="danger">{preview.error}</Notice>
-        ) : (
-          <Notice tone="info">Apply and export stay on the active draft so the library itself keeps scanning like an inventory.</Notice>
-        )
-      ) : (
-        <Notice tone="info">Review raw JSON only for the definition you are actively inspecting. Keep the rest of the route library-first.</Notice>
-      )}
-    </AuthoringGuide>
-  ) : undefined;
-
   return (
-    <AuthoringPageTemplate
+    <OperationsPageTemplate
       header={(
         <PageHeader
           {...withHelpId({
-            title: 'Reusable Config',
-            subtitle: 'Manage remote defaults plus reusable HTTP, OTLP, sink, and delivery templates without leaving the UI.',
-            description: (
-              <p>
-                These shared definitions feed the live template-resolution path used by outputs and rules, but every
-                edit still applies through config history so the authoring trail stays reviewable.
-              </p>
-            ),
+            title: 'Shared templates',
+            subtitle: 'Remote defaults, output templates, and delivery policies.',
           }, 'templates-defaults')}
         />
       )}
-      lead={(
-        <AuthoringLeadBand
-          eyebrow="Reusable authoring"
-          title="Run shared defaults and templates like a managed library"
-          summary="Keep Reuse scan-friendly by starting from the live inventory. Open a focused draft or raw JSON review only when you are actively changing one shared definition."
-          stats={[
-            {
-              label: 'Remote defaults',
-              value: remoteDefaultCount,
-              detail: 'Shared HTTP, OTLP, and sink defaults resolved before explicit per-destination overrides.',
-            },
-            {
-              label: 'Output templates',
-              value: outputTemplateCount,
-              detail: 'Named HTTP, OTLP, and sink templates available to guided destination workflows.',
-            },
-            {
-              label: 'Delivery templates',
-              value: countEntries(deliveryTemplates),
-              detail: 'Shared queue, retry, and spillover posture operators can reuse consistently.',
-            },
-          ]}
-          sideEyebrow="Current focus"
-          sideTitle="Only open heavy surfaces when needed"
-          sideSummary="The library should stay primary. Editing and raw JSON review only appear when you are actively working on one asset."
-          sideFacts={[
-            { label: 'Active pane', value: activeFocusLabel },
-            { label: 'Current asset', value: activeAssetLabel },
-            { label: 'Preview status', value: activePanel === 'draft' ? draftPreviewStatus : 'Library-first default' },
-            { label: 'Library footprint', value: totalReusableEntries > 0 ? `${totalReusableEntries} live definitions` : 'Library is still empty' },
-          ]}
-        />
+      workspace={(
+        <div className="grid gap-0">
+
+          {/* Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+            <div>
+              <p className="m-0 text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">
+                Template library
+              </p>
+              {totalReusableEntries > 0 && (
+                <p className="mt-0.5 text-[0.82rem] text-[var(--text-muted)]">
+                  {totalReusableEntries} definition{totalReusableEntries !== 1 ? 's' : ''}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {activePanel && <Button tone="ghost" onClick={closeActivePanel}>Close panel</Button>}
+              <Button tone="primary" onClick={() => openNewDraft()}>Create asset</Button>
+            </div>
+          </div>
+
+          {/* Draft panel (inline, only when activePanel === 'draft') */}
+          {activePanel === 'draft' && (
+            <div className="mt-5 border-b border-[var(--border-subtle)] pb-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+                <div>
+                  <p className="m-0 text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">Draft</p>
+                  <h2 className="m-0 mt-0.5 text-[0.95rem] font-[600] leading-[1.25] tracking-[-0.02em] text-[var(--text)]">
+                    {draft.name.trim() || draftKindLabel}
+                  </h2>
+                </div>
+                <Button tone="ghost" onClick={closeActivePanel}>Back to library</Button>
+              </div>
+              <div className="grid gap-x-8 gap-y-5 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+                {/* Left: fields */}
+                <div className="grid content-start gap-4">
+                  <FormField label="Kind">
+                    <SelectInput
+                      value={draft.kind}
+                      onChange={(event) => setDraftValue('kind', event.currentTarget.value as ReuseKind)}
+                    >
+                      <option value="remote-http-default">Remote default: HTTP</option>
+                      <option value="remote-otlp-default">Remote default: OTLP</option>
+                      <option value="remote-sink-default">Remote default: sink type</option>
+                      <option value="template-http">Template: HTTP output</option>
+                      <option value="template-otlp">Template: OTLP output</option>
+                      <option value="template-sink">Template: sink output</option>
+                      <option value="delivery-template">Template: delivery</option>
+                    </SelectInput>
+                  </FormField>
+                  <FormField label="Name / type" hint="Required for sink defaults and named templates.">
+                    <TextInput
+                      value={draft.name}
+                      onChange={(event) => setDraftValue('name', event.currentTarget.value)}
+                    />
+                  </FormField>
+                  <FormField label="Change summary">
+                    <TextInput
+                      value={draft.changeSummary}
+                      onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)}
+                    />
+                  </FormField>
+                  <FormField label="Config JSON">
+                    <TextArea
+                      className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
+                      rows={14}
+                      value={draft.json}
+                      onChange={(event) => setDraftValue('json', event.currentTarget.value)}
+                      placeholder='{"headers":{"x-env":"prod"},"timeoutMs":2000}'
+                    />
+                  </FormField>
+                </div>
+                {/* Right: merged preview */}
+                <div className="grid content-start gap-3">
+                  <ConfigViewer
+                    title="Merged preview"
+                    meta="JSON"
+                    value={preview && !preview.error ? JSON.stringify(preview.config, null, 2) : undefined}
+                    error={preview?.error}
+                    empty="Fill in the draft to see a merged config preview."
+                  />
+                </div>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-4">
+                <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
+                  Apply
+                </Button>
+                <Button
+                  disabled={!preview || !!preview.error}
+                  onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-reuse-draft.yaml') : undefined}
+                >
+                  Export YAML
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Review panel (inline, only when activePanel === 'review') */}
+          {activePanel === 'review' && reviewTarget && (
+            <div className="mt-5 border-b border-[var(--border-subtle)] pb-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+                <div>
+                  <p className="m-0 text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">{reviewTarget.kindLabel}</p>
+                  <h2 className="m-0 mt-0.5 text-[0.95rem] font-[600] leading-[1.25] tracking-[-0.02em] text-[var(--text)]">{reviewTarget.title}</h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button tone="primary" onClick={() => openDraftFromItem(reviewTarget)}>Edit</Button>
+                  <Button tone="danger" onClick={() => void handleDelete(reviewTarget)}>Remove</Button>
+                  <Button tone="ghost" onClick={closeActivePanel}>Close</Button>
+                </div>
+              </div>
+              <div className="mt-4">
+                <ConfigViewer
+                  title={reviewTarget.title}
+                  meta="JSON"
+                  value={JSON.stringify(reviewTarget.value, null, 2)}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Library (always visible) */}
+          {!config ? (
+            <EmptyState
+              actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry</Button> : undefined}
+              title={pluginQuery.isLoading ? 'Loading templates.' : 'Config unavailable.'}
+              message="PlugCore has not exposed a logging config snapshot yet."
+              tone={pluginQuery.isLoading ? 'loading' : 'error'}
+            />
+          ) : activePanel === null && totalReusableEntries === 0 ? (
+            <div className="py-12 text-center">
+              <p className="text-[0.95rem] font-[500] text-[var(--text)]">No templates yet</p>
+              <p className="mt-1 text-[0.84rem] text-[var(--text-muted)]">Create remote defaults or templates to share delivery config across outputs.</p>
+              <div className="mt-4 flex justify-center">
+                <Button tone="primary" onClick={() => openNewDraft()}>Create first asset</Button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-5 grid gap-0">
+              {librarySections.map((section) => (
+                <section key={section.key} className="border-t border-[var(--border-subtle)] py-5 first:border-t-0 first:pt-0">
+                  <div className="flex items-center justify-between gap-4 mb-3">
+                    <div>
+                      <p className="m-0 text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">{section.title}</p>
+                      {section.count > 0 && <p className="mt-0.5 text-[0.8rem] text-[var(--text-muted)]">{section.count} configured</p>}
+                    </div>
+                  </div>
+                  {section.items.length === 0 ? (
+                    <p className="text-[0.84rem] text-[var(--text-muted)]">{section.emptyMessage}</p>
+                  ) : (
+                    <div>
+                      {section.items.map((item) => (
+                        <div key={item.key} className="flex items-center justify-between gap-4 border-t border-[var(--border-subtle)] py-3 first:border-t-0 first:pt-0">
+                          <div className="min-w-0">
+                            <p className="m-0 text-[0.88rem] font-[500] text-[var(--text)] truncate">{item.title}</p>
+                            <p className="m-0 mt-0.5 text-[0.73rem] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">{item.kindLabel}</p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <Button onClick={() => openDraftFromItem(item)}>Edit</Button>
+                            <Button tone="ghost" onClick={() => openReviewForItem(item)}>View JSON</Button>
+                            <Button tone="danger" onClick={() => void handleDelete(item)}>Remove</Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ))}
+            </div>
+          )}
+
+        </div>
       )}
-      mainClassName="grid gap-6"
-      main={!config ? (
-        <EmptyState
-          actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading reusable config</Button> : undefined}
-          title={pluginQuery.isLoading ? 'Loading reusable config.' : 'Logging config unavailable.'}
-          message="PlugCore has not exposed a logging config snapshot yet."
-          tone={pluginQuery.isLoading ? 'loading' : 'error'}
-        />
-      ) : (
-        <>
-          {draftCard}
-          {reviewCard}
-          {libraryCard}
-        </>
-      )}
-      rail={config ? rail : undefined}
     />
   );
 }

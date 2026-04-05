@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { asConfigSnapshot, configQueryOptions, recentEventsQueryOptions } from '../lib/api.js';
 import { cn, formatNumber, parseJsonObject, safeJsonStringify } from '../lib/format.js';
@@ -8,14 +8,9 @@ import { useOperatorUiState } from '../lib/ui-state.js';
 import {
   Badge,
   Button,
-  Card,
-  CodeBlock,
-  DisclosureSection,
+  ConfigViewer,
   EmptyState,
-  Field,
   KeyValueList,
-  MetricCard,
-  MetricGrid,
   Notice,
   PageHeader,
   SelectInput,
@@ -28,24 +23,8 @@ import {
 } from '../components/ui.js';
 import { api } from '../lib/api.js';
 import {
-  BODY_TEXT_CLASS,
   BUTTON_ROW_CLASS,
-  EMPHASIS_CODE_BLOCK_CLASS,
-  EYEBROW_CLASS,
-  INLINE_BADGE_LIST_CLASS,
-  RUNTIME_CODE_BLOCK_CLASS,
-  RUNTIME_METRIC_STRIP_CARD_CLASS,
-  RUNTIME_METRIC_STRIP_CLASS,
   RUNTIME_PAGE_CLASS,
-  RUNTIME_WORKSPACE_CARD_CLASS,
-  SECTION_COPY_CLASS,
-  SECTION_TITLE_CLASS,
-  STACK_CLASS,
-  SUPPORT_RAIL_CLASS,
-  SURFACE_COPY_CLASS,
-  SURFACE_SECTION_CLASS,
-  SURFACE_SECTION_HEAD_CLASS,
-  TABLE_SUBTLE_CLASS,
 } from '../lib/ui-classnames.js';
 
 type SimulatorSource = 'recent' | 'sample';
@@ -137,16 +116,103 @@ interface EvidenceView {
   stageTitle: string;
   stageSummary: string;
   value: unknown | null;
-  codeClassName: string;
   emptyTitle: string;
   emptyMessage: string;
   meta: string;
 }
 
-function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
-  return (helpId ? { ...props, helpId } : props) as Props;
+// ─── Field label ─────────────────────────────────────────────────────────────
+const FIELD_LABEL_CLASS =
+  'text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]';
+
+// ─── Status pill ─────────────────────────────────────────────────────────────
+function RunStatusPill({
+  isPending,
+  hasResult,
+  isError,
+}: {
+  isPending: boolean;
+  hasResult: boolean;
+  isError: boolean;
+}) {
+  if (isPending) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--accent-border)] bg-[var(--surface-accent)] px-2 py-0.5 text-[0.72rem] font-semibold text-[var(--accent-deep)] tracking-[0.02em]">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)]" />
+        Running
+      </span>
+    );
+  }
+  if (isError) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--error-border)] bg-[var(--error-soft)] px-2 py-0.5 text-[0.72rem] font-semibold text-[var(--error)] tracking-[0.02em]">
+        <span className="h-1.5 w-1.5 rounded-full bg-[var(--error)]" />
+        Failed
+      </span>
+    );
+  }
+  if (hasResult) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--success-border)] bg-[var(--success-soft)] px-2 py-0.5 text-[0.72rem] font-semibold text-[var(--success)] tracking-[0.02em]">
+        <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
+        Ready
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-transparent px-2 py-0.5 text-[0.72rem] font-semibold text-[var(--text-muted)] tracking-[0.02em]">
+      <span className="h-1.5 w-1.5 rounded-full bg-[var(--border-strong)]" />
+      Idle
+    </span>
+  );
 }
 
+// ─── Routing entry row ────────────────────────────────────────────────────────
+function RoutingEntryRow({ entry }: { entry: SimulationRoutingEntry }) {
+  const matched = entry.matched ?? false;
+  return (
+    <div className="flex items-center gap-3 border-t border-[var(--border-subtle)] py-2.5 first:border-t-0 first:pt-0">
+      <span
+        className={cn(
+          'mt-px h-2 w-2 shrink-0 rounded-full',
+          matched ? 'bg-[var(--success)]' : 'bg-[var(--border-strong)]',
+        )}
+      />
+      <span className="min-w-0 flex-1 truncate text-[0.84rem] font-[500] leading-[1.4] text-[var(--text)]">
+        {entry.label ?? entry.id ?? 'Output'}
+      </span>
+      {(entry.transport ?? entry.profile ?? entry.template) ? (
+        <span className="shrink-0 text-[0.72rem] uppercase tracking-[0.06em] text-[var(--text-muted)]">
+          {[entry.transport?.toUpperCase(), entry.profile ?? entry.template].filter(Boolean).join(' · ')}
+        </span>
+      ) : null}
+      <span
+        className={cn(
+          'shrink-0 rounded-[var(--radius-xs)] px-1.5 py-px text-[0.68rem] font-semibold uppercase tracking-[0.05em]',
+          matched
+            ? 'bg-[var(--success-soft)] text-[var(--success)]'
+            : 'bg-[var(--surface-muted)] text-[var(--text-muted)]',
+        )}
+      >
+        {matched ? 'Matched' : 'Skipped'}
+      </span>
+    </div>
+  );
+}
+
+// ─── Meta fact (inspector strip item) ────────────────────────────────────────
+function MetaFact({ label, value }: { label: string; value: string }) {
+  return (
+    <span className="inline-flex items-baseline gap-1.5">
+      <span className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+        {label}
+      </span>
+      <span className="text-[0.82rem] font-[500] text-[var(--text-soft)]">{value}</span>
+    </span>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 export function SimulatorPage(): JSX.Element {
   const { pushToast } = useOperatorUiState();
   const configQuery = useQuery(configQueryOptions());
@@ -155,6 +221,7 @@ export function SimulatorPage(): JSX.Element {
   const [selectedSeq, setSelectedSeq] = useState('');
   const [target, setTarget] = useState('');
   const [overrideConfig, setOverrideConfig] = useState('');
+  const [showOverride, setShowOverride] = useState(false);
   const [sample, setSample] = useState<SimulatorSample>(DEFAULT_SAMPLE);
   const [selectedEvidenceView, setSelectedEvidenceView] = useState<EvidenceViewId>('routing');
 
@@ -170,6 +237,7 @@ export function SimulatorPage(): JSX.Element {
     mutationFn: async () => {
       const configOverride = parseJsonObject<Record<string, unknown>>(overrideConfig, 'Config override JSON');
       const parsedTarget = parseSimulationTargetValue(target);
+
       if (sourceType === 'recent') {
         if (!selectedSeq) {
           throw new Error('Choose a recent event to simulate');
@@ -221,500 +289,420 @@ export function SimulatorPage(): JSX.Element {
   const activeEvidence = evidenceViews.find((view) => view.id === selectedEvidenceView) ?? evidenceViews[0];
   const matchedRouteCount = routingEntries.filter((entry) => entry.matched).length;
   const targetOptionCount = Math.max(targetOptions.length - 1, 0);
-  const sourceSummary = simulation?.source?.summary ?? buildSimulationSourceSummary(simulation?.source);
   const processorCount = simulation?.policy?.processors?.length ?? 0;
-  const payloadDetailsMeta = responseFieldsDisabled ? 'Request sample' : 'Request + response';
+  const hasOverride = overrideConfig.trim().length > 0;
 
   useEffect(() => {
     setSelectedEvidenceView(getDefaultEvidenceView(simulation));
   }, [simulation]);
 
-  const simulatorInput = (
-    <Card
-      {...withHelpId({
-        title: simulation ? 'Adjust and rerun' : 'Simulator input',
-        subtitle: simulation
-          ? 'Keep the result in view while you tweak the source, target, or override config.'
-          : 'Choose the source and target that should drive the preview.',
-        className: cn(
-          'border border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.9)] px-[var(--route-content-inline)] py-4 shadow-none',
-          '[&_[data-slot=card-header]]:px-0 [&_[data-slot=card-content]]:px-0 [&_[data-slot=card-content]]:gap-4',
-        ),
-      }, 'payload-simulator')}
-    >
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-        <Field {...withHelpId({ label: 'Source type' }, 'payload-simulator')}>
-          <SelectInput value={sourceType} onChange={(event) => setSourceType(event.currentTarget.value as SimulatorSource)}>
+  // ─── Setup bar ───────────────────────────────────────────────────────────
+  const setupBar = (
+    <div className="sim-setup-surface border-b border-[var(--border-subtle)] pb-5">
+      {/* Primary control row */}
+      <div className="flex flex-wrap items-end gap-3">
+        {/* Source type */}
+        <div className="grid gap-1 min-w-[9rem]">
+          <label className={FIELD_LABEL_CLASS}>Source</label>
+          <SelectInput
+            value={sourceType}
+            onChange={(event) => setSourceType(event.currentTarget.value as SimulatorSource)}
+          >
             <option value="recent">Recent event</option>
             <option value="sample">Guided sample</option>
           </SelectInput>
-        </Field>
-        <Field
-          {...withHelpId({
-            label: 'Target output / template',
-            hint: configUnavailable
-              ? 'Current config unavailable. Routing summary is still available while PlugCore reconnects.'
-              : undefined,
-          }, 'payload-simulator')}
-        >
+        </div>
+
+        {/* Event picker (recent mode only) */}
+        {sourceType === 'recent' && (
+          <div className="grid min-w-[13rem] flex-1 gap-1">
+            <label className={FIELD_LABEL_CLASS}>
+              {recentEventsLoading
+                ? 'Event — loading…'
+                : recentEventsUnavailable
+                  ? 'Event — unavailable'
+                  : `Event${recentEvents.length > 0 ? ` · ${recentEvents.length} buffered` : ''}`}
+            </label>
+            <SelectInput
+              disabled={recentEventsLoading || recentEventsUnavailable || recentEvents.length === 0}
+              value={selectedSeq}
+              onChange={(event) => setSelectedSeq(event.currentTarget.value)}
+            >
+              <option value="">
+                {recentEvents.length === 0 && !recentEventsLoading && !recentEventsUnavailable
+                  ? 'No events buffered yet'
+                  : 'Choose an event'}
+              </option>
+              {recentEvents.map((entry) => (
+                <option key={entry.seq} value={String(entry.seq)}>
+                  #{entry.seq} {entry.method} {entry.path} [{entry.eventType}]
+                </option>
+              ))}
+            </SelectInput>
+          </div>
+        )}
+
+        {/* Target */}
+        <div className="grid gap-1 min-w-[12rem]">
+          <label className={FIELD_LABEL_CLASS}>Target</label>
+          {configUnavailable && (
+            <p className="m-0 text-[0.72rem] text-[var(--warning)]">Config unavailable</p>
+          )}
           <SelectInput value={target} onChange={(event) => setTarget(event.currentTarget.value)}>
             {targetOptions.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </SelectInput>
-        </Field>
+        </div>
+
+        {/* Spacer */}
+        <div className="flex-1 min-w-0" />
+
+        {/* Config override toggle */}
+        <Button
+          type="button"
+          tone={showOverride ? 'default' : 'ghost'}
+          className="self-end h-9 px-3 text-[0.84rem]"
+          onClick={() => setShowOverride((v) => !v)}
+        >
+          {hasOverride ? 'Override active' : 'Config override'}
+        </Button>
+
+        {/* Run CTA */}
+        <Button
+          tone="primary"
+          disabled={runDisabled}
+          className="self-end min-w-[9rem]"
+          onClick={() => mutation.mutate()}
+        >
+          {mutation.isPending ? 'Running…' : simulation ? 'Rerun' : 'Run simulation'}
+        </Button>
       </div>
 
-      {sourceType === 'recent' ? (
-        <Field
-          {...withHelpId({
-            label: 'Recent event',
-            hint: recentEventsLoading
-              ? 'Loading recent events…'
-              : recentEventsUnavailable
-                ? 'Recent event replay is unavailable until the admin API reconnects.'
-                : recentEvents.length
-                  ? `Pick from ${recentEvents.length} buffered event(s).`
-                  : 'No recent events are buffered yet.',
-          }, 'payload-simulator')}
-        >
-          <SelectInput
-            disabled={recentEventsLoading || recentEventsUnavailable || recentEvents.length === 0}
-            value={selectedSeq}
-            onChange={(event) => setSelectedSeq(event.currentTarget.value)}
-          >
-            <option value="">Choose an event</option>
-            {recentEvents.map((entry) => (
-              <option key={entry.seq} value={String(entry.seq)}>
-                #{entry.seq} {entry.method} {entry.path} [{entry.eventType}]
-              </option>
-            ))}
-          </SelectInput>
-        </Field>
-      ) : (
-        <>
-          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-            <Field {...withHelpId({ label: 'Event type' }, 'payload-simulator')}>
-              <SelectInput value={sample.eventType} onChange={(event) => setSample((current) => ({ ...current, eventType: event.currentTarget.value }))}>
+      {/* Sample fields (guided sample mode) */}
+      {sourceType === 'sample' && (
+        <div className="mt-4 grid gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-4">
+          <div className="grid grid-cols-2 gap-3 min-[700px]:grid-cols-4">
+            <div className="grid gap-1">
+              <label className={FIELD_LABEL_CLASS}>Event type</label>
+              <SelectInput
+                value={sample.eventType}
+                onChange={(event) => setSample((c) => ({ ...c, eventType: event.currentTarget.value }))}
+              >
                 <option value="http.request">http.request</option>
                 <option value="http.response">http.response</option>
                 <option value="http.error">http.error</option>
               </SelectInput>
-            </Field>
-            <Field {...withHelpId({ label: 'Channel' }, 'payload-simulator')}>
-              <SelectInput value={sample.channel} onChange={(event) => setSample((current) => ({ ...current, channel: event.currentTarget.value }))}>
+            </div>
+            <div className="grid gap-1">
+              <label className={FIELD_LABEL_CLASS}>Channel</label>
+              <SelectInput
+                value={sample.channel}
+                onChange={(event) => setSample((c) => ({ ...c, channel: event.currentTarget.value }))}
+              >
                 <option value="http">default</option>
                 <option value="audit">audit</option>
               </SelectInput>
-            </Field>
-            <Field {...withHelpId({ label: 'Method' }, 'payload-simulator')}>
-              <TextInput value={sample.method} onChange={(event) => setSample((current) => ({ ...current, method: event.currentTarget.value }))} />
-            </Field>
-            <Field {...withHelpId({ label: 'Path' }, 'payload-simulator')}>
-              <TextInput value={sample.path} onChange={(event) => setSample((current) => ({ ...current, path: event.currentTarget.value }))} />
-            </Field>
-            <Field
-              {...withHelpId({
-                label: 'Status code',
-                hint: responseFieldsDisabled ? 'Ignored for request samples.' : 'Use an HTTP status code for response and error samples.',
-              }, 'payload-simulator')}
-            >
+            </div>
+            <div className="grid gap-1">
+              <label className={FIELD_LABEL_CLASS}>Method</label>
+              <TextInput
+                value={sample.method}
+                onChange={(event) => setSample((c) => ({ ...c, method: event.currentTarget.value }))}
+              />
+            </div>
+            <div className="grid gap-1">
+              <label className={FIELD_LABEL_CLASS}>Status code</label>
               <TextInput
                 disabled={responseFieldsDisabled}
                 inputMode="numeric"
                 placeholder="200"
                 value={sample.statusCode}
-                onChange={(event) => setSample((current) => ({ ...current, statusCode: event.currentTarget.value }))}
+                onChange={(event) => setSample((c) => ({ ...c, statusCode: event.currentTarget.value }))}
               />
-            </Field>
+            </div>
           </div>
-
-          <DisclosureSection
-            key={`simulator-payload-details-${simulation ? 'result' : 'empty'}`}
-            className={SURFACE_SECTION_CLASS}
-            panelClassName={STACK_CLASS}
-            title="Payload details"
-            summary="Headers, bodies, and runtime state stay available here without crowding the main evaluation surface."
-            meta={payloadDetailsMeta}
-            defaultOpen={!simulation}
-            openLabel="Show payload details"
-            closeLabel="Hide payload details"
-          >
-            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-              <Field {...withHelpId({ label: 'Request headers JSON' }, 'payload-simulator')}>
-                <TextArea rows={4} value={sample.requestHeaders} onChange={(event) => setSample((current) => ({ ...current, requestHeaders: event.currentTarget.value }))} />
-              </Field>
-              <Field
-                {...withHelpId({
-                  label: 'Response headers JSON',
-                  hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
-                }, 'payload-simulator')}
-              >
-                <TextArea
-                  disabled={responseFieldsDisabled}
-                  rows={4}
-                  value={sample.responseHeaders}
-                  onChange={(event) => setSample((current) => ({ ...current, responseHeaders: event.currentTarget.value }))}
-                />
-              </Field>
-              <Field {...withHelpId({ label: 'State JSON' }, 'payload-simulator')}>
-                <TextArea rows={4} value={sample.state} onChange={(event) => setSample((current) => ({ ...current, state: event.currentTarget.value }))} />
-              </Field>
+          <div className="grid gap-1">
+            <label className={FIELD_LABEL_CLASS}>Path</label>
+            <TextInput
+              value={sample.path}
+              onChange={(event) => setSample((c) => ({ ...c, path: event.currentTarget.value }))}
+            />
+          </div>
+          {/* Payload details — collapsible */}
+          <details className="group">
+            <summary className="flex cursor-pointer select-none list-none items-center gap-2 text-[0.78rem] font-semibold text-[var(--text-soft)] hover:text-[var(--text)]">
+              <span className="transition-transform group-open:rotate-90">▶</span>
+              Payload details
+              <span className="ml-auto text-[0.68rem] font-normal text-[var(--text-muted)]">
+                {responseFieldsDisabled ? 'Request only' : 'Request + response'}
+              </span>
+            </summary>
+            <div className="mt-3 grid gap-3">
+              <div className="grid grid-cols-1 gap-3 min-[700px]:grid-cols-2">
+                <div className="grid gap-1">
+                  <label className={FIELD_LABEL_CLASS}>Request headers JSON</label>
+                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" rows={3} value={sample.requestHeaders} onChange={(event) => setSample((c) => ({ ...c, requestHeaders: event.currentTarget.value }))} />
+                </div>
+                <div className="grid gap-1">
+                  <label className={FIELD_LABEL_CLASS}>Response headers JSON</label>
+                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" disabled={responseFieldsDisabled} rows={3} value={sample.responseHeaders} onChange={(event) => setSample((c) => ({ ...c, responseHeaders: event.currentTarget.value }))} />
+                </div>
+                <div className="grid gap-1">
+                  <label className={FIELD_LABEL_CLASS}>Request body</label>
+                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" rows={4} value={sample.requestBody} onChange={(event) => setSample((c) => ({ ...c, requestBody: event.currentTarget.value }))} />
+                </div>
+                <div className="grid gap-1">
+                  <label className={FIELD_LABEL_CLASS}>Response body</label>
+                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" disabled={responseFieldsDisabled} rows={4} value={sample.responseBody} onChange={(event) => setSample((c) => ({ ...c, responseBody: event.currentTarget.value }))} />
+                </div>
+              </div>
+              <div className="grid gap-1">
+                <label className={FIELD_LABEL_CLASS}>State JSON</label>
+                <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" rows={3} value={sample.state} onChange={(event) => setSample((c) => ({ ...c, state: event.currentTarget.value }))} />
+              </div>
             </div>
-            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-              <Field {...withHelpId({ label: 'Request body' }, 'payload-simulator')}>
-                <TextArea rows={5} value={sample.requestBody} onChange={(event) => setSample((current) => ({ ...current, requestBody: event.currentTarget.value }))} />
-              </Field>
-              <Field
-                {...withHelpId({
-                  label: 'Response body',
-                  hint: responseFieldsDisabled ? 'Ignored for request samples.' : undefined,
-                }, 'payload-simulator')}
-              >
-                <TextArea
-                  disabled={responseFieldsDisabled}
-                  rows={5}
-                  value={sample.responseBody}
-                  onChange={(event) => setSample((current) => ({ ...current, responseBody: event.currentTarget.value }))}
-                />
-              </Field>
-            </div>
-          </DisclosureSection>
-        </>
+          </details>
+        </div>
       )}
 
-      <DisclosureSection
-        key={`simulator-override-${simulation ? 'result' : 'empty'}-${overrideConfig.trim() ? 'override' : 'persisted'}`}
-        className={SURFACE_SECTION_CLASS}
-        panelClassName={STACK_CLASS}
-        title="Override config"
-        summary="Inject a draft logging config when you want the simulator to evaluate a proposed change before you apply it."
-        meta={overrideConfig.trim() ? 'Draft loaded' : 'Using persisted config'}
-        defaultOpen={!simulation || overrideConfig.trim().length > 0}
-        openLabel="Show override config"
-        closeLabel="Hide override config"
-      >
-        <Field
-          {...withHelpId({
-            label: 'Config override JSON',
-            hint: 'Optional override config to simulate a proposed change without applying it.',
-          }, 'payload-simulator')}
-        >
-          <TextArea rows={8} value={overrideConfig} onChange={(event) => setOverrideConfig(event.currentTarget.value)} />
-        </Field>
-      </DisclosureSection>
-
-      <div className={BUTTON_ROW_CLASS}>
-        <Button tone="primary" disabled={runDisabled} onClick={() => mutation.mutate()}>
-          Run simulation
-        </Button>
-      </div>
-    </Card>
+      {/* Config override panel */}
+      {showOverride && (
+        <div className="mt-3 grid gap-2">
+          <div className="flex items-baseline gap-3">
+            <label className={FIELD_LABEL_CLASS}>Config override JSON</label>
+            <span className="text-[0.72rem] text-[var(--text-muted)]">
+              {hasOverride ? 'Draft loaded — next run uses this config.' : 'Optional. Simulate a proposed change without applying it.'}
+            </span>
+          </div>
+          <TextArea
+            className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
+            placeholder='{ "logging": { ... } }'
+            rows={6}
+            value={overrideConfig}
+            onChange={(event) => setOverrideConfig(event.currentTarget.value)}
+          />
+          {hasOverride && (
+            <div className={BUTTON_ROW_CLASS}>
+              <Button tone="ghost" className="h-8 px-3 text-[0.82rem]" onClick={() => setOverrideConfig('')}>
+                Clear override
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
+
+  // ─── Idle state ──────────────────────────────────────────────────────────
+  const idleWorkspace = (
+    <div className="pt-8 pb-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <RunStatusPill isPending={mutation.isPending} hasResult={false} isError={mutation.isError} />
+        <p className="m-0 text-[0.84rem] text-[var(--text-muted)]">
+          {mutation.isError
+            ? 'Simulation failed — adjust inputs and retry.'
+            : 'No run yet. Configure above and run.'}
+        </p>
+      </div>
+
+      {/* Compact next-run snapshot — no card, just a light inline strip */}
+      <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+        {buildPreviewSnapshotEntries(
+          sourceType,
+          recentEventsLoading,
+          recentEventsUnavailable,
+          recentEvents.length,
+          targetOptionCount,
+          hasOverride,
+        ).map((entry) => (
+          <div key={entry.label} className="flex items-baseline gap-2">
+            <dt className="text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              {entry.label}
+            </dt>
+            <dd className="m-0 text-[0.82rem] text-[var(--text-soft)]">{entry.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+
+  // ─── Result workspace ────────────────────────────────────────────────────
+  const resultWorkspace = simulation ? (
+    <div className="grid gap-0 pt-0">
+      {/* Inspector header — one-line meta strip */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--border-subtle)] py-4">
+        <RunStatusPill isPending={mutation.isPending} hasResult={!!simulation} isError={mutation.isError} />
+        <span className="h-3.5 w-px shrink-0 bg-[var(--border-subtle)]" aria-hidden="true" />
+        <MetaFact
+          label="Source"
+          value={
+            simulation.source?.type === 'recent'
+              ? `Recent #${simulation.source?.seq ?? '?'}`
+              : 'Guided sample'
+          }
+        />
+        {[simulation.source?.method, simulation.source?.path].filter(Boolean).length > 0 && (
+          <MetaFact
+            label="Route"
+            value={[simulation.source?.method, simulation.source?.path, typeof simulation.source?.statusCode === 'number' ? `→ ${simulation.source.statusCode}` : ''].filter(Boolean).join(' ')}
+          />
+        )}
+        <MetaFact
+          label="Matched"
+          value={routingEntries.length > 0 ? `${matchedRouteCount} of ${routingEntries.length}` : '—'}
+        />
+        <MetaFact label="Schema" value={simulation.policy?.schemaProfile ?? 'plugcore'} />
+        {processorCount > 0 && (
+          <MetaFact label="Processors" value={String(processorCount)} />
+        )}
+        {simulation.droppedByProcessor ? (
+          <Badge tone="warning">Dropped before emission</Badge>
+        ) : null}
+        <div className="ml-auto">
+          <Badge tone={activeEvidence ? 'info' : 'default'}>{activeEvidence?.tabLabel ?? 'Routing'}</Badge>
+        </div>
+      </div>
+
+      {simulation.droppedByProcessor ? (
+        <div className="mt-4">
+          <Notice tone="warning">
+            A processor dropped this event before emission. Review routing and processor result before changing config.
+          </Notice>
+        </div>
+      ) : null}
+
+      {/* Run facts + Route coverage */}
+      <div className="mt-5 grid gap-6 min-[820px]:grid-cols-2 min-[820px]:gap-8">
+        {/* Run facts */}
+        <div className="grid gap-3">
+          <p className="m-0 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
+            Run facts
+          </p>
+          <KeyValueList entries={buildRunFactEntries(simulation, routingEntries, getTargetLabel(target, targetOptions))} />
+        </div>
+
+        {/* Route coverage */}
+        <div className="grid content-start gap-3">
+          <p className="m-0 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
+            Route coverage
+            {routingEntries.length > 0 && (
+              <span className="ml-2 font-normal normal-case tracking-normal text-[var(--text-muted)]">
+                — {matchedRouteCount} of {routingEntries.length} matched
+              </span>
+            )}
+          </p>
+          {routingEntries.length > 0 ? (
+            <div>
+              {routingEntries.map((entry, index) => (
+                <RoutingEntryRow key={entry.id ?? index} entry={entry} />
+              ))}
+            </div>
+          ) : (
+            <p className="m-0 text-[0.84rem] text-[var(--text-muted)]">
+              Routing-only preview — no concrete outputs in this config.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Evidence tabs */}
+      <div className="mt-6 border-t border-[var(--border-subtle)]">
+        <Tabs
+          className="grid"
+          value={activeEvidence?.id ?? selectedEvidenceView}
+          onValueChange={(nextValue) => setSelectedEvidenceView(nextValue as EvidenceViewId)}
+        >
+          <div className="border-b border-[var(--border-subtle)] pt-5">
+            <TabsList
+              aria-label="Simulation evidence views"
+              className="grid h-auto w-full grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-0 rounded-none border-0 bg-transparent p-0"
+            >
+              {evidenceViews.map((view) => (
+                <TabsTrigger
+                  key={view.id}
+                  className="flex h-auto w-full flex-col items-start gap-1 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-3 pt-1 text-left shadow-none transition-[border-color,color] duration-[var(--motion-fast)] hover:border-[var(--border)] hover:text-[var(--text)] data-[state=active]:border-[var(--accent)] data-[state=active]:text-[var(--accent-deep)]"
+                  id={`simulation-evidence-tab-${view.id}`}
+                  onClick={() => setSelectedEvidenceView(view.id)}
+                  value={view.id}
+                >
+                  <span className="text-[0.84rem] font-[600] leading-[1.3] text-[var(--text)]">{view.tabLabel}</span>
+                  <span className="text-[0.68rem] font-semibold uppercase tracking-[0.07em] text-[var(--text-muted)]">
+                    {view.meta}
+                  </span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+
+          <div className="pt-5">
+            {evidenceViews.map((view) => (
+              <TabsContent
+                key={view.id}
+                className="mt-0"
+                id={`simulation-evidence-panel-${view.id}`}
+                value={view.id}
+              >
+                <ConfigViewer
+                  title={view.tabLabel}
+                  meta="JSON"
+                  value={view.value ? safeJsonStringify(view.value) : undefined}
+                  empty={view.emptyMessage}
+                />
+              </TabsContent>
+            ))}
+          </div>
+        </Tabs>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <OperationsPageTemplate
       className={RUNTIME_PAGE_CLASS}
       header={(
         <PageHeader
-          {...withHelpId({
-            title: 'Payload Simulator',
-            subtitle: 'Run a recent event or a guided sample through PlugCore’s processing, shaping, and routing logic without performing real delivery.',
-          }, 'payload-simulator')}
+          title="Payload simulator"
+          subtitle="Preview routing, shaping, and destination payloads without real delivery."
+          helpId="payload-simulator"
         />
-      )}
-      lead={simulation ? (
-        <MetricGrid className={RUNTIME_METRIC_STRIP_CLASS}>
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Source"
-            value={simulation.source?.type === 'recent'
-              ? `Recent #${simulation.source?.seq ?? '?'}`
-              : 'Guided sample'}
-            detail={buildLeadSourceDetail(simulation.source)}
-          />
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Primary Evidence"
-            value={activeEvidence?.tabLabel ?? 'Routing summary'}
-            detail={activeEvidence?.meta ?? 'Review the currently selected evidence stage.'}
-          />
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Matched Routes"
-            value={routingEntries.length > 0 ? `${formatNumber(matchedRouteCount)} / ${formatNumber(routingEntries.length)}` : '0'}
-            detail={buildMatchedRouteDetail(routingEntries)}
-          />
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Schema Profile"
-            value={simulation.policy?.schemaProfile ?? 'plugcore'}
-            detail={simulation.droppedByProcessor
-              ? `Processor dropped the event${typeof simulation.droppedByProcessor === 'string' ? ` (${simulation.droppedByProcessor})` : ''} before emission.`
-              : `${formatNumber(processorCount)} processor${processorCount === 1 ? '' : 's'} active in the simulated path`}
-          />
-        </MetricGrid>
-      ) : (
-        <MetricGrid className={cn(RUNTIME_METRIC_STRIP_CLASS, 'hidden min-[721px]:grid')}>
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Source Mode"
-            value={sourceType === 'recent' ? 'Recent event' : 'Guided sample'}
-            detail={sourceType === 'recent'
-              ? `${formatNumber(recentEvents.length)} buffered event(s) are currently available for replay.`
-              : 'Shape a request or response manually before traffic exists.'}
-          />
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Replay Buffer"
-            value={recentEventsUnavailable ? 'Unavailable' : formatNumber(recentEvents.length)}
-            detail={recentEventsUnavailable
-              ? 'The live recent-event buffer is unavailable until the admin API reconnects.'
-              : recentEventsLoading
-                ? 'Loading the recent-event buffer for replay.'
-                : 'The simulator uses the same live buffer as Live events.'}
-          />
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Preview Targets"
-            value={configUnavailable ? 'Loading' : formatNumber(targetOptionCount)}
-            detail={configUnavailable
-              ? 'Routing-only previews remain available while PlugCore reloads config.'
-              : 'Concrete outputs and reusable templates appear here when the live config exposes them.'}
-          />
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Override Config"
-            value={overrideConfig.trim() ? 'Loaded' : 'Off'}
-            detail={overrideConfig.trim()
-              ? 'The next run will simulate against the draft override JSON in the rail.'
-              : 'Runs currently use the persisted config unless you add an override.'}
-          />
-        </MetricGrid>
       )}
       notices={(
         <>
           {configUnavailable ? (
             <Notice tone="warning">
-              PlugCore could not load the current logging config. You can still run a routing summary, but output and template choices may be incomplete until the config reloads.
+              Config unavailable. Routing-summary previews still work.
               <div className={BUTTON_ROW_CLASS}>
-                <Button onClick={() => void configQuery.refetch()}>Retry loading config</Button>
+                <Button onClick={() => void configQuery.refetch()}>Retry</Button>
               </div>
             </Notice>
           ) : configLoading ? (
-            <Notice tone="info">
-              Loading the current logging config so the simulator can offer the right outputs and templates.
-            </Notice>
+            <Notice tone="info">Loading config…</Notice>
           ) : null}
 
           {sourceType === 'recent' ? (
             recentEventsUnavailable ? (
               <Notice tone="danger">
-                PlugCore could not load recent events for replay. Retry the live buffer or switch to the guided sample path.
+                Recent events unavailable. Switch to guided sample or retry.
                 <div className={BUTTON_ROW_CLASS}>
-                  <Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>
+                  <Button onClick={() => void recentEventsQuery.refetch()}>Retry</Button>
                 </div>
-              </Notice>
-            ) : recentEventsLoading ? (
-              <Notice tone="info">
-                Loading recent events so you can replay a real request or response through the simulator.
-              </Notice>
-            ) : recentEvents.length === 0 ? (
-              <Notice tone="info">
-                No recent events are buffered yet. Send traffic through PlugCore or use the guided sample to preview routing.
               </Notice>
             ) : null
           ) : null}
         </>
       )}
-      workspace={!simulation ? (
-        <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(15rem,17rem)]">
-          <Card className={RUNTIME_WORKSPACE_CARD_CLASS}>
-            <section className={SURFACE_SECTION_CLASS}>
-              <div className={SURFACE_SECTION_HEAD_CLASS}>
-                <div className={SURFACE_COPY_CLASS}>
-                  <p className={EYEBROW_CLASS}>Ready to simulate</p>
-                  <h2 className={SECTION_TITLE_CLASS}>Replay live traffic or shape a guided sample</h2>
-                  <p className={BODY_TEXT_CLASS}>
-                    Choose the source on the right, then run the simulator to preview routing, canonical events,
-                    schema shaping, and destination payloads without performing real delivery.
-                  </p>
-                </div>
-              </div>
-              <div className="grid gap-5 min-[960px]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
-                <div className="grid gap-4">
-                  <section className={SURFACE_SECTION_CLASS}>
-                    <div className={SURFACE_COPY_CLASS}>
-                      <h3 className={SECTION_TITLE_CLASS}>Promote one dominant result</h3>
-                      <p className={BODY_TEXT_CLASS}>
-                        Every run promotes one summary first, keeps run facts directly beneath it, and only then opens
-                        the JSON evidence tabs. You never have to decode four equal-weight payload blocks before you
-                        understand what PlugCore decided.
-                      </p>
-                    </div>
-                  </section>
-                  <section className={SURFACE_SECTION_CLASS}>
-                    <div className={SURFACE_COPY_CLASS}>
-                      <h3 className={SECTION_TITLE_CLASS}>Use it before traffic exists</h3>
-                      <p className={BODY_TEXT_CLASS}>
-                        Recent events reuse the same live buffer as Event Inspector. Guided samples stay useful when
-                        you need to validate routing, privacy, and serialization before production traffic reaches the sidecar.
-                      </p>
-                    </div>
-                  </section>
-                </div>
-
-                <section className={SURFACE_SECTION_CLASS}>
-                  <div className={SURFACE_SECTION_HEAD_CLASS}>
-                    <div className={SECTION_COPY_CLASS}>
-                      <h3 className={SECTION_TITLE_CLASS}>Next run snapshot</h3>
-                      <p className={TABLE_SUBTLE_CLASS}>The rail owns the input; this summary tells you what the next run will inspect.</p>
-                    </div>
-                  </div>
-                  <KeyValueList
-                    entries={buildPreviewSnapshotEntries(
-                      sourceType,
-                      recentEventsLoading,
-                      recentEventsUnavailable,
-                      recentEvents.length,
-                      targetOptionCount,
-                      overrideConfig.trim().length > 0,
-                    )}
-                  />
-                </section>
-              </div>
-            </section>
-          </Card>
-
-          <aside className={cn(SUPPORT_RAIL_CLASS, 'min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.2rem)]')}>
-            {simulatorInput}
-            <section className={SURFACE_SECTION_CLASS}>
-              <div className={SURFACE_SECTION_HEAD_CLASS}>
-                <div className={SURFACE_COPY_CLASS}>
-                  <h3 className={SECTION_TITLE_CLASS}>What the next run checks</h3>
-                  <p className={BODY_TEXT_CLASS}>
-                    The simulator always returns routing evidence first, then canonical and schema-shaped payloads,
-                    and finally destination-specific serialization when you choose a concrete target.
-                  </p>
-                </div>
-              </div>
-              <KeyValueList
-                entries={[
-                  { label: 'Summary', value: 'Source, target, and matched-route posture' },
-                  { label: 'Run facts', value: 'Route, result, and routing coverage' },
-                  { label: 'Evidence', value: 'Routing, canonical, schema, and target payload tabs' },
-                ]}
-              />
-            </section>
-          </aside>
-        </div>
-      ) : (
-        <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(15rem,17rem)]">
-          <Card className={RUNTIME_WORKSPACE_CARD_CLASS}>
-            <section className={SURFACE_SECTION_CLASS}>
-              <div className={SURFACE_SECTION_HEAD_CLASS}>
-                <div className={SURFACE_COPY_CLASS}>
-                  <p className={EYEBROW_CLASS}>Simulation result</p>
-                  <h2 className={SECTION_TITLE_CLASS}>Routing and payload preview</h2>
-                  <p className={BODY_TEXT_CLASS}>{sourceSummary}</p>
-                </div>
-              </div>
-              <div className={INLINE_BADGE_LIST_CLASS}>
-                <Badge tone="default">{getTargetLabel(target, targetOptions)}</Badge>
-                <Badge tone={matchedRouteCount > 0 ? 'success' : 'warning'}>
-                  {routingEntries.length > 0
-                    ? `${formatNumber(matchedRouteCount)} of ${formatNumber(routingEntries.length)} matched`
-                    : 'No routes configured'}
-                </Badge>
-                <Badge tone="info">{activeEvidence?.tabLabel ?? 'Routing summary'}</Badge>
-                {simulation.droppedByProcessor ? <Badge tone="warning">Dropped before emission</Badge> : null}
-              </div>
-            </section>
-
-            {simulation.droppedByProcessor ? (
-              <Notice tone="warning">
-                A processor dropped this event before PlugCore emitted a canonical log event. Review the routing summary and processor result below before changing production config.
-              </Notice>
-            ) : null}
-
-            <section className={SURFACE_SECTION_CLASS}>
-              <div className={SURFACE_SECTION_HEAD_CLASS}>
-                <div className={SECTION_COPY_CLASS}>
-                  <h3 className={SECTION_TITLE_CLASS}>Run facts</h3>
-                  <p className={TABLE_SUBTLE_CLASS}>Keep the operator decision points visible before you dive into the full JSON evidence.</p>
-                </div>
-              </div>
-              <KeyValueList entries={buildRunFactEntries(simulation, routingEntries, getTargetLabel(target, targetOptions))} />
-            </section>
-
-            <section className={SURFACE_SECTION_CLASS}>
-              <Tabs
-                className="grid gap-4"
-                value={activeEvidence?.id ?? selectedEvidenceView}
-                onValueChange={(nextValue) => setSelectedEvidenceView(nextValue as EvidenceViewId)}
-              >
-                <div className={SURFACE_SECTION_HEAD_CLASS}>
-                  <div className={SECTION_COPY_CLASS}>
-                    <h3 className={SECTION_TITLE_CLASS}>{activeEvidence?.stageTitle ?? 'Routing summary'}</h3>
-                    <p className={TABLE_SUBTLE_CLASS}>{activeEvidence?.stageSummary ?? 'Inspect the exact routing outcome for this simulation.'}</p>
-                  </div>
-                </div>
-
-                <TabsList
-                  aria-label="Simulation evidence views"
-                  className="simulator-evidence-tabs grid h-auto w-full grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 rounded-none border-0 bg-transparent p-0"
-                >
-                  {evidenceViews.map((view) => (
-                    <TabsTrigger
-                      key={view.id}
-                      className="simulator-evidence-tab h-auto w-full flex-col items-start justify-start gap-2 rounded-none border-0 border-t border-[var(--border-subtle)] bg-transparent px-0 py-4 text-left text-[var(--text)] shadow-none hover:border-[var(--border-strong)] hover:text-[var(--accent-deep)] data-[state=active]:border-[var(--accent-border)] data-[state=active]:bg-[hsl(204_66%_47%_/_0.05)] data-[state=active]:text-[var(--accent-deep)]"
-                      id={`simulation-evidence-tab-${view.id}`}
-                      onClick={() => setSelectedEvidenceView(view.id)}
-                      value={view.id}
-                    >
-                      <span className="text-base font-semibold leading-[1.35]">{view.tabLabel}</span>
-                      <span className="text-[var(--type-secondary-label)] font-[var(--weight-secondary-label)] uppercase tracking-[0.1em] text-[var(--text-muted)]">
-                        {view.meta}
-                      </span>
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-
-                {evidenceViews.map((view) => (
-                  <TabsContent
-                    key={view.id}
-                    className="mt-0"
-                    id={`simulation-evidence-panel-${view.id}`}
-                    value={view.id}
-                  >
-                    {view.value ? (
-                      <CodeBlock className={`${view.codeClassName} min-h-[22rem]`} language="json" value={safeJsonStringify(view.value)} />
-                    ) : (
-                      <EmptyState title={view.emptyTitle} message={view.emptyMessage} />
-                    )}
-                  </TabsContent>
-                ))}
-              </Tabs>
-            </section>
-          </Card>
-
-          <aside className={cn(SUPPORT_RAIL_CLASS, 'min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.2rem)]')}>
-            {simulatorInput}
-            <section className={SURFACE_SECTION_CLASS}>
-              <div className={SURFACE_SECTION_HEAD_CLASS}>
-                <div className={SURFACE_COPY_CLASS}>
-                  <h3 className={SECTION_TITLE_CLASS}>Policy context</h3>
-                  <p className={BODY_TEXT_CLASS}>Schema, processors, enrichment, and privacy posture that shaped this preview.</p>
-                </div>
-              </div>
-              <KeyValueList entries={buildPolicyEntries(simulation.policy)} />
-            </section>
-          </aside>
+      workspace={(
+        <div className="grid gap-0">
+          {setupBar}
+          {simulation ? resultWorkspace : idleWorkspace}
         </div>
       )}
     />
   );
 }
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function parseOptionalStatusCode(value: string): number | undefined {
   const trimmed = value.trim();
@@ -762,7 +750,6 @@ function buildEvidenceViews(
       stageTitle: 'Destination payload preview',
       stageSummary: 'Inspect the final request body PlugCore would deliver after schema shaping, routing, and target-specific payload formatting.',
       value: simulation?.targetPreview ?? null,
-      codeClassName: EMPHASIS_CODE_BLOCK_CLASS,
       emptyTitle: 'Routing summary only',
       emptyMessage: 'Choose a concrete output or reusable template to preview the final destination payload.',
       meta: getTargetPreviewMeta(simulation?.targetPreview),
@@ -773,7 +760,6 @@ function buildEvidenceViews(
       stageTitle: 'Schema-shaped preview',
       stageSummary: 'Validate the event after PlugCore applies the active schema profile and before any target-specific serialization kicks in.',
       value: simulation?.shapedEvent ?? null,
-      codeClassName: RUNTIME_CODE_BLOCK_CLASS,
       emptyTitle: 'No shaped preview available',
       emptyMessage: 'PlugCore did not produce a schema-shaped event for this simulation.',
       meta: simulation?.policy?.schemaProfile ?? 'Schema profile',
@@ -784,7 +770,6 @@ function buildEvidenceViews(
       stageTitle: 'Canonical event preview',
       stageSummary: 'Inspect the emitted PlugCore event before schema shaping or delivery-specific transformations change the payload.',
       value: simulation?.canonicalEvent ?? null,
-      codeClassName: RUNTIME_CODE_BLOCK_CLASS,
       emptyTitle: 'No canonical event emitted',
       emptyMessage: 'This simulation did not produce a canonical event preview.',
       meta: simulation?.droppedByProcessor ? 'Dropped before emission' : 'Pre-schema evidence',
@@ -795,7 +780,6 @@ function buildEvidenceViews(
       stageTitle: 'Routing summary',
       stageSummary: 'See which configured outputs or templates matched this event before you inspect the payload details.',
       value: simulation?.routing ?? null,
-      codeClassName: RUNTIME_CODE_BLOCK_CLASS,
       emptyTitle: 'No routing summary available',
       emptyMessage: 'PlugCore did not return routing details for this simulation.',
       meta: routingEntries.length > 0
@@ -803,47 +787,6 @@ function buildEvidenceViews(
         : 'No outputs configured',
     },
   ];
-}
-
-function buildSimulationSourceSummary(source: SimulationPreview['source']): string {
-  if (!source) {
-    return 'Inspect exactly how PlugCore would route and shape this event.';
-  }
-
-  const sourceLabel = source.type === 'recent'
-    ? `Recent event #${source.seq ?? '?'}`
-    : 'Guided sample';
-  const routeLabel = [source.method, source.path].filter(Boolean).join(' ');
-  const statusLabel = typeof source.statusCode === 'number' ? ` -> ${source.statusCode}` : '';
-  const channelLabel = source.channel ? ` on the ${source.channel} channel` : '';
-
-  return `${sourceLabel}${routeLabel ? ` replaying ${routeLabel}` : ''}${statusLabel}${channelLabel}.`;
-}
-
-function buildLeadSourceDetail(source: SimulationPreview['source']): string {
-  const routeLabel = [source?.method, source?.path].filter(Boolean).join(' ');
-  const channelLabel = source?.channel ? `${source.channel} channel` : 'Runtime source';
-  if (!routeLabel) {
-    return channelLabel;
-  }
-  if (typeof source?.statusCode === 'number') {
-    return `${routeLabel} -> ${source.statusCode} on the ${channelLabel}`;
-  }
-  return `${routeLabel} on the ${channelLabel}`;
-}
-
-function buildMatchedRouteDetail(routingEntries: SimulationRoutingEntry[]): string {
-  const matchedLabels = routingEntries
-    .filter((entry) => entry.matched)
-    .map((entry) => entry.label ?? entry.id ?? 'matched output');
-
-  if (matchedLabels.length === 0) {
-    return routingEntries.length > 0
-      ? 'Configured outputs stay visible even when none of them matched this event.'
-      : 'Routing-only preview until the live config exposes outputs or templates.';
-  }
-
-  return summarizeList(matchedLabels, 'Matched outputs');
 }
 
 function buildPreviewSnapshotEntries(
@@ -856,24 +799,24 @@ function buildPreviewSnapshotEntries(
 ): Array<{ label: string; value: string }> {
   return [
     {
-      label: 'Source mode',
+      label: 'Source',
       value: sourceType === 'recent' ? 'Recent event replay' : 'Guided sample',
     },
     {
-      label: 'Replay buffer',
+      label: 'Buffer',
       value: recentEventsUnavailable
         ? 'Unavailable'
         : recentEventsLoading
-          ? 'Loading recent events'
-          : `${formatNumber(recentEventCount)} buffered event(s)`,
+          ? 'Loading'
+          : `${formatNumber(recentEventCount)} event(s)`,
     },
     {
-      label: 'Preview targets',
-      value: `${formatNumber(targetOptionCount)} concrete output or template option(s)`,
+      label: 'Targets',
+      value: `${formatNumber(targetOptionCount)} available`,
     },
     {
-      label: 'Override config',
-      value: hasOverrideConfig ? 'Draft override loaded' : 'Using persisted config',
+      label: 'Override',
+      value: hasOverrideConfig ? 'Draft loaded' : 'Off',
     },
   ];
 }
@@ -913,41 +856,6 @@ function buildRunFactEntries(
   ];
 }
 
-function buildPolicyEntries(
-  policy: SimulationPreview['policy'],
-): Array<{ label: string; value: string }> {
-  const enrichmentProfiles = summarizeList(policy?.enrichmentProfiles, 'None');
-  const processorLabels = summarizeList(
-    policy?.processors?.map((processor) => processor.name ?? processor.id ?? processor.type ?? 'processor'),
-    'No processors',
-  );
-  const redactionLabel = policy?.privacy?.redaction?.template
-    ?? policy?.privacy?.redaction?.profile
-    ?? 'Default redaction';
-  const maskingLabel = policy?.privacy?.masking?.enabled
-    ? policy.privacy.masking.template ?? `${formatNumber(policy.privacy.masking.maskFields?.length ?? 0)} masked field rule(s)`
-    : 'Masking disabled';
-
-  return [
-    {
-      label: 'Schema profile',
-      value: policy?.schemaProfile ?? 'plugcore',
-    },
-    {
-      label: 'Enrichment',
-      value: enrichmentProfiles,
-    },
-    {
-      label: 'Processors',
-      value: processorLabels,
-    },
-    {
-      label: 'Privacy',
-      value: `${redactionLabel} / ${maskingLabel}`,
-    },
-  ];
-}
-
 function getTargetLabel(value: string, options: Array<{ value: string; label: string }>): string {
   const selectedOption = options.find((option) => option.value === value);
   return selectedOption?.label ?? 'Routing summary only';
@@ -969,14 +877,3 @@ function getTargetPreviewMeta(targetPreview: unknown): string {
   return `${transport} · ${label}`;
 }
 
-function summarizeList(values: string[] | undefined, emptyLabel: string, limit = 2): string {
-  if (!values || values.length === 0) {
-    return emptyLabel;
-  }
-
-  if (values.length <= limit) {
-    return values.join(', ');
-  }
-
-  return `${values.slice(0, limit).join(', ')} +${values.length - limit} more`;
-}

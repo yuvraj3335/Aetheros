@@ -1,11 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-import { AuthoringGuide, AuthoringLeadBand, AuthoringSection } from '../components/authoring.js';
-import { AuthoringPageTemplate } from '../components/page-templates.js';
+import { useMemo, useState, type ReactNode } from 'react';
+import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Button,
-  Card,
-  CodeBlock,
+  ConfigViewer,
   EmptyState,
   Field,
   Notice,
@@ -18,15 +16,6 @@ import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/u
 import { api, recentEventsQueryOptions } from '../lib/api.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import {
-  BODY_TEXT_CLASS,
-  BUTTON_ROW_CLASS,
-  EYEBROW_CLASS,
-  INLINE_META_CLASS,
-  MUTED_COPY_CLASS,
-  SECTION_TITLE_CLASS,
-  SURFACE_CARD_CLASS,
-} from '../lib/ui-classnames.js';
 
 type ProcessingKind = 'enrichment-profile' | 'processor-template' | 'redaction-profile' | 'masking-profile';
 
@@ -89,20 +78,18 @@ const DEFAULT_PRIVACY_SAMPLE: PrivacySampleDraft = {
   state: '{\n  "_log.customerEmail": "user@example.com"\n}',
 };
 
-const ACTIVE_CARD_CLASS = `${SURFACE_CARD_CLASS} min-w-0 [&_[data-slot=card-content]]:gap-6`;
-const ACTIVE_HEADER_CLASS = 'grid gap-3 border-b border-[var(--border-subtle)] pb-4';
-const LIBRARY_HEADER_CLASS = 'flex flex-wrap items-start justify-between gap-4';
-const LIBRARY_COPY_CLASS = 'grid min-w-0 gap-2';
-const LIBRARY_SECTION_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
-const LIBRARY_ROW_CLASS = 'grid gap-3 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-0';
-const LIBRARY_ROW_HEADER_CLASS = 'flex flex-wrap items-start justify-between gap-4';
-const LIBRARY_ROW_TITLE_CLASS = 'flex flex-wrap items-center gap-2';
-const LIBRARY_ROW_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-start justify-start min-[960px]:justify-end`;
-const PREVIEW_SECTION_CLASS = 'grid gap-4 border-t border-[var(--border-subtle)] pt-4';
-const PREVIEW_GRID_CLASS = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]';
-
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
   return (helpId ? { ...props, helpId } : props) as Props;
+}
+
+function FormField({ label, hint, children }: { label: string; hint?: string; children: ReactNode }): JSX.Element {
+  return (
+    <div className="grid gap-1.5">
+      <span className="text-[0.8rem] font-[500] text-[var(--text)]">{label}</span>
+      {hint ? <p className="m-0 -mt-0.5 text-[0.73rem] leading-snug text-[var(--text-muted)]">{hint}</p> : null}
+      {children}
+    </div>
+  );
 }
 
 function countEntries(value: Record<string, unknown> | undefined): number {
@@ -405,457 +392,392 @@ export function ProcessingPage(): JSX.Element {
     },
   });
 
-  const draftCard = activePanel === 'draft' ? (
-    <Card
-      {...withHelpId({
-        title: 'Create or update processing assets',
-        subtitle: 'Open one focused processing draft only when you are actively changing an enrichment, processor, redaction, or masking asset.',
-        className: ACTIVE_CARD_CLASS,
-      }, 'enrichment-profiles')}
-    >
-      <div className={ACTIVE_HEADER_CLASS}>
-        <div>
-          <p className={EYEBROW_CLASS}>Active draft</p>
-          <h2 className={SECTION_TITLE_CLASS}>Keep one processing asset in focus</h2>
-          <p className={MUTED_COPY_CLASS}>
-            Start from the live library, then open a draft only for the asset you are naming, shaping, and validating
-            through config history.
-          </p>
-        </div>
-      </div>
+  // Suppress unused-variable lint for computed labels used only in future rail
+  void activeFocusLabel;
+  void activeAssetLabel;
+  void draftPreviewStatus;
 
-      <AuthoringSection
-        title="Asset details"
-        summary="Choose whether you are editing enrichment, processors, redaction, or masking, then name the reusable asset clearly before you define its JSON."
-      >
-        <Field {...withHelpId({ label: 'Kind' }, getProcessingDraftHelpId(draft.kind))}>
-          <SelectInput
-            value={draft.kind}
-            onChange={(event) => setDraftValue('kind', event.currentTarget.value as ProcessingKind)}
-          >
-            <option value="enrichment-profile">Enrichment profile</option>
-            <option value="processor-template">Processor template</option>
-            <option value="redaction-profile">Redaction profile</option>
-            <option value="masking-profile">Masking profile</option>
-          </SelectInput>
-        </Field>
-        <Field {...withHelpId({ label: 'Name' }, getProcessingDraftHelpId(draft.kind))}>
-          <TextInput value={draft.name} onChange={(event) => setDraftValue('name', event.currentTarget.value)} />
-        </Field>
-        <Field {...withHelpId({ label: 'Change summary' }, getProcessingDraftHelpId(draft.kind))}>
-          <TextInput value={draft.changeSummary} onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)} />
-        </Field>
-      </AuthoringSection>
-
-      <AuthoringSection
-        title="Template / profile JSON"
-        summary="Paste the exact reusable processing or privacy payload you want the runtime to resolve."
-        layout="stack"
-      >
-        <Field {...withHelpId({ label: 'Template / profile JSON' }, getProcessingDraftHelpId(draft.kind))}>
-          <TextArea
-            rows={14}
-            value={draft.json}
-            onChange={(event) => setDraftValue('json', event.currentTarget.value)}
-            placeholder='{"staticFields":{"team":"payments"}}'
-          />
-        </Field>
-      </AuthoringSection>
-
-      {!isProcessingDraftPristine(draft) ? (
-        <section className={PREVIEW_SECTION_CLASS}>
-          <div className={LIBRARY_COPY_CLASS}>
-            <p className={EYEBROW_CLASS}>Merged review</p>
-            <h3 className={SECTION_TITLE_CLASS}>Check the resolved processing config before you apply it</h3>
-            <p className={BODY_TEXT_CLASS}>
-              Keep the merged preview secondary to the draft. Review it once the reusable asset itself reads clearly.
-            </p>
+  const notices = (
+    <>
+      {pluginQuery.isLoading ? (
+        <Notice tone="info">Loading processing config&hellip;</Notice>
+      ) : pluginQuery.isError ? (
+        <Notice tone="danger">
+          Could not load processing config.
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button onClick={() => void pluginQuery.refetch()}>Retry</Button>
           </div>
-          {preview?.error ? (
-            <Notice tone="danger">{preview.error}</Notice>
-          ) : preview ? (
-            <CodeBlock language="json" value={JSON.stringify(preview.config, null, 2)} />
-          ) : null}
-        </section>
+        </Notice>
       ) : null}
+    </>
+  );
 
-      <div className={BUTTON_ROW_CLASS}>
-        <Button busy={applyMutation.isPending} tone="primary" disabled={!preview || !!preview.error} onClick={applyDraft}>
-          Apply processing config
-        </Button>
-        <Button disabled={!preview || !!preview.error} onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-processing-draft.yaml') : undefined}>
-          Export YAML
-        </Button>
-        <Button onClick={() => setShowPrivacyPreview((current) => !current)}>
-          {showPrivacyPreview ? 'Hide privacy preview' : 'Open privacy preview'}
-        </Button>
-        <Button onClick={closeActivePanel}>Back to library</Button>
-      </div>
-    </Card>
-  ) : null;
-
-  const reviewCard = activePanel === 'review' && reviewTarget ? (
-    <Card
-      {...withHelpId({
-        title: 'Review processing JSON',
-        subtitle: 'Inspect one live processing asset before you branch a focused draft or run privacy checks against it.',
-        className: ACTIVE_CARD_CLASS,
-      }, getProcessingDraftHelpId(reviewTarget.kind))}
-    >
-      <div className={ACTIVE_HEADER_CLASS}>
-        <div>
-          <p className={EYEBROW_CLASS}>{reviewTarget.kindLabel}</p>
-          <h2 className={SECTION_TITLE_CLASS}>{reviewTarget.title}</h2>
-          <p className={MUTED_COPY_CLASS}>{reviewTarget.detail}</p>
-        </div>
-      </div>
-
-      <CodeBlock language="json" value={JSON.stringify(reviewTarget.value, null, 2)} />
-
-      <div className={BUTTON_ROW_CLASS}>
-        <Button tone="primary" onClick={() => openDraftFromItem(reviewTarget)}>Edit draft</Button>
-        <Button onClick={() => setShowPrivacyPreview(true)}>Open privacy preview</Button>
-        <Button onClick={closeActivePanel}>Back to library</Button>
-      </div>
-    </Card>
-  ) : null;
-
-  const libraryCard = (
-    <Card
-      {...withHelpId({
-        title: 'Processing library',
-        subtitle: 'Scan the live enrichment, processor, and privacy assets first, then open focused editors or previews only for the asset you are actively changing.',
-        className: ACTIVE_CARD_CLASS,
-      }, 'enrichment-profiles')}
-    >
-      <div className={LIBRARY_HEADER_CLASS}>
-        <div className={LIBRARY_COPY_CLASS}>
-          <p className={EYEBROW_CLASS}>Library-first workflow</p>
-          <h2 className={SECTION_TITLE_CLASS}>Start from the live transform inventory</h2>
-          <p className={MUTED_COPY_CLASS}>
-            Processing should read like a managed library, not a stack of blank editors. Compare the live assets first,
-            then open the editor or privacy preview only when you are actively validating one change.
-          </p>
-        </div>
-        <div className={BUTTON_ROW_CLASS}>
-          <Button tone="primary" onClick={() => openNewDraft()}>
-            Create processing asset
-          </Button>
-          <Button onClick={() => setShowPrivacyPreview((current) => !current)}>
-            {showPrivacyPreview ? 'Hide privacy preview' : 'Open privacy preview'}
-          </Button>
-          {(activePanel || showPrivacyPreview) ? <Button onClick={closeAllPanels}>Close active panels</Button> : null}
-        </div>
-      </div>
-
-      {totalProcessingAssets === 0 ? (
-        <EmptyState
-          actions={<Button tone="primary" onClick={() => openNewDraft()}>Create processing asset</Button>}
-          title="No reusable processing assets live yet."
-          message="Create an enrichment, processor, redaction, or masking asset when you are ready to add the first reusable building block."
+  return (
+    <OperationsPageTemplate
+      header={(
+        <PageHeader
+          title="Processing"
+          subtitle="Enrichment, processors, and privacy profiles."
         />
-      ) : (
-        <div className="grid gap-5">
-          {processingLibrarySections.map((section) => (
-            <section key={section.key} className={LIBRARY_SECTION_CLASS}>
-              <div className={LIBRARY_HEADER_CLASS}>
-                <div className={LIBRARY_COPY_CLASS}>
-                  <p className={EYEBROW_CLASS}>{section.count} live</p>
-                  <h3 className={SECTION_TITLE_CLASS}>{section.title}</h3>
-                  <p className={BODY_TEXT_CLASS}>{section.summary}</p>
+      )}
+      notices={notices}
+      workspace={(
+        <div className="grid gap-0">
+
+          {/* Toolbar row */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+            <div>
+              <p className="m-0 text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">
+                Processing library
+              </p>
+              {totalProcessingAssets > 0 && (
+                <p className="mt-0.5 text-[0.82rem] text-[var(--text-muted)]">
+                  {totalProcessingAssets} asset{totalProcessingAssets !== 1 ? 's' : ''}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                tone="ghost"
+                onClick={() => setShowPrivacyPreview((current) => !current)}
+              >
+                {showPrivacyPreview ? 'Hide privacy preview' : 'Privacy preview'}
+              </Button>
+              <Button tone="primary" onClick={() => openNewDraft()}>
+                Create asset
+              </Button>
+            </div>
+          </div>
+
+          {/* Draft panel (inline, only when activePanel === 'draft') */}
+          {activePanel === 'draft' && (
+            <div className="mt-5 border-b border-[var(--border-subtle)] pb-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-5">
+                <div>
+                  <p className="m-0 text-[0.67rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">
+                    {draftKindLabel}
+                  </p>
+                  <h2 className="m-0 mt-1 text-[1.05rem] font-[620] leading-[1.2] tracking-[-0.025em] text-[var(--text)]">
+                    {draft.name.trim() || 'New asset'}
+                  </h2>
+                </div>
+                <Button tone="ghost" onClick={closeActivePanel}>Back</Button>
+              </div>
+
+              <div className="grid gap-x-8 gap-y-5 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+                {/* Left: fields */}
+                <div className="grid content-start gap-4">
+                  <FormField label="Kind">
+                    <SelectInput
+                      value={draft.kind}
+                      onChange={(event) => setDraftValue('kind', event.currentTarget.value as ProcessingKind)}
+                    >
+                      <option value="enrichment-profile">Enrichment profile</option>
+                      <option value="processor-template">Processor template</option>
+                      <option value="redaction-profile">Redaction profile</option>
+                      <option value="masking-profile">Masking profile</option>
+                    </SelectInput>
+                  </FormField>
+                  <FormField label="Name">
+                    <TextInput
+                      value={draft.name}
+                      onChange={(event) => setDraftValue('name', event.currentTarget.value)}
+                    />
+                  </FormField>
+                  <FormField label="Change summary">
+                    <TextInput
+                      value={draft.changeSummary}
+                      onChange={(event) => setDraftValue('changeSummary', event.currentTarget.value)}
+                    />
+                  </FormField>
+                  <FormField label="Template / profile JSON">
+                    <TextArea
+                      className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
+                      rows={14}
+                      value={draft.json}
+                      onChange={(event) => setDraftValue('json', event.currentTarget.value)}
+                      placeholder='{"staticFields":{"team":"payments"}}'
+                    />
+                  </FormField>
+                </div>
+
+                {/* Right: merged preview */}
+                <div className="grid content-start gap-3">
+                  <ConfigViewer
+                    title="Merged preview"
+                    meta="JSON"
+                    value={preview && !preview.error ? JSON.stringify(preview.config, null, 2) : undefined}
+                    error={preview?.error}
+                    empty="Fill in the draft to see a merged config preview."
+                  />
                 </div>
               </div>
 
-              {section.items.length > 0 ? (
-                <div className="grid gap-2">
-                  {section.items.map((item) => (
-                    <article key={item.key} className={LIBRARY_ROW_CLASS}>
-                      <div className={LIBRARY_ROW_HEADER_CLASS}>
-                        <div className={LIBRARY_COPY_CLASS}>
-                          <div className={LIBRARY_ROW_TITLE_CLASS}>
-                            <h4 className={SECTION_TITLE_CLASS}>{item.title}</h4>
-                            <span className={INLINE_META_CLASS}>{item.kindLabel}</span>
-                          </div>
-                          <p className={BODY_TEXT_CLASS}>{item.detail}</p>
-                        </div>
-                        <div className={LIBRARY_ROW_ACTIONS_CLASS}>
-                          <Button onClick={() => openDraftFromItem(item)}>Edit draft</Button>
-                          <Button tone="ghost" onClick={() => openReviewForItem(item)}>Review JSON</Button>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
+              <div className="mt-5 flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-4">
+                <Button
+                  busy={applyMutation.isPending}
+                  tone="primary"
+                  disabled={!preview || !!preview.error}
+                  onClick={() => void applyDraft()}
+                >
+                  Apply
+                </Button>
+                <Button
+                  disabled={!preview || !!preview.error}
+                  onClick={() => preview && !preview.error
+                    ? downloadLoggingConfig(preview.config as never, 'plugcore-processing-draft.yaml')
+                    : undefined}
+                >
+                  Export YAML
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Review panel (inline, only when activePanel === 'review' && reviewTarget) */}
+          {activePanel === 'review' && reviewTarget && (
+            <div className="mt-5 border-b border-[var(--border-subtle)] pb-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+                <div>
+                  <p className="m-0 text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">
+                    {reviewTarget.kindLabel}
+                  </p>
+                  <h2 className="m-0 mt-0.5 text-[0.95rem] font-[600] leading-[1.25] tracking-[-0.02em] text-[var(--text)]">
+                    {reviewTarget.title}
+                  </h2>
                 </div>
-              ) : (
-                <Notice tone="info">{section.emptyMessage}</Notice>
-              )}
-            </section>
-          ))}
-        </div>
-      )}
-    </Card>
-  );
-
-  const privacyPreviewCard = showPrivacyPreview ? (
-    <Card
-      {...withHelpId({
-        title: 'Privacy preview',
-        subtitle: 'Run a safe before/after comparison only when you are actively validating a processing change.',
-        className: ACTIVE_CARD_CLASS,
-      }, 'privacy-preview')}
-    >
-      <div className={ACTIVE_HEADER_CLASS}>
-        <div>
-          <p className={EYEBROW_CLASS}>Preview evidence</p>
-          <h2 className={SECTION_TITLE_CLASS}>Compare one event before and after your privacy policy</h2>
-          <p className={MUTED_COPY_CLASS}>
-            Keep the preview off the page until you need it. When it is open, it should validate one concrete change,
-            not compete with the full library scan.
-          </p>
-        </div>
-        <div className="grid gap-3">
-          <p className={EYEBROW_CLASS}>Preview mode</p>
-          <p className={BODY_TEXT_CLASS}>
-            {privacySource === 'recent' ? 'Recent event' : 'Guided sample'} {activeConfigOverride ? 'with current draft override' : 'using live config'}
-          </p>
-          <div className={BUTTON_ROW_CLASS}>
-            <Button busy={privacyMutation.isPending} tone="primary" onClick={() => privacyMutation.mutate()}>
-              {privacyMutation.isPending ? 'Running...' : 'Run privacy preview'}
-            </Button>
-            <Button onClick={() => setShowPrivacyPreview(false)}>Hide preview</Button>
-          </div>
-        </div>
-      </div>
-
-      {recentEventsQuery.isError ? (
-        <Notice tone="warning">Recent events are unavailable right now. Switch to the guided sample to keep reviewing privacy behavior.</Notice>
-      ) : null}
-
-      <AuthoringSection
-        title="Preview source"
-        summary="Choose whether the preview should start from a recent event already captured by PlugCore or from a guided sample you can edit directly."
-      >
-        <Field {...withHelpId({ label: 'Source type' }, 'privacy-preview')}>
-          <SelectInput value={privacySource} onChange={(event) => setPrivacySource(event.currentTarget.value as 'recent' | 'sample')}>
-            <option value="sample">Guided sample</option>
-            <option value="recent">Recent event</option>
-          </SelectInput>
-        </Field>
-        {privacySource === 'recent' ? (
-          <Field {...withHelpId({ label: 'Recent event' }, 'privacy-preview')}>
-            <SelectInput value={privacySeq} onChange={(event) => setPrivacySeq(event.currentTarget.value)}>
-              <option value="">Choose an event</option>
-              {(recentEventsQuery.data?.events ?? []).map((entry) => (
-                <option key={entry.seq} value={String(entry.seq)}>
-                  #{entry.seq} {entry.method} {entry.path} [{entry.eventType}]
-                </option>
-              ))}
-            </SelectInput>
-          </Field>
-        ) : null}
-      </AuthoringSection>
-
-      {privacySource === 'sample' ? (
-        <>
-          <AuthoringSection
-            title="Guided event shape"
-            summary="Set the high-level request or response details first so the preview has the same context your runtime policies expect."
-          >
-            <Field {...withHelpId({ label: 'Event type' }, 'privacy-preview')}>
-              <SelectInput
-                value={privacySample.eventType}
-                onChange={(event) => setPrivacySampleValue('eventType', event.currentTarget.value)}
-              >
-                <option value="http.request">http.request</option>
-                <option value="http.response">http.response</option>
-                <option value="http.error">http.error</option>
-              </SelectInput>
-            </Field>
-            <Field {...withHelpId({ label: 'Channel' }, 'privacy-preview')}>
-              <SelectInput
-                value={privacySample.channel}
-                onChange={(event) => setPrivacySampleValue('channel', event.currentTarget.value)}
-              >
-                <option value="http">default</option>
-                <option value="audit">audit</option>
-              </SelectInput>
-            </Field>
-            <Field {...withHelpId({ label: 'Method' }, 'privacy-preview')}>
-              <TextInput value={privacySample.method} onChange={(event) => setPrivacySampleValue('method', event.currentTarget.value)} />
-            </Field>
-            <Field {...withHelpId({ label: 'Path' }, 'privacy-preview')}>
-              <TextInput value={privacySample.path} onChange={(event) => setPrivacySampleValue('path', event.currentTarget.value)} />
-            </Field>
-          </AuthoringSection>
-
-          <AuthoringSection
-            title="Headers and state"
-            summary="Keep request headers, response headers, and state in one place so you can quickly see which sources redaction and masking inspect."
-            collapsible
-            defaultOpen={false}
-            openLabel="Show headers and state"
-            closeLabel="Hide headers and state"
-          >
-            <Field {...withHelpId({ label: 'Request headers JSON' }, 'privacy-preview')}>
-              <TextArea rows={4} value={privacySample.requestHeaders} onChange={(event) => setPrivacySampleValue('requestHeaders', event.currentTarget.value)} />
-            </Field>
-            <Field {...withHelpId({ label: 'Response headers JSON' }, 'privacy-preview')}>
-              <TextArea rows={4} value={privacySample.responseHeaders} onChange={(event) => setPrivacySampleValue('responseHeaders', event.currentTarget.value)} />
-            </Field>
-            <Field {...withHelpId({ label: 'State JSON' }, 'privacy-preview')}>
-              <TextArea rows={4} value={privacySample.state} onChange={(event) => setPrivacySampleValue('state', event.currentTarget.value)} />
-            </Field>
-          </AuthoringSection>
-
-          <AuthoringSection
-            title="Bodies"
-            summary="Keep the request and response payloads readable so the before/after preview makes it obvious which values were redacted or masked."
-            collapsible
-            defaultOpen={false}
-            openLabel="Show bodies"
-            closeLabel="Hide bodies"
-          >
-            <Field {...withHelpId({ label: 'Request body' }, 'privacy-preview')}>
-              <TextArea rows={5} value={privacySample.requestBody} onChange={(event) => setPrivacySampleValue('requestBody', event.currentTarget.value)} />
-            </Field>
-            <Field {...withHelpId({ label: 'Response body' }, 'privacy-preview')}>
-              <TextArea rows={5} value={privacySample.responseBody} onChange={(event) => setPrivacySampleValue('responseBody', event.currentTarget.value)} />
-            </Field>
-          </AuthoringSection>
-        </>
-      ) : null}
-
-      {privacyMutation.data ? (
-        <div className={PREVIEW_GRID_CLASS}>
-          <section className={PREVIEW_SECTION_CLASS}>
-            <div className={LIBRARY_COPY_CLASS}>
-              <h3 className={SECTION_TITLE_CLASS}>Before</h3>
+                <div className="flex items-center gap-2">
+                  <Button tone="primary" onClick={() => openDraftFromItem(reviewTarget)}>Edit</Button>
+                  <Button tone="ghost" onClick={closeActivePanel}>Close</Button>
+                </div>
+              </div>
+              <div className="mt-4">
+                <ConfigViewer
+                  title={reviewTarget.title}
+                  meta="JSON"
+                  value={JSON.stringify(reviewTarget.value, null, 2)}
+                />
+              </div>
             </div>
-            <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.before, null, 2)} />
-          </section>
-          <section className={PREVIEW_SECTION_CLASS}>
-            <div className={LIBRARY_COPY_CLASS}>
-              <h3 className={SECTION_TITLE_CLASS}>After</h3>
-            </div>
-            <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.after, null, 2)} />
-          </section>
-          <section className={PREVIEW_SECTION_CLASS}>
-            <div className={LIBRARY_COPY_CLASS}>
-              <h3 className={SECTION_TITLE_CLASS}>Changes</h3>
-            </div>
-            <CodeBlock language="json" value={JSON.stringify(privacyMutation.data.changes, null, 2)} />
-          </section>
-        </div>
-      ) : (
-        <Notice tone="info">Run a privacy preview to compare the raw event, the protected event, and the exact field-level changes here.</Notice>
-      )}
-    </Card>
-  ) : null;
+          )}
 
-  const rail = (activePanel || showPrivacyPreview) ? (
-    <AuthoringGuide
-      eyebrow="Current focus"
-      title={activePanel === 'draft'
-        ? 'Processing asset draft'
-        : activePanel === 'review'
-          ? 'Processing JSON review'
-          : 'Privacy preview'}
-      summary={activePanel === 'draft'
-        ? 'Keep the draft narrow: one reusable asset, one merged review, and one config-history apply step.'
-        : activePanel === 'review'
-          ? 'Inspect the live JSON, then branch a focused draft only if you need to revise that specific processing asset.'
-          : 'Compare one event before and after your privacy policy without leaving the route in an always-open preview state.'}
-      className="border-t-0 px-[var(--route-content-inline)] py-4"
-      facts={[
-        { label: 'Active pane', value: activeFocusLabel },
-        { label: 'Current asset', value: activeAssetLabel },
-        { label: 'Selected kind', value: activePanel === 'draft' ? draftKindLabel : activePanel === 'review' ? reviewTarget?.kindLabel ?? 'Not set' : privacySource === 'recent' ? 'Recent event' : 'Guided sample' },
-        { label: 'Preview status', value: activePanel === 'draft' ? draftPreviewStatus : showPrivacyPreview ? 'Preview on demand' : 'Library-first default' },
-        { label: 'Library footprint', value: totalProcessingAssets > 0 ? `${totalProcessingAssets} live assets` : 'Library is still empty' },
-      ]}
-      actions={<Button onClick={closeAllPanels}>Close active panels</Button>}
-    >
-      {activePanel === 'draft' ? (
-        preview?.error ? (
-          <Notice tone="danger">{preview.error}</Notice>
-        ) : (
-          <Notice tone="info">Apply, export, and privacy preview stay tied to the active draft so the route keeps scanning like a library by default.</Notice>
-        )
-      ) : activePanel === 'review' ? (
-        <Notice tone="info">Review raw JSON only for the asset you are actively inspecting. Keep the rest of the route library-first.</Notice>
-      ) : (
-        <Notice tone="info">Privacy preview only uses the draft override while the draft is actually open. Otherwise it falls back to the current live config.</Notice>
-      )}
-    </AuthoringGuide>
-  ) : undefined;
+          {/* Privacy preview (collapsed secondary panel below library) */}
+          {showPrivacyPreview && (
+            <div className="mt-5 border-b border-[var(--border-subtle)] pb-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+                <p className="m-0 text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">
+                  Privacy preview
+                </p>
+                <Button tone="ghost" onClick={() => setShowPrivacyPreview(false)}>Close</Button>
+              </div>
 
-  return (
-    <AuthoringPageTemplate
-      header={(
-        <PageHeader
-          {...withHelpId({
-            title: 'Processing',
-            subtitle: 'Manage enrichment profiles, processor templates, privacy profiles, and safe before/after preview workflows.',
-            description: (
-              <p>
-                Processing assets shape events before they reach delivery. This page keeps reusable transforms,
-                redaction policy, and preview tooling in one calmer authoring surface without bypassing server-side
-                validation.
+              <div className="mt-4 grid gap-4">
+                {/* Source selector */}
+                <div className="grid gap-3 min-[640px]:grid-cols-2">
+                  <Field {...withHelpId({ label: 'Source' }, 'privacy-preview')}>
+                    <SelectInput
+                      value={privacySource}
+                      onChange={(event) => setPrivacySource(event.currentTarget.value as 'recent' | 'sample')}
+                    >
+                      <option value="sample">Guided sample</option>
+                      <option value="recent">Recent event</option>
+                    </SelectInput>
+                  </Field>
+                  {privacySource === 'recent' && (
+                    <Field {...withHelpId({ label: 'Event' }, 'privacy-preview')}>
+                      <SelectInput
+                        value={privacySeq}
+                        onChange={(event) => setPrivacySeq(event.currentTarget.value)}
+                      >
+                        <option value="">Choose an event</option>
+                        {(recentEventsQuery.data?.events ?? []).map((entry) => (
+                          <option key={entry.seq} value={String(entry.seq)}>
+                            #{entry.seq} {entry.method} {entry.path} [{entry.eventType}]
+                          </option>
+                        ))}
+                      </SelectInput>
+                    </Field>
+                  )}
+                </div>
+
+                {/* Sample fields (only when source === 'sample') */}
+                {privacySource === 'sample' && (
+                  <div className="grid gap-3 min-[640px]:grid-cols-2">
+                    <Field {...withHelpId({ label: 'Event type' }, 'privacy-preview')}>
+                      <SelectInput
+                        value={privacySample.eventType}
+                        onChange={(event) => setPrivacySampleValue('eventType', event.currentTarget.value)}
+                      >
+                        <option value="http.request">http.request</option>
+                        <option value="http.response">http.response</option>
+                        <option value="http.error">http.error</option>
+                      </SelectInput>
+                    </Field>
+                    <Field {...withHelpId({ label: 'Channel' }, 'privacy-preview')}>
+                      <SelectInput
+                        value={privacySample.channel}
+                        onChange={(event) => setPrivacySampleValue('channel', event.currentTarget.value)}
+                      >
+                        <option value="http">default</option>
+                        <option value="audit">audit</option>
+                      </SelectInput>
+                    </Field>
+                    <Field {...withHelpId({ label: 'Method' }, 'privacy-preview')}>
+                      <TextInput
+                        value={privacySample.method}
+                        onChange={(event) => setPrivacySampleValue('method', event.currentTarget.value)}
+                      />
+                    </Field>
+                    <Field {...withHelpId({ label: 'Path' }, 'privacy-preview')}>
+                      <TextInput
+                        value={privacySample.path}
+                        onChange={(event) => setPrivacySampleValue('path', event.currentTarget.value)}
+                      />
+                    </Field>
+                    <Field {...withHelpId({ label: 'Status code' }, 'privacy-preview')}>
+                      <TextInput
+                        value={privacySample.statusCode}
+                        onChange={(event) => setPrivacySampleValue('statusCode', event.currentTarget.value)}
+                      />
+                    </Field>
+                    <Field {...withHelpId({ label: 'Request headers' }, 'privacy-preview')}>
+                      <TextArea
+                        className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
+                        rows={3}
+                        value={privacySample.requestHeaders}
+                        onChange={(event) => setPrivacySampleValue('requestHeaders', event.currentTarget.value)}
+                      />
+                    </Field>
+                    <Field {...withHelpId({ label: 'Request body' }, 'privacy-preview')}>
+                      <TextArea
+                        className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
+                        rows={3}
+                        value={privacySample.requestBody}
+                        onChange={(event) => setPrivacySampleValue('requestBody', event.currentTarget.value)}
+                      />
+                    </Field>
+                    <Field {...withHelpId({ label: 'Response headers' }, 'privacy-preview')}>
+                      <TextArea
+                        className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
+                        rows={3}
+                        value={privacySample.responseHeaders}
+                        onChange={(event) => setPrivacySampleValue('responseHeaders', event.currentTarget.value)}
+                      />
+                    </Field>
+                    <Field {...withHelpId({ label: 'Response body' }, 'privacy-preview')}>
+                      <TextArea
+                        className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
+                        rows={3}
+                        value={privacySample.responseBody}
+                        onChange={(event) => setPrivacySampleValue('responseBody', event.currentTarget.value)}
+                      />
+                    </Field>
+                    <Field {...withHelpId({ label: 'State' }, 'privacy-preview')}>
+                      <TextArea
+                        className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
+                        rows={3}
+                        value={privacySample.state}
+                        onChange={(event) => setPrivacySampleValue('state', event.currentTarget.value)}
+                      />
+                    </Field>
+                  </div>
+                )}
+
+                {/* Run button */}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    busy={privacyMutation.isPending}
+                    tone="primary"
+                    onClick={() => privacyMutation.mutate()}
+                  >
+                    {privacyMutation.isPending ? 'Running\u2026' : 'Run preview'}
+                  </Button>
+                </div>
+
+                {/* Results */}
+                {privacyMutation.data ? (
+                  <div className="grid gap-4 min-[960px]:grid-cols-3">
+                    <ConfigViewer title="Before" meta="JSON" value={JSON.stringify(privacyMutation.data.before, null, 2)} />
+                    <ConfigViewer title="After" meta="JSON" value={JSON.stringify(privacyMutation.data.after, null, 2)} />
+                    <ConfigViewer title="Changes" meta="JSON" value={JSON.stringify(privacyMutation.data.changes, null, 2)} />
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          )}
+
+          {/* Library (always visible if config loaded) */}
+          {!config ? (
+            <div className="mt-5">
+              <EmptyState
+                actions={pluginQuery.isError
+                  ? <Button onClick={() => void pluginQuery.refetch()}>Retry</Button>
+                  : undefined}
+                title={pluginQuery.isLoading ? 'Loading processing config.' : 'Config unavailable.'}
+                message="PlugCore has not exposed a logging config snapshot yet."
+                tone={pluginQuery.isLoading ? 'loading' : 'error'}
+              />
+            </div>
+          ) : activePanel === null && totalProcessingAssets === 0 ? (
+            <div className="py-12 text-center">
+              <p className="text-[0.95rem] font-[500] text-[var(--text)]">No processing assets yet</p>
+              <p className="mt-1 text-[0.84rem] text-[var(--text-muted)]">
+                Create an enrichment, processor, redaction, or masking asset to get started.
               </p>
-            ),
-          }, 'enrichment-profiles')}
-        />
+              <div className="mt-4 flex justify-center">
+                <Button tone="primary" onClick={() => openNewDraft()}>Create first asset</Button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-5 grid gap-0">
+              {processingLibrarySections.map((section) => (
+                <section
+                  key={section.key}
+                  className="border-t border-[var(--border-subtle)] py-5 first:border-t-0 first:pt-0"
+                >
+                  <div className="mb-3 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="m-0 text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">
+                        {section.title}
+                      </p>
+                      {section.count > 0 && (
+                        <p className="mt-0.5 text-[0.8rem] text-[var(--text-muted)]">
+                          {section.count} configured
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {section.items.length === 0 ? (
+                    <p className="text-[0.84rem] text-[var(--text-muted)]">{section.emptyMessage}</p>
+                  ) : (
+                    <div>
+                      {section.items.map((item) => (
+                        <div
+                          key={item.key}
+                          className="flex items-center justify-between gap-4 border-t border-[var(--border-subtle)] py-3 first:border-t-0 first:pt-0"
+                        >
+                          <div className="min-w-0">
+                            <p className="m-0 text-[0.88rem] font-[500] text-[var(--text)] truncate">{item.title}</p>
+                            <p className="m-0 mt-0.5 text-[0.73rem] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                              {item.kindLabel}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <Button onClick={() => openDraftFromItem(item)}>Edit</Button>
+                            <Button tone="ghost" onClick={() => openReviewForItem(item)}>View JSON</Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ))}
+            </div>
+          )}
+
+        </div>
       )}
-      lead={(
-        <AuthoringLeadBand
-          eyebrow="Processing authoring"
-          title="Run reusable transforms and privacy policy like a managed library"
-          summary="Keep Processing scan-friendly by starting from the live asset inventory. Open focused editors and privacy comparison only when you are actively validating one change."
-          stats={[
-            {
-              label: 'Enrichment profiles',
-              value: enrichmentProfileCount,
-              detail: 'Static fields and shared context operators can attach without duplicating them across channels.',
-            },
-            {
-              label: 'Processor templates',
-              value: processorTemplateCount,
-              detail: 'Reusable processor chains the runtime can resolve into the effective enrichment pipeline.',
-            },
-            {
-              label: 'Privacy profiles',
-              value: privacyProfileCount,
-              detail: 'Redaction and masking assets that keep the event stream safe before delivery leaves the sidecar.',
-            },
-          ]}
-          sideEyebrow="Current focus"
-          sideTitle="Only open heavy surfaces when needed"
-          sideSummary="The library should stay primary. Editing, raw JSON review, and privacy preview only appear when you are actively working on one change."
-          sideFacts={[
-            { label: 'Active pane', value: activeFocusLabel },
-            { label: 'Current asset', value: activeAssetLabel },
-            { label: 'Preview status', value: activePanel === 'draft' ? draftPreviewStatus : showPrivacyPreview ? 'Preview on demand' : 'Library-first default' },
-            { label: 'Privacy preview', value: showPrivacyPreview ? 'Open' : 'Hidden' },
-          ]}
-        />
-      )}
-      mainClassName="grid gap-6"
-      main={!config ? (
-        <EmptyState
-          actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry loading processing config</Button> : undefined}
-          title={pluginQuery.isLoading ? 'Loading processing config.' : 'Logging config unavailable.'}
-          message="PlugCore has not exposed the current logging config yet."
-          tone={pluginQuery.isLoading ? 'loading' : 'error'}
-        />
-      ) : (
-        <>
-          {draftCard}
-          {reviewCard}
-          {libraryCard}
-          {privacyPreviewCard}
-        </>
-      )}
-      rail={config ? rail : undefined}
     />
   );
 }

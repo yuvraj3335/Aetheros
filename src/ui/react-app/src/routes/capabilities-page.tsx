@@ -203,9 +203,8 @@ export function CapabilitiesPage(): JSX.Element {
       className="grid gap-6"
       header={(
         <PageHeader
-          eyebrow="Reference"
           title="Capabilities"
-          subtitle="Start from the job you need, compare what ships in each product area, then jump into the workflow that owns it."
+          subtitle="Compare capabilities by product area and jump into the owning workflow."
           helpId="guided-setup"
         />
       )}

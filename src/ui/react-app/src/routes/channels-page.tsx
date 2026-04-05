@@ -314,14 +314,8 @@ export function ChannelsPage(): JSX.Element {
       className="grid gap-6"
       header={(
         <PageHeader
-          eyebrow="Runtime Policy"
           title="Channels"
-          description={(
-            <p>
-              Default and audit channels share the same runtime core, but their capture, sampling, privacy,
-              and remote-delivery posture can diverge. This view keeps both explicit.
-            </p>
-          )}
+          subtitle="Default and audit channel capture, sampling, and remote delivery posture."
         />
       )}
       lead={channels ? (

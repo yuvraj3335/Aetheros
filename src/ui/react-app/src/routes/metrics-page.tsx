@@ -77,11 +77,8 @@ export function MetricsPage(): JSX.Element {
       className={RUNTIME_PAGE_CLASS}
       header={(
         <PageHeader
-          eyebrow="Inspect"
-          title="Metrics & Alerts"
-          subtitle={metrics
-            ? 'Review live telemetry, scrape posture, and recent delivery changes in one place.'
-            : 'Machine-readable delivery telemetry and operator alert posture.'}
+          title="Metrics"
+          subtitle="Live telemetry, scrape posture, and delivery alert changes."
         />
       )}
       lead={metrics ? (

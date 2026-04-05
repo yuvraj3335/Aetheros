@@ -1,52 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useDeferredValue, useEffect, useMemo, useState, useTransition } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
 import type { CapturedEvent } from '../../../../shared/api-types.js';
-import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Badge,
   Button,
-  ButtonLink,
-  Card,
-  CodeBlock,
-  DataTable,
-  DisclosureSection,
-  EmptyState,
-  Field,
-  MetricCard,
-  MetricGrid,
-  Notice,
+  ConfigViewer,
   PageHeader,
   SelectInput,
   TextInput,
-  WorkflowHandoff,
 } from '../components/ui.js';
 import { clearRecentEvents, OPERATOR_QUERY_KEYS, recentEventsQueryOptions } from '../lib/api.js';
 import { cn, formatMs, formatNumber, formatTime, safeJsonStringify } from '../lib/format.js';
-import {
-  BODY_TEXT_CLASS,
-  BUTTON_ROW_CLASS,
-  EYEBROW_CLASS,
-  INLINE_BADGE_ROW_CLASS,
-  INLINE_TABLE_CLASS,
-  META_CLUSTER_CLASS,
-  META_CLUSTER_ITEM_CLASS,
-  MONO_TEXT_CLASS,
-  RUNTIME_CODE_BLOCK_CLASS,
-  SECTION_TITLE_CLASS,
-  STACK_LIST_CLASS,
-  STRIP_METRIC_CARD_CLASS,
-  STRIP_METRIC_GRID_CLASS,
-  SUPPORT_RAIL_CLASS,
-  SURFACE_CARD_CLASS,
-  SURFACE_COPY_CLASS,
-  SURFACE_PANEL_CLASS,
-  SURFACE_SECTION_CLASS,
-  SURFACE_SECTION_HEADER_CLASS,
-  TABLE_PRIMARY_CLASS,
-  TABLE_SUBTLE_CLASS,
-  TIMESTAMP_TEXT_CLASS,
-} from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
+
+// ─── Types ─────────────────────────────────────────────────────────────────
 
 interface EventSummaryBucket {
   key: string;
@@ -74,9 +41,7 @@ interface SafeMutationResponse<TBody> {
   body: TBody | { error?: string } | null;
 }
 
-function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
-  return (helpId ? { ...props, helpId } : props) as Props;
-}
+// ─── Page ──────────────────────────────────────────────────────────────────
 
 export function EventsPage(): JSX.Element {
   const queryClient = useQueryClient();
@@ -109,6 +74,7 @@ export function EventsPage(): JSX.Element {
   const recentEventsLoading = recentEventsQuery.isPending && !recentEventsQuery.data;
   const recentEventsUnavailable = recentEventsQuery.isError && !recentEventsQuery.data;
   const sourceEvents = paused ? pausedSnapshot : (recentEventsQuery.data?.events ?? []);
+
   const activeFilters = useMemo(() => ({
     channel: eventFilters.channel,
     eventType: eventFilters.eventType,
@@ -118,641 +84,685 @@ export function EventsPage(): JSX.Element {
     statusMin: eventFilters.statusMin,
     statusMax: eventFilters.statusMax,
   }), [
-    eventFilters.channel,
-    eventFilters.eventType,
-    eventFilters.level,
-    eventFilters.method,
-    eventFilters.path,
-    eventFilters.statusMin,
-    eventFilters.statusMax,
+    eventFilters.channel, eventFilters.eventType, eventFilters.level,
+    eventFilters.method, eventFilters.path, eventFilters.statusMin, eventFilters.statusMax,
   ]);
-  const filteredEvents = useMemo(() => {
-    return sourceEvents.filter((entry) => matchesFilter(entry, { ...activeFilters, search }));
-  }, [activeFilters, search, sourceEvents]);
+
+  const filteredEvents = useMemo(
+    () => sourceEvents.filter((e) => matchesFilter(e, { ...activeFilters, search })),
+    [activeFilters, search, sourceEvents],
+  );
+
   const summary = useMemo(() => buildSummary(filteredEvents), [filteredEvents]);
-  const failureMatches = useMemo(() => filteredEvents.filter((entry) => isFailure(entry)).length, [filteredEvents]);
-  const failureSummary = useMemo(() => buildSummary(filteredEvents.filter((entry) => isFailure(entry))), [filteredEvents]);
-  const uniquePathCount = useMemo(() => (
-    new Set(filteredEvents.map((entry) => entry.path || '(unknown)')).size
-  ), [filteredEvents]);
+  const failureMatches = useMemo(() => filteredEvents.filter(isFailure).length, [filteredEvents]);
+  const failureSummary = useMemo(() => buildSummary(filteredEvents.filter(isFailure)), [filteredEvents]);
+  const uniquePathCount = useMemo(
+    () => new Set(filteredEvents.map((e) => e.path || '(unknown)')).size,
+    [filteredEvents],
+  );
   const activeFilterCount = useMemo(() => (
     [
-      eventFilters.channel,
-      eventFilters.eventType,
-      eventFilters.level,
-      eventFilters.method,
-      eventFilters.path,
-      eventFilters.search,
-      eventFilters.statusMin,
-      eventFilters.statusMax,
-    ].filter((value) => value.trim().length > 0).length
+      eventFilters.channel, eventFilters.eventType, eventFilters.level,
+      eventFilters.method, eventFilters.path, eventFilters.search,
+      eventFilters.statusMin, eventFilters.statusMax,
+    ].filter((v) => v.trim().length > 0).length
   ), [
-    eventFilters.channel,
-    eventFilters.eventType,
-    eventFilters.level,
-    eventFilters.method,
-    eventFilters.path,
-    eventFilters.search,
-    eventFilters.statusMin,
-    eventFilters.statusMax,
+    eventFilters.channel, eventFilters.eventType, eventFilters.level,
+    eventFilters.method, eventFilters.path, eventFilters.search,
+    eventFilters.statusMin, eventFilters.statusMax,
   ]);
 
   useEffect(() => {
     if (filteredEvents.length === 0) {
-      if (selectedEventSeq !== null) {
-        setSelectedEventSeq(null);
-      }
+      if (selectedEventSeq !== null) setSelectedEventSeq(null);
       return;
     }
-
-    if (selectedEventSeq === null || !filteredEvents.some((entry) => entry.seq === selectedEventSeq)) {
+    if (selectedEventSeq === null || !filteredEvents.some((e) => e.seq === selectedEventSeq)) {
       setSelectedEventSeq(filteredEvents[0]?.seq ?? null);
     }
   }, [filteredEvents, selectedEventSeq]);
 
-  const selectedEvent = useMemo(() => {
-    return filteredEvents.find((entry) => entry.seq === selectedEventSeq) ?? filteredEvents[0] ?? null;
-  }, [filteredEvents, selectedEventSeq]);
+  const selectedEvent = useMemo(
+    () => filteredEvents.find((e) => e.seq === selectedEventSeq) ?? filteredEvents[0] ?? null,
+    [filteredEvents, selectedEventSeq],
+  );
   const selectedEventPosition = selectedEvent
-    ? filteredEvents.findIndex((entry) => entry.seq === selectedEvent.seq) + 1
+    ? filteredEvents.findIndex((e) => e.seq === selectedEvent.seq) + 1
     : 0;
-  const methods = uniqueValues(sourceEvents.map((entry) => entry.method).filter(Boolean));
-  const eventTypes = uniqueValues(sourceEvents.map((entry) => entry.eventType).filter(Boolean));
-  const levels = uniqueValues(sourceEvents.map((entry) => entry.level).filter(Boolean));
-  const channels = uniqueValues(sourceEvents.map((entry) => entry.channel).filter(Boolean));
+
+  const methods = uniqueValues(sourceEvents.map((e) => e.method).filter(Boolean));
+  const eventTypeOptions = uniqueValues(sourceEvents.map((e) => e.eventType).filter(Boolean));
+  const levelOptions = uniqueValues(sourceEvents.map((e) => e.level).filter(Boolean));
+  const channelOptions = uniqueValues(sourceEvents.map((e) => e.channel).filter(Boolean));
+
   const bufferCount = paused
     ? pausedSnapshot.length
     : (recentEventsQuery.data?.stats?.currentCount ?? sourceEvents.length);
+
   const topFailureClass = failureSummary.statusClasses[0];
-  const topPath = summary.topPaths[0];
-  const hasTraffic = sourceEvents.length > 0;
-  const nextStepDetail = activeFilterCount > 0
-    ? `${formatNumber(summary.totalMatches)} matched event(s) out of ${formatNumber(sourceEvents.length)} buffered event(s) in the current slice.`
-    : `${formatNumber(bufferCount)} event(s) are currently buffered for inspection.`;
 
   return (
-    <OperationsPageTemplate
-      className="grid gap-6"
-      header={(
-        <PageHeader
-          {...withHelpId({
-            eyebrow: 'Live Buffer',
-            title: 'Event Inspector',
-            description: (
-              <p>
-                Inspect the recent canonical event buffer, search across shaped payloads, and verify redaction,
-                enrichment, and routing behavior without leaving PlugCore.
-              </p>
-            ),
-            actions: (
-              <div className={BUTTON_ROW_CLASS}>
-                <Button
-                  tone={paused ? 'success' : 'warning'}
-                  onClick={() => {
-                    if (paused) {
-                      setPaused(false);
-                      setPausedSnapshot([]);
-                      return;
-                    }
-                    setPaused(true);
-                    setPausedSnapshot(recentEventsQuery.data?.events ?? []);
-                  }}
-                >
-                  {paused ? 'Resume Live' : 'Pause Live'}
-                </Button>
-                <Button busy={clearMutation.isPending} onClick={() => clearMutation.mutate()}>
-                  Clear Buffer
-                </Button>
-              </div>
-            ),
-          }, 'event-inspector')}
-        />
-      )}
-      notices={paused ? (
-        <Notice tone="warning">
-          Live updates are paused. You are reviewing a frozen snapshot of {formatNumber(pausedSnapshot.length)} event(s). Resume live traffic to catch new requests.
-        </Notice>
-      ) : recentEventsUnavailable ? (
-        <Notice tone="danger">
-          PlugCore could not load the recent-event buffer. Check the admin API or inspector runtime, then retry the live feed.
-          <div className={BUTTON_ROW_CLASS}>
-            <Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>
-          </div>
-        </Notice>
-      ) : recentEventsLoading ? (
-        <Notice tone="info">
-          PlugCore is loading the current event buffer and wiring up the live feed for the inspector.
-        </Notice>
-      ) : undefined}
-      lead={(
-        <div className="grid gap-4">
-          {hasTraffic ? (
-            <WorkflowHandoff
-              className="border-y border-[var(--border-subtle)] bg-transparent px-0 py-4"
-              eyebrow="Next move"
-              title="Traffic is flowing. Review destinations next"
-              summary="You have live evidence that PlugCore is capturing and shaping requests. Open Destinations to choose or verify where that traffic ships out of process."
-              detail={topPath
-                ? `${nextStepDetail} ${topPath.path} is the busiest matched path right now.`
-                : nextStepDetail}
-              actions={(
-                <>
-                  <ButtonLink to="/outputs" tone="primary">
-                    Open Destinations
-                  </ButtonLink>
-                  <ButtonLink to="/delivery">
-                    Open Delivery
-                  </ButtonLink>
-                </>
+    <div className="grid min-h-0 w-full min-w-0 gap-0" data-slot="events-page">
+
+      <PageHeader
+        title="Live events"
+        subtitle="Inspect recent captured traffic and verify shaping, routing, and redaction."
+        actions={(
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className={cn(
+                'inline-flex h-8 items-center gap-2 rounded-[var(--radius-sm)] border px-3 text-[0.82rem] font-medium transition-colors',
+                paused
+                  ? 'border-[var(--warning-border,hsl(34_82%_38%_/_0.3))] bg-[hsl(34_82%_38%_/_0.06)] text-[var(--warning,hsl(34_82%_30%))] hover:bg-[hsl(34_82%_38%_/_0.1)]'
+                  : 'border-[var(--border)] bg-transparent text-[var(--text-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
               )}
-            />
-          ) : null}
-          <MetricGrid className={STRIP_METRIC_GRID_CLASS}>
-            <MetricCard
-              className={STRIP_METRIC_CARD_CLASS}
-              label="Matched Events"
-              value={formatNumber(summary.totalMatches)}
-              detail={paused
-                ? `${formatNumber(pausedSnapshot.length)} event(s) frozen in the paused snapshot`
-                : `${formatNumber(bufferCount)} event(s) currently buffered live`}
-            />
-            <MetricCard
-              className={STRIP_METRIC_CARD_CLASS}
-              label="Failure Signals"
-              value={formatNumber(failureMatches)}
-              detail={topFailureClass
-                ? `${topFailureClass.key} is the loudest failure class in the current slice`
-                : 'No failure-class matches in the current filter set'}
-            />
-            <MetricCard
-              className={STRIP_METRIC_CARD_CLASS}
-              label="Unique Paths"
-              value={formatNumber(uniquePathCount)}
-              detail={topPath
-                ? `${topPath.path} is the busiest path in the matched buffer`
-                : 'No matched paths yet'}
-            />
-            <MetricCard
-              className={STRIP_METRIC_CARD_CLASS}
-              label="Active Filters"
-              value={formatNumber(activeFilterCount)}
-              detail={activeFilterCount > 0
-                ? 'The evidence table is narrowed from the full live buffer'
-                : 'Showing the full recent-event slice without additional filters'}
-            />
-          </MetricGrid>
+              onClick={() => {
+                if (paused) {
+                  setPaused(false);
+                  setPausedSnapshot([]);
+                } else {
+                  setPaused(true);
+                  setPausedSnapshot(recentEventsQuery.data?.events ?? []);
+                }
+              }}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'inline-block size-1.5 rounded-full',
+                  paused ? 'bg-[var(--warning,hsl(34_82%_38%))]' : 'bg-[var(--success,hsl(155_57%_35%))] shadow-[0_0_0_0.2rem_hsl(155_57%_35%_/_0.15)]',
+                )}
+              />
+              {paused ? 'Paused' : 'Live'}
+            </button>
+            <Button
+              busy={clearMutation.isPending}
+              tone="outline"
+              onClick={() => clearMutation.mutate()}
+            >
+              Clear buffer
+            </Button>
+          </div>
+        )}
+      />
+
+      {/* ── Notice strip ───────────────────────────────────────────────── */}
+      {paused && (
+        <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] bg-[hsl(34_82%_38%_/_0.05)] px-0 py-3 text-sm text-[var(--text-soft)]">
+          <span className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--warning,hsl(34_82%_38%))]" />
+          Paused — reviewing {formatNumber(pausedSnapshot.length)} frozen event(s).
+          <button
+            type="button"
+            className="font-medium text-[var(--text)] underline-offset-2 hover:underline"
+            onClick={() => { setPaused(false); setPausedSnapshot([]); }}
+          >
+            Resume
+          </button>
         </div>
       )}
-      workspace={(
-        <Card
-          {...withHelpId({
-            className: SURFACE_CARD_CLASS,
-            title: 'Evidence workspace',
-            subtitle: 'Recent events stay primary while filters, slices, and path summaries remain compressed and subordinate.',
-          }, 'event-inspector')}
-        >
-          <div className="grid items-start gap-6 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(13rem,16rem)]">
-            <section className={SURFACE_PANEL_CLASS}>
-              <section className={SURFACE_SECTION_CLASS}>
-                <div className={SURFACE_SECTION_HEADER_CLASS}>
-                  <div className={SURFACE_COPY_CLASS}>
-                    <h3 className={SECTION_TITLE_CLASS}>Search the live slice first</h3>
-                    <p className={BODY_TEXT_CLASS}>
-                      Scan the latest shaped events before narrowing. Advanced filters stay available, but the live
-                      evidence list remains the primary story on this route.
-                    </p>
-                  </div>
-                  <div className={INLINE_BADGE_ROW_CLASS}>
-                    <Badge tone={paused ? 'warning' : 'success'}>{paused ? 'Paused snapshot' : 'Live feed'}</Badge>
-                    <Badge tone="default">{formatNumber(sourceEvents.length)} source events</Badge>
-                    <Badge tone="info">
-                      {activeFilterCount > 0 ? `${formatNumber(activeFilterCount)} filters active` : 'No filters active'}
-                    </Badge>
-                  </div>
-                </div>
-                <div className="grid gap-3 min-[960px]:grid-cols-[minmax(0,1fr)_auto] min-[960px]:items-end">
-                  <Field
-                    {...withHelpId({
-                      label: 'Search',
-                      hint: isPending ? 'Updating…' : 'Case-insensitive search across metadata and event payload',
-                    }, 'event-inspector')}
-                  >
-                    <TextInput
-                      placeholder="status 500 checkout auth"
-                      value={eventFilters.search}
-                      onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        startTransition(() => setEventFilters({ search: value }));
-                      }}
-                    />
-                  </Field>
-                  {activeFilterCount > 0 ? (
-                    <div className={BUTTON_ROW_CLASS}>
-                      <Button onClick={resetEventFilters}>Reset Filters</Button>
-                    </div>
-                  ) : null}
-                </div>
-              </section>
-
-              <DisclosureSection
-                className={SURFACE_SECTION_CLASS}
-                meta={activeFilterCount > 0 ? `${formatNumber(activeFilterCount)} active` : 'Ready'}
-                open={filtersOpen}
-                onOpenChange={setFiltersOpen}
-                openLabel="Show advanced filters"
-                closeLabel="Hide advanced filters"
-                summary="Narrow the live buffer by channel, event type, level, path, or status range when the evidence stream gets noisy."
-                title="Advanced filters"
-                panelClassName="pt-2"
-              >
-                <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-                  <Field {...withHelpId({ label: 'Channel' }, 'event-inspector')}>
-                    <SelectInput value={eventFilters.channel} onChange={(event) => setEventFilters({ channel: event.currentTarget.value })}>
-                      <option value="">All channels</option>
-                      {channels.map((value) => <option key={value} value={value}>{value}</option>)}
-                    </SelectInput>
-                  </Field>
-                  <Field {...withHelpId({ label: 'Event type' }, 'event-inspector')}>
-                    <SelectInput value={eventFilters.eventType} onChange={(event) => setEventFilters({ eventType: event.currentTarget.value })}>
-                      <option value="">All events</option>
-                      {eventTypes.map((value) => <option key={value} value={value}>{value}</option>)}
-                    </SelectInput>
-                  </Field>
-                  <Field {...withHelpId({ label: 'Level' }, 'event-inspector')}>
-                    <SelectInput value={eventFilters.level} onChange={(event) => setEventFilters({ level: event.currentTarget.value })}>
-                      <option value="">All levels</option>
-                      {levels.map((value) => <option key={value} value={value}>{value}</option>)}
-                    </SelectInput>
-                  </Field>
-                  <Field {...withHelpId({ label: 'Method' }, 'event-inspector')}>
-                    <SelectInput value={eventFilters.method} onChange={(event) => setEventFilters({ method: event.currentTarget.value })}>
-                      <option value="">All methods</option>
-                      {methods.map((value) => <option key={value} value={value}>{value}</option>)}
-                    </SelectInput>
-                  </Field>
-                  <Field {...withHelpId({ label: 'Path contains' }, 'event-inspector')}>
-                    <TextInput value={eventFilters.path} onChange={(event) => setEventFilters({ path: event.currentTarget.value })} />
-                  </Field>
-                  <Field {...withHelpId({ label: 'Min status' }, 'event-inspector')}>
-                    <TextInput
-                      inputMode="numeric"
-                      placeholder="400"
-                      value={eventFilters.statusMin}
-                      onChange={(event) => setEventFilters({ statusMin: event.currentTarget.value })}
-                    />
-                  </Field>
-                  <Field {...withHelpId({ label: 'Max status' }, 'event-inspector')}>
-                    <TextInput
-                      inputMode="numeric"
-                      placeholder="599"
-                      value={eventFilters.statusMax}
-                      onChange={(event) => setEventFilters({ statusMax: event.currentTarget.value })}
-                    />
-                  </Field>
-                </div>
-              </DisclosureSection>
-
-              <section className={SURFACE_SECTION_CLASS}>
-                <div className={SURFACE_SECTION_HEADER_CLASS}>
-                  <div className={SURFACE_COPY_CLASS}>
-                    <h3 className={SECTION_TITLE_CLASS}>Recent evidence</h3>
-                    <p className={BODY_TEXT_CLASS}>
-                      Each row is the exact event PlugCore buffered. Select a row to inspect the stored shaped payload
-                      without leaving the runtime surface.
-                    </p>
-                  </div>
-                  <div className="grid gap-1 text-right">
-                    <span className={TABLE_PRIMARY_CLASS}>{formatNumber(filteredEvents.length)} event(s) in view</span>
-                    <span className={TABLE_SUBTLE_CLASS}>
-                      {selectedEvent ? `Inspecting #${selectedEvent.seq}` : 'Select an event to inspect'}
-                    </span>
-                  </div>
-                </div>
-                {filteredEvents.length === 0 ? (
-                  recentEventsUnavailable ? (
-                    <EmptyState
-                      actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>}
-                      title="Recent events unavailable"
-                      message="PlugCore could not load the live event buffer. Retry once the admin API reconnects."
-                      tone="error"
-                    />
-                  ) : recentEventsLoading ? (
-                    <EmptyState
-                      title="Loading recent events"
-                      message="PlugCore is fetching the current event buffer and preparing live updates."
-                      tone="loading"
-                    />
-                  ) : (
-                    <EmptyState title="No matching events" message="The current filters do not match anything in the recent-event buffer." />
-                  )
-                ) : (
-                  <DataTable
-                    className={INLINE_TABLE_CLASS}
-                    columns={[
-                      {
-                        key: 'request',
-                        header: 'Request',
-                        className: 'align-top',
-                        render: (entry) => (
-                          <div className="grid min-w-0 gap-2">
-                            <button
-                              aria-label={`Inspect event #${entry.seq} ${entry.method} ${entry.path}`}
-                              aria-pressed={selectedEvent?.seq === entry.seq}
-                              className={cn(
-                                'inline-flex min-h-[2.75rem] max-w-full items-center gap-2 rounded-[var(--radius-sm)] border px-3 py-2 text-left transition-colors',
-                                selectedEvent?.seq === entry.seq
-                                  ? 'border-[var(--accent-border)] bg-[hsl(204_66%_47%_/_0.06)] text-[var(--text)]'
-                                  : 'border-[var(--border-subtle)] bg-transparent text-[var(--text-soft)] hover:border-[var(--border)] hover:bg-[var(--surface-hover)]',
-                              )}
-                              type="button"
-                              onClick={() => setSelectedEventSeq(entry.seq)}
-                            >
-                              <span className={MONO_TEXT_CLASS}>#{entry.seq}</span>
-                              <span className="truncate text-[0.94rem] font-semibold tracking-[-0.01em] text-[var(--text)]">
-                                {entry.method} {entry.path}
-                              </span>
-                            </button>
-                            <div className={INLINE_BADGE_ROW_CLASS}>
-                              <Badge tone={getEventTone(entry)}>{entry.eventType}</Badge>
-                              <Badge tone={entry.channel === 'audit' ? 'info' : 'default'}>{entry.channel}</Badge>
-                            </div>
-                          </div>
-                        ),
-                      },
-                      {
-                        key: 'signal',
-                        header: 'Signal',
-                        className: 'align-top',
-                        render: (entry) => (
-                          <div className="grid gap-2">
-                            <span className={TABLE_PRIMARY_CLASS}>{entry.level}</span>
-                            <span className={TABLE_SUBTLE_CLASS}>{getStatusClass(entry)}</span>
-                          </div>
-                        ),
-                      },
-                      {
-                        key: 'outcome',
-                        header: 'Outcome',
-                        className: 'align-top',
-                        render: (entry) => (
-                          <div className="grid gap-2">
-                            <span className={TABLE_PRIMARY_CLASS}>{entry.statusCode ?? '-'}</span>
-                            <span className={TABLE_SUBTLE_CLASS}>
-                              {entry.durationMs === null || entry.durationMs === undefined ? '-' : formatMs(entry.durationMs)}
-                            </span>
-                          </div>
-                        ),
-                      },
-                      {
-                        key: 'captured',
-                        header: 'Captured',
-                        className: 'align-top whitespace-nowrap',
-                        render: (entry) => (
-                          <div className="grid gap-2">
-                            <span className={TIMESTAMP_TEXT_CLASS}>{formatTime(entry.capturedAt)}</span>
-                            <span className={TABLE_SUBTLE_CLASS}>buffered live</span>
-                          </div>
-                        ),
-                      },
-                    ]}
-                    rows={filteredEvents}
-                    getRowKey={(entry) => String(entry.seq)}
-                  />
-                )}
-              </section>
-
-              <section className={SURFACE_SECTION_CLASS}>
-                <div className={SURFACE_SECTION_HEADER_CLASS}>
-                  <div className={SURFACE_COPY_CLASS}>
-                    <h3 className={SECTION_TITLE_CLASS}>Selected payload</h3>
-                    <p className={BODY_TEXT_CLASS}>
-                      This is the canonical JSON event PlugCore actually buffered after shaping, privacy, and routing logic.
-                    </p>
-                  </div>
-                  {selectedEvent ? (
-                    <div className={INLINE_BADGE_ROW_CLASS}>
-                      <Badge tone={getEventTone(selectedEvent)}>{selectedEvent.eventType}</Badge>
-                      <Badge tone={selectedEvent.channel === 'audit' ? 'info' : 'default'}>{selectedEvent.channel}</Badge>
-                      <Badge tone="info">{selectedEvent.method}</Badge>
-                    </div>
-                  ) : null}
-                </div>
-                {!selectedEvent ? (
-                  <EmptyState title="No event selected" message="Select a matched row to inspect the shaped payload." />
-                ) : (
-                  <div className="grid gap-4">
-                    <div className="grid gap-3 border-b border-[var(--border-subtle)] pb-4 min-[820px]:grid-cols-[minmax(0,1.35fr)_repeat(3,minmax(0,0.72fr))]">
-                      <div className="grid min-w-0 gap-2">
-                        <strong className="block overflow-hidden text-ellipsis whitespace-nowrap text-[1rem] font-semibold tracking-[-0.02em] text-[var(--text)]">
-                          {selectedEvent.path}
-                        </strong>
-                        <p className={BODY_TEXT_CLASS}>
-                          Event #{formatNumber(selectedEvent.seq)} in the current matched slice (
-                          {formatNumber(selectedEventPosition)} of {formatNumber(filteredEvents.length)}).
-                        </p>
-                      </div>
-                      <EventDetailFact label="Captured" value={formatTime(selectedEvent.capturedAt)} />
-                      <EventDetailFact label="Status" value={selectedEvent.statusCode === null || selectedEvent.statusCode === undefined ? '-' : String(selectedEvent.statusCode)} />
-                      <EventDetailFact
-                        label="Duration"
-                        value={selectedEvent.durationMs === null || selectedEvent.durationMs === undefined ? '-' : formatMs(selectedEvent.durationMs)}
-                      />
-                    </div>
-                    <div className="grid gap-2">
-                      <div className={SURFACE_SECTION_HEADER_CLASS}>
-                        <h4 className={SECTION_TITLE_CLASS}>Shaped payload</h4>
-                        <span className={TABLE_SUBTLE_CLASS}>Stored exactly as emitted</span>
-                      </div>
-                      <CodeBlock className={RUNTIME_CODE_BLOCK_CLASS} language="json" value={safeJsonStringify(selectedEvent.event)} />
-                    </div>
-                  </div>
-                )}
-              </section>
-            </section>
-
-            <aside className={SUPPORT_RAIL_CLASS}>
-              <section className={SURFACE_SECTION_CLASS}>
-                <div className={SURFACE_SECTION_HEADER_CLASS}>
-                  <div className={SURFACE_COPY_CLASS}>
-                    <h3 className={SECTION_TITLE_CLASS}>Signal slices</h3>
-                    <p className={BODY_TEXT_CLASS}>Quick counts from the current matched slice.</p>
-                  </div>
-                </div>
-                <div className={STACK_LIST_CLASS}>
-                  <SignalGroup
-                    title="Failure classes"
-                    items={summary.statusClasses.filter((entry) => entry.key !== 'n/a').slice(0, 3)}
-                    emptyMessage="No matched failure classes yet."
-                  />
-                  <SignalGroup title="Channels" items={summary.channels.slice(0, 3)} emptyMessage="No matched channels yet." />
-                  <SignalGroup title="Event types" items={summary.eventTypes.slice(0, 4)} emptyMessage="No matched event types yet." />
-                </div>
-              </section>
-
-              <section className={SURFACE_SECTION_CLASS}>
-                <div className={SURFACE_SECTION_HEADER_CLASS}>
-                  <div className={SURFACE_COPY_CLASS}>
-                    <h3 className={SECTION_TITLE_CLASS}>Top paths</h3>
-                    <p className={BODY_TEXT_CLASS}>The busiest request paths in the current matched slice.</p>
-                  </div>
-                </div>
-                {summary.topPaths.length ? (
-                  <div className={STACK_LIST_CLASS}>
-                    {summary.topPaths.map((entry) => (
-                      <article
-                        key={entry.path}
-                        className="grid gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0"
-                      >
-                        <div className={SURFACE_SECTION_HEADER_CLASS}>
-                          <h4 className={MONO_TEXT_CLASS}>{entry.path}</h4>
-                          <span className={TABLE_PRIMARY_CLASS}>{formatNumber(entry.count)} match(es)</span>
-                        </div>
-                        <div className={META_CLUSTER_CLASS}>
-                          <span className={META_CLUSTER_ITEM_CLASS}>
-                            <span className={EYEBROW_CLASS}>Failures</span>
-                            <span className={TABLE_PRIMARY_CLASS}>{formatNumber(entry.errorCount)}</span>
-                          </span>
-                          <span className={META_CLUSTER_ITEM_CLASS}>
-                            <span className={EYEBROW_CLASS}>Max latency</span>
-                            <span className={TABLE_PRIMARY_CLASS}>{entry.maxMs === null ? '-' : formatMs(entry.maxMs)}</span>
-                          </span>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                ) : recentEventsUnavailable ? (
-                  <EmptyState
-                    actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading events</Button>}
-                    title="Path summary unavailable"
-                    message="PlugCore could not load enough live event data to summarize busy paths. Retry once the admin API reconnects."
-                    tone="error"
-                  />
-                ) : recentEventsLoading ? (
-                  <EmptyState
-                    title="Loading path summary"
-                    message="PlugCore is fetching the current event buffer so the busiest paths can be summarized."
-                    tone="loading"
-                  />
-                ) : (
-                  <EmptyState title="No matching paths" message="Relax the filters or let more traffic pass through PlugCore." />
-                )}
-              </section>
-            </aside>
-          </div>
-        </Card>
+      {recentEventsUnavailable && !paused && (
+        <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] bg-[hsl(5_63%_46%_/_0.05)] px-0 py-3 text-sm text-[var(--text-soft)]">
+          <span className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--error,hsl(5_63%_46%))]" />
+          Could not reach the event buffer.
+          <button
+            type="button"
+            className="font-medium text-[var(--text)] underline-offset-2 hover:underline"
+            onClick={() => void recentEventsQuery.refetch()}
+          >
+            Retry
+          </button>
+        </div>
       )}
-    />
-  );
-}
 
-function EventDetailFact({ label, value }: { label: string; value: string }): JSX.Element {
-  return (
-    <div className="grid gap-1">
-      <span className={EYEBROW_CLASS}>{label}</span>
-      <span className={TABLE_PRIMARY_CLASS}>{value}</span>
+      {/* ── Compact live-state bar ──────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[var(--border-subtle)] py-3 text-[0.8rem] text-[var(--text-muted)]">
+        <LiveStatChip label="Buffered" value={formatNumber(bufferCount)} />
+        <LiveStatChip label="Matched" value={formatNumber(summary.totalMatches)} />
+        <LiveStatChip
+          label="Failures"
+          value={formatNumber(failureMatches)}
+          tone={failureMatches > 0 ? 'error' : undefined}
+        />
+        <LiveStatChip label="Paths" value={formatNumber(uniquePathCount)} />
+        {activeFilterCount > 0 && (
+          <LiveStatChip
+            label="Filters"
+            value={String(activeFilterCount)}
+            tone="accent"
+          />
+        )}
+        {topFailureClass && (
+          <span className="ml-auto text-[0.78rem] text-[var(--text-muted)]">
+            Top failure: <strong className="font-medium text-[var(--text-soft)]">{topFailureClass.key}</strong>
+          </span>
+        )}
+      </div>
+
+      {/* ── Main workspace ─────────────────────────────────────────────── */}
+      <div className="grid items-start gap-0 pt-5 min-[1101px]:grid-cols-[minmax(0,1fr)_260px]">
+
+        {/* ── Left: search + event list + payload ────────────────────── */}
+        <div className="grid min-w-0 gap-0 min-[1101px]:pr-8">
+
+          {/* Search + filter toolbar */}
+          <div className="grid gap-3">
+            <div className="flex items-center gap-3">
+              <div className="relative min-w-0 flex-1">
+                <svg
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 size-[14px] -translate-y-1/2 text-[var(--text-muted)]"
+                  fill="none" stroke="currentColor" strokeWidth={1.8}
+                  viewBox="0 0 24 24"
+                >
+                  <circle cx={11} cy={11} r={8} />
+                  <path d="m21 21-4.35-4.35" strokeLinecap="round" />
+                </svg>
+                <input
+                  aria-label="Search events"
+                  className={cn(
+                    'h-9 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-field)] pl-8 pr-3 text-sm text-[var(--text-soft)] placeholder:text-[var(--text-placeholder)]',
+                    'transition-[border-color,background-color] focus-visible:border-[var(--accent)] focus-visible:bg-[var(--bg-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]',
+                    isPending && 'opacity-60',
+                  )}
+                  placeholder="Search paths, status, payload…"
+                  type="search"
+                  value={eventFilters.search}
+                  onChange={(e) => {
+                    const value = e.currentTarget.value;
+                    startTransition(() => setEventFilters({ search: value }));
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                className={cn(
+                  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 text-[0.82rem] font-medium transition-colors',
+                  filtersOpen || activeFilterCount > 0
+                    ? 'border-[var(--accent-border)] bg-[hsl(204_66%_47%_/_0.06)] text-[var(--accent-deep)]'
+                    : 'border-[var(--border)] bg-transparent text-[var(--text-soft)] hover:border-[var(--border-strong)] hover:text-[var(--text)]',
+                )}
+                onClick={() => setFiltersOpen((v) => !v)}
+              >
+                <svg aria-hidden="true" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+                  <path d="M3 6h18M7 12h10M11 18h2" strokeLinecap="round" />
+                </svg>
+                Filters
+                {activeFilterCount > 0 && (
+                  <span className="inline-flex size-4 items-center justify-center rounded-full bg-[var(--accent-deep)] text-[0.68rem] font-semibold text-white">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  className="text-[0.8rem] text-[var(--text-muted)] underline-offset-2 hover:text-[var(--text-soft)] hover:underline"
+                  onClick={resetEventFilters}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+
+            {/* Advanced filters panel */}
+            {filtersOpen && (
+              <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-soft,var(--bg-panel))] p-4">
+                <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
+                  <CompactFilterField label="Channel">
+                    <SelectInput disabled={channelOptions.length === 0} value={eventFilters.channel} onChange={(e) => setEventFilters({ channel: e.currentTarget.value })}>
+                      <option value="">All channels</option>
+                      {channelOptions.map((v) => <option key={v} value={v}>{v}</option>)}
+                    </SelectInput>
+                  </CompactFilterField>
+                  <CompactFilterField label="Event type">
+                    <SelectInput disabled={eventTypeOptions.length === 0} value={eventFilters.eventType} onChange={(e) => setEventFilters({ eventType: e.currentTarget.value })}>
+                      <option value="">All types</option>
+                      {eventTypeOptions.map((v) => <option key={v} value={v}>{v}</option>)}
+                    </SelectInput>
+                  </CompactFilterField>
+                  <CompactFilterField label="Level">
+                    <SelectInput disabled={levelOptions.length === 0} value={eventFilters.level} onChange={(e) => setEventFilters({ level: e.currentTarget.value })}>
+                      <option value="">All levels</option>
+                      {levelOptions.map((v) => <option key={v} value={v}>{v}</option>)}
+                    </SelectInput>
+                  </CompactFilterField>
+                  <CompactFilterField label="Method">
+                    <SelectInput disabled={methods.length === 0} value={eventFilters.method} onChange={(e) => setEventFilters({ method: e.currentTarget.value })}>
+                      <option value="">All methods</option>
+                      {methods.map((v) => <option key={v} value={v}>{v}</option>)}
+                    </SelectInput>
+                  </CompactFilterField>
+                  <CompactFilterField label="Path contains">
+                    <TextInput value={eventFilters.path} onChange={(e) => setEventFilters({ path: e.currentTarget.value })} />
+                  </CompactFilterField>
+                  <CompactFilterField label="Min status">
+                    <TextInput inputMode="numeric" placeholder="400" value={eventFilters.statusMin} onChange={(e) => setEventFilters({ statusMin: e.currentTarget.value })} />
+                  </CompactFilterField>
+                  <CompactFilterField label="Max status">
+                    <TextInput inputMode="numeric" placeholder="599" value={eventFilters.statusMax} onChange={(e) => setEventFilters({ statusMax: e.currentTarget.value })} />
+                  </CompactFilterField>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Event list */}
+          <div className="mt-4">
+            <div className="mb-2 flex items-baseline justify-between">
+              <span className="text-[0.78rem] font-medium uppercase tracking-[0.07em] text-[var(--text-muted)]">
+                Events
+              </span>
+              <span className="text-[0.78rem] text-[var(--text-muted)]">
+                {filteredEvents.length === 0 ? 'None' : `${formatNumber(filteredEvents.length)} result${filteredEvents.length === 1 ? '' : 's'}`}
+              </span>
+            </div>
+
+            {recentEventsLoading ? (
+              <EventListEmpty icon="loading" title="Loading events" message="Connecting to the live buffer…" />
+            ) : recentEventsUnavailable ? (
+              <EventListEmpty
+                icon="error"
+                title="Buffer unavailable"
+                message="Could not load recent events."
+                action={<button type="button" className="mt-3 text-sm font-medium text-[var(--accent-deep)] underline-offset-2 hover:underline" onClick={() => void recentEventsQuery.refetch()}>Retry</button>}
+              />
+            ) : filteredEvents.length === 0 ? (
+              <EventListEmpty
+                icon="empty"
+                title={activeFilterCount > 0 ? 'No matching events' : 'No events yet'}
+                message={activeFilterCount > 0 ? 'Try relaxing your filters or search.' : 'Traffic will appear here once requests flow through PlugCore.'}
+                action={activeFilterCount > 0 ? (
+                  <button type="button" className="mt-3 text-sm font-medium text-[var(--accent-deep)] underline-offset-2 hover:underline" onClick={resetEventFilters}>Clear filters</button>
+                ) : null}
+              />
+            ) : (
+              <div className="divide-y divide-[var(--border-subtle)]" role="list">
+                {filteredEvents.map((entry) => {
+                  const isSelected = selectedEvent?.seq === entry.seq;
+                  const tone = getEventTone(entry);
+                  return (
+                    <button
+                      key={entry.seq}
+                      aria-label={`Inspect event #${entry.seq} ${entry.method} ${entry.path}`}
+                      aria-pressed={isSelected}
+                      className={cn(
+                        'group flex w-full min-w-0 items-stretch gap-0 py-0 text-left transition-colors',
+                        isSelected
+                          ? 'bg-[hsl(204_66%_47%_/_0.05)]'
+                          : 'hover:bg-[var(--surface-hover)]',
+                      )}
+                      role="listitem"
+                      type="button"
+                      onClick={() => setSelectedEventSeq(entry.seq)}
+                    >
+                      {/* left accent bar */}
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'mr-3 w-[3px] shrink-0 self-stretch rounded-r-sm',
+                          isSelected
+                            ? 'bg-[var(--accent,hsl(204_66%_47%))]'
+                            : tone === 'error'
+                              ? 'bg-[var(--error,hsl(5_63%_46%))] opacity-40 group-hover:opacity-70'
+                              : tone === 'warning'
+                                ? 'bg-[var(--warning,hsl(34_82%_38%))] opacity-40 group-hover:opacity-70'
+                                : 'bg-transparent',
+                        )}
+                      />
+                      <div className="flex min-w-0 flex-1 flex-col gap-1 py-2.5 pr-3">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className={cn(
+                            'shrink-0 rounded-[3px] px-1.5 py-0.5 font-mono text-[0.7rem] font-semibold uppercase tracking-[0.04em]',
+                            getMethodStyle(entry.method),
+                          )}>
+                            {entry.method}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-[0.88rem] font-medium tracking-[-0.01em] text-[var(--text)]">
+                            {entry.path}
+                          </span>
+                          {entry.statusCode != null && (
+                            <span className={cn(
+                              'shrink-0 text-[0.8rem] font-semibold tabular-nums',
+                              tone === 'error' ? 'text-[var(--error,hsl(5_63%_46%))]'
+                                : tone === 'warning' ? 'text-[var(--warning,hsl(34_82%_38%))]'
+                                : 'text-[var(--text-muted)]',
+                            )}>
+                              {entry.statusCode}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3 text-[0.75rem] text-[var(--text-muted)]">
+                          <span className="font-mono">{formatTime(entry.capturedAt)}</span>
+                          {entry.durationMs != null && (
+                            <span>{formatMs(entry.durationMs)}</span>
+                          )}
+                          <span>{entry.channel}</span>
+                          <span>{entry.eventType}</span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Payload inspector */}
+          <div className="mt-6 border-t border-[var(--border-subtle)] pt-6">
+            <PayloadInspector
+              event={selectedEvent}
+              position={selectedEventPosition}
+              total={filteredEvents.length}
+            />
+          </div>
+        </div>
+
+        {/* ── Right rail: signal slices ───────────────────────────────── */}
+        <aside className="grid content-start gap-5 border-t border-[var(--border-subtle)] pt-5 min-[1101px]:border-l min-[1101px]:border-t-0 min-[1101px]:pl-6 min-[1101px]:pt-0">
+          <RailSection title="Failure classes">
+            <BucketList
+              items={summary.statusClasses.filter((e) => e.key !== 'n/a').slice(0, 5)}
+              emptyMessage="No failures in current slice."
+            />
+          </RailSection>
+
+          <RailSection title="Channels">
+            <BucketList items={summary.channels.slice(0, 5)} emptyMessage="No matched channels." />
+          </RailSection>
+
+          <RailSection title="Event types">
+            <BucketList items={summary.eventTypes.slice(0, 5)} emptyMessage="No matched event types." />
+          </RailSection>
+
+          <RailSection title="Top paths">
+            {summary.topPaths.length ? (
+              <div className="grid gap-3">
+                {summary.topPaths.slice(0, 5).map((entry) => (
+                  <div key={entry.path} className="grid gap-1 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0">
+                    <span className="block truncate font-mono text-[0.78rem] text-[var(--text-soft)]" title={entry.path}>
+                      {entry.path}
+                    </span>
+                    <div className="flex items-center gap-3 text-[0.75rem] text-[var(--text-muted)]">
+                      <span>{formatNumber(entry.count)} req</span>
+                      {entry.errorCount > 0 && (
+                        <span className="text-[var(--error,hsl(5_63%_46%))]">{formatNumber(entry.errorCount)} err</span>
+                      )}
+                      {entry.maxMs != null && <span>{formatMs(entry.maxMs)} max</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[0.8rem] text-[var(--text-muted)]">No matched paths yet.</p>
+            )}
+          </RailSection>
+        </aside>
+      </div>
     </div>
   );
 }
 
-function SignalGroup({
-  title,
-  items,
-  emptyMessage,
+// ─── Sub-components ─────────────────────────────────────────────────────────
+
+function LiveStatChip({
+  label,
+  value,
+  tone,
 }: {
-  title: string;
-  items: EventSummaryBucket[];
-  emptyMessage: string;
+  label: string;
+  value: string;
+  tone?: 'error' | 'accent';
 }): JSX.Element {
   return (
-    <section className={SURFACE_SECTION_CLASS}>
-      <div className={SURFACE_SECTION_HEADER_CLASS}>
-        <h3 className="m-0 text-[0.98rem] font-semibold tracking-[-0.01em] text-[var(--text)]">{title}</h3>
-      </div>
-      {items.length ? (
-        <div className={INLINE_BADGE_ROW_CLASS}>
-          {items.map((entry) => (
-            <span
-              key={`${title}-${entry.key}`}
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-soft)] px-3 py-1.5 text-[0.82rem] font-medium text-[var(--text-soft)]"
-            >
-              <strong className="font-semibold text-[var(--text)]">{entry.key || 'n/a'}</strong>
-              <span>{formatNumber(entry.count)}</span>
-            </span>
-          ))}
-        </div>
-      ) : (
-        <p className={BODY_TEXT_CLASS}>{emptyMessage}</p>
-      )}
-    </section>
+    <span className="inline-flex items-baseline gap-1.5">
+      <span className="text-[0.75rem] text-[var(--text-muted)]">{label}</span>
+      <span className={cn(
+        'text-[0.82rem] font-semibold tabular-nums',
+        tone === 'error' ? 'text-[var(--error,hsl(5_63%_46%))]'
+          : tone === 'accent' ? 'text-[var(--accent-deep)]'
+          : 'text-[var(--text-soft)]',
+      )}>
+        {value}
+      </span>
+    </span>
   );
 }
 
+function CompactFilterField({ label, children }: { label: string; children: ReactNode }): JSX.Element {
+  return (
+    <div className="grid gap-1">
+      <label className="text-[0.75rem] font-medium text-[var(--text-muted)]">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+function EventListEmpty({
+  icon,
+  title,
+  message,
+  action,
+}: {
+  icon: 'empty' | 'error' | 'loading';
+  title: string;
+  message: string;
+  action?: ReactNode;
+}): JSX.Element {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-[var(--radius-md)] border border-dashed border-[var(--border-subtle)] py-12 text-center">
+      {icon === 'loading' && (
+        <span className="mb-3 inline-block size-5 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--text-muted)]" aria-hidden="true" />
+      )}
+      {icon === 'error' && (
+        <span aria-hidden="true" className="mb-3 text-[1.5rem] text-[var(--error,hsl(5_63%_46%))]">·</span>
+      )}
+      {icon === 'empty' && (
+        <span aria-hidden="true" className="mb-3 inline-block size-5 rounded-full border-2 border-dashed border-[var(--border)]" />
+      )}
+      <p className="text-[0.88rem] font-medium text-[var(--text-soft)]">{title}</p>
+      <p className="mt-1 max-w-[22rem] text-[0.8rem] text-[var(--text-muted)]">{message}</p>
+      {action}
+    </div>
+  );
+}
+
+function PayloadInspector({
+  event,
+  position,
+  total,
+}: {
+  event: CapturedEvent | null;
+  position: number;
+  total: number;
+}): JSX.Element {
+  const [activeTab, setActiveTab] = useState<'payload' | 'meta'>('payload');
+
+  if (!event) {
+    return (
+      <div className="flex flex-col items-center justify-center rounded-[var(--radius-md)] border border-dashed border-[var(--border-subtle)] py-12 text-center">
+        <span aria-hidden="true" className="mb-3 inline-block size-5 rounded-full border-2 border-dashed border-[var(--border)]" />
+        <p className="text-[0.88rem] font-medium text-[var(--text-soft)]">No event selected</p>
+        <p className="mt-1 text-[0.8rem] text-[var(--text-muted)]">Select an event to inspect the final shaped payload.</p>
+      </div>
+    );
+  }
+
+  const tone = getEventTone(event);
+
+  return (
+    <div className="grid gap-0">
+      {/* Inspector header */}
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="grid min-w-0 gap-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className={cn(
+              'shrink-0 rounded-[3px] px-1.5 py-0.5 font-mono text-[0.7rem] font-semibold uppercase tracking-[0.04em]',
+              getMethodStyle(event.method),
+            )}>
+              {event.method}
+            </span>
+            <span className="min-w-0 truncate text-[0.94rem] font-semibold tracking-[-0.02em] text-[var(--text)]">
+              {event.path}
+            </span>
+          </div>
+          <div className="flex items-center gap-3 text-[0.75rem] text-[var(--text-muted)]">
+            <span>#{event.seq}</span>
+            <span>{position} of {total}</span>
+            <span className="font-mono">{formatTime(event.capturedAt)}</span>
+            {event.statusCode != null && (
+              <span className={cn(
+                'font-semibold',
+                tone === 'error' ? 'text-[var(--error,hsl(5_63%_46%))]'
+                  : tone === 'warning' ? 'text-[var(--warning,hsl(34_82%_38%))]'
+                  : '',
+              )}>
+                {event.statusCode}
+              </span>
+            )}
+            {event.durationMs != null && <span>{formatMs(event.durationMs)}</span>}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge tone={getEventTone(event)}>{event.eventType}</Badge>
+          <Badge tone={event.channel === 'audit' ? 'info' : 'default'}>{event.channel}</Badge>
+        </div>
+      </div>
+
+      {/* Tab bar */}
+      <div className="mb-4 flex items-center gap-1 border-b border-[var(--border-subtle)]">
+        {(['payload', 'meta'] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            className={cn(
+              'relative -mb-px h-8 px-3 text-[0.82rem] font-medium capitalize transition-colors',
+              activeTab === tab
+                ? 'border-b-2 border-[var(--accent,hsl(204_66%_47%))] text-[var(--text)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-soft)]',
+            )}
+            onClick={() => setActiveTab(tab)}
+          >
+            {tab === 'payload' ? 'Payload' : 'Metadata'}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      {activeTab === 'payload' && (
+        <ConfigViewer
+          title="Shaped payload"
+          meta="JSON"
+          value={safeJsonStringify(event.event)}
+        />
+      )}
+
+      {activeTab === 'meta' && (
+        <div className="grid gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-soft,var(--bg-panel))] p-4 text-[0.82rem]">
+          {[
+            ['Sequence', `#${event.seq}`],
+            ['Path', event.path],
+            ['Method', event.method],
+            ['Status', event.statusCode != null ? String(event.statusCode) : '—'],
+            ['Duration', event.durationMs != null ? formatMs(event.durationMs) : '—'],
+            ['Channel', event.channel ?? '—'],
+            ['Event type', event.eventType ?? '—'],
+            ['Level', event.level ?? '—'],
+            ['Captured', formatTime(event.capturedAt)],
+          ].map(([label, value]) => (
+            <div key={label} className="flex min-w-0 items-baseline justify-between gap-4 border-b border-[var(--border-subtle)] pb-3 last:border-b-0 last:pb-0">
+              <span className="shrink-0 text-[var(--text-muted)]">{label}</span>
+              <span className="min-w-0 truncate font-mono text-[var(--text-soft)]" title={value ?? undefined}>{value}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RailSection({ title, children }: { title: string; children: ReactNode }): JSX.Element {
+  return (
+    <div className="grid gap-2">
+      <p className="m-0 text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">{title}</p>
+      {children}
+    </div>
+  );
+}
+
+function BucketList({ items, emptyMessage }: { items: EventSummaryBucket[]; emptyMessage: string }): JSX.Element {
+  if (items.length === 0) {
+    return <p className="text-[0.8rem] text-[var(--text-muted)]">{emptyMessage}</p>;
+  }
+  const max = items[0]?.count ?? 1;
+  return (
+    <div className="grid gap-1.5">
+      {items.map((entry) => (
+        <div key={entry.key} className="grid gap-1">
+          <div className="flex items-center justify-between">
+            <span className="truncate text-[0.78rem] font-medium text-[var(--text-soft)]">{entry.key || 'n/a'}</span>
+            <span className="shrink-0 tabular-nums text-[0.75rem] text-[var(--text-muted)]">{formatNumber(entry.count)}</span>
+          </div>
+          <div className="h-[3px] w-full overflow-hidden rounded-full bg-[var(--border-subtle)]">
+            <div
+              aria-hidden="true"
+              className="h-full rounded-full bg-[var(--accent,hsl(204_66%_47%))] opacity-40"
+              style={{ width: `${Math.round((entry.count / max) * 100)}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+function getMethodStyle(method: string): string {
+  switch (method?.toUpperCase()) {
+    case 'GET': return 'bg-[hsl(204_66%_47%_/_0.1)] text-[hsl(204_66%_38%)]';
+    case 'POST': return 'bg-[hsl(155_57%_35%_/_0.1)] text-[hsl(155_57%_28%)]';
+    case 'PUT':
+    case 'PATCH': return 'bg-[hsl(34_82%_38%_/_0.1)] text-[hsl(34_82%_30%)]';
+    case 'DELETE': return 'bg-[hsl(5_63%_46%_/_0.1)] text-[hsl(5_63%_38%)]';
+    default: return 'bg-[var(--surface-muted)] text-[var(--text-muted)]';
+  }
+}
+
 function uniqueValues(values: string[]): string[] {
-  return Array.from(new Set(values)).sort((left, right) => left.localeCompare(right));
+  return Array.from(new Set(values)).sort((a, b) => a.localeCompare(b));
 }
 
 function matchesFilter(
   entry: CapturedEvent,
   filters: {
-    channel: string;
-    eventType: string;
-    level: string;
-    method: string;
-    path: string;
-    search: string;
-    statusMin: string;
-    statusMax: string;
+    channel: string; eventType: string; level: string; method: string;
+    path: string; search: string; statusMin: string; statusMax: string;
   },
 ): boolean {
-  if (filters.channel && entry.channel !== filters.channel) {
-    return false;
-  }
-  if (filters.eventType && entry.eventType !== filters.eventType) {
-    return false;
-  }
-  if (filters.level && entry.level !== filters.level) {
-    return false;
-  }
-  if (filters.method && entry.method.toUpperCase() !== filters.method.toUpperCase()) {
-    return false;
-  }
-  if (filters.path && !entry.path.includes(filters.path)) {
-    return false;
-  }
-  if (filters.search && !matchesSearch(entry, filters.search)) {
-    return false;
-  }
-
+  if (filters.channel && entry.channel !== filters.channel) return false;
+  if (filters.eventType && entry.eventType !== filters.eventType) return false;
+  if (filters.level && entry.level !== filters.level) return false;
+  if (filters.method && entry.method.toUpperCase() !== filters.method.toUpperCase()) return false;
+  if (filters.path && !entry.path.includes(filters.path)) return false;
+  if (filters.search && !matchesSearch(entry, filters.search)) return false;
   const min = Number(filters.statusMin);
-  if (filters.statusMin && Number.isFinite(min) && (entry.statusCode === null || entry.statusCode === undefined || entry.statusCode < min)) {
-    return false;
-  }
+  if (filters.statusMin && Number.isFinite(min) && (entry.statusCode == null || entry.statusCode < min)) return false;
   const max = Number(filters.statusMax);
-  if (filters.statusMax && Number.isFinite(max) && (entry.statusCode === null || entry.statusCode === undefined || entry.statusCode > max)) {
-    return false;
-  }
-
+  if (filters.statusMax && Number.isFinite(max) && (entry.statusCode == null || entry.statusCode > max)) return false;
   return true;
 }
 
 function matchesSearch(entry: CapturedEvent, search: string): boolean {
   const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) {
-    return true;
-  }
-
+  if (tokens.length === 0) return true;
   const haystack = [
-    entry.channel,
-    entry.eventType,
-    entry.level,
-    entry.method,
-    entry.path,
-    entry.statusCode === null || entry.statusCode === undefined ? '' : String(entry.statusCode),
-    entry.durationMs === null || entry.durationMs === undefined ? '' : String(entry.durationMs),
+    entry.channel, entry.eventType, entry.level, entry.method, entry.path,
+    entry.statusCode == null ? '' : String(entry.statusCode),
+    entry.durationMs == null ? '' : String(entry.durationMs),
     safeJsonStringify(entry.event),
   ].join(' ').toLowerCase();
-
-  return tokens.every((token) => haystack.includes(token));
+  return tokens.every((t) => haystack.includes(t));
 }
 
 function buildSummary(events: CapturedEvent[]): EventSummary {
@@ -762,23 +772,20 @@ function buildSummary(events: CapturedEvent[]): EventSummary {
   const statusClasses = new Map<string, number>();
   const pathStats = new Map<string, { count: number; errorCount: number; maxMs: number | null }>();
 
-  events.forEach((event) => {
-    incrementBucket(channels, event.channel ?? '');
-    incrementBucket(eventTypes, event.eventType ?? '');
-    incrementBucket(levels, event.level ?? '');
-    incrementBucket(statusClasses, getStatusClass(event));
-
-    const pathKey = event.path || '(unknown)';
-    const current = pathStats.get(pathKey) ?? { count: 0, errorCount: 0, maxMs: null };
-    current.count += 1;
-    if (isFailure(event)) {
-      current.errorCount += 1;
-    }
+  for (const event of events) {
+    inc(channels, event.channel ?? '');
+    inc(eventTypes, event.eventType ?? '');
+    inc(levels, event.level ?? '');
+    inc(statusClasses, getStatusClass(event));
+    const k = event.path || '(unknown)';
+    const cur = pathStats.get(k) ?? { count: 0, errorCount: 0, maxMs: null };
+    cur.count += 1;
+    if (isFailure(event)) cur.errorCount += 1;
     if (typeof event.durationMs === 'number') {
-      current.maxMs = current.maxMs === null ? event.durationMs : Math.max(current.maxMs, event.durationMs);
+      cur.maxMs = cur.maxMs === null ? event.durationMs : Math.max(cur.maxMs, event.durationMs);
     }
-    pathStats.set(pathKey, current);
-  });
+    pathStats.set(k, cur);
+  }
 
   return {
     totalMatches: events.length,
@@ -787,42 +794,32 @@ function buildSummary(events: CapturedEvent[]): EventSummary {
     levels: sortBuckets(levels),
     statusClasses: sortBuckets(statusClasses),
     topPaths: Array.from(pathStats.entries())
-      .map(([path, stats]) => ({ path, ...stats }))
-      .sort((left, right) => right.count - left.count || right.errorCount - left.errorCount || left.path.localeCompare(right.path))
+      .map(([path, s]) => ({ path, ...s }))
+      .sort((a, b) => b.count - a.count || b.errorCount - a.errorCount || a.path.localeCompare(b.path))
       .slice(0, 6),
   };
 }
 
-function incrementBucket(map: Map<string, number>, key: string): void {
+function inc(map: Map<string, number>, key: string): void {
   map.set(key, (map.get(key) ?? 0) + 1);
 }
 
 function sortBuckets(map: Map<string, number>): EventSummaryBucket[] {
   return Array.from(map.entries())
     .map(([key, count]) => ({ key, count }))
-    .sort((left, right) => right.count - left.count || left.key.localeCompare(right.key));
+    .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
 }
 
 function getStatusClass(event: CapturedEvent): string {
-  if (event.statusCode === null || event.statusCode === undefined) {
-    return 'n/a';
-  }
+  if (event.statusCode == null) return 'n/a';
   return `${Math.floor(event.statusCode / 100)}xx`;
 }
 
 function getEventTone(event: CapturedEvent): 'default' | 'info' | 'warning' | 'error' {
-  if (event.eventType === 'http.error' || event.level === 'error') {
-    return 'error';
-  }
-  if (typeof event.statusCode === 'number' && event.statusCode >= 500) {
-    return 'error';
-  }
-  if (typeof event.statusCode === 'number' && event.statusCode >= 400) {
-    return 'warning';
-  }
-  if (event.eventType === 'http.request') {
-    return 'info';
-  }
+  if (event.eventType === 'http.error' || event.level === 'error') return 'error';
+  if (typeof event.statusCode === 'number' && event.statusCode >= 500) return 'error';
+  if (typeof event.statusCode === 'number' && event.statusCode >= 400) return 'warning';
+  if (event.eventType === 'http.request') return 'info';
   return 'default';
 }
 
@@ -832,10 +829,7 @@ function isFailure(event: CapturedEvent): boolean {
     || (typeof event.statusCode === 'number' && event.statusCode >= 400);
 }
 
-function getSafeResponseError(
-  response: SafeMutationResponse<unknown>,
-  fallback: string,
-): string {
+function getSafeResponseError(response: SafeMutationResponse<unknown>, fallback: string): string {
   const body = response.body;
   if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' && body.error.trim()) {
     return body.error;

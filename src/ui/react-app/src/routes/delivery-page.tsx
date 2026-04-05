@@ -244,14 +244,8 @@ export function DeliveryPage(): JSX.Element {
       className={RUNTIME_PAGE_CLASS}
       header={(
         <PageHeader
-          eyebrow="Operations"
-          title="Delivery & Controls"
-          description={(
-            <p>
-              Inspect destination health across HTTP, OTLP, and sinks, then run runtime actions against the
-              same delivery managers that ship your logs.
-            </p>
-          )}
+          title="Delivery"
+          subtitle="Inspect destination health and run runtime controls."
           actions={(
             <div className={BUTTON_ROW_CLASS}>
               <Button

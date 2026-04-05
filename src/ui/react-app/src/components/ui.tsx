@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useId, useMemo, useState, type ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
 import { buildCapabilityLearnMoreTo, findCapabilityHelp } from '../lib/capability-help.js';
@@ -11,12 +11,10 @@ import {
   EYEBROW_CLASS,
   ICON_BUTTON_FOCUS_CLASS,
   INLINE_META_CLASS,
-  LABEL_SOFT_CLASS,
   LABEL_TEXT_CLASS,
   META_TEXT_CLASS,
   MONO_TEXT_CLASS,
   MUTED_COPY_CLASS,
-  PAGE_TITLE_CLASS,
   SECTION_TITLE_CLASS,
   TABLE_SUBTLE_CLASS,
 } from '../lib/ui-classnames.js';
@@ -46,6 +44,11 @@ import {
   TableHeader,
   TableRow,
 } from './ui/table.js';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from './ui/popover.js';
 import {
   Tooltip,
   TooltipContent,
@@ -86,12 +89,12 @@ type SelectOptionDescriptor = {
 const EMPTY_SELECT_VALUE = '__plugcore_empty_select__';
 const KEY_VALUE_LIST_CLASS = 'm-0 grid gap-4';
 const KEY_VALUE_ROW_CLASS = 'grid gap-4 min-[720px]:grid-cols-[minmax(0,160px)_1fr]';
-const KEY_VALUE_LABEL_CLASS = 'text-[var(--text-muted)] text-[var(--type-role-label)] font-[var(--weight-role-label)] uppercase tracking-[0.1em] leading-[1.45]';
+const KEY_VALUE_LABEL_CLASS = 'text-[var(--text-muted)] text-[var(--type-role-label)] font-[var(--weight-role-label)] leading-[1.45] tracking-[0.01em]';
 const KEY_VALUE_VALUE_CLASS = 'm-0 text-[var(--text-soft)] leading-[1.5]';
-const FIELD_CLASS = 'grid gap-2';
-const FIELD_LABEL_ROW_CLASS = 'grid items-start gap-2 min-[520px]:grid-cols-[minmax(0,1fr)_auto]';
-const FIELD_CONTROL_CLASS = 'block';
-const FIELD_HINT_CLASS = 'max-w-[42rem] text-[var(--text-muted)] text-[var(--type-role-body)] leading-[1.55] [text-wrap:pretty]';
+const FIELD_CLASS = 'flex items-start justify-between gap-6 py-3.5 first:pt-0 last:pb-0 min-[520px]:gap-10';
+const FIELD_LABEL_COL_CLASS = 'flex min-w-0 flex-1 flex-col gap-0.5';
+const FIELD_CONTROL_CLASS = 'w-[min(14rem,45%)] shrink-0';
+const FIELD_HINT_CLASS = 'text-sm text-[var(--text-muted)] leading-snug [text-wrap:pretty]';
 const NOTICE_BASE_CLASS =
   'rounded-[var(--radius-md)] border-l-2 border-y-0 border-r-0 bg-transparent px-0 py-1 pl-4 text-[var(--text)] leading-[1.5] shadow-none';
 const CODE_BLOCK_CLASS =
@@ -247,52 +250,26 @@ export function SpillBadge({ status }: { status?: string | null }): JSX.Element 
 }
 
 export function PageHeader({
-  eyebrow,
   title,
   subtitle,
-  description,
   actions,
   helpId,
 }: {
-  eyebrow?: string;
   title: string;
   subtitle?: string;
-  description?: ReactNode;
   actions?: ReactNode;
   helpId?: string;
 }): JSX.Element {
   return (
     <header
-      className="grid items-start gap-3 border-b border-[var(--border-subtle)] px-[var(--route-content-inline)] py-[0.35rem] min-[960px]:grid-cols-[minmax(0,1fr)_auto] min-[960px]:gap-4"
+      className="grid items-start gap-3 border-b border-[var(--border-subtle)] px-[var(--route-content-inline)] pb-5 min-[960px]:grid-cols-[minmax(0,1fr)_auto] min-[960px]:gap-4"
       data-slot="page-header"
     >
-      <div className="grid min-w-0 gap-1.5" data-slot="page-header-main">
-        {eyebrow ? (
-          <div className="hidden items-center gap-2 min-[721px]:flex" data-slot="page-header-meta">
-            <p className={EYEBROW_CLASS}>{eyebrow}</p>
-          </div>
+      <div className="grid min-w-0 gap-1" data-slot="page-header-main">
+        <h1 className="m-0 text-[1.35rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[var(--text)]">{title}</h1>
+        {subtitle ? (
+          <p className="m-0 text-sm leading-[1.5] text-[var(--text-muted)]">{subtitle}</p>
         ) : null}
-        <div className="grid max-w-[48rem] gap-1.5" data-slot="page-header-copy">
-          <div className="grid gap-1.5" data-slot="page-header-heading">
-            <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
-            {subtitle ? (
-              <p className={cn(BODY_SOFT_TEXT_CLASS, 'max-w-[44rem]')} data-slot="page-subtitle">
-                {subtitle}
-              </p>
-            ) : null}
-          </div>
-          {description ? (
-            <div
-              className={cn(
-                BODY_SOFT_TEXT_CLASS,
-                'max-w-[46rem] [&>*]:m-0 [&_code]:text-[0.88em] [&_code]:[font-family:var(--font-family-mono)]',
-              )}
-              data-slot="page-description"
-            >
-              {description}
-            </div>
-          ) : null}
-        </div>
       </div>
       <SectionSupport variant="page-header" helpId={helpId} actions={actions} />
     </header>
@@ -487,6 +464,85 @@ export function CodeBlock({
   );
 }
 
+export function ConfigViewer({
+  title,
+  meta,
+  value,
+  onDownload,
+  error,
+  empty,
+}: {
+  title: string;
+  meta?: string;
+  value?: string;
+  onDownload?: () => void;
+  error?: string;
+  empty?: string;
+}): JSX.Element {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    if (!value) return;
+    void navigator.clipboard.writeText(value).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  return (
+    <div
+      className="grid min-w-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-subtle)]"
+      data-slot="config-viewer"
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-muted)] px-4 py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="text-[0.8rem] font-[570] tracking-[-0.01em] text-[var(--text)]">{title}</span>
+          {meta ? (
+            <span className="rounded-[3px] border border-[var(--border-subtle)] bg-[var(--surface-code)] px-1.5 py-[0.15rem] text-[0.63rem] font-[600] uppercase tracking-[0.06em] text-[var(--text-muted)]">
+              {meta}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {onDownload && value && !error ? (
+            <button
+              type="button"
+              onClick={onDownload}
+              className="rounded px-2.5 py-1 text-[0.75rem] font-[480] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
+            >
+              Download
+            </button>
+          ) : null}
+          <button
+            type="button"
+            disabled={!value || !!error}
+            onClick={handleCopy}
+            className="rounded px-2.5 py-1 text-[0.75rem] font-[480] text-[var(--text-muted)] transition-colors disabled:pointer-events-none disabled:opacity-40 hover:bg-[var(--surface-hover)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
+          >
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+      </div>
+      {error ? (
+        <div className="flex items-start gap-3 bg-[hsl(5_63%_46%_/_0.04)] px-4 py-3.5">
+          <span className="mt-[0.35rem] inline-block size-[0.38rem] shrink-0 rounded-full bg-[var(--error)]" aria-hidden="true" />
+          <p className="m-0 text-[0.82rem] leading-[1.5] text-[var(--error)]">{error}</p>
+        </div>
+      ) : value ? (
+        <pre className="m-0 max-h-[32rem] overflow-auto bg-[var(--surface-code)] p-4 text-[0.78rem] leading-[1.65] text-[var(--text-soft)] [font-family:var(--font-family-mono)] [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]">
+          <code>{value}</code>
+        </pre>
+      ) : (
+        <div className="bg-[var(--surface-code)] px-4 py-8 text-center">
+          <p className="m-0 text-[0.8rem] text-[var(--text-muted)]">
+            {empty ?? 'Fill in the form to preview the generated config.'}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function DataTable<Row>({
   columns,
   rows,
@@ -577,18 +633,20 @@ export function Field({
 
   return (
     <div className={FIELD_CLASS}>
-      <div className={FIELD_LABEL_ROW_CLASS}>
-        {controlId ? (
-          <label className={LABEL_TEXT_CLASS} htmlFor={controlId}>
-            {label}
-          </label>
-        ) : (
-          <span className={LABEL_TEXT_CLASS}>{label}</span>
-        )}
-        {helpId ? <CapabilityHelpButton capabilityId={helpId} label={label} /> : null}
+      <div className={FIELD_LABEL_COL_CLASS}>
+        <div className="flex items-center gap-1.5">
+          {controlId ? (
+            <label className="text-sm font-medium text-[var(--text)]" htmlFor={controlId}>
+              {label}
+            </label>
+          ) : (
+            <span className="text-sm font-medium text-[var(--text)]">{label}</span>
+          )}
+          {helpId ? <CapabilityHelpButton capabilityId={helpId} label={label} /> : null}
+        </div>
+        {hint ? <span id={hintId} className={FIELD_HINT_CLASS}>{hint}</span> : null}
       </div>
       <div className={FIELD_CONTROL_CLASS}>{control}</div>
-      {hint ? <span id={hintId} className={FIELD_HINT_CLASS}>{hint}</span> : null}
     </div>
   );
 }
@@ -645,7 +703,7 @@ export function SelectInput({
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent position="popper">
         {options.map((option) => (
           <SelectItem
             disabled={option.disabled}
@@ -873,10 +931,10 @@ export function DisclosureSection({
   return (
     <section className={cn('grid min-w-0 gap-4', className)} data-slot="disclosure-section" data-state={expanded ? 'open' : 'closed'}>
       <div className="flex flex-wrap justify-between gap-2" data-slot="disclosure-header">
-        <div className="grid min-w-0 gap-2" data-slot="disclosure-copy">
+        <div className="grid min-w-0 gap-0.5" data-slot="disclosure-copy">
           {eyebrow ? <p className={EYEBROW_CLASS}>{eyebrow}</p> : null}
-          <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
-          {summary ? <p className={MUTED_COPY_CLASS}>{summary}</p> : null}
+          <h3 className="m-0 text-sm font-semibold text-[var(--text)]">{title}</h3>
+          {summary ? <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">{summary}</p> : null}
         </div>
         <div className="ml-auto flex flex-wrap justify-end gap-2" data-slot="disclosure-header-side">
           {meta ? <div className={cn(INLINE_META_CLASS, 'text-[var(--text-muted)]')} data-slot="disclosure-meta">{meta}</div> : null}
@@ -891,17 +949,14 @@ export function DisclosureSection({
               aria-controls={panelId}
               aria-expanded={expanded}
               className={cn(
-                LABEL_SOFT_CLASS,
-                'inline-flex min-h-[2rem] items-center justify-center rounded-[var(--radius-pill)] border px-3.5 py-1.5 transition-[border-color,background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
-                expanded
-                  ? 'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] text-[var(--accent-deep)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-soft)] hover:border-[var(--border)] hover:bg-[var(--surface-hover)]',
+                'text-sm text-[var(--text-muted)] hover:text-[var(--text-soft)] bg-transparent border-0 cursor-pointer transition-colors duration-[var(--motion-fast)] outline-none',
+                expanded ? 'text-[var(--text-soft)]' : '',
                 ICON_BUTTON_FOCUS_CLASS,
               )}
               onClick={toggle}
               type="button"
             >
-              <span>{toggleLabel}</span>
+              {toggleLabel}
             </button>
           </div>
         </div>
@@ -972,8 +1027,6 @@ function CapabilityHelpButton({
   label?: string;
 }): JSX.Element | null {
   const [open, setOpen] = useState(false);
-  const buttonRef = useRef<HTMLButtonElement | null>(null);
-  const panelId = useId();
   const capabilitiesQuery = useCapabilitiesQuery();
   const descriptor = useMemo(
     () => findCapabilityHelp(capabilitiesQuery.data, capabilityId),
@@ -985,69 +1038,71 @@ function CapabilityHelpButton({
   }
 
   return (
-    <div
-      className="relative"
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !open) {
-          return;
-        }
-
-        event.preventDefault();
-        setOpen(false);
-        buttonRef.current?.focus();
-      }}
-    >
-      <TooltipProvider delayDuration={150}>
-        <Tooltip>
+    <TooltipProvider delayDuration={250}>
+      <Popover open={open} onOpenChange={setOpen}>
+        <Tooltip open={open ? false : undefined}>
           <TooltipTrigger asChild>
-            <button
-              aria-controls={panelId}
-              aria-expanded={open}
-              aria-label={label ? `Help for ${label}` : `Help for ${descriptor.capability.name}`}
+            <PopoverTrigger
+              aria-label={`More info: ${label ?? descriptor.capability.name}`}
               className={cn(
-                LABEL_SOFT_CLASS,
-                'inline-flex size-[1.55rem] items-center justify-center rounded-full border border-[var(--border-subtle)] bg-transparent text-[0.8rem] transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
+                'inline-flex size-4 items-center justify-center rounded-full bg-transparent border-0 cursor-pointer transition-colors duration-[var(--motion-fast)]',
                 open
-                  ? 'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] text-[var(--accent-deep)]'
-                  : 'text-[var(--text-muted)] hover:border-[var(--border)] hover:bg-[var(--bg-panel)] hover:text-[var(--text)]',
+                  ? 'text-[var(--accent-deep)]'
+                  : 'text-[var(--text-placeholder)] hover:text-[var(--text-muted)]',
                 ICON_BUTTON_FOCUS_CLASS,
               )}
-              ref={buttonRef}
-              onClick={() => setOpen((current) => !current)}
               type="button"
             >
-              i
-            </button>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="6.5" stroke="currentColor" strokeOpacity="0.5"/><text x="7" y="10.5" textAnchor="middle" fontSize="7.5" fill="currentColor" fontFamily="inherit" fontWeight="500">i</text></svg>
+            </PopoverTrigger>
           </TooltipTrigger>
           <TooltipContent side="bottom">
-            {label ? `Help for ${label}` : `Help for ${descriptor.capability.name}`}
+            {label ?? descriptor.capability.name}
           </TooltipContent>
         </Tooltip>
-      </TooltipProvider>
-      {open ? (
-        <div
-          id={panelId}
-          className="absolute right-0 top-[calc(100%+0.6rem)] z-20 grid w-[min(23rem,calc(100vw-3rem))] gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[hsl(0_0%_100%_/_0.96)] p-4 shadow-[var(--shadow)] backdrop-blur-[18px]"
-          role="note"
-        >
-          <p className={LABEL_TEXT_CLASS}>{descriptor.category.name}</p>
-          <strong className={SECTION_TITLE_CLASS}>{descriptor.capability.name}</strong>
-          <p className={BODY_TEXT_CLASS}>{descriptor.capability.summary}</p>
-          <div className="grid gap-2">
-            <span className={LABEL_TEXT_CLASS}>Why it matters</span>
-            <p className={BODY_TEXT_CLASS}>{descriptor.capability.help.whyItMatters}</p>
+        <PopoverContent>
+          <div className="max-h-[min(28rem,80vh)] overflow-y-auto [scrollbar-width:thin]">
+            <div className="grid gap-1 px-3.5 pt-3.5 pb-3">
+              <p className="m-0 text-[0.67rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-placeholder)]">
+                {descriptor.category.name}
+              </p>
+              <h3 className="m-0 text-[0.88rem] font-semibold leading-[1.22] tracking-[-0.018em] text-[var(--text)]">
+                {descriptor.capability.name}
+              </h3>
+              <p className="m-0 mt-0.5 text-[0.8rem] leading-[1.55] text-[var(--text-muted)]">
+                {descriptor.capability.summary}
+              </p>
+            </div>
+            <div className="grid gap-1 border-t border-[var(--border-subtle)] px-3.5 py-3">
+              <span className="text-[0.67rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-placeholder)]">
+                Why it matters
+              </span>
+              <p className="m-0 text-[0.8rem] leading-[1.55] text-[var(--text-muted)]">
+                {descriptor.capability.help.whyItMatters}
+              </p>
+            </div>
+            <div className="grid gap-1 border-t border-[var(--border-subtle)] px-3.5 py-3">
+              <span className="text-[0.67rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-placeholder)]">
+                Example
+              </span>
+              <p className="m-0 text-[0.8rem] leading-[1.55] text-[var(--text-muted)]">
+                {descriptor.capability.help.example}
+              </p>
+            </div>
+            {descriptor.capability.configHint ? (
+              <div className="border-t border-[var(--border-subtle)] px-3.5 py-2.5">
+                <p className="m-0 text-[0.75rem] leading-[1.5] text-[var(--text-muted)] [font-family:var(--font-family-mono)]">
+                  {descriptor.capability.configHint}
+                </p>
+              </div>
+            ) : null}
+            <div className="border-t border-[var(--border-subtle)] px-3.5 py-2.5">
+              <LearnMoreLink capabilityId={capabilityId}>Learn more</LearnMoreLink>
+            </div>
           </div>
-          <div className="grid gap-2">
-            <span className={LABEL_TEXT_CLASS}>Example</span>
-            <p className={BODY_TEXT_CLASS}>{descriptor.capability.help.example}</p>
-          </div>
-          {descriptor.capability.configHint ? (
-            <p className={BODY_TEXT_CLASS}>Config: {descriptor.capability.configHint}</p>
-          ) : null}
-          <LearnMoreLink capabilityId={capabilityId}>Learn more</LearnMoreLink>
-        </div>
-      ) : null}
-    </div>
+        </PopoverContent>
+      </Popover>
+    </TooltipProvider>
   );
 }
 

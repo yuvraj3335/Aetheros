@@ -6,8 +6,7 @@ import {
   Badge,
   Button,
   ButtonLink,
-  CodeBlock,
-  DisclosureSection,
+  ConfigViewer,
   EmptyState,
   HealthBadge,
   KeyValueList,
@@ -27,18 +26,24 @@ import {
   useRulesQuery,
 } from '../hooks/use-operator-data.js';
 import { asConfigSnapshot, recentEventsQueryOptions } from '../lib/api.js';
-import { formatNumber, formatRelativeTime, formatUptimeMs, safeJsonStringify } from '../lib/format.js';
+import { cn, formatNumber, formatRelativeTime, formatUptimeMs, safeJsonStringify } from '../lib/format.js';
 import { buildSetupProgress } from '../lib/setup-progress.js';
 import {
   BUTTON_ROW_CLASS,
   EYEBROW_CLASS,
   MUTED_COPY_CLASS,
   PANEL_LINK_CLASS,
-  RUNTIME_CODE_BLOCK_CLASS,
   SECTION_TITLE_CLASS,
   STRIP_METRIC_GRID_CLASS,
 } from '../lib/ui-classnames.js';
 import { getOperatorRouteLabel } from '../navigation-model.js';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '../components/ui/sheet.js';
 
 const FIRST_RUN_WELCOME_STORAGE_PREFIX = 'plugcore:first-run-welcome';
 
@@ -78,34 +83,77 @@ const DASHBOARD_QUICK_PATHS = [
   { to: '/metrics', label: getOperatorRouteLabel('/metrics') },
   { to: '/configuration', label: getOperatorRouteLabel('/configuration') },
 ] as const;
-const DASHBOARD_LAYOUT_CLASS =
-  'grid items-start gap-6 min-[1101px]:gap-8 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(16rem,var(--support-rail-max))]';
-const HERO_SURFACE_CLASS =
-  'grid gap-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)]/70 bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.96)_0%,hsl(214_45%_99%_/_0.76)_100%)] px-[var(--route-content-inline)] py-5 shadow-none min-[721px]:gap-5 min-[721px]:py-6';
-const HERO_SPLIT_CLASS =
-  'grid items-start gap-6 min-[1101px]:grid-cols-[minmax(0,1.2fr)_minmax(300px,0.9fr)]';
-const HERO_COPY_CLASS = 'grid gap-4';
-const HERO_RAIL_CLASS = 'grid content-start gap-3 min-[721px]:gap-4';
-const HERO_HEADER_CLASS =
-  'flex flex-col gap-4 min-[721px]:flex-row min-[721px]:items-start min-[721px]:justify-between';
-const SECTION_COPY_CLASS = 'grid min-w-0 gap-2';
-const STATUS_CLUSTER_CLASS = 'grid shrink-0 gap-2 text-left min-[721px]:justify-items-end min-[721px]:text-right';
-const STAGE_META_CLASS =
-  'm-0 text-[var(--text-muted)] text-[var(--type-secondary-label)] font-semibold leading-[1.5] tracking-[0.04em]';
-const SECTION_STACK_CLASS = 'grid gap-4';
-const RAIL_SECTION_CLASS =
-  'grid gap-4 rounded-[var(--radius-md)] border border-[var(--border-subtle)]/70 bg-[hsl(0_0%_100%_/_0.56)] px-4 py-4 shadow-none';
-const RAIL_DISCLOSURE_STACK_CLASS = 'grid gap-4';
-const QUICK_LINK_GRID_CLASS = 'grid gap-3';
-const LIST_STACK_CLASS = 'grid gap-2';
+
+// ─── Design tokens / visual primitives ───────────────────────────────────────
+// Flat composition: sections separated by thin border-b + tight vertical rhythm.
+// No heavy card-in-card. One subtle surface for the evidence inset.
+
+const PAGE_FLOW_CLASS = 'grid gap-0';
+
+// Primary status section
+const PRIMARY_SECTION_CLASS = 'grid gap-5 py-6 border-b border-[var(--border-subtle)]';
+const SECTION_HEAD_CLASS = 'flex flex-wrap items-start justify-between gap-3';
+
+// Headings
+const HERO_TITLE_CLASS =
+  'm-0 text-[1.12rem] font-semibold leading-snug tracking-[-0.02em] text-[var(--text)]';
+const SECTION_LABEL_CLASS =
+  'text-[0.7rem] font-medium tracking-[0.06em] uppercase text-[var(--text-muted)] opacity-70';
+
+// Meta / fact rows
+const META_ROW_CLASS =
+  'flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.8rem] text-[var(--text-muted)] leading-[1.5]';
+const META_DOT_CLASS = 'text-[var(--border-strong)] select-none';
+const STAT_ROW_CLASS = 'grid grid-cols-[auto_1fr] items-baseline gap-x-5 gap-y-1.5';
+const STAT_LABEL_CLASS =
+  'text-[0.73rem] font-medium tracking-[0.05em] uppercase text-[var(--text-muted)] whitespace-nowrap';
+const STAT_VALUE_CLASS =
+  'text-[0.875rem] text-[var(--text-soft)] font-[460] tracking-[-0.005em]';
+
+// Evidence inset
+const EVIDENCE_INSET_CLASS =
+  'grid gap-4 rounded-[var(--radius-sm)] bg-[var(--surface-muted)] p-4';
+
+// Split layout
+const SPLIT_CLASS = 'grid items-start gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]';
+const COPY_COL_CLASS = 'grid gap-4 min-w-0';
+
+// Next step section
+const NEXT_STEP_SECTION_CLASS = 'grid gap-3 py-5 border-b border-[var(--border-subtle)]';
+const NEXT_STEP_LABEL_CLASS = SECTION_LABEL_CLASS;
+const NEXT_STEP_TITLE_CLASS =
+  'm-0 text-[0.95rem] font-semibold leading-snug tracking-[-0.01em] text-[var(--text)]';
+
+// Progress row
+const PROGRESS_ROW_CLASS = 'flex items-center gap-2';
+const PROGRESS_BAR_CLASS =
+  'h-[2.5px] w-20 rounded-full bg-[var(--border-subtle)] overflow-hidden';
+const PROGRESS_FILL_CLASS = 'h-full rounded-full bg-[var(--accent)]';
+
+// Status strip — 5-column metric row at bottom
+const STATUS_STRIP_CLASS =
+  'grid grid-cols-2 gap-x-6 gap-y-5 py-5 border-t border-[var(--border-subtle)] sm:grid-cols-3 lg:grid-cols-5';
+const STATUS_ITEM_CLASS = 'grid gap-0.5 min-w-0';
+const STATUS_LABEL_CLASS =
+  'text-[0.69rem] font-medium tracking-[0.05em] uppercase text-[var(--text-muted)] truncate';
+const STATUS_VALUE_CLASS =
+  'text-[0.9rem] font-[580] text-[var(--text-soft)] leading-snug tracking-[-0.01em]';
+const STATUS_DETAIL_CLASS =
+  'text-[0.73rem] text-[var(--text-muted)] leading-[1.4] truncate';
+
+// Context sheet internals
+const SHEET_BODY_CLASS = 'flex flex-col gap-0 overflow-y-auto px-5 pb-6 pt-2';
+const SHEET_SECTION_CLASS =
+  'grid gap-3 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-0';
+const LIST_STACK_CLASS = 'grid gap-1.5';
 const LIST_ROW_CLASS =
-  'flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] py-4 last:border-b-0';
-const LIST_ROW_TAGS_CLASS = 'flex flex-wrap items-center gap-2';
-const WELCOME_PATH_GRID_CLASS = 'grid gap-3';
+  'flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] py-3 last:border-b-0';
+const LIST_ROW_TAGS_CLASS = 'flex flex-wrap items-center gap-1.5';
+const WELCOME_PATH_GRID_CLASS = 'grid gap-2';
 const WELCOME_PATH_CARD_CLASS =
-  'grid gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-4 text-inherit no-underline transition-colors hover:border-[var(--border)] hover:text-[var(--accent-deep)]';
-const EVIDENCE_PANEL_CLASS =
-  'grid gap-4 rounded-[var(--radius-lg)] border border-[var(--border-subtle)]/70 bg-[hsl(0_0%_100%_/_0.82)] px-4 py-4 shadow-none min-[721px]:px-5 min-[721px]:py-5';
+  'grid gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-2.5 text-inherit no-underline text-[0.875rem] transition-colors hover:border-[var(--border)] hover:bg-[var(--surface-hover)] hover:text-[var(--accent-deep)]';
+const QUICK_LINK_GRID_CLASS = 'grid gap-0';
+
 function countDestinations(runtime: NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime'] | undefined): number {
   if (!runtime?.channels) {
     return 0;
@@ -143,7 +191,7 @@ function formatEventSummary(event: CapturedEvent | undefined): string {
   }
 
   const method = event.method.toUpperCase();
-  const status = typeof event.statusCode === 'number' ? ` -> ${event.statusCode}` : '';
+  const status = typeof event.statusCode === 'number' ? ` → ${event.statusCode}` : '';
   return `${method} ${event.path}${status} (${event.eventType})`;
 }
 
@@ -155,6 +203,34 @@ function countCapabilities(
   categories: NonNullable<ReturnType<typeof useCapabilitiesQuery>['data']>['categories'] | undefined,
 ): number {
   return categories?.reduce((total, category) => total + category.capabilities.length, 0) ?? 0;
+}
+
+// ── Bottom status strip item ──────────────────────────────────────────────────
+function StatusItem({
+  label,
+  value,
+  detail,
+  tone,
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  tone?: 'default' | 'success' | 'warning' | 'error';
+}): JSX.Element {
+  return (
+    <div className={STATUS_ITEM_CLASS}>
+      <p className={STATUS_LABEL_CLASS}>{label}</p>
+      <p className={cn(
+        STATUS_VALUE_CLASS,
+        tone === 'success' && 'text-[var(--success)]',
+        tone === 'warning' && 'text-[var(--warning)]',
+        tone === 'error' && 'text-[var(--error)]',
+      )}>
+        {value}
+      </p>
+      {detail ? <p className={STATUS_DETAIL_CLASS}>{detail}</p> : null}
+    </div>
+  );
 }
 
 export function DashboardPage(): JSX.Element {
@@ -269,9 +345,7 @@ export function DashboardPage(): JSX.Element {
     ? `Confirmed through live traffic: ${formatEventSummary(latestReachabilityEvent)}.`
     : latestReachabilityEvent?.eventType === 'http.error'
       ? `PlugCore captured traffic, but the upstream target has not returned a successful response yet. Latest event: ${formatEventSummary(latestReachabilityEvent)}.`
-      : proxyTarget
-        ? 'Send any request through PlugCore to confirm the upstream target.'
-        : 'Send any request through PlugCore to confirm the upstream target.';
+      : 'Send any request through PlugCore to confirm the upstream target.';
   const firstRunTrafficTone = upstreamConfirmed
     ? 'success'
     : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error'
@@ -290,6 +364,7 @@ export function DashboardPage(): JSX.Element {
   const showingFirstRunLanding = dashboardMode === 'first-run';
   const showingWithTraffic = dashboardMode === 'with-traffic';
   const deliveryHealthLabel = runtime?.deliveryHealth?.overallHealth ?? (pluginQuery.isError ? 'Unavailable' : 'Loading');
+
   const latestEvidencePanel = recentEventsUnavailable ? (
     <EmptyState
       actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading preview</Button>}
@@ -307,19 +382,11 @@ export function DashboardPage(): JSX.Element {
           { label: 'Captured', value: formatRelativeTime(latestEvent.capturedAt) },
         ]}
       />
-      <DisclosureSection
-        title="Raw canonical event"
-        summary="Keep the JSON payload as supporting evidence after you confirm the event type, channel, and request facts above."
-        defaultOpen={false}
-        openLabel="Show event JSON"
-        closeLabel="Hide event JSON"
-      >
-        <CodeBlock
-          className={`${RUNTIME_CODE_BLOCK_CLASS} max-h-[24rem]`}
-          language="json"
-          value={safeJsonStringify(latestEvent)}
-        />
-      </DisclosureSection>
+      <ConfigViewer
+        title="Raw event"
+        meta="JSON"
+        value={safeJsonStringify(latestEvent)}
+      />
     </div>
   ) : (
     <EmptyState
@@ -336,46 +403,44 @@ export function DashboardPage(): JSX.Element {
       tone={recentEventsLoading ? 'loading' : 'default'}
     />
   );
+
   const recommendedRouteLabel = setupProgress.recommendation
     ? getOperatorRouteLabel(setupProgress.recommendation.route, 'workflow')
     : null;
-  const heroEyebrow = showingFirstRunLanding
-    ? 'First Run'
-    : showingWithTraffic
-      ? 'Live evidence'
-      : 'Configured';
+
   const heroTitle = showingFirstRunLanding
-    ? 'Get Started'
+    ? 'Get started'
     : showingWithTraffic
       ? 'Traffic is flowing through PlugCore'
-      : 'Shipping is configured. Confirm live traffic next';
+      : 'Shipping is configured — confirm live traffic next';
   const heroSummary = showingFirstRunLanding
-    ? 'PlugCore is still on the zero-config local defaults. Confirm the upstream target once, then move into Setup when you are ready to choose where logs go.'
+    ? 'PlugCore is on local defaults. Confirm the upstream target, then move into Setup when you are ready to choose where logs go.'
     : showingWithTraffic
       ? showWelcome
-        ? 'The first captured event is here. Keep this proof surface in focus, then open Setup when you want to pick the delivery path that leaves local-only mode behind.'
-        : 'The dashboard now keeps one captured event in focus so you can verify exactly what PlugCore is shaping before you branch into deeper runtime tools.'
-      : 'Remote delivery is configured. Send one request through PlugCore so this page can switch from waiting state into the same fact-first evidence view.';
-  const heroMeta = showingFirstRunLanding
-    ? 'Local-only defaults active'
+        ? 'The first captured event is here. Open Setup when you want to choose the delivery path that moves beyond local-only mode.'
+        : 'The dashboard keeps one captured event in focus so you can verify what PlugCore is shaping before branching into runtime tools.'
+      : 'Remote delivery is configured. Send one request through PlugCore so this page can switch to the live evidence view.';
+  const heroStatusLabel = showingFirstRunLanding
+    ? 'Local-only defaults'
     : showingWithTraffic
       ? showWelcome
-        ? 'First evidence captured. Delivery is still local-only.'
-        : `${formatNumber(remoteDestinations)} destination${remoteDestinations === 1 ? '' : 's'} ready for live verification`
+        ? 'First evidence captured'
+        : `${formatNumber(remoteDestinations)} destination${remoteDestinations === 1 ? '' : 's'}`
       : remoteDestinations > 0
-        ? 'Remote delivery is ready for live verification'
-        : 'Waiting for remote delivery configuration';
+        ? 'Ready for live verification'
+        : 'Waiting for remote delivery';
   const primaryActionLabel = showingFirstRunLanding || (showingWithTraffic && showWelcome)
     ? 'Open Setup'
     : `Open ${getOperatorRouteLabel('/events')}`;
   const primaryActionTo = showingFirstRunLanding || (showingWithTraffic && showWelcome) ? '/setup' : '/events';
+
   const noTrafficFacts = showingFirstRunLanding
     ? [
-      { label: 'Upstream target', value: proxyTarget ?? 'Waiting for proxy target' },
-      { label: 'Current mode', value: 'Local-only defaults' },
+      { label: 'Upstream target', value: proxyTarget ?? 'Not set' },
+      { label: 'Mode', value: 'Local-only defaults' },
     ]
     : [
-      { label: 'Upstream target', value: proxyTarget ?? 'Waiting for proxy target' },
+      { label: 'Upstream target', value: proxyTarget ?? 'Not set' },
       { label: 'Destinations', value: formatNumber(remoteDestinations) },
     ];
 
@@ -383,111 +448,31 @@ export function DashboardPage(): JSX.Element {
     try {
       window.localStorage.setItem(buildDismissalStorageKey(proxyTarget), 'dismissed');
     } catch {
-      // Ignore storage failures so the UI can continue even in restricted environments.
+      // Ignore storage failures.
     }
-
     setWelcomeDismissed(true);
   };
 
-  const nextStepPanel = setupGuidanceLoading ? (
-    <section className={RAIL_SECTION_CLASS}>
-      <EmptyState
-        title="Loading setup guidance"
-        message="Pulling the current config, rules, and capability catalog to calculate the next recommended step."
-        tone="loading"
-      />
-    </section>
-  ) : setupGuidanceUnavailable.length > 0 ? (
-    <section className={RAIL_SECTION_CLASS}>
-      <div className={SECTION_COPY_CLASS}>
-        <p className={EYEBROW_CLASS}>Next recommended workflow</p>
-        <h3 className={SECTION_TITLE_CLASS}>Setup guidance is temporarily unavailable</h3>
-      </div>
-      <Notice tone="warning">
-        PlugCore could not load {setupGuidanceUnavailable.join(', ')}. Setup guidance will return once the admin API responds again.
-      </Notice>
-    </section>
-  ) : setupProgress.recommendation ? (
-    <section className={RAIL_SECTION_CLASS}>
-      <div className={HERO_HEADER_CLASS}>
-        <div className={SECTION_COPY_CLASS}>
-          <p className={EYEBROW_CLASS}>Next recommended workflow</p>
-          <h3 className={SECTION_TITLE_CLASS}>{setupProgress.recommendation.title}</h3>
-          <p className={MUTED_COPY_CLASS}>{setupProgress.recommendation.message}</p>
-        </div>
-        <Badge tone="info">{setupProgress.percentComplete}% complete</Badge>
-      </div>
-      <p className={MUTED_COPY_CLASS}>{setupProgress.recommendation.summary}</p>
-      <div className={BUTTON_ROW_CLASS}>
-        <ButtonLink to={setupProgress.recommendation.route} tone="primary">
-          {`Open ${recommendedRouteLabel ?? 'workflow'}`}
-        </ButtonLink>
-      </div>
-    </section>
-  ) : (
-    <section className={RAIL_SECTION_CLASS}>
-      <div className={SECTION_COPY_CLASS}>
-        <p className={EYEBROW_CLASS}>Next recommended workflow</p>
-        <h3 className={SECTION_TITLE_CLASS}>Core onboarding is complete</h3>
-        <p className={MUTED_COPY_CLASS}>
-          Use PlugCore&apos;s runtime pages to keep tuning delivery, privacy, and rule-driven behavior now that the baseline setup is in place.
-        </p>
-      </div>
-      <div className={BUTTON_ROW_CLASS}>
-        <ButtonLink to="/delivery" tone="primary">
-          Open Delivery
-        </ButtonLink>
-      </div>
-    </section>
-  );
-  const supportRailLeadPanel = showingWithTraffic && showWelcome ? (
-    <section className={RAIL_SECTION_CLASS}>
-      <div className={SECTION_COPY_CLASS}>
-        <p className={EYEBROW_CLASS}>Next move</p>
-        <h3 className={SECTION_TITLE_CLASS}>You have first evidence. Choose where logs ship next.</h3>
-        <p className={MUTED_COPY_CLASS}>
-          Setup is the next step now that PlugCore has captured live traffic. Use it to move beyond local-only defaults without losing this proof surface.
-        </p>
-      </div>
-      <div className={BUTTON_ROW_CLASS}>
-        <ButtonLink to="/setup" tone="primary">
-          Open Setup
-        </ButtonLink>
-      </div>
-    </section>
-  ) : showingWithTraffic ? (
-    nextStepPanel
-  ) : (
-    <section className={RAIL_SECTION_CLASS}>
-      <div className={SECTION_COPY_CLASS}>
-        <p className={EYEBROW_CLASS}>Secondary context</p>
-        <h3 className={SECTION_TITLE_CLASS}>Keep supporting tools parked until the story changes.</h3>
-        <p className={MUTED_COPY_CLASS}>
-          Quick paths, channel posture, and the catalog stay behind disclosures so the dashboard can keep one clear next move in focus.
-        </p>
-      </div>
-    </section>
-  );
-  const dashboardSupportRail = (
-    <aside className={HERO_RAIL_CLASS}>
-      {supportRailLeadPanel}
+  // ── Supporting context Sheet ──────────────────────────────────────────────
+  const supportingContextSheet = (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button tone="ghost" aria-label="Open supporting context">
+          Context
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        side="right"
+        className="w-[min(420px,calc(100vw-2rem))] overflow-hidden p-0 flex flex-col"
+        aria-label="Supporting operator context"
+      >
+        <SheetHeader className="shrink-0 border-b border-[var(--border-subtle)] px-5 py-4">
+          <SheetTitle>Supporting context</SheetTitle>
+        </SheetHeader>
 
-      <section className={RAIL_SECTION_CLASS}>
-        <div className={SECTION_COPY_CLASS}>
-          <p className={EYEBROW_CLASS}>Supporting disclosures</p>
-          <h3 className={SECTION_TITLE_CLASS}>Keep the surrounding operator context within reach.</h3>
-          <p className={MUTED_COPY_CLASS}>
-            Quick paths, live channel posture, and catalog context stay available without competing with the dashboard&apos;s main proof surface.
-          </p>
-        </div>
-
-        <div className={RAIL_DISCLOSURE_STACK_CLASS}>
-          <DisclosureSection
-            title="Quick paths"
-            summary="Jump straight into another operator workflow without promoting shortcuts over the main dashboard story."
-            openLabel="Show quick paths"
-            closeLabel="Hide quick paths"
-          >
+        <div className={SHEET_BODY_CLASS}>
+          <section className={SHEET_SECTION_CLASS}>
+            <p className={EYEBROW_CLASS}>Quick paths</p>
             <div className={QUICK_LINK_GRID_CLASS}>
               {DASHBOARD_QUICK_PATHS.map((link) => (
                 <Link key={link.to} className={PANEL_LINK_CLASS} to={link.to}>
@@ -495,14 +480,10 @@ export function DashboardPage(): JSX.Element {
                 </Link>
               ))}
             </div>
-          </DisclosureSection>
+          </section>
 
-          <DisclosureSection
-            title="Channel posture"
-            summary="Default and audit runtime policy stay available as a secondary check instead of competing for primary attention."
-            openLabel="Show channel posture"
-            closeLabel="Hide channel posture"
-          >
+          <section className={SHEET_SECTION_CLASS}>
+            <p className={EYEBROW_CLASS}>Channel posture</p>
             {!runtime?.channels ? (
               <p className={MUTED_COPY_CLASS}>
                 {pluginQuery.isError
@@ -519,7 +500,7 @@ export function DashboardPage(): JSX.Element {
                   return (
                     <div key={channelName} className={LIST_ROW_CLASS}>
                       <div>
-                        <strong>{channelName === 'default' ? 'Default channel' : 'Audit channel'}</strong>
+                        <strong className="text-[0.88rem]">{channelName === 'default' ? 'Default channel' : 'Audit channel'}</strong>
                         <p className={MUTED_COPY_CLASS}>
                           {channel.preset} preset · {channel.schemaProfile} schema · {channel.level} level
                         </p>
@@ -533,14 +514,10 @@ export function DashboardPage(): JSX.Element {
                 })}
               </div>
             )}
-          </DisclosureSection>
+          </section>
 
-          <DisclosureSection
-            title="Capability catalog"
-            summary="Keep the catalog one disclosure away so it helps when needed without taking over the route."
-            openLabel="Show catalog context"
-            closeLabel="Hide catalog context"
-          >
+          <section className={SHEET_SECTION_CLASS}>
+            <p className={EYEBROW_CLASS}>Capability catalog</p>
             {!capabilitiesQuery.data ? (
               <p className={MUTED_COPY_CLASS}>
                 {capabilitiesQuery.isError
@@ -555,7 +532,7 @@ export function DashboardPage(): JSX.Element {
                 {capabilityHighlights.map((category) => (
                   <div key={category.id} className={LIST_ROW_CLASS}>
                     <div>
-                      <strong>{category.name}</strong>
+                      <strong className="text-[0.88rem]">{category.name}</strong>
                       <p className={MUTED_COPY_CLASS}>{category.description}</p>
                     </div>
                     <Badge tone="info">{category.capabilities.length} capabilities</Badge>
@@ -566,15 +543,11 @@ export function DashboardPage(): JSX.Element {
                 </Link>
               </div>
             )}
-          </DisclosureSection>
+          </section>
 
           {showWelcome ? (
-            <DisclosureSection
-              title="Partner presets"
-              summary="Keep prefilled Setup entry points nearby without letting them compete with the one dominant next step."
-              openLabel="Show partner presets"
-              closeLabel="Hide partner presets"
-            >
+            <section className={SHEET_SECTION_CLASS}>
+              <p className={EYEBROW_CLASS}>Partner presets</p>
               <div className={WELCOME_PATH_GRID_CLASS}>
                 {FIRST_RUN_PATHS.map((path) => (
                   <Link
@@ -582,26 +555,22 @@ export function DashboardPage(): JSX.Element {
                     className={WELCOME_PATH_CARD_CLASS}
                     to={{ pathname: '/setup', search: `?welcome=${path.id}` }}
                   >
-                    <strong>{path.label}</strong>
-                    <p>{path.summary}</p>
+                    <strong className="text-[0.88rem]">{path.label}</strong>
+                    <p className="text-[0.8rem] text-[var(--text-muted)] leading-snug">{path.summary}</p>
                   </Link>
                 ))}
               </div>
-            </DisclosureSection>
+            </section>
           ) : null}
 
           {showingWithTraffic && recentTransitions.length > 0 ? (
-            <DisclosureSection
-              title="Recent delivery movement"
-              summary="Health transitions stay available as supporting context once the main evidence block has already answered the first question."
-              openLabel="Show recent delivery movement"
-              closeLabel="Hide recent delivery movement"
-            >
+            <section className={SHEET_SECTION_CLASS}>
+              <p className={EYEBROW_CLASS}>Recent delivery movement</p>
               <div className={LIST_STACK_CLASS}>
                 {recentTransitions.map((transition) => (
                   <div key={`${transition.timestamp}-${transition.destinationId}-${transition.to}`} className={LIST_ROW_CLASS}>
                     <div>
-                      <strong>{transition.destinationId}</strong>
+                      <strong className="text-[0.88rem]">{transition.destinationId}</strong>
                       <p className={MUTED_COPY_CLASS}>
                         {transition.channel} / {transition.transport} · {formatRelativeTime(transition.timestamp)}
                       </p>
@@ -615,156 +584,273 @@ export function DashboardPage(): JSX.Element {
                   </div>
                 ))}
               </div>
-            </DisclosureSection>
+            </section>
           ) : null}
         </div>
-      </section>
-    </aside>
+      </SheetContent>
+    </Sheet>
   );
+
+  // ── Progress percent for next step ───────────────────────────────────────
+  const pct = setupProgress.percentComplete ?? 0;
 
   return (
     <OverviewPageTemplate
       header={(
         <PageHeader
-          eyebrow="Start Here"
-          title="Dashboard"
-          subtitle="Check live posture, confirm first evidence, and move to the next operator workflow."
+          title="Overview"
+          subtitle="Monitor runtime health and verify live traffic."
           helpId="guided-setup"
         />
       )}
-      notices={healthQuery.isError ? <Notice tone="danger">The admin API health request failed. Some data on this page may be stale.</Notice> : undefined}
+      notices={healthQuery.isError
+        ? <Notice tone="danger">The admin API health request failed. Some data on this page may be stale.</Notice>
+        : undefined}
       workspace={(
-        <div className={DASHBOARD_LAYOUT_CLASS}>
-          <section className={HERO_SURFACE_CLASS}>
+        <div className={PAGE_FLOW_CLASS}>
+
+          {/* ── Primary section: flat, no outer card ──────────────────── */}
+          <section className={PRIMARY_SECTION_CLASS}>
             {showingWithTraffic ? (
-              <div className={SECTION_STACK_CLASS}>
-                <div className={HERO_HEADER_CLASS}>
-                  <div className={SECTION_COPY_CLASS}>
-                    <p className={EYEBROW_CLASS}>{heroEyebrow}</p>
-                    <h2 className={SECTION_TITLE_CLASS}>{heroTitle}</h2>
-                    <p className={MUTED_COPY_CLASS}>{heroSummary}</p>
-                  </div>
-                  <div className={STATUS_CLUSTER_CLASS}>
-                    <Badge tone={showWelcome ? 'success' : 'info'}>
-                      {showWelcome ? 'First evidence captured' : 'Live evidence'}
-                    </Badge>
-                    <p className={STAGE_META_CLASS}>{heroMeta}</p>
-                    <div className={BUTTON_ROW_CLASS}>
-                      <ButtonLink to={primaryActionTo} tone="primary">
-                        {primaryActionLabel}
-                      </ButtonLink>
+              // With-traffic: single-column — title, meta, evidence inset
+              <div className="grid gap-4">
+                <div className={SECTION_HEAD_CLASS}>
+                  <div className="grid gap-1">
+                    <h2 className={HERO_TITLE_CLASS}>{heroTitle}</h2>
+                    <div className={META_ROW_CLASS}>
+                      <Badge tone={showWelcome ? 'success' : 'info'}>
+                        {showWelcome ? 'First evidence captured' : 'Live evidence'}
+                      </Badge>
+                      <span className={META_DOT_CLASS}>·</span>
+                      <span>{heroStatusLabel}</span>
                     </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <ButtonLink to={primaryActionTo} tone="primary">
+                      {primaryActionLabel}
+                    </ButtonLink>
+                    {supportingContextSheet}
                   </div>
                 </div>
 
-                <section className={EVIDENCE_PANEL_CLASS} aria-labelledby="dashboard-latest-evidence-title">
-                  <div className={HERO_HEADER_CLASS}>
-                    <div className={SECTION_COPY_CLASS}>
-                      <p className={EYEBROW_CLASS}>Evidence</p>
-                      <h3 id="dashboard-latest-evidence-title">Latest captured event</h3>
-                      <p className={MUTED_COPY_CLASS}>
+                <p className="m-0 text-[0.85rem] text-[var(--text-muted)] leading-relaxed max-w-2xl">
+                  {heroSummary}
+                </p>
+
+                {/* Evidence inset — subtle bg, no border */}
+                <section className={EVIDENCE_INSET_CLASS} aria-labelledby="dashboard-latest-evidence-title">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="grid gap-0.5">
+                      <h3 id="dashboard-latest-evidence-title" className={cn('m-0', SECTION_LABEL_CLASS)}>
+                        Latest event
+                      </h3>
+                      <p className="m-0 text-[0.8rem] text-[var(--text-muted)] leading-snug">
                         {recentEventsUnavailable
                           ? 'Recent event preview unavailable'
                           : `${formatRelativeTime(latestEvent.capturedAt)} · ${latestTrafficSummary}`}
                       </p>
                     </div>
-                    <div className={STATUS_CLUSTER_CLASS}>
-                      {runtime?.deliveryHealth ? <HealthBadge value={runtime.deliveryHealth.overallHealth} /> : <span>{deliveryHealthLabel}</span>}
-                      <p className={STAGE_META_CLASS}>
-                        {runtime?.inspector
-                          ? `${formatNumber(runtime.inspector.currentCount)} buffered event${runtime.inspector.currentCount === 1 ? '' : 's'}`
-                          : deliveryHealthDetail}
-                      </p>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {runtime?.deliveryHealth
+                        ? <HealthBadge value={runtime.deliveryHealth.overallHealth} />
+                        : <span className="text-[0.82rem] text-[var(--text-muted)]">{deliveryHealthLabel}</span>}
+                      {runtime?.inspector
+                        ? <span className="text-[0.8rem] text-[var(--text-muted)]">{formatNumber(runtime.inspector.currentCount)} buffered</span>
+                        : null}
                     </div>
                   </div>
-
                   {latestEvidencePanel}
                 </section>
               </div>
             ) : (
-              <div className={HERO_SPLIT_CLASS}>
-                <div className={HERO_COPY_CLASS}>
-                  <div className={HERO_HEADER_CLASS}>
-                    <div className={SECTION_COPY_CLASS}>
-                      <p className={EYEBROW_CLASS}>{heroEyebrow}</p>
-                      <h2 className={SECTION_TITLE_CLASS}>{heroTitle}</h2>
-                      <p className={MUTED_COPY_CLASS}>{heroSummary}</p>
+              // No-traffic: split — copy left, evidence inset right
+              <div className={SPLIT_CLASS}>
+                <div className={COPY_COL_CLASS}>
+                  <div className={SECTION_HEAD_CLASS}>
+                    <div className="grid gap-1">
+                      <h2 className={HERO_TITLE_CLASS}>{heroTitle}</h2>
+                      <div className={META_ROW_CLASS}>
+                        <Badge tone={firstRunTrafficTone}>
+                          {showingFirstRunLanding ? firstRunTrafficLabel : deliveryHealthLabel}
+                        </Badge>
+                        <span className={META_DOT_CLASS}>·</span>
+                        <span>{heroStatusLabel}</span>
+                      </div>
                     </div>
-                    <div className={STATUS_CLUSTER_CLASS}>
-                      <Badge tone={firstRunTrafficTone}>
-                        {showingFirstRunLanding ? firstRunTrafficLabel : deliveryHealthLabel}
-                      </Badge>
-                      <p className={STAGE_META_CLASS}>{heroMeta}</p>
-                      {showingFirstRunLanding ? (
-                        <Button aria-label="Dismiss welcome" tone="ghost" onClick={dismissWelcome}>
-                          Dismiss
-                        </Button>
-                      ) : null}
-                    </div>
+                    {showingFirstRunLanding ? (
+                      <Button aria-label="Dismiss welcome" tone="ghost" onClick={dismissWelcome}>
+                        Dismiss
+                      </Button>
+                    ) : null}
                   </div>
 
-                  <KeyValueList entries={noTrafficFacts} />
-                  <p className={MUTED_COPY_CLASS}>{reachabilitySummary}</p>
-                  <div className={BUTTON_ROW_CLASS}>
+                  <p className="m-0 text-[0.88rem] text-[var(--text-muted)] leading-relaxed">
+                    {heroSummary}
+                  </p>
+
+                  {/* Compact stat rows */}
+                  <dl className={STAT_ROW_CLASS}>
+                    {noTrafficFacts.map((fact) => (
+                      <>
+                        <dt key={`${fact.label}-label`} className={STAT_LABEL_CLASS}>{fact.label}</dt>
+                        <dd key={`${fact.label}-value`} className={STAT_VALUE_CLASS}>{fact.value}</dd>
+                      </>
+                    ))}
+                  </dl>
+
+                  <p className="m-0 text-[0.82rem] text-[var(--text-muted)] leading-relaxed">
+                    {reachabilitySummary}
+                  </p>
+
+                  <div className="flex items-center gap-2 flex-wrap">
                     <ButtonLink to={primaryActionTo} tone="primary">
                       {primaryActionLabel}
                     </ButtonLink>
+                    {supportingContextSheet}
                   </div>
                 </div>
 
-                <section className={EVIDENCE_PANEL_CLASS} aria-labelledby="dashboard-first-log-title">
-                  <div className={SECTION_COPY_CLASS}>
-                    <p className={EYEBROW_CLASS}>Live preview</p>
-                    <h3 id="dashboard-first-log-title">Your first log</h3>
-                    <p className={MUTED_COPY_CLASS}>
+                {/* Evidence inset — right column */}
+                <section className={EVIDENCE_INSET_CLASS} aria-labelledby="dashboard-first-log-title">
+                  <div className="grid gap-0.5">
+                    <h3 id="dashboard-first-log-title" className={cn('m-0', SECTION_LABEL_CLASS)}>
+                      Live preview
+                    </h3>
+                    <p className="m-0 text-[0.8rem] text-[var(--text-muted)] leading-snug">
                       {recentEventsUnavailable
-                        ? 'Recent event preview unavailable'
+                        ? 'Preview unavailable'
                         : recentEventsLoading
-                          ? 'Loading the recent-event buffer'
-                          : 'This evidence panel stays quiet until PlugCore captures the first canonical event.'}
+                          ? 'Connecting to event buffer'
+                          : 'Waiting for first event'}
                     </p>
                   </div>
-
                   {latestEvidencePanel}
                 </section>
               </div>
             )}
           </section>
 
-          {dashboardSupportRail}
+          {/* ── Next step: flat section, separated by border-t ─────────── */}
+          {showingWithTraffic && showWelcome ? (
+            <section className={NEXT_STEP_SECTION_CLASS}>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="grid gap-1">
+                  <p className={NEXT_STEP_LABEL_CLASS}>Next move</p>
+                  <p className={NEXT_STEP_TITLE_CLASS}>First evidence captured — choose where logs ship next.</p>
+                  <p className="m-0 text-[0.82rem] text-[var(--text-muted)] leading-snug mt-0.5">
+                    Open Setup to move beyond local-only defaults.
+                  </p>
+                </div>
+                <ButtonLink to="/setup" tone="primary">Open Setup</ButtonLink>
+              </div>
+            </section>
+          ) : setupGuidanceLoading ? (
+            <section className={NEXT_STEP_SECTION_CLASS}>
+              <EmptyState
+                title="Loading setup guidance"
+                message="Pulling the current config, rules, and capability catalog to calculate the next recommended step."
+                tone="loading"
+              />
+            </section>
+          ) : setupGuidanceUnavailable.length > 0 ? (
+            <section className={NEXT_STEP_SECTION_CLASS}>
+              <p className={NEXT_STEP_LABEL_CLASS}>Next step</p>
+              <p className={NEXT_STEP_TITLE_CLASS}>Setup guidance temporarily unavailable</p>
+              <Notice tone="warning">
+                PlugCore could not load {setupGuidanceUnavailable.join(', ')}. Setup guidance will return once the admin API responds again.
+              </Notice>
+            </section>
+          ) : setupProgress.recommendation ? (
+            <section className={NEXT_STEP_SECTION_CLASS}>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="grid gap-1.5">
+                  <p className={NEXT_STEP_LABEL_CLASS}>Next step</p>
+                  <p className={NEXT_STEP_TITLE_CLASS}>{setupProgress.recommendation.title}</p>
+                  <p className="m-0 text-[0.82rem] text-[var(--text-muted)] leading-snug">
+                    {setupProgress.recommendation.summary}
+                  </p>
+                  <div className={PROGRESS_ROW_CLASS}>
+                    <div className={PROGRESS_BAR_CLASS}>
+                      <div
+                        className={PROGRESS_FILL_CLASS}
+                        style={{ width: `${pct}%` }}
+                        role="progressbar"
+                        aria-valuenow={pct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`${pct}% complete`}
+                      />
+                    </div>
+                    <span className="text-[0.75rem] text-[var(--text-muted)] tabular-nums">{pct}%</span>
+                  </div>
+                </div>
+                <ButtonLink to={setupProgress.recommendation.route} tone="primary">
+                  {`Open ${recommendedRouteLabel ?? 'workflow'}`}
+                </ButtonLink>
+              </div>
+            </section>
+          ) : (
+            <section className={NEXT_STEP_SECTION_CLASS}>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="grid gap-1">
+                  <p className={NEXT_STEP_LABEL_CLASS}>Next step</p>
+                  <p className={NEXT_STEP_TITLE_CLASS}>Core onboarding complete</p>
+                  <p className="m-0 text-[0.82rem] text-[var(--text-muted)] leading-snug">
+                    Use runtime pages to keep tuning delivery, privacy, and rule behavior.
+                  </p>
+                </div>
+                <ButtonLink to="/delivery" tone="primary">Open Delivery</ButtonLink>
+              </div>
+            </section>
+          )}
+
+          {/* ── Status strip: compact inline row, no MetricGrid cards ── */}
+          <div className={STATUS_STRIP_CLASS}>
+            <StatusItem
+              label="Admin API"
+              value={adminApiStatus}
+              detail={healthQuery.data
+                ? `${healthQuery.data.plugins} plugin(s), up ${formatUptimeMs(healthQuery.data.uptime)}`
+                : healthQuery.isError
+                  ? 'Check the admin API connection and retry.'
+                  : 'Connecting'}
+              tone={healthQuery.data?.status === 'ok' ? 'success' : 'default'}
+            />
+            <StatusItem
+              label="Logging plugin"
+              value={loggingPluginStatus}
+              detail={pluginQuery.data?.version
+                ? `v${pluginQuery.data.version}`
+                : pluginQuery.isError
+                  ? 'Runtime detail unavailable.'
+                  : 'Waiting for plugin detail'}
+              tone={pluginQuery.data?.enabled ? 'success' : pluginQuery.isError ? 'warning' : 'default'}
+            />
+            <StatusItem
+              label="Rules"
+              value={rulesMetricValue}
+              detail={rulesMetricDetail}
+            />
+            <StatusItem
+              label="Event buffer"
+              value={inspectorMetricValue}
+              detail={inspectorMetricDetail}
+            />
+            <StatusItem
+              label="Alerts"
+              value={alertsMetricValue}
+              detail={alertsMetricDetail}
+              tone={alertsSummary?.status === 'critical'
+                ? 'error'
+                : alertsSummary?.status === 'warning'
+                  ? 'warning'
+                  : alertsQuery.isError
+                    ? 'warning'
+                    : 'default'}
+            />
+          </div>
+
         </div>
-      )}
-      summary={(
-        <MetricGrid className={STRIP_METRIC_GRID_CLASS}>
-          <MetricCard
-            label="Admin API"
-            value={adminApiStatus}
-            detail={healthQuery.data ? `${healthQuery.data.plugins} plugin(s), up ${formatUptimeMs(healthQuery.data.uptime)}` : healthQuery.isError ? 'Check the admin API connection and retry.' : 'Connecting'}
-            tone={healthQuery.data?.status === 'ok' ? 'success' : 'default'}
-          />
-          <MetricCard
-            label="Logging Plugin"
-            value={loggingPluginStatus}
-            detail={pluginQuery.data?.version ? `v${pluginQuery.data.version}` : pluginQuery.isError ? 'Runtime detail unavailable while the admin API reconnects.' : 'Waiting for plugin detail'}
-            tone={pluginQuery.data?.enabled ? 'success' : pluginQuery.isError ? 'warning' : 'default'}
-          />
-          <MetricCard
-            label="Rules"
-            value={rulesMetricValue}
-            detail={rulesMetricDetail}
-          />
-          <MetricCard
-            label="Event Buffer"
-            value={inspectorMetricValue}
-            detail={inspectorMetricDetail}
-          />
-          <MetricCard
-            label="Alerts"
-            value={alertsMetricValue}
-            detail={alertsMetricDetail}
-            tone={alertsSummary?.status === 'critical' ? 'error' : alertsSummary?.status === 'warning' ? 'warning' : alertsQuery.isError ? 'warning' : 'default'}
-          />
-        </MetricGrid>
       )}
     />
   );

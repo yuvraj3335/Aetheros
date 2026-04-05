@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import {
   Button,
-  CodeBlock,
+  ConfigViewer,
   DisclosureSection,
   EmptyState,
   Field,
@@ -21,14 +21,12 @@ import {
   DISCOVERY_INLINE_LIST_CLASS,
   DISCOVERY_INLINE_META_CLASS,
   DISCOVERY_INLINE_META_MONO_CLASS,
-  EMPHASIS_CODE_BLOCK_CLASS,
   EYEBROW_CLASS,
   FEATURE_LIST_CLASS,
   MUTED_COPY_CLASS,
   PAGE_SUBTITLE_CLASS,
   SECTION_TITLE_CLASS,
   STACK_TIGHT_CLASS,
-  TABLE_SUBTLE_CLASS,
   TEXT_LINK_CLASS,
 } from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
@@ -112,8 +110,6 @@ const REVIEW_TAGS_CLASS = DISCOVERY_INLINE_LIST_CLASS;
 const REVIEW_META_GRID_CLASS = 'grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]';
 const REVIEW_META_CARD_CLASS = 'grid gap-1 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0';
 const REVIEW_STAGE_CLASS = 'grid gap-5';
-const CODE_STAGE_CLASS = 'grid min-w-0 gap-4';
-const CODE_PREVIEW_CLASS = 'max-h-[28rem] overflow-auto';
 const CONFIG_EDITOR_CLASS = 'min-h-[24rem] [font-family:var(--font-family-mono)]';
 const REVIEW_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-start justify-start`;
 const GUIDE_DISCLOSURE_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
@@ -318,11 +314,9 @@ export function RecipesPage(): JSX.Element {
     <DiscoveryPageTemplate
       header={(
         <PageHeader
-          {...withHelpId({
-            eyebrow: 'Discovery',
-            title: 'Recipes',
-            subtitle: 'Compare outcome-driven starting points, review the generated bundle in one place, and apply through the same config-history path as any other logging change.',
-          }, 'config-recipes')}
+          title="Recipes"
+          subtitle="Compare starting points and apply configuration."
+          helpId="config-recipes"
         />
       )}
       main={recipes.length === 0 ? (
@@ -543,22 +537,11 @@ export function RecipesPage(): JSX.Element {
                       />
                     </Field>
                   ) : (
-                    <DisclosureSection
-                      title="Generated JSON preview"
-                      summary="Keep the raw config close, but treat it as supporting evidence behind the selected recipe summary and apply action."
-                      defaultOpen={false}
-                      openLabel="Show generated JSON"
-                      closeLabel="Hide generated JSON"
-                    >
-                      <div className={CODE_STAGE_CLASS}>
-                        <p className={TABLE_SUBTLE_CLASS}>Generated logging config</p>
-                        <CodeBlock
-                          className={`${EMPHASIS_CODE_BLOCK_CLASS} ${CODE_PREVIEW_CLASS}`}
-                          language="json"
-                          value={JSON.stringify(selectedRecipe.config, null, 2)}
-                        />
-                      </div>
-                    </DisclosureSection>
+                    <ConfigViewer
+                      title="Generated config"
+                      meta="JSON"
+                      value={JSON.stringify(selectedRecipe.config, null, 2)}
+                    />
                   )}
 
                   {preview && 'error' in preview ? (

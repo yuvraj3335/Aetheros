@@ -83,14 +83,14 @@ function setSnapshot(nextSnapshot: AdminAuthSnapshot): void {
 
 function getDefaultPromptMessage(reason: AdminAuthPromptReason): string {
   if (reason === 'expired') {
-    return 'The saved admin credential was rejected. Enter a fresh admin API key or finish the upstream auth flow, then retry.';
+    return 'Your previous admin key was rejected. Please provide a valid key to continue.';
   }
 
   if (reason === 'missing') {
-    return 'This action requires admin authentication. Enter an admin API key for this browser tab or finish the upstream auth flow, then retry.';
+    return 'An admin API key is required to perform this action.';
   }
 
-  return 'Store an admin API key for this browser tab when this deployment uses API-key auth. mTLS or proxy-authenticated deployments can continue without saving a key.';
+  return 'Provide an admin API key to authorize configuration changes. If your deployment uses mTLS or an upstream proxy, you can skip this.';
 }
 
 export function subscribeToAdminAuth(listener: AdminAuthListener): () => void {

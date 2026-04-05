@@ -10,9 +10,9 @@ import {
 } from '../lib/ui-classnames.js';
 import { DisclosureSection, KeyValueList } from './ui.js';
 
-const WORKFLOW_SECTION_CLASS = 'grid gap-3 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0 min-[721px]:gap-4 min-[721px]:pt-4';
-const WORKFLOW_FORM_GRID_CLASS = 'grid items-start gap-3 min-[721px]:gap-4 min-[960px]:grid-cols-2';
-const WORKFLOW_STACK_CLASS = 'grid gap-3 min-[721px]:gap-4';
+const WORKFLOW_SECTION_CLASS = 'grid gap-3 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+const WORKFLOW_FORM_GRID_CLASS = 'flex flex-col divide-y divide-[var(--border-subtle)]';
+const WORKFLOW_STACK_CLASS = 'flex flex-col divide-y divide-[var(--border-subtle)]';
 const GUIDE_CARD_CLASS =
   'grid gap-3 border-t border-[var(--border-subtle)] bg-transparent px-0 pt-3 shadow-none min-[721px]:gap-4 min-[721px]:pt-4';
 const STAT_STRIP_CLASS = 'm-0 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))] min-[721px]:gap-4';
@@ -67,11 +67,9 @@ export function AuthoringSection({
 
   return (
     <section className={cn(WORKFLOW_SECTION_CLASS, className)}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
-          <p className={MUTED_COPY_CLASS}>{summary}</p>
-        </div>
+      <div className="min-w-0">
+        <h3 className="m-0 text-sm font-semibold text-[var(--text)]">{title}</h3>
+        <p className="m-0 mt-0.5 text-sm text-[var(--text-muted)] leading-relaxed">{summary}</p>
       </div>
       <div className={layout === 'grid' ? WORKFLOW_FORM_GRID_CLASS : WORKFLOW_STACK_CLASS}>
         {children}

@@ -8,7 +8,7 @@ import {
   Button,
   ButtonAnchor,
   ButtonLink,
-  CodeBlock,
+  ConfigViewer,
   EmptyState,
   Field,
   Notice,
@@ -64,7 +64,6 @@ const ENDPOINT_HEADER_CLASS = 'grid gap-4 border-b border-[var(--border-subtle)]
 const ENDPOINT_META_GRID_CLASS = 'grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]';
 const ENDPOINT_META_CARD_CLASS = 'grid gap-1 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0';
 const CODE_GRID_CLASS = 'grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]';
-const RESPONSE_BLOCK_CLASS = 'grid gap-4';
 const REQUEST_DISCLOSURE_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
 
 function buildRequestPreview(selectedMethod: string, selectedPath: string, draft: LearnApiDraft): string {
@@ -318,15 +317,8 @@ export function LearnPage(): JSX.Element {
       className="grid gap-6"
       header={(
         <PageHeader
-          eyebrow="Reference"
-          title="Guides & API"
-          subtitle="Route operator questions into the right workflow, then inspect the live admin endpoint behind the current sidecar."
-          description={(
-            <p>
-              Starter recipes now own the outcome-led rollout guides. This route stays focused on one job: answer the question,
-              open the owning PlugCore workflow, and inspect the live admin contract without leaving the product.
-            </p>
-          )}
+          title="API reference"
+          subtitle="Browse endpoints and inspect live admin API responses."
         />
       )}
       notices={hasError ? (
@@ -559,20 +551,16 @@ export function LearnPage(): JSX.Element {
                   </Notice>
 
                   <div className={CODE_GRID_CLASS}>
-                    <div>
-                      <p className={TABLE_SUBTLE_CLASS}>Request preview</p>
-                      <CodeBlock
-                        language="http"
-                        value={buildRequestPreview(activeOperation.method, activeOperation.path, draft)}
-                      />
-                    </div>
-                    <div>
-                      <p className={TABLE_SUBTLE_CLASS}>Example response</p>
-                      <CodeBlock
-                        language="json"
-                        value={safeJsonStringify(activeOperation.responseExample ?? { ok: true })}
-                      />
-                    </div>
+                    <ConfigViewer
+                      title="Request preview"
+                      meta="HTTP"
+                      value={buildRequestPreview(activeOperation.method, activeOperation.path, draft)}
+                    />
+                    <ConfigViewer
+                      title="Example response"
+                      meta="JSON"
+                      value={safeJsonStringify(activeOperation.responseExample ?? { ok: true })}
+                    />
                   </div>
 
                   <DisclosureSection
@@ -586,6 +574,7 @@ export function LearnPage(): JSX.Element {
                     <div className={CODE_GRID_CLASS}>
                       <Field label="Path params JSON">
                         <TextArea
+                          className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
                           rows={4}
                           value={draft.pathParamsText}
                           onChange={(event) => setDraftValue('pathParamsText', event.currentTarget.value)}
@@ -593,6 +582,7 @@ export function LearnPage(): JSX.Element {
                       </Field>
                       <Field label="Query params JSON">
                         <TextArea
+                          className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
                           rows={4}
                           value={draft.queryText}
                           onChange={(event) => setDraftValue('queryText', event.currentTarget.value)}
@@ -600,6 +590,7 @@ export function LearnPage(): JSX.Element {
                       </Field>
                       <Field label="Headers JSON">
                         <TextArea
+                          className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
                           rows={4}
                           value={draft.headersText}
                           onChange={(event) => setDraftValue('headersText', event.currentTarget.value)}
@@ -607,6 +598,7 @@ export function LearnPage(): JSX.Element {
                       </Field>
                       <Field label="Request body JSON">
                         <TextArea
+                          className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
                           rows={8}
                           value={draft.bodyText}
                           onChange={(event) => setDraftValue('bodyText', event.currentTarget.value)}
@@ -616,15 +608,11 @@ export function LearnPage(): JSX.Element {
                   </DisclosureSection>
 
                   {apiResult ? (
-                    <div className={RESPONSE_BLOCK_CLASS}>
-                      <p className={TABLE_SUBTLE_CLASS}>
-                        Last response: <strong>{apiResult.status}</strong> {apiResult.ok ? 'OK' : 'Error'} from <code>{apiResult.url}</code>
-                      </p>
-                      <CodeBlock
-                        language={apiResult.contentType.includes('application/json') ? 'json' : 'text'}
-                        value={apiResult.bodyText}
-                      />
-                    </div>
+                    <ConfigViewer
+                      title={`${apiResult.status} ${apiResult.ok ? 'OK' : 'Error'}`}
+                      meta={apiResult.contentType.includes('application/json') ? 'JSON' : 'TEXT'}
+                      value={apiResult.bodyText}
+                    />
                   ) : (
                     <EmptyState
                       title="No response captured yet"

@@ -21,7 +21,7 @@ import {
 import { formatUptime } from './lib/format.js';
 import { getPageLearnContext } from './lib/learn.js';
 import { buildSetupProgress } from './lib/setup-progress.js';
-import { EYEBROW_CLASS, LABEL_TEXT_CLASS, META_TEXT_CLASS, SECTION_TITLE_CLASS } from './lib/ui-classnames.js';
+import { LABEL_TEXT_CLASS, META_TEXT_CLASS } from './lib/ui-classnames.js';
 import { cn } from './lib/utils.js';
 import {
   getOperatorContextualNav,
@@ -37,29 +37,55 @@ const SHELL_FOCUS_CLASS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]';
 const SR_ONLY_CLASS = 'absolute -m-px size-px overflow-hidden whitespace-nowrap border-0 p-0 [clip:rect(0,0,0,0)]';
 const TOPBAR_LINK_CLASS = cn(
-  'topbar-link inline-flex h-8 shrink-0 items-center rounded-[var(--radius-xs)] border border-transparent bg-transparent px-3 text-[0.85rem] font-medium tracking-[-0.01em] text-[var(--text-muted)] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-subtle)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
+  'topbar-link inline-flex h-7 shrink-0 items-center justify-center rounded-md border border-transparent bg-transparent px-2.5 text-xs font-medium tracking-[-0.01em] text-[var(--text-muted)] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
   SHELL_FOCUS_CLASS,
 );
 
-function contextualLinkClass({ isActive }: { isActive: boolean }): string {
-  return cn(
-    'contextual-subnav-link inline-flex min-h-[1.7rem] shrink-0 items-center rounded-[var(--radius-xs)] border px-4 py-2 text-[0.84rem] font-[560] leading-[1.14] tracking-[-0.01em] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
-    SHELL_FOCUS_CLASS,
-    isActive
-      ? 'contextual-subnav-link-active border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
-      : 'border-transparent text-[var(--text-muted)] hover:border-[var(--border-subtle)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
+function TopbarSeparator({ className }: { className?: string }): JSX.Element {
+  return <div className={cn("h-4 w-px bg-[var(--border-subtle)] mx-1", className)} aria-hidden="true" />;
+}
+
+function StatusIndicator({ status, muted = false }: { status: string; muted?: boolean }): JSX.Element | null {
+  if (!status) return null;
+  
+  return (
+    <div className={cn(
+      "flex items-center gap-1.5 text-[0.75rem] font-medium tracking-tight transition-colors",
+      muted ? "text-[var(--text-muted)]" : "text-[var(--text-soft)]"
+    )}>
+      <span className={cn(
+        "size-1.5 rounded-full",
+        muted ? "bg-[var(--text-muted)] opacity-40" : "bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.3)]"
+      )} />
+      {status}
+    </div>
   );
 }
 
-function primaryLinkClass(isActive: boolean): string {
+// Sidebar-specific constants
+const NAV_GROUP_LABEL_CLASS =
+  'sidebar-group-label m-0 px-2 text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-[var(--text-sidebar-muted)] opacity-60';
+
+function navItemClass(isActive: boolean): string {
   return cn(
-    'nav-link group grid min-h-[2.3rem] gap-1 rounded-r-[var(--radius-sm)] border-0 border-l-2 border-transparent bg-transparent py-2 pl-3 pr-3 text-left text-[0.93rem] font-semibold leading-[1.2] tracking-[-0.015em] no-underline transition-[background-color,border-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
+    'nav-link group flex min-h-[1.85rem] w-full items-center rounded-[var(--radius-xs)] px-2 text-[0.84rem] font-[500] leading-[1.2] tracking-[-0.01em] no-underline transition-[background-color,color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
     SHELL_FOCUS_CLASS,
     isActive
-      ? 'nav-link-active border-l-[var(--accent)] bg-[linear-gradient(90deg,hsl(212_82%_42%_/_0.1)_0%,transparent_72%)] text-[var(--text-sidebar)]'
+      ? 'nav-link-active bg-[var(--surface-accent)] text-[var(--accent-deep)] font-[580]'
       : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-sidebar)]',
   );
 }
+
+function contextualLinkClass({ isActive }: { isActive: boolean }): string {
+  return cn(
+    'contextual-subnav-link relative inline-flex h-full shrink-0 items-center border-b-2 -mb-px px-1 text-[0.85rem] font-medium transition-colors',
+    SHELL_FOCUS_CLASS,
+    isActive
+      ? 'contextual-subnav-link-active border-[var(--text)] text-[var(--text)]'
+      : 'border-transparent text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)]',
+  );
+}
+
 
 function getTopbarHealthStatus(uptime: number | null | undefined): string {
   if (typeof uptime === 'number') {
@@ -110,42 +136,54 @@ function ShellSidebarContent({
   }>;
   setupProgressLabel: string;
 }): JSX.Element {
+  const isSetupComplete = setupProgressLabel === 'Complete';
+
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
-      <div className="sidebar-brand grid gap-3 border-b border-[var(--border-subtle)] pb-4">
-        <div className="sidebar-brand-row flex items-center gap-2">
-          <p className={cn(EYEBROW_CLASS, 'text-[var(--text-sidebar-muted)]')}>PlugCore</p>
-        </div>
-        <div className="sidebar-brand-copy min-w-0">
-          <h1 className={cn(SECTION_TITLE_CLASS, 'text-[var(--text-sidebar)]')}>Operator UI</h1>
-        </div>
-        <p className="sidebar-tagline m-0 hidden max-w-[13rem] text-[0.84rem] leading-[1.62] text-[var(--text-sidebar-muted)] lg:block">
-          Observe traffic, shape logs, and ship them from one workspace.
-        </p>
+    <div className="flex h-full min-h-0 flex-col gap-0">
+      {/* Brand block — compact, product-like */}
+      <div className="sidebar-brand flex flex-col gap-0.5 pb-4">
+        <span className="text-[0.67rem] font-semibold uppercase tracking-[0.13em] text-[var(--text-sidebar-muted)] opacity-55">
+          PlugCore
+        </span>
+        <h1 className="m-0 text-[0.95rem] font-[640] leading-[1.2] tracking-[-0.02em] text-[var(--text-sidebar)]">
+          Operator UI
+        </h1>
       </div>
 
+      <div className="mb-3 h-px bg-[var(--border-subtle)]" />
+
+      {/* Primary navigation */}
       <nav
         aria-label={navLabel}
-        className={cn('sidebar-nav flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1', SHELL_SCROLLBAR_CLASS)}
+        className={cn('sidebar-nav flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto', SHELL_SCROLLBAR_CLASS)}
       >
         {primaryNavSections.map((group) => (
-          <div key={group.key} className="sidebar-nav-section grid gap-2" data-nav-group={group.key}>
-            <p className="sidebar-group-label m-0 text-[0.69rem] font-semibold uppercase text-[var(--text-sidebar-muted)] tracking-[0.12em]">{group.label}</p>
-            <div className="sidebar-nav-links grid gap-0">
+          <div key={group.key} className="sidebar-nav-section flex flex-col gap-0.5" data-nav-group={group.key}>
+            <p className={NAV_GROUP_LABEL_CLASS}>{group.label}</p>
+            <div className="sidebar-nav-links flex flex-col gap-px">
               {group.items.map((item) => {
                 const isActive = activePrimaryPath === item.path;
+                const isSetup = item.path === '/setup';
 
                 return (
                   <Link
                     key={item.path}
                     to={item.path}
                     aria-current={isActive ? 'page' : undefined}
-                    className={primaryLinkClass(isActive)}
+                    className={navItemClass(isActive)}
                     onClick={onNavigate}
                   >
-                    <span className="nav-link-label block">{item.navLabel}</span>
-                    {item.path === '/setup' ? (
-                      <span aria-hidden="true" className="nav-link-meta text-[var(--text-sidebar-muted)] tracking-[0.08em] uppercase">
+                    <span className="nav-link-label min-w-0 flex-1 truncate">{item.navLabel}</span>
+                    {isSetup ? (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'ml-1.5 shrink-0 rounded-[2px] px-1 py-px text-[0.6rem] font-semibold uppercase tracking-[0.07em] leading-[1.4]',
+                          isSetupComplete
+                            ? 'bg-[var(--success-soft)] text-[var(--success)]'
+                            : 'bg-[var(--surface-muted)] text-[var(--text-sidebar-muted)]',
+                        )}
+                      >
                         {setupProgressLabel}
                       </span>
                     ) : null}
@@ -208,7 +246,7 @@ export function AppShell(): JSX.Element {
     <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
       <div className="app-shell min-h-screen bg-transparent lg:grid lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" data-slot="app-shell">
         <aside
-          className="sidebar hidden min-h-screen flex-col gap-4 border-r border-[var(--bg-sidebar-border)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.86)_0%,var(--bg-sidebar)_100%)] px-4 py-5 text-[var(--text-sidebar)] lg:flex"
+          className="sidebar hidden min-h-screen flex-col border-r border-[var(--bg-sidebar-border)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.86)_0%,var(--bg-sidebar)_100%)] px-4 py-4 text-[var(--text-sidebar)] lg:flex"
           data-slot="primary-sidebar"
         >
           <ShellSidebarContent
@@ -221,78 +259,91 @@ export function AppShell(): JSX.Element {
 
         <main className="main-shell flex min-h-screen min-w-0 flex-col bg-transparent">
           <header
-            className="topbar sticky top-0 z-[18] flex flex-col gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-topbar)] px-[var(--shell-inline-padding)] py-1.5 backdrop-blur-[14px] sm:gap-2 lg:h-[40px] lg:flex-row lg:items-center lg:justify-between lg:gap-3"
+            className="topbar sticky top-0 z-[18] flex h-12 w-full items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-topbar)]/80 px-3 backdrop-blur-md lg:px-4"
             data-slot="shell-topbar"
           >
-            <div className="topbar-leading flex min-w-0 flex-col gap-1.5 lg:flex-1 lg:flex-row lg:items-center lg:gap-3">
-              <SheetTrigger asChild>
-                <Button
-                  aria-controls="operator-mobile-navigation"
-                  aria-expanded={sidebarOpen}
-                  aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
-                  className="menu-button size-9 rounded-[var(--radius-sm)] border-[var(--border-subtle)] bg-[var(--bg-panel)] px-0 py-0 text-[var(--text-soft)] shadow-none hover:border-[var(--border)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)] lg:hidden"
-                  size="icon-sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  <MenuIcon />
-                </Button>
-              </SheetTrigger>
+            {/* Left: Mobile Trigger & Page Context */}
+            <div className="flex min-w-0 shrink-0 items-center gap-3">
+              <div className="flex shrink-0 items-center lg:hidden">
+                <SheetTrigger asChild>
+                  <Button
+                    aria-controls="operator-mobile-navigation"
+                    aria-expanded={sidebarOpen}
+                    aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
+                    className="size-7 rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
+                    size="icon-sm"
+                    variant="ghost"
+                  >
+                    <MenuIcon className="size-4" />
+                  </Button>
+                </SheetTrigger>
+              </div>
 
-              <div aria-live="polite" className="topbar-status flex min-w-0 items-center gap-2 text-[var(--text-muted)] lg:flex-1">
-                <span className={cn(LABEL_TEXT_CLASS, 'hidden shrink-0 text-[var(--text-muted)] sm:inline-flex')}>
-                  Runtime
-                </span>
-                <div className={cn('topbar-status-list flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto', SHELL_SCROLLBAR_CLASS)}>
-                  <span className={getStatusItemClassName()}>{healthStatus}</span>
-                  <span className={getStatusItemClassName()}>{loggingStatus}</span>
-                  {liveUpdatesStatus ? (
-                    <span className={getStatusItemClassName(true)}>{liveUpdatesStatus}</span>
+              {activeRoute ? (
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="truncate text-sm font-semibold tracking-tight text-[var(--text)]">
+                    {activeRoute.navLabel}
+                  </span>
+                  {activeRoute.purpose ? (
+                    <>
+                      <span className="text-[var(--border-subtle)]" aria-hidden="true">/</span>
+                      <span className="truncate text-sm text-[var(--text-muted)]">
+                        {activeRoute.purpose}
+                      </span>
+                    </>
                   ) : null}
                 </div>
-              </div>
-
-              <div
-                className="topbar-context hidden min-w-0 items-center gap-2 border-l border-[var(--border-subtle)] pl-3 lg:flex lg:flex-[0_1_19rem]"
-                data-slot="topbar-context"
-              >
-                <span className={cn(LABEL_TEXT_CLASS, 'shrink-0 text-[var(--text-muted)]')}>
-                  Current job
-                </span>
-                <p className={cn(META_TEXT_CLASS, 'm-0 min-w-0 flex-1 truncate text-[var(--text)]')}>
-                  {activeRoute?.purpose ?? 'Navigate the operator workspace'}
-                </p>
-              </div>
+              ) : null}
             </div>
 
-            <div className={cn('topbar-actions flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:gap-2 sm:pb-0 lg:w-auto lg:min-w-0 lg:justify-end lg:pb-0', SHELL_SCROLLBAR_CLASS)}>
-              <AdminAuthAction />
-              {learnContext ? (
-                <Link
-                  className={cn(TOPBAR_LINK_CLASS, 'topbar-link-context text-[var(--text-soft)]')}
-                  title={learnContext.helpLabel}
-                  to={learnContext.helpTo}
+            {/* Right: Status & Utilities */}
+            <div className="flex shrink-0 items-center gap-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              
+              {/* Status Cluster */}
+              <div className="hidden items-center gap-3 md:flex">
+                <StatusIndicator status={healthStatus} />
+                <StatusIndicator status={loggingStatus} />
+                <StatusIndicator status={liveUpdatesStatus || ''} muted />
+              </div>
+
+              <TopbarSeparator className="hidden md:block" />
+
+              {/* Utility Actions */}
+              <div className="flex items-center gap-1">
+                <AdminAuthAction />
+                {learnContext ? (
+                  <Link
+                    className={TOPBAR_LINK_CLASS}
+                    title={learnContext.helpLabel}
+                    to={learnContext.helpTo}
+                  >
+                    Help
+                  </Link>
+                ) : null}
+                <a 
+                  className={TOPBAR_LINK_CLASS} 
+                  href="/api-docs"
                 >
-                  Open help
-                </Link>
-              ) : null}
-              <a className={cn(TOPBAR_LINK_CLASS, 'topbar-link-utility')} href="/api-docs">
-                API docs
-              </a>
+                  Docs
+                </a>
+              </div>
             </div>
           </header>
 
           {contextualNav ? (
             <div
-              className="contextual-subnav-shell flex min-w-0 items-center gap-2 border-b border-[var(--border-subtle)] bg-[hsl(0_0%_100%_/_0.9)] px-[var(--shell-inline-padding)] py-1.5 sm:gap-3 lg:h-[50px]"
+              className="contextual-subnav-shell flex h-11 min-w-0 items-center gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg)] px-[var(--shell-inline-padding)] sm:gap-5"
               data-slot="contextual-subnav"
             >
-              <p className={cn(LABEL_TEXT_CLASS, 'hidden shrink-0 whitespace-nowrap text-[var(--text-muted)] sm:block')}>
-                {contextualNav.definition.label}
-              </p>
+              <div className="hidden shrink-0 items-center gap-5 sm:flex">
+                <p className="whitespace-nowrap text-[0.85rem] font-medium text-[var(--text-muted)]">
+                  {contextualNav.definition.label}
+                </p>
+                <div className="h-4 w-px bg-[var(--border-subtle)]" aria-hidden="true" />
+              </div>
               <nav
                 aria-label={contextualNav.definition.ariaLabel}
-                className={cn('contextual-subnav flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto', SHELL_SCROLLBAR_CLASS)}
+                className={cn('contextual-subnav flex h-full min-w-0 flex-nowrap items-center gap-6 overflow-x-auto', SHELL_SCROLLBAR_CLASS)}
               >
                 {contextualNav.items.map((item) => (
                   <NavLink
