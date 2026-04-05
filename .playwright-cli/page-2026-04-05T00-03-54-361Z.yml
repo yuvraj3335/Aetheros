@@ -1,0 +1,121 @@
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e8]: PlugCore
+        - heading "Operator UI" [level=1] [ref=e10]
+        - paragraph [ref=e11]: Observe traffic, shape logs, and ship them from one workspace.
+      - navigation "Primary navigation" [ref=e12]:
+        - generic [ref=e13]:
+          - paragraph [ref=e14]: Start Here
+          - generic [ref=e15]:
+            - link "Dashboard" [ref=e16] [cursor=pointer]:
+              - /url: /ui
+              - generic [ref=e17]: Dashboard
+            - link "Setup" [ref=e18] [cursor=pointer]:
+              - /url: /ui/setup
+              - generic [ref=e19]: Setup
+              - generic [ref=e20]: 2/5 complete
+            - link "Starter recipes" [ref=e21] [cursor=pointer]:
+              - /url: /ui/recipes
+              - generic [ref=e22]: Starter recipes
+        - generic [ref=e23]:
+          - paragraph [ref=e24]: Inspect
+          - generic [ref=e25]:
+            - link "Live events" [ref=e26] [cursor=pointer]:
+              - /url: /ui/events
+              - generic [ref=e27]: Live events
+            - link "Payload tests" [ref=e28] [cursor=pointer]:
+              - /url: /ui/simulator
+              - generic [ref=e29]: Payload tests
+        - generic [ref=e30]:
+          - paragraph [ref=e31]: Ship
+          - generic [ref=e32]:
+            - link "Destinations" [ref=e33] [cursor=pointer]:
+              - /url: /ui/outputs
+              - generic [ref=e34]: Destinations
+            - link "Delivery" [ref=e35] [cursor=pointer]:
+              - /url: /ui/delivery
+              - generic [ref=e36]: Delivery
+        - generic [ref=e37]:
+          - paragraph [ref=e38]: Reference
+          - generic [ref=e39]:
+            - link "Catalog" [ref=e40] [cursor=pointer]:
+              - /url: /ui/capabilities
+              - generic [ref=e41]: Catalog
+            - link "Guides & API" [ref=e42] [cursor=pointer]:
+              - /url: /ui/learn
+              - generic [ref=e43]: Guides & API
+  - main [ref=e44]:
+    - generic [ref=e45]:
+      - generic [ref=e46]:
+        - generic [ref=e47]:
+          - generic [ref=e48]: Runtime
+          - generic [ref=e49]:
+            - generic [ref=e50]: Admin up 2m 2s
+            - generic [ref=e51]: Logging active
+        - generic [ref=e52]:
+          - generic [ref=e53]: Current job
+          - paragraph [ref=e54]: Add and review remote outputs
+      - generic [ref=e55]:
+        - button "Admin auth" [ref=e56]
+        - link "Open help" [ref=e57] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e58] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e59]:
+      - paragraph [ref=e60]: Configure delivery
+      - navigation "Configuration workspace navigation" [ref=e61]:
+        - link "Destinations" [ref=e62] [cursor=pointer]:
+          - /url: /ui/outputs
+          - generic [ref=e63]: Destinations
+        - link "Shared templates" [ref=e64] [cursor=pointer]:
+          - /url: /ui/reuse
+          - generic [ref=e65]: Shared templates
+        - link "Processing" [ref=e66] [cursor=pointer]:
+          - /url: /ui/processing
+          - generic [ref=e67]: Processing
+        - link "Advanced config" [ref=e68] [cursor=pointer]:
+          - /url: /ui/configuration
+          - generic [ref=e69]: Advanced config
+    - generic [ref=e71]:
+      - generic [ref=e72]:
+        - generic [ref=e74]:
+          - heading "Outputs" [level=1] [ref=e76]
+          - paragraph [ref=e78]: Runtime destination health comes from the live logging plugin, while draft applies still flow through the same merged config-history path used everywhere else in the operator UI.
+        - generic [ref=e80]:
+          - link "Learn more" [ref=e81] [cursor=pointer]:
+            - /url: /ui/capabilities#capability-destination-workflows
+          - button "Help for Destination Workflows" [ref=e83]: i
+      - generic [ref=e84]:
+        - generic [ref=e85]:
+          - paragraph [ref=e86]: Start here
+          - generic [ref=e87]:
+            - heading "Create the first remote destination" [level=2] [ref=e88]
+            - paragraph [ref=e89]: Open one draft, define the endpoint you need, then review the merged config before the first remote path goes live.
+          - generic [ref=e90]: Start with the default HTTP draft for speed. You can switch Destination type inside the draft if you need OTLP or a sink-backed path instead.
+        - button "Add first destination" [ref=e92]:
+          - generic [ref=e93]: Add first destination
+      - generic [ref=e96]:
+        - generic [ref=e97]:
+          - generic [ref=e98]:
+            - heading "What the first destination changes" [level=2] [ref=e99]
+            - paragraph [ref=e100]: Keep the first apply narrow and reviewable so this route turns into a calm inspection surface as soon as remote delivery is live.
+          - generic [ref=e103]:
+            - link "Learn more" [ref=e104] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-destination-workflows
+            - button "Help for Destination Workflows" [ref=e106]: i
+        - generic [ref=e108]:
+          - generic [ref=e109]:
+            - paragraph [ref=e110]: Open one draft, set the endpoint and only the auth you need, then confirm the merged config before it reaches config history. The live inventory table appears as soon as the first remote destination is configured.
+            - generic [ref=e111]: Start with the default HTTP draft for the quickest path, then switch Destination type inside the form if you need OTLP or a sink-backed output instead.
+          - generic [ref=e112]:
+            - generic [ref=e113]:
+              - term [ref=e114]: Apply path
+              - definition [ref=e115]: Merged config preview -> config history
+            - generic [ref=e116]:
+              - term [ref=e117]: Local posture
+              - definition [ref=e118]: Stdout and file outputs stay unchanged
+            - generic [ref=e119]:
+              - term [ref=e120]: Next surface
+              - definition [ref=e121]: Channel policy after the first remote path

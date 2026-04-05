@@ -1,0 +1,250 @@
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]:
+        - paragraph [ref=e8]: PlugCore
+        - heading "Operator UI" [level=1] [ref=e10]
+        - paragraph [ref=e11]: Observe traffic, shape logs, and ship them from one workspace.
+      - navigation "Primary navigation" [ref=e12]:
+        - generic [ref=e13]:
+          - paragraph [ref=e14]: Start Here
+          - generic [ref=e15]:
+            - link "Dashboard" [ref=e16] [cursor=pointer]:
+              - /url: /ui
+              - generic [ref=e17]: Dashboard
+            - link "Setup" [ref=e18] [cursor=pointer]:
+              - /url: /ui/setup
+              - generic [ref=e19]: Setup
+              - generic [ref=e20]: 1/5 complete
+            - link "Starter recipes" [ref=e21] [cursor=pointer]:
+              - /url: /ui/recipes
+              - generic [ref=e22]: Starter recipes
+        - generic [ref=e23]:
+          - paragraph [ref=e24]: Inspect
+          - generic [ref=e25]:
+            - link "Live events" [ref=e26] [cursor=pointer]:
+              - /url: /ui/events
+              - generic [ref=e27]: Live events
+            - link "Payload tests" [ref=e28] [cursor=pointer]:
+              - /url: /ui/simulator
+              - generic [ref=e29]: Payload tests
+        - generic [ref=e30]:
+          - paragraph [ref=e31]: Ship
+          - generic [ref=e32]:
+            - link "Destinations" [ref=e33] [cursor=pointer]:
+              - /url: /ui/outputs
+              - generic [ref=e34]: Destinations
+            - link "Delivery" [ref=e35] [cursor=pointer]:
+              - /url: /ui/delivery
+              - generic [ref=e36]: Delivery
+        - generic [ref=e37]:
+          - paragraph [ref=e38]: Reference
+          - generic [ref=e39]:
+            - link "Catalog" [ref=e40] [cursor=pointer]:
+              - /url: /ui/capabilities
+              - generic [ref=e41]: Catalog
+            - link "Guides & API" [ref=e42] [cursor=pointer]:
+              - /url: /ui/learn
+              - generic [ref=e43]: Guides & API
+  - main [ref=e44]:
+    - generic [ref=e45]:
+      - generic [ref=e46]:
+        - generic [ref=e47]:
+          - generic [ref=e48]: Runtime
+          - generic [ref=e49]:
+            - generic [ref=e50]: Admin up 1m 0s
+            - generic [ref=e51]: Logging active
+        - generic [ref=e52]:
+          - generic [ref=e53]: Current job
+          - paragraph [ref=e54]: Add and review remote outputs
+      - generic [ref=e55]:
+        - button "Admin auth" [ref=e56]
+        - link "Open help" [ref=e57] [cursor=pointer]:
+          - /url: /ui/learn#question-index
+        - link "API docs" [ref=e58] [cursor=pointer]:
+          - /url: /api-docs
+    - generic [ref=e59]:
+      - paragraph [ref=e60]: Configure delivery
+      - navigation "Configuration workspace navigation" [ref=e61]:
+        - link "Destinations" [ref=e62] [cursor=pointer]:
+          - /url: /ui/outputs
+          - generic [ref=e63]: Destinations
+        - link "Shared templates" [ref=e64] [cursor=pointer]:
+          - /url: /ui/reuse
+          - generic [ref=e65]: Shared templates
+        - link "Processing" [ref=e66] [cursor=pointer]:
+          - /url: /ui/processing
+          - generic [ref=e67]: Processing
+        - link "Advanced config" [ref=e68] [cursor=pointer]:
+          - /url: /ui/configuration
+          - generic [ref=e69]: Advanced config
+    - generic [ref=e71]:
+      - generic [ref=e72]:
+        - generic [ref=e74]:
+          - heading "Outputs" [level=1] [ref=e76]
+          - paragraph [ref=e78]: Runtime destination health comes from the live logging plugin, while draft applies still flow through the same merged config-history path used everywhere else in the operator UI.
+        - generic [ref=e79]:
+          - button "Close draft" [ref=e147]:
+            - generic [ref=e148]: Close draft
+          - generic [ref=e80]:
+            - link "Learn more" [ref=e81] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-destination-workflows
+            - button "Help for Destination Workflows" [ref=e83]: i
+      - generic [ref=e149]:
+        - generic [ref=e150]:
+          - generic [ref=e151]:
+            - paragraph [ref=e152]: Destination draft
+            - heading "Shape one http destination before it joins the live topology" [level=2] [ref=e153]
+            - paragraph [ref=e154]: Use the authoring workspace to define the transport, then compare it against the live destination inventory below instead of juggling two equally loud surfaces.
+          - generic [ref=e155]:
+            - generic [ref=e156]:
+              - term [ref=e157]: Selected transport
+              - definition [ref=e158]: HTTP
+              - paragraph [ref=e159]: Switch the draft type in Destination basics if you need a different transport.
+            - generic [ref=e160]:
+              - term [ref=e161]: Preview state
+              - definition [ref=e162]: Ready to review
+              - paragraph [ref=e163]: Keep raw config as supporting evidence, not the main surface.
+            - generic [ref=e164]:
+              - term [ref=e165]: Live destinations
+              - definition [ref=e166]: "0"
+              - paragraph [ref=e167]: This draft will define the first remote delivery path.
+        - generic [ref=e168]:
+          - paragraph [ref=e169]: What to verify now
+          - heading "Keep one change under review" [level=3] [ref=e170]
+          - paragraph [ref=e171]: Transport, auth, routing, and merged-config evidence should all point to the same destination story before you apply.
+          - generic [ref=e172]:
+            - generic [ref=e173]:
+              - term [ref=e174]: Change record
+              - definition [ref=e175]: Uses default apply summary
+            - generic [ref=e176]:
+              - term [ref=e177]: Inventory posture
+              - definition [ref=e178]: No live destinations yet
+      - generic [ref=e98]:
+        - generic [ref=e100]:
+          - generic [ref=e101]:
+            - generic [ref=e102]:
+              - heading "Add destination draft" [level=2] [ref=e179]
+              - paragraph [ref=e104]: Move one transport draft from endpoint details to merged-config review without losing the live destination context.
+            - generic [ref=e107]:
+              - link "Learn more" [ref=e108] [cursor=pointer]:
+                - /url: /ui/capabilities#capability-destination-workflows
+              - button "Help for Destination Workflows" [ref=e110]: i
+          - generic [ref=e111]:
+            - generic [ref=e180]:
+              - generic [ref=e181]:
+                - paragraph [ref=e182]: Draft in progress
+                - heading "Build one http destination, then compare it to the live inventory" [level=3] [ref=e183]
+                - paragraph [ref=e184]: Keep the destination draft focused here. The runtime table moves below as supporting truth so the page no longer asks you to parse two equally loud workspaces at once.
+              - generic [ref=e185]:
+                - paragraph [ref=e186]: Before you apply
+                - generic [ref=e187]:
+                  - generic [ref=e188]:
+                    - term [ref=e189]: Selected transport
+                    - definition [ref=e190]: HTTP
+                  - generic [ref=e191]:
+                    - term [ref=e192]: Review state
+                    - definition [ref=e193]: Ready to review
+                  - generic [ref=e194]:
+                    - term [ref=e195]: Merge model
+                    - definition [ref=e196]: Live config + one destination draft
+            - generic [ref=e197]:
+              - generic [ref=e198]:
+                - generic [ref=e200]:
+                  - heading "Destination basics" [level=3] [ref=e201]
+                  - paragraph [ref=e202]: Start with the transport, endpoint, and template so operators can see the topology before the details.
+                - generic [ref=e203]:
+                  - generic [ref=e204]:
+                    - generic [ref=e205]:
+                      - generic [ref=e206]: Destination type
+                      - button "Help for Destination type" [ref=e208]: i
+                    - combobox "Destination type" [ref=e210]:
+                      - generic: HTTP destination
+                      - img
+                  - generic [ref=e211]:
+                    - generic [ref=e212]:
+                      - generic [ref=e213]: Destination ID
+                      - button "Help for Destination ID" [ref=e215]: i
+                    - textbox "Destination ID" [ref=e217]
+                  - generic [ref=e218]:
+                    - generic [ref=e219]:
+                      - generic [ref=e220]: Reusable template
+                      - button "Help for Reusable template" [ref=e222]: i
+                    - textbox "Reusable template" [ref=e224]
+                  - generic [ref=e225]:
+                    - generic [ref=e226]:
+                      - generic [ref=e227]: Destination URL
+                      - button "Help for Destination URL" [ref=e229]: i
+                    - textbox "Destination URL" [ref=e231]
+                  - generic [ref=e232]:
+                    - generic [ref=e233]:
+                      - generic [ref=e234]: HTTP profile
+                      - button "Help for HTTP profile" [ref=e236]: i
+                    - textbox "HTTP profile" [ref=e238]:
+                      - /placeholder: generic / datadog / elastic / loki / splunk-hec
+                      - text: generic
+              - generic [ref=e240]:
+                - generic [ref=e241]:
+                  - heading "Auth and credentials" [level=3] [ref=e242]
+                  - paragraph [ref=e243]: Auth stays optional here. If you need it, keep it in the logging transport-auth shape so the server-side validator stays authoritative.
+                - button "Show auth and credentials" [ref=e246]:
+                  - generic [ref=e247]: Show auth and credentials
+              - generic [ref=e249]:
+                - generic [ref=e250]:
+                  - heading "Routing filters" [level=3] [ref=e251]
+                  - paragraph [ref=e252]: Only add filters if this destination should diverge from the default channel or event mix.
+                - button "Show routing filters" [ref=e255]:
+                  - generic [ref=e256]: Show routing filters
+              - generic [ref=e258]:
+                - generic [ref=e259]:
+                  - heading "Review the merged config" [level=3] [ref=e260]
+                  - paragraph [ref=e261]: PlugCore builds the full logging config with this draft merged in before it writes anything to config history.
+                - generic [ref=e262]:
+                  - generic [ref=e263]: Ready to review
+                  - button "Show merged config preview" [ref=e265]:
+                    - generic [ref=e266]: Show merged config preview
+            - generic [ref=e267]:
+              - button "Apply destination" [ref=e268]:
+                - generic [ref=e269]: Apply destination
+              - button "Close draft" [ref=e270]:
+                - generic [ref=e271]: Close draft
+              - button "Export YAML" [ref=e272]:
+                - generic [ref=e273]: Export YAML
+        - complementary [ref=e134]:
+          - generic [ref=e137]:
+            - generic [ref=e138]:
+              - paragraph [ref=e139]: Apply path
+              - heading "Apply destination draft" [level=3] [ref=e274]
+              - paragraph [ref=e141]: Keep the draft narrow, review one merged config, then commit it through config history once it reads clearly.
+            - button "Show destination apply guide" [ref=e275]:
+              - generic [ref=e145]: Show destination apply guide
+      - generic [ref=e276]:
+        - generic [ref=e277]:
+          - generic [ref=e278]:
+            - heading "Live destination inventory" [level=2] [ref=e279]
+            - paragraph [ref=e280]: Keep the runtime table close while you draft so you can compare the current topology against the proposed change.
+          - generic [ref=e283]:
+            - link "Learn more" [ref=e284] [cursor=pointer]:
+              - /url: /ui/capabilities#capability-destination-workflows
+            - button "Help for Destination Workflows" [ref=e286]: i
+        - generic [ref=e287]:
+          - generic [ref=e290]:
+            - heading "No remote outputs configured." [level=3] [ref=e291]
+            - paragraph [ref=e292]: Add an HTTP, OTLP, or sink destination to start shipping logs out of process.
+          - generic [ref=e293]:
+            - generic [ref=e294]:
+              - term [ref=e295]: Destinations
+              - definition [ref=e296]: "0"
+              - paragraph [ref=e297]: Live HTTP, OTLP, and sink-backed runtime rows across both channels
+            - generic [ref=e298]:
+              - term [ref=e299]: Healthy now
+              - definition [ref=e300]: "0"
+              - paragraph [ref=e301]: Add a destination to start building remote posture
+            - generic [ref=e302]:
+              - term [ref=e303]: Needs attention
+              - definition [ref=e304]: "0"
+              - paragraph [ref=e305]: Rows currently degraded, retrying, paused, or otherwise non-healthy
+            - generic [ref=e306]:
+              - term [ref=e307]: Channels covered
+              - definition [ref=e308]: "0"
+              - paragraph [ref=e309]: No channel-specific delivery rows yet
