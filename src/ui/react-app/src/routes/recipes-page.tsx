@@ -21,11 +21,6 @@ import {
   DISCOVERY_INLINE_LIST_CLASS,
   DISCOVERY_INLINE_META_CLASS,
   DISCOVERY_INLINE_META_MONO_CLASS,
-  EYEBROW_CLASS,
-  FEATURE_LIST_CLASS,
-  MUTED_COPY_CLASS,
-  PAGE_SUBTITLE_CLASS,
-  SECTION_TITLE_CLASS,
   STACK_TIGHT_CLASS,
   TEXT_LINK_CLASS,
 } from '../lib/ui-classnames.js';
@@ -110,7 +105,7 @@ const REVIEW_TAGS_CLASS = DISCOVERY_INLINE_LIST_CLASS;
 const REVIEW_META_GRID_CLASS = 'grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]';
 const REVIEW_META_CARD_CLASS = 'grid gap-1 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0';
 const REVIEW_STAGE_CLASS = 'grid gap-5';
-const CONFIG_EDITOR_CLASS = 'min-h-[24rem] [font-family:var(--font-family-mono)]';
+const CONFIG_EDITOR_CLASS = 'min-h-[24rem] [font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]';
 const REVIEW_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-start justify-start`;
 const GUIDE_DISCLOSURE_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
 const DOC_STEP_LIST_CLASS = 'm-0 list-decimal grid gap-4 pl-4';
@@ -329,19 +324,11 @@ export function RecipesPage(): JSX.Element {
       ) : (
         <section className={WORKSPACE_CLASS}>
           <section className={LIBRARY_SECTION_CLASS}>
-            <div className={LIBRARY_HEADER_CLASS}>
-              <div className={STACK_TIGHT_CLASS}>
-                <p className={EYEBROW_CLASS}>Recipe library</p>
-                <h2 className={SECTION_TITLE_CLASS}>Pick the job before you inspect the JSON</h2>
-                <p className={PAGE_SUBTITLE_CLASS}>
-                  Keep the outcome selector, shortlist, and apply review tied together so one selected recipe stays in view
-                  from comparison through rollout.
-                </p>
-              </div>
-              <div className={DISCOVERY_INLINE_LIST_CLASS}>
-                <span className={DISCOVERY_INLINE_META_CLASS}>{recipeCollections.length} collections</span>
-                <span className={DISCOVERY_INLINE_META_CLASS}>{recipes.length} recipes</span>
-              </div>
+            <div className="flex items-center justify-between">
+              <p className={DISCOVERY_INLINE_META_CLASS}>Recipe library</p>
+              <span className="tabular-nums text-xs text-[var(--text-muted)]">
+                {recipeCollections.length} collections · {recipes.length} recipes
+              </span>
             </div>
 
             <section className={COLLECTION_GRID_CLASS} aria-label="Recipe comparison collections">
@@ -355,12 +342,12 @@ export function RecipesPage(): JSX.Element {
                     onClick={() => setSelectedCollectionId(collection.id)}
                     type="button"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className={STACK_TIGHT_CLASS}>
-                        <h3 className={SECTION_TITLE_CLASS}>{collection.title}</h3>
-                        <p className={MUTED_COPY_CLASS}>{collection.summary}</p>
+                    <div className="grid gap-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="m-0 text-sm font-semibold tracking-tight text-[var(--text)]">{collection.title}</h3>
+                        <span className="shrink-0 tabular-nums text-xs text-[var(--text-muted)]">{collection.recipes.length}</span>
                       </div>
-                      <span className={DISCOVERY_INLINE_META_CLASS}>{collection.recipes.length} recipes</span>
+                      <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">{collection.summary}</p>
                     </div>
                     <div className={DISCOVERY_INLINE_LIST_CLASS}>
                       {collection.recipes.map((recipe) => (
@@ -378,12 +365,11 @@ export function RecipesPage(): JSX.Element {
               <section className={SHORTLIST_PANEL_CLASS}>
                 <header className={SHORTLIST_HEADER_CLASS}>
                   <div className={STACK_TIGHT_CLASS}>
-                    <p className={EYEBROW_CLASS}>{selectedCollection.title}</p>
-                    <h2 className={SECTION_TITLE_CLASS}>Compare the shortlist before you apply</h2>
-                    <p className={PAGE_SUBTITLE_CLASS}>{selectedCollection.summary}</p>
+                    <h2 className="m-0 text-sm font-semibold tracking-tight text-[var(--text)]">{selectedCollection.title}</h2>
+                    <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">{selectedCollection.summary}</p>
                   </div>
-                  <div className={DISCOVERY_INLINE_LIST_CLASS}>
-                    <span className={DISCOVERY_INLINE_META_CLASS}>{selectedCollection.recipes.length} options in view</span>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="tabular-nums text-xs text-[var(--text-muted)]">{selectedCollection.recipes.length} options</span>
                     <span className={DISCOVERY_INLINE_META_CLASS}>{selectedCollection.comparisonLabel}</span>
                   </div>
                 </header>
@@ -401,18 +387,21 @@ export function RecipesPage(): JSX.Element {
                       >
                         <div className={SELECTION_MAIN_CLASS}>
                           <div className={SELECTION_HEADING_CLASS}>
-                            <h3 className={SECTION_TITLE_CLASS}>{recipe.name}</h3>
+                            <h3 className="m-0 text-sm font-semibold tracking-tight text-[var(--text)]">{recipe.name}</h3>
                             <span className={DISCOVERY_INLINE_META_CLASS}>{selected ? 'In review' : 'Ready to review'}</span>
                           </div>
-                          <p className={MUTED_COPY_CLASS}>{recipe.description}</p>
+                          <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">{recipe.description}</p>
                           <div className={SELECTION_COMPARE_LIST_CLASS}>
                             <span className={DISCOVERY_INLINE_META_CLASS}>{selectedCollection.comparisonLabel}</span>
                             <span className={DISCOVERY_INLINE_META_CLASS}>Needs {formatEnvRequirement(tutorial)}</span>
                             <span className={DISCOVERY_INLINE_META_CLASS}>Verify in {verification.label.replace(/^Open /, '')}</span>
                           </div>
-                          <ul className={FEATURE_LIST_CLASS}>
+                          <ul className="m-0 list-none grid gap-1 pl-0">
                             {recipe.enables.map((entry) => (
-                              <li key={entry}>{entry}</li>
+                              <li key={entry} className="flex items-baseline gap-2 text-sm text-[var(--text-muted)] leading-relaxed">
+                                <span aria-hidden className="shrink-0 select-none text-xs text-[var(--text-dim)]">—</span>
+                                {entry}
+                              </li>
                             ))}
                           </ul>
                         </div>
@@ -434,12 +423,8 @@ export function RecipesPage(): JSX.Element {
                 <header className={REVIEW_HEADER_CLASS}>
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className={STACK_TIGHT_CLASS}>
-                      <p className={EYEBROW_CLASS}>Selected recipe</p>
-                      <h2 className={SECTION_TITLE_CLASS}>Review and apply</h2>
-                      <p className={PAGE_SUBTITLE_CLASS}>{selectedRecipe.description}</p>
-                      <p className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
-                        {selectedRecipe.name}
-                      </p>
+                      <h2 className="m-0 text-base font-semibold tracking-tight text-[var(--text)]">{selectedRecipe.name}</h2>
+                      <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">{selectedRecipe.description}</p>
                     </div>
                     <span className={DISCOVERY_INLINE_META_CLASS}>{customizeMode ? 'Customized preview' : 'Stock preview'}</span>
                   </div>
@@ -453,19 +438,19 @@ export function RecipesPage(): JSX.Element {
                   <dl className={REVIEW_META_GRID_CLASS}>
                     <div className={REVIEW_META_CARD_CLASS}>
                       <dt className={DISCOVERY_INLINE_META_CLASS}>Compare for</dt>
-                      <dd className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
+                      <dd className="m-0 text-base font-semibold tracking-tight text-[var(--text)]">
                         {selectedCollection.comparisonLabel}
                       </dd>
                     </div>
                     <div className={REVIEW_META_CARD_CLASS}>
                       <dt className={DISCOVERY_INLINE_META_CLASS}>Needed setup</dt>
-                      <dd className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
+                      <dd className="m-0 text-base font-semibold tracking-tight text-[var(--text)]">
                         {formatEnvVarCount(selectedTutorial)}
                       </dd>
                     </div>
                     <div className={REVIEW_META_CARD_CLASS}>
                       <dt className={DISCOVERY_INLINE_META_CLASS}>Verify next</dt>
-                      <dd className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
+                      <dd className="m-0 text-base font-semibold tracking-tight text-[var(--text)]">
                         {selectedVerification.label.replace(/^Open /, '')}
                       </dd>
                     </div>
@@ -563,7 +548,7 @@ export function RecipesPage(): JSX.Element {
                             <li key={`${selectedTutorial.id}:${step.title}`} className={DOC_STEP_ITEM_CLASS}>
                               <div>
                                 <strong>{step.title}</strong>
-                                <p className={MUTED_COPY_CLASS}>{step.description}</p>
+                                <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">{step.description}</p>
                               </div>
                               <Link className={TEXT_LINK_CLASS} to={step.to}>
                                 {step.label}

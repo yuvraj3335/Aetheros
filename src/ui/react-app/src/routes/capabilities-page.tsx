@@ -9,19 +9,14 @@ import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
 import { getOperatorRouteLabel } from '../navigation-model.js';
 import {
   BUTTON_ROW_CLASS,
-  DISCOVERY_INLINE_LIST_CLASS,
   DISCOVERY_INLINE_META_CLASS,
   DISCOVERY_INLINE_META_MONO_CLASS,
-  FEATURE_LIST_CLASS,
   INLINE_CODE_CLASS,
-  MUTED_COPY_CLASS,
-  PAGE_SUBTITLE_CLASS,
-  SECTION_TITLE_CLASS,
-  STACK_CLASS,
-  STACK_TIGHT_CLASS,
   SURFACE_LINK_CLASS,
   TEXT_LINK_CLASS,
 } from '../lib/ui-classnames.js';
+
+// ─── Category → workflow mapping ───────────────────────────────────────────
 
 interface CategoryWorkflowHint {
   primaryPath: string;
@@ -38,7 +33,7 @@ const CATEGORY_WORKFLOW_HINTS: Record<string, CategoryWorkflowHint> = {
   logging: {
     primaryPath: '/channels',
     primaryLabel: `Open ${getOperatorRouteLabel('/channels')}`,
-    summary: 'Use the channel surface to compare the default and audit logging posture before you fine-tune rules.',
+    summary: 'Use the channel surface to compare the default and audit logging posture before fine-tuning rules.',
   },
   'local-outputs': {
     primaryPath: '/setup',
@@ -53,12 +48,12 @@ const CATEGORY_WORKFLOW_HINTS: Record<string, CategoryWorkflowHint> = {
   partners: {
     primaryPath: '/recipes',
     primaryLabel: `Browse ${getOperatorRouteLabel('/recipes')}`,
-    summary: 'Partner paths are easiest to compare through scenario-backed recipes before you commit to one workflow.',
+    summary: 'Partner paths are easiest to compare through scenario-backed recipes before committing to one workflow.',
   },
   routing: {
     primaryPath: '/configuration',
     primaryLabel: `Open ${getOperatorRouteLabel('/configuration')}`,
-    summary: 'Rules, routing, and outcome-specific delivery all converge in the advanced config review surface.',
+    summary: 'Rules, routing, and outcome-specific delivery all converge in the advanced config surface.',
   },
   security: {
     primaryPath: '/configuration',
@@ -68,12 +63,12 @@ const CATEGORY_WORKFLOW_HINTS: Record<string, CategoryWorkflowHint> = {
   enrichment: {
     primaryPath: '/processing',
     primaryLabel: `Open ${getOperatorRouteLabel('/processing')}`,
-    summary: 'Processing owns enrichment profiles, templates, and built-in processors once you are past the first-run draft.',
+    summary: 'Processing owns enrichment profiles, templates, and built-in processors once past the first-run draft.',
   },
   audit: {
     primaryPath: '/channels',
     primaryLabel: `Open ${getOperatorRouteLabel('/channels')}`,
-    summary: 'The channel comparison surface is the fastest way to see how audit posture diverges from the default logging path.',
+    summary: 'The channel comparison surface shows how audit posture diverges from the default logging path.',
   },
   durability: {
     primaryPath: '/spillover',
@@ -83,37 +78,51 @@ const CATEGORY_WORKFLOW_HINTS: Record<string, CategoryWorkflowHint> = {
   operations: {
     primaryPath: '/events',
     primaryLabel: `Open ${getOperatorRouteLabel('/events')}`,
-    summary: 'Runtime verification starts with live traffic evidence, then expands into metrics, alerts, simulator, and config history.',
+    summary: 'Runtime verification starts with live traffic evidence, then expands into metrics, alerts, and config history.',
   },
 };
 
+// ─── Layout constants ───────────────────────────────────────────────────────
+
+// Lead — compact stats + action strip, always visible
 const LEAD_CLASS =
-  'hidden gap-6 border-y border-[var(--border-subtle)] px-[var(--route-content-inline)] py-6 min-[721px]:grid min-[1101px]:grid-cols-[minmax(0,1.08fr)_minmax(18rem,0.92fr)]';
-const LEAD_FACT_LIST_CLASS =
-  'grid gap-4 [grid-template-columns:repeat(2,minmax(0,1fr))] [&>*:last-child]:col-span-2 min-[721px]:grid-cols-3 min-[721px]:[&>*:last-child]:col-span-1 min-[1101px]:grid-cols-1 min-[1101px]:[&>*:last-child]:col-span-1';
-const LEAD_FACT_CLASS = 'grid gap-1 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0';
-const WORKSPACE_CLASS = 'grid gap-6 px-[var(--route-content-inline)] min-[1101px]:gap-8 min-[1101px]:grid-cols-[minmax(15rem,0.3fr)_minmax(0,1fr)]';
-const CATEGORY_NAV_CLASS = 'grid gap-4 min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.25rem)]';
+  'border-b border-[var(--border-subtle)] px-[var(--route-content-inline)] py-4';
+
+// Two-column workspace: 15rem fixed nav + flexible content at 1101px+
+const WORKSPACE_CLASS =
+  'grid gap-6 px-[var(--route-content-inline)] min-[1101px]:grid-cols-[15rem_minmax(0,1fr)] min-[1101px]:gap-8 min-[1101px]:items-start';
+
+// Category sidebar nav — sticky on desktop
+const CATEGORY_NAV_CLASS =
+  'grid gap-2.5 min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.25rem)]';
+// Horizontal scroll on mobile → vertical compact list on desktop
 const CATEGORY_NAV_LIST_CLASS =
-  'flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[1101px]:grid min-[1101px]:gap-2 min-[1101px]:overflow-visible min-[1101px]:pb-0';
+  'flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[1101px]:grid min-[1101px]:gap-0.5 min-[1101px]:overflow-visible min-[1101px]:pb-0';
+// Nav item: pill on mobile, compact row on desktop. py-2 (tighter than first pass py-3).
 const CATEGORY_NAV_ITEM_CLASS =
-  'group min-w-[14rem] snap-start rounded-[var(--radius-lg)] border border-transparent bg-transparent px-4 py-4 text-left no-underline transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--border-subtle)] hover:bg-[var(--surface-hover)] min-[1101px]:min-w-0';
+  'group snap-start min-w-[11rem] rounded-[var(--radius-sm)] border border-transparent bg-transparent px-3 py-2 text-left no-underline transition-[background-color,border-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 min-[1101px]:min-w-0';
 const CATEGORY_NAV_ITEM_ACTIVE_CLASS =
   'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)]';
+
+// Category content area
 const CATEGORY_WORKSPACE_CLASS = 'grid gap-5 min-[721px]:gap-6';
-const CATEGORY_WORKSPACE_HEADER_CLASS =
-  'grid gap-5 border-b border-[var(--border-subtle)] pb-5 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.7fr)]';
-const CATEGORY_META_GRID_CLASS =
-  'grid gap-3 [grid-template-columns:repeat(2,minmax(0,1fr))] [&>*:last-child]:col-span-2 min-[721px]:grid-cols-3 min-[721px]:[&>*:last-child]:col-span-1 min-[960px]:grid-cols-1 min-[960px]:[&>*:last-child]:col-span-1';
-const CATEGORY_META_CARD_CLASS = 'grid gap-1 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0';
+
+// Capability row list
 const CAPABILITY_LIST_CLASS = 'grid gap-0';
+// Two-column at 1101px+: content | 11rem action rail
 const CAPABILITY_ROW_CLASS =
-  'grid items-start gap-5 border-t border-[var(--border-subtle)] py-5 first:border-t-0 first:pt-0 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(13rem,0.3fr)]';
-const CAPABILITY_ROW_FOCUS_CLASS = 'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)]';
-const CAPABILITY_FACT_GRID_CLASS = 'grid gap-4 min-[721px]:grid-cols-2';
-const CAPABILITY_FACT_CLASS = 'grid gap-1';
+  'grid items-start gap-4 border-t border-[var(--border-subtle)] py-5 first:border-t-0 first:pt-0 min-[1101px]:grid-cols-[minmax(0,1fr)_11rem]';
+// Active deep-link state
+const CAPABILITY_ROW_FOCUS_CLASS =
+  'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)]';
+// Why/Example surface box — enclosed to distinguish from raw text
+const CAPABILITY_FACT_BOX_CLASS =
+  'grid gap-3 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3 py-3 min-[721px]:grid-cols-2';
+// Right-column action rail — left-bordered on desktop
 const CAPABILITY_ACTIONS_CLASS =
-  'grid content-start gap-3 min-[1101px]:justify-items-start min-[1101px]:border-l min-[1101px]:border-[var(--border-subtle)] min-[1101px]:pl-5';
+  'grid content-start gap-2.5 min-[1101px]:border-l min-[1101px]:border-[var(--border-subtle)] min-[1101px]:pl-4';
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
 
 function getCategoryFromHash(
   categories: CapabilitiesResponse['categories'],
@@ -125,40 +134,35 @@ function getCategoryFromHash(
   const anchor = hash.startsWith('#') ? hash.slice(1) : hash;
 
   if (!anchor) {
-    return {
-      category: categories[0] ?? null,
-      capabilityId: null,
-    };
+    return { category: categories[0] ?? null, capabilityId: null };
   }
 
-  const matchedCategory = categories.find((category) => getCategoryAnchorId(category.id) === anchor);
+  const matchedCategory = categories.find(
+    (c) => getCategoryAnchorId(c.id) === anchor,
+  );
   if (matchedCategory) {
-    return {
-      category: matchedCategory,
-      capabilityId: null,
-    };
+    return { category: matchedCategory, capabilityId: null };
   }
 
   for (const category of categories) {
-    const matchedCapability = category.capabilities.find((capability) => getCapabilityAnchorId(capability.id) === anchor);
+    const matchedCapability = category.capabilities.find(
+      (cap) => getCapabilityAnchorId(cap.id) === anchor,
+    );
     if (matchedCapability) {
-      return {
-        category,
-        capabilityId: matchedCapability.id,
-      };
+      return { category, capabilityId: matchedCapability.id };
     }
   }
 
-  return {
-    category: categories[0] ?? null,
-    capabilityId: null,
-  };
+  return { category: categories[0] ?? null, capabilityId: null };
 }
 
 function countCapabilities(
   categories: CapabilitiesResponse['categories'] | undefined,
 ): number {
-  return categories?.reduce((total, category) => total + category.capabilities.length, 0) ?? 0;
+  return categories?.reduce(
+    (total, category) => total + category.capabilities.length,
+    0,
+  ) ?? 0;
 }
 
 function getCategoryWorkflowHint(categoryId: string): CategoryWorkflowHint {
@@ -169,31 +173,36 @@ function getCategoryWorkflowHint(categoryId: string): CategoryWorkflowHint {
   };
 }
 
+// ─── Page ────────────────────────────────────────────────────────────────────
+
 export function CapabilitiesPage(): JSX.Element {
   const capabilitiesQuery = useCapabilitiesQuery();
   const location = useLocation();
-  const catalogUnavailable = capabilitiesQuery.failureCount > 0 && !capabilitiesQuery.data;
-  const catalogLoading = !catalogUnavailable && capabilitiesQuery.isLoading && !capabilitiesQuery.data;
+
+  const catalogUnavailable =
+    capabilitiesQuery.failureCount > 0 && !capabilitiesQuery.data;
+  const catalogLoading =
+    !catalogUnavailable &&
+    capabilitiesQuery.isLoading &&
+    !capabilitiesQuery.data;
   const categories = capabilitiesQuery.data?.categories ?? [];
   const totalCapabilities = countCapabilities(categories);
-  const densestCategory = categories.reduce<CapabilitiesResponse['categories'][number] | null>(
-    (currentLargest, category) => {
-      if (!currentLargest || category.capabilities.length > currentLargest.capabilities.length) {
-        return category;
-      }
-      return currentLargest;
-    },
-    null,
-  );
+
+  const densestCategory = categories.reduce<
+    CapabilitiesResponse['categories'][number] | null
+  >((current, category) => {
+    if (!current || category.capabilities.length > current.capabilities.length) {
+      return category;
+    }
+    return current;
+  }, null);
+
   const selectedState = getCategoryFromHash(categories, location.hash);
   const selectedCategory = selectedState.category;
   const activeCapabilityId = selectedState.capabilityId;
 
   useEffect(() => {
-    if (!location.hash || !capabilitiesQuery.data) {
-      return;
-    }
-
+    if (!location.hash || !capabilitiesQuery.data) return;
     const target = document.getElementById(location.hash.slice(1));
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [capabilitiesQuery.data, location.hash]);
@@ -208,13 +217,65 @@ export function CapabilitiesPage(): JSX.Element {
           helpId="guided-setup"
         />
       )}
+      lead={capabilitiesQuery.data ? (
+        <section className={LEAD_CLASS} data-slot="catalog-lead">
+          {/* Compact stats strip + CTAs — no duplicate heading */}
+          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+            <dl className="flex flex-wrap items-start gap-x-8 gap-y-3">
+              <div className="grid gap-0.5">
+                <dt className={DISCOVERY_INLINE_META_CLASS}>Product areas</dt>
+                <dd className="m-0 text-2xl font-bold tracking-tight text-[var(--text)] leading-none">
+                  {categories.length}
+                </dd>
+              </div>
+              <div className="grid gap-0.5">
+                <dt className={DISCOVERY_INLINE_META_CLASS}>Capabilities</dt>
+                <dd className="m-0 text-2xl font-bold tracking-tight text-[var(--text)] leading-none">
+                  {totalCapabilities}
+                </dd>
+              </div>
+              {densestCategory ? (
+                <div className="grid gap-0.5">
+                  <dt className={DISCOVERY_INLINE_META_CLASS}>Most detailed</dt>
+                  <dd className="m-0 text-sm font-medium text-[var(--text)]">
+                    {densestCategory.name}
+                    <span className="ml-1.5 text-xs font-normal text-[var(--text-muted)]">
+                      ({densestCategory.capabilities.length})
+                    </span>
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+            <div className={BUTTON_ROW_CLASS}>
+              <ButtonLink to="/setup">
+                {`Open ${getOperatorRouteLabel('/setup')}`}
+              </ButtonLink>
+              <ButtonLink tone="outline" to="/recipes">
+                {`Browse ${getOperatorRouteLabel('/recipes')}`}
+              </ButtonLink>
+            </div>
+          </div>
+        </section>
+      ) : undefined}
       main={!capabilitiesQuery.data ? (
         <EmptyState
-          actions={catalogUnavailable ? <Button onClick={() => void capabilitiesQuery.refetch()}>Retry loading capabilities</Button> : undefined}
-          title={catalogLoading ? 'Loading capability catalog.' : 'Capability catalog unavailable.'}
-          message={catalogLoading
-            ? 'Collecting the current workflow catalog and capability descriptions.'
-            : 'PlugCore could not load the capability catalog. Check the admin API and retry.'}
+          actions={
+            catalogUnavailable ? (
+              <Button onClick={() => void capabilitiesQuery.refetch()}>
+                Retry loading capabilities
+              </Button>
+            ) : undefined
+          }
+          title={
+            catalogLoading
+              ? 'Loading capability catalog.'
+              : 'Capability catalog unavailable.'
+          }
+          message={
+            catalogLoading
+              ? 'Collecting the current workflow catalog and capability descriptions.'
+              : 'PlugCore could not load the capability catalog. Check the admin API and retry.'
+          }
           tone={catalogLoading ? 'loading' : 'error'}
         />
       ) : !selectedCategory ? (
@@ -225,20 +286,23 @@ export function CapabilitiesPage(): JSX.Element {
         />
       ) : (
         <section className={WORKSPACE_CLASS} data-slot="capability-catalog">
+
+          {/* ── Left: category navigator ──────────────────────────────────── */}
           <nav
             aria-label="Capability category navigator"
             className={CATEGORY_NAV_CLASS}
             data-slot="capability-category-nav"
           >
-            <div className={STACK_TIGHT_CLASS}>
+            {/* Nav label + count */}
+            <div className="flex items-center justify-between px-3">
               <p className={DISCOVERY_INLINE_META_CLASS}>Product areas</p>
-              <h2 className={SECTION_TITLE_CLASS}>Choose one route family, then scan its shipped rows.</h2>
-              <p className={MUTED_COPY_CLASS}>
-                The catalog keeps one selected area in focus so operators can compare capability summaries,
-                payoffs, and next actions without reading the whole product at once.
-              </p>
+              <span className="tabular-nums text-xs text-[var(--text-muted)]">
+                {categories.length}
+              </span>
             </div>
-            <div className={CATEGORY_NAV_LIST_CLASS}>
+
+            {/* Nav item list */}
+            <div className={CATEGORY_NAV_LIST_CLASS} role="list">
               {categories.map((category) => {
                 const hint = getCategoryWorkflowHint(category.id);
                 const isActive = selectedCategory.id === category.id;
@@ -246,92 +310,84 @@ export function CapabilitiesPage(): JSX.Element {
                 return (
                   <Link
                     key={category.id}
+                    role="listitem"
                     aria-current={isActive ? 'location' : undefined}
                     className={cn(
                       CATEGORY_NAV_ITEM_CLASS,
                       isActive && CATEGORY_NAV_ITEM_ACTIVE_CLASS,
                     )}
-                    to={{ pathname: '/capabilities', hash: `#${getCategoryAnchorId(category.id)}` }}
+                    to={{
+                      pathname: '/capabilities',
+                      hash: `#${getCategoryAnchorId(category.id)}`,
+                    }}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className={STACK_TIGHT_CLASS}>
-                        <span className="text-[0.99rem] font-[640] tracking-[-0.02em] text-[var(--text)]">{category.name}</span>
-                        <span className={DISCOVERY_INLINE_META_CLASS}>{getOperatorRouteLabel(hint.primaryPath)}</span>
-                      </div>
-                      <span className={DISCOVERY_INLINE_META_CLASS}>{category.capabilities.length}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium tracking-tight text-[var(--text)] leading-snug">
+                        {category.name}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-xs text-[var(--text-muted)]">
+                        {category.capabilities.length}
+                      </span>
                     </div>
-                    <div className={DISCOVERY_INLINE_LIST_CLASS}>
-                      {category.capabilities.slice(0, 2).map((capability) => (
-                        <span key={capability.id} className={DISCOVERY_INLINE_META_CLASS}>
-                          {capability.name}
-                        </span>
-                      ))}
-                    </div>
+                    {/* Route hint — desktop only, keeps mobile items tight */}
+                    <span className="mt-0.5 hidden text-xs text-[var(--text-dim)] min-[1101px]:block">
+                      {getOperatorRouteLabel(hint.primaryPath)}
+                    </span>
                   </Link>
                 );
               })}
             </div>
           </nav>
 
+          {/* ── Right: selected category workspace ─────────────────────────── */}
           <section
             aria-labelledby={`${getCategoryAnchorId(selectedCategory.id)}-title`}
-            className={cn(CATEGORY_WORKSPACE_CLASS, 'scroll-mt-[calc(var(--sticky-top)+1rem)]')}
+            className={cn(
+              CATEGORY_WORKSPACE_CLASS,
+              'scroll-mt-[calc(var(--sticky-top)+1rem)]',
+            )}
             data-slot="capability-workspace"
             id={getCategoryAnchorId(selectedCategory.id)}
           >
-            <header className={CATEGORY_WORKSPACE_HEADER_CLASS}>
-              <div className={STACK_CLASS}>
-                <div className={STACK_TIGHT_CLASS}>
-                  <p className={DISCOVERY_INLINE_META_CLASS}>Selected area</p>
+            {/* Category header: title + description + single primary CTA */}
+            <header className="grid gap-2 border-b border-[var(--border-subtle)] pb-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="grid min-w-0 gap-1">
                   <h2
-                    className={SECTION_TITLE_CLASS}
+                    className="m-0 text-base font-semibold tracking-tight text-[var(--text)]"
                     id={`${getCategoryAnchorId(selectedCategory.id)}-title`}
                   >
                     {selectedCategory.name}
                   </h2>
-                  <p className={PAGE_SUBTITLE_CLASS}>{selectedCategory.description}</p>
+                  <p className="m-0 max-w-[44rem] text-sm text-[var(--text-muted)] leading-relaxed">
+                    {selectedCategory.description}
+                  </p>
                 </div>
-                <div className={DISCOVERY_INLINE_LIST_CLASS}>
-                  {selectedCategory.capabilities.slice(0, 3).map((capability) => (
-                    <span key={capability.id} className={DISCOVERY_INLINE_META_CLASS}>
-                      {capability.name}
-                    </span>
-                  ))}
-                </div>
-                <div className={BUTTON_ROW_CLASS}>
-                  <ButtonLink to={getCategoryWorkflowHint(selectedCategory.id).primaryPath}>
-                    {getCategoryWorkflowHint(selectedCategory.id).primaryLabel}
-                  </ButtonLink>
-                  <ButtonLink tone="outline" to="/learn">{`Open ${getOperatorRouteLabel('/learn')}`}</ButtonLink>
-                </div>
+                <ButtonLink
+                  className="shrink-0"
+                  to={getCategoryWorkflowHint(selectedCategory.id).primaryPath}
+                >
+                  {getCategoryWorkflowHint(selectedCategory.id).primaryLabel}
+                </ButtonLink>
               </div>
-
-              <dl className={CATEGORY_META_GRID_CLASS}>
-                <div className={CATEGORY_META_CARD_CLASS}>
-                  <dt className={DISCOVERY_INLINE_META_CLASS}>Capabilities</dt>
-                  <dd className="m-0 text-[1.6rem] font-[650] tracking-[-0.04em] text-[var(--text)]">
-                    {selectedCategory.capabilities.length}
-                  </dd>
-                </div>
-                <div className={CATEGORY_META_CARD_CLASS}>
-                  <dt className={DISCOVERY_INLINE_META_CLASS}>Owning route</dt>
-                  <dd className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
-                    {getOperatorRouteLabel(getCategoryWorkflowHint(selectedCategory.id).primaryPath)}
-                  </dd>
-                </div>
-                <div className={CATEGORY_META_CARD_CLASS}>
-                  <dt className={DISCOVERY_INLINE_META_CLASS}>Why this area exists</dt>
-                  <dd className="m-0 text-[0.96rem] leading-[1.6] text-[var(--text-muted)]">
-                    {getCategoryWorkflowHint(selectedCategory.id).summary}
-                  </dd>
-                </div>
-              </dl>
+              {/* Meta row: capability count + route context sentence */}
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 pt-0.5">
+                <span className={DISCOVERY_INLINE_META_CLASS}>
+                  {selectedCategory.capabilities.length} capabilities
+                </span>
+                <span aria-hidden className="text-xs text-[var(--text-dim)]">·</span>
+                <span className="text-xs text-[var(--text-muted)] leading-snug">
+                  {getCategoryWorkflowHint(selectedCategory.id).summary}
+                </span>
+              </div>
             </header>
 
+            {/* Capability rows */}
             <div className={CAPABILITY_LIST_CLASS}>
               {selectedCategory.capabilities.map((capability) => {
                 const detailPreview = capability.details.slice(0, 2);
-                const remainingDetails = capability.details.length - detailPreview.length;
+                const remainingDetails =
+                  capability.details.length - detailPreview.length;
                 const hint = getCategoryWorkflowHint(selectedCategory.id);
 
                 return (
@@ -340,60 +396,96 @@ export function CapabilitiesPage(): JSX.Element {
                     className={cn(
                       CAPABILITY_ROW_CLASS,
                       'scroll-mt-[calc(var(--sticky-top)+1rem)]',
-                      activeCapabilityId === capability.id && CAPABILITY_ROW_FOCUS_CLASS,
+                      activeCapabilityId === capability.id &&
+                        CAPABILITY_ROW_FOCUS_CLASS,
                     )}
                     data-slot="capability-row"
                     id={getCapabilityAnchorId(capability.id)}
                   >
-                    <div className={STACK_CLASS}>
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className={STACK_TIGHT_CLASS}>
-                          <h3 className="m-0 text-[1.02rem] font-[640] tracking-[-0.025em] text-[var(--text)]">
-                            {capability.name}
-                          </h3>
-                          <p className={MUTED_COPY_CLASS}>{capability.summary}</p>
-                        </div>
-                        {capability.configHint ? <code className={INLINE_CODE_CLASS}>{capability.configHint}</code> : null}
+                    {/* Main body: name, summary, fact box, details */}
+                    <div className="grid gap-3">
+                      {/* Title row with optional config hint */}
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <h3 className="m-0 text-sm font-semibold tracking-tight text-[var(--text)]">
+                          {capability.name}
+                        </h3>
+                        {capability.configHint ? (
+                          <code className={INLINE_CODE_CLASS}>
+                            {capability.configHint}
+                          </code>
+                        ) : null}
                       </div>
 
+                      {/* Summary */}
+                      <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">
+                        {capability.summary}
+                      </p>
+
+                      {/* Why it matters / Example — enclosed surface box */}
                       {capability.help ? (
-                        <div className={CAPABILITY_FACT_GRID_CLASS}>
-                          <div className={CAPABILITY_FACT_CLASS}>
-                            <span className={DISCOVERY_INLINE_META_CLASS}>Why it matters</span>
-                            <p className="m-0 text-[var(--text-muted)] text-[0.96rem] leading-[1.58]">
+                        <div className={CAPABILITY_FACT_BOX_CLASS}>
+                          <div className="grid gap-1">
+                            <span className={DISCOVERY_INLINE_META_CLASS}>
+                              Why it matters
+                            </span>
+                            <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">
                               {capability.help.whyItMatters}
                             </p>
                           </div>
-                          <div className={CAPABILITY_FACT_CLASS}>
-                            <span className={DISCOVERY_INLINE_META_CLASS}>Example</span>
-                            <p className="m-0 text-[var(--text-muted)] text-[0.96rem] leading-[1.58]">
+                          <div className="grid gap-1">
+                            <span className={DISCOVERY_INLINE_META_CLASS}>
+                              Example
+                            </span>
+                            <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">
                               {capability.help.example}
                             </p>
                           </div>
                         </div>
                       ) : null}
 
-                      <ul className={FEATURE_LIST_CLASS}>
-                        {detailPreview.map((detail) => (
-                          <li key={detail}>{detail}</li>
-                        ))}
-                      </ul>
-
-                      {remainingDetails > 0 ? (
-                        <p className={DISCOVERY_INLINE_META_CLASS}>{`+${remainingDetails} more shipped details in ${selectedCategory.name}`}</p>
+                      {/* Supporting detail bullets */}
+                      {detailPreview.length > 0 ? (
+                        <ul className="m-0 list-none grid gap-1 pl-0">
+                          {detailPreview.map((detail) => (
+                            <li
+                              key={detail}
+                              className="flex items-baseline gap-2 text-sm text-[var(--text-muted)] leading-relaxed"
+                            >
+                              <span
+                                aria-hidden
+                                className="shrink-0 select-none text-xs text-[var(--text-dim)]"
+                              >
+                                —
+                              </span>
+                              {detail}
+                            </li>
+                          ))}
+                          {remainingDetails > 0 ? (
+                            <li className="pl-[1.25rem] text-xs text-[var(--text-dim)]">
+                              +{remainingDetails} more
+                            </li>
+                          ) : null}
+                        </ul>
                       ) : null}
                     </div>
 
+                    {/* Action rail: capability ID + route CTA + guides link */}
                     <div className={CAPABILITY_ACTIONS_CLASS}>
-                      <span className={DISCOVERY_INLINE_META_MONO_CLASS}>{capability.id}</span>
-                      <div className={BUTTON_ROW_CLASS}>
-                        <Link className={cn(SURFACE_LINK_CLASS, 'min-h-9 px-3 text-[0.86rem]')} to={hint.primaryPath}>
-                          {hint.primaryLabel}
-                        </Link>
-                        <Link className={TEXT_LINK_CLASS} to="/learn">
-                          Open guides
-                        </Link>
-                      </div>
+                      <code className={DISCOVERY_INLINE_META_MONO_CLASS}>
+                        {capability.id}
+                      </code>
+                      <Link
+                        className={cn(
+                          SURFACE_LINK_CLASS,
+                          'w-full justify-start px-3 text-[0.86rem]',
+                        )}
+                        to={hint.primaryPath}
+                      >
+                        {hint.primaryLabel}
+                      </Link>
+                      <Link className={TEXT_LINK_CLASS} to="/learn">
+                        Guides
+                      </Link>
                     </div>
                   </article>
                 );
@@ -402,45 +494,6 @@ export function CapabilitiesPage(): JSX.Element {
           </section>
         </section>
       )}
-      lead={capabilitiesQuery.data ? (
-        <section className={LEAD_CLASS}>
-          <div className={STACK_CLASS}>
-            <div className={STACK_TIGHT_CLASS}>
-              <p className={DISCOVERY_INLINE_META_CLASS}>Catalog workflow</p>
-              <h2 className={SECTION_TITLE_CLASS}>Browse by product area instead of reading the whole catalog top to bottom.</h2>
-              <p className={PAGE_SUBTITLE_CLASS}>{capabilitiesQuery.data.product.tagline}</p>
-            </div>
-            <p className={MUTED_COPY_CLASS}>{capabilitiesQuery.data.product.description}</p>
-            <div className={BUTTON_ROW_CLASS}>
-              <ButtonLink to="/setup">{`Open ${getOperatorRouteLabel('/setup')}`}</ButtonLink>
-              <ButtonLink tone="outline" to="/recipes">{`Browse ${getOperatorRouteLabel('/recipes')}`}</ButtonLink>
-              <ButtonLink tone="outline" to="/learn">{`Open ${getOperatorRouteLabel('/learn')}`}</ButtonLink>
-            </div>
-          </div>
-
-          <dl className={LEAD_FACT_LIST_CLASS}>
-            <div className={LEAD_FACT_CLASS}>
-              <dt className={DISCOVERY_INLINE_META_CLASS}>Categories</dt>
-              <dd className="m-0 text-[1.8rem] font-[650] tracking-[-0.05em] text-[var(--text)]">{categories.length}</dd>
-              <p className="m-0 text-[0.95rem] leading-[1.55] text-[var(--text-muted)]">Each area maps to one owning route handoff instead of a documentation chapter.</p>
-            </div>
-            <div className={LEAD_FACT_CLASS}>
-              <dt className={DISCOVERY_INLINE_META_CLASS}>Capabilities</dt>
-              <dd className="m-0 text-[1.8rem] font-[650] tracking-[-0.05em] text-[var(--text)]">{totalCapabilities}</dd>
-              <p className="m-0 text-[0.95rem] leading-[1.55] text-[var(--text-muted)]">Rows keep the shipped summary, operator payoff, and next action together.</p>
-            </div>
-            <div className={LEAD_FACT_CLASS}>
-              <dt className={DISCOVERY_INLINE_META_CLASS}>Most dense area</dt>
-              <dd className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">{densestCategory?.name ?? 'Catalog'}</dd>
-              <p className="m-0 text-[0.95rem] leading-[1.55] text-[var(--text-muted)]">
-                {densestCategory
-                  ? `${densestCategory.capabilities.length} capabilities in one route family.`
-                  : 'Use the navigator to choose a route family first.'}
-              </p>
-            </div>
-          </dl>
-        </section>
-      ) : undefined}
     />
   );
 }
