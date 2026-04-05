@@ -1073,9 +1073,9 @@ describe('React operator UI pages', () => {
   it('renders the configuration route', async () => {
     renderOperatorUiAt('/ui/configuration');
     await screen.findByRole('heading', { name: 'Configuration' });
-    expect(screen.getByText('Keep one logging revision under review')).toBeInTheDocument();
-    expect(screen.getByText('Logging config editor')).toBeInTheDocument();
-    expect(screen.getByText(/Keep the draft summary, live JSON, validation review, and config-history actions in one place/i)).toBeInTheDocument();
+    expect(screen.getByText('Validate, apply, or export from one rail')).toBeInTheDocument();
+    expect(screen.getByText('Logging config draft')).toBeInTheDocument();
+    expect(screen.getByText(/The rail stays focused on the live revision decision/i)).toBeInTheDocument();
     expect((await screen.findAllByText('rule-checkout')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('logging-cfg-3')).length).toBeGreaterThan(0);
     expect(screen.getByText('Revision controls')).toBeInTheDocument();
@@ -1407,7 +1407,7 @@ describe('React operator UI pages', () => {
     expect(await screen.findByText('revision preview unavailable. Choose another revision or retry once the admin API responds again.')).toBeInTheDocument();
   });
 
-  it('renders history timestamps and preview code surfaces with the shared dense-content hooks', async () => {
+  it('keeps configuration history summaries ahead of raw payload evidence', async () => {
     renderOperatorUiAt('/ui/configuration');
 
     await screen.findByRole('heading', { name: 'Configuration' });
@@ -1419,8 +1419,17 @@ describe('React operator UI pages', () => {
     await chooseComboboxOption('Selected revision', /#3 logging-cfg-3 \(current\)/i);
     fireEvent.click(screen.getByRole('button', { name: 'View revision' }));
 
+    const summaryHeading = await screen.findByRole('heading', { name: 'Stored revision logging-cfg-3' });
+    const rawPayloadButton = screen.getByRole('button', { name: 'Show raw payload' });
+    const previewSection = screen.getByRole('heading', { name: 'Selected history payload' }).closest('section');
+
+    expect(summaryHeading.compareDocumentPosition(rawPayloadButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(previewSection?.querySelector('[data-slot="code-block"]')).toBeNull();
+
+    fireEvent.click(rawPayloadButton);
+
     await waitFor(() => {
-      expect(document.querySelector('[data-slot="code-block"]')).not.toBeNull();
+      expect(previewSection?.querySelector('[data-slot="code-block"]')).not.toBeNull();
     });
   });
 });

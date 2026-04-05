@@ -2,16 +2,17 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import type { LoggingConfig } from '../../../../shared/api-types.js';
 import { useDeleteRuleMutation, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
 import { useApplyLoggingConfigMutation, useCreateRuleMutation, useRollbackLoggingConfigMutation, useTestRuleMutation, useUpdateRuleMutation } from '../hooks/use-operator-data.js';
-import { AuthoringGuide, AuthoringLeadBand, AuthoringSection } from '../components/authoring.js';
+import { AuthoringGuide, AuthoringSection } from '../components/authoring.js';
 import { ReviewPageTemplate } from '../components/page-templates.js';
 import { api } from '../lib/api.js';
 import { cloneLoggingConfig, downloadLoggingConfig, downloadTextFile, parseJsonText } from '../lib/logging-config.js';
-import { formatRelativeTime, formatTime } from '../lib/format.js';
+import { cn, formatRelativeTime, formatTime } from '../lib/format.js';
 import { useConfigHistoryQuery } from '../hooks/use-operator-data.js';
 import {
   BODY_TEXT_CLASS,
   BUTTON_ROW_CLASS,
   EMPHASIS_CODE_BLOCK_CLASS,
+  EYEBROW_CLASS,
   MONO_TEXT_CLASS,
   MUTED_COPY_CLASS,
   SECTION_TITLE_CLASS,
@@ -23,8 +24,30 @@ import {
   TIMESTAMP_TEXT_CLASS,
 } from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import type { ConfigExportResponse, ConfigImportResponse, ConfigValidationResponse } from '../types/api.js';
-import { Badge, Button, Card, CodeBlock, DataTable, Field, Notice, PageHeader, SelectInput, TextArea, TextInput } from '../components/ui.js';
+import type {
+  ConfigExportResponse,
+  ConfigHistoryDiffResponse,
+  ConfigHistoryRevisionResponse,
+  ConfigImportResponse,
+  ConfigValidationResponse,
+  RuleTestResponse,
+} from '../types/api.js';
+import {
+  Badge,
+  Button,
+  Card,
+  CodeBlock,
+  DataTable,
+  DisclosureSection,
+  Field,
+  KeyValueList,
+  Notice,
+  PageHeader,
+  SelectInput,
+  TextArea,
+  TextInput,
+  WorkflowHandoff,
+} from '../components/ui.js';
 
 interface RuleDraft {
   mode: 'create' | 'update';
@@ -83,6 +106,22 @@ const IMPORT_DROPZONE_CLASS =
   'grid gap-2 rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] bg-[var(--bg-panel-strong)] p-4 transition-[border-color,background-color] hover:border-[var(--accent-border)] hover:bg-[var(--surface-hover)]';
 const IMPORT_DROPZONE_ACTIVE_CLASS =
   'border-[var(--accent-border)] bg-[var(--surface-hover)]';
+const DECISION_RAIL_CLASS = 'grid gap-5';
+const DECISION_SECTION_CLASS =
+  'grid gap-3 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
+const DECISION_ACTIONS_CLASS = 'grid gap-2';
+const REVIEW_EVIDENCE_CLASS = 'grid gap-4';
+
+interface HistoryPayloadSummary {
+  eyebrow: string;
+  title: string;
+  summary: string;
+  detail?: string;
+  facts: Array<{ label: string; value: string }>;
+  changedPaths: string[];
+  rawTitle: string;
+  rawSummary: string;
+}
 
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
   return (helpId ? { ...props, helpId } : props) as Props;
@@ -110,6 +149,106 @@ function inferImportFormat(
 
 function getRequestErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isConfigHistoryRevisionPayload(
+  payload: Record<string, unknown>,
+): payload is ConfigHistoryRevisionResponse {
+  return isRecord(payload.revision) && typeof payload.revision.id === 'string';
+}
+
+function isConfigHistoryDiffPayload(
+  payload: Record<string, unknown>,
+): payload is ConfigHistoryDiffResponse {
+  return isRecord(payload.from)
+    && isRecord(payload.to)
+    && isRecord(payload.summary)
+    && Array.isArray(payload.entries);
+}
+
+function isRuleTestPayload(
+  payload: Record<string, unknown>,
+): payload is RuleTestResponse {
+  return Array.isArray(payload.matchedEvents) && typeof payload.totalTested === 'number';
+}
+
+function describeHistoryPayload(payload: Record<string, unknown>): HistoryPayloadSummary {
+  if (isConfigHistoryRevisionPayload(payload)) {
+    const { revision } = payload;
+    return {
+      eyebrow: 'Revision summary',
+      title: `Stored revision ${revision.id}`,
+      summary: 'Confirm the revision source, note, and timestamp before opening the sanitized JSON snapshot.',
+      detail: revision.changeSummary
+        ? `Change record: ${revision.changeSummary}`
+        : 'This revision did not record a custom change note.',
+      facts: [
+        { label: 'Revision', value: `#${revision.sequence} ${revision.id}` },
+        { label: 'Source', value: revision.source },
+        { label: 'Updated', value: formatTime(revision.createdAt) },
+        { label: 'Current', value: revision.isCurrent ? 'Current live revision' : 'Historical revision' },
+      ],
+      changedPaths: [],
+      rawTitle: 'Raw revision payload',
+      rawSummary: 'Open the sanitized revision JSON only when you need the full snapshot or metadata.',
+    };
+  }
+
+  if (isConfigHistoryDiffPayload(payload)) {
+    return {
+      eyebrow: 'Diff summary',
+      title: `Revision diff ${payload.from.id} -> ${payload.to.id}`,
+      summary: 'Review the changed revision pair and the diff totals before opening the raw before/after payload.',
+      detail: payload.truncated
+        ? 'The diff list was truncated, so use the raw payload only when you need the full change set.'
+        : 'The change summary below is complete for this revision pair.',
+      facts: [
+        { label: 'From', value: payload.from.id },
+        { label: 'To', value: payload.to.id },
+        { label: 'Changes', value: `${payload.summary.total} total` },
+        { label: 'Added / Removed / Changed', value: `${payload.summary.added} / ${payload.summary.removed} / ${payload.summary.changed}` },
+      ],
+      changedPaths: payload.entries.slice(0, 4).map((entry) => entry.path),
+      rawTitle: 'Raw diff payload',
+      rawSummary: 'Open the full diff payload when you need the complete before/after JSON and entry list.',
+    };
+  }
+
+  if (isRuleTestPayload(payload)) {
+    return {
+      eyebrow: 'Rule test summary',
+      title: 'Previewed rule match results',
+      summary: 'Inspect the tested event count and output matches before opening the full raw rule-test payload.',
+      detail: payload.deliverySummary
+        ? `Delivery posture: ${payload.deliverySummary.matchedOutputs.length} matched output${payload.deliverySummary.matchedOutputs.length === 1 ? '' : 's'} in the simulated route.`
+        : 'No delivery summary was returned for this payload.',
+      facts: [
+        { label: 'Events tested', value: String(payload.totalTested) },
+        { label: 'Matched events', value: String(payload.matchedEvents.length) },
+        { label: 'Output matches', value: String(payload.outputMatches?.length ?? 0) },
+      ],
+      changedPaths: [],
+      rawTitle: 'Raw rule test payload',
+      rawSummary: 'Open the full payload only when you need the complete matched-event record.',
+    };
+  }
+
+  return {
+    eyebrow: 'Payload summary',
+    title: 'Review payload',
+    summary: 'Start with the high-level payload shape before opening the full raw JSON body.',
+    facts: [
+      { label: 'Top-level keys', value: String(Object.keys(payload).length) },
+      { label: 'Payload type', value: 'JSON object' },
+    ],
+    changedPaths: [],
+    rawTitle: 'Raw payload',
+    rawSummary: 'Open the raw JSON only when you need to inspect the complete payload.',
+  };
 }
 
 function serializeLoggingConfig(config: LoggingConfig): string {
@@ -198,8 +337,6 @@ export function ConfigurationPage(): JSX.Element {
   const [validationResult, setValidationResult] = useState<ConfigValidationResponse | null>(null);
   const [validationBusy, setValidationBusy] = useState(false);
   const [validationReviewOpen, setValidationReviewOpen] = useState(false);
-  const [historyPreviewOpen, setHistoryPreviewOpen] = useState(false);
-  const [reviewGuideOpen, setReviewGuideOpen] = useState(false);
 
   const configLoaded = pluginQuery.data?.config;
   const currentRevisionId = pluginQuery.data?.configHistory.currentRevisionId ?? null;
@@ -276,18 +413,6 @@ export function ConfigurationPage(): JSX.Element {
     }
   }, [validationResult]);
 
-  useEffect(() => {
-    if (historyBusy || historyError || historyPayload) {
-      setHistoryPreviewOpen(true);
-    }
-  }, [historyBusy, historyError, historyPayload]);
-
-  useEffect(() => {
-    if (editorIsDirty || validationBusy || validationResult) {
-      setReviewGuideOpen(true);
-    }
-  }, [editorIsDirty, validationBusy, validationResult]);
-
   const configLoading = pluginQuery.isLoading && !configLoaded;
   const configUnavailable = pluginQuery.isError && !configLoaded;
   const rulesLoading = rulesQuery.isLoading && !rulesQuery.data;
@@ -296,7 +421,6 @@ export function ConfigurationPage(): JSX.Element {
   const historyUnavailable = historyQuery.isError && !historyQuery.data;
   const ruleUpdateRequiresId = ruleDraft.mode === 'update' && !ruleDraft.id.trim();
   const validationReviewExpanded = validationReviewOpen || Boolean(validationResult);
-  const historyPreviewExpanded = historyPreviewOpen || historyBusy || Boolean(historyError) || Boolean(historyPayload);
   const setRuleDraftValue = <Key extends keyof RuleDraft>(key: Key, value: RuleDraft[Key]) => {
     setRuleDraft((current) => ({ ...current, [key]: value }));
   };
@@ -513,6 +637,7 @@ export function ConfigurationPage(): JSX.Element {
 
   const historyRevisions = historyQuery.data?.revisions ?? [];
   const selectedRevision = historyRevisions.find((revision) => revision.id === selectedRevisionId) ?? null;
+  const historyPayloadSummary = historyPayload ? describeHistoryPayload(historyPayload) : null;
   const validationStatus = validationBusy
     ? 'Validating now'
     : validationResult
@@ -531,40 +656,6 @@ export function ConfigurationPage(): JSX.Element {
       : exportError
         ? 'Preview blocked'
         : 'Waiting for export preview';
-  const validationSummaryText = validationBusy
-    ? 'Validation running now'
-    : validationResult
-      ? validationResult.valid
-        ? validationResult.summary.warningCount > 0
-          ? `${validationResult.summary.warningCount} warning${validationResult.summary.warningCount === 1 ? '' : 's'}`
-          : 'Passed clean'
-        : `${validationResult.summary.errorCount} error${validationResult.summary.errorCount === 1 ? '' : 's'}`
-      : editorIsDirty
-        ? 'Not run for this draft'
-        : 'No draft changes';
-  const reviewStageStats = [
-    {
-      label: 'Draft',
-      value: validationStatus,
-      detail: editorIsDirty ? 'Unsaved edits are isolated to this browser draft until you apply.' : 'Editor matches the current stored config revision.',
-    },
-    {
-      label: 'Validation',
-      value: validationSummaryText,
-      detail: 'Server diagnostics group the highest-signal issues before a revision is written.',
-    },
-    {
-      label: 'Revision trail',
-      value: currentRevisionId ?? 'No stored revision yet',
-      detail: `${historyRevisions.length} stored revision${historyRevisions.length === 1 ? '' : 's'} remain available for diff and rollback.`,
-    },
-    {
-      label: 'Shareable export',
-      value: exportStatus,
-      detail: 'Exports always reflect the persisted config snapshot rather than this unsaved draft.',
-    },
-  ] satisfies Array<{ label: string; value: string; detail: string }>;
-
   return (
     <ReviewPageTemplate
       header={(
@@ -572,36 +663,15 @@ export function ConfigurationPage(): JSX.Element {
           {...withHelpId({
             eyebrow: 'Build',
             title: 'Configuration',
-            subtitle: 'Edit the live logging config, validate changes, and review history without leaving the config path.',
+            subtitle: 'Edit the persisted logging config, validate the draft, and write a revision only when the change record is clear.',
           }, 'config-history')}
-        />
-      )}
-      lead={(
-        <AuthoringLeadBand
-          eyebrow="Config review"
-          title="Keep one logging revision under review"
-          summary="Edit the live JSON once, validate it against the server contract, then apply it through config history when the revision note and diagnostics read clearly."
-          stats={reviewStageStats}
-          sideEyebrow="What to confirm now"
-          sideTitle="Review before you write a revision"
-          sideSummary="This route keeps editing, validation, history, and export evidence in one review path so raw config no longer has to carry the entire experience alone."
-          sideFacts={[
-            {
-              label: 'Change record',
-              value: changeSummary.trim() || 'Uses default apply summary',
-            },
-            {
-              label: 'Merge model',
-              value: 'Live config snapshot + one JSON draft',
-            },
-          ]}
         />
       )}
       main={(
         <Card
           {...withHelpId({
-            title: 'Logging config editor',
-            subtitle: 'All edits still apply through config-history so changes remain auditable.',
+            title: 'Logging config draft',
+            subtitle: 'Keep the revision note and JSON together so the decision rail can stay focused on validate, apply, and export.',
             className: MAIN_CARD_CLASS,
           }, 'config-history')}
         >
@@ -620,14 +690,10 @@ export function ConfigurationPage(): JSX.Element {
             </Notice>
           ) : null}
 
-          <Notice tone="info">
-            Keep the draft summary, live JSON, validation review, and config-history actions in one place. The route still applies through the same revision workflow, but raw config no longer has to carry the whole decision surface by itself.
-          </Notice>
-
           <div className={PRIMARY_COLUMN_CLASS}>
             <AuthoringSection
-              title="Draft details"
-              summary="Keep the JSON editor and revision summary together so you can see exactly what will land in config history before you apply it."
+              title="Revision draft"
+              summary="Keep the change note and persisted JSON draft together so the next config-history revision is obvious before you apply it."
               layout="stack"
             >
               <Field {...withHelpId({ label: 'Change summary' }, 'config-history')}>
@@ -694,24 +760,38 @@ export function ConfigurationPage(): JSX.Element {
         </Card>
       )}
       rail={(
-        <AuthoringGuide
-          className={SUPPORT_RAIL_CLASS}
-          eyebrow="Apply path"
-          title="Keep one revision decision in view"
-          summary="Apply, validation, and YAML export all stay tied to the same live config snapshot so the admin API only records one deliberate revision."
-          collapsible
-          open={reviewGuideOpen}
-          onOpenChange={setReviewGuideOpen}
-          openLabel="Show review guide"
-          closeLabel="Hide review guide"
-          facts={[
-            { label: 'Current revision', value: currentRevisionId ?? 'No stored revision yet' },
-            { label: 'Draft status', value: validationStatus },
-            { label: 'Rules in scope', value: rulesQuery.data?.length ?? 0 },
-            { label: 'History entries', value: historyRevisions.length },
-          ]}
-          actions={(
-            <>
+        <aside className={cn(SUPPORT_RAIL_CLASS, DECISION_RAIL_CLASS)}>
+          <section className={DECISION_SECTION_CLASS}>
+            <div className="grid gap-2">
+              <p className={EYEBROW_CLASS}>Revision decision</p>
+              <h2 className={SECTION_TITLE_CLASS}>Validate, apply, or export from one rail</h2>
+              <p className={MUTED_COPY_CLASS}>
+                The rail stays focused on the live revision decision so the editor can remain the dominant workspace.
+              </p>
+            </div>
+            <Badge tone={validationBusy ? 'info' : validationResult ? (validationResult.valid ? 'success' : 'warning') : editorIsDirty ? 'warning' : 'muted'}>
+              {validationBusy
+                ? 'Validation running'
+                : validationResult
+                  ? validationResult.valid
+                    ? 'Review ready'
+                    : 'Fix issues before apply'
+                  : editorIsDirty
+                    ? 'Draft needs review'
+                    : 'Using saved config'}
+            </Badge>
+            <KeyValueList
+              entries={[
+                { label: 'Current revision', value: currentRevisionId ?? 'No stored revision yet' },
+                { label: 'Draft status', value: validationStatus },
+                { label: 'Change record', value: changeSummary.trim() || 'Uses default apply summary' },
+                { label: 'Shareable export', value: exportStatus },
+              ]}
+            />
+          </section>
+
+          <section className={DECISION_SECTION_CLASS}>
+            <div className={DECISION_ACTIONS_CLASS}>
               <Button busy={applyMutation.isPending} tone="primary" onClick={applyConfig}>
                 Apply config
               </Button>
@@ -724,24 +804,22 @@ export function ConfigurationPage(): JSX.Element {
               <Button disabled={!configLoaded} onClick={() => configLoaded ? downloadLoggingConfig(cloneLoggingConfig(configLoaded), 'plugcore-config.yaml') : undefined}>
                 Export YAML
               </Button>
-            </>
-          )}
-        >
-          <Badge tone={validationBusy ? 'info' : validationResult ? (validationResult.valid ? 'success' : 'warning') : editorIsDirty ? 'warning' : 'muted'}>
-            {validationBusy
-              ? 'Validation running'
-              : validationResult
-                ? validationResult.valid
-                  ? 'Review ready'
-                  : 'Fix issues before apply'
-                : editorIsDirty
-                  ? 'Draft needs review'
-                  : 'Using saved config'}
-          </Badge>
-          <p className={MUTED_COPY_CLASS}>
-            History preview, import/export, and rule controls stay below as supporting evidence so the draft and its diagnostics remain the dominant surface.
-          </p>
-        </AuthoringGuide>
+            </div>
+            <p className={MUTED_COPY_CLASS}>
+              Import/export previews, revision history, and rules stay below as supporting evidence once this decision is settled.
+            </p>
+          </section>
+
+          <section className={DECISION_SECTION_CLASS}>
+            <KeyValueList
+              entries={[
+                { label: 'Rules in scope', value: String(rulesQuery.data?.length ?? 0) },
+                { label: 'History entries', value: String(historyRevisions.length) },
+                { label: 'Merge model', value: 'Live config snapshot + one JSON draft' },
+              ]}
+            />
+          </section>
+        </aside>
       )}
       sections={(
         <div className={SUPPORT_STACK_CLASS}>
@@ -822,22 +900,21 @@ export function ConfigurationPage(): JSX.Element {
                 ) : null}
               </div>
 
-              <AuthoringGuide
-                className={SUPPORT_RAIL_CLASS}
-                eyebrow="Preview"
-                title="Selected history payload"
-                summary="History previews stay sanitized. Use them to inspect stored snapshots and diffs without accidentally treating the editor draft as the source of truth."
-                collapsible
-                open={historyPreviewExpanded}
-                onOpenChange={setHistoryPreviewOpen}
-                openLabel="Show history payload"
-                closeLabel="Hide history payload"
-                facts={[
-                  { label: 'Selected revision', value: selectedRevisionId || 'Choose a revision first' },
-                  { label: 'Current revision', value: currentRevisionId ?? 'Unavailable' },
-                  { label: 'Preview mode', value: historyPayload ? 'Loaded' : historyBusy ? 'Loading' : 'Idle' },
-                ]}
-              >
+              <section className={cn(SUPPORT_RAIL_CLASS, 'gap-5')}>
+                <div className="grid gap-2">
+                  <p className={EYEBROW_CLASS}>Preview</p>
+                  <h3 className={SECTION_TITLE_CLASS}>Selected history payload</h3>
+                  <p className={MUTED_COPY_CLASS}>
+                    Stored snapshots and diffs stay summarized first so raw payloads never become the first thing you have to parse.
+                  </p>
+                </div>
+                <KeyValueList
+                  entries={[
+                    { label: 'Selected revision', value: selectedRevisionId || 'Choose a revision first' },
+                    { label: 'Current revision', value: currentRevisionId ?? 'Unavailable' },
+                    { label: 'Preview mode', value: historyPayload ? 'Loaded' : historyBusy ? 'Loading' : 'Idle' },
+                  ]}
+                />
                 {historyBusy ? (
                   <Notice tone="info">Loading the selected revision preview.</Notice>
                 ) : historyError ? (
@@ -845,11 +922,36 @@ export function ConfigurationPage(): JSX.Element {
                     {historyError}. Choose another revision or retry once the admin API responds again.
                   </Notice>
                 ) : historyPayload ? (
-                  <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={JSON.stringify(historyPayload, null, 2)} />
+                  <div className={REVIEW_EVIDENCE_CLASS}>
+                    <WorkflowHandoff
+                      eyebrow={historyPayloadSummary?.eyebrow}
+                      title={historyPayloadSummary?.title ?? 'Review payload'}
+                      summary={historyPayloadSummary?.summary ?? 'Start with the high-level payload summary before opening raw JSON.'}
+                      detail={historyPayloadSummary?.detail}
+                      titleLevel="h3"
+                    >
+                      <KeyValueList entries={historyPayloadSummary?.facts ?? []} />
+                      {historyPayloadSummary?.changedPaths.length ? (
+                        <ul className={COMPACT_LIST_CLASS}>
+                          {historyPayloadSummary.changedPaths.map((path) => (
+                            <li key={path}>{path}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </WorkflowHandoff>
+                    <DisclosureSection
+                      title={historyPayloadSummary?.rawTitle ?? 'Raw payload'}
+                      summary={historyPayloadSummary?.rawSummary ?? 'Open the raw payload only when you need the full JSON body.'}
+                      openLabel="Show raw payload"
+                      closeLabel="Hide raw payload"
+                    >
+                      <CodeBlock className={EMPHASIS_CODE_BLOCK_CLASS} language="json" value={JSON.stringify(historyPayload, null, 2)} />
+                    </DisclosureSection>
+                  </div>
                 ) : (
                   <Notice tone="info">Choose a revision and load a snapshot or diff to review it here.</Notice>
                 )}
-              </AuthoringGuide>
+              </section>
             </div>
           </Card>
 
