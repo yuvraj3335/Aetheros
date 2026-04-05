@@ -1,8 +1,0 @@
-- generic [active] [ref=e1]:
-  - heading "PlugCore React UI assets are not built" [level=1] [ref=e2]
-  - paragraph [ref=e3]:
-    - text: Run
-    - code [ref=e4]: npm run ui:build
-    - text: for a production build or
-    - code [ref=e5]: npm run ui:dev
-    - text: for the Vite dev server.
