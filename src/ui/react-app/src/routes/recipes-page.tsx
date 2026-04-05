@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AuthoringGuide, AuthoringLeadBand, AuthoringStatStrip } from '../components/authoring.js';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import {
   Button,
-  ButtonLink,
   CodeBlock,
   DisclosureSection,
   EmptyState,
@@ -27,7 +25,9 @@ import {
   EYEBROW_CLASS,
   FEATURE_LIST_CLASS,
   MUTED_COPY_CLASS,
+  PAGE_SUBTITLE_CLASS,
   SECTION_TITLE_CLASS,
+  STACK_TIGHT_CLASS,
   TABLE_SUBTLE_CLASS,
   TEXT_LINK_CLASS,
 } from '../lib/ui-classnames.js';
@@ -82,37 +82,43 @@ const RECIPE_VERIFY_FALLBACKS: Record<string, { label: string; to: string }> = {
   'compliance-audit': { label: `Open ${getOperatorRouteLabel('/processing')}`, to: '/processing' },
   'high-volume-production': { label: `Open ${getOperatorRouteLabel('/channels')}`, to: '/channels' },
 };
+
 const WORKSPACE_CLASS = 'grid min-w-0 gap-6 px-[var(--route-content-inline)]';
-const SECTION_CLASS = 'grid gap-5';
-const SECTION_HEADER_CLASS =
-  'flex flex-col gap-4 min-[721px]:flex-row min-[721px]:items-end min-[721px]:justify-between';
+const LIBRARY_SECTION_CLASS = 'grid gap-4 border-y border-[var(--border-subtle)] py-5';
+const LIBRARY_HEADER_CLASS =
+  'flex flex-col gap-4 min-[841px]:flex-row min-[841px]:items-end min-[841px]:justify-between';
 const COLLECTION_GRID_CLASS = 'grid gap-4 min-[721px]:grid-cols-3';
 const COLLECTION_CARD_CLASS =
-  'grid w-full gap-4 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-5 py-5 text-left shadow-none ring-1 ring-[var(--border-subtle)]/60 transition-[border-color,background-color,box-shadow,color]';
+  'grid w-full gap-3 rounded-[var(--radius-lg)] border border-transparent bg-transparent px-4 py-4 text-left shadow-none transition-[border-color,background-color,box-shadow,color]';
 const COLLECTION_CARD_ACTIVE_CLASS =
-  `${COLLECTION_CARD_CLASS} bg-[var(--surface-accent-soft)] ring-[var(--accent-border)] shadow-[inset_2px_0_0_var(--accent)]`;
-const SELECTION_LIST_CLASS = 'grid gap-4';
+  `${COLLECTION_CARD_CLASS} border-[var(--accent-border)] bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)]`;
+const STUDIO_CLASS = 'grid gap-6 min-[1101px]:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)]';
+const SHORTLIST_PANEL_CLASS = 'order-2 grid content-start gap-4 min-[1101px]:order-1';
+const SHORTLIST_HEADER_CLASS =
+  'grid gap-2 border-b border-[var(--border-subtle)] pb-4 min-[841px]:grid-cols-[minmax(0,1fr)_auto]';
+const SHORTLIST_LIST_CLASS = 'grid gap-3';
 const SELECTION_ROW_CLASS =
-  'grid items-start gap-4 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-5 py-5 shadow-none ring-1 ring-[var(--border-subtle)]/60 min-[961px]:grid-cols-[minmax(0,1fr)_minmax(11.5rem,var(--alignment-action-width))]';
+  'grid items-start gap-4 rounded-[var(--radius-lg)] border border-transparent bg-transparent px-4 py-4 shadow-none transition-[border-color,background-color,box-shadow,color] min-[1241px]:grid-cols-[minmax(0,1fr)_auto]';
 const SELECTION_ROW_ACTIVE_CLASS =
-  `${SELECTION_ROW_CLASS} bg-[var(--surface-accent-soft)] ring-[var(--accent-border)] shadow-[inset_2px_0_0_var(--accent)]`;
+  `${SELECTION_ROW_CLASS} border-[var(--accent-border)] bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)]`;
 const SELECTION_MAIN_CLASS = 'grid min-w-0 gap-4';
 const SELECTION_HEADING_CLASS = 'flex flex-wrap items-start justify-between gap-2';
 const SELECTION_COMPARE_LIST_CLASS = 'flex flex-wrap items-center gap-x-4 gap-y-2';
-const SELECTION_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-start justify-start [&>*]:w-full`;
-const REVIEW_WORKSPACE_CLASS = 'grid gap-6';
+const SELECTION_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-start justify-start min-[1241px]:justify-end`;
+const REVIEW_PANEL_CLASS =
+  'order-1 grid content-start gap-5 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-5 py-5 shadow-none ring-1 ring-[var(--border-subtle)]/60 min-[1101px]:order-2 min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.25rem)]';
+const REVIEW_HEADER_CLASS = 'grid gap-4 border-b border-[var(--border-subtle)] pb-4';
 const REVIEW_TAGS_CLASS = DISCOVERY_INLINE_LIST_CLASS;
-const REVIEW_STAGE_CLASS = 'grid gap-5 rounded-[var(--radius-lg)] bg-[linear-gradient(180deg,hsl(0_0%_100%_/_0.94)_0%,hsl(214_34%_99%_/_0.72)_100%)] px-5 py-5 shadow-none ring-1 ring-[var(--border-subtle)]/60';
+const REVIEW_META_GRID_CLASS = 'grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]';
+const REVIEW_META_CARD_CLASS = 'grid gap-1 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0';
+const REVIEW_STAGE_CLASS = 'grid gap-5';
 const CODE_STAGE_CLASS = 'grid min-w-0 gap-4';
 const CODE_PREVIEW_CLASS = 'max-h-[28rem] overflow-auto';
 const CONFIG_EDITOR_CLASS = 'min-h-[24rem] [font-family:var(--font-family-mono)]';
-const REVIEW_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-stretch`;
-const GUIDE_RAIL_CLASS = 'grid gap-4';
+const REVIEW_ACTIONS_CLASS = `${BUTTON_ROW_CLASS} items-start justify-start`;
 const GUIDE_DISCLOSURE_CLASS = 'border-t border-[var(--border-subtle)] pt-4';
 const DOC_STEP_LIST_CLASS = 'm-0 list-decimal grid gap-4 pl-4';
 const DOC_STEP_ITEM_CLASS = 'grid gap-2';
-const STAT_STRIP_CLASS =
-  'grid gap-4 border-b border-[var(--border-subtle)] pb-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]';
 
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
   return (helpId ? { ...props, helpId } : props) as Props;
@@ -328,13 +334,14 @@ export function RecipesPage(): JSX.Element {
         />
       ) : (
         <section className={WORKSPACE_CLASS}>
-          <section className={SECTION_CLASS}>
-            <div className={SECTION_HEADER_CLASS}>
-              <div>
-                <p className={EYEBROW_CLASS}>Comparison flow</p>
+          <section className={LIBRARY_SECTION_CLASS}>
+            <div className={LIBRARY_HEADER_CLASS}>
+              <div className={STACK_TIGHT_CLASS}>
+                <p className={EYEBROW_CLASS}>Recipe library</p>
                 <h2 className={SECTION_TITLE_CLASS}>Pick the job before you inspect the JSON</h2>
-                <p className={MUTED_COPY_CLASS}>
-                  Narrow the library by outcome first, then move one shortlisted recipe into the review surface below.
+                <p className={PAGE_SUBTITLE_CLASS}>
+                  Keep the outcome selector, shortlist, and apply review tied together so one selected recipe stays in view
+                  from comparison through rollout.
                 </p>
               </div>
               <div className={DISCOVERY_INLINE_LIST_CLASS}>
@@ -355,7 +362,7 @@ export function RecipesPage(): JSX.Element {
                     type="button"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div>
+                      <div className={STACK_TIGHT_CLASS}>
                         <h3 className={SECTION_TITLE_CLASS}>{collection.title}</h3>
                         <p className={MUTED_COPY_CLASS}>{collection.summary}</p>
                       </div>
@@ -372,287 +379,238 @@ export function RecipesPage(): JSX.Element {
             </section>
           </section>
 
-          {selectedCollection ? (
-            <section className={SECTION_CLASS}>
-              <div className={SECTION_HEADER_CLASS}>
-                <div>
-                  <p className={EYEBROW_CLASS}>{selectedCollection.title}</p>
-                  <h2 className={SECTION_TITLE_CLASS}>Compare the shortlist before you apply</h2>
-                </div>
-                <span className={DISCOVERY_INLINE_META_CLASS}>{selectedCollection.recipes.length} options in view</span>
-              </div>
+          {selectedCollection && selectedRecipe ? (
+            <section className={STUDIO_CLASS} aria-label="Recipe comparison and review studio">
+              <section className={SHORTLIST_PANEL_CLASS}>
+                <header className={SHORTLIST_HEADER_CLASS}>
+                  <div className={STACK_TIGHT_CLASS}>
+                    <p className={EYEBROW_CLASS}>{selectedCollection.title}</p>
+                    <h2 className={SECTION_TITLE_CLASS}>Compare the shortlist before you apply</h2>
+                    <p className={PAGE_SUBTITLE_CLASS}>{selectedCollection.summary}</p>
+                  </div>
+                  <div className={DISCOVERY_INLINE_LIST_CLASS}>
+                    <span className={DISCOVERY_INLINE_META_CLASS}>{selectedCollection.recipes.length} options in view</span>
+                    <span className={DISCOVERY_INLINE_META_CLASS}>{selectedCollection.comparisonLabel}</span>
+                  </div>
+                </header>
 
-              <div className={SELECTION_LIST_CLASS}>
-                {selectedCollection.recipes.map((recipe) => {
-                  const tutorial = recipeTutorials.find((entry) => entry.recipeId === recipe.id) ?? null;
-                  const verification = getRecipeVerification(recipe, tutorial);
-                  const selected = recipe.id === selectedRecipeId;
+                <div className={SHORTLIST_LIST_CLASS}>
+                  {selectedCollection.recipes.map((recipe) => {
+                    const tutorial = recipeTutorials.find((entry) => entry.recipeId === recipe.id) ?? null;
+                    const verification = getRecipeVerification(recipe, tutorial);
+                    const selected = recipe.id === selectedRecipeId;
 
-                  return (
-                    <article
-                      key={recipe.id}
-                      className={selected ? SELECTION_ROW_ACTIVE_CLASS : SELECTION_ROW_CLASS}
-                    >
-                      <div className={SELECTION_MAIN_CLASS}>
-                        <div className={SELECTION_HEADING_CLASS}>
-                          <h3 className={SECTION_TITLE_CLASS}>{recipe.name}</h3>
-                          <span className={DISCOVERY_INLINE_META_CLASS}>{selected ? 'In review' : 'Ready to review'}</span>
+                    return (
+                      <article
+                        key={recipe.id}
+                        className={selected ? SELECTION_ROW_ACTIVE_CLASS : SELECTION_ROW_CLASS}
+                      >
+                        <div className={SELECTION_MAIN_CLASS}>
+                          <div className={SELECTION_HEADING_CLASS}>
+                            <h3 className={SECTION_TITLE_CLASS}>{recipe.name}</h3>
+                            <span className={DISCOVERY_INLINE_META_CLASS}>{selected ? 'In review' : 'Ready to review'}</span>
+                          </div>
+                          <p className={MUTED_COPY_CLASS}>{recipe.description}</p>
+                          <div className={SELECTION_COMPARE_LIST_CLASS}>
+                            <span className={DISCOVERY_INLINE_META_CLASS}>{selectedCollection.comparisonLabel}</span>
+                            <span className={DISCOVERY_INLINE_META_CLASS}>Needs {formatEnvRequirement(tutorial)}</span>
+                            <span className={DISCOVERY_INLINE_META_CLASS}>Verify in {verification.label.replace(/^Open /, '')}</span>
+                          </div>
+                          <ul className={FEATURE_LIST_CLASS}>
+                            {recipe.enables.map((entry) => (
+                              <li key={entry}>{entry}</li>
+                            ))}
+                          </ul>
                         </div>
-                        <p className={MUTED_COPY_CLASS}>{recipe.description}</p>
-                        <div className={SELECTION_COMPARE_LIST_CLASS}>
-                          <span className={DISCOVERY_INLINE_META_CLASS}>{selectedCollection.comparisonLabel}</span>
-                          <span className={DISCOVERY_INLINE_META_CLASS}>Needs {formatEnvRequirement(tutorial)}</span>
-                          <span className={DISCOVERY_INLINE_META_CLASS}>Verify in {verification.label.replace(/^Open /, '')}</span>
-                        </div>
-                        <ul className={FEATURE_LIST_CLASS}>
-                          {recipe.enables.map((entry) => (
-                            <li key={entry}>{entry}</li>
-                          ))}
-                        </ul>
-                      </div>
-                      <div className={SELECTION_ACTIONS_CLASS}>
-                        <Button tone={selected ? 'primary' : 'default'} onClick={() => selectRecipe(recipe)}>
-                          {selected ? 'Reviewing now' : `Review ${recipe.name}`}
-                        </Button>
-                        {tutorial ? (
+                        <div className={SELECTION_ACTIONS_CLASS}>
+                          <Button tone="outline" onClick={() => selectRecipe(recipe)}>
+                            {selected ? 'Reviewing now' : `Review ${recipe.name}`}
+                          </Button>
                           <Link className={TEXT_LINK_CLASS} to={{ pathname: '/learn', hash: '#question-index' }}>
                             Open API & help
                           </Link>
-                        ) : null}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
-
-          {selectedRecipe ? (
-            <section className={REVIEW_WORKSPACE_CLASS}>
-              <AuthoringLeadBand
-                eyebrow="Selected recipe"
-                title={selectedRecipe.name}
-                summary={selectedRecipe.description}
-                stats={[
-                  {
-                    label: 'Review mode',
-                    value: customizeMode ? 'Customized JSON' : 'Stock recipe',
-                    detail: 'Keep stock compare and custom edits on the same apply path.',
-                  },
-                  {
-                    label: 'Needed setup',
-                    value: formatEnvVarCount(selectedTutorial),
-                    detail: selectedTutorial
-                      ? `Follow ${selectedTutorial.routeLabel.toLowerCase()} once the selection is clear.`
-                      : 'This recipe is ready to review without a separate guided path.',
-                  },
-                  {
-                    label: 'Verify next',
-                    value: selectedVerification.label.replace(/^Open /, ''),
-                    detail: 'Check the runtime surface tied to this recipe after you apply it.',
-                  },
-                ]}
-                sideEyebrow="Apply safety"
-                sideTitle="One review surface"
-                sideSummary="Compare, export, customize, and apply from the same workspace so the selection story stays intact."
-                sideFacts={[
-                  { label: 'Change trail', value: 'Config history' },
-                  { label: 'Guide support', value: selectedTutorial ? 'Companion available' : 'Recipe review only' },
-                ]}
-                sideActions={(
-                  <Link className={TEXT_LINK_CLASS} to={selectedVerification.to}>
-                    {selectedVerification.label}
-                  </Link>
-                )}
-              />
-
-              <div className={REVIEW_TAGS_CLASS}>
-                {selectedRecipe.enables.map((entry) => (
-                  <span key={entry} className={DISCOVERY_INLINE_META_CLASS}>{entry}</span>
-                ))}
-              </div>
-
-              <section className={REVIEW_STAGE_CLASS}>
-                <div className={SECTION_HEADER_CLASS}>
-                  <div>
-                    <p className={EYEBROW_CLASS}>Review before apply</p>
-                    <h2 className={SECTION_TITLE_CLASS}>Check the generated bundle in one place</h2>
-                    <p className={MUTED_COPY_CLASS}>
-                      Keep raw JSON as supporting evidence. The decision-making path lives in the selected recipe summary,
-                      the change summary, and the shared config-history apply action below.
-                    </p>
-                  </div>
-                  <span className={DISCOVERY_INLINE_META_CLASS}>{customizeMode ? 'Customized preview' : 'Stock preview'}</span>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
+              </section>
 
-                <Notice tone="info">
-                  Recipe apply still validates the selected JSON and records a normal config-history revision. Compare first,
-                  customize only when needed, and apply from this review surface once the bundle reads clearly.
-                </Notice>
+              <section className={REVIEW_PANEL_CLASS}>
+                <header className={REVIEW_HEADER_CLASS}>
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className={STACK_TIGHT_CLASS}>
+                      <p className={EYEBROW_CLASS}>Selected recipe</p>
+                      <h2 className={SECTION_TITLE_CLASS}>Review and apply</h2>
+                      <p className={PAGE_SUBTITLE_CLASS}>{selectedRecipe.description}</p>
+                      <p className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
+                        {selectedRecipe.name}
+                      </p>
+                    </div>
+                    <span className={DISCOVERY_INLINE_META_CLASS}>{customizeMode ? 'Customized preview' : 'Stock preview'}</span>
+                  </div>
 
-                <Field {...withHelpId({ label: 'Change summary' }, 'config-recipes')}>
-                  <TextInput
-                    value={changeSummary}
-                    onChange={(event) => setChangeSummary(event.currentTarget.value)}
-                    placeholder={`Apply ${selectedRecipe.name} recipe`}
-                  />
-                </Field>
+                  <div className={REVIEW_TAGS_CLASS}>
+                    {selectedRecipe.enables.map((entry) => (
+                      <span key={entry} className={DISCOVERY_INLINE_META_CLASS}>{entry}</span>
+                    ))}
+                  </div>
 
-                {customizeMode ? (
-                  <Field
-                    {...withHelpId({
-                      label: 'Recipe config JSON',
-                      hint: 'Edit the generated JSON only when the stock recipe is close but not quite right for this rollout.',
-                    }, 'config-recipes')}
-                  >
-                    <TextArea
-                      className={CONFIG_EDITOR_CLASS}
-                      rows={20}
-                      value={configText}
-                      onChange={(event) => setConfigText(event.currentTarget.value)}
+                  <dl className={REVIEW_META_GRID_CLASS}>
+                    <div className={REVIEW_META_CARD_CLASS}>
+                      <dt className={DISCOVERY_INLINE_META_CLASS}>Compare for</dt>
+                      <dd className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
+                        {selectedCollection.comparisonLabel}
+                      </dd>
+                    </div>
+                    <div className={REVIEW_META_CARD_CLASS}>
+                      <dt className={DISCOVERY_INLINE_META_CLASS}>Needed setup</dt>
+                      <dd className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
+                        {formatEnvVarCount(selectedTutorial)}
+                      </dd>
+                    </div>
+                    <div className={REVIEW_META_CARD_CLASS}>
+                      <dt className={DISCOVERY_INLINE_META_CLASS}>Verify next</dt>
+                      <dd className="m-0 text-[1rem] font-[620] tracking-[-0.02em] text-[var(--text)]">
+                        {selectedVerification.label.replace(/^Open /, '')}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className={REVIEW_ACTIONS_CLASS}>
+                    <Button
+                      busy={applyMutation.isPending}
+                      tone="primary"
+                      disabled={!preview || ('error' in preview)}
+                      onClick={applySelectedRecipe}
+                    >
+                      {customizeMode ? `Apply customized ${selectedRecipe.name}` : `Apply ${selectedRecipe.name}`}
+                    </Button>
+                    <Button tone="outline" onClick={() => setCustomizeMode((current) => !current)}>
+                      {customizeMode ? 'Use stock recipe preview' : 'Customize JSON before applying'}
+                    </Button>
+                    <Button
+                      tone="outline"
+                      disabled={!preview || ('error' in preview)}
+                      onClick={() => {
+                        if (!preview || 'error' in preview) {
+                          return;
+                        }
+
+                        downloadLoggingConfig(
+                          cloneLoggingConfig(preview.config as never),
+                          `plugcore-${selectedRecipe.id}.yaml`,
+                        );
+                      }}
+                    >
+                      Export YAML
+                    </Button>
+                    <Link className={TEXT_LINK_CLASS} to={selectedVerification.to}>
+                      {selectedVerification.label}
+                    </Link>
+                    <Link className={TEXT_LINK_CLASS} to={{ pathname: '/learn', hash: '#question-index' }}>
+                      Open API & help
+                    </Link>
+                  </div>
+                </header>
+
+                <section className={REVIEW_STAGE_CLASS}>
+                  <Field {...withHelpId({ label: 'Change summary' }, 'config-recipes')}>
+                    <TextInput
+                      value={changeSummary}
+                      onChange={(event) => setChangeSummary(event.currentTarget.value)}
+                      placeholder={`Apply ${selectedRecipe.name} recipe`}
                     />
                   </Field>
-                ) : (
-                  <div className={CODE_STAGE_CLASS}>
-                    <p className={TABLE_SUBTLE_CLASS}>Generated logging config</p>
-                    <CodeBlock
-                      className={`${EMPHASIS_CODE_BLOCK_CLASS} ${CODE_PREVIEW_CLASS}`}
-                      language="json"
-                      value={JSON.stringify(selectedRecipe.config, null, 2)}
-                    />
+
+                  <Notice tone="info">
+                    Recipe apply still validates the selected JSON and records a normal config-history revision. Compare first,
+                    then keep the raw config as supporting evidence while the decision stays anchored to the selected recipe.
+                  </Notice>
+
+                  {customizeMode ? (
+                    <Field
+                      {...withHelpId({
+                        label: 'Recipe config JSON',
+                        hint: 'Edit the generated JSON only when the stock recipe is close but not quite right for this rollout.',
+                      }, 'config-recipes')}
+                    >
+                      <TextArea
+                        className={CONFIG_EDITOR_CLASS}
+                        rows={20}
+                        value={configText}
+                        onChange={(event) => setConfigText(event.currentTarget.value)}
+                      />
+                    </Field>
+                  ) : (
+                    <DisclosureSection
+                      title="Generated JSON preview"
+                      summary="Keep the raw config close, but treat it as supporting evidence behind the selected recipe summary and apply action."
+                      defaultOpen={false}
+                      openLabel="Show generated JSON"
+                      closeLabel="Hide generated JSON"
+                    >
+                      <div className={CODE_STAGE_CLASS}>
+                        <p className={TABLE_SUBTLE_CLASS}>Generated logging config</p>
+                        <CodeBlock
+                          className={`${EMPHASIS_CODE_BLOCK_CLASS} ${CODE_PREVIEW_CLASS}`}
+                          language="json"
+                          value={JSON.stringify(selectedRecipe.config, null, 2)}
+                        />
+                      </div>
+                    </DisclosureSection>
+                  )}
+
+                  {preview && 'error' in preview ? (
+                    <Notice tone="danger">{preview.error}</Notice>
+                  ) : null}
+
+                  <div className={GUIDE_DISCLOSURE_CLASS}>
+                    {selectedTutorial ? (
+                      <DisclosureSection
+                        title="Guided companion"
+                        summary="Keep the rollout checklist subordinate to the selected recipe so the page stays one compare, review, and apply flow."
+                        meta={selectedTutorial.title}
+                        defaultOpen={false}
+                        openLabel="Show guided path"
+                        closeLabel="Hide guided path"
+                      >
+                        <ol className={DOC_STEP_LIST_CLASS}>
+                          {buildGuidedCompanionSteps(selectedTutorial).map((step) => (
+                            <li key={`${selectedTutorial.id}:${step.title}`} className={DOC_STEP_ITEM_CLASS}>
+                              <div>
+                                <strong>{step.title}</strong>
+                                <p className={MUTED_COPY_CLASS}>{step.description}</p>
+                              </div>
+                              <Link className={TEXT_LINK_CLASS} to={step.to}>
+                                {step.label}
+                              </Link>
+                            </li>
+                          ))}
+                        </ol>
+
+                        <div className={DISCOVERY_INLINE_LIST_CLASS}>
+                          {selectedTutorial.envVars.length > 0 ? (
+                            selectedTutorial.envVars.map((entry) => (
+                              <span key={entry} className={DISCOVERY_INLINE_META_MONO_CLASS}>{entry}</span>
+                            ))
+                          ) : (
+                            <span className={DISCOVERY_INLINE_META_CLASS}>No extra env vars</span>
+                          )}
+                        </div>
+                      </DisclosureSection>
+                    ) : (
+                      <Notice tone="info">
+                        This recipe keeps the journey centered on the generated config preview instead of introducing a parallel tutorial surface.
+                      </Notice>
+                    )}
                   </div>
-                )}
-
-                {preview && 'error' in preview ? (
-                  <Notice tone="danger">{preview.error}</Notice>
-                ) : null}
-
-                <div className={REVIEW_ACTIONS_CLASS}>
-                  <Button onClick={() => setCustomizeMode((current) => !current)}>
-                    {customizeMode ? 'Use stock recipe preview' : 'Customize JSON before applying'}
-                  </Button>
-                  <Button
-                    disabled={!preview || ('error' in preview)}
-                    onClick={() => {
-                      if (!preview || 'error' in preview) {
-                        return;
-                      }
-
-                      downloadLoggingConfig(
-                        cloneLoggingConfig(preview.config as never),
-                        `plugcore-${selectedRecipe.id}.yaml`,
-                      );
-                    }}
-                  >
-                    Export YAML
-                  </Button>
-                  <Button
-                    busy={applyMutation.isPending}
-                    tone="primary"
-                    disabled={!preview || ('error' in preview)}
-                    onClick={applySelectedRecipe}
-                  >
-                    {customizeMode ? `Apply customized ${selectedRecipe.name}` : `Apply ${selectedRecipe.name}`}
-                  </Button>
-                </div>
+                </section>
               </section>
             </section>
           ) : null}
         </section>
       )}
-      summary={recipes.length > 0 ? (
-        <>
-          {selectedRecipe ? (
-            <AuthoringGuide
-              eyebrow="Selection summary"
-              title={selectedRecipe.name}
-              summary="Keep the rollout checklist, env requirements, and next verification route close after the review workspace instead of splitting attention with a detached side rail."
-              className={GUIDE_RAIL_CLASS}
-              facts={[
-                { label: 'Collection', value: selectedCollection?.title ?? 'Recipe library' },
-                { label: 'Needs', value: formatEnvRequirement(selectedTutorial) },
-                { label: 'Verify next', value: selectedVerification.label.replace(/^Open /, '') },
-              ]}
-              actions={selectedTutorial ? (
-                <>
-                  <Link className={TEXT_LINK_CLASS} to={selectedTutorial.routeTo}>{selectedTutorial.routeLabel}</Link>
-                  <ButtonLink tone="ghost" to={{ pathname: '/learn', hash: '#question-index' }}>
-                    Open API & help
-                  </ButtonLink>
-                  <ButtonLink tone="ghost" to={selectedVerification.to}>{selectedVerification.label}</ButtonLink>
-                </>
-              ) : (
-                <>
-                  <Link className={TEXT_LINK_CLASS} to={selectedVerification.to}>{selectedVerification.label}</Link>
-                  <ButtonLink tone="ghost" to="/configuration">{`Open ${getOperatorRouteLabel('/configuration')}`}</ButtonLink>
-                </>
-              )}
-            >
-              <div className={GUIDE_DISCLOSURE_CLASS}>
-                {selectedTutorial ? (
-                  <DisclosureSection
-                    title="Guided path companion"
-                    summary="Use the guided checklist only when it helps the selected recipe move into rollout. It stays secondary to the recipe review surface."
-                    meta={selectedTutorial.title}
-                    defaultOpen={false}
-                    openLabel="Show guided path"
-                    closeLabel="Hide guided path"
-                  >
-                    <ol className={DOC_STEP_LIST_CLASS}>
-                      {buildGuidedCompanionSteps(selectedTutorial).map((step) => (
-                        <li key={`${selectedTutorial.id}:${step.title}`} className={DOC_STEP_ITEM_CLASS}>
-                          <div>
-                            <strong>{step.title}</strong>
-                            <p className={MUTED_COPY_CLASS}>{step.description}</p>
-                          </div>
-                          <Link className={TEXT_LINK_CLASS} to={step.to}>
-                            {step.label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ol>
-
-                    <div className={DISCOVERY_INLINE_LIST_CLASS}>
-                      {selectedTutorial.envVars.length > 0 ? (
-                        selectedTutorial.envVars.map((entry) => (
-                          <span key={entry} className={DISCOVERY_INLINE_META_MONO_CLASS}>{entry}</span>
-                        ))
-                      ) : (
-                        <span className={DISCOVERY_INLINE_META_CLASS}>No extra env vars</span>
-                      )}
-                    </div>
-                  </DisclosureSection>
-                ) : (
-                  <Notice tone="info">
-                    This recipe keeps the journey centered on the generated config preview instead of introducing a parallel tutorial surface.
-                  </Notice>
-                )}
-              </div>
-            </AuthoringGuide>
-          ) : null}
-
-          <AuthoringStatStrip
-            className={STAT_STRIP_CLASS}
-            stats={[
-              {
-                label: 'Recipe collections',
-                value: recipeCollections.length,
-                detail: 'One comparison flow for first-log proof, managed delivery, and production hardening.',
-              },
-              {
-                label: 'Guided companions',
-                value: recipeTutorials.length,
-                detail: 'Compact step-by-step helpers stay subordinate to the selected recipe instead of competing as a second primary surface.',
-              },
-              {
-                label: 'Apply safety',
-                value: 'Config history',
-                detail: 'Recipe apply still runs through PlugCore\'s normal validation and revision trail instead of a side path.',
-              },
-            ]}
-          />
-        </>
-      ) : undefined}
     />
   );
 }

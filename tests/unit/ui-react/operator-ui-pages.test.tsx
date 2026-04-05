@@ -445,7 +445,7 @@ describe('React operator UI pages', () => {
     expect(await screen.findByRole('heading', { name: 'Compare the shortlist before you apply' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reviewing now' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Customize JSON before applying' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Check the generated bundle in one place' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Review and apply' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Open API & help' }).every((link) => link.getAttribute('href') === '/ui/learn#question-index')).toBe(true);
   });
 
@@ -461,6 +461,14 @@ describe('React operator UI pages', () => {
     expect(screen.queryByRole('heading', { name: 'Five-minute guided paths' })).not.toBeInTheDocument();
     expect(screen.queryByText('Env-var example')).not.toBeInTheDocument();
     expect(screen.queryByText('YAML example')).not.toBeInTheDocument();
+  });
+
+  it('focuses a hashed Learn endpoint inside the subordinate API workspace', async () => {
+    renderOperatorUiAt('/ui/learn#api-listRecipes');
+
+    await screen.findByRole('heading', { name: 'Guides & API' });
+    expect(await screen.findByRole('heading', { name: 'GET /recipes' })).toBeInTheDocument();
+    expect(screen.getAllByText(/GET \/recipes/).length).toBeGreaterThan(0);
   });
 
   it('filters the Learn how-to index and executes a Try It request from the API explorer', async () => {

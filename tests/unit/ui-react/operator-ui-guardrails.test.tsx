@@ -114,10 +114,9 @@ const routeGuardrailContracts = [
     pathname: '/ui/learn',
     heading: 'Guides & API',
     selectors: [
-      '[data-slot="page-template-discovery"]',
+      '[data-slot="page-template-discovery"][data-has-rail="false"]',
       '[data-slot="page-template-body"]',
       '[data-slot="page-template-main"]',
-      '[data-slot="page-template-rail"]',
       '[data-slot="page-header"]',
       '#api-explorer',
     ],

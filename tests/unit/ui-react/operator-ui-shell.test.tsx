@@ -206,7 +206,7 @@ describe('React operator UI shell', () => {
     { pathname: '/ui/configuration', heading: 'Configuration', selector: '[data-slot="page-template-review"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'true', 'data-has-sections': 'true' } },
     { pathname: '/ui/capabilities', heading: 'Capabilities', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'true', 'data-has-rail': 'false' } },
     { pathname: '/ui/recipes', heading: 'Recipes', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'false' } },
-    { pathname: '/ui/learn', heading: 'Guides & API', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'true' } },
+    { pathname: '/ui/learn', heading: 'Guides & API', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'false' } },
   ])('publishes template chrome metadata for %s', async ({ pathname, heading, selector, attributes }) => {
     const { container } = renderOperatorUiAt(pathname);
 
