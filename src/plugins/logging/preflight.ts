@@ -19,7 +19,7 @@ import { closeTransportDispatchers, inspectTransportTlsPosture } from './transpo
 import { combineSecretComponentPostures, type SecretPostureRuntimeState } from './secret-posture.js';
 import {
   cloneValue,
-  DEFAULT_PLUGCORE_SERVICE_VERSION,
+  DEFAULT_AETHEROS_SERVICE_VERSION,
   isPlainObject,
   isStringRecord,
   sanitizePathSegment,
@@ -779,7 +779,7 @@ async function buildSpilloverCheck(
       ],
       remediation: [
         'Create the spillover directory if it does not exist.',
-        'Grant the PlugCore process write permission to the spillover path.',
+        'Grant the Aetheros process write permission to the spillover path.',
         'If the path should not be writable, disable spillover or choose a different directory.',
       ],
       target,
@@ -843,7 +843,7 @@ async function runHttpConnectivityCheck(
         `URL: ${output.url}`,
       ],
       remediation: [
-        'Verify the destination URL, TLS trust settings, and network path from PlugCore to the remote intake.',
+        'Verify the destination URL, TLS trust settings, and network path from Aetheros to the remote intake.',
         'Confirm that the destination accepts HTTPS/HTTP POST requests from this environment.',
       ],
       target: {
@@ -914,7 +914,7 @@ async function runOtlpConnectivityCheck(
         `URL: ${output.url}`,
       ],
       remediation: [
-        'Verify the OTLP endpoint path, TLS trust settings, and network path from PlugCore to the collector.',
+        'Verify the OTLP endpoint path, TLS trust settings, and network path from Aetheros to the collector.',
         'Confirm that the collector accepts OTLP/HTTP JSON POST requests on this endpoint.',
       ],
       target: {
@@ -1154,7 +1154,7 @@ async function assertDirectoryWritable(directoryPath: string): Promise<void> {
     created.push(directory);
   }
 
-  const probeFile = path.join(absolutePath, `.plugcore-preflight-${process.pid}-${Date.now()}.tmp`);
+  const probeFile = path.join(absolutePath, `.aetheros-preflight-${process.pid}-${Date.now()}.tmp`);
   try {
     await fs.promises.writeFile(probeFile, 'ok', 'utf8');
     await fs.promises.rm(probeFile, { force: true });
@@ -1293,7 +1293,7 @@ function connectivityRemediation(statusCode: number, profile?: string): string[]
   if (statusCode === 401 || statusCode === 403) {
     return [
       `Verify the configured ${profile ?? 'destination'} credentials and auth header settings.`,
-      'Confirm that any referenced environment variables or TLS materials are available to PlugCore.',
+      'Confirm that any referenced environment variables or TLS materials are available to Aetheros.',
     ];
   }
 
@@ -1318,16 +1318,16 @@ function connectivityRemediation(statusCode: number, profile?: string): string[]
 
 function createHttpDiagnosticEvent(output: ResolvedHttpOutputConfig): Record<string, unknown> {
   return {
-    msg: 'PlugCore delivery diagnostic',
-    eventType: 'plugcore.delivery.test',
+    msg: 'Aetheros delivery diagnostic',
+    eventType: 'aetheros.delivery.test',
     outcome: 'success',
     timestamp: new Date().toISOString(),
     requestId: `delivery-test-${output.id}`,
     correlationId: `delivery-test-${output.id}`,
-    serviceName: 'plugcore',
-    serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
+    serviceName: 'aetheros',
+    serviceVersion: DEFAULT_AETHEROS_SERVICE_VERSION,
     environment: process.env.NODE_ENV ?? 'development',
-    hostname: 'plugcore',
+    hostname: 'aetheros',
     diagnostic: {
       destinationId: output.id,
       profile: output.profile,
@@ -1343,25 +1343,25 @@ function createOtlpDiagnosticEvent(output: ResolvedOtlpOutputConfig): CanonicalL
     eventType: 'http.response',
     channel: 'http',
     outcome: 'success',
-    message: 'PlugCore delivery diagnostic',
+    message: 'Aetheros delivery diagnostic',
     level: 'info',
     timestamp,
     requestId: `delivery-test-${output.id}`,
     correlationId: `delivery-test-${output.id}`,
     method: 'POST',
-    path: '/_plugcore/logging/delivery-test',
-    url: '/_plugcore/logging/delivery-test',
+    path: '/_aetheros/logging/delivery-test',
+    url: '/_aetheros/logging/delivery-test',
     clientIp: '127.0.0.1',
     service: {
-      serviceName: 'plugcore',
-      serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
+      serviceName: 'aetheros',
+      serviceVersion: DEFAULT_AETHEROS_SERVICE_VERSION,
       environment: process.env.NODE_ENV ?? 'development',
-      hostname: 'plugcore',
+      hostname: 'aetheros',
     },
     enrichments: {
-      'plugcore.delivery.test': true,
-      'plugcore.delivery.destination_id': output.id,
-      'plugcore.delivery.transport': 'otlp',
+      'aetheros.delivery.test': true,
+      'aetheros.delivery.destination_id': output.id,
+      'aetheros.delivery.transport': 'otlp',
     },
   };
 }

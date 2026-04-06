@@ -49,14 +49,14 @@ describe('CLI api-client helpers', () => {
   beforeEach(() => {
     httpRequestMock.mockReset();
     httpsRequestMock.mockReset();
-    delete process.env.PLUGCORE_ADMIN_URL;
-    delete process.env.PLUGCORE_ADMIN_API_KEY;
+    delete process.env.AETHEROS_ADMIN_URL;
+    delete process.env.AETHEROS_ADMIN_API_KEY;
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    delete process.env.PLUGCORE_ADMIN_URL;
-    delete process.env.PLUGCORE_ADMIN_API_KEY;
+    delete process.env.AETHEROS_ADMIN_URL;
+    delete process.env.AETHEROS_ADMIN_API_KEY;
   });
 
   describe('ensureApiSuccess', () => {
@@ -84,7 +84,7 @@ describe('CLI api-client helpers', () => {
 
   describe('apiRequest', () => {
     it('should use node:http for HTTP admin URLs', async () => {
-      process.env.PLUGCORE_ADMIN_URL = 'http://127.0.0.1:9090';
+      process.env.AETHEROS_ADMIN_URL = 'http://127.0.0.1:9090';
       mockTransport(httpRequestMock, {
         statusCode: 200,
         body: JSON.stringify({ ok: true }),
@@ -106,7 +106,7 @@ describe('CLI api-client helpers', () => {
     });
 
     it('should use node:https for HTTPS admin URLs', async () => {
-      process.env.PLUGCORE_ADMIN_URL = 'https://admin.example.com:9443';
+      process.env.AETHEROS_ADMIN_URL = 'https://admin.example.com:9443';
       mockTransport(httpsRequestMock, {
         statusCode: 200,
         body: JSON.stringify({ ok: true }),
@@ -128,7 +128,7 @@ describe('CLI api-client helpers', () => {
     });
 
     it('preserves admin URL path prefixes when building requests', async () => {
-      process.env.PLUGCORE_ADMIN_URL = 'https://admin.example.com:9443/plugcore/api';
+      process.env.AETHEROS_ADMIN_URL = 'https://admin.example.com:9443/aetheros/api';
       mockTransport(httpsRequestMock, {
         statusCode: 200,
         body: JSON.stringify({ ok: true }),
@@ -138,7 +138,7 @@ describe('CLI api-client helpers', () => {
 
       expect(httpsRequestMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          path: '/plugcore/api/plugins',
+          path: '/aetheros/api/plugins',
           method: 'GET',
         }),
         expect.any(Function),
@@ -146,7 +146,7 @@ describe('CLI api-client helpers', () => {
     });
 
     it('should send JSON payloads with content headers', async () => {
-      process.env.PLUGCORE_ADMIN_URL = 'http://127.0.0.1:9090';
+      process.env.AETHEROS_ADMIN_URL = 'http://127.0.0.1:9090';
       mockTransport(httpRequestMock, {
         statusCode: 200,
         body: JSON.stringify({ ok: true }),
@@ -168,8 +168,8 @@ describe('CLI api-client helpers', () => {
     });
 
     it('sends the configured admin API key as a bearer token', async () => {
-      process.env.PLUGCORE_ADMIN_URL = 'http://127.0.0.1:9090';
-      process.env.PLUGCORE_ADMIN_API_KEY = 'top-secret-admin-key';
+      process.env.AETHEROS_ADMIN_URL = 'http://127.0.0.1:9090';
+      process.env.AETHEROS_ADMIN_API_KEY = 'top-secret-admin-key';
       mockTransport(httpRequestMock, {
         statusCode: 200,
         body: JSON.stringify({ ok: true }),
@@ -188,7 +188,7 @@ describe('CLI api-client helpers', () => {
     });
 
     it('fails fast for unsupported admin URL protocols', async () => {
-      process.env.PLUGCORE_ADMIN_URL = 'ftp://admin.example.com';
+      process.env.AETHEROS_ADMIN_URL = 'ftp://admin.example.com';
 
       await expect(apiRequest('/plugins')).rejects.toThrow(
         'Unsupported admin API URL protocol "ftp:". Use http:// or https://.',

@@ -25,7 +25,7 @@ import {
 import { readResponseBody } from './delivery-utils.js';
 import {
   cloneValue,
-  DEFAULT_PLUGCORE_SERVICE_VERSION,
+  DEFAULT_AETHEROS_SERVICE_VERSION,
 } from './shared.js';
 import type {
   DeliveryControlAction,
@@ -904,16 +904,16 @@ function isLoggingVendorProfileEvent(value: Record<string, unknown> | LoggingVen
 
 function createHttpDiagnosticEvent(output: ResolvedHttpOutputConfig): Record<string, unknown> {
   return {
-    msg: 'PlugCore delivery diagnostic',
-    eventType: 'plugcore.delivery.test',
+    msg: 'Aetheros delivery diagnostic',
+    eventType: 'aetheros.delivery.test',
     outcome: 'success',
     timestamp: new Date().toISOString(),
     requestId: `delivery-test-${output.id}`,
     correlationId: `delivery-test-${output.id}`,
-    serviceName: 'plugcore',
-    serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
+    serviceName: 'aetheros',
+    serviceVersion: DEFAULT_AETHEROS_SERVICE_VERSION,
     environment: process.env.NODE_ENV ?? 'development',
-    hostname: 'plugcore',
+    hostname: 'aetheros',
     diagnostic: {
       destinationId: output.id,
       profile: output.profile,

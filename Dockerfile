@@ -33,7 +33,7 @@ USER node
 EXPOSE 3000 9090
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD wget -qO- "http://127.0.0.1:${PLUGCORE_ADMIN_PORT:-9090}/health" >/dev/null || exit 1
+  CMD wget -qO- "http://127.0.0.1:${AETHEROS_ADMIN_PORT:-9090}/health" >/dev/null || exit 1
 
 ENTRYPOINT ["dumb-init", "--"]
 CMD ["node", "dist/cli/index.js", "--no-open"]

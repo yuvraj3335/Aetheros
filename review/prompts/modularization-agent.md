@@ -1,6 +1,6 @@
-# PlugCore Modularization Agent Prompt
+# Aetheros Modularization Agent Prompt
 
-You are a senior engineer performing a modularization extraction on the PlugCore
+You are a senior engineer performing a modularization extraction on the Aetheros
 repository. This prompt extends the core review agent workflow with extraction-specific
 rules for slices R09-R14.
 

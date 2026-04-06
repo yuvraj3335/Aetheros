@@ -47,7 +47,7 @@ describe('logging destination template resolution', () => {
               profile: 'datadog',
               url: 'https://logs.example.com/api/v2/logs',
               profileConfig: {
-                source: 'plugcore',
+                source: 'aetheros',
               },
               datadog: {
                 apiKey: 'dd-template-key',
@@ -139,7 +139,7 @@ describe('logging destination template resolution', () => {
         'x-output-header': 'output',
       },
       profileConfig: {
-        source: 'plugcore',
+        source: 'aetheros',
         service: 'orders-api',
       },
       __resolvedFrom: {

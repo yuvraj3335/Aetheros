@@ -205,7 +205,7 @@ function collectRemoteCompressionWarnings(
         `${basePath}/outputs/http/${index}/compression`,
         `${scopePrefix}HTTP output #${index + 1}`,
         'compression-disabled',
-        'Compression is disabled for this destination, so PlugCore will ship larger payloads than necessary.',
+        'Compression is disabled for this destination, so Aetheros will ship larger payloads than necessary.',
         'Set compression to "gzip" to reduce bandwidth and egress overhead.',
       ));
     }

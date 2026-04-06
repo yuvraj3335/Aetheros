@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const specPath = path.join(rootDir, 'openapi', 'admin-api.yaml');
 const generatedTypesPath = path.join(rootDir, 'src', 'generated', 'admin-api.ts');
-const tempDir = mkdtempSync(path.join(tmpdir(), 'plugcore-openapi-drift-'));
+const tempDir = mkdtempSync(path.join(tmpdir(), 'aetheros-openapi-drift-'));
 const tempSpecPath = path.join(tempDir, 'admin-api.schema-drift.yaml');
 
 const originalGeneratedTypes = readFileSync(generatedTypesPath, 'utf8');

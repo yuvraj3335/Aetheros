@@ -395,13 +395,13 @@ export function registerPluginsCommand(program: Command): void {
         for (const [key, metrics] of byDest) {
           const val = (name: string) => metrics.find((m) => m.name === name)?.value ?? 0;
           const health = (['healthy', 'retrying', 'degraded', 'paused'] as const).find(
-            (s) => metrics.find((m) => m.name === 'plugcore_delivery_health' && m.labels.state === s)?.value === 1,
+            (s) => metrics.find((m) => m.name === 'aetheros_delivery_health' && m.labels.state === s)?.value === 1,
           ) ?? 'unknown';
-          console.log(`  ${key}: ${health} | queue:${val('plugcore_delivery_queue_depth')} | sent:${val('plugcore_delivery_sent_events_total')} | dropped:${val('plugcore_delivery_dropped_events_total')} | spilled:${val('plugcore_delivery_spillover_depth')}`);
+          console.log(`  ${key}: ${health} | queue:${val('aetheros_delivery_queue_depth')} | sent:${val('aetheros_delivery_sent_events_total')} | dropped:${val('aetheros_delivery_dropped_events_total')} | spilled:${val('aetheros_delivery_spillover_depth')}`);
         }
 
         // Sampling metrics
-        const samplingMetrics = data.metrics.filter((m) => m.name.startsWith('plugcore_sampling_'));
+        const samplingMetrics = data.metrics.filter((m) => m.name.startsWith('aetheros_sampling_'));
         if (samplingMetrics.length > 0) {
           console.log();
           console.log('Sampling:');
@@ -409,13 +409,13 @@ export function registerPluginsCommand(program: Command): void {
             const chMetrics = samplingMetrics.filter((m) => m.labels.channel === ch);
             if (chMetrics.length === 0) continue;
             const val = (name: string) => chMetrics.find((m) => m.name === name)?.value ?? 0;
-            const total = val('plugcore_sampling_total_requests');
-            const sampled = val('plugcore_sampling_sampled_responses');
+            const total = val('aetheros_sampling_total_requests');
+            const sampled = val('aetheros_sampling_sampled_responses');
             const pct = total > 0 ? ((sampled / total) * 100).toFixed(1) : '—';
             console.log(
-              `  ${ch}: rates success=${val('plugcore_sampling_success_rate')} error=${val('plugcore_sampling_error_rate')} slow=${val('plugcore_sampling_slow_rate')}`
+              `  ${ch}: rates success=${val('aetheros_sampling_success_rate')} error=${val('aetheros_sampling_error_rate')} slow=${val('aetheros_sampling_slow_rate')}`
               + ` | total=${total} sampled=${sampled} (${pct}%)`
-              + ` | dropped: success=${val('plugcore_sampling_dropped_by_success_rate')} error=${val('plugcore_sampling_dropped_by_error_rate')} slow=${val('plugcore_sampling_dropped_by_slow_rate')}`,
+              + ` | dropped: success=${val('aetheros_sampling_dropped_by_success_rate')} error=${val('aetheros_sampling_dropped_by_error_rate')} slow=${val('aetheros_sampling_dropped_by_slow_rate')}`,
             );
           }
         }

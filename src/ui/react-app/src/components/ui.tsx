@@ -87,7 +87,7 @@ type SelectOptionDescriptor = {
   value: string;
 };
 
-const EMPTY_SELECT_VALUE = '__plugcore_empty_select__';
+const EMPTY_SELECT_VALUE = '__aetheros_empty_select__';
 const KEY_VALUE_LIST_CLASS = 'm-0 grid gap-4';
 const KEY_VALUE_ROW_CLASS = 'grid gap-4 min-[720px]:grid-cols-[minmax(0,160px)_1fr]';
 const KEY_VALUE_LABEL_CLASS = 'text-[var(--text-muted)] text-[var(--type-role-label)] font-[var(--weight-role-label)] leading-[1.45] tracking-[0.01em]';

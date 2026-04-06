@@ -5,7 +5,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { Writable } from 'node:stream';
 import pino from 'pino';
-import { PlugCoreServer } from '../../src/core/server.js';
+import { AetherosServer } from '../../src/core/server.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 import { createTestBackend, TestBackend } from '../fixtures/test-backend.js';
 import { createLoggingPlugin, setLogFields } from '../../src/plugins/logging.plugin.js';
@@ -86,7 +86,7 @@ describe('logging plugin v4 integration', () => {
     const registry = new PluginRegistry();
     registry.register(createLoggingPlugin());
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -120,7 +120,7 @@ describe('logging plugin v4 integration', () => {
       },
     });
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -165,7 +165,7 @@ describe('logging plugin v4 integration', () => {
       },
     ];
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -195,7 +195,7 @@ describe('logging plugin v4 integration', () => {
     const registry = new PluginRegistry();
     registry.register(createLoggingPlugin());
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -269,7 +269,7 @@ describe('logging plugin v4 integration', () => {
       },
     });
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -325,7 +325,7 @@ describe('logging plugin v4 integration', () => {
       },
     });
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -359,7 +359,7 @@ describe('logging plugin v4 integration', () => {
     const registry = new PluginRegistry();
     registry.register(createLoggingPlugin());
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -413,7 +413,7 @@ describe('logging plugin v4 integration', () => {
     const registry = new PluginRegistry();
     registry.register(createLoggingPlugin());
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -441,7 +441,7 @@ describe('logging plugin v4 integration', () => {
   });
 
   it('writes general and error events to file outputs', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-logging-v4-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-logging-v4-'));
     const appLog = path.join(tmpDir, 'app.log');
     const errorLog = path.join(tmpDir, 'error.log');
     const registry = new PluginRegistry();
@@ -455,7 +455,7 @@ describe('logging plugin v4 integration', () => {
       },
     });
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -511,7 +511,7 @@ describe('logging plugin v4 integration', () => {
     registry.register(enrichmentPlugin);
     registry.register(createLoggingPlugin());
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },

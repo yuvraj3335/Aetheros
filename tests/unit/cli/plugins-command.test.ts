@@ -52,7 +52,7 @@ describe('plugins CLI command', () => {
     registerPluginsCommand(program);
 
     await expect(
-      program.parseAsync(['node', 'plugcore', 'plugins', 'enable', 'logging']),
+      program.parseAsync(['node', 'aetheros', 'plugins', 'enable', 'logging']),
     ).rejects.toThrow('process.exit:1');
 
     expect(errorSpy).toHaveBeenCalledWith('Error: Failed to enable plugin: downstream unavailable');
@@ -73,7 +73,7 @@ describe('plugins CLI command', () => {
     registerPluginsCommand(program);
 
     await expect(
-      program.parseAsync(['node', 'plugcore', 'plugins', 'list']),
+      program.parseAsync(['node', 'aetheros', 'plugins', 'list']),
     ).rejects.toThrow('process.exit:1');
 
     expect(errorSpy).toHaveBeenCalledWith('Error: transport disconnected');
@@ -104,7 +104,7 @@ describe('plugins CLI command', () => {
     const program = new Command();
     registerPluginsCommand(program);
 
-    await program.parseAsync(['node', 'plugcore', 'plugins', 'runtime', 'logging', '--json']);
+    await program.parseAsync(['node', 'aetheros', 'plugins', 'runtime', 'logging', '--json']);
 
     expect(apiRequestMock).toHaveBeenCalledWith('/plugins/logging');
     expect(logSpy).toHaveBeenCalledWith(JSON.stringify({
@@ -230,7 +230,7 @@ describe('plugins CLI command', () => {
     const program = new Command();
     registerPluginsCommand(program);
 
-    await program.parseAsync(['node', 'plugcore', 'plugins', 'runtime', 'logging']);
+    await program.parseAsync(['node', 'aetheros', 'plugins', 'runtime', 'logging']);
 
     expect(logSpy).toHaveBeenCalledWith('Plugin: logging (v4.0.0)');
     expect(logSpy).toHaveBeenCalledWith('Status: enabled');
@@ -264,7 +264,7 @@ describe('plugins CLI command', () => {
 
     await program.parseAsync([
       'node',
-      'plugcore',
+      'aetheros',
       'plugins',
       'action',
       'logging',
@@ -306,7 +306,7 @@ describe('plugins CLI command', () => {
     await expect(
       program.parseAsync([
         'node',
-        'plugcore',
+        'aetheros',
         'plugins',
         'action',
         'logging',
@@ -341,7 +341,7 @@ describe('plugins CLI command', () => {
 
     await program.parseAsync([
       'node',
-      'plugcore',
+      'aetheros',
       'plugins',
       'action',
       'logging',
@@ -478,7 +478,7 @@ describe('plugins CLI command', () => {
 
     await program.parseAsync([
       'node',
-      'plugcore',
+      'aetheros',
       'plugins',
       'action',
       'logging',

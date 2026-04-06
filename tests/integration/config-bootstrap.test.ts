@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import pino from 'pino';
 import { loadConfig } from '../../src/config/loader.js';
-import { PlugCoreServer } from '../../src/core/server.js';
+import { AetherosServer } from '../../src/core/server.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 import { createNoopPlugin } from '../fixtures/noop-plugin.js';
 import { createTestBackend, type TestBackend } from '../fixtures/test-backend.js';
@@ -64,10 +64,10 @@ describe('bootstrap server from config', () => {
   });
 
   afterEach(() => {
-    delete process.env.PLUGCORE_TARGET;
-    delete process.env.PLUGCORE_PRESET;
-    delete process.env.PLUGCORE_SCHEMA_PROFILE;
-    delete process.env.PLUGCORE_ADMIN_PORT;
+    delete process.env.AETHEROS_TARGET;
+    delete process.env.AETHEROS_PRESET;
+    delete process.env.AETHEROS_SCHEMA_PROFILE;
+    delete process.env.AETHEROS_ADMIN_PORT;
     tempFiles.splice(0, tempFiles.length).forEach((file) => fs.rmSync(file, { force: true }));
   });
 
@@ -86,7 +86,7 @@ plugins:
       preset: 'service'
 `);
 
-    const server = PlugCoreServer.fromConfig(configPath, { logger });
+    const server = AetherosServer.fromConfig(configPath, { logger });
     expect(server.getConfig()).toMatchObject({
       proxy: { target: backend.url },
       server: { host: '127.0.0.1' },
@@ -114,7 +114,7 @@ plugins:
       preset: 'service'
 `);
 
-    const server = PlugCoreServer.fromConfig(configPath, { logger, port: 0, host: '127.0.0.1' });
+    const server = AetherosServer.fromConfig(configPath, { logger, port: 0, host: '127.0.0.1' });
     await server.start();
 
     const res = await httpRequest(`http://127.0.0.1:${server.address!.port}/health`);
@@ -143,7 +143,7 @@ server:
   host: '127.0.0.1'
 `);
 
-    const server = PlugCoreServer.fromConfig(configPath, {
+    const server = AetherosServer.fromConfig(configPath, {
       logger,
       port: 0,
       host: '127.0.0.1',
@@ -176,7 +176,7 @@ server:
       throw new Error('Failed to start override backend');
     }
 
-    const server = PlugCoreServer.fromConfigObject({
+    const server = AetherosServer.fromConfigObject({
       server: {
         port: 0,
         host: '127.0.0.1',
@@ -220,7 +220,7 @@ server:
   });
 
   it('applies request buffering overrides when bootstrapping from a config object', async () => {
-    const server = PlugCoreServer.fromConfigObject({
+    const server = AetherosServer.fromConfigObject({
       server: {
         port: 0,
         host: '127.0.0.1',
@@ -279,7 +279,7 @@ server:
     const config = loadConfig();
     config.proxy.target = backend.url;
 
-    const server = PlugCoreServer.fromConfigObject(config, {
+    const server = AetherosServer.fromConfigObject(config, {
       logger,
       registry,
       port: 0,
@@ -310,7 +310,7 @@ proxy:
   target: '${backend.url}'
 `);
 
-    const server = PlugCoreServer.fromConfig(configPath, { logger });
+    const server = AetherosServer.fromConfig(configPath, { logger });
     expect(server.getConfig()).toMatchObject({
       server: {
         port: 3000,
@@ -328,12 +328,12 @@ proxy:
   });
 
   it('starts from env-only config without a YAML file', async () => {
-    process.env.PLUGCORE_TARGET = backend.url;
-    process.env.PLUGCORE_PRESET = 'service';
-    process.env.PLUGCORE_SCHEMA_PROFILE = 'ecs';
-    process.env.PLUGCORE_ADMIN_PORT = '9191';
+    process.env.AETHEROS_TARGET = backend.url;
+    process.env.AETHEROS_PRESET = 'service';
+    process.env.AETHEROS_SCHEMA_PROFILE = 'ecs';
+    process.env.AETHEROS_ADMIN_PORT = '9191';
 
-    const server = PlugCoreServer.fromConfig(undefined, { logger, port: 0, host: '127.0.0.1' });
+    const server = AetherosServer.fromConfig(undefined, { logger, port: 0, host: '127.0.0.1' });
     await server.start();
 
     const res = await httpRequest(`http://127.0.0.1:${server.address!.port}/health`);
@@ -376,7 +376,7 @@ proxy:
       },
     ];
 
-    const server = PlugCoreServer.fromConfigObject(config, {
+    const server = AetherosServer.fromConfigObject(config, {
       logger,
       port: 0,
       host: '127.0.0.1',
@@ -452,7 +452,7 @@ plugins:
           headers: true
 `);
 
-    const server = PlugCoreServer.fromConfig(configPath, { logger, port: 0, host: '127.0.0.1' });
+    const server = AetherosServer.fromConfig(configPath, { logger, port: 0, host: '127.0.0.1' });
 
     expect(server.getRegistry().getAll().map((plugin) => plugin.metadata.name)).toEqual(['logging']);
 
@@ -475,11 +475,11 @@ server:
   port: bad
 `);
 
-    expect(() => PlugCoreServer.fromConfig(configPath, { logger })).toThrow('Invalid configuration');
+    expect(() => AetherosServer.fromConfig(configPath, { logger })).toThrow('Invalid configuration');
   });
 
   function writeConfig(yaml: string): string {
-    const filePath = path.join(os.tmpdir(), `plugcore-bootstrap-${Date.now()}-${Math.random()}.yaml`);
+    const filePath = path.join(os.tmpdir(), `aetheros-bootstrap-${Date.now()}-${Math.random()}.yaml`);
     fs.writeFileSync(filePath, yaml.trimStart());
     tempFiles.push(filePath);
     return filePath;

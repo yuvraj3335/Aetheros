@@ -37,7 +37,7 @@ describe('validateConfig', () => {
           priority: 90,
           config: {
             preset: 'service',
-            schemaProfile: 'plugcore',
+            schemaProfile: 'aetheros',
             capture: {
               response: {
                 enabled: true,
@@ -414,10 +414,10 @@ describe('validatePluginConfig', () => {
             url: 'https://logs.example.com/_bulk',
             profileConfig: {
               dataStream: {
-                dataset: 'plugcore.http',
+                dataset: 'aetheros.http',
                 namespace: 'production',
               },
-              pipeline: 'plugcore-http',
+              pipeline: 'aetheros-http',
             },
           },
           {
@@ -1301,7 +1301,7 @@ describe('getConfigDiagnostics', () => {
             {
               name: 'primary',
               value: 'inline-secret',
-              valueEnv: 'PLUGCORE_ADMIN_KEY',
+              valueEnv: 'AETHEROS_ADMIN_KEY',
             },
           ],
         },

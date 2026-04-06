@@ -27,10 +27,10 @@ export interface CapabilityCatalog {
 export function getCapabilityCatalog(): CapabilityCatalog {
   return {
     product: {
-      name: 'PlugCore',
+      name: 'Aetheros',
       tagline: 'Drop-in observability sidecar',
       description:
-        'Point PlugCore at any HTTP service and get structured, production-grade logging in under five minutes — ' +
+        'Point Aetheros at any HTTP service and get structured, production-grade logging in under five minutes — ' +
         'without touching your application code. Configure visually, preview before shipping, deliver everywhere.',
     },
     categories: [
@@ -42,7 +42,7 @@ export function getCapabilityCatalog(): CapabilityCatalog {
           {
             id: 'guided-setup',
             name: 'Guided Setup',
-            summary: 'Walk through PlugCore’s main logging decisions with a staged setup wizard, live preview, preflight checks, and one-click apply.',
+            summary: 'Walk through Aetheros’s main logging decisions with a staged setup wizard, live preview, preflight checks, and one-click apply.',
             details: [
               'Preset-aware setup for service, dev, high-volume, and compliance starting points',
               'Step-by-step flow for local outputs, remote destinations, delivery, privacy, audit, and review',
@@ -60,7 +60,7 @@ export function getCapabilityCatalog(): CapabilityCatalog {
           {
             id: 'config-recipes',
             name: 'Config Recipes',
-            summary: 'Start from validated scenario bundles for common PlugCore setups instead of building a config from scratch.',
+            summary: 'Start from validated scenario bundles for common Aetheros setups instead of building a config from scratch.',
             details: [
               'Built-in recipes for local development, Datadog, Elastic, Loki, OTLP Collector, compliance audit, and high-volume production',
               'Preview, customize, export, and apply each recipe through the Recipes page',
@@ -77,17 +77,17 @@ export function getCapabilityCatalog(): CapabilityCatalog {
           {
             id: 'config-interop',
             name: 'Config Import / Export',
-            summary: 'Import OTel Collector, Fluent Bit, YAML, or JSON config into a PlugCore draft and export the current config in reusable formats.',
+            summary: 'Import OTel Collector, Fluent Bit, YAML, or JSON config into a Aetheros draft and export the current config in reusable formats.',
             details: [
               'Best-effort translation for OTel Collector exporters and Fluent Bit outputs',
-              'Warnings highlight fields PlugCore could not translate directly',
-              'Export the current logging config as OTel-compatible YAML or native PlugCore YAML / JSON',
+              'Warnings highlight fields Aetheros could not translate directly',
+              'Export the current logging config as OTel-compatible YAML or native Aetheros YAML / JSON',
               'Load translated drafts straight into the Configuration editor for review and apply',
             ],
             configHint: 'GET /ui/configuration',
             help: {
               whyItMatters:
-                'Interop lowers migration risk and lock-in anxiety by letting teams bring familiar collector configs into PlugCore and take them back out in standard formats.',
+                'Interop lowers migration risk and lock-in anxiety by letting teams bring familiar collector configs into Aetheros and take them back out in standard formats.',
               example:
                 'Example: drop a Fluent Bit output block into Import / Export, review the translated HTTP destination, then load it into the editor.',
             },
@@ -120,9 +120,9 @@ export function getCapabilityCatalog(): CapabilityCatalog {
           {
             id: 'schema-profiles',
             name: 'Schema Profiles',
-            summary: 'Shape log events into plugcore, ECS, or OTel-flat schemas to match your observability stack.',
+            summary: 'Shape log events into aetheros, ECS, or OTel-flat schemas to match your observability stack.',
             details: [
-              'plugcore: native structured format',
+              'aetheros: native structured format',
               'ecs: Elastic Common Schema',
               'otel-flat: OpenTelemetry-compatible flat key structure',
             ],
@@ -162,12 +162,12 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               'Deterministic: same request ID always produces the same decision',
               'Preset-aware: dev/service (all 1.0), high-volume (success 0.1, errors 1.0)',
               'Per-channel counters: total, sampled, dropped by tier',
-              'Prometheus metrics: plugcore_sampling_* for alerting and dashboards',
+              'Prometheus metrics: aetheros_sampling_* for alerting and dashboards',
             ],
             configHint: 'plugins.logging.config.sampling',
             help: {
               whyItMatters:
-                'Sampling keeps cost and volume under control without turning logging into a black box because PlugCore still exposes the policy and counters.',
+                'Sampling keeps cost and volume under control without turning logging into a black box because Aetheros still exposes the policy and counters.',
               example:
                 'Example: set success sampling to `0.1` for high-volume traffic while keeping errors at `1.0` so every failure still lands in your logs.',
             },
@@ -191,7 +191,7 @@ export function getCapabilityCatalog(): CapabilityCatalog {
             configHint: 'plugins.logging.config.outputs.stdout',
             help: {
               whyItMatters:
-                'A local stdout stream gives you the fastest possible feedback loop while you verify that PlugCore is capturing and shaping events correctly.',
+                'A local stdout stream gives you the fastest possible feedback loop while you verify that Aetheros is capturing and shaping events correctly.',
               example:
                 'Example: enable pretty stdout in development so every request shows up in the terminal before you send anything to Datadog or Elastic.',
             },
@@ -270,9 +270,9 @@ export function getCapabilityCatalog(): CapabilityCatalog {
             configHint: 'plugins.logging.config.outputs.otlp',
             help: {
               whyItMatters:
-                'OTLP keeps PlugCore aligned with standard collector workflows when teams already centralize telemetry in OpenTelemetry tooling.',
+                'OTLP keeps Aetheros aligned with standard collector workflows when teams already centralize telemetry in OpenTelemetry tooling.',
               example:
-                'Example: point PlugCore at `https://otel-collector.internal:4318/v1/logs`, add `service.name` and `deployment.environment`, and ship directly to your collector.',
+                'Example: point Aetheros at `https://otel-collector.internal:4318/v1/logs`, add `service.name` and `deployment.environment`, and ship directly to your collector.',
             },
           },
           {
@@ -288,7 +288,7 @@ export function getCapabilityCatalog(): CapabilityCatalog {
             configHint: 'plugins.logging.config.outputs.sinks',
             help: {
               whyItMatters:
-                'Sink workflows let PlugCore keep the same queueing, spillover, and control model even when delivery needs a custom transport shape.',
+                'Sink workflows let Aetheros keep the same queueing, spillover, and control model even when delivery needs a custom transport shape.',
               example:
                 'Example: add a `buffered-http` sink for a partner endpoint that needs retry and spillover semantics but does not fit a plain HTTP output.',
             },
@@ -306,7 +306,7 @@ export function getCapabilityCatalog(): CapabilityCatalog {
             configHint: 'plugins.logging.config.delivery',
             help: {
               whyItMatters:
-                'Delivery settings control how PlugCore behaves under pressure, which is the difference between graceful degradation and silent loss during downstream outages.',
+                'Delivery settings control how Aetheros behaves under pressure, which is the difference between graceful degradation and silent loss during downstream outages.',
               example:
                 'Example: raise `queue.maxItems`, switch overflow to `drop-oldest`, and shorten the flush interval for a bursty API.',
             },
@@ -458,7 +458,7 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               whyItMatters:
                 'Redaction protects sensitive fields before they ever enter the event buffer, local outputs, or remote destinations.',
               example:
-                'Example: redact `authorization`, `cookie`, and `token` so credential values never leave PlugCore in clear text.',
+                'Example: redact `authorization`, `cookie`, and `token` so credential values never leave Aetheros in clear text.',
             },
           },
           {
@@ -628,7 +628,7 @@ export function getCapabilityCatalog(): CapabilityCatalog {
             configHint: 'plugins.logging.config.delivery.spillover',
             help: {
               whyItMatters:
-                'Spillover gives PlugCore a durable buffer when downstream systems stall, which keeps request handling fail-open without losing every queued event immediately.',
+                'Spillover gives Aetheros a durable buffer when downstream systems stall, which keeps request handling fail-open without losing every queued event immediately.',
               example:
                 'Example: enable spillover on the default channel with a bounded disk path so backlog can survive a temporary collector outage.',
             },
@@ -751,7 +751,7 @@ export function getCapabilityCatalog(): CapabilityCatalog {
             configHint: 'plugins.logging.config.inspector',
             help: {
               whyItMatters:
-                'The Event Inspector is the fastest way to confirm that PlugCore is shaping, redacting, and routing the events you expect without tailing raw logs.',
+                'The Event Inspector is the fastest way to confirm that Aetheros is shaping, redacting, and routing the events you expect without tailing raw logs.',
               example:
                 'Example: search for `checkout timeout`, filter to `http.error`, and inspect the most recent shaped event before you adjust routing or privacy rules.',
             },
@@ -771,7 +771,7 @@ export function getCapabilityCatalog(): CapabilityCatalog {
               whyItMatters:
                 'The simulator lets operators prove that a proposed config change will shape and route events correctly before it reaches production traffic.',
               example:
-                'Example: replay a recent checkout error against an OTLP template and inspect the exact request body PlugCore would send to the collector.',
+                'Example: replay a recent checkout error against an OTLP template and inspect the exact request body Aetheros would send to the collector.',
             },
           },
           {
@@ -828,7 +828,7 @@ export function getCapabilityCatalog(): CapabilityCatalog {
             ],
             help: {
               whyItMatters:
-                'Rules keep PlugCore adaptable at request granularity so you can quiet noisy traffic, elevate sensitive paths, and route exceptions without cloning whole configs.',
+                'Rules keep Aetheros adaptable at request granularity so you can quiet noisy traffic, elevate sensitive paths, and route exceptions without cloning whole configs.',
               example:
                 'Example: create a rule for `POST /checkout` that raises the level to `warn` and directs failures to a dedicated incident destination.',
             },

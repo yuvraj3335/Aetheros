@@ -80,8 +80,8 @@ interface AdminAuthenticationAttempt {
   certificateCn?: string;
 }
 
-const ADMIN_API_KEY_ENV = 'PLUGCORE_ADMIN_API_KEY';
-const DEFAULT_ENV_ADMIN_API_KEY_NAME = 'env:PLUGCORE_ADMIN_API_KEY';
+const ADMIN_API_KEY_ENV = 'AETHEROS_ADMIN_API_KEY';
+const DEFAULT_ENV_ADMIN_API_KEY_NAME = 'env:AETHEROS_ADMIN_API_KEY';
 const DEFAULT_ADMIN_GLOBAL_RATE_LIMIT = {
   enabled: true,
   windowMs: 60_000,

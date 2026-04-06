@@ -415,7 +415,7 @@ describe('logging processors', () => {
     const requestResult = await requestProcessor.process({
       event: {
         ...createBaseEvent(),
-        userAgent: 'PlugCore-Test',
+        userAgent: 'Aetheros-Test',
       },
       ctx,
       channel: 'http',
@@ -434,7 +434,7 @@ describe('logging processors', () => {
 
     expect(stateResult?.enrichments).toEqual({
       'route.path': '/orders',
-      'client.user_agent': 'PlugCore-Test',
+      'client.user_agent': 'Aetheros-Test',
       'tenant.beta': true,
       'tenant.priority': 7,
       'tenant.region': 'UNKNOWN',

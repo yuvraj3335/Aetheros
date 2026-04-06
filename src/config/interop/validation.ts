@@ -20,7 +20,7 @@ export function buildImportedLoggingConfig(
   if (recommendedProfiles.size === 1) {
     config.schemaProfile = [...recommendedProfiles][0];
   } else if (recommendedProfiles.size > 1) {
-    warnings.push('PlugCore did not auto-select a schemaProfile because the imported destinations prefer different event shapes. Review schemaProfile before applying.');
+    warnings.push('Aetheros did not auto-select a schemaProfile because the imported destinations prefer different event shapes. Review schemaProfile before applying.');
   }
 
   return config;
@@ -42,7 +42,7 @@ export function validateLoggingConfigDraft(
   const details = validation.errors
     .map((error) => `${error.path}: ${error.message}`)
     .join('; ');
-  throw new Error(`${format.toUpperCase()} import produced an invalid PlugCore logging config: ${details}`);
+  throw new Error(`${format.toUpperCase()} import produced an invalid Aetheros logging config: ${details}`);
 }
 
 export function maybeWarnAboutRedactedSecrets(content: string, warnings: string[]): void {

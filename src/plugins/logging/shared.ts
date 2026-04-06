@@ -1,4 +1,4 @@
-export const DEFAULT_PLUGCORE_SERVICE_VERSION = '1.0.0';
+export const DEFAULT_AETHEROS_SERVICE_VERSION = '1.0.0';
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -1,5 +1,5 @@
 /**
- * Load test: starts PlugCore with logging plugin against a test backend,
+ * Load test: starts Aetheros with logging plugin against a test backend,
  * then runs autocannon to measure throughput and latency.
  *
  * Usage: npx tsx benchmarks/run.ts
@@ -7,7 +7,7 @@
 
 import autocannon from 'autocannon';
 import pino from 'pino';
-import { PlugCoreServer } from '../src/core/server.js';
+import { AetherosServer } from '../src/core/server.js';
 import { PluginRegistry } from '../src/plugins/registry.js';
 import { createLoggingPlugin } from '../src/plugins/logging.plugin.js';
 import { createTestBackend } from '../tests/fixtures/test-backend.js';
@@ -18,13 +18,13 @@ async function main() {
   const backend = await createTestBackend();
   console.log(`Test backend: ${backend.url}`);
 
-  // PlugCore with logging plugin
+  // Aetheros with logging plugin
   const registry = new PluginRegistry();
   const loggingPlugin = createLoggingPlugin();
   registry.register(loggingPlugin);
   await registry.updateConfig('logging', { level: 'info' });
 
-  const server = new PlugCoreServer({
+  const server = new AetherosServer({
     port: 0,
     host: '127.0.0.1',
     proxy: { target: backend.url },
@@ -33,7 +33,7 @@ async function main() {
   });
   await server.start();
   const proxyUrl = `http://127.0.0.1:${server.address!.port}`;
-  console.log(`PlugCore proxy: ${proxyUrl}`);
+  console.log(`Aetheros proxy: ${proxyUrl}`);
 
   console.log('\nRunning benchmark (10s, 5 connections)...\n');
 
@@ -50,7 +50,7 @@ async function main() {
   const totalNon2xx = result['non2xx'];
   const rps = result.requests.average;
 
-  console.log('─── Benchmark Results (PlugCore + Logging Plugin) ───');
+  console.log('─── Benchmark Results (Aetheros + Logging Plugin) ───');
   console.log(`Requests/sec:   ${rps.toFixed(0)}`);
   console.log(`Latency p50:    ${result.latency.p50}ms`);
   console.log(`Latency p99:    ${result.latency.p99}ms`);

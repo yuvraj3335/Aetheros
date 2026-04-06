@@ -3,7 +3,7 @@ import http from 'node:http';
 import pino from 'pino';
 import { createLoggingPlugin } from '../../src/plugins/logging.plugin.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
-import { PlugCoreServer } from '../../src/core/server.js';
+import { AetherosServer } from '../../src/core/server.js';
 import { createTestBackend, type TestBackend } from '../fixtures/test-backend.js';
 
 function httpRequest(url: string): Promise<{ statusCode: number; body: string }> {
@@ -57,7 +57,7 @@ describe('rules + logging pipeline integration', () => {
     registry.register(createLoggingPlugin());
     await registry.updateConfig('logging', { preset: 'service' });
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },

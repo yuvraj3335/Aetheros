@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import http from 'node:http';
 import pino from 'pino';
-import { PlugCoreServer } from '../../src/core/server.js';
+import { AetherosServer } from '../../src/core/server.js';
 import { createLoggingPlugin } from '../../src/plugins/logging.plugin.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 import { createTestBackend, TestBackend } from '../fixtures/test-backend.js';
@@ -42,13 +42,13 @@ function httpRequest(
 
 describe('Proxy integration tests', () => {
   let backend: TestBackend;
-  let server: PlugCoreServer;
+  let server: AetherosServer;
   let serverUrl: string;
   const logger = pino({ level: 'silent' });
 
   beforeAll(async () => {
     backend = await createTestBackend();
-    server = new PlugCoreServer({
+    server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -176,7 +176,7 @@ describe('Proxy integration tests', () => {
         },
       });
 
-      const streamingServer = new PlugCoreServer({
+      const streamingServer = new AetherosServer({
         port: 0,
         host: '127.0.0.1',
         proxy: { target: `http://127.0.0.1:${address.port}` },
@@ -249,7 +249,7 @@ describe('Proxy integration tests', () => {
 
   describe('proxy error handling', () => {
     it('should return 502 when backend is unreachable', async () => {
-      const badServer = new PlugCoreServer({
+      const badServer = new AetherosServer({
         port: 0,
         host: '127.0.0.1',
         proxy: { target: 'http://127.0.0.1:1' },

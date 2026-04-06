@@ -54,7 +54,7 @@ describe('config CLI command', () => {
     registerConfigCommand(program);
 
     await expect(
-      program.parseAsync(['node', 'plugcore', 'config', 'set', 'plugins.logging.level', 'debug']),
+      program.parseAsync(['node', 'aetheros', 'config', 'set', 'plugins.logging.level', 'debug']),
     ).rejects.toThrow('process.exit:1');
 
     expect(apiRequestMock).not.toHaveBeenCalled();
@@ -74,7 +74,7 @@ describe('config CLI command', () => {
     registerConfigCommand(program);
 
     await expect(
-      program.parseAsync(['node', 'plugcore', 'config', 'show']),
+      program.parseAsync(['node', 'aetheros', 'config', 'show']),
     ).rejects.toThrow('process.exit:1');
 
     expect(errorSpy).toHaveBeenCalledWith('Error: admin offline');
@@ -82,7 +82,7 @@ describe('config CLI command', () => {
   });
 
   it('prints grouped validation diagnostics for local config files', async () => {
-    const filePath = path.join(os.tmpdir(), `plugcore-config-${Date.now()}.yaml`);
+    const filePath = path.join(os.tmpdir(), `aetheros-config-${Date.now()}.yaml`);
     fs.writeFileSync(filePath, [
       'preset: service',
       'outputs:',
@@ -102,7 +102,7 @@ describe('config CLI command', () => {
       registerConfigCommand(program);
 
       await expect(
-        program.parseAsync(['node', 'plugcore', 'config', 'validate', filePath]),
+        program.parseAsync(['node', 'aetheros', 'config', 'validate', filePath]),
       ).rejects.toThrow('process.exit:1');
 
       expect(apiRequestMock).not.toHaveBeenCalled();
@@ -133,7 +133,7 @@ describe('config CLI command', () => {
     registerConfigCommand(program);
 
     await expect(
-      program.parseAsync(['node', 'plugcore', 'config', 'set', 'proxy.timeout', '5000']),
+      program.parseAsync(['node', 'aetheros', 'config', 'set', 'proxy.timeout', '5000']),
     ).rejects.toThrow('process.exit:1');
 
     expect(errorSpy).toHaveBeenCalledWith('Error: upstream unavailable');

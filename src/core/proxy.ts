@@ -88,7 +88,7 @@ function parseTargetUrl(target: string): URL {
 }
 
 function buildProxyPath(target: URL, requestUrl: string | undefined): string {
-  const incoming = new URL(requestUrl ?? '/', 'http://plugcore.local');
+  const incoming = new URL(requestUrl ?? '/', 'http://aetheros.local');
   const targetPath = target.pathname === '/' ? '' : target.pathname.replace(/\/$/, '');
   const requestPath = incoming.pathname.startsWith('/') ? incoming.pathname : `/${incoming.pathname}`;
   const combinedPath = `${targetPath}${requestPath}` || '/';

@@ -166,7 +166,7 @@ const PRESET_DEFAULTS: Record<LoggingPreset, LoggingConfig> = {
   dev: {
     preset: 'dev',
     level: 'debug',
-    schemaProfile: 'plugcore',
+    schemaProfile: 'aetheros',
     outputs: {
       stdout: {
         enabled: true,
@@ -197,7 +197,7 @@ const PRESET_DEFAULTS: Record<LoggingPreset, LoggingConfig> = {
   service: {
     preset: 'service',
     level: 'info',
-    schemaProfile: 'plugcore',
+    schemaProfile: 'aetheros',
     outputs: {
       stdout: {
         enabled: true,
@@ -228,7 +228,7 @@ const PRESET_DEFAULTS: Record<LoggingPreset, LoggingConfig> = {
   'high-volume': {
     preset: 'high-volume',
     level: 'info',
-    schemaProfile: 'plugcore',
+    schemaProfile: 'aetheros',
     outputs: {
       stdout: {
         enabled: true,
@@ -259,7 +259,7 @@ const PRESET_DEFAULTS: Record<LoggingPreset, LoggingConfig> = {
   compliance: {
     preset: 'compliance',
     level: 'info',
-    schemaProfile: 'plugcore',
+    schemaProfile: 'aetheros',
     outputs: {
       stdout: {
         enabled: true,
@@ -635,7 +635,7 @@ function validateSharedConfig(config: SharedLoggingConfigShape, prefix = ''): vo
     throw new Error(`Invalid ${prefix}logging preset: ${config.preset}`);
   }
 
-  if (config.schemaProfile && !['plugcore', 'ecs', 'otel-flat'].includes(config.schemaProfile)) {
+  if (config.schemaProfile && !['aetheros', 'ecs', 'otel-flat'].includes(config.schemaProfile)) {
     throw new Error(`Invalid ${prefix}schema profile: ${config.schemaProfile}`);
   }
 
@@ -917,7 +917,7 @@ function buildRuntimeChannelPolicy(
   return {
     preset: config.preset ?? 'service',
     level: config.level ?? 'info',
-    schemaProfile: config.schemaProfile ?? 'plugcore',
+    schemaProfile: config.schemaProfile ?? 'aetheros',
     outputs,
     delivery: normalizeDeliveryConfig(reusableConfig.delivery),
     deliveryTemplate: reusableConfig.delivery?.__resolvedFrom?.template,

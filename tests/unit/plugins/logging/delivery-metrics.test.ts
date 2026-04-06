@@ -116,53 +116,53 @@ describe('delivery-metrics', () => {
       expect(snapshot.uptime).toBe(60000);
       expect(snapshot.metrics.length).toBeGreaterThan(0);
 
-      const uptime = snapshot.metrics.find((m) => m.name === 'plugcore_uptime_seconds');
+      const uptime = snapshot.metrics.find((m) => m.name === 'aetheros_uptime_seconds');
       expect(uptime).toBeDefined();
       expect(uptime!.value).toBe(60);
       expect(uptime!.type).toBe('gauge');
 
       const sent = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_delivery_sent_events_total' && m.labels.destination === 'dest-1',
+        (m) => m.name === 'aetheros_delivery_sent_events_total' && m.labels.destination === 'dest-1',
       );
       expect(sent).toBeDefined();
       expect(sent!.value).toBe(90);
       expect(sent!.type).toBe('counter');
 
       const dropped = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_delivery_dropped_events_total' && m.labels.destination === 'dest-1',
+        (m) => m.name === 'aetheros_delivery_dropped_events_total' && m.labels.destination === 'dest-1',
       );
       expect(dropped!.value).toBe(3);
 
       const queueDepth = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_delivery_queue_depth' && m.labels.destination === 'dest-1',
+        (m) => m.name === 'aetheros_delivery_queue_depth' && m.labels.destination === 'dest-1',
       );
       expect(queueDepth!.value).toBe(10);
 
       const spillDepth = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_delivery_spillover_depth' && m.labels.destination === 'dest-1',
+        (m) => m.name === 'aetheros_delivery_spillover_depth' && m.labels.destination === 'dest-1',
       );
       expect(spillDepth!.value).toBe(2);
 
       const dropRate = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_delivery_drop_rate_pct' && m.labels.destination === 'dest-1',
+        (m) => m.name === 'aetheros_delivery_drop_rate_pct' && m.labels.destination === 'dest-1',
       );
       expect(dropRate).toBeDefined();
       expect(dropRate!.value).toBe(3.2);
 
       const replayLag = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_delivery_replay_lag_ms' && m.labels.destination === 'dest-1',
+        (m) => m.name === 'aetheros_delivery_replay_lag_ms' && m.labels.destination === 'dest-1',
       );
       expect(replayLag).toBeDefined();
       expect(replayLag!.value).toBe(0);
 
       // Health state gauge
       const healthyGauge = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_delivery_health' && m.labels.destination === 'dest-1' && m.labels.state === 'healthy',
+        (m) => m.name === 'aetheros_delivery_health' && m.labels.destination === 'dest-1' && m.labels.state === 'healthy',
       );
       expect(healthyGauge!.value).toBe(1);
 
       const degradedGauge = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_delivery_health' && m.labels.destination === 'dest-1' && m.labels.state === 'degraded',
+        (m) => m.name === 'aetheros_delivery_health' && m.labels.destination === 'dest-1' && m.labels.state === 'degraded',
       );
       expect(degradedGauge!.value).toBe(0);
     });
@@ -171,13 +171,13 @@ describe('delivery-metrics', () => {
       const snapshot = extractMetrics(makeHealthSummary(), 1000, []);
 
       const chSent = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_delivery_channel_sent_events_total' && m.labels.channel === 'default',
+        (m) => m.name === 'aetheros_delivery_channel_sent_events_total' && m.labels.channel === 'default',
       );
       expect(chSent).toBeDefined();
       expect(chSent!.value).toBe(90);
 
       const chDropRate = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_delivery_channel_drop_rate_pct' && m.labels.channel === 'default',
+        (m) => m.name === 'aetheros_delivery_channel_drop_rate_pct' && m.labels.channel === 'default',
       );
       expect(chDropRate).toBeDefined();
       expect(chDropRate!.value).toBe(3.2);
@@ -190,7 +190,7 @@ describe('delivery-metrics', () => {
       ];
       const snapshot = extractMetrics(makeHealthSummary(), 1000, transitions);
 
-      const tc = snapshot.metrics.filter((m) => m.name === 'plugcore_delivery_health_transitions_total');
+      const tc = snapshot.metrics.filter((m) => m.name === 'aetheros_delivery_health_transitions_total');
       expect(tc.length).toBe(2);
       expect(tc.find((m) => m.labels.from === 'healthy' && m.labels.to === 'retrying')!.value).toBe(1);
     });
@@ -200,7 +200,7 @@ describe('delivery-metrics', () => {
       const dest2 = makeDestination({ id: 'd2', sentEvents: 40, transport: 'http' });
       const snapshot = extractMetrics(makeHealthSummary([dest1, dest2]), 5000, []);
 
-      const sentMetrics = snapshot.metrics.filter((m) => m.name === 'plugcore_delivery_sent_events_total');
+      const sentMetrics = snapshot.metrics.filter((m) => m.name === 'aetheros_delivery_sent_events_total');
       expect(sentMetrics.length).toBe(2);
       expect(sentMetrics.map((m) => m.value).sort()).toEqual([40, 50]);
     });
@@ -211,11 +211,11 @@ describe('delivery-metrics', () => {
       const snapshot = extractMetrics(makeHealthSummary(), 60000, []);
       const text = toPrometheusText(snapshot);
 
-      expect(text).toContain('# HELP plugcore_uptime_seconds Process uptime in seconds');
-      expect(text).toContain('# TYPE plugcore_uptime_seconds gauge');
-      expect(text).toContain('plugcore_uptime_seconds 60');
-      expect(text).toContain('plugcore_delivery_sent_events_total{channel="default",transport="http",destination="dest-1"} 90');
-      expect(text).toContain('plugcore_delivery_health{channel="default",transport="http",destination="dest-1",state="healthy"} 1');
+      expect(text).toContain('# HELP aetheros_uptime_seconds Process uptime in seconds');
+      expect(text).toContain('# TYPE aetheros_uptime_seconds gauge');
+      expect(text).toContain('aetheros_uptime_seconds 60');
+      expect(text).toContain('aetheros_delivery_sent_events_total{channel="default",transport="http",destination="dest-1"} 90');
+      expect(text).toContain('aetheros_delivery_health{channel="default",transport="http",destination="dest-1",state="healthy"} 1');
     });
 
     it('escapes label values correctly', () => {
@@ -232,7 +232,7 @@ describe('delivery-metrics', () => {
       const snapshot = extractMetrics(makeHealthSummary([dest1, dest2]), 1000, []);
       const text = toPrometheusText(snapshot);
 
-      const helpCount = (text.match(/# HELP plugcore_delivery_sent_events_total/g) ?? []).length;
+      const helpCount = (text.match(/# HELP aetheros_delivery_sent_events_total/g) ?? []).length;
       expect(helpCount).toBe(1);
     });
   });
@@ -321,35 +321,35 @@ describe('delivery-metrics', () => {
       const snapshot = extractMetrics(makeHealthSummary(), 60000, [], samplingInput);
 
       const successRate = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_sampling_success_rate' && m.labels.channel === 'default',
+        (m) => m.name === 'aetheros_sampling_success_rate' && m.labels.channel === 'default',
       );
       expect(successRate).toBeDefined();
       expect(successRate!.value).toBe(0.5);
       expect(successRate!.type).toBe('gauge');
 
       const errorRate = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_sampling_error_rate' && m.labels.channel === 'default',
+        (m) => m.name === 'aetheros_sampling_error_rate' && m.labels.channel === 'default',
       );
       expect(errorRate!.value).toBe(1.0);
 
       const totalReqs = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_sampling_total_requests' && m.labels.channel === 'default',
+        (m) => m.name === 'aetheros_sampling_total_requests' && m.labels.channel === 'default',
       );
       expect(totalReqs!.value).toBe(200);
       expect(totalReqs!.type).toBe('counter');
 
       const sampled = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_sampling_sampled_responses' && m.labels.channel === 'default',
+        (m) => m.name === 'aetheros_sampling_sampled_responses' && m.labels.channel === 'default',
       );
       expect(sampled!.value).toBe(120);
 
       const droppedSuccess = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_sampling_dropped_by_success_rate' && m.labels.channel === 'default',
+        (m) => m.name === 'aetheros_sampling_dropped_by_success_rate' && m.labels.channel === 'default',
       );
       expect(droppedSuccess!.value).toBe(70);
 
       const droppedSlow = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_sampling_dropped_by_slow_rate' && m.labels.channel === 'default',
+        (m) => m.name === 'aetheros_sampling_dropped_by_slow_rate' && m.labels.channel === 'default',
       );
       expect(droppedSlow!.value).toBe(10);
     });
@@ -358,13 +358,13 @@ describe('delivery-metrics', () => {
       const snapshot = extractMetrics(makeHealthSummary(), 1000, [], samplingInput);
 
       const auditTotal = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_sampling_total_requests' && m.labels.channel === 'audit',
+        (m) => m.name === 'aetheros_sampling_total_requests' && m.labels.channel === 'audit',
       );
       expect(auditTotal).toBeDefined();
       expect(auditTotal!.value).toBe(50);
 
       const auditSampled = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_sampling_sampled_responses' && m.labels.channel === 'audit',
+        (m) => m.name === 'aetheros_sampling_sampled_responses' && m.labels.channel === 'audit',
       );
       expect(auditSampled!.value).toBe(50);
     });
@@ -373,7 +373,7 @@ describe('delivery-metrics', () => {
       const snapshot = extractMetrics(makeHealthSummary(), 1000, [], samplingInput);
 
       const thresholdMs = snapshot.metrics.find(
-        (m) => m.name === 'plugcore_sampling_slow_threshold_ms' && m.labels.channel === 'default',
+        (m) => m.name === 'aetheros_sampling_slow_threshold_ms' && m.labels.channel === 'default',
       );
       expect(thresholdMs).toBeDefined();
       expect(thresholdMs!.value).toBe(3000);
@@ -383,15 +383,15 @@ describe('delivery-metrics', () => {
       const snapshot = extractMetrics(makeHealthSummary(), 1000, [], samplingInput);
       const text = toPrometheusText(snapshot);
 
-      expect(text).toContain('# HELP plugcore_sampling_success_rate');
-      expect(text).toContain('plugcore_sampling_success_rate{channel="default"} 0.5');
-      expect(text).toContain('plugcore_sampling_total_requests{channel="default"} 200');
-      expect(text).toContain('plugcore_sampling_sampled_responses{channel="audit"} 50');
+      expect(text).toContain('# HELP aetheros_sampling_success_rate');
+      expect(text).toContain('aetheros_sampling_success_rate{channel="default"} 0.5');
+      expect(text).toContain('aetheros_sampling_total_requests{channel="default"} 200');
+      expect(text).toContain('aetheros_sampling_sampled_responses{channel="audit"} 50');
     });
 
     it('omits sampling metrics when no sampling input is provided', () => {
       const snapshot = extractMetrics(makeHealthSummary(), 1000, []);
-      const samplingMetrics = snapshot.metrics.filter((m) => m.name.startsWith('plugcore_sampling_'));
+      const samplingMetrics = snapshot.metrics.filter((m) => m.name.startsWith('aetheros_sampling_'));
       expect(samplingMetrics).toHaveLength(0);
     });
   });
@@ -404,7 +404,7 @@ describe('delivery-metrics', () => {
       for (const r of recs) {
         expect(r.name).toBeTruthy();
         expect(r.severity).toMatch(/^(warning|critical)$/);
-        expect(r.metric).toMatch(/^plugcore_/);
+        expect(r.metric).toMatch(/^aetheros_/);
         expect(r.condition).toBeTruthy();
         expect(r.description).toBeTruthy();
         expect(r.promqlExample).toBeTruthy();

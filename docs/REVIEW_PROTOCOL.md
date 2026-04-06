@@ -1,4 +1,4 @@
-# PlugCore Review Protocol
+# Aetheros Review Protocol
 
 > **Purpose:** Run a separate post-build audit and bug-fix workflow without replacing `AGENTS.md` or [`docs/PROGRESS_TRACKER.md`](./PROGRESS_TRACKER.md).
 > **Activation:** This workflow is active only when the user prompt explicitly says `Review mode` and instructs the agent to read this file and [`docs/REVIEW_TRACKER.md`](./REVIEW_TRACKER.md) after the normal repo docs.

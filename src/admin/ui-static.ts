@@ -30,9 +30,9 @@ export function getOperatorUiUnavailableHtml(): string {
   return [
     '<!DOCTYPE html>',
     '<html lang="en">',
-    '<head><meta charset="utf-8"><title>PlugCore UI Build Missing</title></head>',
+    '<head><meta charset="utf-8"><title>Aetheros UI Build Missing</title></head>',
     '<body>',
-    '<h1>PlugCore React UI assets are not built</h1>',
+    '<h1>Aetheros React UI assets are not built</h1>',
     '<p>Run <code>npm run ui:build</code> for a production build or <code>npm run ui:dev</code> for the Vite dev server.</p>',
     '</body>',
     '</html>',

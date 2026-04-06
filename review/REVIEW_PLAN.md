@@ -1,11 +1,11 @@
-# PlugCore Review Plan
+# Aetheros Review Plan
 
 > Independent review/audit/improvement system.
 > Does NOT modify or interact with `docs/PROGRESS_TRACKER.md`, `docs/MASTER_PLAN.md`, or `AGENTS.md`.
 
 ## Scope
 
-This plan defines 43 review slices across 9 phases covering every source directory in PlugCore.
+This plan defines 43 review slices across 9 phases covering every source directory in Aetheros.
 Each slice performs a full cycle: deep inspect, audit, dry-run reasoning, bug identification, fix, lint fix, track.
 
 ## Phase Overview
@@ -188,12 +188,12 @@ Each slice performs a full cycle: deep inspect, audit, dry-run reasoning, bug id
 **Functions to audit (loader.ts):**
 - `loadConfig` (line 351) -- main entry, verify env override application order, file-not-found handling
 - `loadConfigFile` (line 42) -- YAML parsing, verify handles malformed YAML gracefully
-- `getEnvOverrides` (line 60) -- PLUGCORE_* env collection, verify no accidental capture of unrelated vars
+- `getEnvOverrides` (line 60) -- AETHEROS_* env collection, verify no accidental capture of unrelated vars
 - `applyEnvOverrides` (line 70) -- env -> config merge, verify type coercion in `parseEnvValue` (line 101)
 - `buildEnvironmentOutputs` (line 182, 120+ lines) -- builds outputs from env vars (Datadog, Splunk, Elastic, Loki, OTLP)
 - `normalizeAdminAuthConfig` (line 431) -- API key normalization via `resolveAdminApiKey` (line 177)
 - `normalizeAdminMtlsConfig` (line 481) -- mTLS cert loading, verify file read errors handled
-- `applyPluginEnvOverrides` (line 510) -- PLUGCORE_PLUGIN_* env processing
+- `applyPluginEnvOverrides` (line 510) -- AETHEROS_PLUGIN_* env processing
 
 **Functions to audit (validator.ts):**
 - `validateConfig` (line 80) -- full bootstrap validation

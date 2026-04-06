@@ -1711,7 +1711,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Imported config translated into a PlugCore logging-config draft. */
+            /** @description Imported config translated into a Aetheros logging-config draft. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1760,7 +1760,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Current PlugCore logging config rendered in the requested export format. */
+            /** @description Current Aetheros logging config rendered in the requested export format. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1798,7 +1798,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Built-in config recipes for common PlugCore scenarios. */
+            /** @description Built-in config recipes for common Aetheros scenarios. */
             200: {
                 headers: {
                     [name: string]: unknown;

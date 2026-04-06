@@ -361,7 +361,7 @@ export function SpilloverPage(): JSX.Element {
           title={runtimeLoading ? 'Loading spillover runtime.' : 'Spillover operations unavailable.'}
           message={runtimeLoading
             ? 'Gathering backlog, replay, and purge posture for each spillover-aware destination.'
-            : 'PlugCore could not load spillover operations. Check the admin API and retry.'}
+            : 'Aetheros could not load spillover operations. Check the admin API and retry.'}
           tone={runtimeLoading ? 'loading' : 'error'}
         />
       ) : (

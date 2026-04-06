@@ -69,8 +69,8 @@ const SETUP_MILESTONES: SetupMilestoneDefinition[] = [
     label: 'Upstream target',
     route: '/setup',
     capabilityId: 'guided-setup',
-    fallbackSummary: 'Point PlugCore at the upstream service you want to observe.',
-    incompleteMessage: 'Connect PlugCore to the upstream service you want to observe first.',
+    fallbackSummary: 'Point Aetheros at the upstream service you want to observe.',
+    incompleteMessage: 'Connect Aetheros to the upstream service you want to observe first.',
   },
   {
     id: 'localOutputs',
@@ -85,7 +85,7 @@ const SETUP_MILESTONES: SetupMilestoneDefinition[] = [
     label: 'Remote destinations',
     route: '/outputs',
     capabilityId: 'destination-workflows',
-    fallbackSummary: 'Add HTTP, OTLP, or sink destinations when you are ready to ship logs out of PlugCore.',
+    fallbackSummary: 'Add HTTP, OTLP, or sink destinations when you are ready to ship logs out of Aetheros.',
     incompleteMessage: 'You have no remote destinations yet. Set one up to ship logs to your monitoring stack.',
   },
   {
@@ -93,7 +93,7 @@ const SETUP_MILESTONES: SetupMilestoneDefinition[] = [
     label: 'Privacy & redaction',
     route: '/processing',
     capabilityId: 'redaction',
-    fallbackSummary: 'Protect sensitive fields with redaction or masking before logs leave PlugCore.',
+    fallbackSummary: 'Protect sensitive fields with redaction or masking before logs leave Aetheros.',
     incompleteMessage: 'Add redaction or masking so sensitive fields are protected before logs leave the sidecar.',
   },
   {

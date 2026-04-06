@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { TLSSocket } from 'node:tls';
 import pino from 'pino';
-import { PlugCoreServer } from '../../src/core/server.js';
+import { AetherosServer } from '../../src/core/server.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 import { AdminServer } from '../../src/admin/server.js';
 import {
@@ -153,7 +153,7 @@ async function createHttpsLogIntake(
 }
 
 function createTempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-logging-remote-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-logging-remote-'));
 }
 
 describe('remote logging delivery integration', () => {
@@ -196,7 +196,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -280,7 +280,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -393,7 +393,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -495,7 +495,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -591,7 +591,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -654,7 +654,7 @@ describe('remote logging delivery integration', () => {
             url: `${intake.url}/api/v2/logs`,
             datadog: {
               apiKey: 'dd-test-key',
-              source: 'plugcore',
+              source: 'aetheros',
               tags: ['team:platform'],
             },
           },
@@ -673,7 +673,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -696,7 +696,7 @@ describe('remote logging delivery integration', () => {
     expect(intake.requests[0].headers['dd-api-key']).toBe('dd-test-key');
     const payload = JSON.parse(intake.requests[1].body);
     expect(payload[0]).toEqual(expect.objectContaining({
-      ddsource: 'plugcore',
+      ddsource: 'aetheros',
       message: 'response sent',
       eventType: 'http.response',
     }));
@@ -735,7 +735,7 @@ describe('remote logging delivery integration', () => {
               value: 'splunk-token',
             },
             profileConfig: {
-              sourcetype: 'plugcore:json',
+              sourcetype: 'aetheros:json',
               index: 'gateway',
               fields: {
                 team: 'platform',
@@ -757,7 +757,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -780,8 +780,8 @@ describe('remote logging delivery integration', () => {
     expect(intake.requests[0].headers.authorization).toBe('Splunk splunk-token');
     const [payload] = intake.requests[0].body.trim().split('\n').map((line) => JSON.parse(line));
     expect(payload).toEqual(expect.objectContaining({
-      source: 'plugcore',
-      sourcetype: 'plugcore:json',
+      source: 'aetheros',
+      sourcetype: 'aetheros:json',
       index: 'gateway',
       fields: expect.objectContaining({
         service: expect.any(String),
@@ -826,10 +826,10 @@ describe('remote logging delivery integration', () => {
             url: `${intake.url}/_bulk`,
             profileConfig: {
               dataStream: {
-                dataset: 'plugcore.http',
+                dataset: 'aetheros.http',
                 namespace: 'production',
               },
-              pipeline: 'plugcore-http',
+              pipeline: 'aetheros-http',
             },
           },
         ],
@@ -852,7 +852,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -883,8 +883,8 @@ describe('remote logging delivery integration', () => {
     const [action, document] = intake.requests[0].body.trim().split('\n').map((line) => JSON.parse(line));
     expect(action).toEqual({
       create: {
-        _index: 'logs-plugcore.http-production',
-        pipeline: 'plugcore-http',
+        _index: 'logs-aetheros.http-production',
+        pipeline: 'aetheros-http',
       },
     });
     expect(document).toEqual(expect.objectContaining({
@@ -902,11 +902,11 @@ describe('remote logging delivery integration', () => {
       },
       data_stream: {
         type: 'logs',
-        dataset: 'plugcore.http',
+        dataset: 'aetheros.http',
         namespace: 'production',
       },
       event: {
-        dataset: 'plugcore.http',
+        dataset: 'aetheros.http',
       },
     }));
 
@@ -921,11 +921,11 @@ describe('remote logging delivery integration', () => {
         format: 'ndjson',
         profileConfig: {
           action: 'create',
-          index: 'logs-plugcore.http-production',
-          pipeline: 'plugcore-http',
+          index: 'logs-aetheros.http-production',
+          pipeline: 'aetheros-http',
           dataStream: {
             type: 'logs',
-            dataset: 'plugcore.http',
+            dataset: 'aetheros.http',
             namespace: 'production',
           },
         },
@@ -996,7 +996,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -1113,7 +1113,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -1233,7 +1233,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -1317,7 +1317,7 @@ describe('remote logging delivery integration', () => {
             },
             datadog: {
               apiKey: 'dd-test-key',
-              source: 'plugcore',
+              source: 'aetheros',
             },
           },
           {
@@ -1361,7 +1361,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -1418,11 +1418,11 @@ describe('remote logging delivery integration', () => {
     const logRecord = otlpPayload.resourceLogs[0].scopeLogs[0].logRecords[0];
     expect(logRecord.attributes).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        key: 'plugcore.channel',
+        key: 'aetheros.channel',
         value: { stringValue: 'audit' },
       }),
       expect.objectContaining({
-        key: 'plugcore.event_type',
+        key: 'aetheros.event_type',
         value: { stringValue: 'http.response' },
       }),
     ]));
@@ -1499,7 +1499,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -1620,7 +1620,7 @@ describe('remote logging delivery integration', () => {
     await expect.poll(() => intake.requests.length).toBe(2);
     const diagnosticPayload = JSON.parse(intake.requests[1].body);
     expect(diagnosticPayload[0]).toEqual(expect.objectContaining({
-      eventType: 'plugcore.delivery.test',
+      eventType: 'aetheros.delivery.test',
       diagnostic: expect.objectContaining({
         destinationId: 'remote-main',
       }),
@@ -1695,7 +1695,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -1819,7 +1819,7 @@ describe('remote logging delivery integration', () => {
       buildPayload({ event, config }) {
         return {
           event: event.shaped,
-          source: typeof config.source === 'string' ? config.source : 'plugcore',
+          source: typeof config.source === 'string' ? config.source : 'aetheros',
         };
       },
     });
@@ -1857,7 +1857,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -1988,7 +1988,7 @@ describe('remote logging delivery integration', () => {
     const diagnosticPayload = JSON.parse(intake.requests[1].body);
     expect(diagnosticPayload[0]).toEqual({
       event: expect.objectContaining({
-        eventType: 'plugcore.delivery.test',
+        eventType: 'aetheros.delivery.test',
       }),
       source: 'orders-api',
     });
@@ -2058,7 +2058,7 @@ describe('remote logging delivery integration', () => {
       },
     });
 
-    const proxyServer = new PlugCoreServer({
+    const proxyServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -2082,11 +2082,11 @@ describe('remote logging delivery integration', () => {
     const logRecord = payload.resourceLogs[0].scopeLogs[0].logRecords[0];
     expect(logRecord.attributes).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        key: 'plugcore.channel',
+        key: 'aetheros.channel',
         value: { stringValue: 'audit' },
       }),
       expect.objectContaining({
-        key: 'plugcore.event_type',
+        key: 'aetheros.event_type',
         value: { stringValue: 'http.response' },
       }),
     ]));

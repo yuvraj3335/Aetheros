@@ -43,7 +43,7 @@ describe('logging OTLP delivery manager', () => {
   const tempDirs: string[] = [];
 
   function createTempDir(): string {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-otlp-spillover-'));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-otlp-spillover-'));
     tempDirs.push(directory);
     return directory;
   }
@@ -72,7 +72,7 @@ describe('logging OTLP delivery manager', () => {
       id: 'otlp-1',
       protocol: 'http/json',
       url: 'http://collector:4318/v1/logs',
-      scopeName: 'plugcore.logging',
+      scopeName: 'aetheros.logging',
       scopeVersion: '4.0.0',
     }));
   });
@@ -184,7 +184,7 @@ describe('logging OTLP delivery manager', () => {
         resourceAttributes: {
           'service.namespace': 'platform',
         },
-        scopeName: 'plugcore.logging',
+        scopeName: 'aetheros.logging',
         scopeVersion: '4.0.0',
       },
     }));
@@ -455,7 +455,7 @@ describe('logging OTLP delivery manager', () => {
 
     expect(logRecord.attributes).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        key: 'plugcore.enrichments',
+        key: 'aetheros.enrichments',
         value: expect.objectContaining({
           kvlistValue: expect.objectContaining({
             values: expect.arrayContaining([
@@ -720,12 +720,12 @@ describe('logging OTLP delivery manager', () => {
     const diagnosticRecord = diagnosticPayload.resourceLogs[0].scopeLogs[0].logRecords[0];
     expect(diagnosticRecord.attributes).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        key: 'plugcore.enrichments',
+        key: 'aetheros.enrichments',
         value: expect.objectContaining({
           kvlistValue: expect.objectContaining({
             values: expect.arrayContaining([
               expect.objectContaining({
-                key: 'plugcore.delivery.test',
+                key: 'aetheros.delivery.test',
                 value: { boolValue: true },
               }),
             ]),

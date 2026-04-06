@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 # review-loop.sh
 #
-# Runs the PlugCore review/bug-bounty/improvement agent in a continuous loop.
+# Runs the Aetheros review/bug-bounty/improvement agent in a continuous loop.
 # Each iteration launches a fresh `codex exec` context that picks one review
 # slice from review/REVIEW_TRACKER.md, audits it, fixes bugs, and updates
 # the tracker. Completely independent from agent-loop.sh.
@@ -245,7 +245,7 @@ _on_exit() {
   echo " Total elapsed     : $(_elapsed $elapsed)"
   echo "----------------------------------------------------"
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] Interrupted. Iterations=$ITERATION Slices=$SLICES_COMPLETED_TOTAL Elapsed=$(_elapsed $elapsed)" >> "$LOG_FILE"
-  _notify "PlugCore Review Loop" "Stopped after $ITERATION iterations, $SLICES_COMPLETED_TOTAL slices done."
+  _notify "Aetheros Review Loop" "Stopped after $ITERATION iterations, $SLICES_COMPLETED_TOTAL slices done."
   trap '' INT TERM
   kill 0 2>/dev/null
   exit 0
@@ -258,7 +258,7 @@ trap _on_exit INT TERM
 
 echo ""
 echo "========================================================"
-echo "           PlugCore Review Loop"
+echo "           Aetheros Review Loop"
 echo "========================================================"
 printf  "  Repo      : %s\n" "$REPO_DIR"
 printf  "  Max runs  : %s (0 = no cap)\n" "$MAX_ITERATIONS"
@@ -270,7 +270,7 @@ echo ""
 _preflight
 echo ""
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] review-loop started (max=$MAX_ITERATIONS delay=${DELAY_BETWEEN_RUNS}s auto_push=$AUTO_PUSH)" >> "$LOG_FILE"
-_notify "PlugCore Review Loop" "Loop started. Running until all slices reviewed."
+_notify "Aetheros Review Loop" "Loop started. Running until all slices reviewed."
 
 # -- Main loop --
 
@@ -301,7 +301,7 @@ while true; do
   : > "$RAW_LOG"
 
   # --- Write prompt to temp file ---
-  PROMPT_FILE="$(mktemp /tmp/plugcore-review-prompt-XXXXXX)"
+  PROMPT_FILE="$(mktemp /tmp/aetheros-review-prompt-XXXXXX)"
   _build_prompt "$PROMPT_TYPE" > "$PROMPT_FILE"
 
   # --- Run Codex ---
@@ -365,7 +365,7 @@ while true; do
     printf "   Total time  : %s\n" "$(_elapsed $TOTAL_ELAPSED)"
     echo "========================================================"
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] All done. Iterations=$ITERATION Slices=$SLICES_COMPLETED_TOTAL Elapsed=$(_elapsed $TOTAL_ELAPSED)" >> "$LOG_FILE"
-    _notify "PlugCore Review Loop" "All slices complete! $SLICES_COMPLETED_TOTAL slices in $(_elapsed $TOTAL_ELAPSED)."
+    _notify "Aetheros Review Loop" "All slices complete! $SLICES_COMPLETED_TOTAL slices in $(_elapsed $TOTAL_ELAPSED)."
     break
   fi
   _log "Slices still pending: $PENDING_AFTER"
@@ -379,7 +379,7 @@ while true; do
     if [[ $STUCK_COUNTER -ge $MAX_STUCK_ITERATIONS ]]; then
       echo ""
       _log "ABORT: No progress for $MAX_STUCK_ITERATIONS consecutive iterations. Stopping to prevent token burn."
-      _notify "PlugCore Review Loop -- STUCK" "No progress for $MAX_STUCK_ITERATIONS runs. Stopped."
+      _notify "Aetheros Review Loop -- STUCK" "No progress for $MAX_STUCK_ITERATIONS runs. Stopped."
       break
     fi
   else
@@ -389,7 +389,7 @@ while true; do
   # --- Safety cap ---
   if [[ $MAX_ITERATIONS -gt 0 && $ITERATION -ge $MAX_ITERATIONS ]]; then
     _log "Reached max iterations ($MAX_ITERATIONS). Stopping."
-    _notify "PlugCore Review Loop" "Max iterations reached. $PENDING_AFTER slices pending."
+    _notify "Aetheros Review Loop" "Max iterations reached. $PENDING_AFTER slices pending."
     break
   fi
 

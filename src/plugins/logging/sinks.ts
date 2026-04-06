@@ -16,7 +16,7 @@ import {
 } from './delivery-controls.js';
 import {
   cloneValue,
-  DEFAULT_PLUGCORE_SERVICE_VERSION,
+  DEFAULT_AETHEROS_SERVICE_VERSION,
   isPlainObject,
 } from './shared.js';
 import type {
@@ -436,16 +436,16 @@ function parseBufferedHttpSinkConfig(
 
 function createBufferedHttpDiagnosticEvent(id: string, profile: string): Record<string, unknown> {
   return {
-    msg: 'PlugCore sink diagnostic',
-    eventType: 'plugcore.delivery.test',
+    msg: 'Aetheros sink diagnostic',
+    eventType: 'aetheros.delivery.test',
     outcome: 'success',
     timestamp: new Date().toISOString(),
     requestId: `sink-test-${id}`,
     correlationId: `sink-test-${id}`,
-    serviceName: 'plugcore',
-    serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
+    serviceName: 'aetheros',
+    serviceVersion: DEFAULT_AETHEROS_SERVICE_VERSION,
     environment: process.env.NODE_ENV ?? 'development',
-    hostname: 'plugcore',
+    hostname: 'aetheros',
     diagnostic: {
       sinkId: id,
       profile,

@@ -27,7 +27,7 @@
 <!-- Changed 2026-03-31: P77-T2 completed the OTLP delivery hot-path sizing follow-through; OTLP entries are now prepared once for queue sizing and batch assembly, and the shared-backpressure evaluation concluded the existing channel-level deliveryHealth summary remains the supported cross-transport pressure signal because HTTP/OTLP bounded-block waits already overlap within a channel. -->
 <!-- Changed 2026-03-31: P78 completed after extracting the remaining logging-plugin lifecycle, hook orchestration, runtime-control, and helper glue into focused sibling modules; P79 is now the only queued post-review hardening phase on the same React/OpenAPI stack. -->
 <!-- Changed 2026-03-31: P79-T1 completed by decomposing the admin API and logging plugin megasuites into focused helper-backed domain suites; P79 remains active on the same React/OpenAPI stack with browser E2E harness work next. -->
-<!-- Changed 2026-03-31: P79-T2 completed by adding a first-class Playwright harness around the real Fastify-served React UI and in-process PlugCore/Admin stack; P79 remains active on the same React/OpenAPI stack with only P79-T3 next. -->
+<!-- Changed 2026-03-31: P79-T2 completed by adding a first-class Playwright harness around the real Fastify-served React UI and in-process Aetheros/Admin stack; P79 remains active on the same React/OpenAPI stack with only P79-T3 next. -->
 <!-- Changed 2026-03-31: P79-T3 completed by isolating Fastify app setup, admin bootstrap/service assembly, route composition, and shutdown orchestration out of src/admin/server.ts; P79 is now complete and all seeded roadmap work through P79 is done on the same React/OpenAPI stack. -->
 <!-- Changed 2026-04-03: added Section 11 (UI Design Quality Standards and Direction) after user review confirmed functional completeness but persistent visual immaturity. P80 is now the active phase on the same React/OpenAPI/Fastify stack. -->
 <!-- Changed 2026-04-03: completed P80-T2 across Dashboard and the runtime routes, and advanced the active P80 slice to P80-T3 without changing the shipped React/OpenAPI/Fastify architecture. -->
@@ -66,7 +66,7 @@
 <!-- Changed 2026-04-04: completed P81-T6 on the same React/OpenAPI/Fastify architecture by adding a dedicated admin auth audit logger for success, failure, and rate-limit events in src/admin/auth.ts, documenting the shipped audit stream, closing P81, and advancing the active hardening slice to P82-T1 without changing route/data-flow architecture. -->
 <!-- Changed 2026-04-04: completed P82-T1 on the same React/OpenAPI/Fastify architecture by adding a dedicated `admin.host` config contract that defaults the admin listener to `127.0.0.1`, preserving zero-config local flows while requiring explicit opt-in for remote admin exposure, and advancing the active hardening slice to P82-T2 without changing route/data-flow architecture. -->
 <!-- Changed 2026-04-04: completed P82-T2 on the same React/OpenAPI/Fastify architecture by adding admin/viewer API-key RBAC with default-admin compatibility, enforcing viewer `403` responses on mutating admin operations, and advancing the active hardening slice to P82-T3 without changing route/data-flow architecture. -->
-<!-- Changed 2026-04-04: completed P82-T3 on the same React/OpenAPI/Fastify architecture by documenting the browser-auth CSRF threat model, capturing the boundary between PlugCore's explicit-header browser flow and upstream ambient browser auth, and advancing the active hardening slice to P82-T4 without changing route/data-flow architecture. -->
+<!-- Changed 2026-04-04: completed P82-T3 on the same React/OpenAPI/Fastify architecture by documenting the browser-auth CSRF threat model, capturing the boundary between Aetheros's explicit-header browser flow and upstream ambient browser auth, and advancing the active hardening slice to P82-T4 without changing route/data-flow architecture. -->
 <!-- Changed 2026-04-04: completed P110-T1 by making the 2026-04-04 re-audit canonical in the architecture docs, reclassifying P100–P106 as partial success, invalidating P106-T2 certification, and advancing the active UI implementation slice to P111 without changing the shipped React/OpenAPI/Fastify architecture. -->
 <!-- Changed 2026-04-04: completed P111-T1 on the same React/OpenAPI/Fastify architecture by reducing the desktop primary sidebar to 9 destinations, preserving the 6 secondary shell routes as contextual delivery/configuration subnavs and deep-link aliases, capturing Playwright evidence under output/playwright/p111-t1/, and advancing the active shell-recovery slice to P111-T2 without changing route/data-flow architecture. -->
 <!-- Changed 2026-04-04: completed P111-T2 on the same React/OpenAPI/Fastify architecture by compressing the shared shell into a single-line desktop topbar plus one-row contextual subnav, bringing contextual-route shell chrome within the 96px budget while preserving one-screen mobile drawer scanability, and advancing the active shell-recovery slice to P112-T1 without changing route/data-flow architecture. -->
@@ -119,9 +119,9 @@
 
 ## 1. Purpose
 
-This document captures the architecture direction for PlugCore's admin API backend, operator UI, API contract strategy, and enterprise security posture. It supersedes the V1 architecture plan (phases P59–P63, now complete) and defines the V2 migration (phases P64–P69) required to make PlugCore ready for huge teams and enterprise deployments.
+This document captures the architecture direction for Aetheros's admin API backend, operator UI, API contract strategy, and enterprise security posture. It supersedes the V1 architecture plan (phases P59–P63, now complete) and defines the V2 migration (phases P64–P69) required to make Aetheros ready for huge teams and enterprise deployments.
 
-The V1 migration delivered meaningful improvements — a service layer, SSE-based data flow, shared TypeScript types, and a hand-rolled reactive rendering layer. However, the V1 approach was designed for a small-team sidecar product and does not scale to the enterprise positioning PlugCore now targets. This document explains why, and what replaces it.
+The V1 migration delivered meaningful improvements — a service layer, SSE-based data flow, shared TypeScript types, and a hand-rolled reactive rendering layer. However, the V1 approach was designed for a small-team sidecar product and does not scale to the enterprise positioning Aetheros now targets. This document explains why, and what replaces it.
 
 ---
 
@@ -145,7 +145,7 @@ The V1 architecture migration (completed 2026-03-29) addressed the most urgent s
 
 > **Historical context — resolved by V2 migration (P64–P68).** The problems described in this section were the motivation for the V2 enterprise architecture migration. All items below have been addressed: the hand-rolled reactive layer was replaced by React/Vite (P67–P68), the shared TypeScript types were replaced by an OpenAPI 3.1 contract with generated types (P64), the PluginRegistry coupling was eliminated by a strict plugin-facing interface boundary (P66), admin API security was added (P65), and enterprise operability documentation was shipped (P69). This section is retained for architectural context only — it does not describe the current system.
 
-Despite the V1 improvements, several structural problems remained that blocked PlugCore's enterprise ambitions.
+Despite the V1 improvements, several structural problems remained that blocked Aetheros's enterprise ambitions.
 
 ### 3.1 UI Rendering — Hand-Rolled Reactive Layer Does Not Scale for Enterprise
 
@@ -183,7 +183,7 @@ The admin API listens on port 9090 with zero authentication or authorization. An
 
 ### 3.5 No Enterprise Operability Documentation
 
-PlugCore has no SRE runbooks, failure mode documentation, data retention policies, or privacy impact assessments. Enterprise adoption requires these artifacts before a security or compliance review can approve deployment.
+Aetheros has no SRE runbooks, failure mode documentation, data retention policies, or privacy impact assessments. Enterprise adoption requires these artifacts before a security or compliance review can approve deployment.
 
 ---
 
@@ -199,7 +199,7 @@ We are lifting this constraint for the following reasons:
 
 2. **Enterprise scalability requires standard tooling.** Large teams cannot onboard onto a bespoke rendering engine. Enterprise frontend work requires standard component testing (React Testing Library), standard state management (TanStack Query, Zustand), standard routing (React Router), and standard IDE support (JSX/TSX autocomplete, ESLint plugins, Storybook).
 
-3. **Modern bundlers preserve the single-process model.** Vite produces a static `dist/` folder of HTML, CSS, and JS files. Fastify can serve these files with a single `@fastify/static` registration or even inline them into a single HTML response. The deployment model does not change — PlugCore remains a single-process sidecar. The build pipeline runs at development time, not at deployment time.
+3. **Modern bundlers preserve the single-process model.** Vite produces a static `dist/` folder of HTML, CSS, and JS files. Fastify can serve these files with a single `@fastify/static` registration or even inline them into a single HTML response. The deployment model does not change — Aetheros remains a single-process sidecar. The build pipeline runs at development time, not at deployment time.
 
 4. **The "read the source" DX goal is better served by standard code.** A React component written in TSX with React Router and TanStack Query is more readable to more developers than a tagged-template-literal component using a custom `h()`/`render()`/`component()` API. Standard patterns are documentation.
 
@@ -235,7 +235,7 @@ We are lifting this constraint for the following reasons:
 
 **Development workflow:** `vite dev` runs a local dev server with HMR that proxies API calls to the Fastify backend. This gives frontend developers instant feedback without rebuilding the backend.
 
-**Production serving:** Fastify registers a static file handler for the `dist/` folder. All non-API routes fall through to `index.html` for client-side routing. The deployment model is unchanged — `docker run` or `npx plugcore` serves both the API and the UI.
+**Production serving:** Fastify registers a static file handler for the `dist/` folder. All non-API routes fall through to `index.html` for client-side routing. The deployment model is unchanged — `docker run` or `npx aetheros` serves both the API and the UI.
 
 ### 5.3 API Contract: OpenAPI 3.1
 
@@ -269,11 +269,11 @@ Add authentication and authorization to the Fastify admin server.
 
 **Approach:**
 
-1. **API key authentication.** Support static API keys configured via environment variable (`PLUGCORE_ADMIN_API_KEY`) or config file. Requests must include the key in an `Authorization: Bearer <key>` header or `X-API-Key` header.
+1. **API key authentication.** Support static API keys configured via environment variable (`AETHEROS_ADMIN_API_KEY`) or config file. Requests must include the key in an `Authorization: Bearer <key>` header or `X-API-Key` header.
 2. **Optional mTLS.** For enterprise deployments, support mutual TLS on the admin port using the existing transport-security infrastructure.
 3. **Role-based access (future).** The initial implementation supports a single admin role. The authentication middleware is designed to be extended with role-based access control in a future phase.
 4. **Audit trail.** All mutating API calls log the authenticated actor identity (API key name or certificate CN) alongside the existing config-history change records, and the auth layer emits structured success, failure, and rate-limit events through a dedicated audit logger for enterprise monitoring.
-5. **Opt-in for local development.** Authentication is disabled by default when PlugCore runs in `--target` quick-start mode or when no API key is configured. This preserves the zero-friction local dev experience.
+5. **Opt-in for local development.** Authentication is disabled by default when Aetheros runs in `--target` quick-start mode or when no API key is configured. This preserves the zero-friction local dev experience.
 
 ### 5.6 State Management: TanStack Query + SSE
 
@@ -326,7 +326,7 @@ The migration is sequenced to minimize risk and deliver value incrementally. Eac
 - Refactor admin services to depend on interfaces instead of concrete plugin classes.
 - Remove `PluginRegistry` references from the admin API layer.
 - Ensure service-level unit tests use mocked interface implementations.
-- **Delivered:** `src/admin/interfaces/plugins.ts` now defines the admin-facing plugin contracts, `src/plugins/admin-plugin-catalog.ts` adapts registry-backed plugins outside `src/admin/`, admin services/context/server consume `IPluginCatalog` and `ILoggingPluginRuntime` instead of `PluginRegistry`, `plugcore start` now passes the same interface boundary into the admin server, and the service-unit suite uses mocked interface fixtures instead of live registry instances.
+- **Delivered:** `src/admin/interfaces/plugins.ts` now defines the admin-facing plugin contracts, `src/plugins/admin-plugin-catalog.ts` adapts registry-backed plugins outside `src/admin/`, admin services/context/server consume `IPluginCatalog` and `ILoggingPluginRuntime` instead of `PluginRegistry`, `aetheros start` now passes the same interface boundary into the admin server, and the service-unit suite uses mocked interface fixtures instead of live registry instances.
 - **Dependencies:** P64 (services must return OpenAPI-typed responses).
 - **Risk:** Medium. Interface extraction requires careful behavior preservation. Existing integration tests provide safety net.
 
@@ -361,7 +361,7 @@ The migration is sequenced to minimize risk and deliver value incrementally. Eac
 - **Status:** done (2026-03-29)
 - Create SRE runbooks for common operational scenarios (delivery degradation, spillover exhaustion, admin API unavailability, config rollback procedures).
 - Document failure modes and recovery procedures for each delivery transport.
-- Create data privacy and retention documentation (what PlugCore stores, where, for how long, how to purge).
+- Create data privacy and retention documentation (what Aetheros stores, where, for how long, how to purge).
 - Create security hardening guide (admin API authentication, mTLS setup, network segmentation recommendations).
 - **Delivered:** `docs/SRE_RUNBOOKS.md`, `docs/FAILURE_MODES.md`, `docs/DATA_PRIVACY_AND_RETENTION.md`, and `docs/SECURITY_HARDENING.md`, each cross-checked against the shipped proxy, delivery, auth, admin, and React UI implementation.
 - **Dependencies:** P65 (security documentation requires the auth implementation to be complete).
@@ -406,7 +406,7 @@ The next UI, review carry-forward, and hardening work does **not** reopen archit
 - A direct code audit also confirmed several non-UI-polish gaps that deserved their own seeded work: the admin server still relied on plain `app.close()` while the proxy server had explicit timeout-based teardown, `src/cli/commands/start.ts` still registered async shutdown handlers without a re-entrancy guard, the largest unit tests still lived in multi-thousand-line files, and the repo still lacked a first-class browser E2E harness wired into package scripts. `P78` closes the shutdown and logging-plugin modularity items; `P79` carries the remaining testability and browser-regression gaps.
 - `P78` is complete: the lifecycle and backend modularity follow-through now covers admin/proxy shutdown parity, CLI shutdown hardening, and logging-plugin orchestration extraction on the same React/OpenAPI/Fastify stack.
 - `P79-T1` is complete: the largest admin and logging-plugin unit megafiles were decomposed into focused helper-backed domain suites so failures localize more clearly without reducing behavioral coverage.
-- `P79-T2` is complete: the repo now ships a first-class Playwright harness, wired into package scripts and README guidance, that boots the real PlugCore/Admin stack in-process and covers dashboard first-run guidance, guided setup apply, config-history rollback, and SSE/React Query live updates through the Fastify-served `/ui` path.
+- `P79-T2` is complete: the repo now ships a first-class Playwright harness, wired into package scripts and README guidance, that boots the real Aetheros/Admin stack in-process and covers dashboard first-run guidance, guided setup apply, config-history rollback, and SSE/React Query live updates through the Fastify-served `/ui` path.
 - `P79-T3` is complete: admin app construction now isolates Fastify transport/auth/OpenAPI/static setup, runtime bootstrap/service assembly, route composition, and shutdown orchestration into focused modules while preserving one Fastify process, the same admin contracts, and the same bounded SSE/keep-alive teardown behavior.
 
 These phases are explicitly **not** a third migration. Do not reopen the framework, routing, data-fetching, API-contract, or build-tool choices unless a new user directive changes scope. With `P79` complete, there is no remaining seeded architecture/testability hardening task on this stack until the roadmap is extended again by user direction.
@@ -434,7 +434,7 @@ These are explicit architectural non-goals for the V2 migration. If a future tas
 |----------|---------|
 | **GraphQL** | The API surface is well-defined and resource-oriented. GraphQL adds schema maintenance overhead, query complexity, and a new dependency without meaningful benefit for ~30 endpoints serving a small number of clients. |
 | **WebSocket for real-time data** | SSE (already shipped in P61) is simpler, HTTP-native, works with standard HTTP/2 multiplexing, and sufficient for unidirectional server-to-client push. WebSocket adds connection management complexity for no gain. |
-| **Micro-frontend architecture** | PlugCore is a single product. React component boundaries are sufficient. |
+| **Micro-frontend architecture** | Aetheros is a single product. React component boundaries are sufficient. |
 | **Server-side rendering (Next.js, Remix)** | The UI is a local admin dashboard, not a public-facing website. SSR adds complexity without SEO or first-paint benefits for this use case. |
 | **Separate frontend deployment** | The UI must be served from the same Fastify process. No CDN, no separate origin, no CORS complexity. |
 | **Vue, Svelte, or Angular** | React has the largest ecosystem, the most hiring pool, and the best TypeScript tooling. For a product targeting enterprise teams, React is the safest choice. |
@@ -482,7 +482,7 @@ The hand-rolled `styles.css` (5,185 lines) and custom `ui.tsx` component library
 
 ## 10. Reusable Agent Prompt
 
-The following prompt block can be given to any coding agent working on PlugCore's backend or UI. Copy it as-is or adapt for the specific task.
+The following prompt block can be given to any coding agent working on Aetheros's backend or UI. Copy it as-is or adapt for the specific task.
 
 ```
 ## Architecture Context for Backend + UI Work
@@ -542,11 +542,11 @@ sufficient.
 
 <!-- Changed 2026-04-03: added after user review of the live UI confirmed that functional completeness has been achieved (P70–P79 complete) but visual maturity has not. The P70–P75 redesign work improved the visual foundation; this section defines the quality bar P80 must meet. -->
 
-This section is the source of truth for PlugCore's operator UI design quality standards. It defines what "enterprise-grade" means for every route, what patterns are explicitly prohibited, and what the acceptance criteria are for all P80 work.
+This section is the source of truth for Aetheros's operator UI design quality standards. It defines what "enterprise-grade" means for every route, what patterns are explicitly prohibited, and what the acceptance criteria are for all P80 work.
 
 ### 11.1 Design North Star
 
-The PlugCore operator UI must present as serious, premium software. A senior engineer evaluating PlugCore for enterprise adoption must not find the UI a liability. The product must not feel like a student project, a hackathon prototype, or a feature-complete-but-visually-immature internal tool.
+The Aetheros operator UI must present as serious, premium software. A senior engineer evaluating Aetheros for enterprise adoption must not find the UI a liability. The product must not feel like a student project, a hackathon prototype, or a feature-complete-but-visually-immature internal tool.
 
 Reference standard: Linear, Vercel Dashboard, Stripe Radar, Railway, Tailscale Admin. These products share a quality: calm composition, strong typographic hierarchy, disciplined color restraint, flat surfaces with minimal chrome, and confident control styling. That is the target.
 
@@ -712,7 +712,7 @@ All P93 tasks must satisfy these criteria in addition to the P89–P92 visual cr
 
 ### 11.10 Enterprise UI Recovery Architecture (P100–P106) — Historical Partial Success
 
-The `P99` audit established that PlugCore still needs a more opinionated architecture for shell/navigation, typography, page templates, dense operational surfaces, and review/config screens. `P100–P106` materially improved the product but the 2026-04-04 re-audit (Section 8 of `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`) concluded they did not certify it as enterprise-grade. **The `P106-T2` "no further UI changes required" conclusion is invalidated.** The active path forward is Section 11.11.
+The `P99` audit established that Aetheros still needs a more opinionated architecture for shell/navigation, typography, page templates, dense operational surfaces, and review/config screens. `P100–P106` materially improved the product but the 2026-04-04 re-audit (Section 8 of `docs/ENTERPRISE_UI_RECOVERY_AUDIT.md`) concluded they did not certify it as enterprise-grade. **The `P106-T2` "no further UI changes required" conclusion is invalidated.** The active path forward is Section 11.11.
 
 #### 11.10.1 Shell and Navigation Model
 

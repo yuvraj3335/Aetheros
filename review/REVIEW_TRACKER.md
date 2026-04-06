@@ -1,4 +1,4 @@
-# PlugCore Review Tracker
+# Aetheros Review Tracker
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
@@ -91,7 +91,7 @@
 - **Confidence:** confirmed
 - **Description:** `fromConfig`/`fromConfigObject` accepted `Partial<ServerOptions>` overrides but only applied `port`, `host`, `logger`, and `registry`, silently discarding the rest.
 - **Failure scenario:** Callers overriding the proxy target, trust-proxy mode, request buffering, request-body limits, or bootstrap rules would still get the config-file values at runtime, which could point traffic at the wrong upstream or leave the wrong request-handling behavior enabled.
-- **Recommended fix:** Merge the supported runtime override fields into the constructed `PlugCoreServer` options before creating the instance.
+- **Recommended fix:** Merge the supported runtime override fields into the constructed `AetherosServer` options before creating the instance.
 
 #### Confirmed Bugs Fixed
 - **Location:** `src/core/server.ts:580`, `resolveRequestBodyBufferPlan`
@@ -103,7 +103,7 @@
 
 - **Location:** `src/core/server.ts:393`, `fromConfigObject`
 - **Failure scenario:** Runtime overrides passed to `fromConfig`/`fromConfigObject` were ignored for proxy and request-handling options, so callers could not redirect startup traffic or override server behavior without mutating the config object first.
-- **Root cause:** The bootstrap path only threaded through `port`, `host`, `logger`, and `registry` when constructing `PlugCoreServer`.
+- **Root cause:** The bootstrap path only threaded through `port`, `host`, `logger`, and `registry` when constructing `AetherosServer`.
 - **Code change:** Applied `trustProxy`, `bufferRequestBody`, `maxRequestBodyBytes`, `proxy`, and `rules` overrides when building the `ServerOptions` passed to the constructor.
 - **Why correct:** The public API already advertises `Partial<ServerOptions>` overrides, so honoring the supplied values restores the documented behavior without changing config validation or persisted config snapshots.
 - **Compatibility:** Config-file values remain the default when an override is absent; the change only affects callers that already pass override values.
@@ -478,25 +478,25 @@ _None_
 - **Function:** `applyEnvOverrides` (line 70)
 - **Category:** bug
 - **Confidence:** confirmed
-- **Description:** The top-level env override pass parsed every environment variable as a potential override path instead of requiring the `PLUGCORE_` prefix first.
-- **Failure scenario:** A host environment that exported `SERVER_PORT=7777` or `ADMIN_ENABLED=false` changed PlugCore's bootstrap config even though those variables were not part of the documented PlugCore env namespace.
-- **Recommended fix:** Ignore non-`PLUGCORE_` keys before deriving override sections and fields.
+- **Description:** The top-level env override pass parsed every environment variable as a potential override path instead of requiring the `AETHEROS_` prefix first.
+- **Failure scenario:** A host environment that exported `SERVER_PORT=7777` or `ADMIN_ENABLED=false` changed Aetheros's bootstrap config even though those variables were not part of the documented Aetheros env namespace.
+- **Recommended fix:** Ignore non-`AETHEROS_` keys before deriving override sections and fields.
 
 - **File:** `src/config/validator.ts`
 - **Function:** `validateAdminAuthConfig` (line 393)
 - **Category:** bug
 - **Confidence:** confirmed
 - **Description:** Admin auth secret validation still ran when `admin.enabled` was explicitly `false`, even though the admin server would never start or consume that material.
-- **Failure scenario:** A deployment that disabled the admin server but left placeholder `valueEnv` or mTLS file references in config failed `validateConfig()` and blocked PlugCore startup on secrets that were inactive by configuration.
+- **Failure scenario:** A deployment that disabled the admin server but left placeholder `valueEnv` or mTLS file references in config failed `validateConfig()` and blocked Aetheros startup on secrets that were inactive by configuration.
 - **Recommended fix:** Short-circuit admin auth validation when `admin.enabled === false` and continue enforcing the existing checks only when the admin surface is enabled.
 
 #### Confirmed Bugs Fixed
 - **Location:** `src/config/loader.ts:70`, `applyEnvOverrides`
-- **Failure scenario:** Unprefixed process env vars like `SERVER_PORT` mutated PlugCore server/admin/bootstrap settings during `loadConfig()`.
-- **Root cause:** The override parser stripped `PLUGCORE_` with a plain string replace but never first verified that the key actually belonged to the PlugCore env namespace.
-- **Code change:** Added an early `key.startsWith('PLUGCORE_')` guard and switched the field parsing to `slice('PLUGCORE_'.length)` so only real PlugCore override keys reach the section/field mapper.
-- **Why correct:** Supported `PLUGCORE_*` overrides still behave the same, while unrelated process env values can no longer hijack config loading by coincidence.
-- **Compatibility:** This only removes accidental override behavior for non-`PLUGCORE_` keys; documented PlugCore env overrides and partner bootstrap envs continue to work.
+- **Failure scenario:** Unprefixed process env vars like `SERVER_PORT` mutated Aetheros server/admin/bootstrap settings during `loadConfig()`.
+- **Root cause:** The override parser stripped `AETHEROS_` with a plain string replace but never first verified that the key actually belonged to the Aetheros env namespace.
+- **Code change:** Added an early `key.startsWith('AETHEROS_')` guard and switched the field parsing to `slice('AETHEROS_'.length)` so only real Aetheros override keys reach the section/field mapper.
+- **Why correct:** Supported `AETHEROS_*` overrides still behave the same, while unrelated process env values can no longer hijack config loading by coincidence.
+- **Compatibility:** This only removes accidental override behavior for non-`AETHEROS_` keys; documented Aetheros env overrides and partner bootstrap envs continue to work.
 
 - **Location:** `src/config/validator.ts:393`, `validateAdminAuthConfig`
 - **Failure scenario:** `validateConfig()` rejected configs with `admin.enabled: false` when admin API keys or mTLS references pointed at missing secret material, preventing the proxy from starting even though the admin surface was disabled.
@@ -572,7 +572,7 @@ _None_
 - **Category:** bug
 - **Confidence:** confirmed
 - **Description:** When a `service.pipelines.logs` pipeline existed but its `exporters` list was empty or unreadable, the importer treated that as “no logs pipeline declared” and fell back to importing every exporter from the top-level `exporters` section.
-- **Failure scenario:** A Collector config with `service.pipelines.logs.exporters: []` still imported unrelated exporters such as Datadog outputs that were never wired into the logs pipeline, producing a misleading PlugCore draft instead of failing fast.
+- **Failure scenario:** A Collector config with `service.pipelines.logs.exporters: []` still imported unrelated exporters such as Datadog outputs that were never wired into the logs pipeline, producing a misleading Aetheros draft instead of failing fast.
 - **Recommended fix:** Distinguish “logs pipeline absent” from “logs pipeline present but unreadable,” return no refs for the latter, and surface a direct import error instead of falling back to every exporter.
 
 - **File:** `src/config/interop.ts`
@@ -580,7 +580,7 @@ _None_
 - **Category:** bug
 - **Confidence:** confirmed
 - **Description:** Fluent Bit classic imports built URLs by concatenating `scheme://host:port/path` without normalizing raw IPv6 hosts.
-- **Failure scenario:** A valid Fluent Bit output block with `Host ::1` produced `http://::1:8080/`, which failed PlugCore URL validation and made the import path reject otherwise valid configs.
+- **Failure scenario:** A valid Fluent Bit output block with `Host ::1` produced `http://::1:8080/`, which failed Aetheros URL validation and made the import path reject otherwise valid configs.
 - **Recommended fix:** Bracket raw IPv6 host values before constructing the destination URL.
 
 #### Confirmed Bugs Fixed
@@ -588,7 +588,7 @@ _None_
 - **Failure scenario:** Collector configs with an explicit but empty/unreadable `service.pipelines.logs.exporters` list imported every exporter from the `exporters` section even though none were selected by the logs pipeline.
 - **Root cause:** The importer only checked whether any readable log-exporter refs were collected and treated `0` refs as “no logs pipeline declared,” even when a logs pipeline was present.
 - **Code change:** Added a `sawLogsPipeline` guard, kept the broad fallback only for configs with no logs pipeline at all, and now throw `OpenTelemetry Collector logs pipeline did not declare any readable exporters` when an explicit logs pipeline yields no readable refs.
-- **Why correct:** Import behavior now matches the collector wiring: if the logs pipeline explicitly selects nothing readable, PlugCore stops instead of inventing destinations from unrelated exporters.
+- **Why correct:** Import behavior now matches the collector wiring: if the logs pipeline explicitly selects nothing readable, Aetheros stops instead of inventing destinations from unrelated exporters.
 - **Compatibility:** Existing best-effort fallback for configs that truly omit a logs pipeline is unchanged; only the previously incorrect fallback for declared-but-empty/malformed logs pipelines changes.
 
 - **Location:** `src/config/interop.ts:1734`, `buildFluentBitUrl`
@@ -607,7 +607,7 @@ _None_
 - **Category:** fragile
 - **Confidence:** likely
 - **Description:** The classic parser only accepts single-line `key value` pairs and silently ignores additional indented lines inside `[OUTPUT]` blocks.
-- **Failure scenario:** If operators import classic Fluent Bit output blocks that rely on continued or multi-line values, PlugCore may truncate those values without surfacing a warning.
+- **Failure scenario:** If operators import classic Fluent Bit output blocks that rely on continued or multi-line values, Aetheros may truncate those values without surfacing a warning.
 - **Recommended fix:** Add explicit continuation-line handling or emit a warning when dangling indented lines appear inside an active output block.
 
 #### Validation
@@ -631,7 +631,7 @@ _None_
 - **Function:** `exportDatadogOutputToOtel` (line 1156)
 - **Category:** bug
 - **Confidence:** confirmed
-- **Description:** Datadog exports derived `api.site` only from `output.url`, so valid PlugCore configs that relied on `datadog.site` defaults exported Collector fragments without a site.
+- **Description:** Datadog exports derived `api.site` only from `output.url`, so valid Aetheros configs that relied on `datadog.site` defaults exported Collector fragments without a site.
 - **Failure scenario:** A Datadog output configured with `datadog.site: datadoghq.eu` and no explicit `url` exported a Collector fragment that defaulted back to `datadoghq.com`, changing the destination region.
 - **Recommended fix:** Fall back to `output.datadog.site` whenever the URL is absent and the Datadog profile relies on its normal site-based endpoint defaulting.
 
@@ -640,7 +640,7 @@ _None_
 - **Category:** bug
 - **Confidence:** confirmed
 - **Description:** Explicit non-standard Datadog URLs were exported as partial Datadog collector exporters even though the Collector format cannot reproduce arbitrary Datadog proxy endpoints.
-- **Failure scenario:** A PlugCore Datadog output pointed at an internal proxy such as `https://proxy.internal.example.com/logs` exported as a normal Datadog exporter and would send Collector traffic to the default Datadog site instead of the proxy.
+- **Failure scenario:** A Aetheros Datadog output pointed at an internal proxy such as `https://proxy.internal.example.com/logs` exported as a normal Datadog exporter and would send Collector traffic to the default Datadog site instead of the proxy.
 - **Recommended fix:** Detect custom Datadog URLs, warn, and omit the unsupported exporter rather than serializing a misleading fallback destination.
 
 - **File:** `src/config/interop.ts`
@@ -656,14 +656,14 @@ _None_
 - **Category:** fragile
 - **Confidence:** likely
 - **Description:** Secret-bearing non-Authorization headers still export as plain `${env:...}` strings and re-import as ordinary headers because the interop layer only reconstructs `auth` from Authorization today.
-- **Failure scenario:** A generic OTLP exporter that authenticates with `X-API-Key: ${env:API_KEY}` would round-trip into a PlugCore config whose `headers` map contains the literal placeholder instead of a resolvable auth secret.
+- **Failure scenario:** A generic OTLP exporter that authenticates with `X-API-Key: ${env:API_KEY}` would round-trip into a Aetheros config whose `headers` map contains the literal placeholder instead of a resolvable auth secret.
 - **Recommended fix:** Add first-class support for secret-backed arbitrary auth headers during export/import, or extend the runtime header model so env references in headers are resolved safely.
 
 - **File:** `src/config/interop.ts`
 - **Function:** `buildOtelTlsExport` / `buildSplunkTlsExport` (lines 1396, 1410)
 - **Category:** missing
 - **Confidence:** likely
-- **Description:** The Collector export path only preserves file-backed TLS material and silently drops inline/env/passphrase TLS fields from PlugCore transport configs.
+- **Description:** The Collector export path only preserves file-backed TLS material and silently drops inline/env/passphrase TLS fields from Aetheros transport configs.
 - **Failure scenario:** Outputs that rely on `caEnv`, `certEnv`, `keyEnv`, or passphrase fields can export a Collector fragment that no longer carries the same trust or client-auth material.
 - **Recommended fix:** Surface explicit warnings whenever TLS fields cannot be represented in the target Collector fragment, and decide whether any env/file mapping can be preserved safely.
 
@@ -672,7 +672,7 @@ _None_
 - **Failure scenario:** Datadog outputs that relied on `datadog.site` defaults exported OTel fragments without `api.site`, which silently changed EU/US site selection during Collector migration.
 - **Root cause:** The exporter only tried to infer the Datadog site from `output.url` and ignored the profile-level site field that the runtime resolver already honors when no explicit URL is set.
 - **Code change:** Reused the existing URL-derived site extraction, then fell back to `output.datadog.site` when the URL was absent.
-- **Why correct:** PlugCore's Datadog runtime path already treats `datadog.site` as the source of truth for implicit intake URLs, so the export path now mirrors the same endpoint selection logic.
+- **Why correct:** Aetheros's Datadog runtime path already treats `datadog.site` as the source of truth for implicit intake URLs, so the export path now mirrors the same endpoint selection logic.
 - **Compatibility:** Outputs with explicit standard Datadog intake URLs are unchanged; only site-defaulted Datadog exports now preserve the configured region.
 
 - **Location:** `src/config/interop.ts:1156`, `exportDatadogOutputToOtel`
@@ -683,10 +683,10 @@ _None_
 - **Compatibility:** Only unsupported custom-URL Datadog exports change; supported Datadog outputs still export normally, while unsupported ones now surface a warning and are excluded.
 
 - **Location:** `src/config/interop.ts:1540`, `extractHeaderAndAuthConfig`
-- **Failure scenario:** OTel export/import round-trips for Authorization-based header auth downgraded env-backed credentials into literal headers, bypassing PlugCore's auth secret resolution.
-- **Root cause:** The importer special-cased Bearer auth but preserved other Authorization schemes and bare tokens in the `headers` map, which PlugCore treats as plain static strings.
+- **Failure scenario:** OTel export/import round-trips for Authorization-based header auth downgraded env-backed credentials into literal headers, bypassing Aetheros's auth secret resolution.
+- **Root cause:** The importer special-cased Bearer auth but preserved other Authorization schemes and bare tokens in the `headers` map, which Aetheros treats as plain static strings.
 - **Code change:** Normalized secret-bearing Authorization headers into `auth` config for custom schemes and bare values, while continuing to use the dedicated bearer shape for Bearer tokens.
-- **Why correct:** PlugCore resolves auth secrets through `auth`, not through arbitrary header literals, so reconstructing auth objects preserves both runtime behavior and OTel round-trip fidelity.
+- **Why correct:** Aetheros resolves auth secrets through `auth`, not through arbitrary header literals, so reconstructing auth objects preserves both runtime behavior and OTel round-trip fidelity.
 - **Compatibility:** Imported configs may now surface Authorization credentials under `auth` instead of `headers`, but the generated on-wire header remains the same and secret resolution works again.
 
 #### Safe Cleanup Applied
@@ -715,7 +715,7 @@ _None_
 - test: PASS (`npm test`)
 
 #### Follow-up Items
-- Decide how PlugCore should represent env-backed non-Authorization auth headers in Collector round-trips without losing secret resolution.
+- Decide how Aetheros should represent env-backed non-Authorization auth headers in Collector round-trips without losing secret resolution.
 - Add export warnings or omission policy coverage for TLS secret fields that cannot be represented directly in Collector fragments.
 
 ---
@@ -958,10 +958,10 @@ _None_
 #### Confirmed Bugs Fixed
 - **Location:** `src/core/server.ts`, private policy-resolution and body-handling helper cluster
 - **Failure scenario:** Future policy/body changes would continue to land in the same monolithic public server module, which raised regression risk across unrelated request orchestration, startup/shutdown behavior, and the exported server entrypoint.
-- **Root cause:** `src/core/server.ts` bundled logging policy caching, trace-priority resolution, request-body planning, response capture planning, and body buffering directly into the public `PlugCoreServer` implementation instead of isolating those internals behind focused modules.
+- **Root cause:** `src/core/server.ts` bundled logging policy caching, trace-priority resolution, request-body planning, response capture planning, and body buffering directly into the public `AetherosServer` implementation instead of isolating those internals behind focused modules.
 - **Code change:** Created `src/core/policy-resolution.ts` and `src/core/body-handling.ts`, moved the targeted helper cluster into those internal modules, and rewired `src/core/server.ts` to import the extracted functions and error type without changing request flow or external exports.
-- **Why correct:** The extraction is mechanical, preserves the original helper behavior and call order, keeps `PlugCoreServer` request processing unchanged, and isolates policy/body internals into focused modules for future review work.
-- **Compatibility:** Existing imports from `src/core/server.js` remain unchanged; `dist/core/server.js` still exports only `PlugCoreServer`, and `dist/core/server.d.ts` still exposes the same `ServerOptions` and `PlugCoreServer` declarations.
+- **Why correct:** The extraction is mechanical, preserves the original helper behavior and call order, keeps `AetherosServer` request processing unchanged, and isolates policy/body internals into focused modules for future review work.
+- **Compatibility:** Existing imports from `src/core/server.js` remain unchanged; `dist/core/server.js` still exports only `AetherosServer`, and `dist/core/server.d.ts` still exposes the same `ServerOptions` and `AetherosServer` declarations.
 
 #### Safe Cleanup Applied
 - Lines moved: 356 lines out of `src/core/server.ts` (`875` -> `519` via `wc -l`).
@@ -977,7 +977,7 @@ _None_
 - test: PASS (`npm test`) -- 60 files, 725 tests
 - original file size: PASS (`wc -l src/core/server.ts src/core/policy-resolution.ts src/core/body-handling.ts`) -- `src/core/server.ts` `875` -> `519` lines
 - new files created: PASS (`wc -l src/core/policy-resolution.ts src/core/body-handling.ts`) -- `policy-resolution.ts` `186` lines, `body-handling.ts` `233` lines
-- import path verification: PASS (`node --input-type=module -e "const mod = await import('./dist/core/server.js'); console.log(JSON.stringify(Object.keys(mod).sort()));"` + `dist/core/server.d.ts` check) -- `dist/core/server.js` still exports only `PlugCoreServer`, the declaration surface still exposes only `ServerOptions` and `PlugCoreServer`, and unchanged callers in `src/index.ts`, `src/cli/commands/start.ts`, and the integration/unit suites continued to build and test without import changes
+- import path verification: PASS (`node --input-type=module -e "const mod = await import('./dist/core/server.js'); console.log(JSON.stringify(Object.keys(mod).sort()));"` + `dist/core/server.d.ts` check) -- `dist/core/server.js` still exports only `AetherosServer`, the declaration surface still exposes only `ServerOptions` and `AetherosServer`, and unchanged callers in `src/index.ts`, `src/cli/commands/start.ts`, and the integration/unit suites continued to build and test without import changes
 
 #### Follow-up Items
 _None_
@@ -1369,7 +1369,7 @@ _None_
 - **Compatibility:** Success-path behavior is unchanged; only partial-startup failures now clean up instead of leaking resources.
 
 - **Location:** `src/cli/commands/config.ts:31`, `config set` action
-- **Failure scenario:** Plain-text or malformed admin API failures printed `Error: undefined` during `plugcore config set`.
+- **Failure scenario:** Plain-text or malformed admin API failures printed `Error: undefined` during `aetheros config set`.
 - **Root cause:** The command bypassed the existing API error helper and cast every failed response body to `Record<string, string>`.
 - **Code change:** Replaced the manual `statusCode` branch with `ensureApiSuccess(response, \`Failed to update ${path}\`)`.
 - **Why correct:** `ensureApiSuccess()` already handles string bodies, `{ error }` payloads, and fallback messages consistently across the CLI.
@@ -1409,8 +1409,8 @@ _None_
 - **Function:** `apiRequest` (line 45)
 - **Category:** bug
 - **Confidence:** confirmed
-- **Description:** Admin API requests discarded any pathname prefix configured in `PLUGCORE_ADMIN_URL`.
-- **Failure scenario:** Setting `PLUGCORE_ADMIN_URL=https://example.com/plugcore/api` caused `plugcore status`, `plugins`, and `config` requests to hit `/health`, `/plugins`, and `/config` at the site root instead of `/plugcore/api/...`, so the CLI failed behind a reverse proxy or subpath deployment.
+- **Description:** Admin API requests discarded any pathname prefix configured in `AETHEROS_ADMIN_URL`.
+- **Failure scenario:** Setting `AETHEROS_ADMIN_URL=https://example.com/aetheros/api` caused `aetheros status`, `plugins`, and `config` requests to hit `/health`, `/plugins`, and `/config` at the site root instead of `/aetheros/api/...`, so the CLI failed behind a reverse proxy or subpath deployment.
 - **Recommended fix:** Resolve request URLs relative to the configured admin base path by normalizing the base URL to a directory and stripping leading slashes from per-request paths before constructing the final `URL`.
 
 - **File:** `src/cli/api-client.ts`
@@ -1418,15 +1418,15 @@ _None_
 - **Category:** bug
 - **Confidence:** confirmed
 - **Description:** The API client silently treated every non-HTTPS admin URL as plain HTTP instead of rejecting unsupported schemes.
-- **Failure scenario:** A misconfigured `PLUGCORE_ADMIN_URL=ftp://admin.example.com` sent the CLI down the `http.request()` path, producing confusing network behavior instead of a clear configuration error about the unsupported protocol.
+- **Failure scenario:** A misconfigured `AETHEROS_ADMIN_URL=ftp://admin.example.com` sent the CLI down the `http.request()` path, producing confusing network behavior instead of a clear configuration error about the unsupported protocol.
 - **Recommended fix:** Validate that the resolved admin URL uses `http:` or `https:` before selecting the transport implementation and fail fast with an explicit error otherwise.
 
 #### Confirmed Bugs Fixed
 - **Location:** `src/cli/api-client.ts:45`, `apiRequest`
-- **Failure scenario:** CLI requests aimed at an admin API mounted under a path prefix were sent to the origin root instead, breaking commands behind reverse proxies such as `https://example.com/plugcore/api`.
+- **Failure scenario:** CLI requests aimed at an admin API mounted under a path prefix were sent to the origin root instead, breaking commands behind reverse proxies such as `https://example.com/aetheros/api`.
 - **Root cause:** `new URL(path, baseUrl)` was called with slash-prefixed request paths, which replace the base pathname instead of extending it.
 - **Code change:** Added `resolveAdminRequestUrl()` to normalize the configured admin base URL as a directory, strip leading slashes from command request paths, and build the final URL relative to the preserved pathname prefix.
-- **Why correct:** The CLI now preserves existing `/plugcore/api`-style base paths while keeping the default `http://127.0.0.1:9090` behavior unchanged for origin-only URLs.
+- **Why correct:** The CLI now preserves existing `/aetheros/api`-style base paths while keeping the default `http://127.0.0.1:9090` behavior unchanged for origin-only URLs.
 - **Compatibility:** Existing `http://` and `https://` admin origins continue to work exactly as before; only path-prefixed admin URLs now route correctly.
 
 - **Location:** `src/cli/api-client.ts:23`, `resolveAdminRequestUrl`
@@ -1521,7 +1521,7 @@ _None_
 - **Current behavior:** The "Confirm the upstream target" step treated any older `http.response` in the recent-event buffer as proof that the upstream was healthy, even when newer traffic was failing with `http.error`.
 - **Expected behavior:** The most prominent onboarding status should reflect the newest reachability signal so the welcome flow stays truthful.
 - **Fix:** Replaced the historical-success check with a latest reachability event probe that prefers the newest `http.response` or `http.error`, then drove the badge and explanatory copy from that event.
-- **Why:** First-time operators now see whether PlugCore is actually reaching the upstream right now, which reduces false confidence during setup.
+- **Why:** First-time operators now see whether Aetheros is actually reaching the upstream right now, which reduces false confidence during setup.
 
 - **File:** `src/ui/react-app/src/routes/dashboard-page.tsx`
 - **Location:** `DashboardPage`, metric cards, channel posture, capability catalog, and first-log preview (`164-214`, `321-335`, `354-460`)
@@ -1813,7 +1813,7 @@ _None_
 - **Current behavior:** When the logging plugin query was unavailable, the page collapsed into a generic loading/empty table state and the primary action stayed in a confusing loading-disabled state.
 - **Expected behavior:** The page should clearly distinguish loading, unavailable, and empty destination states, and it should offer a retry path when runtime data cannot load.
 - **Fix:** Added explicit `runtimeLoading` / `runtimeUnavailable` and `configLoading` / `configUnavailable` handling, replaced the misleading empty table with purpose-built empty states, and added retry buttons for runtime/config reloads.
-- **Why:** Operators now understand whether PlugCore has no remote outputs yet or whether the admin API is currently unavailable.
+- **Why:** Operators now understand whether Aetheros has no remote outputs yet or whether the admin API is currently unavailable.
 
 - **File:** `src/ui/react-app/src/routes/outputs-page.tsx`
 - **Location:** Destination table metrics and draft form handlers (`219-292`, `323-416`)
@@ -1941,7 +1941,7 @@ _None_
 - **Current behavior:** Initial load and failed `/metrics/json` fetches both collapsed into a misleading "metrics unavailable / not published yet" empty state with no retry path.
 - **Expected behavior:** The page should differentiate loading from an actual telemetry outage and provide a recovery action when the metrics endpoint cannot load.
 - **Fix:** Added first-failure unavailable detection, loading-specific copy, and a retry button for the metrics query.
-- **Why:** Operators now understand whether PlugCore is still loading telemetry or whether the metrics endpoint itself needs attention.
+- **Why:** Operators now understand whether Aetheros is still loading telemetry or whether the metrics endpoint itself needs attention.
 
 - **File:** `src/ui/react-app/src/routes/metrics-page.tsx`
 - **Location:** alert posture card and notice state (`58-89`, `125-139`)
@@ -2343,8 +2343,8 @@ _None_
 - **Category:** bug
 - **Confidence:** confirmed
 - **Description:** Normal logging metadata defaulted `serviceVersion` to `1.0.0`, but delivery, preflight, OTLP, and sink diagnostic events hardcoded `4.0.0`.
-- **Failure scenario:** The same PlugCore build emitted inconsistent `service.version` values across normal logs and diagnostic/test traffic, which can split streams or dashboards downstream by version unexpectedly.
-- **Recommended fix:** Centralize the default PlugCore service version and reuse it everywhere diagnostic events synthesize service metadata.
+- **Failure scenario:** The same Aetheros build emitted inconsistent `service.version` values across normal logs and diagnostic/test traffic, which can split streams or dashboards downstream by version unexpectedly.
+- **Recommended fix:** Centralize the default Aetheros service version and reuse it everywhere diagnostic events synthesize service metadata.
 
 - **File:** `src/plugins/logging.plugin.ts`, `src/plugins/logging/channel-runtime.ts`, `src/plugins/logging/event-pipeline.ts`
 - **Function:** `resolveEffectivePolicy` (line 272) plus runtime delivery reuse (`event-pipeline.ts:116`)
@@ -2394,8 +2394,8 @@ _None_
 - **Location:** `src/plugins/logging/shared.ts:1`, `src/plugins/logging/event-builder.ts:213`, `src/plugins/logging/channel-runtime.ts:58`, `src/plugins/logging/http-delivery.ts:1720`, `src/plugins/logging/preflight.ts:1319`, `src/plugins/logging/otlp-delivery.ts:1369`, `src/plugins/logging/sinks.ts:437`
 - **Failure scenario:** Normal request/response logs and delivery diagnostic events from the same build advertised different `serviceVersion` values.
 - **Root cause:** Delivery diagnostic builders hardcoded `4.0.0` instead of using the same default service version as normal log event metadata.
-- **Code change:** Added `DEFAULT_PLUGCORE_SERVICE_VERSION` to logging shared helpers and switched normal metadata plus all delivery/preflight/sink diagnostic builders to that shared default.
-- **Why correct:** Every synthesized logging event now uses the same default PlugCore service version unless an explicit service config overrides it.
+- **Code change:** Added `DEFAULT_AETHEROS_SERVICE_VERSION` to logging shared helpers and switched normal metadata plus all delivery/preflight/sink diagnostic builders to that shared default.
+- **Why correct:** Every synthesized logging event now uses the same default Aetheros service version unless an explicit service config overrides it.
 - **Compatibility:** This only changes the default reported version for diagnostic/test events from the stale `4.0.0` literal to the actual package version default `1.0.0`.
 
 #### Safe Cleanup Applied
@@ -2595,7 +2595,7 @@ _None_
 - **Category:** authz
 - **Confidence:** confirmed
 - **Description:** Runtime admin auth only enforced a hardcoded protected-operation allowlist, and `importConfig` was missing from it even though `/config/import` is documented as an authenticated admin route in `openapi/admin-api.yaml`.
-- **Attack scenario:** An unauthenticated caller with network access to the admin port could POST arbitrary config content to `/config/import` and receive translated PlugCore drafts, probing parser behavior and admin-only tooling without presenting an API key or trusted client certificate.
+- **Attack scenario:** An unauthenticated caller with network access to the admin port could POST arbitrary config content to `/config/import` and receive translated Aetheros drafts, probing parser behavior and admin-only tooling without presenting an API key or trusted client certificate.
 - **Recommended fix:** Separate auth-protected operations from audit-only mutating operations, include `importConfig` in the protected set, and add a regression test that proves `/config/import` returns `401` without credentials.
 
 #### Confirmed Issues Fixed
@@ -2687,7 +2687,7 @@ _None_
 - **Category:** ssrf
 - **Confidence:** likely
 - **Description:** Proxy and outbound delivery code still intentionally allow operator-supplied `http(s)` targets that resolve to private or loopback addresses.
-- **Rationale for deferral:** Blocking RFC1918/loopback targets in this slice would break legitimate PlugCore sidecar deployments, where the proxy upstream and self-hosted observability backends commonly live on localhost or private networks. Any stronger outbound restriction needs a product-level allowlist/policy surface rather than a hardcoded denylist.
+- **Rationale for deferral:** Blocking RFC1918/loopback targets in this slice would break legitimate Aetheros sidecar deployments, where the proxy upstream and self-hosted observability backends commonly live on localhost or private networks. Any stronger outbound restriction needs a product-level allowlist/policy surface rather than a hardcoded denylist.
 
 #### Validation
 - SSRF/data-flow confirmation: `src/admin/services/plugins.ts:84`, `src/plugins/registry.ts:120-155`, `src/config/validator.ts:129-152`, and `src/plugins/logging/config-resolution.ts:664-670` show that authenticated plugin config updates are validated through `validatePluginConfig()` and then `resolveHttpOutputs()` / `resolveOtlpOutputs()` before the logging plugin starts using new delivery URLs.
@@ -2698,7 +2698,7 @@ _None_
 
 #### Follow-up Items
 - Harmonize the duplicate URL validator in `src/plugins/logging/sinks.ts` with the new delivery URL credential restrictions so buffered sink configs do not drift from HTTP/OTLP output behavior.
-- If PlugCore needs stricter outbound SSRF controls in the future, add an explicit operator-facing allowlist/policy feature rather than hard-blocking private-network destinations in the core proxy/delivery paths.
+- If Aetheros needs stricter outbound SSRF controls in the future, add an explicit operator-facing allowlist/policy feature rather than hard-blocking private-network destinations in the core proxy/delivery paths.
 
 ---
 
@@ -3195,8 +3195,8 @@ _None_
 - **Function:** `runStartCommand` quick-start bootstrap path (around line 196)
 - **Category:** bug
 - **Confidence:** confirmed
-- **Description:** Env-only quick-start startup always passed default `port` and `host` overrides into `PlugCoreServer.fromConfigObject`, which silently overwrote `PLUGCORE_SERVER_PORT` and `PLUGCORE_SERVER_HOST` values already loaded into the config.
-- **Failure scenario:** Container or local env-only boots that set `PLUGCORE_TARGET` plus `PLUGCORE_SERVER_PORT=3105` / `PLUGCORE_SERVER_HOST=127.0.0.1` still started on `3000` / `0.0.0.0`, so packaging users could not relocate the listener without CLI flags or a YAML file.
+- **Description:** Env-only quick-start startup always passed default `port` and `host` overrides into `AetherosServer.fromConfigObject`, which silently overwrote `AETHEROS_SERVER_PORT` and `AETHEROS_SERVER_HOST` values already loaded into the config.
+- **Failure scenario:** Container or local env-only boots that set `AETHEROS_TARGET` plus `AETHEROS_SERVER_PORT=3105` / `AETHEROS_SERVER_HOST=127.0.0.1` still started on `3000` / `0.0.0.0`, so packaging users could not relocate the listener without CLI flags or a YAML file.
 - **Recommended fix:** Only pass CLI-supplied `port` / `host` overrides into `fromConfigObject`; otherwise preserve the values resolved by `loadConfig()`.
 
 - **File:** `deploy/kubernetes-sidecar.yaml`
@@ -3205,11 +3205,11 @@ _None_
 - **Confidence:** confirmed
 - **Description:** The sidecar demo manifest defined liveness/readiness probes but omitted CPU and memory requests/limits for both containers.
 - **Failure scenario:** The pod could be scheduled without reserved capacity and the sidecar could grow without any Kubernetes-enforced bounds, making the example prone to noisy-neighbor throttling, unpredictable eviction, or uncontained memory pressure during delivery backlogs.
-- **Recommended fix:** Add explicit CPU/memory requests and limits to the `sample-app` and `plugcore` containers, and cover the manifest contract with a packaging test.
+- **Recommended fix:** Add explicit CPU/memory requests and limits to the `sample-app` and `aetheros` containers, and cover the manifest contract with a packaging test.
 
 #### Fixes Applied
-- **Location:** `src/cli/commands/start.ts:196`, quick-start `PlugCoreServer.fromConfigObject(...)` call
-- **Failure scenario:** Env-only boots ignored `PLUGCORE_SERVER_PORT` and `PLUGCORE_SERVER_HOST`, so runtime listener settings reverted to `3000` / `0.0.0.0` unless the operator also passed CLI flags.
+- **Location:** `src/cli/commands/start.ts:196`, quick-start `AetherosServer.fromConfigObject(...)` call
+- **Failure scenario:** Env-only boots ignored `AETHEROS_SERVER_PORT` and `AETHEROS_SERVER_HOST`, so runtime listener settings reverted to `3000` / `0.0.0.0` unless the operator also passed CLI flags.
 - **Root cause:** The quick-start path treated default CLI fallback values as explicit overrides and passed them into `fromConfigObject`, which takes precedence over the config object returned by `loadConfig()`.
 - **Code change:** Removed the unconditional `DEFAULT_PROXY_PORT` / `DEFAULT_HOST` overrides from the quick-start bootstrap path so only actual CLI `--port` / `--host` values override the loaded config.
 - **Why correct:** `loadConfig()` already resolves defaults and env overrides; preserving that object lets env-only packaging flows control the listener while keeping CLI flags higher priority when they are provided.
@@ -3232,7 +3232,7 @@ _None_
 - lint: PASS (`npm run lint`)
 - build: PASS (`npm run build`)
 - test: PASS (`npm test`) -- 68 files, 828 tests
-- env-only startup smoke check: PASS (`node --input-type=module -e "..."`) -- built CLI started in quick-start mode with `PLUGCORE_TARGET=http://127.0.0.1:8080`, `PLUGCORE_SERVER_PORT=3105`, `PLUGCORE_SERVER_HOST=127.0.0.1`, and logged `port:3105` / `host:127.0.0.1` before clean SIGTERM shutdown
+- env-only startup smoke check: PASS (`node --input-type=module -e "..."`) -- built CLI started in quick-start mode with `AETHEROS_TARGET=http://127.0.0.1:8080`, `AETHEROS_SERVER_PORT=3105`, `AETHEROS_SERVER_HOST=127.0.0.1`, and logged `port:3105` / `host:127.0.0.1` before clean SIGTERM shutdown
 
 #### Follow-up Items
 _None_

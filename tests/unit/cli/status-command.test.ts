@@ -22,7 +22,7 @@ vi.mock('../../../src/cli/api-client.js', () => ({
 
     throw new Error(fallbackMessage);
   },
-  getAdminUrl: () => process.env.PLUGCORE_ADMIN_URL ?? 'http://127.0.0.1:9090',
+  getAdminUrl: () => process.env.AETHEROS_ADMIN_URL ?? 'http://127.0.0.1:9090',
 }));
 
 import { registerStatusCommand } from '../../../src/cli/commands/status.js';
@@ -35,16 +35,16 @@ describe('status CLI command', () => {
     apiRequestMock.mockReset();
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    delete process.env.PLUGCORE_ADMIN_URL;
+    delete process.env.AETHEROS_ADMIN_URL;
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    delete process.env.PLUGCORE_ADMIN_URL;
+    delete process.env.AETHEROS_ADMIN_URL;
   });
 
   it('prints the current health summary', async () => {
-    process.env.PLUGCORE_ADMIN_URL = 'http://127.0.0.1:9191';
+    process.env.AETHEROS_ADMIN_URL = 'http://127.0.0.1:9191';
     apiRequestMock.mockResolvedValue({
       statusCode: 200,
       data: {
@@ -57,9 +57,9 @@ describe('status CLI command', () => {
     const program = new Command();
     registerStatusCommand(program);
 
-    await program.parseAsync(['node', 'plugcore', 'status']);
+    await program.parseAsync(['node', 'aetheros', 'status']);
 
-    expect(logSpy).toHaveBeenCalledWith('PlugCore Status');
+    expect(logSpy).toHaveBeenCalledWith('Aetheros Status');
     expect(logSpy).toHaveBeenCalledWith('───────────────');
     expect(logSpy).toHaveBeenCalledWith('Status:  ok');
     expect(logSpy).toHaveBeenCalledWith('Uptime:  1h 1m 1s');
@@ -83,7 +83,7 @@ describe('status CLI command', () => {
     registerStatusCommand(program);
 
     await expect(
-      program.parseAsync(['node', 'plugcore', 'status']),
+      program.parseAsync(['node', 'aetheros', 'status']),
     ).rejects.toThrow('process.exit:1');
 
     expect(errorSpy).toHaveBeenCalledWith('Error: Unauthorized');

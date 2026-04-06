@@ -109,7 +109,7 @@ export interface RuleConfig {
   enabled?: boolean;
 }
 
-export interface PlugCoreConfig {
+export interface AetherosConfig {
   server: ServerConfig;
   proxy: ProxyConfig;
   admin: AdminConfig;

@@ -11,7 +11,7 @@ describe('npm package wiring', () => {
       scripts?: Record<string, string>;
     };
 
-    expect(packageJson.bin?.plugcore).toBe('./dist/cli/index.js');
+    expect(packageJson.bin?.aetheros).toBe('./dist/cli/index.js');
     expect(packageJson.scripts?.build).toContain("chmodSync('dist/cli/index.js', 0o755)");
   });
 });

@@ -66,22 +66,22 @@ describe('shared UI helpers', () => {
   it('waits until after the download click to clean up the blob URL', () => {
     vi.useFakeTimers();
 
-    const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:plugcore-download');
+    const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:aetheros-download');
     const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
-    downloadTextFile('plugcore-logging-config.yaml', 'preset: service');
+    downloadTextFile('aetheros-logging-config.yaml', 'preset: service');
 
     const anchor = document.body.querySelector('a');
     expect(anchor).not.toBeNull();
-    expect((anchor as HTMLAnchorElement).download).toBe('plugcore-logging-config.yaml');
+    expect((anchor as HTMLAnchorElement).download).toBe('aetheros-logging-config.yaml');
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(createObjectUrl).toHaveBeenCalledTimes(1);
     expect(revokeObjectUrl).not.toHaveBeenCalled();
 
     vi.runAllTimers();
 
-    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:plugcore-download');
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:aetheros-download');
     expect(document.body.querySelector('a')).toBeNull();
   });
 

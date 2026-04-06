@@ -1,13 +1,13 @@
 import { vi } from 'vitest';
 import { AdminServer, type AdminServerOptions } from '../../../src/admin/server.js';
-import type { PlugCoreConfig } from '../../../src/config/schema.js';
+import type { AetherosConfig } from '../../../src/config/schema.js';
 import type { CapturedEvent } from '../../../src/plugins/logging/event-inspector.js';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
 
 function cloneRules(
-  rules: PlugCoreConfig['rules'],
-): PlugCoreConfig['rules'] {
+  rules: AetherosConfig['rules'],
+): AetherosConfig['rules'] {
   return rules.map((rule) => structuredClone(rule));
 }
 
@@ -26,7 +26,7 @@ export function createMockPlugin(name: string, priority = 90): Plugin {
   };
 }
 
-export function createBaseConfig(): PlugCoreConfig {
+export function createBaseConfig(): AetherosConfig {
   return {
     server: { port: 3000, host: '0.0.0.0', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
     proxy: { target: 'http://localhost:8080', timeout: 30000, changeOrigin: true, xfwd: true },
@@ -61,8 +61,8 @@ export interface AdminApiHarness {
   registry: PluginRegistry;
   plugin: Plugin;
   admin: AdminServer;
-  config: PlugCoreConfig;
-  proxyUpdateSpy: ReturnType<typeof vi.fn<(proxyConfig: Partial<PlugCoreConfig['proxy']>) => void>>;
+  config: AetherosConfig;
+  proxyUpdateSpy: ReturnType<typeof vi.fn<(proxyConfig: Partial<AetherosConfig['proxy']>) => void>>;
   adminLogger: {
     info: ReturnType<typeof vi.fn>;
     warn: ReturnType<typeof vi.fn>;
@@ -75,8 +75,8 @@ export interface AdminApiHarness {
     error: ReturnType<typeof vi.fn>;
     child: ReturnType<typeof vi.fn>;
   };
-  get updatedRules(): PlugCoreConfig['rules'];
-  set updatedRules(rules: PlugCoreConfig['rules']);
+  get updatedRules(): AetherosConfig['rules'];
+  set updatedRules(rules: AetherosConfig['rules']);
   createAdminServer(overrides?: Partial<AdminServerOptions>): AdminServer;
   restartAdmin(overrides?: Partial<AdminServerOptions>): Promise<AdminServer>;
   cleanup(): Promise<void>;
@@ -89,7 +89,7 @@ export async function createAdminApiHarness(): Promise<AdminApiHarness> {
   await registry.updateConfig('logging', { preset: 'service' });
 
   const config = createBaseConfig();
-  const proxyUpdateSpy = vi.fn<(proxyConfig: Partial<PlugCoreConfig['proxy']>) => void>();
+  const proxyUpdateSpy = vi.fn<(proxyConfig: Partial<AetherosConfig['proxy']>) => void>();
   const adminAuditLogger = {
     info: vi.fn(),
     warn: vi.fn(),
@@ -107,7 +107,7 @@ export async function createAdminApiHarness(): Promise<AdminApiHarness> {
 
   const state = {
     admin: null as AdminServer | null,
-    updatedRules: [] as PlugCoreConfig['rules'],
+    updatedRules: [] as AetherosConfig['rules'],
   };
 
   function createAdminServer(overrides: Partial<AdminServerOptions> = {}): AdminServer {

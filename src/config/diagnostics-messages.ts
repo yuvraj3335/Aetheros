@@ -11,7 +11,7 @@ export interface LocationInfo {
 }
 
 const LOGGING_PRESETS = ['dev', 'service', 'high-volume', 'compliance'] as const;
-const LOGGING_SCHEMA_PROFILES = ['plugcore', 'ecs', 'otel-flat'] as const;
+const LOGGING_SCHEMA_PROFILES = ['aetheros', 'ecs', 'otel-flat'] as const;
 const HTTP_OUTPUT_FORMATS = ['json-array', 'ndjson'] as const;
 const HTTP_OUTPUT_COMPRESSIONS = ['none', 'gzip'] as const;
 const OTLP_OUTPUT_COMPRESSIONS = ['none', 'gzip'] as const;
@@ -112,7 +112,7 @@ export function buildDiagnosticMessage(
     ? parsed.params.additionalProperty
     : undefined;
   if (additionalProperty) {
-    return `${location} is not a supported setting in PlugCore.`;
+    return `${location} is not a supported setting in Aetheros.`;
   }
 
   const missingProperty = typeof parsed.params.missingProperty === 'string'
@@ -127,21 +127,21 @@ export function buildDiagnosticMessage(
       ? parsed.params.allowedValues.map(String)
       : [];
     const actualLabel = typeof actualValue === 'string' ? `"${actualValue}"` : 'that value';
-    return `${location} uses ${actualLabel}, but PlugCore only accepts ${allowed.join(', ')}.`;
+    return `${location} uses ${actualLabel}, but Aetheros only accepts ${allowed.join(', ')}.`;
   }
 
   if (parsed.text.includes('references unknown vendor profile')) {
     const invalidProfile = parsed.text.match(/"(.+?)"/)?.[1];
     return invalidProfile
-      ? `${location} uses vendor profile "${invalidProfile}", but PlugCore does not recognize it.`
-      : `${location} uses a vendor profile that PlugCore does not recognize.`;
+      ? `${location} uses vendor profile "${invalidProfile}", but Aetheros does not recognize it.`
+      : `${location} uses a vendor profile that Aetheros does not recognize.`;
   }
 
   if (parsed.text.startsWith('Invalid HTTP output profile at ')) {
     const invalidProfile = parsed.text.match(/: (.+)$/)?.[1];
     return invalidProfile
-      ? `${location} uses vendor profile "${invalidProfile}", but PlugCore does not recognize it.`
-      : `${location} uses a vendor profile that PlugCore does not recognize.`;
+      ? `${location} uses vendor profile "${invalidProfile}", but Aetheros does not recognize it.`
+      : `${location} uses a vendor profile that Aetheros does not recognize.`;
   }
 
   if (parsed.text.includes('must be a valid absolute http(s) URL')) {
@@ -153,7 +153,7 @@ export function buildDiagnosticMessage(
   }
 
   if (parsed.text.includes('requires "url"')) {
-    return `${location} needs a destination URL before PlugCore can send logs there.`;
+    return `${location} needs a destination URL before Aetheros can send logs there.`;
   }
 
   if (parsed.text.includes('must configure exactly one of value, valueEnv, or valueFile')) {

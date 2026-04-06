@@ -38,7 +38,7 @@ const OPEN_API_DOCUMENT = load(
 const LOGGING_CONFIG = {
   preset: 'service',
   level: 'info',
-  schemaProfile: 'plugcore',
+  schemaProfile: 'aetheros',
   outputs: {
     stdout: {
       enabled: true,
@@ -233,7 +233,7 @@ const BASE_FIXTURE_RESPONSES = {
         default: {
           enabled: true,
           preset: 'service',
-          schemaProfile: 'plugcore',
+          schemaProfile: 'aetheros',
           level: 'info',
           privacy: {
             redaction: {
@@ -278,7 +278,7 @@ const BASE_FIXTURE_RESPONSES = {
             queue: { maxItems: 500, overflow: 'drop-newest' },
             batch: { maxItems: 100, flushIntervalMs: 1000 },
             retry: { maxAttempts: 3 },
-            spillover: { enabled: true, maxItems: 200, maxBytes: 4096, directory: '.plugcore-spillover' },
+            spillover: { enabled: true, maxItems: 200, maxBytes: 4096, directory: '.aetheros-spillover' },
           },
           remote: {
             summary: {
@@ -339,7 +339,7 @@ const BASE_FIXTURE_RESPONSES = {
           enabled: true,
           include: ['errors'],
           preset: 'compliance',
-          schemaProfile: 'plugcore',
+          schemaProfile: 'aetheros',
           level: 'warn',
           privacy: {
             redaction: {
@@ -381,7 +381,7 @@ const BASE_FIXTURE_RESPONSES = {
             queue: { maxItems: 100 },
             batch: { maxItems: 25, flushIntervalMs: 1000 },
             retry: { maxAttempts: 3 },
-            spillover: { enabled: false, maxItems: 0, maxBytes: 0, directory: '.plugcore-spillover' },
+            spillover: { enabled: false, maxItems: 0, maxBytes: 0, directory: '.aetheros-spillover' },
           },
           remote: {
             summary: {
@@ -431,19 +431,19 @@ const BASE_FIXTURE_RESPONSES = {
     overallHealth: 'healthy',
     overallPressure: 'nominal',
     metrics: [
-      { name: 'plugcore_delivery_queue_depth', value: 4, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
-      { name: 'plugcore_delivery_queue_utilization_pct', value: 4, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
-      { name: 'plugcore_delivery_spillover_depth', value: 8, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
-      { name: 'plugcore_delivery_spillover_utilization_pct', value: 16, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
-      { name: 'plugcore_delivery_sent_events_total', value: 48, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
-      { name: 'plugcore_delivery_dropped_events_total', value: 1, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
-      { name: 'plugcore_delivery_consecutive_failures', value: 0, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
-      { name: 'plugcore_delivery_channel_sent_events_total', value: 48, labels: { channel: 'default' } },
-      { name: 'plugcore_delivery_channel_dropped_events_total', value: 1, labels: { channel: 'default' } },
-      { name: 'plugcore_delivery_channel_queue_depth', value: 4, labels: { channel: 'default' } },
-      { name: 'plugcore_delivery_channel_spillover_depth', value: 8, labels: { channel: 'default' } },
-      { name: 'plugcore_delivery_health', value: 1, labels: { channel: 'default', transport: 'http', destination: 'primary-http', state: 'healthy' } },
-      { name: 'plugcore_delivery_pressure', value: 1, labels: { channel: 'default', transport: 'http', destination: 'primary-http', level: 'nominal' } },
+      { name: 'aetheros_delivery_queue_depth', value: 4, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
+      { name: 'aetheros_delivery_queue_utilization_pct', value: 4, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
+      { name: 'aetheros_delivery_spillover_depth', value: 8, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
+      { name: 'aetheros_delivery_spillover_utilization_pct', value: 16, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
+      { name: 'aetheros_delivery_sent_events_total', value: 48, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
+      { name: 'aetheros_delivery_dropped_events_total', value: 1, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
+      { name: 'aetheros_delivery_consecutive_failures', value: 0, labels: { channel: 'default', transport: 'http', destination: 'primary-http' } },
+      { name: 'aetheros_delivery_channel_sent_events_total', value: 48, labels: { channel: 'default' } },
+      { name: 'aetheros_delivery_channel_dropped_events_total', value: 1, labels: { channel: 'default' } },
+      { name: 'aetheros_delivery_channel_queue_depth', value: 4, labels: { channel: 'default' } },
+      { name: 'aetheros_delivery_channel_spillover_depth', value: 8, labels: { channel: 'default' } },
+      { name: 'aetheros_delivery_health', value: 1, labels: { channel: 'default', transport: 'http', destination: 'primary-http', state: 'healthy' } },
+      { name: 'aetheros_delivery_pressure', value: 1, labels: { channel: 'default', transport: 'http', destination: 'primary-http', level: 'nominal' } },
     ],
     recentTransitions: [
       {
@@ -469,7 +469,7 @@ const BASE_FIXTURE_RESPONSES = {
         name: 'Queue depth warning',
         description: 'Alert when queue depth grows faster than delivery throughput.',
         severity: 'warning',
-        promqlExample: 'plugcore_delivery_queue_depth > 0',
+        promqlExample: 'aetheros_delivery_queue_depth > 0',
       },
     ],
   },
@@ -658,7 +658,7 @@ export function createFirstRunOperatorUiFixtures(): FixtureResponses {
     activeAlerts: 0,
     noisy: false,
     noisyTransitions: 0,
-    guidance: ['PlugCore is running locally and waiting for you to choose a remote destination.'],
+    guidance: ['Aetheros is running locally and waiting for you to choose a remote destination.'],
   };
   fixtures.alerts.recommendations = [];
 
@@ -788,7 +788,7 @@ export function installOperatorUiMocks(
 
       return jsonResponse({
         format: body.format ?? 'otel',
-        summary: `Translated ${body.format ?? 'config'} import into a PlugCore logging draft.`,
+        summary: `Translated ${body.format ?? 'config'} import into a Aetheros logging draft.`,
         warnings: body.format === 'fluentbit'
           ? ['Fluent Bit import kept only the supported output fields in the preview.']
           : [],
@@ -807,7 +807,7 @@ export function installOperatorUiMocks(
         return jsonResponse({
           format,
           warnings: [],
-          fileName: 'plugcore-logging-config.json',
+          fileName: 'aetheros-logging-config.json',
           mediaType: 'application/json;charset=utf-8',
           content: JSON.stringify(fixtures.plugin.config, null, 2),
         });
@@ -817,7 +817,7 @@ export function installOperatorUiMocks(
         return jsonResponse({
           format,
           warnings: [],
-          fileName: 'plugcore-logging-config.yaml',
+          fileName: 'aetheros-logging-config.yaml',
           mediaType: 'text/yaml;charset=utf-8',
           content: `preset: ${fixtures.plugin.config.preset}\nlevel: ${fixtures.plugin.config.level}\n`,
         });
@@ -826,7 +826,7 @@ export function installOperatorUiMocks(
       return jsonResponse({
         format: 'otel',
         warnings: ['Generic HTTP outputs were skipped in this export preview.'],
-        fileName: 'plugcore-otel-exporters.yaml',
+        fileName: 'aetheros-otel-exporters.yaml',
         mediaType: 'text/yaml;charset=utf-8',
         content: [
           'exporters:',
@@ -1156,7 +1156,7 @@ export function installOperatorUiMocks(
           summary: 'Learn-page tutorial preview',
         },
         policy: {
-          schemaProfile: 'plugcore',
+          schemaProfile: 'aetheros',
           outputs: ['primary-http'],
         },
         baseEvent: {

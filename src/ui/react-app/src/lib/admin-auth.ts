@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export const ADMIN_API_KEY_STORAGE_KEY = 'plugcore.adminApiKey';
+export const ADMIN_API_KEY_STORAGE_KEY = 'aetheros.adminApiKey';
 
 export type AdminAuthPromptReason = 'manual' | 'missing' | 'expired';
 

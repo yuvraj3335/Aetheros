@@ -7,7 +7,7 @@ import { defineConfig } from 'vite';
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = path.resolve(ROOT_DIR, 'src/ui/react-app');
 const UI_OUT_DIR = path.resolve(ROOT_DIR, 'dist/operator-ui');
-const ADMIN_PROXY_TARGET = process.env.PLUGCORE_UI_PROXY_TARGET ?? 'http://127.0.0.1:9090';
+const ADMIN_PROXY_TARGET = process.env.AETHEROS_UI_PROXY_TARGET ?? 'http://127.0.0.1:9090';
 
 const ADMIN_PROXY_PATHS = [
   '/health',

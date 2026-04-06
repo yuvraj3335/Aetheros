@@ -139,7 +139,7 @@ describe('logging plugin emission', () => {
       'http.request.method': 'POST',
       'http.response.status_code': 200,
       'trace.id': 'trace-123',
-      'service.name': 'plugcore',
+      'service.name': 'aetheros',
     }));
 
     await plugin.onDestroy?.();

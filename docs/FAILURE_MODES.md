@@ -1,20 +1,20 @@
-# PlugCore Failure Modes
+# Aetheros Failure Modes
 
-This document describes how shipped PlugCore behavior fails, what operators should expect to see, and which failures are fail-open versus request-path impacting.
+This document describes how shipped Aetheros behavior fails, what operators should expect to see, and which failures are fail-open versus request-path impacting.
 
 ## Request Path Failure Modes
 
 | Failure mode | Trigger | Runtime behavior | Operator signal | Recovery |
 |--------------|---------|------------------|-----------------|----------|
 | Request rejected during context creation | Malformed request URL or request metadata that cannot be parsed into `PlugContext` | Proxy request is rejected with `400 Bad Request`; plugins do not run | Proxy logs show `Failed to create request context` | Fix the client request or upstream proxy generating malformed URLs |
-| Buffered request body exceeds `server.maxRequestBodyBytes` | Request buffering is enabled and the incoming body grows past the configured hard limit | PlugCore returns `413 Payload Too Large` if it is actively buffering; if headers already prove the body is too large for logging capture, PlugCore omits body capture and keeps proxying | Proxy logs show `Failed to buffer request body`; recent events may include request-body omission metadata | Lower capture scope, increase `server.maxRequestBodyBytes`, or stop buffering request bodies for large payload routes |
-| Upstream proxy failure | Upstream host is unreachable, resets, or times out | PlugCore emits error hooks and returns `502 Bad Gateway`; logging still attempts to emit `http.error` and audit events | Proxy logs show `Request failed`; recent events show `http.error` | Restore upstream connectivity or fix proxy target settings |
+| Buffered request body exceeds `server.maxRequestBodyBytes` | Request buffering is enabled and the incoming body grows past the configured hard limit | Aetheros returns `413 Payload Too Large` if it is actively buffering; if headers already prove the body is too large for logging capture, Aetheros omits body capture and keeps proxying | Proxy logs show `Failed to buffer request body`; recent events may include request-body omission metadata | Lower capture scope, increase `server.maxRequestBodyBytes`, or stop buffering request bodies for large payload routes |
+| Upstream proxy failure | Upstream host is unreachable, resets, or times out | Aetheros emits error hooks and returns `502 Bad Gateway`; logging still attempts to emit `http.error` and audit events | Proxy logs show `Request failed`; recent events show `http.error` | Restore upstream connectivity or fix proxy target settings |
 | New requests during graceful shutdown | `stop()` has started | New requests return `503 Service Unavailable`; existing requests are allowed to drain until timeout | Proxy logs show `Graceful shutdown initiated` | Wait for restart completion or increase shutdown timeout if needed |
 
 ## Delivery Semantics That Matter During Failure
 
-- Remote delivery is fail-open. PlugCore prefers queueing, spillover, or dropping logs over blocking request handling indefinitely.
-- `delivery.queue.overflow: block` is bounded by `blockTimeoutMs`. PlugCore waits only up to that timeout before spilling or dropping the event.
+- Remote delivery is fail-open. Aetheros prefers queueing, spillover, or dropping logs over blocking request handling indefinitely.
+- `delivery.queue.overflow: block` is bounded by `blockTimeoutMs`. Aetheros waits only up to that timeout before spilling or dropping the event.
 - If spillover is disabled or full, failed batches can be dropped even though request proxying continues.
 - Local logging failures are reported to the request logger, but they do not stop sibling remote destinations from enqueueing.
 
@@ -52,7 +52,7 @@ Buffered-http sinks surface under `transport: sinks`, but they reuse the same HT
 |--------------|---------|------------------|-----------------|----------|
 | Spillover disabled | `delivery.spillover.enabled` is false | Failed batches rely only on the in-memory queue and then drop when capacity is exhausted | Spillover Ops says disabled; guidance calls out queue-only behavior | Enable spillover for destinations that need outage tolerance |
 | Spillover path full or over cap | `maxItems` or `maxBytes` reached | New failed batches are rejected and dropped | `rejectedEvents`, `utilizationPct`, alerts | Recover destination, replay or purge backlog, then raise capacity if needed |
-| Spillover file unreadable or corrupt on replay | JSON parse or read failure | PlugCore deletes the bad file, records an error, and continues | `lastError`, `purgedEvents`, recovered counts | Investigate disk health and confirm the rest of the backlog is readable |
+| Spillover file unreadable or corrupt on replay | JSON parse or read failure | Aetheros deletes the bad file, records an error, and continues | `lastError`, `purgedEvents`, recovered counts | Investigate disk health and confirm the rest of the backlog is readable |
 | `purgeOnStartup` enabled | Process restarts | Persisted spillover for that destination is deleted on startup | Spillover runtime state shows `purgeOnStartup: true` | Use only when backlog durability is less important than clean restarts |
 
 ## Admin API And UI Failure Modes
@@ -71,7 +71,7 @@ Buffered-http sinks surface under `transport: sinks`, but they reuse the same HT
 | Invalid config update | Logging config fails validation or plugin init | Update is rejected; previous runtime stays active | Admin response explains failure | Fix config and retry |
 | Rollback target not found | Requested revision ID missing | Admin returns `404` | History lookup fails | Use `GET /plugins/logging/config/history` to select a valid revision |
 | Rollback to current revision | Requested revision already current | Admin returns `400` | Rollback error message | Pick an older revision or stop the rollback |
-| History exhausted | More than 50 revisions have been created | Oldest revisions are evicted from memory | History list no longer shows oldest revisions | Export or snapshot important configs outside PlugCore if long-term retention is required |
+| History exhausted | More than 50 revisions have been created | Oldest revisions are evicted from memory | History list no longer shows oldest revisions | Export or snapshot important configs outside Aetheros if long-term retention is required |
 
 ## What Does Not Fail Open
 

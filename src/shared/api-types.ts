@@ -1,6 +1,6 @@
 import type { components, operations } from '../generated/admin-api.js';
 import type {
-  PlugCoreConfig,
+  AetherosConfig,
   PluginEntry,
   RuleConfig,
   RuleDeliveryChannel,
@@ -99,9 +99,9 @@ export interface ConfigUnavailableResponse {
 }
 
 export interface ConfigSnapshotResponse {
-  server: PlugCoreConfig['server'];
-  proxy: Pick<PlugCoreConfig['proxy'], 'target' | 'timeout' | 'changeOrigin' | 'xfwd'>;
-  admin: PlugCoreConfig['admin'];
+  server: AetherosConfig['server'];
+  proxy: Pick<AetherosConfig['proxy'], 'target' | 'timeout' | 'changeOrigin' | 'xfwd'>;
+  admin: AetherosConfig['admin'];
   plugins: Record<string, PluginEntry>;
   rules: RuleConfig[];
 }

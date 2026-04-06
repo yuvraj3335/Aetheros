@@ -235,7 +235,7 @@ function toDatadogPayload(
   const message = canonical?.message
     ?? readStringField(shaped, 'msg')
     ?? readStringField(shaped, 'message')
-    ?? 'PlugCore log event';
+    ?? 'Aetheros log event';
   const ddTraceId = readStringField(shaped, 'dd.trace_id')
     ?? toDatadogTraceId(canonical?.traceId)
     ?? readStringField(shaped, 'trace_id');
@@ -253,7 +253,7 @@ function toDatadogPayload(
     message,
     service: serviceName,
     hostname,
-    ddsource: readStringField(shaped, 'ddsource') ?? config.source ?? 'plugcore',
+    ddsource: readStringField(shaped, 'ddsource') ?? config.source ?? 'aetheros',
     env: environment,
     version,
     'dd.trace_id': ddTraceId,
@@ -293,7 +293,7 @@ function toSplunkHecPayload(
       ?? canonical?.service.hostname
       ?? readStringField(shaped, 'host')
       ?? readStringField(shaped, 'hostname'),
-    source: config.source ?? 'plugcore',
+    source: config.source ?? 'aetheros',
     sourcetype: config.sourcetype ?? '_json',
     index: config.index,
     fields: compactScalarRecord({
@@ -447,7 +447,7 @@ function toLokiPayload(
     ? event.canonical?.message
       ?? readStringField(document, 'message')
       ?? readStringField(document, 'msg')
-      ?? 'PlugCore log event'
+      ?? 'Aetheros log event'
     : JSON.stringify(document);
 
   return {
@@ -544,7 +544,7 @@ function resolveLokiStream(
   }
 
   if (Object.keys(labels).length === 0) {
-    labels.job = 'plugcore';
+    labels.job = 'aetheros';
   }
 
   return Object.fromEntries(Object.entries(labels).sort(([left], [right]) => left.localeCompare(right)));

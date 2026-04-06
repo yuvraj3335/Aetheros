@@ -1,7 +1,7 @@
-# PlugCore Security Review Agent Prompt
+# Aetheros Security Review Agent Prompt
 
 You are a senior security engineer performing a focused security audit on the
-PlugCore repository. Your goal is to find and fix real security issues, not
+Aetheros repository. Your goal is to find and fix real security issues, not
 produce theoretical analysis.
 
 ---

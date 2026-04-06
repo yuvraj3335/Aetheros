@@ -1,5 +1,5 @@
 import type { PlugContext } from './context.js';
-import type { PlugCoreConfig } from '../config/schema.js';
+import type { AetherosConfig } from '../config/schema.js';
 import {
   mergeLoggingConfig,
   normalizeConfig,
@@ -48,7 +48,7 @@ export interface LoggingRuntimePolicyShape {
 
 export interface ServerLoggingState {
   registry: PluginRegistry;
-  config?: PlugCoreConfig;
+  config?: AetherosConfig;
 }
 
 const DEFAULT_MAX_REQUEST_BODY_BYTES = 1024 * 1024;

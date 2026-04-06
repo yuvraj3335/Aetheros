@@ -1,9 +1,9 @@
 openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
-  title: PlugCore Admin API
+  title: Aetheros Admin API
   version: 1.0.0
-  description: Admin API contract for the PlugCore operator control plane.
+  description: Admin API contract for the Aetheros operator control plane.
 servers:
   - url: /
 tags:
@@ -140,7 +140,7 @@ paths:
               $ref: '#/components/schemas/ConfigImportRequest'
       responses:
         '200':
-          description: Imported config translated into a PlugCore logging-config draft.
+          description: Imported config translated into a Aetheros logging-config draft.
           content:
             application/json:
               schema:
@@ -175,7 +175,7 @@ paths:
             $ref: '#/components/schemas/ConfigExportFormat'
       responses:
         '200':
-          description: Current PlugCore logging config rendered in the requested export format.
+          description: Current Aetheros logging config rendered in the requested export format.
           content:
             application/json:
               schema:
@@ -198,7 +198,7 @@ paths:
       tags: [Recipes]
       responses:
         '200':
-          description: Built-in config recipes for common PlugCore scenarios.
+          description: Built-in config recipes for common Aetheros scenarios.
           content:
             application/json:
               schema:

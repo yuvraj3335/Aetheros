@@ -21,7 +21,7 @@ export function importNativeConfig(
   const extracted = extractNativeLoggingConfig(parsed, warnings);
   return {
     config: extracted,
-    summary: `Loaded PlugCore logging config from ${parser.toUpperCase()}.`,
+    summary: `Loaded Aetheros logging config from ${parser.toUpperCase()}.`,
   };
 }
 
@@ -30,7 +30,7 @@ function extractNativeLoggingConfig(
   warnings: string[],
 ): LoggingConfig {
   if (!isPlainObject(value)) {
-    throw new Error('PlugCore config import expects a JSON/YAML object');
+    throw new Error('Aetheros config import expects a JSON/YAML object');
   }
 
   const plugins = isPlainObject(value.plugins) ? value.plugins : undefined;
@@ -41,7 +41,7 @@ function extractNativeLoggingConfig(
       const ignoredKeys = Object.keys(value).filter((key) => key !== 'plugins');
       if (ignoredKeys.length > 0) {
         warnings.push(
-          `Imported only plugins.logging.config from the full PlugCore config. Ignored root keys: ${ignoredKeys.join(', ')}.`,
+          `Imported only plugins.logging.config from the full Aetheros config. Ignored root keys: ${ignoredKeys.join(', ')}.`,
         );
       }
       return cloneValue(loggingEntry.config) as LoggingConfig;
@@ -57,7 +57,7 @@ function extractNativeLoggingConfig(
 
   const rootLooksLikeBootstrapConfig = 'server' in value || 'proxy' in value || 'admin' in value || 'rules' in value;
   if (rootLooksLikeBootstrapConfig) {
-    throw new Error('Could not find plugins.logging in the provided PlugCore bootstrap config');
+    throw new Error('Could not find plugins.logging in the provided Aetheros bootstrap config');
   }
 
   return cloneValue(value) as LoggingConfig;

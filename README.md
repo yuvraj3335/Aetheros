@@ -1,29 +1,29 @@
-# PlugCore
+# Aetheros
 
-PlugCore is a drop-in observability sidecar for HTTP services: put it in front of any backend, open the UI, and see structured request, response, and error logs in minutes without changing application code.
+Aetheros is a drop-in observability sidecar for HTTP services: put it in front of any backend, open the UI, and see structured request, response, and error logs in minutes without changing application code.
 
-PlugCore is intentionally **logging-only**. It is not an API gateway, edge proxy, or platform control plane. It exists to help teams get to their first useful log fast, understand what PlugCore is doing, and keep logging delivery safe and visible in production.
+Aetheros is intentionally **logging-only**. It is not an API gateway, edge proxy, or platform control plane. It exists to help teams get to their first useful log fast, understand what Aetheros is doing, and keep logging delivery safe and visible in production.
 
 ## Quick Start
 
-This quick start assumes you are running PlugCore from this repository and want a fast local demo. It uses any HTTP app on port `8080`; the first command below just gives you one if you do not already have one.
+This quick start assumes you are running Aetheros from this repository and want a fast local demo. It uses any HTTP app on port `8080`; the first command below just gives you one if you do not already have one.
 
 ```bash
 # Terminal 1: start any upstream HTTP service
 python3 -m http.server 8080
 
-# Terminal 2: install and build PlugCore
+# Terminal 2: install and build Aetheros
 npm install && npm run build
 
-# Terminal 2: start PlugCore in front of that service
+# Terminal 2: start Aetheros in front of that service
 npm start -- --target http://localhost:8080 --preset dev
 ```
 
 Now:
 
-- Open `http://localhost:3000` once to send traffic through PlugCore
+- Open `http://localhost:3000` once to send traffic through Aetheros
 - Open `http://localhost:9090/ui` to use the operator UI
-- Watch the PlugCore terminal for structured request and response logs
+- Watch the Aetheros terminal for structured request and response logs
 
 By default, the admin API and UI bind to `127.0.0.1` so zero-config local starts stay convenient without exposing the control plane to your network.
 
@@ -31,34 +31,34 @@ If you already have your own app listening somewhere else, replace `http://local
 
 ## Docker And Env-Only Start
 
-Build the image once, then point PlugCore at any upstream service with env vars only:
+Build the image once, then point Aetheros at any upstream service with env vars only:
 
 ```bash
-docker build -t plugcore:local .
+docker build -t aetheros:local .
 
 docker run --rm \
   -p 3000:3000 \
   -p 9090:9090 \
-  -e PLUGCORE_TARGET=http://host.docker.internal:8080 \
-  -e PLUGCORE_PRESET=service \
-  -e PLUGCORE_SCHEMA_PROFILE=plugcore \
-  -e PLUGCORE_ADMIN_HOST=0.0.0.0 \
-  plugcore:local
+  -e AETHEROS_TARGET=http://host.docker.internal:8080 \
+  -e AETHEROS_PRESET=service \
+  -e AETHEROS_SCHEMA_PROFILE=aetheros \
+  -e AETHEROS_ADMIN_HOST=0.0.0.0 \
+  aetheros:local
 ```
 
-PlugCore-owned deployment settings use the `PLUGCORE_` prefix. Partner auth secrets keep their vendor-native names so you can reuse the same secret stores you already have for Datadog, Splunk, Elastic, Loki, or OTLP collectors.
+Aetheros-owned deployment settings use the `AETHEROS_` prefix. Partner auth secrets keep their vendor-native names so you can reuse the same secret stores you already have for Datadog, Splunk, Elastic, Loki, or OTLP collectors.
 
-- `PLUGCORE_TARGET`: upstream HTTP service URL. Required for zero-YAML startup.
-- `PLUGCORE_PRESET`: `dev`, `service`, `high-volume`, or `compliance`.
-- `PLUGCORE_SCHEMA_PROFILE`: `plugcore`, `ecs`, or `otel-flat`.
-- `PLUGCORE_SERVER_PORT`: proxy port inside the container. Defaults to `3000`.
-- `PLUGCORE_ADMIN_PORT`: admin API and UI port inside the container. Defaults to `9090`.
-- `PLUGCORE_ADMIN_HOST`: admin API and UI bind host. Defaults to `127.0.0.1`; set `0.0.0.0` only when you intentionally want network exposure such as Docker port publishing or a Kubernetes Service.
-- `DD_API_KEY`: enables the built-in Datadog output. Override the intake URL with `PLUGCORE_DATADOG_URL` or `PLUGCORE_DD_URL`, or switch sites with `PLUGCORE_DD_SITE`.
-- `PLUGCORE_SPLUNK_URL` or `SPLUNK_HEC_URL` plus `SPLUNK_HEC_TOKEN`: enables the Splunk HEC output.
-- `PLUGCORE_ELASTIC_URL` or `ELASTIC_URL` plus optional `ELASTIC_USERNAME` and `ELASTIC_PASSWORD`: enables the Elastic output.
-- `PLUGCORE_LOKI_URL` or `LOKI_URL`: enables the Loki output.
-- `PLUGCORE_OTLP_URL` or `OTLP_URL` plus optional `OTLP_TOKEN`: enables the OTLP/HTTP output.
+- `AETHEROS_TARGET`: upstream HTTP service URL. Required for zero-YAML startup.
+- `AETHEROS_PRESET`: `dev`, `service`, `high-volume`, or `compliance`.
+- `AETHEROS_SCHEMA_PROFILE`: `aetheros`, `ecs`, or `otel-flat`.
+- `AETHEROS_SERVER_PORT`: proxy port inside the container. Defaults to `3000`.
+- `AETHEROS_ADMIN_PORT`: admin API and UI port inside the container. Defaults to `9090`.
+- `AETHEROS_ADMIN_HOST`: admin API and UI bind host. Defaults to `127.0.0.1`; set `0.0.0.0` only when you intentionally want network exposure such as Docker port publishing or a Kubernetes Service.
+- `DD_API_KEY`: enables the built-in Datadog output. Override the intake URL with `AETHEROS_DATADOG_URL` or `AETHEROS_DD_URL`, or switch sites with `AETHEROS_DD_SITE`.
+- `AETHEROS_SPLUNK_URL` or `SPLUNK_HEC_URL` plus `SPLUNK_HEC_TOKEN`: enables the Splunk HEC output.
+- `AETHEROS_ELASTIC_URL` or `ELASTIC_URL` plus optional `ELASTIC_USERNAME` and `ELASTIC_PASSWORD`: enables the Elastic output.
+- `AETHEROS_LOKI_URL` or `LOKI_URL`: enables the Loki output.
+- `AETHEROS_OTLP_URL` or `OTLP_URL` plus optional `OTLP_TOKEN`: enables the OTLP/HTTP output.
 
 Deployment templates live in [deploy/docker-compose.sidecar.yaml](deploy/docker-compose.sidecar.yaml) and [deploy/kubernetes-sidecar.yaml](deploy/kubernetes-sidecar.yaml).
 
@@ -71,12 +71,12 @@ Deployment templates live in [deploy/docker-compose.sidecar.yaml](deploy/docker-
 - Safe privacy workflows with reusable redaction/masking profiles and before/after preview
 - Event Inspector, Payload Simulator, and Metrics & Alerts with threshold posture, noisy-alert guidance, and config history with rollback
 
-## What PlugCore Looks Like
+## What Aetheros Looks Like
 
 **Terminal output**
 
 ```text
-PlugCore is running
+Aetheros is running
 
 Proxy:    http://localhost:3000
 Admin:    http://localhost:9090
@@ -89,11 +89,11 @@ Open the UI to configure logging, inspect events, and manage delivery.
 
 Dashboard with live runtime posture and next-step guidance:
 
-![PlugCore dashboard](docs/assets/plugcore-ui-dashboard.png)
+![Aetheros dashboard](docs/assets/aetheros-ui-dashboard.png)
 
 Configuration workspace with the live editor, validation, history, and export surfaces:
 
-![PlugCore configuration workspace](docs/assets/plugcore-ui-configuration.png)
+![Aetheros configuration workspace](docs/assets/aetheros-ui-configuration.png)
 
 **Example log event**
 
@@ -110,7 +110,7 @@ Configuration workspace with the live editor, validation, history, and export su
   "durationMs": 4.03,
   "requestId": "8eadf035-abbc-49ec-b074-278737ab1b04",
   "correlationId": "8eadf035-abbc-49ec-b074-278737ab1b04",
-  "serviceName": "plugcore",
+  "serviceName": "aetheros",
   "serviceVersion": "1.0.0",
   "environment": "test"
 }
@@ -177,7 +177,7 @@ plugins:
             url: 'https://elastic.example.com/_bulk'
             profileConfig:
               dataStream:
-                dataset: 'plugcore.http'
+                dataset: 'aetheros.http'
                 namespace: 'production'
 ```
 
@@ -231,15 +231,15 @@ plugins:
               deployment.environment: 'production'
 ```
 
-## Why Teams Use PlugCore
+## Why Teams Use Aetheros
 
 - **Five-minute value**: you can stand it up in front of an existing HTTP app and start seeing logs immediately
 - **UI-first operations**: important logging workflows are visible in the product, not hidden behind YAML alone
 - **Preview-before-ship**: inspect recent events, simulate payloads, preview privacy changes, and dry-run rules
-- **Fail-open delivery**: PlugCore keeps requests moving even when remote destinations degrade
+- **Fail-open delivery**: Aetheros keeps requests moving even when remote destinations degrade
 - **Safe production posture**: secret-safe config views, reusable TLS/auth defaults, spillover ops, threshold policies, metrics, and rollback
 
-## Not What PlugCore Is For
+## Not What Aetheros Is For
 
 - API authentication and authorization
 - Rate limiting or caching
@@ -360,16 +360,16 @@ plugins:
               datadog:
                 apiKeyEnv: 'DD_API_KEY'
               profileConfig:
-                source: 'plugcore'
+                source: 'aetheros'
                 tags: ['team:platform', 'env:production']
             elasticShared:
               profile: 'elastic'
               url: 'https://elastic.example.com/_bulk'
               profileConfig:
                 dataStream:
-                  dataset: 'plugcore.http'
+                  dataset: 'aetheros.http'
                   namespace: 'production'
-                pipeline: 'plugcore-http'
+                pipeline: 'aetheros-http'
             auditShared:
               url: 'https://logs.example.com/audit'
               tls:
@@ -393,7 +393,7 @@ plugins:
                   scheme: 'Splunk'
                   valueEnv: 'SPLUNK_HEC_TOKEN'
                 profileConfig:
-                  sourcetype: 'plugcore:json'
+                  sourcetype: 'aetheros:json'
                   index: 'gateway'
                   fields:
                     team: 'platform'
@@ -454,7 +454,7 @@ plugins:
 
 ### Reusable Defaults, Templates, Privacy, And Routing
 
-PlugCore resolves reusable remote config in this order:
+Aetheros resolves reusable remote config in this order:
 
 `remoteDefaults -> template -> concrete output`
 
@@ -465,7 +465,7 @@ That applies to:
 - `outputs.sinks[*]`
 - `delivery`
 
-PlugCore also supports reusable privacy building blocks:
+Aetheros also supports reusable privacy building blocks:
 
 ```yaml
 templates:
@@ -525,7 +525,7 @@ routing:
 
 ### Operator UI
 
-PlugCore ships a built-in operator UI at `http://localhost:9090/ui` with:
+Aetheros ships a built-in operator UI at `http://localhost:9090/ui` with:
 
 - **Dashboard** for health and channel summary
 - **Setup** for guided onboarding, partner-specific destination wizards, and config creation
@@ -615,22 +615,22 @@ curl http://localhost:9090/metrics/alerts
 CLI:
 
 ```bash
-plugcore start
-plugcore status
-plugcore config show
-plugcore config set proxy.timeout 5000
-plugcore plugins list
-plugcore plugins config logging
-plugcore plugins runtime logging
-plugcore plugins action logging pause --channel default --transport http --destination datadog-main
-plugcore plugins action logging replay --channel default --transport http --destination datadog-main
-plugcore plugins metrics
-plugcore plugins metrics --json
-plugcore plugins metrics --prometheus
-plugcore plugins metrics --alerts
+aetheros start
+aetheros status
+aetheros config show
+aetheros config set proxy.timeout 5000
+aetheros plugins list
+aetheros plugins config logging
+aetheros plugins runtime logging
+aetheros plugins action logging pause --channel default --transport http --destination datadog-main
+aetheros plugins action logging replay --channel default --transport http --destination datadog-main
+aetheros plugins metrics
+aetheros plugins metrics --json
+aetheros plugins metrics --prometheus
+aetheros plugins metrics --alerts
 ```
 
-For a config-free quick start, `plugcore start --target http://localhost:8080 --preset dev` seeds the logging plugin with the chosen preset before startup.
+For a config-free quick start, `aetheros start --target http://localhost:8080 --preset dev` seeds the logging plugin with the chosen preset before startup.
 
 Validation:
 
@@ -647,4 +647,4 @@ npm run test:e2e:install
 npm run test:e2e
 ```
 
-The Playwright harness boots the real `PlugCoreServer` + `AdminServer` stack in-process, serves the built React UI from `/ui`, and covers first-run dashboard guidance, guided setup apply, config-history rollback, and SSE-driven live updates against the actual proxy/admin/runtime path.
+The Playwright harness boots the real `AetherosServer` + `AdminServer` stack in-process, serves the built React UI from `/ui`, and covers first-run dashboard guidance, guided setup apply, config-history rollback, and SSE-driven live updates against the actual proxy/admin/runtime path.

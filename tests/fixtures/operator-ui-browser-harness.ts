@@ -6,9 +6,9 @@ import type {
   PluginConfigHistoryListResponse,
   PluginConfigMutationResponse,
 } from '../../src/shared/api-types.js';
-import type { PlugCoreConfig } from '../../src/config/schema.js';
+import type { AetherosConfig } from '../../src/config/schema.js';
 import { AdminServer } from '../../src/admin/server.js';
-import { PlugCoreServer } from '../../src/core/server.js';
+import { AetherosServer } from '../../src/core/server.js';
 import { createLoggingPlugin } from '../../src/plugins/logging.plugin.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 import { createTestBackend } from './test-backend.js';
@@ -40,7 +40,7 @@ export interface OperatorUiBrowserHarness {
   stop(): Promise<void>;
 }
 
-function createBaseConfig(target: string): PlugCoreConfig {
+function createBaseConfig(target: string): AetherosConfig {
   return {
     server: {
       port: 0,
@@ -166,7 +166,7 @@ export async function startOperatorUiBrowserHarness(options?: {
   registry.register(createLoggingPlugin());
   const adminApiKey = options?.adminApiKey ?? 'browser-e2e-admin-key';
 
-  const server = new PlugCoreServer({
+  const server = new AetherosServer({
     port: 0,
     host: '127.0.0.1',
     proxy: { target: backend.url },

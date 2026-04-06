@@ -45,7 +45,7 @@ test.describe('operator UI browser flows', () => {
     const proxyResponse = await app.requestProxy('/echo?status=202', { method: 'GET' });
     expect(proxyResponse.status).toBe(202);
 
-    await expect(page.getByRole('heading', { name: 'Traffic is flowing through PlugCore' })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Traffic is flowing through Aetheros' })).toBeVisible({ timeout: 5000 });
     await expect(page.getByRole('heading', { name: 'Latest captured event' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Latest captured event' }).getByText('GET /echo', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open Setup' }).first()).toBeVisible();
@@ -74,7 +74,7 @@ test.describe('operator UI browser flows', () => {
     await expect(page.getByText('This review still applies through the same config-history workflow')).toBeVisible();
     await page.getByRole('button', { name: 'Apply Setup' }).click();
     await expect(page.getByText('Guided setup applied successfully')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Send one request through PlugCore now' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Send one request through Aetheros now' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open Live events' })).toBeVisible();
 
     const proxyResponse = await app.requestProxy('/echo?status=201', { method: 'GET' });
@@ -86,7 +86,7 @@ test.describe('operator UI browser flows', () => {
 
     await goToUiRoute(page, app);
     await expect(page.getByRole('heading', { name: 'Get Started' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Traffic is flowing through PlugCore' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Traffic is flowing through Aetheros' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Latest captured event' })).toBeVisible();
   });
 

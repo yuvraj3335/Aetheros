@@ -525,7 +525,7 @@ export function ProcessingPage(): JSX.Element {
                 <Button
                   disabled={!preview || !!preview.error}
                   onClick={() => preview && !preview.error
-                    ? downloadLoggingConfig(preview.config as never, 'plugcore-processing-draft.yaml')
+                    ? downloadLoggingConfig(preview.config as never, 'aetheros-processing-draft.yaml')
                     : undefined}
                 >
                   Export YAML
@@ -714,7 +714,7 @@ export function ProcessingPage(): JSX.Element {
                   ? <Button onClick={() => void pluginQuery.refetch()}>Retry</Button>
                   : undefined}
                 title={pluginQuery.isLoading ? 'Loading processing config.' : 'Config unavailable.'}
-                message="PlugCore has not exposed a logging config snapshot yet."
+                message="Aetheros has not exposed a logging config snapshot yet."
                 tone={pluginQuery.isLoading ? 'loading' : 'error'}
               />
             </div>

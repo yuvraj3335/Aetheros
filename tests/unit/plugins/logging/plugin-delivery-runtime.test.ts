@@ -144,7 +144,7 @@ describe('logging plugin delivery runtime', () => {
                 apiKey: 'dd-template-key',
               },
               profileConfig: {
-                source: 'plugcore',
+                source: 'aetheros',
               },
               tls: {
                 cert: 'HTTP CLIENT CERT',
@@ -211,7 +211,7 @@ describe('logging plugin delivery runtime', () => {
       resolvedConfig: expect.objectContaining({
         timeoutMs: 4000,
         profileConfig: expect.objectContaining({
-          source: 'plugcore',
+          source: 'aetheros',
         }),
         headers: {
           'x-default-header': 'default',
@@ -702,7 +702,7 @@ describe('logging plugin delivery runtime', () => {
       buildPayload({ event, config }) {
         return {
           event: event.shaped,
-          source: typeof config.source === 'string' ? config.source : 'plugcore',
+          source: typeof config.source === 'string' ? config.source : 'aetheros',
         };
       },
     });

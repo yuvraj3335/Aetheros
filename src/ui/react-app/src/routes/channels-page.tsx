@@ -366,7 +366,7 @@ export function ChannelsPage(): JSX.Element {
           title={runtimeLoading ? 'Loading channel runtime.' : 'Channel runtime unavailable.'}
           message={runtimeLoading
             ? 'Gathering sampling, privacy, and destination posture for both logging channels.'
-            : 'PlugCore could not load live channel posture. Check the admin API and retry.'}
+            : 'Aetheros could not load live channel posture. Check the admin API and retry.'}
           tone={runtimeLoading ? 'loading' : 'error'}
         />
       ) : (

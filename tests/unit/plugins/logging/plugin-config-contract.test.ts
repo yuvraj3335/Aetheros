@@ -316,7 +316,7 @@ describe('logging plugin config contract', () => {
                 apiKey: 'dd-template-key',
               },
               profileConfig: {
-                source: 'plugcore',
+                source: 'aetheros',
               },
               tls: {
                 serverName: 'collector.internal',
@@ -401,7 +401,7 @@ describe('logging plugin config contract', () => {
       timeoutMs: 4000,
       compression: 'gzip',
       profileConfig: {
-        source: 'plugcore',
+        source: 'aetheros',
         service: 'orders-api',
       },
       __resolvedFrom: {

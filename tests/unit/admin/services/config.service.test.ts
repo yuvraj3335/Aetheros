@@ -133,7 +133,7 @@ describe('config service', () => {
     );
   });
 
-  it('imports external configs into PlugCore logging drafts through the config service', () => {
+  it('imports external configs into Aetheros logging drafts through the config service', () => {
     const { plugins } = createPluginCatalogWithLogging();
     const service = createConfigService({
       plugins,

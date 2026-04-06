@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import http from 'node:http';
 import pino from 'pino';
 import { AdminServer } from '../../src/admin/server.js';
-import type { PlugCoreConfig } from '../../src/config/schema.js';
+import type { AetherosConfig } from '../../src/config/schema.js';
 import type { CapturedEvent } from '../../src/plugins/logging/event-inspector.js';
 import type { Plugin } from '../../src/plugins/plugin.interface.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 
 const logger = pino({ level: 'silent' });
 
-function createBaseConfig(): PlugCoreConfig {
+function createBaseConfig(): AetherosConfig {
   return {
     server: { port: 3000, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
     proxy: { target: 'http://localhost:8080', timeout: 30000, changeOrigin: true, xfwd: true },

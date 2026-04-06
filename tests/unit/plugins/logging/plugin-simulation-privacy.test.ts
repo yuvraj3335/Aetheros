@@ -104,7 +104,7 @@ describe('logging plugin simulation and privacy preview', () => {
     }) as RuntimeState;
 
     expect(result.ok).toBe(true);
-    expect(result.policy.schemaProfile).toBe('plugcore');
+    expect(result.policy.schemaProfile).toBe('aetheros');
     expect(result.canonicalEvent.staticFields.team).toBe('platform');
     expect(result.canonicalEvent.enrichments['tenant.id']).toBe('acme');
     expect(result.canonicalEvent.enrichments.region).toBe('us-east-1');

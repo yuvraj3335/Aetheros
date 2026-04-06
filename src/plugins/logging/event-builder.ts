@@ -1,7 +1,7 @@
 import os from 'node:os';
 import type { PlugContext } from '../../core/context.js';
 import type { Masker } from './masking.js';
-import { DEFAULT_PLUGCORE_SERVICE_VERSION, isPlainObject } from './shared.js';
+import { DEFAULT_AETHEROS_SERVICE_VERSION, isPlainObject } from './shared.js';
 import type {
   CanonicalLogEvent,
   EventOutcome,
@@ -212,8 +212,8 @@ export function collectLogEnrichments(
 
 export function resolveServiceMetadata(config: ServiceConfig | undefined): Record<string, string> {
   return {
-    serviceName: config?.name ?? process.env.OTEL_SERVICE_NAME ?? process.env.SERVICE_NAME ?? 'plugcore',
-    serviceVersion: config?.version ?? DEFAULT_PLUGCORE_SERVICE_VERSION,
+    serviceName: config?.name ?? process.env.OTEL_SERVICE_NAME ?? process.env.SERVICE_NAME ?? 'aetheros',
+    serviceVersion: config?.version ?? DEFAULT_AETHEROS_SERVICE_VERSION,
     environment: config?.environment ?? process.env.NODE_ENV ?? 'development',
     hostname: config?.hostname ?? os.hostname(),
   };
@@ -398,7 +398,7 @@ export function applySchemaProfile(profile: SchemaProfile, event: CanonicalLogEv
       return toEcsSchema(event);
     case 'otel-flat':
       return toOtelFlatSchema(event);
-    case 'plugcore':
+    case 'aetheros':
     default:
       return toPlugcoreSchema(event);
   }

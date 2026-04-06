@@ -66,7 +66,7 @@ describe('Admin API capabilities catalog', () => {
 
     expect(res.statusCode).toBe(200);
     expect(body.product).toMatchObject({
-      name: 'PlugCore',
+      name: 'Aetheros',
       tagline: expect.any(String),
       description: expect.any(String),
     });

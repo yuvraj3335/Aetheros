@@ -2,7 +2,7 @@
  * Event ring buffer for the live event inspector.
  *
  * Captures recent canonical events (post-redaction, post-shaping) in a bounded
- * in-memory ring buffer so operators can inspect what PlugCore is producing
+ * in-memory ring buffer so operators can inspect what Aetheros is producing
  * without reading raw log files.
  */
 

@@ -285,7 +285,7 @@ function collectDestinationAlerts(
           current: roundMetric(dropRatePct),
           threshold: policy.dropRatePct[dropSeverity],
           message: `${destinationLabel} drop rate is ${roundMetric(dropRatePct)}% after ${totalOutcomeEvents} processed events, breaching the configured ${dropSeverity} threshold.`,
-          guidance: 'PlugCore is dropping logs under current pressure. Review overflow handling, spillover retention, and downstream health before you lose more visibility.',
+          guidance: 'Aetheros is dropping logs under current pressure. Review overflow handling, spillover retention, and downstream health before you lose more visibility.',
         }));
       }
 

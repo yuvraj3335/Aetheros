@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { DeliverySpilloverStore } from '../../../../src/plugins/logging/delivery-spillover.js';
 
 function createTempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-spillover-store-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-spillover-store-'));
 }
 
 const tempDirs: string[] = [];

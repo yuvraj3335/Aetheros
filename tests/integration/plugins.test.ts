@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import http from 'node:http';
 import pino, { type Logger } from 'pino';
-import { PlugCoreServer } from '../../src/core/server.js';
+import { AetherosServer } from '../../src/core/server.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 import { createTestBackend, TestBackend } from '../fixtures/test-backend.js';
 import { createNoopPlugin } from '../fixtures/noop-plugin.js';
@@ -66,7 +66,7 @@ describe('Plugin pipeline integration', () => {
     };
     registry.register(headerPlugin);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -88,7 +88,7 @@ describe('Plugin pipeline integration', () => {
     const noop = createNoopPlugin('noop', 50);
     registry.register(noop);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -121,7 +121,7 @@ describe('Plugin pipeline integration', () => {
     registry.register(configAwarePlugin);
     await registry.updateConfig('config-aware', { headerValue: 'from-registry' });
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -154,7 +154,7 @@ describe('Plugin pipeline integration', () => {
     };
     registry.register(bodyObserver);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -195,7 +195,7 @@ describe('Plugin pipeline integration', () => {
     };
     requestLogger.child.mockReturnValue(requestLogger);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -241,7 +241,7 @@ describe('Plugin pipeline integration', () => {
       },
     });
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -284,7 +284,7 @@ describe('Plugin pipeline integration', () => {
       },
     });
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -316,7 +316,7 @@ describe('Plugin pipeline integration', () => {
     };
     registry.register(ipReporter);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -346,7 +346,7 @@ describe('Plugin pipeline integration', () => {
     };
     registry.register(ipReporter);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -380,7 +380,7 @@ describe('Plugin pipeline integration', () => {
 
     registry.register(plugin);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -419,7 +419,7 @@ describe('Plugin pipeline integration', () => {
     registry.register(pluginB);
     registry.register(pluginC);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -452,7 +452,7 @@ describe('Plugin pipeline integration', () => {
     };
     registry.register(responderPlugin);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -492,7 +492,7 @@ describe('Plugin pipeline integration', () => {
     registry.register(blockPlugin);
     registry.register(secondPlugin);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -522,7 +522,7 @@ describe('Plugin pipeline integration', () => {
     };
     registry.register(errorPlugin);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: 'http://127.0.0.1:1' },
@@ -557,7 +557,7 @@ describe('Plugin pipeline integration', () => {
     registry.register(disabled);
     registry.disable('disabled');
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },

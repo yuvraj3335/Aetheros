@@ -360,7 +360,7 @@ function resolveSimulationUrlAndPath(
   let resolvedQuery = normalizedQuery;
 
   try {
-    const parsed = new URL(normalizedUrl, 'http://plugcore.local');
+    const parsed = new URL(normalizedUrl, 'http://aetheros.local');
     path = parsed.pathname || fallbackPath;
     if (query === undefined) {
       resolvedQuery = Object.fromEntries(

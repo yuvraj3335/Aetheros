@@ -49,7 +49,7 @@ describe('logging transport security', () => {
     process.env.LOG_TLS_CERT = 'CERT DATA';
     process.env.LOG_TLS_PASSPHRASE = 'passphrase-secret';
 
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-transport-tls-'));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-transport-tls-'));
     tempDirectories.push(directory);
     const caPath = path.join(directory, 'ca.pem');
     const keyPath = path.join(directory, 'client-key.pem');

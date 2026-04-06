@@ -11,7 +11,7 @@ import type {
   AdminHttpConfig,
   AdminMtlsConfig,
   AdminRateLimitConfig,
-  PlugCoreConfig,
+  AetherosConfig,
   PluginEntry,
   PluginsConfig,
   ProxyConfig,
@@ -28,7 +28,7 @@ const ALLOWED_ENV_OVERRIDES = {
   proxy: new Set(['target', 'timeout', 'changeOrigin', 'xfwd']),
   admin: new Set(['port', 'host', 'enabled']),
 } as const;
-const ENV_BOOTSTRAP_WARNING_CODE = 'PLUGCORE_ENV_BOOTSTRAP';
+const ENV_BOOTSTRAP_WARNING_CODE = 'AETHEROS_ENV_BOOTSTRAP';
 
 type LoggingOutputRecord = Record<string, unknown>;
 
@@ -75,12 +75,12 @@ function getEnvOverrides(): Record<string, string> {
 
 function applyEnvOverrides(config: Record<string, unknown>, env: Record<string, string>): void {
   for (const [key, value] of Object.entries(env)) {
-    if (!key.startsWith('PLUGCORE_')) {
+    if (!key.startsWith('AETHEROS_')) {
       continue;
     }
 
     const parts = key
-      .slice('PLUGCORE_'.length)
+      .slice('AETHEROS_'.length)
       .toLowerCase()
       .split('_')
       .filter(Boolean);
@@ -142,16 +142,16 @@ function emitEnvBootstrapWarning(message: string): void {
 }
 
 function resolveEnvTarget(env: Record<string, string>): string | undefined {
-  return resolveEnvValue(env, ['PLUGCORE_TARGET', 'PLUGCORE_PROXY_TARGET']);
+  return resolveEnvValue(env, ['AETHEROS_TARGET', 'AETHEROS_PROXY_TARGET']);
 }
 
 function resolveDatadogEnvUrl(env: Record<string, string>): string {
-  const explicitUrl = resolveEnvValue(env, ['PLUGCORE_DATADOG_URL', 'PLUGCORE_DD_URL']);
+  const explicitUrl = resolveEnvValue(env, ['AETHEROS_DATADOG_URL', 'AETHEROS_DD_URL']);
   if (explicitUrl) {
     return explicitUrl;
   }
 
-  const site = resolveEnvValue(env, ['PLUGCORE_DD_SITE', 'DD_SITE']) ?? 'datadoghq.com';
+  const site = resolveEnvValue(env, ['AETHEROS_DD_SITE', 'DD_SITE']) ?? 'datadoghq.com';
   return `https://http-intake.logs.${site}/api/v2/logs`;
 }
 
@@ -196,7 +196,7 @@ function buildEnvironmentOutputs(env: Record<string, string>): {
   const http: LoggingOutputRecord[] = [];
   const otlp: LoggingOutputRecord[] = [];
 
-  const datadogApiKeyEnv = resolveEnvName(env, ['PLUGCORE_DD_API_KEY', 'PLUGCORE_DATADOG_API_KEY', 'DD_API_KEY']);
+  const datadogApiKeyEnv = resolveEnvName(env, ['AETHEROS_DD_API_KEY', 'AETHEROS_DATADOG_API_KEY', 'DD_API_KEY']);
   if (datadogApiKeyEnv) {
     http.push({
       id: 'datadog-main',
@@ -205,7 +205,7 @@ function buildEnvironmentOutputs(env: Record<string, string>): {
       compression: 'gzip',
       datadog: {
         apiKeyEnv: datadogApiKeyEnv,
-        source: 'plugcore',
+        source: 'aetheros',
       },
       routing: {
         channels: ['http'],
@@ -215,8 +215,8 @@ function buildEnvironmentOutputs(env: Record<string, string>): {
     });
   }
 
-  const splunkUrl = resolveEnvValue(env, ['PLUGCORE_SPLUNK_URL', 'PLUGCORE_SPLUNK_HEC_URL', 'SPLUNK_HEC_URL']);
-  const splunkTokenEnv = resolveEnvName(env, ['PLUGCORE_SPLUNK_HEC_TOKEN', 'SPLUNK_HEC_TOKEN']);
+  const splunkUrl = resolveEnvValue(env, ['AETHEROS_SPLUNK_URL', 'AETHEROS_SPLUNK_HEC_URL', 'SPLUNK_HEC_URL']);
+  const splunkTokenEnv = resolveEnvName(env, ['AETHEROS_SPLUNK_HEC_TOKEN', 'SPLUNK_HEC_TOKEN']);
   if (splunkUrl && splunkTokenEnv) {
     http.push({
       id: 'splunk-main',
@@ -237,11 +237,11 @@ function buildEnvironmentOutputs(env: Record<string, string>): {
     });
   } else if (splunkUrl || splunkTokenEnv) {
     emitEnvBootstrapWarning(
-      'Skipping Splunk env bootstrap output because both PLUGCORE_SPLUNK_URL (or SPLUNK_HEC_URL) and SPLUNK_HEC_TOKEN are required.',
+      'Skipping Splunk env bootstrap output because both AETHEROS_SPLUNK_URL (or SPLUNK_HEC_URL) and SPLUNK_HEC_TOKEN are required.',
     );
   }
 
-  const elasticUrl = resolveEnvValue(env, ['PLUGCORE_ELASTIC_URL', 'ELASTIC_URL']);
+  const elasticUrl = resolveEnvValue(env, ['AETHEROS_ELASTIC_URL', 'ELASTIC_URL']);
   if (elasticUrl) {
     const elasticOutput: LoggingOutputRecord = {
       id: 'elastic-main',
@@ -254,8 +254,8 @@ function buildEnvironmentOutputs(env: Record<string, string>): {
       },
     };
 
-    const elasticUsernameEnv = resolveEnvName(env, ['PLUGCORE_ELASTIC_USERNAME', 'ELASTIC_USERNAME']);
-    const elasticPasswordEnv = resolveEnvName(env, ['PLUGCORE_ELASTIC_PASSWORD', 'ELASTIC_PASSWORD']);
+    const elasticUsernameEnv = resolveEnvName(env, ['AETHEROS_ELASTIC_USERNAME', 'ELASTIC_USERNAME']);
+    const elasticPasswordEnv = resolveEnvName(env, ['AETHEROS_ELASTIC_PASSWORD', 'ELASTIC_PASSWORD']);
     if (elasticUsernameEnv && elasticPasswordEnv) {
       elasticOutput.auth = {
         type: 'basic',
@@ -271,7 +271,7 @@ function buildEnvironmentOutputs(env: Record<string, string>): {
     http.push(elasticOutput);
   }
 
-  const lokiUrl = resolveEnvValue(env, ['PLUGCORE_LOKI_URL', 'LOKI_URL']);
+  const lokiUrl = resolveEnvValue(env, ['AETHEROS_LOKI_URL', 'LOKI_URL']);
   if (lokiUrl) {
     http.push({
       id: 'loki-main',
@@ -285,7 +285,7 @@ function buildEnvironmentOutputs(env: Record<string, string>): {
     });
   }
 
-  const otlpUrl = resolveEnvValue(env, ['PLUGCORE_OTLP_URL', 'OTLP_URL']);
+  const otlpUrl = resolveEnvValue(env, ['AETHEROS_OTLP_URL', 'OTLP_URL']);
   if (otlpUrl) {
     const otlpOutput: LoggingOutputRecord = {
       id: 'otlp-main',
@@ -298,7 +298,7 @@ function buildEnvironmentOutputs(env: Record<string, string>): {
       },
     };
 
-    const otlpTokenEnv = resolveEnvName(env, ['PLUGCORE_OTLP_TOKEN', 'OTLP_TOKEN']);
+    const otlpTokenEnv = resolveEnvName(env, ['AETHEROS_OTLP_TOKEN', 'OTLP_TOKEN']);
     if (otlpTokenEnv) {
       otlpOutput.auth = {
         type: 'bearer',
@@ -317,8 +317,8 @@ function applyEnvironmentLoggingBootstrap(
   env: Record<string, string>,
 ): void {
   const target = resolveEnvTarget(env);
-  const preset = trimEnvValue(env.PLUGCORE_PRESET);
-  const schemaProfile = trimEnvValue(env.PLUGCORE_SCHEMA_PROFILE);
+  const preset = trimEnvValue(env.AETHEROS_PRESET);
+  const schemaProfile = trimEnvValue(env.AETHEROS_SCHEMA_PROFILE);
   const environmentOutputs = buildEnvironmentOutputs(env);
   const shouldBootstrap = Boolean(
     target
@@ -358,7 +358,7 @@ function applyEnvironmentLoggingBootstrap(
   plugins.logging = entry;
 }
 
-export function loadConfig(filePath?: string): PlugCoreConfig {
+export function loadConfig(filePath?: string): AetherosConfig {
   let raw: Record<string, unknown> = {};
 
   if (filePath) {
@@ -375,7 +375,7 @@ export function loadConfig(filePath?: string): PlugCoreConfig {
 
   const rawProxy = (raw.proxy ?? {}) as Partial<ProxyConfig>;
   const envTarget = filePath
-    ? trimEnvValue(env.PLUGCORE_PROXY_TARGET)
+    ? trimEnvValue(env.AETHEROS_PROXY_TARGET)
     : resolveEnvTarget(env);
   const proxy: ProxyConfig = {
     ...DEFAULT_PROXY,
@@ -386,7 +386,7 @@ export function loadConfig(filePath?: string): PlugCoreConfig {
   const admin = normalizeAdminConfig(raw.admin, env);
 
   const plugins = normalizePlugins(raw.plugins);
-  const rules = (raw.rules ?? []) as PlugCoreConfig['rules'];
+  const rules = (raw.rules ?? []) as AetherosConfig['rules'];
 
   applyPluginEnvOverrides(plugins, env);
   if (!filePath) {
@@ -406,9 +406,9 @@ function normalizePlugins(rawPlugins: unknown): PluginsConfig {
     .sort();
   if (unsupportedPluginKeys.length > 0) {
     process.emitWarning(
-      `Ignoring unsupported plugin configuration entries: ${unsupportedPluginKeys.join(', ')}. PlugCore currently supports only the logging plugin.`,
+      `Ignoring unsupported plugin configuration entries: ${unsupportedPluginKeys.join(', ')}. Aetheros currently supports only the logging plugin.`,
       {
-        code: 'PLUGCORE_UNSUPPORTED_PLUGIN_CONFIG',
+        code: 'AETHEROS_UNSUPPORTED_PLUGIN_CONFIG',
       },
     );
   }
@@ -633,15 +633,15 @@ function normalizeAdminApiKeys(rawApiKeys: unknown, env: Record<string, string>)
     }
   }
 
-  const envAdminApiKey = env.PLUGCORE_ADMIN_API_KEY;
+  const envAdminApiKey = env.AETHEROS_ADMIN_API_KEY;
   if (typeof envAdminApiKey === 'string' && envAdminApiKey.trim().length > 0) {
-    const envKeyName = 'env:PLUGCORE_ADMIN_API_KEY';
-    const existingEntry = apiKeys.find((entry) => entry.name === envKeyName || entry.valueEnv === 'PLUGCORE_ADMIN_API_KEY');
+    const envKeyName = 'env:AETHEROS_ADMIN_API_KEY';
+    const existingEntry = apiKeys.find((entry) => entry.name === envKeyName || entry.valueEnv === 'AETHEROS_ADMIN_API_KEY');
     if (!existingEntry) {
       apiKeys.push({
         name: envKeyName,
         role: 'admin',
-        valueEnv: 'PLUGCORE_ADMIN_API_KEY',
+        valueEnv: 'AETHEROS_ADMIN_API_KEY',
       });
     }
   }
@@ -682,7 +682,7 @@ function applyPluginEnvOverrides(
   plugins: PluginsConfig,
   env: Record<string, string>,
 ): void {
-  const prefix = 'PLUGCORE_PLUGIN_';
+  const prefix = 'AETHEROS_PLUGIN_';
 
   for (const [key, value] of Object.entries(env)) {
     if (!key.startsWith(prefix)) {

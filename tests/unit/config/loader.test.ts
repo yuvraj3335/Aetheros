@@ -11,7 +11,7 @@ describe('loadConfig', () => {
   afterEach(() => {
     for (const key of Object.keys(process.env)) {
       if (
-        key.startsWith('PLUGCORE_')
+        key.startsWith('AETHEROS_')
         || [
           'ADMIN_ENABLED',
           'DD_API_KEY',
@@ -84,11 +84,11 @@ describe('loadConfig', () => {
   });
 
   it('applies top-level env overrides', () => {
-    process.env.PLUGCORE_SERVER_PORT = '5000';
-    process.env.PLUGCORE_SERVER_MAX_REQUEST_BODY_BYTES = '2048';
-    process.env.PLUGCORE_PROXY_TARGET = 'http://env-backend:3000';
-    process.env.PLUGCORE_ADMIN_HOST = '0.0.0.0';
-    process.env.PLUGCORE_ADMIN_ENABLED = 'false';
+    process.env.AETHEROS_SERVER_PORT = '5000';
+    process.env.AETHEROS_SERVER_MAX_REQUEST_BODY_BYTES = '2048';
+    process.env.AETHEROS_PROXY_TARGET = 'http://env-backend:3000';
+    process.env.AETHEROS_ADMIN_HOST = '0.0.0.0';
+    process.env.AETHEROS_ADMIN_ENABLED = 'false';
 
     const config = loadConfig(testConfigPath);
 
@@ -99,7 +99,7 @@ describe('loadConfig', () => {
     expect(config.admin.enabled).toBe(false);
   });
 
-  it('ignores non-PLUGCORE env vars that look like config paths', () => {
+  it('ignores non-AETHEROS env vars that look like config paths', () => {
     process.env.SERVER_PORT = '5000';
     process.env.PROXY_TARGET = 'http://env-backend:3000';
     process.env.ADMIN_ENABLED = 'false';
@@ -111,7 +111,7 @@ describe('loadConfig', () => {
     expect(config.admin.enabled).toBe(true);
   });
 
-  it('ignores similarly named env vars that do not use the PLUGCORE_ prefix', () => {
+  it('ignores similarly named env vars that do not use the AETHEROS_ prefix', () => {
     const originalServerPort = process.env.SERVER_PORT;
     process.env.SERVER_PORT = '7777';
 
@@ -129,8 +129,8 @@ describe('loadConfig', () => {
   });
 
   it('applies plugin env overrides for logging', () => {
-    process.env.PLUGCORE_PLUGIN_LOGGING_LEVEL = 'warn';
-    process.env.PLUGCORE_PLUGIN_LOGGING_SCHEMA_PROFILE = 'ecs';
+    process.env.AETHEROS_PLUGIN_LOGGING_LEVEL = 'warn';
+    process.env.AETHEROS_PLUGIN_LOGGING_SCHEMA_PROFILE = 'ecs';
 
     const config = loadConfig();
 
@@ -141,12 +141,12 @@ describe('loadConfig', () => {
   });
 
   it('bootstraps an env-only deployment config with partner outputs', () => {
-    process.env.PLUGCORE_TARGET = 'http://backend:8080';
-    process.env.PLUGCORE_PRESET = 'compliance';
-    process.env.PLUGCORE_SCHEMA_PROFILE = 'ecs';
-    process.env.PLUGCORE_ADMIN_PORT = '9191';
+    process.env.AETHEROS_TARGET = 'http://backend:8080';
+    process.env.AETHEROS_PRESET = 'compliance';
+    process.env.AETHEROS_SCHEMA_PROFILE = 'ecs';
+    process.env.AETHEROS_ADMIN_PORT = '9191';
     process.env.DD_API_KEY = 'dd-secret';
-    process.env.PLUGCORE_SPLUNK_URL = 'https://splunk.example.com/services/collector/event';
+    process.env.AETHEROS_SPLUNK_URL = 'https://splunk.example.com/services/collector/event';
     process.env.SPLUNK_HEC_TOKEN = 'splunk-secret';
     process.env.ELASTIC_URL = 'https://elastic.example.com/_bulk';
     process.env.ELASTIC_USERNAME = 'elastic-user';
@@ -221,37 +221,37 @@ describe('loadConfig', () => {
 
   it('warns when a partner env bootstrap is incomplete', () => {
     const emitWarningSpy = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
-    process.env.PLUGCORE_TARGET = 'http://backend:8080';
+    process.env.AETHEROS_TARGET = 'http://backend:8080';
     process.env.SPLUNK_HEC_TOKEN = 'splunk-secret';
 
     const config = loadConfig();
 
     expect(config.plugins.logging?.config.outputs).toBeUndefined();
     expect(emitWarningSpy).toHaveBeenCalledWith(
-      'Skipping Splunk env bootstrap output because both PLUGCORE_SPLUNK_URL (or SPLUNK_HEC_URL) and SPLUNK_HEC_TOKEN are required.',
-      { code: 'PLUGCORE_ENV_BOOTSTRAP' },
+      'Skipping Splunk env bootstrap output because both AETHEROS_SPLUNK_URL (or SPLUNK_HEC_URL) and SPLUNK_HEC_TOKEN are required.',
+      { code: 'AETHEROS_ENV_BOOTSTRAP' },
     );
   });
 
-  it('exposes PLUGCORE_ADMIN_API_KEY as a named admin auth entry', () => {
-    process.env.PLUGCORE_ADMIN_API_KEY = 'super-secret-admin-key';
+  it('exposes AETHEROS_ADMIN_API_KEY as a named admin auth entry', () => {
+    process.env.AETHEROS_ADMIN_API_KEY = 'super-secret-admin-key';
 
     const config = loadConfig();
 
     expect(config.admin.auth).toEqual({
       apiKeys: [
         {
-          name: 'env:PLUGCORE_ADMIN_API_KEY',
+          name: 'env:AETHEROS_ADMIN_API_KEY',
           role: 'admin',
-          valueEnv: 'PLUGCORE_ADMIN_API_KEY',
+          valueEnv: 'AETHEROS_ADMIN_API_KEY',
         },
       ],
     });
   });
 
   it('normalizes admin API key roles and defaults omitted roles to admin', () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-auth-roles-'));
-    const configPath = path.join(tempDir, 'plugcore-auth-roles.yaml');
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-auth-roles-'));
+    const configPath = path.join(tempDir, 'aetheros-auth-roles.yaml');
     fs.writeFileSync(configPath, `
 admin:
   auth:
@@ -284,8 +284,8 @@ admin:
   });
 
   it('preserves explicit admin host config and env overrides', () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-admin-host-'));
-    const configPath = path.join(tempDir, 'plugcore-admin-host.yaml');
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-admin-host-'));
+    const configPath = path.join(tempDir, 'aetheros-admin-host.yaml');
     fs.writeFileSync(configPath, `
 admin:
   host: '0.0.0.0'
@@ -294,7 +294,7 @@ admin:
     let config = loadConfig(configPath);
     expect(config.admin.host).toBe('0.0.0.0');
 
-    process.env.PLUGCORE_ADMIN_HOST = '127.0.0.1';
+    process.env.AETHEROS_ADMIN_HOST = '127.0.0.1';
     config = loadConfig(configPath);
     expect(config.admin.host).toBe('127.0.0.1');
 
@@ -302,8 +302,8 @@ admin:
   });
 
   it('normalizes admin rate-limit overrides', () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-rate-limit-'));
-    const configPath = path.join(tempDir, 'plugcore-rate-limit.yaml');
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-rate-limit-'));
+    const configPath = path.join(tempDir, 'aetheros-rate-limit.yaml');
     fs.writeFileSync(configPath, `
 admin:
   rateLimit:
@@ -334,8 +334,8 @@ admin:
   });
 
   it('normalizes admin HTTP hardening overrides', () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-http-'));
-    const configPath = path.join(tempDir, 'plugcore-http.yaml');
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-http-'));
+    const configPath = path.join(tempDir, 'aetheros-http.yaml');
     fs.writeFileSync(configPath, `
 admin:
   http:
@@ -362,8 +362,8 @@ admin:
   });
 
   it('omits empty admin auth blocks after normalization', () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-auth-'));
-    const configPath = path.join(tempDir, 'plugcore-auth.yaml');
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-auth-'));
+    const configPath = path.join(tempDir, 'aetheros-auth.yaml');
     fs.writeFileSync(configPath, `
 admin:
   auth:
@@ -382,8 +382,8 @@ admin:
   });
 
   it('omits empty admin HTTP blocks after normalization', () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-http-empty-'));
-    const configPath = path.join(tempDir, 'plugcore-http-empty.yaml');
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-http-empty-'));
+    const configPath = path.join(tempDir, 'aetheros-http-empty.yaml');
     fs.writeFileSync(configPath, `
 admin:
   http:
@@ -403,8 +403,8 @@ admin:
   });
 
   it('preserves non-empty invalid admin auth config so validation can reject it later', () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-invalid-auth-'));
-    const configPath = path.join(tempDir, 'plugcore-invalid-auth.yaml');
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-invalid-auth-'));
+    const configPath = path.join(tempDir, 'aetheros-invalid-auth.yaml');
     fs.writeFileSync(configPath, `
 admin:
   auth:
@@ -425,7 +425,7 @@ admin:
   });
 
   it('ignores env overrides for removed plugins', () => {
-    process.env.PLUGCORE_PLUGIN_RATE_LIMIT_MAX_REQUESTS = '10';
+    process.env.AETHEROS_PLUGIN_RATE_LIMIT_MAX_REQUESTS = '10';
 
     const config = loadConfig();
 
@@ -433,7 +433,7 @@ admin:
   });
 
   it('rejects non-object YAML roots', () => {
-    const tmpPath = path.join(os.tmpdir(), `plugcore-invalid-root-${Date.now()}.yaml`);
+    const tmpPath = path.join(os.tmpdir(), `aetheros-invalid-root-${Date.now()}.yaml`);
     fs.writeFileSync(tmpPath, '[]\n');
 
     expect(() => loadConfig(tmpPath)).toThrow('Configuration root must be a YAML mapping/object');
@@ -444,8 +444,8 @@ admin:
   it('warns when unsupported plugin entries are present', () => {
     const emitWarningSpy = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
 
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-loader-warning-'));
-    const configPath = path.join(tempDir, 'plugcore-warning.yaml');
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-warning-'));
+    const configPath = path.join(tempDir, 'aetheros-warning.yaml');
     fs.writeFileSync(configPath, `
 plugins:
   metrics:
@@ -458,8 +458,8 @@ plugins:
 
     expect(config.plugins.logging?.enabled).toBe(true);
     expect(emitWarningSpy).toHaveBeenCalledWith(
-      'Ignoring unsupported plugin configuration entries: metrics. PlugCore currently supports only the logging plugin.',
-      { code: 'PLUGCORE_UNSUPPORTED_PLUGIN_CONFIG' },
+      'Ignoring unsupported plugin configuration entries: metrics. Aetheros currently supports only the logging plugin.',
+      { code: 'AETHEROS_UNSUPPORTED_PLUGIN_CONFIG' },
     );
 
     fs.rmSync(tempDir, { recursive: true, force: true });

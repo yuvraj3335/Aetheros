@@ -62,7 +62,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/');
     await screen.findByRole('heading', { name: 'Dashboard' });
     await screen.findByRole('heading', { name: 'Quick paths' });
-    expect(screen.getByRole('heading', { name: 'Traffic is flowing through PlugCore' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Traffic is flowing through Aetheros' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Latest captured event' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Core onboarding is complete' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Live events' })).toHaveAttribute('href', '/ui/events');
@@ -100,7 +100,7 @@ describe('React operator UI pages', () => {
     installOperatorUiMocks(fixtures);
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Traffic is flowing through PlugCore' });
+    await screen.findByRole('heading', { name: 'Traffic is flowing through Aetheros' });
 
     const evidencePanel = screen.getByRole('heading', { name: 'Latest captured event' }).closest('section');
     expect(evidencePanel).not.toBeNull();
@@ -273,7 +273,7 @@ describe('React operator UI pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply Setup' }));
 
     expect(await screen.findByRole('button', { name: 'Guided setup applied successfully' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Send one request through PlugCore now' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Send one request through Aetheros now' })).toBeInTheDocument();
     expect(screen.getByText('curl -i http://127.0.0.1:3000/')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Live events' })).toHaveAttribute('href', '/ui/events');
   });
@@ -1160,7 +1160,7 @@ describe('React operator UI pages', () => {
     const exportSection = screen.getByRole('heading', { name: 'Export preview' }).closest('section');
     expect(exportSection).not.toBeNull();
     expandDisclosure('Show export details', exportSection as HTMLElement);
-    await chooseComboboxOption('Export format', 'PlugCore JSON', exportSection as HTMLElement);
+    await chooseComboboxOption('Export format', 'Aetheros JSON', exportSection as HTMLElement);
     expect(await within(exportSection as HTMLElement).findByText(/"preset": "service"/)).toBeInTheDocument();
     expect(exportSection?.querySelector('[data-slot="code-block"]')).not.toBeNull();
   });
@@ -1427,7 +1427,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Configuration' });
     await chooseComboboxOption('Mode', 'Update');
 
-    expect(screen.getByText('Update mode needs a Rule ID before PlugCore can send the request.')).toBeInTheDocument();
+    expect(screen.getByText('Update mode needs a Rule ID before Aetheros can send the request.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Update rule' })).toBeDisabled();
   });
 

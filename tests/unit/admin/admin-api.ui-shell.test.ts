@@ -22,7 +22,7 @@ describe('Admin API UI shell', () => {
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.body).toContain('<!doctype html>');
     expect(res.body).toContain('id="root"');
-    expect(res.body).toContain('PlugCore Operator UI');
+    expect(res.body).toContain('Aetheros Operator UI');
     expect(res.body).toContain('/ui/assets/');
   });
 
@@ -63,6 +63,6 @@ describe('Admin API UI shell', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.body).toContain('id="root"');
-    expect(res.body).toContain('PlugCore Operator UI');
+    expect(res.body).toContain('Aetheros Operator UI');
   });
 });

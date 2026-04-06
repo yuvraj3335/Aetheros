@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminServer } from '../../../src/admin/server.js';
-import type { PlugCoreConfig } from '../../../src/config/schema.js';
+import type { AetherosConfig } from '../../../src/config/schema.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
 import {
   createAdminApiHarness,
@@ -141,7 +141,7 @@ describe('Admin API rules routes', () => {
   });
 
   it('GET /rules returns rules with match stats', async () => {
-    let localRules: PlugCoreConfig['rules'] = [];
+    let localRules: AetherosConfig['rules'] = [];
     await harness.restartAdmin({
       ruleEngineUpdater: (rules) => { localRules = [...rules]; },
       rulesGetter: () => localRules,
@@ -490,7 +490,7 @@ describe('Admin API rules routes', () => {
   });
 
   it('PUT /rules/:id returns structured errors when the runtime rule updater throws', async () => {
-    const localRules: PlugCoreConfig['rules'] = [
+    const localRules: AetherosConfig['rules'] = [
       { id: 'toggle-me', plugin: 'logging', match: { path: '/health' } },
     ];
     await harness.restartAdmin({
@@ -512,7 +512,7 @@ describe('Admin API rules routes', () => {
   });
 
   it('DELETE /rules/:id returns structured errors when the runtime rule updater throws', async () => {
-    const localRules: PlugCoreConfig['rules'] = [
+    const localRules: AetherosConfig['rules'] = [
       { id: 'delete-me', plugin: 'logging', match: { path: '/health' } },
     ];
     await harness.restartAdmin({

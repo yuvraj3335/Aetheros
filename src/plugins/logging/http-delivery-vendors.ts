@@ -87,7 +87,7 @@ function resolveDatadogOutput(config: HttpOutputConfig, index: number, enabled: 
   }
 
   const profileConfig = {
-    source: config.datadog?.source ?? 'plugcore',
+    source: config.datadog?.source ?? 'aetheros',
     service: config.datadog?.service,
     host: config.datadog?.host,
     tags: [...(config.datadog?.tags ?? [])],
@@ -99,7 +99,7 @@ function resolveDatadogOutput(config: HttpOutputConfig, index: number, enabled: 
     id: config.id ?? `datadog-${index + 1}`,
     profile: 'datadog',
     datadog: {
-      source: typeof profileConfig.source === 'string' ? profileConfig.source : 'plugcore',
+      source: typeof profileConfig.source === 'string' ? profileConfig.source : 'aetheros',
       service: typeof profileConfig.service === 'string' ? profileConfig.service : undefined,
       host: typeof profileConfig.host === 'string' ? profileConfig.host : undefined,
       tags: Array.isArray(profileConfig.tags)
@@ -131,7 +131,7 @@ function resolveSplunkHecOutput(config: HttpOutputConfig, index: number, enabled
     id: config.id ?? `splunk-hec-${index + 1}`,
     profile: 'splunk-hec',
     profileConfig: {
-      source: 'plugcore',
+      source: 'aetheros',
       sourcetype: '_json',
       ...toProfileConfig(config.profileConfig, `logging.outputs.http[${index}].profileConfig`),
     },
@@ -365,7 +365,7 @@ function normalizeElasticProfileConfig(
       ? index.trim()
       : normalizedDataStream
         ? `${normalizedDataStream.type}-${normalizedDataStream.dataset}-${normalizedDataStream.namespace}`
-        : 'plugcore-logs',
+        : 'aetheros-logs',
     pipeline: typeof pipeline === 'string' ? pipeline.trim() : undefined,
     dataStream: normalizedDataStream,
   };

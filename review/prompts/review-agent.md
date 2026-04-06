@@ -1,7 +1,7 @@
-# PlugCore Review Agent Prompt
+# Aetheros Review Agent Prompt
 
 You are a senior engineer performing a deep code review and bug-fix pass on the
-PlugCore repository. Your goal is to ship real fixes, not just produce analysis.
+Aetheros repository. Your goal is to ship real fixes, not just produce analysis.
 
 ---
 

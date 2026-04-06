@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type { Command } from 'commander';
 import { openUrlInBrowser } from '../browser.js';
 import { startQuickStartFirstLogWatcher } from '../quick-start.js';
-import type { PlugCoreConfig } from '../../config/schema.js';
+import type { AetherosConfig } from '../../config/schema.js';
 import { getErrorMessage } from '../../utils/errors.js';
 
 const DEFAULT_CONFIG_PATH = 'config/default.yaml';
@@ -56,12 +56,12 @@ function resolveQuickStartTarget(opts: StartCommandOptions): string | undefined 
     return undefined;
   }
 
-  return trimOption(process.env.PLUGCORE_TARGET)
-    ?? trimOption(process.env.PLUGCORE_PROXY_TARGET);
+  return trimOption(process.env.AETHEROS_TARGET)
+    ?? trimOption(process.env.AETHEROS_PROXY_TARGET);
 }
 
 function resolveQuickStartPreset(opts: StartCommandOptions): string | undefined {
-  return trimOption(opts.preset) ?? trimOption(process.env.PLUGCORE_PRESET);
+  return trimOption(opts.preset) ?? trimOption(process.env.AETHEROS_PRESET);
 }
 
 function resolveDisplayHost(host: string | undefined): string {
@@ -72,7 +72,7 @@ function resolveDisplayHost(host: string | undefined): string {
   return host;
 }
 
-function ensureQuickStartLoggingConfig(config: PlugCoreConfig, preset?: string): void {
+function ensureQuickStartLoggingConfig(config: AetherosConfig, preset?: string): void {
   const loggingEntry = config.plugins.logging ?? {
     enabled: true,
     priority: 90,
@@ -110,16 +110,16 @@ function printMissingTargetHelp(): never {
   console.error('  No upstream target specified.');
   console.error('');
   console.error('  Quick start (no config file):');
-  console.error('    plugcore --target http://localhost:8080');
-  console.error('    npx plugcore --target http://localhost:8080');
+  console.error('    aetheros --target http://localhost:8080');
+  console.error('    npx aetheros --target http://localhost:8080');
   console.error('');
   console.error('  With a config file:');
-  console.error('    plugcore --config ./config.yaml');
-  console.error('    plugcore start --config ./config.yaml');
+  console.error('    aetheros --config ./config.yaml');
+  console.error('    aetheros start --config ./config.yaml');
   console.error('');
   console.error('  With environment variables:');
-  console.error('    PLUGCORE_TARGET=http://localhost:8080 plugcore');
-  console.error('    PLUGCORE_TARGET=http://localhost:8080 PLUGCORE_PRESET=dev plugcore');
+  console.error('    AETHEROS_TARGET=http://localhost:8080 aetheros');
+  console.error('    AETHEROS_TARGET=http://localhost:8080 AETHEROS_PRESET=dev aetheros');
   console.error('');
   process.exit(1);
 }
@@ -134,7 +134,7 @@ function printStartupBanner(options: {
   uiAutoOpen: boolean;
 }): void {
   console.log('');
-  console.log('  PlugCore is running');
+  console.log('  Aetheros is running');
   console.log('');
 
   if (options.quickStart) {
@@ -156,7 +156,7 @@ function printStartupBanner(options: {
     if (options.uiAutoOpen && options.uiUrl) {
       console.log('  Opening the Operator UI in your default browser...');
     }
-    console.log('  Your first log will appear here as soon as traffic reaches PlugCore.');
+    console.log('  Your first log will appear here as soon as traffic reaches Aetheros.');
     console.log('');
     return;
   }
@@ -229,14 +229,14 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
     const configPath = quickStartTarget ? undefined : resolveStartupConfigPath(opts.config);
     const quickStartPreset = quickStartTarget ? resolveQuickStartPreset(opts) : undefined;
     const { AdminServer } = await import('../../admin/server.js');
-    const { PlugCoreServer } = await import('../../core/server.js');
+    const { AetherosServer } = await import('../../core/server.js');
     const { loadConfig } = await import('../../config/loader.js');
     const { createAdminPluginCatalog } = await import('../../plugins/admin-plugin-catalog.js');
 
-    let server: InstanceType<typeof PlugCoreServer>;
+    let server: InstanceType<typeof AetherosServer>;
 
     if (configPath) {
-      server = PlugCoreServer.fromConfig(configPath, {
+      server = AetherosServer.fromConfig(configPath, {
         port: opts.port,
         host: opts.host,
       });
@@ -250,7 +250,7 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
       resolvedConfig.proxy.target = target;
       ensureQuickStartLoggingConfig(resolvedConfig, quickStartPreset);
 
-      server = PlugCoreServer.fromConfigObject(resolvedConfig, {
+      server = AetherosServer.fromConfigObject(resolvedConfig, {
         port: opts.port,
         host: opts.host,
       });
@@ -365,7 +365,7 @@ export function registerStartCommand(program: Command): void {
   registerStartOptions(
     program
       .command('start')
-      .description('Start the PlugCore logging proxy'),
+      .description('Start the Aetheros logging proxy'),
   )
     .action(async (opts) => {
       await runStartCommand(opts as StartCommandOptions);

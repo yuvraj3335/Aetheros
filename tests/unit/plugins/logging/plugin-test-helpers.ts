@@ -34,7 +34,7 @@ export function createMockLogger(): Logger {
 }
 
 export function createTempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-plugin-spillover-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-plugin-spillover-'));
 }
 
 export function createMockContext(overrides?: Partial<PlugRequest>): { ctx: PlugContext; logger: Logger } {

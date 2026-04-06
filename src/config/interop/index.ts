@@ -80,7 +80,7 @@ export function exportLoggingConfig(
     return {
       format,
       warnings,
-      fileName: 'plugcore-logging-config.json',
+      fileName: 'aetheros-logging-config.json',
       mediaType: 'application/json;charset=utf-8',
       content,
     };
@@ -92,7 +92,7 @@ export function exportLoggingConfig(
     return {
       format,
       warnings,
-      fileName: 'plugcore-logging-config.yaml',
+      fileName: 'aetheros-logging-config.yaml',
       mediaType: 'text/yaml;charset=utf-8',
       content,
     };
@@ -103,7 +103,7 @@ export function exportLoggingConfig(
     return {
       format,
       warnings,
-      fileName: 'plugcore-otel-exporters.yaml',
+      fileName: 'aetheros-otel-exporters.yaml',
       mediaType: 'text/yaml;charset=utf-8',
       content: dump(exported, { noRefs: true, lineWidth: -1 }),
     };

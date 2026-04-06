@@ -1,4 +1,4 @@
-import type { PlugCoreConfig, RuleConfig } from '../config/schema.js';
+import type { AetherosConfig, RuleConfig } from '../config/schema.js';
 import { createAdminPluginCatalog, type PluginRuntimeSource } from '../plugins/admin-plugin-catalog.js';
 import { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
 import type { RuleMatchStats } from '../rules/engine.js';
@@ -8,12 +8,12 @@ import { createAdminServices, type AdminServices } from './services/index.js';
 export interface AdminBootstrapOptions {
   plugins?: IPluginCatalog;
   registry?: PluginRuntimeSource;
-  config?: PlugCoreConfig;
+  config?: AetherosConfig;
   ruleEngineUpdater?: (rules: RuleConfig[]) => Promise<void> | void;
   rulesGetter?: () => RuleConfig[];
   ruleStatsGetter?: () => RuleMatchStats[];
   ruleMatchTester?: (ctx: { path: string; method: string; headers: Record<string, string>; clientIp: string }) => string[];
-  proxyConfigUpdater?: (proxyConfig: Partial<PlugCoreConfig['proxy']>) => Promise<void> | void;
+  proxyConfigUpdater?: (proxyConfig: Partial<AetherosConfig['proxy']>) => Promise<void> | void;
 }
 
 export interface AdminBootstrapResult {

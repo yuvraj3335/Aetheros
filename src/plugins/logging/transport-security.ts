@@ -460,7 +460,7 @@ export function resolveConfiguredSecretMaterial(
             message: `File "${configuredFile}" could not be read: ${message}`,
           },
         ],
-        remediation: [`Ensure file "${configuredFile}" exists and is readable by PlugCore, then reapply the logging config.`],
+        remediation: [`Ensure file "${configuredFile}" exists and is readable by Aetheros, then reapply the logging config.`],
       };
     }
 

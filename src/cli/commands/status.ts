@@ -12,7 +12,7 @@ export function registerStatusCommand(program: Command): void {
         ensureApiSuccess(response, 'Failed to fetch admin health');
         const health = response.data as Record<string, unknown>;
 
-        console.log('PlugCore Status');
+        console.log('Aetheros Status');
         console.log('───────────────');
         console.log(`Status:  ${health.status}`);
         console.log(`Uptime:  ${formatUptime(health.uptime as number)}`);

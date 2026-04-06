@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAdminBootstrap, resolveAdminPluginCatalog } from '../../../src/admin/bootstrap.js';
 import type { IPluginCatalog } from '../../../src/admin/interfaces/plugins.js';
-import type { PlugCoreConfig } from '../../../src/config/schema.js';
+import type { AetherosConfig } from '../../../src/config/schema.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
 import { createMockPlugin } from './admin-api.helpers.js';
 
-function createBaseConfig(): PlugCoreConfig {
+function createBaseConfig(): AetherosConfig {
   return {
     server: { port: 3000, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
     proxy: { target: 'http://localhost:8080', timeout: 30000, changeOrigin: true, xfwd: true },
@@ -84,7 +84,7 @@ describe('admin bootstrap composition', () => {
     await registry.updateConfig('logging', { preset: 'service' });
 
     const config = createBaseConfig();
-    const updates: Array<PlugCoreConfig['rules']> = [];
+    const updates: Array<AetherosConfig['rules']> = [];
     const bootstrap = createAdminBootstrap({
       registry,
       config,

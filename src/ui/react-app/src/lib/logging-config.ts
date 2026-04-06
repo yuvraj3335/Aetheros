@@ -71,7 +71,7 @@ export function parseKeyValueRecord(value: string, delimiter = '='): Record<stri
   return Object.keys(next).length > 0 ? next : undefined;
 }
 
-export function downloadLoggingConfig(config: LoggingConfig, filename = 'plugcore-logging-config.yaml'): void {
+export function downloadLoggingConfig(config: LoggingConfig, filename = 'aetheros-logging-config.yaml'): void {
   const yaml = dump({ plugins: { logging: config } }, { noRefs: true });
   downloadTextFile(yaml, filename, 'text/yaml;charset=utf-8');
 }

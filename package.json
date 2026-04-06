@@ -1,5 +1,5 @@
 {
-  "name": "plugcore",
+  "name": "aetheros",
   "version": "1.0.0",
   "description": "Drop-in observability sidecar — structured HTTP logging for any service in 5 minutes",
   "type": "module",
@@ -40,7 +40,7 @@
     }
   },
   "bin": {
-    "plugcore": "./dist/cli/index.js"
+    "aetheros": "./dist/cli/index.js"
   },
   "files": [
     "dist",

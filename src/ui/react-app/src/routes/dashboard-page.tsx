@@ -42,7 +42,7 @@ import {
   SheetTrigger,
 } from '../components/ui/sheet.js';
 
-const FIRST_RUN_WELCOME_STORAGE_PREFIX = 'plugcore:first-run-welcome';
+const FIRST_RUN_WELCOME_STORAGE_PREFIX = 'aetheros:first-run-welcome';
 
 const FIRST_RUN_PATHS = [
   {
@@ -58,7 +58,7 @@ const FIRST_RUN_PATHS = [
   {
     id: 'loki',
     label: 'Send to Loki',
-    summary: 'Start with the Loki partner profile and push endpoint PlugCore already knows how to shape.',
+    summary: 'Start with the Loki partner profile and push endpoint Aetheros already knows how to shape.',
   },
   {
     id: 'otlp',
@@ -337,12 +337,12 @@ export function DashboardPage(): JSX.Element {
       ? 'Alert posture unavailable while metrics alerts reload.'
       : 'Waiting for metrics alerts';
   const reachabilitySummary = recentEventsUnavailable
-    ? 'PlugCore could not load the recent-event preview. Check the admin API and retry.'
+    ? 'Aetheros could not load the recent-event preview. Check the admin API and retry.'
     : upstreamConfirmed
     ? `Confirmed through live traffic: ${formatEventSummary(latestReachabilityEvent)}.`
     : latestReachabilityEvent?.eventType === 'http.error'
-      ? `PlugCore captured traffic, but the upstream target has not returned a successful response yet. Latest event: ${formatEventSummary(latestReachabilityEvent)}.`
-      : 'Send any request through PlugCore to confirm the upstream target.';
+      ? `Aetheros captured traffic, but the upstream target has not returned a successful response yet. Latest event: ${formatEventSummary(latestReachabilityEvent)}.`
+      : 'Send any request through Aetheros to confirm the upstream target.';
   const firstRunTrafficTone = upstreamConfirmed
     ? 'success'
     : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error'
@@ -366,7 +366,7 @@ export function DashboardPage(): JSX.Element {
     <EmptyState
       actions={<Button onClick={() => void recentEventsQuery.refetch()}>Retry loading preview</Button>}
       title="Recent events unavailable"
-      message="PlugCore could not load the recent-event buffer. Check the admin API or inspector status, then retry."
+      message="Aetheros could not load the recent-event buffer. Check the admin API or inspector status, then retry."
       tone="error"
     />
   ) : latestEvent ? (
@@ -395,8 +395,8 @@ export function DashboardPage(): JSX.Element {
       message={recentEventsLoading
         ? 'Connecting to the recent-event buffer so this panel can show the first captured canonical event.'
         : showingFirstRunLanding
-          ? 'Send a request through PlugCore and this panel becomes the first canonical event you can inspect before choosing where logs ship.'
-          : 'Send a request through PlugCore and this panel will switch to the latest captured canonical event automatically.'}
+          ? 'Send a request through Aetheros and this panel becomes the first canonical event you can inspect before choosing where logs ship.'
+          : 'Send a request through Aetheros and this panel will switch to the latest captured canonical event automatically.'}
       tone={recentEventsLoading ? 'loading' : 'default'}
     />
   );
@@ -408,15 +408,15 @@ export function DashboardPage(): JSX.Element {
   const heroTitle = showingFirstRunLanding
     ? 'Get started'
     : showingWithTraffic
-      ? 'Traffic is flowing through PlugCore'
+      ? 'Traffic is flowing through Aetheros'
       : 'Shipping is configured — confirm live traffic next';
   const heroSummary = showingFirstRunLanding
-    ? 'PlugCore is on local defaults. Confirm the upstream target, then move into Setup when you are ready to choose where logs go.'
+    ? 'Aetheros is on local defaults. Confirm the upstream target, then move into Setup when you are ready to choose where logs go.'
     : showingWithTraffic
       ? showWelcome
         ? 'The first captured event is here. Open Setup when you want to choose the delivery path that moves beyond local-only mode.'
-        : 'The dashboard keeps one captured event in focus so you can verify what PlugCore is shaping before branching into runtime tools.'
-      : 'Remote delivery is configured. Send one request through PlugCore so this page can switch to the live evidence view.';
+        : 'The dashboard keeps one captured event in focus so you can verify what Aetheros is shaping before branching into runtime tools.'
+      : 'Remote delivery is configured. Send one request through Aetheros so this page can switch to the live evidence view.';
   const heroStatusLabel = showingFirstRunLanding
     ? 'Local-only defaults'
     : showingWithTraffic
@@ -484,7 +484,7 @@ export function DashboardPage(): JSX.Element {
             {!runtime?.channels ? (
               <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">
                 {pluginQuery.isError
-                  ? 'PlugCore could not load default and audit channel posture. Retry after the admin API reconnects.'
+                  ? 'Aetheros could not load default and audit channel posture. Retry after the admin API reconnects.'
                   : 'Loading default and audit channel runtime.'}
               </p>
             ) : (
@@ -518,7 +518,7 @@ export function DashboardPage(): JSX.Element {
             {!capabilitiesQuery.data ? (
               <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">
                 {capabilitiesQuery.isError
-                  ? 'PlugCore could not load the capability catalog. Inline help links will return when the admin API responds again.'
+                  ? 'Aetheros could not load the capability catalog. Inline help links will return when the admin API responds again.'
                   : 'Pulling the current guided workflows and help content from the admin API.'}
               </p>
             ) : (
@@ -754,7 +754,7 @@ export function DashboardPage(): JSX.Element {
               <p className={NEXT_STEP_LABEL_CLASS}>Next step</p>
               <p className={NEXT_STEP_TITLE_CLASS}>Setup guidance temporarily unavailable</p>
               <Notice tone="warning">
-                PlugCore could not load {setupGuidanceUnavailable.join(', ')}. Setup guidance will return once the admin API responds again.
+                Aetheros could not load {setupGuidanceUnavailable.join(', ')}. Setup guidance will return once the admin API responds again.
               </Notice>
             </section>
           ) : setupProgress.recommendation ? (

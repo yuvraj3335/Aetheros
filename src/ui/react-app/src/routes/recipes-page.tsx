@@ -318,7 +318,7 @@ export function RecipesPage(): JSX.Element {
         <EmptyState
           actions={!recipesQuery.isLoading ? <Button onClick={() => void recipesQuery.refetch()}>Retry loading recipes</Button> : undefined}
           title={recipesQuery.isLoading ? 'Loading recipes.' : 'Recipes unavailable.'}
-          message="PlugCore has not exposed the built-in recipe catalog yet."
+          message="Aetheros has not exposed the built-in recipe catalog yet."
           tone={recipesQuery.isLoading ? 'loading' : 'error'}
         />
       ) : (
@@ -478,7 +478,7 @@ export function RecipesPage(): JSX.Element {
 
                         downloadLoggingConfig(
                           cloneLoggingConfig(preview.config as never),
-                          `plugcore-${selectedRecipe.id}.yaml`,
+                          `aetheros-${selectedRecipe.id}.yaml`,
                         );
                       }}
                     >

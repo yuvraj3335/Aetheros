@@ -138,7 +138,7 @@ function withHelpId<Props extends object>(props: Props, helpId?: string): Props 
 const DEFAULT_DRAFT: SetupDraft = {
   preset: 'service',
   level: 'info',
-  schemaProfile: 'plugcore',
+  schemaProfile: 'aetheros',
   successRate: '1',
   errorRate: '1',
   slowRate: '1',
@@ -264,7 +264,7 @@ function buildWelcomeDraftOverrides(path: WelcomeSetupPath): Partial<SetupDraft>
 
   return {
     destinationType: 'none',
-    changeSummary: 'Keep PlugCore on local JSON logs from the first-run welcome flow',
+    changeSummary: 'Keep Aetheros on local JSON logs from the first-run welcome flow',
   };
 }
 
@@ -797,7 +797,7 @@ export function SetupPage(): JSX.Element {
             ) : undefined}
             title={configQuery.isError || configQuery.data ? 'Current config unavailable' : 'Loading current config'}
             message={configQuery.isError || configQuery.data
-              ? 'PlugCore could not load the current logging config. The guided setup waits for the live config so it can build a safe merged preview instead of overwriting settings with defaults.'
+              ? 'Aetheros could not load the current logging config. The guided setup waits for the live config so it can build a safe merged preview instead of overwriting settings with defaults.'
               : 'Loading the current logging config so the guided setup can merge your changes onto the live settings without overwriting them.'}
             tone={configQuery.isError || configQuery.data ? 'error' : 'loading'}
           />
@@ -818,11 +818,11 @@ export function SetupPage(): JSX.Element {
       lead={showApplyHandoff ? (
         <WorkflowHandoff
           eyebrow="Setup applied"
-          title="Send one request through PlugCore now"
+          title="Send one request through Aetheros now"
           summary={welcomePath
             ? `The ${getWelcomePathLabel(welcomePath)} setup path is now live. Run a quick request through the proxy, then confirm the captured payload in Live events.`
             : 'The guided setup draft is now live. Run a quick request through the proxy, then confirm the captured payload in Live events.'}
-          detail="Any response status still proves PlugCore saw the request. The goal here is to generate one fresh event you can inspect end to end."
+          detail="Any response status still proves Aetheros saw the request. The goal here is to generate one fresh event you can inspect end to end."
           actions={(
             <>
               <ButtonLink to="/events" tone="primary">
@@ -946,7 +946,7 @@ export function SetupPage(): JSX.Element {
                   tone="ghost"
                   onClick={() => {
                     const yaml = toYaml({ plugins: { logging: previewConfig } });
-                    downloadTextFile('plugcore-logging-config.yaml', yaml);
+                    downloadTextFile('aetheros-logging-config.yaml', yaml);
                   }}
                 >
                   Export YAML
@@ -1012,7 +1012,7 @@ function renderBasicsStep(
           }, 'schema-profiles')}
         >
           <SelectInput value={draft.schemaProfile} onChange={(event) => setDraftValue(setDraft, 'schemaProfile', event.currentTarget.value)}>
-            <option value="plugcore">plugcore</option>
+            <option value="aetheros">aetheros</option>
             <option value="ecs">ecs</option>
             <option value="otel-flat">otel-flat</option>
           </SelectInput>

@@ -35,7 +35,7 @@ describe('logging sink registry', () => {
       buildPayload({ event, config }) {
         return {
           event: event.shaped,
-          sourcetype: typeof config.sourcetype === 'string' ? config.sourcetype : 'plugcore',
+          sourcetype: typeof config.sourcetype === 'string' ? config.sourcetype : 'aetheros',
         };
       },
     });
@@ -286,7 +286,7 @@ describe('logging sink registry', () => {
     await sink.close();
   });
 
-  it('emits diagnostic events with the shared PlugCore service version', async () => {
+  it('emits diagnostic events with the shared Aetheros service version', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 202 }));
 
     const sink = createBufferedHttpLoggingSink({
@@ -310,7 +310,7 @@ describe('logging sink registry', () => {
     const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     const payload = JSON.parse(options.body as string);
     expect(payload[0]).toEqual(expect.objectContaining({
-      eventType: 'plugcore.delivery.test',
+      eventType: 'aetheros.delivery.test',
       serviceVersion: '1.0.0',
     }));
 

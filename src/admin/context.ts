@@ -1,4 +1,4 @@
-import type { PlugCoreConfig, RuleConfig } from '../config/schema.js';
+import type { AetherosConfig, RuleConfig } from '../config/schema.js';
 import type { ILoggingPluginRuntime, IPluginCatalog } from './interfaces/plugins.js';
 import type { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
 import type { RuleMatchStats } from '../rules/engine.js';
@@ -10,7 +10,7 @@ export interface HealthServiceContext {
 
 export interface PluginServiceContext {
   plugins: IPluginCatalog;
-  config?: PlugCoreConfig;
+  config?: AetherosConfig;
 }
 
 export interface ConfigHistoryServiceContext {
@@ -20,7 +20,7 @@ export interface ConfigHistoryServiceContext {
 export interface RulesServiceContext {
   plugins: IPluginCatalog;
   logging: ILoggingPluginRuntime | null;
-  config?: PlugCoreConfig;
+  config?: AetherosConfig;
   getRules: () => RuleConfig[];
   setRules: (rules: RuleConfig[]) => void;
   ruleEngineUpdater?: (rules: RuleConfig[]) => Promise<void> | void;
@@ -33,9 +33,9 @@ export interface EventsServiceContext {
 
 export interface ConfigServiceContext {
   plugins: IPluginCatalog;
-  config?: PlugCoreConfig;
+  config?: AetherosConfig;
   getRules: () => RuleConfig[];
-  proxyConfigUpdater?: (proxyConfig: Partial<PlugCoreConfig['proxy']>) => Promise<void> | void;
+  proxyConfigUpdater?: (proxyConfig: Partial<AetherosConfig['proxy']>) => Promise<void> | void;
 }
 
 export interface MetricsServiceContext {

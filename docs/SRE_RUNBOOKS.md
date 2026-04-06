@@ -1,6 +1,6 @@
-# PlugCore SRE Runbooks
+# Aetheros SRE Runbooks
 
-PlugCore runs as a single Node.js sidecar process with two HTTP servers by default:
+Aetheros runs as a single Node.js sidecar process with two HTTP servers by default:
 
 - Proxy server on `server.port` (default `3000`) for application traffic.
 - Admin server on `admin.port` (default `9090`) for `/health`, `/plugins/logging`, `/metrics/*`, `/events/*`, `/rules`, `/config`, `/ui`, `/ui-legacy`, `/sse`, and `/api-docs`.
@@ -18,7 +18,7 @@ The proxy and admin surfaces are separate listeners in the same process. A degra
 - Readiness checks: `POST /plugins/logging/preflight`
 - Config history and rollback: `GET /plugins/logging/config/history`, `GET /plugins/logging/config/history/diff`, `POST /plugins/logging/config/history/:revisionId/rollback`
 
-For authenticated environments, send `Authorization: Bearer <key>` or `X-API-Key: <key>` to the admin API. Mutating endpoints always require auth when admin auth is enabled. PlugCore also requires auth for the non-mutating `POST /plugins/logging/preflight` and `POST /config/import` workflows whenever admin auth is enabled.
+For authenticated environments, send `Authorization: Bearer <key>` or `X-API-Key: <key>` to the admin API. Mutating endpoints always require auth when admin auth is enabled. Aetheros also requires auth for the non-mutating `POST /plugins/logging/preflight` and `POST /config/import` workflows whenever admin auth is enabled.
 
 ## Runbook: Delivery Degradation And Recovery
 
@@ -146,7 +146,7 @@ POST /plugins/logging/runtime/actions/replay
 - The backlog is known to be disposable.
 - You are deliberately trading data loss for capacity recovery.
 
-PlugCore requires explicit confirmation for destructive purge operations:
+Aetheros requires explicit confirmation for destructive purge operations:
 
 - `confirmPurge: true` is always required.
 - `confirmAll: true` is also required when purging more than one destination at once.
@@ -205,7 +205,7 @@ POST /plugins/logging/runtime/actions/purge
 2. Check whether admin auth was recently enabled or rotated.
 3. If mTLS is configured, verify server cert, key, CA, and the client certificate presented by operators.
 4. If the UI build is missing in a source checkout, rebuild assets with `npm run ui:build`.
-5. Restart PlugCore if the admin listener failed after a cert or config change and cannot recover in place.
+5. Restart Aetheros if the admin listener failed after a cert or config change and cannot recover in place.
 
 ### Verify Recovery
 
@@ -261,7 +261,7 @@ POST /plugins/logging/config/history/logging-cfg-12/rollback
 ### Admin API mTLS Or HTTPS Material
 
 1. Replace the files or env-backed values referenced by `admin.auth.mtls`.
-2. Restart PlugCore so the Fastify admin server rebuilds its HTTPS listener.
+2. Restart Aetheros so the Fastify admin server rebuilds its HTTPS listener.
 3. Verify `GET /health` and a mutating authenticated request with the new client certificate or API key.
 
 There is no hot reload for the admin listener's TLS material.
@@ -269,12 +269,12 @@ There is no hot reload for the admin listener's TLS material.
 ### Outbound Delivery TLS Or Auth Material
 
 1. Rotate the files or env vars referenced by the affected HTTP, OTLP, or buffered-http destination.
-2. Reapply the logging plugin config or restart PlugCore so delivery dispatchers are rebuilt with the new material.
+2. Reapply the logging plugin config or restart Aetheros so delivery dispatchers are rebuilt with the new material.
 3. Run preflight or delivery `test`.
 4. Resume and replay backlog if the destination had been paused or degraded.
 
 ### Rotation Safety Notes
 
-- If a destination has `spillover.purgeOnStartup: true`, restarting PlugCore will discard persisted spillover for that destination.
-- Reapply or restart before running `flush` or `replay`, otherwise PlugCore continues using the previously resolved secret material.
+- If a destination has `spillover.purgeOnStartup: true`, restarting Aetheros will discard persisted spillover for that destination.
+- Reapply or restart before running `flush` or `replay`, otherwise Aetheros continues using the previously resolved secret material.
 - Prefer file or env references so rotation does not require writing new secret values into config history.

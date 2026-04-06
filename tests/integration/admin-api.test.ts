@@ -4,7 +4,7 @@ import http from 'node:http';
 import https from 'node:https';
 import pino from 'pino';
 import { AdminServer } from '../../src/admin/server.js';
-import { PlugCoreServer } from '../../src/core/server.js';
+import { AetherosServer } from '../../src/core/server.js';
 import { createLoggingPlugin } from '../../src/plugins/logging.plugin.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 import { createGeneratedTlsAssets } from '../fixtures/tls-assets.js';
@@ -177,7 +177,7 @@ async function createLogIntake(status = 202) {
 describe('admin API integration', () => {
   const logger = pino({ level: 'silent' });
   let backend: TestBackend;
-  let server: PlugCoreServer;
+  let server: AetherosServer;
   let admin: AdminServer;
   let proxyBaseUrl: string;
   let adminBaseUrl: string;
@@ -188,7 +188,7 @@ describe('admin API integration', () => {
     const registry = new PluginRegistry();
     registry.register(createLoggingPlugin());
 
-    server = new PlugCoreServer({
+    server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -740,7 +740,7 @@ describe('admin API integration', () => {
 
       expect(authorized.statusCode).toBe(200);
       expect(authorized.body.revision).toMatchObject({
-        actor: 'plugcore-client',
+        actor: 'aetheros-client',
         changeSummary: 'Client certificate update',
       });
     } finally {
@@ -1311,7 +1311,7 @@ describe('admin API integration', () => {
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.body).toContain('<!doctype html>');
     expect(res.body).toContain('id="root"');
-    expect(res.body).toContain('PlugCore Operator UI');
+    expect(res.body).toContain('Aetheros Operator UI');
     expect(res.body).toContain('/ui/assets/');
   });
 
@@ -1337,7 +1337,7 @@ describe('admin API integration', () => {
     const res = await httpJsonRequest(adminBaseUrl, '/capabilities');
 
     expect(res.statusCode).toBe(200);
-    expect(res.body.product).toMatchObject({ name: 'PlugCore' });
+    expect(res.body.product).toMatchObject({ name: 'Aetheros' });
     expect(res.body.categories).toBeInstanceOf(Array);
     expect(res.body.categories.length).toBeGreaterThanOrEqual(8);
 
@@ -1411,7 +1411,7 @@ describe('admin API integration', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.body).toContain('id="root"');
-    expect(res.body).toContain('PlugCore Operator UI');
+    expect(res.body).toContain('Aetheros Operator UI');
   });
 
   it('accepts config update through PUT /plugins/logging/config', async () => {
@@ -1507,12 +1507,12 @@ describe('admin API integration', () => {
             protocol: 'http/json',
             compression: 'gzip',
             resourceAttributes: {
-              'service.name': 'plugcore',
+              'service.name': 'aetheros',
               'deployment.environment': 'test',
               replicas: 2,
               secure: true,
             },
-            scopeName: 'plugcore.logging',
+            scopeName: 'aetheros.logging',
             scopeVersion: '1.2.3',
             routing: {
               channels: ['audit'],
@@ -1544,10 +1544,10 @@ describe('admin API integration', () => {
           url: 'http://127.0.0.1:4318/v1/logs',
           protocol: 'http/json',
           compression: 'gzip',
-          scopeName: 'plugcore.logging',
+          scopeName: 'aetheros.logging',
           scopeVersion: '1.2.3',
           resourceAttributes: expect.objectContaining({
-            'service.name': 'plugcore',
+            'service.name': 'aetheros',
             replicas: 2,
             secure: true,
           }),
@@ -1585,7 +1585,7 @@ describe('admin API integration', () => {
               valueEnv: 'DD_API_KEY',
             },
             datadog: {
-              source: 'plugcore',
+              source: 'aetheros',
               service: 'orders-api',
               tags: ['env:prod', 'team:payments'],
             },
@@ -1601,7 +1601,7 @@ describe('admin API integration', () => {
               valueEnv: 'SPLUNK_HEC_TOKEN',
             },
             profileConfig: {
-              source: 'plugcore',
+              source: 'aetheros',
               sourcetype: '_json',
               index: 'main',
             },
@@ -1619,7 +1619,7 @@ describe('admin API integration', () => {
               pipeline: 'logs-default-pipeline',
               dataStream: {
                 type: 'logs',
-                dataset: 'plugcore.http',
+                dataset: 'aetheros.http',
                 namespace: 'prod',
               },
             },
@@ -1654,7 +1654,7 @@ describe('admin API integration', () => {
               'service.name': 'orders-api',
               'deployment.environment': 'prod',
             },
-            scopeName: 'plugcore.logging',
+            scopeName: 'aetheros.logging',
           },
         ],
         sinks: [
@@ -1686,7 +1686,7 @@ describe('admin API integration', () => {
           id: 'datadog-prod',
           profile: 'datadog',
           datadog: expect.objectContaining({
-            source: 'plugcore',
+            source: 'aetheros',
             service: 'orders-api',
           }),
         }),
@@ -1702,7 +1702,7 @@ describe('admin API integration', () => {
           profile: 'elastic',
           profileConfig: expect.objectContaining({
             dataStream: expect.objectContaining({
-              dataset: 'plugcore.http',
+              dataset: 'aetheros.http',
             }),
           }),
         }),
@@ -1720,7 +1720,7 @@ describe('admin API integration', () => {
         expect.objectContaining({
           id: 'collector',
           protocol: 'http/json',
-          scopeName: 'plugcore.logging',
+          scopeName: 'aetheros.logging',
         }),
       ]),
     );
@@ -1779,7 +1779,7 @@ describe('admin API integration', () => {
             auditCollector: {
               compression: 'gzip',
               resourceAttributes: {
-                'service.name': 'plugcore',
+                'service.name': 'aetheros',
               },
             },
           },
@@ -1948,7 +1948,7 @@ describe('admin API integration', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('text/plain');
-    expect(res.body).toContain('plugcore_uptime_seconds');
+    expect(res.body).toContain('aetheros_uptime_seconds');
   });
 
   it('returns structured JSON metrics at GET /metrics/json', async () => {
@@ -1992,9 +1992,9 @@ describe('admin API integration', () => {
     const res = await httpRawRequest(adminBaseUrl, '/metrics');
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('# HELP plugcore_uptime_seconds');
-    expect(res.body).toContain('# TYPE plugcore_uptime_seconds gauge');
-    expect(res.body).toContain('plugcore_delivery_channel_enabled{channel="default"}');
+    expect(res.body).toContain('# HELP aetheros_uptime_seconds');
+    expect(res.body).toContain('# TYPE aetheros_uptime_seconds gauge');
+    expect(res.body).toContain('aetheros_delivery_channel_enabled{channel="default"}');
   });
 
   it('JSON metrics are consistent with runtime delivery health', async () => {

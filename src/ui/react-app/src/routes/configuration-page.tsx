@@ -64,14 +64,14 @@ const DEFAULT_RULE_DRAFT: RuleDraft = {
 const IMPORT_FORMAT_OPTIONS: Array<{ value: ConfigImportResponse['format']; label: string; hint: string }> = [
   { value: 'otel', label: 'OTel Collector', hint: 'Collector YAML with exporters and logs pipelines.' },
   { value: 'fluentbit', label: 'Fluent Bit', hint: 'Classic [OUTPUT] blocks or YAML output definitions.' },
-  { value: 'yaml', label: 'PlugCore YAML', hint: 'Native PlugCore logging snippets or bootstrap YAML.' },
-  { value: 'json', label: 'PlugCore JSON', hint: 'Native PlugCore logging snippets or bootstrap JSON.' },
+  { value: 'yaml', label: 'Aetheros YAML', hint: 'Native Aetheros logging snippets or bootstrap YAML.' },
+  { value: 'json', label: 'Aetheros JSON', hint: 'Native Aetheros logging snippets or bootstrap JSON.' },
 ];
 
 const EXPORT_FORMAT_OPTIONS: Array<{ value: ConfigExportResponse['format']; label: string; hint: string }> = [
   { value: 'otel', label: 'OTel Collector YAML', hint: 'Collector-compatible exporter fragment for the current destinations.' },
-  { value: 'yaml', label: 'PlugCore YAML', hint: 'Current logging config as YAML.' },
-  { value: 'json', label: 'PlugCore JSON', hint: 'Current logging config as JSON.' },
+  { value: 'yaml', label: 'Aetheros YAML', hint: 'Current logging config as YAML.' },
+  { value: 'json', label: 'Aetheros JSON', hint: 'Current logging config as JSON.' },
 ];
 
 const OTEL_EXPORTABLE_HTTP_PROFILES = new Set(['datadog', 'splunk-hec', 'elastic', 'loki']);
@@ -645,7 +645,7 @@ export function ConfigurationPage(): JSX.Element {
         <>
           {configUnavailable ? (
             <Notice tone="danger">
-              PlugCore could not load the current logging config. Retry the admin API before exporting or applying changes from this page.
+              Aetheros could not load the current logging config. Retry the admin API before exporting or applying changes from this page.
               <div className={BUTTON_ROW_CLASS}>
                 <Button onClick={() => void pluginQuery.refetch()}>Retry loading config</Button>
               </div>
@@ -664,7 +664,7 @@ export function ConfigurationPage(): JSX.Element {
           ) : null}
           {configTab === 'history' && historyUnavailable ? (
             <Notice tone="danger">
-              PlugCore could not load config history. Check the admin API and retry before previewing diffs or rolling back.
+              Aetheros could not load config history. Check the admin API and retry before previewing diffs or rolling back.
               <div className={BUTTON_ROW_CLASS}>
                 <Button onClick={() => void historyQuery.refetch()}>Retry loading history</Button>
               </div>
@@ -675,7 +675,7 @@ export function ConfigurationPage(): JSX.Element {
           ) : null}
           {configTab === 'rules' && rulesUnavailable ? (
             <Notice tone="danger">
-              PlugCore could not load the current rules. Check the admin API and retry before making edits from this page.
+              Aetheros could not load the current rules. Check the admin API and retry before making edits from this page.
               <div className={BUTTON_ROW_CLASS}>
                 <Button onClick={() => void rulesQuery.refetch()}>Retry loading rules</Button>
               </div>
@@ -820,7 +820,7 @@ export function ConfigurationPage(): JSX.Element {
                 </Button>
                 <Button
                   disabled={!configLoaded}
-                  onClick={() => configLoaded ? downloadLoggingConfig(cloneLoggingConfig(configLoaded), 'plugcore-config.yaml') : undefined}
+                  onClick={() => configLoaded ? downloadLoggingConfig(cloneLoggingConfig(configLoaded), 'aetheros-config.yaml') : undefined}
                 >
                   Export YAML
                 </Button>
@@ -1222,7 +1222,7 @@ export function ConfigurationPage(): JSX.Element {
                       hint={
                         ruleDraft.mode === 'update'
                           ? 'Use Edit from the table or enter the exact rule ID you want to update.'
-                          : 'Optional. Leave blank to let PlugCore generate an ID for a new rule.'
+                          : 'Optional. Leave blank to let Aetheros generate an ID for a new rule.'
                       }
                     >
                       <TextInput

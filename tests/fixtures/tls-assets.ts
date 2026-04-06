@@ -15,7 +15,7 @@ export interface GeneratedTlsAssets {
 }
 
 export function createGeneratedTlsAssets(): GeneratedTlsAssets {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-tls-assets-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-tls-assets-'));
   const caKeyPath = path.join(directory, 'ca-key.pem');
   const caCertPath = path.join(directory, 'ca.pem');
   const serverKeyPath = path.join(directory, 'server-key.pem');
@@ -41,7 +41,7 @@ export function createGeneratedTlsAssets(): GeneratedTlsAssets {
     '-sha256',
     '-nodes',
     '-days', '1',
-    '-subj', '/CN=PlugCore Test CA',
+    '-subj', '/CN=Aetheros Test CA',
     '-keyout', caKeyPath,
     '-out', caCertPath,
   ]);
@@ -73,7 +73,7 @@ export function createGeneratedTlsAssets(): GeneratedTlsAssets {
     'req',
     '-newkey', 'rsa:2048',
     '-nodes',
-    '-subj', '/CN=plugcore-client',
+    '-subj', '/CN=aetheros-client',
     '-keyout', clientKeyPath,
     '-out', clientCsrPath,
   ]);

@@ -320,7 +320,7 @@ export function OutputsPage(): JSX.Element {
       ) : null}
       {configUnavailable ? (
         <Notice tone="danger">
-          PlugCore could not load the current logging config. Retry before adding a destination so the preview stays accurate.
+          Aetheros could not load the current logging config. Retry before adding a destination so the preview stays accurate.
           <div className={BUTTON_ROW_CLASS}>
             <Button onClick={() => void pluginQuery.refetch()}>Retry loading config</Button>
           </div>
@@ -378,7 +378,7 @@ export function OutputsPage(): JSX.Element {
                 title={runtimeLoading ? 'Loading destination runtime.' : 'Destination runtime unavailable.'}
                 message={runtimeLoading
                   ? 'Gathering health, queue depth, and delivery counts for your remote destinations.'
-                  : 'PlugCore could not load current destination health. Check the admin API and retry.'}
+                  : 'Aetheros could not load current destination health. Check the admin API and retry.'}
                 tone={runtimeLoading ? 'loading' : 'error'}
               />
             ) : outputs.length === 0 && !showForm ? (
@@ -590,7 +590,7 @@ export function OutputsPage(): JSX.Element {
                 </Button>
                 <Button
                   disabled={!preview || !!preview.error}
-                  onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.nextConfig as never, 'plugcore-output-draft.yaml') : undefined}
+                  onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.nextConfig as never, 'aetheros-output-draft.yaml') : undefined}
                 >
                   Export YAML
                 </Button>

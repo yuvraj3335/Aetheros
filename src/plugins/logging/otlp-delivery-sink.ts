@@ -23,7 +23,7 @@ import {
 import { readResponseBody } from './delivery-utils.js';
 import {
   cloneValue,
-  DEFAULT_PLUGCORE_SERVICE_VERSION,
+  DEFAULT_AETHEROS_SERVICE_VERSION,
 } from './shared.js';
 import {
   buildOtlpExportRequestFromPreparedEntries,
@@ -873,25 +873,25 @@ function createOtlpDiagnosticEvent(output: ResolvedOtlpOutputConfig): CanonicalL
     eventType: 'http.response',
     channel: 'http',
     outcome: 'success',
-    message: 'PlugCore delivery diagnostic',
+    message: 'Aetheros delivery diagnostic',
     level: 'info',
     timestamp,
     requestId: `delivery-test-${output.id}`,
     correlationId: `delivery-test-${output.id}`,
     method: 'POST',
-    path: '/_plugcore/logging/delivery-test',
-    url: '/_plugcore/logging/delivery-test',
+    path: '/_aetheros/logging/delivery-test',
+    url: '/_aetheros/logging/delivery-test',
     clientIp: '127.0.0.1',
     service: {
-      serviceName: 'plugcore',
-      serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
+      serviceName: 'aetheros',
+      serviceVersion: DEFAULT_AETHEROS_SERVICE_VERSION,
       environment: process.env.NODE_ENV ?? 'development',
-      hostname: 'plugcore',
+      hostname: 'aetheros',
     },
     enrichments: {
-      'plugcore.delivery.test': true,
-      'plugcore.delivery.destination_id': output.id,
-      'plugcore.delivery.transport': 'otlp',
+      'aetheros.delivery.test': true,
+      'aetheros.delivery.destination_id': output.id,
+      'aetheros.delivery.transport': 'otlp',
     },
   };
 }

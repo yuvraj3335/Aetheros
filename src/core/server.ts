@@ -16,7 +16,7 @@ import {
 } from './policy-resolution.js';
 import { ProxyManager, type ProxyOptions, stripHopByHopHeaders } from './proxy.js';
 import { loadConfig } from '../config/loader.js';
-import type { PlugCoreConfig, RuleConfig } from '../config/schema.js';
+import type { AetherosConfig, RuleConfig } from '../config/schema.js';
 import { validateConfig, validateRules } from '../config/validator.js';
 import { createLoggingPlugin } from '../plugins/logging.plugin.js';
 import type { Plugin, PluginConfig } from '../plugins/plugin.interface.js';
@@ -39,7 +39,7 @@ const BUILTIN_PLUGIN_FACTORIES = {
   logging: () => createLoggingPlugin(),
 } as const;
 
-function configureRegistryFromConfig(config: PlugCoreConfig, registry: PluginRegistry): void {
+function configureRegistryFromConfig(config: AetherosConfig, registry: PluginRegistry): void {
   for (const [pluginName, pluginEntry] of Object.entries(config.plugins)) {
     if (!pluginEntry) {
       continue;
@@ -64,14 +64,14 @@ function configureRegistryFromConfig(config: PlugCoreConfig, registry: PluginReg
   }
 }
 
-export class PlugCoreServer {
+export class AetherosServer {
   private readonly server: http.Server;
   private readonly proxyManager: ProxyManager;
   private readonly pipeline: PluginPipeline;
   private readonly registry: PluginRegistry;
   private readonly logger: Logger;
   private readonly options: ServerOptions;
-  private config?: PlugCoreConfig;
+  private config?: AetherosConfig;
   private ruleEngine: RuleEngine | null;
   private currentRules: RuleConfig[];
   private readonly activeConnections = new Set<import('node:net').Socket>();
@@ -109,7 +109,7 @@ export class PlugCoreServer {
     return this.registry;
   }
 
-  getConfig(): PlugCoreConfig | undefined {
+  getConfig(): AetherosConfig | undefined {
     return this.config;
   }
 
@@ -179,11 +179,11 @@ export class PlugCoreServer {
     }
   }
 
-  static fromConfig(configPath?: string, overrides: Partial<ServerOptions> = {}): PlugCoreServer {
-    return PlugCoreServer.fromConfigObject(loadConfig(configPath), overrides);
+  static fromConfig(configPath?: string, overrides: Partial<ServerOptions> = {}): AetherosServer {
+    return AetherosServer.fromConfigObject(loadConfig(configPath), overrides);
   }
 
-  static fromConfigObject(config: PlugCoreConfig, overrides: Partial<ServerOptions> = {}): PlugCoreServer {
+  static fromConfigObject(config: AetherosConfig, overrides: Partial<ServerOptions> = {}): AetherosServer {
     const result = validateConfig(config);
 
     if (!result.valid) {
@@ -195,7 +195,7 @@ export class PlugCoreServer {
     const registry = overrides.registry ?? new PluginRegistry();
     configureRegistryFromConfig(config, registry);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: overrides.port ?? config.server.port,
       host: overrides.host ?? config.server.host,
       trustProxy: overrides.trustProxy ?? config.server.trustProxy,
@@ -448,7 +448,7 @@ export class PlugCoreServer {
         };
         const onListening = () => {
           this.server.off('error', onError);
-          this.logger.info({ port, host }, 'PlugCore server started');
+          this.logger.info({ port, host }, 'Aetheros server started');
           resolve();
         };
 

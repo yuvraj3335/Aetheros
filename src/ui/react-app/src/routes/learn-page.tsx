@@ -371,7 +371,7 @@ export function LearnPage(): JSX.Element {
     const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(activeOperation.method);
     if (isMutating) {
       const confirmed = window.confirm(
-        `${activeOperation.method} ${activeOperation.path} can change the running PlugCore instance. Execute it anyway?`,
+        `${activeOperation.method} ${activeOperation.path} can change the running Aetheros instance. Execute it anyway?`,
       );
       if (!confirmed) return;
     }
@@ -760,7 +760,7 @@ export function LearnPage(): JSX.Element {
                     <p className="m-0 text-[0.78rem] text-[var(--text-muted)]">
                       Press{' '}
                       <span className="font-[560] text-[var(--text-soft)]">Run</span>{' '}
-                      to execute this endpoint against the live PlugCore instance.
+                      to execute this endpoint against the live Aetheros instance.
                     </p>
                   )}
 

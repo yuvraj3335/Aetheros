@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import http from 'node:http';
 import pino from 'pino';
-import { PlugCoreServer } from '../../src/core/server.js';
+import { AetherosServer } from '../../src/core/server.js';
 import { createTestBackend, TestBackend } from '../fixtures/test-backend.js';
 
 function httpRequest(
@@ -70,16 +70,16 @@ function streamingHttpRequest(
   });
 }
 
-describe('PlugCoreServer integration', () => {
+describe('AetherosServer integration', () => {
   let backend: TestBackend;
-  let server: PlugCoreServer;
+  let server: AetherosServer;
   let serverUrl: string;
 
   beforeAll(async () => {
     backend = await createTestBackend();
 
     const logger = pino({ level: 'silent' });
-    server = new PlugCoreServer({
+    server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -114,7 +114,7 @@ describe('PlugCoreServer integration', () => {
   });
 
   it('returns 413 when buffered request bodies exceed the configured limit without a Content-Length header', async () => {
-    const limitedServer = new PlugCoreServer({
+    const limitedServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -142,7 +142,7 @@ describe('PlugCoreServer integration', () => {
   });
 
   it('returns 413 when buffered request bodies exceed the configured limit with a Content-Length header', async () => {
-    const limitedServer = new PlugCoreServer({
+    const limitedServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -198,7 +198,7 @@ describe('PlugCoreServer integration', () => {
   });
 
   it('should return 502 when backend is unreachable', async () => {
-    const badServer = new PlugCoreServer({
+    const badServer = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: 'http://127.0.0.1:1' },
@@ -230,7 +230,7 @@ describe('PlugCoreServer integration', () => {
     await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', () => resolve()));
     const address = blocker.address() as { port: number };
 
-    const blockedServer = new PlugCoreServer({
+    const blockedServer = new AetherosServer({
       port: address.port,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -243,7 +243,7 @@ describe('PlugCoreServer integration', () => {
   });
 
   it('accepts logging rules even when the logging plugin is not registered', () => {
-    expect(() => new PlugCoreServer({
+    expect(() => new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },

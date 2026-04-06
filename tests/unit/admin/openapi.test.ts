@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminServer } from '../../../src/admin/server.js';
-import type { PlugCoreConfig } from '../../../src/config/schema.js';
+import type { AetherosConfig } from '../../../src/config/schema.js';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
 
-function createBaseConfig(): PlugCoreConfig {
+function createBaseConfig(): AetherosConfig {
   return {
     server: { port: 3000, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
     proxy: { target: 'http://localhost:8080', timeout: 30000, changeOrigin: true, xfwd: true },
@@ -95,7 +95,7 @@ function createMockPlugin(name: string): Plugin {
           processors: [],
           sampling: { policy: { successRate: 1, errorRate: 1, slowRequests: { thresholdMs: 1000, rate: 1, level: 'warn' } }, counters: { totalRequests: 0, sampledResponses: 0, droppedBySuccessRate: 0, droppedByErrorRate: 0, droppedBySlowRate: 0 } },
           local: { enabled: true, mode: 'shared-request-logger' },
-          delivery: { queue: { maxItems: 1000, maxBytes: 1048576, overflow: 'drop-newest' }, batch: { maxItems: 100, maxBytes: 262144, flushIntervalMs: 1000 }, retry: { maxAttempts: 3, backoffMs: 1000, maxBackoffMs: 10000, jitterMs: 250, statusCodes: [429, 500, 502, 503, 504] }, spillover: { enabled: false, maxItems: 0, maxBytes: 0, directory: '.plugcore-spillover' } },
+          delivery: { queue: { maxItems: 1000, maxBytes: 1048576, overflow: 'drop-newest' }, batch: { maxItems: 100, maxBytes: 262144, flushIntervalMs: 1000 }, retry: { maxAttempts: 3, backoffMs: 1000, maxBackoffMs: 10000, jitterMs: 250, statusCodes: [429, 500, 502, 503, 504] }, spillover: { enabled: false, maxItems: 0, maxBytes: 0, directory: '.aetheros-spillover' } },
           remote: { summary: { enabled: false }, http: { supportedActions: [], destinations: [] }, otlp: { supportedActions: [], destinations: [] }, sinks: [] },
         },
         audit: {
@@ -106,7 +106,7 @@ function createMockPlugin(name: string): Plugin {
           processors: [],
           sampling: { policy: { successRate: 1, errorRate: 1, slowRequests: { thresholdMs: 1000, rate: 1, level: 'warn' } }, counters: { totalRequests: 0, sampledResponses: 0, droppedBySuccessRate: 0, droppedByErrorRate: 0, droppedBySlowRate: 0 } },
           local: { enabled: false, mode: 'disabled' },
-          delivery: { queue: { maxItems: 1000, maxBytes: 1048576, overflow: 'drop-newest' }, batch: { maxItems: 100, maxBytes: 262144, flushIntervalMs: 1000 }, retry: { maxAttempts: 3, backoffMs: 1000, maxBackoffMs: 10000, jitterMs: 250, statusCodes: [429, 500, 502, 503, 504] }, spillover: { enabled: false, maxItems: 0, maxBytes: 0, directory: '.plugcore-spillover' } },
+          delivery: { queue: { maxItems: 1000, maxBytes: 1048576, overflow: 'drop-newest' }, batch: { maxItems: 100, maxBytes: 262144, flushIntervalMs: 1000 }, retry: { maxAttempts: 3, backoffMs: 1000, maxBackoffMs: 10000, jitterMs: 250, statusCodes: [429, 500, 502, 503, 504] }, spillover: { enabled: false, maxItems: 0, maxBytes: 0, directory: '.aetheros-spillover' } },
           remote: { summary: { enabled: false }, http: { supportedActions: [], destinations: [] }, otlp: { supportedActions: [], destinations: [] }, sinks: [] },
         },
       },
@@ -392,7 +392,7 @@ describe('admin OpenAPI integration', () => {
     });
   });
 
-  it('returns PlugCore-style validation errors when schema validation fails', async () => {
+  it('returns Aetheros-style validation errors when schema validation fails', async () => {
     const res = await admin.fastify.inject({
       method: 'GET',
       url: '/events/recent?statusMin=abc',

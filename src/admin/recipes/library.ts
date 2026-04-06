@@ -45,7 +45,7 @@ function createBuiltInConfigRecipes(): BuiltInConfigRecipe[] {
       config: {
         preset: 'dev',
         level: 'debug',
-        schemaProfile: 'plugcore',
+        schemaProfile: 'aetheros',
         outputs: {
           stdout: {
             enabled: true,
@@ -118,7 +118,7 @@ function createBuiltInConfigRecipes(): BuiltInConfigRecipe[] {
               compression: 'gzip',
               datadog: {
                 apiKeyEnv: 'DD_API_KEY',
-                source: 'plugcore',
+                source: 'aetheros',
                 tags: ['team:platform', 'env:production'],
               },
               profileConfig: {
@@ -186,10 +186,10 @@ function createBuiltInConfigRecipes(): BuiltInConfigRecipe[] {
               profileConfig: {
                 dataStream: {
                   type: 'logs',
-                  dataset: 'plugcore.http',
+                  dataset: 'aetheros.http',
                   namespace: 'production',
                 },
-                pipeline: 'plugcore-http',
+                pipeline: 'aetheros-http',
               },
               routing: {
                 channels: ['http'],
@@ -230,7 +230,7 @@ function createBuiltInConfigRecipes(): BuiltInConfigRecipe[] {
       config: {
         preset: 'service',
         level: 'info',
-        schemaProfile: 'plugcore',
+        schemaProfile: 'aetheros',
         outputs: {
           stdout: {
             enabled: true,
@@ -245,7 +245,7 @@ function createBuiltInConfigRecipes(): BuiltInConfigRecipe[] {
               profileConfig: {
                 tenantId: 'platform-team',
                 labels: {
-                  job: 'plugcore',
+                  job: 'aetheros',
                   service: 'orders-api',
                 },
                 labelFields: {
@@ -314,7 +314,7 @@ function createBuiltInConfigRecipes(): BuiltInConfigRecipe[] {
                 'deployment.environment': 'production',
                 'service.namespace': 'payments',
               },
-              scopeName: 'plugcore.logging',
+              scopeName: 'aetheros.logging',
               scopeVersion: '1.0.0',
               routing: {
                 channels: ['http'],
@@ -443,7 +443,7 @@ function createBuiltInConfigRecipes(): BuiltInConfigRecipe[] {
               compression: 'gzip',
               datadog: {
                 apiKeyEnv: 'DD_API_KEY',
-                source: 'plugcore',
+                source: 'aetheros',
                 tags: ['team:platform', 'env:production'],
               },
               routing: {

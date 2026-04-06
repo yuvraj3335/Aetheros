@@ -552,7 +552,7 @@ export function SimulatorPage(): JSX.Element {
           label="Matched"
           value={routingEntries.length > 0 ? `${matchedRouteCount} of ${routingEntries.length}` : '—'}
         />
-        <MetaFact label="Schema" value={simulation.policy?.schemaProfile ?? 'plugcore'} />
+        <MetaFact label="Schema" value={simulation.policy?.schemaProfile ?? 'aetheros'} />
         {processorCount > 0 && (
           <MetaFact label="Processors" value={String(processorCount)} />
         )}
@@ -748,7 +748,7 @@ function buildEvidenceViews(
       id: 'target',
       tabLabel: 'Destination payload',
       stageTitle: 'Destination payload preview',
-      stageSummary: 'Inspect the final request body PlugCore would deliver after schema shaping, routing, and target-specific payload formatting.',
+      stageSummary: 'Inspect the final request body Aetheros would deliver after schema shaping, routing, and target-specific payload formatting.',
       value: simulation?.targetPreview ?? null,
       emptyTitle: 'Routing summary only',
       emptyMessage: 'Choose a concrete output or reusable template to preview the final destination payload.',
@@ -758,17 +758,17 @@ function buildEvidenceViews(
       id: 'shaped',
       tabLabel: 'Schema-shaped event',
       stageTitle: 'Schema-shaped preview',
-      stageSummary: 'Validate the event after PlugCore applies the active schema profile and before any target-specific serialization kicks in.',
+      stageSummary: 'Validate the event after Aetheros applies the active schema profile and before any target-specific serialization kicks in.',
       value: simulation?.shapedEvent ?? null,
       emptyTitle: 'No shaped preview available',
-      emptyMessage: 'PlugCore did not produce a schema-shaped event for this simulation.',
+      emptyMessage: 'Aetheros did not produce a schema-shaped event for this simulation.',
       meta: simulation?.policy?.schemaProfile ?? 'Schema profile',
     },
     {
       id: 'canonical',
       tabLabel: 'Canonical event',
       stageTitle: 'Canonical event preview',
-      stageSummary: 'Inspect the emitted PlugCore event before schema shaping or delivery-specific transformations change the payload.',
+      stageSummary: 'Inspect the emitted Aetheros event before schema shaping or delivery-specific transformations change the payload.',
       value: simulation?.canonicalEvent ?? null,
       emptyTitle: 'No canonical event emitted',
       emptyMessage: 'This simulation did not produce a canonical event preview.',
@@ -781,7 +781,7 @@ function buildEvidenceViews(
       stageSummary: 'See which configured outputs or templates matched this event before you inspect the payload details.',
       value: simulation?.routing ?? null,
       emptyTitle: 'No routing summary available',
-      emptyMessage: 'PlugCore did not return routing details for this simulation.',
+      emptyMessage: 'Aetheros did not return routing details for this simulation.',
       meta: routingEntries.length > 0
         ? `${formatNumber(matchedRouteCount)} of ${formatNumber(routingEntries.length)} matched`
         : 'No outputs configured',

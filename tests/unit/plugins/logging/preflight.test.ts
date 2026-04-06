@@ -6,7 +6,7 @@ import path from 'node:path';
 import { runLoggingPreflight } from '../../../../src/plugins/logging/preflight.js';
 
 function createTempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-preflight-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-preflight-'));
 }
 
 async function createHttpIntake(status = 202) {

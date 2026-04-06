@@ -3,7 +3,7 @@ import type { PlugContext } from '../../core/context.js';
 import { createMasker, type Masker } from './masking.js';
 import { HttpDeliveryManager } from './http-delivery.js';
 import { OtlpDeliveryManager } from './otlp-delivery.js';
-import { DEFAULT_PLUGCORE_SERVICE_VERSION, cloneValue, isPlainObject } from './shared.js';
+import { DEFAULT_AETHEROS_SERVICE_VERSION, cloneValue, isPlainObject } from './shared.js';
 import { buildTransportConfig, type OutputConfig } from './transports.js';
 import {
   compileLoggingProcessors,
@@ -84,16 +84,16 @@ export function createHttpDeliveryDiagnosticEvent(
 ): LoggingSinkEvent {
   return {
     shaped: {
-      msg: 'PlugCore delivery diagnostic',
-      eventType: 'plugcore.delivery.test',
+      msg: 'Aetheros delivery diagnostic',
+      eventType: 'aetheros.delivery.test',
       outcome: 'success',
       timestamp: new Date().toISOString(),
       requestId: `delivery-test-${destinationId}`,
       correlationId: `delivery-test-${destinationId}`,
-      serviceName: 'plugcore',
-      serviceVersion: DEFAULT_PLUGCORE_SERVICE_VERSION,
+      serviceName: 'aetheros',
+      serviceVersion: DEFAULT_AETHEROS_SERVICE_VERSION,
       environment: process.env.NODE_ENV ?? 'development',
-      hostname: 'plugcore',
+      hostname: 'aetheros',
       diagnostic: {
         destinationId,
         profile,

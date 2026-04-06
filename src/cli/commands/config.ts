@@ -47,7 +47,7 @@ export function registerConfigCommand(program: Command): void {
 
   config
     .command('validate <file>')
-    .description('Validate a PlugCore bootstrap file or logging config draft')
+    .description('Validate a Aetheros bootstrap file or logging config draft')
     .option('--scope <scope>', 'Validation scope: auto, bootstrap, or logging', 'auto')
     .action(async (file: string, options: { scope?: string }) => {
       let diagnostics: ReturnType<typeof getConfigDiagnostics>;

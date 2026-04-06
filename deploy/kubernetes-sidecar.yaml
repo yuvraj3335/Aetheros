@@ -1,16 +1,16 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: plugcore-sidecar-demo
+  name: aetheros-sidecar-demo
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: plugcore-sidecar-demo
+      app: aetheros-sidecar-demo
   template:
     metadata:
       labels:
-        app: plugcore-sidecar-demo
+        app: aetheros-sidecar-demo
     spec:
       containers:
         - name: sample-app
@@ -28,37 +28,37 @@ spec:
             limits:
               cpu: 100m
               memory: 64Mi
-        - name: plugcore
-          image: plugcore:latest
+        - name: aetheros
+          image: aetheros:latest
           imagePullPolicy: IfNotPresent
           env:
-            - name: PLUGCORE_TARGET
+            - name: AETHEROS_TARGET
               value: http://127.0.0.1:8080
-            - name: PLUGCORE_PRESET
+            - name: AETHEROS_PRESET
               value: service
-            - name: PLUGCORE_SCHEMA_PROFILE
-              value: plugcore
-            - name: PLUGCORE_ADMIN_PORT
+            - name: AETHEROS_SCHEMA_PROFILE
+              value: aetheros
+            - name: AETHEROS_ADMIN_PORT
               value: "9090"
-            - name: PLUGCORE_ADMIN_HOST
+            - name: AETHEROS_ADMIN_HOST
               value: "0.0.0.0"
             # Optional remote outputs:
             # - name: DD_API_KEY
             #   valueFrom:
             #     secretKeyRef:
-            #       name: plugcore-datadog
+            #       name: aetheros-datadog
             #       key: api-key
-            # - name: PLUGCORE_ELASTIC_URL
+            # - name: AETHEROS_ELASTIC_URL
             #   value: https://elastic.example.com/_bulk
             # - name: ELASTIC_USERNAME
             #   valueFrom:
             #     secretKeyRef:
-            #       name: plugcore-elastic
+            #       name: aetheros-elastic
             #       key: username
             # - name: ELASTIC_PASSWORD
             #   valueFrom:
             #     secretKeyRef:
-            #       name: plugcore-elastic
+            #       name: aetheros-elastic
             #       key: password
           ports:
             - containerPort: 3000
@@ -81,23 +81,23 @@ spec:
               path: /health
               port: admin
           volumeMounts:
-            - name: plugcore-data
+            - name: aetheros-data
               mountPath: /app/data
-            - name: plugcore-logs
+            - name: aetheros-logs
               mountPath: /app/logs
       volumes:
-        - name: plugcore-data
+        - name: aetheros-data
           emptyDir: {}
-        - name: plugcore-logs
+        - name: aetheros-logs
           emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: plugcore-sidecar-demo
+  name: aetheros-sidecar-demo
 spec:
   selector:
-    app: plugcore-sidecar-demo
+    app: aetheros-sidecar-demo
   ports:
     - name: http
       port: 80

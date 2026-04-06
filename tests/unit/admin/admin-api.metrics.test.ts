@@ -275,16 +275,16 @@ describe('Admin API metrics', () => {
     const res = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('plugcore_uptime_seconds');
-    expect(res.body).toContain('plugcore_delivery_sent_events_total{channel="default",transport="http",destination="dd-logs"} 45');
-    expect(res.body).toContain('plugcore_delivery_dropped_events_total{channel="default",transport="http",destination="dd-logs"} 2');
-    expect(res.body).toContain('plugcore_delivery_health{channel="default",transport="http",destination="dd-logs",state="healthy"} 1');
+    expect(res.body).toContain('aetheros_uptime_seconds');
+    expect(res.body).toContain('aetheros_delivery_sent_events_total{channel="default",transport="http",destination="dd-logs"} 45');
+    expect(res.body).toContain('aetheros_delivery_dropped_events_total{channel="default",transport="http",destination="dd-logs"} 2');
+    expect(res.body).toContain('aetheros_delivery_health{channel="default",transport="http",destination="dd-logs",state="healthy"} 1');
 
     const jsonRes = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics/json' });
     expect(jsonRes.statusCode).toBe(200);
     const json = jsonRes.json();
     expect(json.overallHealth).toBe('healthy');
-    expect(json.metrics.find((metric: { name: string; labels: Record<string, string> }) => metric.name === 'plugcore_delivery_sent_events_total' && metric.labels.destination === 'dd-logs').value).toBe(45);
+    expect(json.metrics.find((metric: { name: string; labels: Record<string, string> }) => metric.name === 'aetheros_delivery_sent_events_total' && metric.labels.destination === 'dd-logs').value).toBe(45);
   });
 
   it('includes sampling metrics in Prometheus output when runtime exposes sampling counters', async () => {
@@ -315,18 +315,18 @@ describe('Admin API metrics', () => {
 
     const res = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics' });
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('plugcore_sampling_success_rate{channel="default"} 0.5');
-    expect(res.body).toContain('plugcore_sampling_error_rate{channel="default"} 1');
-    expect(res.body).toContain('plugcore_sampling_total_requests{channel="default"} 100');
-    expect(res.body).toContain('plugcore_sampling_sampled_responses{channel="default"} 60');
-    expect(res.body).toContain('plugcore_sampling_dropped_by_success_rate{channel="default"} 35');
-    expect(res.body).toContain('plugcore_sampling_dropped_by_slow_rate{channel="default"} 5');
+    expect(res.body).toContain('aetheros_sampling_success_rate{channel="default"} 0.5');
+    expect(res.body).toContain('aetheros_sampling_error_rate{channel="default"} 1');
+    expect(res.body).toContain('aetheros_sampling_total_requests{channel="default"} 100');
+    expect(res.body).toContain('aetheros_sampling_sampled_responses{channel="default"} 60');
+    expect(res.body).toContain('aetheros_sampling_dropped_by_success_rate{channel="default"} 35');
+    expect(res.body).toContain('aetheros_sampling_dropped_by_slow_rate{channel="default"} 5');
 
     const jsonRes = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics/json' });
     expect(jsonRes.statusCode).toBe(200);
     const json = jsonRes.json();
-    const samplingMetrics = json.metrics.filter((metric: { name: string }) => metric.name.startsWith('plugcore_sampling_'));
+    const samplingMetrics = json.metrics.filter((metric: { name: string }) => metric.name.startsWith('aetheros_sampling_'));
     expect(samplingMetrics.length).toBeGreaterThan(0);
-    expect(samplingMetrics.find((metric: { name: string; labels: Record<string, string> }) => metric.name === 'plugcore_sampling_total_requests' && metric.labels.channel === 'default').value).toBe(100);
+    expect(samplingMetrics.find((metric: { name: string; labels: Record<string, string> }) => metric.name === 'aetheros_sampling_total_requests' && metric.labels.channel === 'default').value).toBe(100);
   });
 });

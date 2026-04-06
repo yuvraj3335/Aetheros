@@ -68,13 +68,13 @@ export function importFluentBitConfig(
   }
 
   if (translatedCount === 0) {
-    throw new Error('No supported Fluent Bit outputs could be translated into PlugCore destinations');
+    throw new Error('No supported Fluent Bit outputs could be translated into Aetheros destinations');
   }
 
   const config = buildImportedLoggingConfig(outputs, recommendedProfiles, warnings);
   return {
     config,
-    summary: `Imported ${countRemoteOutputs(outputs)} PlugCore destination${countRemoteOutputs(outputs) === 1 ? '' : 's'} from ${translatedCount} Fluent Bit output block${translatedCount === 1 ? '' : 's'}.`,
+    summary: `Imported ${countRemoteOutputs(outputs)} Aetheros destination${countRemoteOutputs(outputs) === 1 ? '' : 's'} from ${translatedCount} Fluent Bit output block${translatedCount === 1 ? '' : 's'}.`,
   };
 }
 
@@ -233,7 +233,7 @@ function translateFluentBitOutput(
         http: translateFluentBitHttp(block, outputId, warnings),
       };
     default:
-      warnings.push(`Skipped Fluent Bit output "${pluginName}" because PlugCore only imports Datadog, Elasticsearch, Loki, Splunk, and generic HTTP outputs.`);
+      warnings.push(`Skipped Fluent Bit output "${pluginName}" because Aetheros only imports Datadog, Elasticsearch, Loki, Splunk, and generic HTTP outputs.`);
       return null;
   }
 }
@@ -271,7 +271,7 @@ function translateFluentBitDatadog(
 
   const provider = readFluentBitString(block, 'provider');
   if (provider && provider.toLowerCase() !== 'ecs') {
-    warnings.push(`Fluent Bit Datadog output "${outputId}" set provider=${provider}, which PlugCore did not translate directly.`);
+    warnings.push(`Fluent Bit Datadog output "${outputId}" set provider=${provider}, which Aetheros did not translate directly.`);
   }
 
   return output;
@@ -303,7 +303,7 @@ function translateFluentBitElastic(
   }
 
   if (readFluentBitString(block, 'cloud_id') || readFluentBitString(block, 'cloud_auth')) {
-    warnings.push(`Fluent Bit Elasticsearch output "${outputId}" uses cloud auth fields that PlugCore could not translate automatically.`);
+    warnings.push(`Fluent Bit Elasticsearch output "${outputId}" uses cloud auth fields that Aetheros could not translate automatically.`);
   }
 
   return output;
@@ -341,7 +341,7 @@ function translateFluentBitLoki(
   }
 
   if (readFluentBitString(block, 'label_keys') || readFluentBitString(block, 'label_map_path') || readFluentBitString(block, 'auto_kubernetes_labels')) {
-    warnings.push(`Fluent Bit Loki output "${outputId}" used dynamic label settings that PlugCore could not translate from the output block alone.`);
+    warnings.push(`Fluent Bit Loki output "${outputId}" used dynamic label settings that Aetheros could not translate from the output block alone.`);
   }
 
   return output;
@@ -384,7 +384,7 @@ function translateFluentBitSplunk(
     const basicAuth = mapFluentBitBasicAuth(block);
     if (basicAuth) {
       output.auth = basicAuth;
-      warnings.push(`Fluent Bit Splunk output "${outputId}" did not include splunk_token, so PlugCore preserved only the basic-auth settings.`);
+      warnings.push(`Fluent Bit Splunk output "${outputId}" did not include splunk_token, so Aetheros preserved only the basic-auth settings.`);
     } else {
       throw new Error(`Fluent Bit Splunk output "${outputId}" is missing splunk_token`);
     }
@@ -542,7 +542,7 @@ function normalizeFluentBitHttpFormat(
     return 'ndjson';
   }
 
-  warnings.push(`Fluent Bit HTTP output "${outputId}" used format=${format}, which PlugCore could not translate directly. Review the HTTP format manually.`);
+  warnings.push(`Fluent Bit HTTP output "${outputId}" used format=${format}, which Aetheros could not translate directly. Review the HTTP format manually.`);
   return undefined;
 }
 
@@ -580,14 +580,14 @@ function parseStaticLokiLabels(
 
     const separatorIndex = entry.indexOf('=');
     if (separatorIndex <= 0) {
-      warnings.push(`Fluent Bit Loki output "${outputId}" used a dynamic label entry (${entry}) that PlugCore did not translate automatically.`);
+      warnings.push(`Fluent Bit Loki output "${outputId}" used a dynamic label entry (${entry}) that Aetheros did not translate automatically.`);
       continue;
     }
 
     const key = entry.slice(0, separatorIndex).trim();
     const labelValue = entry.slice(separatorIndex + 1).trim();
     if (!key || !labelValue || labelValue.includes('$')) {
-      warnings.push(`Fluent Bit Loki output "${outputId}" used a dynamic label entry (${entry}) that PlugCore did not translate automatically.`);
+      warnings.push(`Fluent Bit Loki output "${outputId}" used a dynamic label entry (${entry}) that Aetheros did not translate automatically.`);
       continue;
     }
 

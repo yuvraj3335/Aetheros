@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const currentSpecPath = path.join(rootDir, 'openapi', 'admin-api.yaml');
-const explicitBaseSpec = process.env.PLUGCORE_OPENAPI_BASE_SPEC;
-const configuredBaseRef = process.env.PLUGCORE_OPENAPI_BASE_REF ?? process.env.GITHUB_BASE_REF;
+const explicitBaseSpec = process.env.AETHEROS_OPENAPI_BASE_SPEC;
+const configuredBaseRef = process.env.AETHEROS_OPENAPI_BASE_REF ?? process.env.GITHUB_BASE_REF;
 
 function tryReadSpecFromGit(ref: string): string | null {
   const candidates = ref.startsWith('origin/') ? [ref] : [`origin/${ref}`, ref];
@@ -44,7 +44,7 @@ try {
       process.exit(0);
     }
 
-    cleanupDir = mkdtempSync(path.join(tmpdir(), 'plugcore-openapi-diff-'));
+    cleanupDir = mkdtempSync(path.join(tmpdir(), 'aetheros-openapi-diff-'));
     baseSpecPath = path.join(cleanupDir, 'base-admin-api.yaml');
     writeFileSync(baseSpecPath, baseSpec, 'utf8');
   }

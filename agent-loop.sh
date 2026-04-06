@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 # agent-loop.sh
 #
-# Runs the PlugCore owner-level agent prompt in a continuous loop.
+# Runs the Aetheros owner-level agent prompt in a continuous loop.
 # Each iteration launches a completely fresh `codex exec` context with
 # ZERO human-approval prompts (-a never). The loop stops automatically
 # when no "pending" tasks remain in docs/PROGRESS_TRACKER.md.
@@ -170,7 +170,7 @@ _on_exit() {
   echo " Total elapsed     : $(_elapsed $elapsed)"
   echo "────────────────────────────────────────────────"
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] Interrupted. Iterations=$ITERATION Tasks=$TASKS_COMPLETED_TOTAL Elapsed=$(_elapsed $elapsed)" >> "$LOG_FILE"
-  _notify "PlugCore Agent Loop" "Stopped after $ITERATION iterations, $TASKS_COMPLETED_TOTAL tasks done."
+  _notify "Aetheros Agent Loop" "Stopped after $ITERATION iterations, $TASKS_COMPLETED_TOTAL tasks done."
   # Kill all child processes in this process group (codex, any subshells)
   trap '' INT TERM
   kill 0 2>/dev/null
@@ -185,7 +185,7 @@ trap _on_exit INT TERM
 
 agent_prompt() {
   cat <<'AGENT_PROMPT'
-You are an owner-level implementation agent for the PlugCore repository.
+You are an owner-level implementation agent for the Aetheros repository.
 
 ---
 
@@ -293,7 +293,7 @@ AGENT_PROMPT
 
 echo ""
 echo "╔══════════════════════════════════════════════════╗"
-echo "║            PlugCore Agent Loop                   ║"
+echo "║            Aetheros Agent Loop                   ║"
 echo "╠══════════════════════════════════════════════════╣"
 printf  "║  Repo      : %-36s║\n" "$REPO_DIR"
 printf  "║  Max runs  : %-36s║\n" "${MAX_ITERATIONS} (0 = no cap)"
@@ -305,7 +305,7 @@ echo ""
 _preflight
 echo ""
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] agent-loop started (max=$MAX_ITERATIONS delay=${DELAY_BETWEEN_RUNS}s auto_push=$AUTO_PUSH)" >> "$LOG_FILE"
-_notify "PlugCore Agent Loop" "Loop started. Running until tracker is complete."
+_notify "Aetheros Agent Loop" "Loop started. Running until tracker is complete."
 
 # ── Main loop ──────────────────────────────────────────────────────────────
 
@@ -332,7 +332,7 @@ while true; do
   : > "$REPO_DIR/agent-loop-raw.log"
 
   # --- Write prompt to a temp file ---
-  PROMPT_FILE="$(mktemp /tmp/plugcore-agent-prompt-XXXXXX)"
+  PROMPT_FILE="$(mktemp /tmp/aetheros-agent-prompt-XXXXXX)"
   agent_prompt > "$PROMPT_FILE"
 
   # --- Run Codex in the FOREGROUND ---
@@ -396,7 +396,7 @@ while true; do
     printf "║   Total time  : %-33s║\n" "$(_elapsed $total_elapsed)"
     echo "╚══════════════════════════════════════════════════╝"
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] All done. Iterations=$ITERATION Tasks=$TASKS_COMPLETED_TOTAL Elapsed=$(_elapsed $total_elapsed)" >> "$LOG_FILE"
-    _notify "PlugCore Agent Loop" "All tasks complete! $TASKS_COMPLETED_TOTAL tasks done in $(_elapsed $total_elapsed)."
+    _notify "Aetheros Agent Loop" "All tasks complete! $TASKS_COMPLETED_TOTAL tasks done in $(_elapsed $total_elapsed)."
     break
   fi
   _log "Tasks still pending: $PENDING_AFTER"
@@ -410,7 +410,7 @@ while true; do
     if [[ $STUCK_COUNTER -ge $MAX_STUCK_ITERATIONS ]]; then
       echo ""
       _log "ABORT: No progress for $MAX_STUCK_ITERATIONS consecutive iterations. Stopping to prevent token burn."
-      _notify "PlugCore Agent Loop — STUCK" "No progress for $MAX_STUCK_ITERATIONS runs. Stopped on $PENDING_AFTER pending tasks."
+      _notify "Aetheros Agent Loop — STUCK" "No progress for $MAX_STUCK_ITERATIONS runs. Stopped on $PENDING_AFTER pending tasks."
       break
     fi
   else
@@ -420,7 +420,7 @@ while true; do
   # --- Safety cap ---
   if [[ $MAX_ITERATIONS -gt 0 && $ITERATION -ge $MAX_ITERATIONS ]]; then
     _log "Reached max iterations ($MAX_ITERATIONS). Stopping."
-    _notify "PlugCore Agent Loop" "Max iterations ($MAX_ITERATIONS) reached. $PENDING_AFTER tasks still pending."
+    _notify "Aetheros Agent Loop" "Max iterations ($MAX_ITERATIONS) reached. $PENDING_AFTER tasks still pending."
     break
   fi
 

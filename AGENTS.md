@@ -1,12 +1,12 @@
-# PlugCore Agent Operating Protocol
+# Aetheros Agent Operating Protocol
 
-> Every coding agent (Claude Code, Codex, or similar) MUST follow this protocol when working on PlugCore.
+> Every coding agent (Claude Code, Codex, or similar) MUST follow this protocol when working on Aetheros.
 
 ---
 
 ## Product Identity
 
-**PlugCore is a drop-in observability sidecar.** Competes on **Developer Experience** and **time-to-first-log**, not raw proxy throughput.
+**Aetheros is a drop-in observability sidecar.** Competes on **Developer Experience** and **time-to-first-log**, not raw proxy throughput.
 
 **The Five-Minute Rule:** A new user must go from install to seeing their first structured log in under five minutes. Every feature, UI flow, and config decision is evaluated against this standard.
 

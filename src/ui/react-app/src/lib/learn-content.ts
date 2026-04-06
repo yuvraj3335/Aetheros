@@ -52,7 +52,7 @@ export const TUTORIAL_SPECS: TutorialSpec[] = [
     helpCapabilityId: 'http-destinations',
     questions: [
       'How do I ship logs to Datadog?',
-      'How do I wire DD_API_KEY into PlugCore?',
+      'How do I wire DD_API_KEY into Aetheros?',
     ],
     sample: {
       type: 'sample',
@@ -205,12 +205,12 @@ export const PAGE_LEARN_CONTEXTS: Record<string, PageLearnContextSpec> = {
   '/capabilities': {
     tutorialId: 'local-dev',
     apiOperationId: 'getCapabilities',
-    questions: ['How do I browse what PlugCore can do?'],
+    questions: ['How do I browse what Aetheros can do?'],
   },
   '/setup': {
     tutorialId: 'local-dev',
     apiOperationId: 'runPluginPreflight',
-    questions: ['How do I configure PlugCore with the guided setup wizard?'],
+    questions: ['How do I configure Aetheros with the guided setup wizard?'],
   },
   '/recipes': {
     tutorialId: 'datadog',
@@ -270,7 +270,7 @@ export const PAGE_LEARN_CONTEXTS: Record<string, PageLearnContextSpec> = {
   '/learn': {
     tutorialId: 'local-dev',
     apiOperationId: 'getCapabilities',
-    questions: ['How do I learn PlugCore without leaving the product?'],
+    questions: ['How do I learn Aetheros without leaving the product?'],
   },
 };
 

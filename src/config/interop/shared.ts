@@ -116,7 +116,7 @@ export function normalizeCompression(
     return 'none';
   }
 
-  warnings.push(`${label} declared compression=${value}, which PlugCore did not recognize. Review compression manually.`);
+  warnings.push(`${label} declared compression=${value}, which Aetheros did not recognize. Review compression manually.`);
   return undefined;
 }
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import http from 'node:http';
 import pino from 'pino';
-import { PlugCoreServer } from '../../src/core/server.js';
+import { AetherosServer } from '../../src/core/server.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 import { createTestBackend, TestBackend } from '../fixtures/test-backend.js';
 import { createNoopPlugin } from '../fixtures/noop-plugin.js';
@@ -52,7 +52,7 @@ describe('Error handling hardening', () => {
 
   it('should return 502 on backend connection reset', async () => {
     const registry = new PluginRegistry();
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -73,7 +73,7 @@ describe('Error handling hardening', () => {
   it('should return 502 when backend is unreachable', async () => {
     const registry = new PluginRegistry();
     // Point to a port that nothing is listening on
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: 'http://127.0.0.1:1' },
@@ -100,7 +100,7 @@ describe('Error handling hardening', () => {
     });
     registry.register(throwingPlugin);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -127,7 +127,7 @@ describe('Error handling hardening', () => {
     });
     registry.register(throwingPlugin);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -149,7 +149,7 @@ describe('Error handling hardening', () => {
     const plugin = createNoopPlugin('observer');
     registry.register(plugin);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -169,7 +169,7 @@ describe('Error handling hardening', () => {
 
   it('should include x-request-id header on error responses', async () => {
     const registry = new PluginRegistry();
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: 'http://127.0.0.1:1' },
@@ -187,7 +187,7 @@ describe('Error handling hardening', () => {
   });
 
   it('should reject malformed rules during programmatic construction and updates', async () => {
-    expect(() => new PlugCoreServer({
+    expect(() => new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -201,7 +201,7 @@ describe('Error handling hardening', () => {
       ],
     })).toThrow('Invalid rules');
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },

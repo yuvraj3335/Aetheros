@@ -405,7 +405,7 @@ function buildDestinationGuidance(input: {
   }
 
   if (spillover.recoveredItems > 0) {
-    guidance.push('PlugCore recovered persisted spillover files from a previous restart. Review the backlog before replaying or purging it.');
+    guidance.push('Aetheros recovered persisted spillover files from a previous restart. Review the backlog before replaying or purging it.');
   }
   if (spillover.storedItems > 0 && spillover.replaying) {
     guidance.push('Replay is currently running. Monitor the backlog and destination health until the stored item count returns to zero.');
@@ -425,7 +425,7 @@ function buildDestinationGuidance(input: {
     guidance.push('Disk backlog is currently clear. Recent replay counters show that this destination already recovered data from spillover.');
   }
   if (spillover.purgeOnStartup) {
-    guidance.push('Purge-on-startup is enabled. Persisted spillover files are automatically discarded when PlugCore restarts.');
+    guidance.push('Purge-on-startup is enabled. Persisted spillover files are automatically discarded when Aetheros restarts.');
   }
 
   if (guidance.length === 0) {

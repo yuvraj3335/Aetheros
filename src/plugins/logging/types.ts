@@ -27,7 +27,7 @@ import type { CompiledLoggingSink, LoggingSinkEvent } from './sinks.js';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type LoggingPreset = 'dev' | 'service' | 'high-volume' | 'compliance';
-export type SchemaProfile = 'plugcore' | 'ecs' | 'otel-flat';
+export type SchemaProfile = 'aetheros' | 'ecs' | 'otel-flat';
 export type RedactionProfile = 'default' | 'strict';
 
 export interface ServiceConfig {

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "plugcore-config",
-  "title": "PlugCore Bootstrap Configuration",
+  "$id": "aetheros-config",
+  "title": "Aetheros Bootstrap Configuration",
   "type": "object",
   "properties": {
     "server": {
@@ -124,7 +124,7 @@
     "plugins": {
       "type": "object",
       "properties": {
-        "logging": { "$ref": "plugcore-plugin-logging" }
+        "logging": { "$ref": "aetheros-plugin-logging" }
       },
       "additionalProperties": false
     },

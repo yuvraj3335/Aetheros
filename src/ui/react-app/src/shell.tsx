@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { MenuIcon } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AdminAuthAction } from './components/admin-auth.js';
+import { AetherosLogo, AetherosWordmark } from './components/logo.js';
 import { Button } from './components/ui/button.js';
 import {
   Sheet,
@@ -141,13 +142,8 @@ function ShellSidebarContent({
   return (
     <div className="flex h-full min-h-0 flex-col gap-0">
       {/* Brand block — compact, product-like */}
-      <div className="sidebar-brand flex flex-col gap-0.5 pb-4">
-        <span className="text-[0.67rem] font-semibold uppercase tracking-[0.13em] text-[var(--text-sidebar-muted)] opacity-55">
-          PlugCore
-        </span>
-        <h1 className="m-0 text-[0.95rem] font-[640] leading-[1.2] tracking-[-0.02em] text-[var(--text-sidebar)]">
-          Operator UI
-        </h1>
+      <div className="sidebar-brand flex items-center pb-4">
+        <AetherosWordmark className="h-12 w-auto text-[var(--text-sidebar)]" />
       </div>
 
       <div className="mb-3 h-px bg-[var(--border-subtle)]" />
@@ -326,6 +322,8 @@ export function AppShell(): JSX.Element {
                 >
                   Docs
                 </a>
+                <TopbarSeparator className="hidden md:block ml-2 mr-3" />
+                <AetherosLogo className="hidden md:block size-12 opacity-80" />
               </div>
             </div>
           </header>
@@ -371,7 +369,7 @@ export function AppShell(): JSX.Element {
         >
           <SheetHeader className={SR_ONLY_CLASS}>
             <SheetTitle>Primary navigation</SheetTitle>
-            <SheetDescription>Navigate between PlugCore operator routes and workspaces.</SheetDescription>
+            <SheetDescription>Navigate between Aetheros operator routes and workspaces.</SheetDescription>
           </SheetHeader>
           <div className="flex h-full min-h-0 flex-col overflow-hidden px-4 py-4">
             <ShellSidebarContent

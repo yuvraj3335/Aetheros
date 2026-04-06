@@ -93,7 +93,7 @@ export function importOtelCollectorConfig(
   const config = buildImportedLoggingConfig(outputs, recommendedProfiles, warnings);
   return {
     config,
-    summary: `Imported ${countRemoteOutputs(outputs)} PlugCore destination${countRemoteOutputs(outputs) === 1 ? '' : 's'} from ${translatedCount} OpenTelemetry exporter${translatedCount === 1 ? '' : 's'}.`,
+    summary: `Imported ${countRemoteOutputs(outputs)} Aetheros destination${countRemoteOutputs(outputs) === 1 ? '' : 's'} from ${translatedCount} OpenTelemetry exporter${translatedCount === 1 ? '' : 's'}.`,
   };
 }
 
@@ -131,10 +131,10 @@ function collectOtelLogExporterRefs(
 
   if (logsPipelineRefs.length === 0) {
     if (sawLogsPipeline) {
-      warnings.push('A logs pipeline was declared in service.pipelines, but PlugCore could not read any exporter refs from it.');
+      warnings.push('A logs pipeline was declared in service.pipelines, but Aetheros could not read any exporter refs from it.');
       return [];
     }
-    warnings.push('No logs pipeline was declared in service.pipelines, so PlugCore imported every exporter from the exporters section.');
+    warnings.push('No logs pipeline was declared in service.pipelines, so Aetheros imported every exporter from the exporters section.');
     return Object.keys(exporters);
   }
 
@@ -182,7 +182,7 @@ function translateOtelExporter(
         http: translateOtelLokiExporter(outputId, config, warnings),
       };
     default:
-      warnings.push(`Skipped exporter "${exporterRef}" because PlugCore only imports OTLP/HTTP, Datadog, Splunk HEC, Elasticsearch, and Loki log exporters.`);
+      warnings.push(`Skipped exporter "${exporterRef}" because Aetheros only imports OTLP/HTTP, Datadog, Splunk HEC, Elasticsearch, and Loki log exporters.`);
       return null;
   }
 }
@@ -225,7 +225,7 @@ function translateOtelHttpExporter(
   }
 
   if (typeof config.auth === 'string' || typeof config.authenticator === 'string') {
-    warnings.push(`OTLP exporter "${outputId}" references an authenticator extension that PlugCore could not import automatically. Review auth before applying.`);
+    warnings.push(`OTLP exporter "${outputId}" references an authenticator extension that Aetheros could not import automatically. Review auth before applying.`);
   }
 
   return output;
@@ -238,7 +238,7 @@ function translateLegacyOtelExporter(
 ): OtlpOutputConfig {
   const url = resolveOtelLogsEndpoint(config);
   if (!url) {
-    warnings.push(`Skipped exporter "${outputId}" because the legacy otlp exporter did not expose an HTTP logs endpoint PlugCore can use.`);
+    warnings.push(`Skipped exporter "${outputId}" because the legacy otlp exporter did not expose an HTTP logs endpoint Aetheros can use.`);
     throw new Error(`Legacy otlp exporter "${outputId}" is missing an HTTP logs endpoint`);
   }
 
@@ -282,7 +282,7 @@ function translateOtelDatadogExporter(
   }
 
   if (config.sending_queue !== undefined) {
-    warnings.push(`Datadog exporter "${outputId}" used collector sending_queue settings that PlugCore did not translate. Review delivery queue defaults before applying.`);
+    warnings.push(`Datadog exporter "${outputId}" used collector sending_queue settings that Aetheros did not translate. Review delivery queue defaults before applying.`);
   }
 
   return output;
@@ -362,7 +362,7 @@ function translateOtelElasticExporter(
   }
 
   if (config.cloudid !== undefined || config.cloud_id !== undefined) {
-    warnings.push(`Elasticsearch exporter "${outputId}" uses cloud-id settings that PlugCore did not translate. Review the destination URL manually before applying.`);
+    warnings.push(`Elasticsearch exporter "${outputId}" uses cloud-id settings that Aetheros did not translate. Review the destination URL manually before applying.`);
   }
 
   return output;
@@ -403,7 +403,7 @@ function translateOtelLokiExporter(
   }
 
   if (config.default_labels_enabled !== undefined) {
-    warnings.push(`Loki exporter "${outputId}" configures default_labels_enabled, which PlugCore could not translate directly from the exporter settings alone.`);
+    warnings.push(`Loki exporter "${outputId}" configures default_labels_enabled, which Aetheros could not translate directly from the exporter settings alone.`);
   }
 
   return output;
@@ -423,7 +423,7 @@ function resolveElasticEndpoint(
     const first = config.endpoints.find((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
     if (first) {
       if (config.endpoints.length > 1) {
-        warnings.push(`Elasticsearch exporter "${outputId}" declared multiple endpoints. PlugCore imported only the first endpoint.`);
+        warnings.push(`Elasticsearch exporter "${outputId}" declared multiple endpoints. Aetheros imported only the first endpoint.`);
       }
       return first.trim();
     }
@@ -448,7 +448,7 @@ function mapElasticAuthConfig(
   }
 
   if (username || password) {
-    warnings.push(`Elasticsearch exporter "${outputId}" only partially defined basic auth. PlugCore skipped the incomplete credentials.`);
+    warnings.push(`Elasticsearch exporter "${outputId}" only partially defined basic auth. Aetheros skipped the incomplete credentials.`);
   }
 
   const apiKey = readSecretReference(config.api_key);
@@ -477,7 +477,7 @@ function mapSplunkTlsConfig(
   });
 
   if (config.max_content_length_logs !== undefined) {
-    warnings.push(`Splunk exporter "${outputId}" uses payload-size settings that PlugCore did not import. Review delivery batching after import.`);
+    warnings.push(`Splunk exporter "${outputId}" uses payload-size settings that Aetheros did not import. Review delivery batching after import.`);
   }
 
   return tls;
@@ -525,11 +525,11 @@ export function exportOtelCollectorConfig(
   }
 
   if (exporterOrder.length === 0) {
-    throw new Error('The current logging config does not include any outputs that PlugCore can export as an OpenTelemetry Collector fragment');
+    throw new Error('The current logging config does not include any outputs that Aetheros can export as an OpenTelemetry Collector fragment');
   }
 
   if (Array.isArray(config.outputs?.sinks) && config.outputs.sinks.some((sink) => sink.enabled !== false)) {
-    warnings.push('PlugCore sink outputs were omitted from the OTel export because Collector exporter equivalents are not available for sink-backed delivery.');
+    warnings.push('Aetheros sink outputs were omitted from the OTel export because Collector exporter equivalents are not available for sink-backed delivery.');
   }
 
   return {
@@ -576,7 +576,7 @@ function exportHttpOutputToOtel(
     case 'loki':
       return exportLokiOutputToOtel(exporterName, output, warnings);
     default:
-      warnings.push(`Skipped HTTP output "${output.id ?? exporterName}" in the OTel export because PlugCore's generic/custom HTTP profiles do not have a standard Collector exporter equivalent.`);
+      warnings.push(`Skipped HTTP output "${output.id ?? exporterName}" in the OTel export because Aetheros's generic/custom HTTP profiles do not have a standard Collector exporter equivalent.`);
       return null;
   }
 }
@@ -593,7 +593,7 @@ function exportDatadogOutputToOtel(
 
   const siteFromUrl = resolveDatadogSite(output.url);
   if (readTrimmedString(output.url) && !siteFromUrl) {
-    warnings.push(`Datadog output "${output.id ?? exporterName}" uses a custom URL that the Collector export could not reproduce, so PlugCore omitted that exporter rather than exporting a misleading default Datadog site.`);
+    warnings.push(`Datadog output "${output.id ?? exporterName}" uses a custom URL that the Collector export could not reproduce, so Aetheros omitted that exporter rather than exporting a misleading default Datadog site.`);
     return null;
   }
 
@@ -650,7 +650,7 @@ function exportElasticOutputToOtel(
   const tls = buildOtelTlsExport(output.tls);
 
   if (profileConfig?.dataStream) {
-    warnings.push(`Elastic output "${output.id ?? exporterName}" uses PlugCore dataStream routing. The Collector export keeps the endpoint/auth settings but does not fully reproduce PlugCore's data-stream shaping semantics.`);
+    warnings.push(`Elastic output "${output.id ?? exporterName}" uses Aetheros dataStream routing. The Collector export keeps the endpoint/auth settings but does not fully reproduce Aetheros's data-stream shaping semantics.`);
   }
 
   return compactObject({
@@ -676,7 +676,7 @@ function exportLokiOutputToOtel(
   const profileConfig = isPlainObject(output.profileConfig) ? output.profileConfig : undefined;
 
   if (profileConfig?.labels || profileConfig?.labelFields) {
-    warnings.push(`Loki output "${output.id ?? exporterName}" uses PlugCore label settings that were not fully exported because Collector Loki label promotion relies on processors and attribute hints.`);
+    warnings.push(`Loki output "${output.id ?? exporterName}" uses Aetheros label settings that were not fully exported because Collector Loki label promotion relies on processors and attribute hints.`);
   }
 
   if (profileConfig?.tenantId && (!headers || !('X-Scope-OrgID' in headers))) {
@@ -845,6 +845,6 @@ function maybeWarnAboutRouting(
   exporterName: string,
 ): void {
   if (output.routing) {
-    warnings.push(`Output "${output.id ?? exporterName}" has PlugCore routing filters that were not exported because Collector routing requires separate processors/connectors.`);
+    warnings.push(`Output "${output.id ?? exporterName}" has Aetheros routing filters that were not exported because Collector routing requires separate processors/connectors.`);
   }
 }

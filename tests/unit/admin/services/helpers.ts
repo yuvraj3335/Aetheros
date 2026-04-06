@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import type { ILoggingPluginRuntime, IPluginCatalog, IPluginRuntime } from '../../../../src/admin/interfaces/plugins.js';
-import type { PlugCoreConfig } from '../../../../src/config/schema.js';
+import type { AetherosConfig } from '../../../../src/config/schema.js';
 import type { ConfigRevisionMetadata, PluginConfigRevision } from '../../../../src/plugins/config-revision-types.js';
 import type { PluginConfig } from '../../../../src/plugins/plugin.interface.js';
 
@@ -86,7 +86,7 @@ export function createMockPluginRuntime(name = 'logging', priority = 90): MockPl
   return plugin;
 }
 
-export function createBaseConfig(): PlugCoreConfig {
+export function createBaseConfig(): AetherosConfig {
   return {
     server: { port: 3000, host: '0.0.0.0', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
     proxy: { target: 'http://localhost:8080', timeout: 30000, changeOrigin: true, xfwd: true },

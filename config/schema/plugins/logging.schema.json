@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "plugcore-plugin-logging",
+  "$id": "aetheros-plugin-logging",
   "title": "Logging Plugin Configuration",
   "type": "object",
   "definitions": {
@@ -808,7 +808,7 @@
         },
         "schemaProfile": {
           "type": "string",
-          "enum": ["plugcore", "ecs", "otel-flat"]
+          "enum": ["aetheros", "ecs", "otel-flat"]
         },
         "outputs": { "$ref": "#/definitions/outputs" },
         "delivery": { "$ref": "#/definitions/delivery" },
@@ -848,8 +848,8 @@
         },
         "schemaProfile": {
           "type": "string",
-          "enum": ["plugcore", "ecs", "otel-flat"],
-          "default": "plugcore"
+          "enum": ["aetheros", "ecs", "otel-flat"],
+          "default": "aetheros"
         },
         "outputs": { "$ref": "#/definitions/outputs" },
         "delivery": { "$ref": "#/definitions/delivery" },

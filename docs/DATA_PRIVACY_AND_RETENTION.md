@@ -1,6 +1,6 @@
-# PlugCore Data Privacy And Retention
+# Aetheros Data Privacy And Retention
 
-PlugCore is a logging sidecar, so its privacy posture is defined by what it captures, what it stores, and where that storage lives. The shipped implementation stores only a small number of product-managed datasets by default:
+Aetheros is a logging sidecar, so its privacy posture is defined by what it captures, what it stores, and where that storage lives. The shipped implementation stores only a small number of product-managed datasets by default:
 
 - Recent event inspector buffer in memory
 - Logging plugin config history in memory
@@ -10,7 +10,7 @@ Other state such as in-memory delivery queues, metrics counters, and SSE snapsho
 
 ## Stored Data Inventory
 
-| Surface | What PlugCore stores | Where it lives | Retention behavior | How to purge |
+| Surface | What Aetheros stores | Where it lives | Retention behavior | How to purge |
 |---------|----------------------|----------------|--------------------|--------------|
 | Event inspector buffer | Post-processor, post-redaction, post-schema canonical events plus a redacted simulation snapshot for replay-safe previews | In memory inside the logging plugin | Bounded ring buffer; default 200 events, minimum 10, maximum 2000; overwritten as new events arrive; cleared on restart | `DELETE /events`, runtime action `inspector-clear`, or restart the process |
 | Config history | Logging plugin config revisions with metadata (`source`, `actor`, `changeSummary`, `baseRevisionId`, `rollbackTargetId`) | In memory inside `PluginRegistry` | Last 50 revisions per plugin are retained; oldest revisions are evicted; cleared on restart | No dedicated purge API; allow eviction by age or restart the process |
@@ -23,7 +23,7 @@ Other state such as in-memory delivery queues, metrics counters, and SSE snapsho
 - The ring buffer stores the shaped event after processors, redaction, masking, and schema-profile application.
 - Query params and headers in the simulation snapshot are redacted or masked using the active privacy policy.
 - If request or response body capture is enabled, body content can still appear in the stored event after privacy processing.
-- The buffer is in-memory only and is not persisted to disk by PlugCore.
+- The buffer is in-memory only and is not persisted to disk by Aetheros.
 
 ### Config History
 
@@ -56,7 +56,7 @@ Example default path layout:
 DELETE /events
 ```
 
-This clears the inspector buffer immediately. Restarting PlugCore also clears it.
+This clears the inspector buffer immediately. Restarting Aetheros also clears it.
 
 ### Purge Config History
 
@@ -65,7 +65,7 @@ There is no dedicated config-history purge endpoint in the shipped implementatio
 Your options are:
 
 - let the 50-revision cap evict the oldest entries
-- restart PlugCore to clear in-memory history
+- restart Aetheros to clear in-memory history
 - avoid inline secrets so restart is not the only way to remove sensitive config material from memory
 
 ### Purge Spillover
@@ -94,18 +94,18 @@ POST /plugins/logging/runtime/actions/purge
 }
 ```
 
-You can also delete the spillover directory on disk if PlugCore is stopped. If PlugCore is running, prefer the runtime action so counters and runtime state stay consistent.
+You can also delete the spillover directory on disk if Aetheros is stopped. If Aetheros is running, prefer the runtime action so counters and runtime state stay consistent.
 
 ## Secret Exposure Boundaries
 
 - Admin config views redact inline auth and TLS secrets before returning JSON.
 - Runtime state exposes secret posture and reference health, not secret values.
 - UI pages consume the same redacted admin responses.
-- Secret material referenced from env vars or files is still resolved into process memory when PlugCore initializes or reinitializes a destination.
+- Secret material referenced from env vars or files is still resolved into process memory when Aetheros initializes or reinitializes a destination.
 
 ## Operational Guidance
 
 - Use privacy profiles, header redaction, query redaction, and masking before enabling body capture at scale.
 - Treat spillover storage as sensitive because it may contain shaped payloads ready for external delivery.
 - Restrict filesystem access to spillover paths, TLS key files, and any env injection mechanism used to provide secrets.
-- If compliance requires longer retention than PlugCore's in-memory buffers provide, ship data downstream and store long-term records there rather than extending the sidecar's local retention footprint.
+- If compliance requires longer retention than Aetheros's in-memory buffers provide, ship data downstream and store long-term records there rather than extending the sidecar's local retention footprint.

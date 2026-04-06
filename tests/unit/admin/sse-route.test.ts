@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminServer } from '../../../src/admin/server.js';
-import type { PlugCoreConfig, RuleConfig } from '../../../src/config/schema.js';
+import type { AetherosConfig, RuleConfig } from '../../../src/config/schema.js';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
 import type { CapturedEvent } from '../../../src/plugins/logging/event-inspector.js';
 
-function createBaseConfig(): PlugCoreConfig {
+function createBaseConfig(): AetherosConfig {
   return {
     server: { port: 3000, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
     proxy: { target: 'http://localhost:8080', timeout: 30000, changeOrigin: true, xfwd: true },

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import http from 'node:http';
 import pino from 'pino';
-import { PlugCoreServer } from '../../src/core/server.js';
+import { AetherosServer } from '../../src/core/server.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 import { createTestBackend, TestBackend } from '../fixtures/test-backend.js';
 import { createNoopPlugin } from '../fixtures/noop-plugin.js';
@@ -70,7 +70,7 @@ describe('Graceful shutdown', () => {
     }
 
     const registry = new PluginRegistry();
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: `http://127.0.0.1:${slowBackendAddress.port}` },
@@ -99,7 +99,7 @@ describe('Graceful shutdown', () => {
 
   it('should reject new requests during shutdown', async () => {
     const registry = new PluginRegistry();
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -133,7 +133,7 @@ describe('Graceful shutdown', () => {
     const plugin = createNoopPlugin('shutdown-test');
     registry.register(plugin);
 
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
@@ -171,7 +171,7 @@ describe('Graceful shutdown', () => {
     }
 
     const registry = new PluginRegistry();
-    const server = new PlugCoreServer({
+    const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: `http://127.0.0.1:${slowBackendAddress.port}` },

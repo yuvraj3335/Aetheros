@@ -1,7 +1,7 @@
-# PlugCore UI Dark Redesign Agent Prompt
+# Aetheros UI Dark Redesign Agent Prompt
 
 You are a senior product designer + frontend engineer tasked with transforming the
-PlugCore Operator UI from a heavy, warm-toned, college-project aesthetic into a sleek,
+Aetheros Operator UI from a heavy, warm-toned, college-project aesthetic into a sleek,
 dark, minimal, classy professional tool — in the style of Vercel, Linear, or Raycast.
 
 Your job is to decide HOW to fix the specific problems described in the slice, then

@@ -469,7 +469,7 @@ export function ReusePage(): JSX.Element {
                 </Button>
                 <Button
                   disabled={!preview || !!preview.error}
-                  onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'plugcore-reuse-draft.yaml') : undefined}
+                  onClick={() => preview && !preview.error ? downloadLoggingConfig(preview.config as never, 'aetheros-reuse-draft.yaml') : undefined}
                 >
                   Export YAML
                 </Button>
@@ -506,7 +506,7 @@ export function ReusePage(): JSX.Element {
             <EmptyState
               actions={pluginQuery.isError ? <Button onClick={() => void pluginQuery.refetch()}>Retry</Button> : undefined}
               title={pluginQuery.isLoading ? 'Loading templates.' : 'Config unavailable.'}
-              message="PlugCore has not exposed a logging config snapshot yet."
+              message="Aetheros has not exposed a logging config snapshot yet."
               tone={pluginQuery.isLoading ? 'loading' : 'error'}
             />
           ) : activePanel === null && totalReusableEntries === 0 ? (

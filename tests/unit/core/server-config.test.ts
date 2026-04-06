@@ -3,25 +3,25 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../../../src/config/loader.js';
-import { PlugCoreServer } from '../../../src/core/server.js';
+import { AetherosServer } from '../../../src/core/server.js';
 
-describe('PlugCoreServer config bootstrap', () => {
+describe('AetherosServer config bootstrap', () => {
   const tempPaths: string[] = [];
 
   afterEach(() => {
-    delete process.env.PLUGCORE_TARGET;
-    delete process.env.PLUGCORE_PRESET;
-    delete process.env.PLUGCORE_SCHEMA_PROFILE;
+    delete process.env.AETHEROS_TARGET;
+    delete process.env.AETHEROS_PRESET;
+    delete process.env.AETHEROS_SCHEMA_PROFILE;
     for (const tempPath of tempPaths.splice(0)) {
       fs.rmSync(tempPath, { recursive: true, force: true });
     }
   });
 
   it('loads config files whose logging rules depend on base enrichment profiles', () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-server-config-'));
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-server-config-'));
     tempPaths.push(tempDir);
 
-    const configPath = path.join(tempDir, 'plugcore.yaml');
+    const configPath = path.join(tempDir, 'aetheros.yaml');
     fs.writeFileSync(configPath, `
 server:
   port: 3000
@@ -47,18 +47,18 @@ rules:
         profiles: ['serviceShared']
 `.trimStart());
 
-    const server = PlugCoreServer.fromConfig(configPath);
+    const server = AetherosServer.fromConfig(configPath);
 
     expect(server.getConfig()?.rules).toHaveLength(1);
   });
 
   it('creates a server from a resolved env-only config object', () => {
-    process.env.PLUGCORE_TARGET = 'http://backend:8080';
-    process.env.PLUGCORE_PRESET = 'service';
-    process.env.PLUGCORE_SCHEMA_PROFILE = 'ecs';
+    process.env.AETHEROS_TARGET = 'http://backend:8080';
+    process.env.AETHEROS_PRESET = 'service';
+    process.env.AETHEROS_SCHEMA_PROFILE = 'ecs';
 
     const config = loadConfig();
-    const server = PlugCoreServer.fromConfigObject(config);
+    const server = AetherosServer.fromConfigObject(config);
 
     expect(server.getConfig()).toMatchObject({
       proxy: {

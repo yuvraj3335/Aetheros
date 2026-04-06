@@ -18,17 +18,17 @@ describe('packaging manifests', () => {
   it('documents the env-only quick-start path for docker compose', () => {
     const compose = readYamlFile(composePath) as {
       services?: {
-        plugcore?: {
+        aetheros?: {
           environment?: Record<string, string>;
         };
       };
     };
 
-    expect(compose.services?.plugcore?.environment).toMatchObject({
-      PLUGCORE_TARGET: 'http://sample-app:8080',
-      PLUGCORE_PRESET: expect.any(String),
-      PLUGCORE_SCHEMA_PROFILE: expect.any(String),
-      PLUGCORE_ADMIN_PORT: '9090',
+    expect(compose.services?.aetheros?.environment).toMatchObject({
+      AETHEROS_TARGET: 'http://sample-app:8080',
+      AETHEROS_PRESET: expect.any(String),
+      AETHEROS_SCHEMA_PROFILE: expect.any(String),
+      AETHEROS_ADMIN_PORT: '9090',
     });
   });
 
@@ -44,7 +44,7 @@ describe('packaging manifests', () => {
       };
     }>;
     const deployment = documents.find((document) => document.kind === 'Deployment');
-    const plugcore = deployment?.spec?.template?.spec?.containers?.find((container) => container.name === 'plugcore') as
+    const aetheros = deployment?.spec?.template?.spec?.containers?.find((container) => container.name === 'aetheros') as
       | {
         readinessProbe?: { httpGet?: { path?: string; port?: string | number } };
         livenessProbe?: { httpGet?: { path?: string; port?: string | number } };
@@ -55,19 +55,19 @@ describe('packaging manifests', () => {
       }
       | undefined;
 
-    expect(plugcore?.readinessProbe?.httpGet).toMatchObject({
+    expect(aetheros?.readinessProbe?.httpGet).toMatchObject({
       path: '/health',
       port: 'admin',
     });
-    expect(plugcore?.livenessProbe?.httpGet).toMatchObject({
+    expect(aetheros?.livenessProbe?.httpGet).toMatchObject({
       path: '/health',
       port: 'admin',
     });
-    expect(plugcore?.resources?.requests).toMatchObject({
+    expect(aetheros?.resources?.requests).toMatchObject({
       cpu: expect.any(String),
       memory: expect.any(String),
     });
-    expect(plugcore?.resources?.limits).toMatchObject({
+    expect(aetheros?.resources?.limits).toMatchObject({
       cpu: expect.any(String),
       memory: expect.any(String),
     });

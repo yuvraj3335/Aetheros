@@ -36,7 +36,7 @@ export interface ValidationOptions {
 let ajvInstance: Ajv | null = null;
 
 const BUILTIN_PLUGIN_SCHEMAS = {
-  logging: 'plugcore-plugin-logging',
+  logging: 'aetheros-plugin-logging',
 } as const;
 
 function getSchemaDir(): string {
@@ -58,7 +58,7 @@ function getAjv(): Ajv {
 
   ajvInstance = new Ajv({ allErrors: true, strict: false });
   ajvInstance.addSchema(loadSchema(schemaDir, 'plugins/logging.schema.json'));
-  ajvInstance.addSchema(loadSchema(schemaDir, 'config.schema.json'), 'plugcore-config');
+  ajvInstance.addSchema(loadSchema(schemaDir, 'config.schema.json'), 'aetheros-config');
 
   return ajvInstance;
 }
@@ -128,7 +128,7 @@ function validateSecretSelection(
 
 export function validateConfig(config: unknown, options: ValidationOptions = {}): ValidationResult {
   const ajv = getAjv();
-  const validate = ajv.getSchema('plugcore-config');
+  const validate = ajv.getSchema('aetheros-config');
 
   if (!validate) {
     return {

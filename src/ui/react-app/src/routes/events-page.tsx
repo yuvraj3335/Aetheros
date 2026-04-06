@@ -371,7 +371,7 @@ export function EventsPage(): JSX.Element {
               <EventListEmpty
                 icon="empty"
                 title={activeFilterCount > 0 ? 'No matching events' : 'No events yet'}
-                message={activeFilterCount > 0 ? 'Try relaxing your filters or search.' : 'Traffic will appear here once requests flow through PlugCore.'}
+                message={activeFilterCount > 0 ? 'Try relaxing your filters or search.' : 'Traffic will appear here once requests flow through Aetheros.'}
                 action={activeFilterCount > 0 ? (
                   <button type="button" className="mt-3 text-sm font-medium text-[var(--accent-deep)] underline-offset-2 hover:underline" onClick={resetEventFilters}>Clear filters</button>
                 ) : null}

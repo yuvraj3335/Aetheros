@@ -51,7 +51,7 @@ export function buildLearnTutorials(
       {
         title: 'Set the environment',
         description: envVars.length > 1
-          ? `PlugCore needs ${envVars.join(', ')} before you apply this recipe.`
+          ? `Aetheros needs ${envVars.join(', ')} before you apply this recipe.`
           : 'Set the upstream target and any required secret placeholders before you apply this recipe.',
         to: spec.landingRoute,
         label: 'Open the guided workflow',
@@ -221,11 +221,11 @@ export function getPageLearnContext(
 
 function buildEnvExample(envVars: string[]): string {
   const lines = [
-    `export PLUGCORE_TARGET="${defaultExampleValue('PLUGCORE_TARGET')}"`,
+    `export AETHEROS_TARGET="${defaultExampleValue('AETHEROS_TARGET')}"`,
     ...envVars
-      .filter((value) => value !== 'PLUGCORE_TARGET')
+      .filter((value) => value !== 'AETHEROS_TARGET')
       .map((name) => `export ${name}="${defaultExampleValue(name)}"`),
-    'npx plugcore --target "$PLUGCORE_TARGET"',
+    'npx aetheros --target "$AETHEROS_TARGET"',
   ];
 
   return lines.join('\n');
@@ -252,7 +252,7 @@ function extractEnvVarNames(value: unknown, found = new Set<string>()): string[]
 
 function defaultExampleValue(name: string): string {
   switch (name) {
-    case 'PLUGCORE_TARGET':
+    case 'AETHEROS_TARGET':
       return 'http://localhost:8080';
     case 'DD_API_KEY':
       return 'set-me';

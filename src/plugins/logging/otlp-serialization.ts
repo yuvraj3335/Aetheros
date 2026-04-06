@@ -46,7 +46,7 @@ export interface PreparedOtlpExportEntry {
   logRecord: OtlpLogRecord;
 }
 
-export const DEFAULT_OTLP_SCOPE_NAME = 'plugcore.logging';
+export const DEFAULT_OTLP_SCOPE_NAME = 'aetheros.logging';
 export const DEFAULT_OTLP_SCOPE_VERSION = '4.0.0';
 
 export function buildOtlpExportRequestPreview(
@@ -133,7 +133,7 @@ function buildResourceAttributes(
     'service.version': event.service.serviceVersion,
     'deployment.environment.name': event.service.environment,
     'host.name': event.service.hostname,
-    'telemetry.sdk.name': 'plugcore',
+    'telemetry.sdk.name': 'aetheros',
     'telemetry.sdk.language': 'nodejs',
     'telemetry.sdk.version': DEFAULT_OTLP_SCOPE_VERSION,
     ...output.resourceAttributes,
@@ -161,11 +161,11 @@ export function toOtlpLogRecord(event: CanonicalLogEvent): OtlpLogRecord {
     : String(timestampMs * 1_000_000);
 
   const attributes = toAttributes({
-    'plugcore.event_type': event.eventType,
-    'plugcore.channel': event.channel,
-    'plugcore.outcome': event.outcome,
-    'plugcore.request_id': event.requestId,
-    'plugcore.correlation_id': event.correlationId,
+    'aetheros.event_type': event.eventType,
+    'aetheros.channel': event.channel,
+    'aetheros.outcome': event.outcome,
+    'aetheros.request_id': event.requestId,
+    'aetheros.correlation_id': event.correlationId,
     'http.request.method': event.method,
     'url.path': event.path,
     'url.full': event.url,
@@ -181,10 +181,10 @@ export function toOtlpLogRecord(event: CanonicalLogEvent): OtlpLogRecord {
     'exception.type': event.error?.name,
     'exception.message': event.error?.message,
     'exception.stacktrace': event.error?.stack,
-    'plugcore.timing': event.timing,
-    'plugcore.slow': event.slow,
-    'plugcore.enrichments': event.enrichments,
-    'plugcore.static_fields': event.staticFields,
+    'aetheros.timing': event.timing,
+    'aetheros.slow': event.slow,
+    'aetheros.enrichments': event.enrichments,
+    'aetheros.static_fields': event.staticFields,
   });
 
   const logRecord: OtlpLogRecord = {

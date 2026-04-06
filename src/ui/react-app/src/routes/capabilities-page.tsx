@@ -310,14 +310,14 @@ export function CapabilitiesPage(): JSX.Element {
           message={
             catalogLoading
               ? 'Collecting the current workflow catalog and capability descriptions.'
-              : 'PlugCore could not load the capability catalog. Check the admin API and retry.'
+              : 'Aetheros could not load the capability catalog. Check the admin API and retry.'
           }
           tone={catalogLoading ? 'loading' : 'error'}
         />
       ) : !selectedCategory ? (
         <EmptyState
           title="Capability catalog is empty."
-          message="PlugCore did not return any capability categories. Reload the admin UI after the catalog is restored."
+          message="Aetheros did not return any capability categories. Reload the admin UI after the catalog is restored."
           tone="error"
         />
       ) : (

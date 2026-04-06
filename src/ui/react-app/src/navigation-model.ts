@@ -117,7 +117,7 @@ export const OPERATOR_NAV_ITEMS: OperatorNavItemDefinition[] = [
     primaryPath: '/outputs',
     contextualNav: 'configuration-workspace',
   },
-  { path: '/capabilities', navLabel: 'Catalog', group: 'reference', purpose: 'Browse PlugCore capabilities', template: 'discovery', primary: true },
+  { path: '/capabilities', navLabel: 'Catalog', group: 'reference', purpose: 'Browse Aetheros capabilities', template: 'discovery', primary: true },
   { path: '/learn', navLabel: 'Guides & API', group: 'reference', purpose: 'Route questions into the live admin API', template: 'discovery', primary: true },
 ];
 

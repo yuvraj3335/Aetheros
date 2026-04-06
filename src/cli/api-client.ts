@@ -9,7 +9,7 @@ export interface ApiResponse {
 }
 
 export function getAdminUrl(): string {
-  return process.env.PLUGCORE_ADMIN_URL ?? DEFAULT_ADMIN_URL;
+  return process.env.AETHEROS_ADMIN_URL ?? DEFAULT_ADMIN_URL;
 }
 
 export function ensureApiSuccess(response: ApiResponse, fallbackMessage: string): void {
@@ -54,7 +54,7 @@ export async function apiRequest(
     const payload = body ? JSON.stringify(body) : undefined;
     const headers: Record<string, string> = {};
     const requestImpl = url.protocol === 'https:' ? https.request : http.request;
-    const adminApiKey = process.env.PLUGCORE_ADMIN_API_KEY;
+    const adminApiKey = process.env.AETHEROS_ADMIN_API_KEY;
     if (typeof adminApiKey === 'string' && adminApiKey.trim().length > 0) {
       headers.authorization = `Bearer ${adminApiKey.trim()}`;
     }

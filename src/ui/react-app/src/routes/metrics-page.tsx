@@ -64,10 +64,10 @@ export function MetricsPage(): JSX.Element {
   const alertsUnavailable = alertsQuery.failureCount > 0 && !alerts;
   const alertsLoading = !alertsUnavailable && alertsQuery.isPending && !alerts;
   const destinationRows = metrics ? buildDestinationMetricRows(metrics) : [];
-  const totalSent = metrics ? readMetricTotal(metrics, 'plugcore_delivery_channel_sent_events_total') : 0;
-  const totalDropped = metrics ? readMetricTotal(metrics, 'plugcore_delivery_channel_dropped_events_total') : 0;
-  const totalQueue = metrics ? readMetricTotal(metrics, 'plugcore_delivery_channel_queue_depth') : 0;
-  const totalSpill = metrics ? readMetricTotal(metrics, 'plugcore_delivery_channel_spillover_depth') : 0;
+  const totalSent = metrics ? readMetricTotal(metrics, 'aetheros_delivery_channel_sent_events_total') : 0;
+  const totalDropped = metrics ? readMetricTotal(metrics, 'aetheros_delivery_channel_dropped_events_total') : 0;
+  const totalQueue = metrics ? readMetricTotal(metrics, 'aetheros_delivery_channel_queue_depth') : 0;
+  const totalSpill = metrics ? readMetricTotal(metrics, 'aetheros_delivery_channel_spillover_depth') : 0;
   const troubledDestinations = destinationRows.filter((row) => row.health && row.health !== 'healthy').length;
   const recentTransitions = metrics?.recentTransitions?.slice().reverse().slice(0, 20) ?? [];
 
@@ -134,8 +134,8 @@ export function MetricsPage(): JSX.Element {
           actions={metricsUnavailable ? <Button onClick={() => void metricsQuery.refetch()}>Retry loading metrics</Button> : undefined}
           title={metricsLoading ? 'Loading delivery metrics.' : 'Metrics unavailable.'}
           message={metricsLoading
-            ? 'PlugCore is loading delivery telemetry and threshold posture for the current runtime.'
-            : 'PlugCore could not load delivery telemetry. Check the admin API and retry.'}
+            ? 'Aetheros is loading delivery telemetry and threshold posture for the current runtime.'
+            : 'Aetheros could not load delivery telemetry. Check the admin API and retry.'}
           tone={metricsLoading ? 'loading' : 'error'}
         />
       ) : (
@@ -196,8 +196,8 @@ export function MetricsPage(): JSX.Element {
                     header: 'Queue',
                     render: (row) => (
                       <div className={KEY_VALUE_STACK_CLASS}>
-                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_queue_depth)}</span>
-                        <span className={TABLE_SUBTLE_CLASS}>{formatPercent(row.metrics.plugcore_delivery_queue_utilization_pct)} utilized</span>
+                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.aetheros_delivery_queue_depth)}</span>
+                        <span className={TABLE_SUBTLE_CLASS}>{formatPercent(row.metrics.aetheros_delivery_queue_utilization_pct)} utilized</span>
                       </div>
                     ),
                   },
@@ -206,8 +206,8 @@ export function MetricsPage(): JSX.Element {
                     header: 'Spillover',
                     render: (row) => (
                       <div className={KEY_VALUE_STACK_CLASS}>
-                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_spillover_depth)}</span>
-                        <span className={TABLE_SUBTLE_CLASS}>{formatPercent(row.metrics.plugcore_delivery_spillover_utilization_pct)} utilized</span>
+                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.aetheros_delivery_spillover_depth)}</span>
+                        <span className={TABLE_SUBTLE_CLASS}>{formatPercent(row.metrics.aetheros_delivery_spillover_utilization_pct)} utilized</span>
                       </div>
                     ),
                   },
@@ -216,15 +216,15 @@ export function MetricsPage(): JSX.Element {
                     header: 'Delivery',
                     render: (row) => (
                       <div className={KEY_VALUE_STACK_CLASS}>
-                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.plugcore_delivery_sent_events_total)} sent</span>
-                        <span className={TABLE_SUBTLE_CLASS}>{formatNumber(row.metrics.plugcore_delivery_dropped_events_total)} dropped</span>
+                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.metrics.aetheros_delivery_sent_events_total)} sent</span>
+                        <span className={TABLE_SUBTLE_CLASS}>{formatNumber(row.metrics.aetheros_delivery_dropped_events_total)} dropped</span>
                       </div>
                     ),
                   },
                   {
                     key: 'failures',
                     header: 'Failures',
-                    render: (row) => formatNumber(row.metrics.plugcore_delivery_consecutive_failures),
+                    render: (row) => formatNumber(row.metrics.aetheros_delivery_consecutive_failures),
                   },
                 ]}
                 rows={destinationRows}
@@ -264,7 +264,7 @@ export function MetricsPage(): JSX.Element {
                 {alertsLoading ? (
                   <EmptyState
                     title="Loading alert posture"
-                    message="PlugCore is loading alert posture and recommendations for the current metrics snapshot."
+                    message="Aetheros is loading alert posture and recommendations for the current metrics snapshot."
                     tone="loading"
                   />
                 ) : alerts ? (
@@ -323,7 +323,7 @@ export function MetricsPage(): JSX.Element {
                   <EmptyState
                     actions={<Button onClick={() => void alertsQuery.refetch()}>Retry loading alerts</Button>}
                     title="Alert posture unavailable"
-                    message="PlugCore could not load threshold guidance for this metrics snapshot."
+                    message="Aetheros could not load threshold guidance for this metrics snapshot."
                     tone="error"
                   />
                 )}
@@ -389,9 +389,9 @@ function buildDestinationMetricRows(metrics: NonNullable<ReturnType<typeof metri
       metrics: {},
     };
 
-    if (metric.name === 'plugcore_delivery_health' && metric.value === 1 && metric.labels.state) {
+    if (metric.name === 'aetheros_delivery_health' && metric.value === 1 && metric.labels.state) {
       row.health = metric.labels.state;
-    } else if (metric.name === 'plugcore_delivery_pressure' && metric.value === 1 && metric.labels.level) {
+    } else if (metric.name === 'aetheros_delivery_pressure' && metric.value === 1 && metric.labels.level) {
       row.pressure = metric.labels.level;
     } else {
       row.metrics[metric.name] = metric.value;

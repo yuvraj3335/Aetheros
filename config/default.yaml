@@ -30,7 +30,7 @@ admin:
   # auth:
   #   apiKeys:
   #     - name: 'ops-primary'
-  #       valueEnv: 'PLUGCORE_ADMIN_API_KEY'
+  #       valueEnv: 'AETHEROS_ADMIN_API_KEY'
   #   # requireAuthForReads: true
   #   # mtls:
   #   #   certFile: './certs/admin-server.pem'
@@ -44,7 +44,7 @@ plugins:
     config:
       preset: 'service'
       # level: 'info'                    # 'debug' | 'info' | 'warn' | 'error'
-      # schemaProfile: 'plugcore'        # 'plugcore' | 'ecs' | 'otel-flat'
+      # schemaProfile: 'aetheros'        # 'aetheros' | 'ecs' | 'otel-flat'
       # remoteDefaults:
       #   http:
       #     timeoutMs: 4000
@@ -97,16 +97,16 @@ plugins:
       #         datadog:
       #           apiKeyEnv: 'DD_API_KEY'
       #         profileConfig:
-      #           source: 'plugcore'
+      #           source: 'aetheros'
       #           tags: ['team:platform', 'env:production']
       #       elastic-shared:
       #         profile: 'elastic'
       #         url: 'https://elastic.example.com/_bulk'
       #         profileConfig:
       #           dataStream:
-      #             dataset: 'plugcore.http'
+      #             dataset: 'aetheros.http'
       #             namespace: 'production'
-      #           pipeline: 'plugcore-http'
+      #           pipeline: 'aetheros-http'
       #       audit-http:
       #         url: 'https://logs.example.com/audit'
       #         tls:

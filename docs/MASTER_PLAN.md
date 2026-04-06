@@ -1,4 +1,4 @@
-# PlugCore Master Plan
+# Aetheros Master Plan
 
 > **Version:** 4.7.2 · **Last Updated:** 2026-04-05
 > **Active task:** P82-T4 (Supply chain and SBOM). All UI recovery phases (P80, P89–P92, P99–P106, P110–P119, P120–P124), admin auth (P81), and operational doc maintenance (P125) are complete. Historical detail in `docs/PROGRESS_ARCHIVE.md`.
@@ -28,11 +28,11 @@
 
 ## 1. Project Vision
 
-PlugCore is a **drop-in observability sidecar** that gives any HTTP service structured, production-grade logging in under five minutes — without touching application code.
+Aetheros is a **drop-in observability sidecar** that gives any HTTP service structured, production-grade logging in under five minutes — without touching application code.
 
 Point it at your backend, open the UI, and you immediately have structured request/response/error logs flowing to stdout, Datadog, Splunk, Elastic, Loki, or any OTLP collector. The built-in operator UI lets you configure everything visually, preview exactly how your logs will look before shipping them, and manage delivery health in real time.
 
-**Core positioning:** PlugCore competes on **Developer Experience (DX)** and **time-to-first-log**, not on raw proxy throughput. Traditional log shippers (Vector, FluentBit, OTel Collector) are powerful but have terrible DX — blind YAML configs, no preview, no visual feedback. PlugCore is the observability tool where you can see what you're doing.
+**Core positioning:** Aetheros competes on **Developer Experience (DX)** and **time-to-first-log**, not on raw proxy throughput. Traditional log shippers (Vector, FluentBit, OTel Collector) are powerful but have terrible DX — blind YAML configs, no preview, no visual feedback. Aetheros is the observability tool where you can see what you're doing.
 
 **Target users:**
 - Mid-market teams without dedicated platform engineering
@@ -47,10 +47,10 @@ Point it at your backend, open the UI, and you immediately have structured reque
 1. **Five-Minute Rule:** A new user must go from install to seeing their first structured log in under five minutes
 2. **UI-First Configuration:** The UI is the primary config surface; YAML is the advanced escape hatch, not the starting point
 3. **Show, Don't Tell:** Every capability must be visible and previewable before it touches production traffic
-4. **Zero-Knowledge Start:** A user who has never heard of PlugCore should understand what it does and how to use it within 60 seconds of opening the UI
+4. **Zero-Knowledge Start:** A user who has never heard of Aetheros should understand what it does and how to use it within 60 seconds of opening the UI
 5. **Escape Hatches, Not Lock-In:** Support config import/export in standard formats (OTel, FluentBit) so teams never feel trapped
-6. **One-Command Deploy:** `npx plugcore`, `docker run`, or a single YAML manifest — deployment is a solved problem
-7. **Enterprise-Grade UI Quality:** The operator UI must present as polished, premium software — not a college project or prototype. A senior engineer evaluating PlugCore for enterprise adoption must not find the UI a liability. Every page must meet the enterprise design standards in Section 11.3.1: readable hierarchy, minimal chrome, restrained status communication, aligned composition, and a single dominant focal point. Functional correctness is table stakes; visual maturity is a first-class product quality gate.
+6. **One-Command Deploy:** `npx aetheros`, `docker run`, or a single YAML manifest — deployment is a solved problem
+7. **Enterprise-Grade UI Quality:** The operator UI must present as polished, premium software — not a college project or prototype. A senior engineer evaluating Aetheros for enterprise adoption must not find the UI a liability. Every page must meet the enterprise design standards in Section 11.3.1: readable hierarchy, minimal chrome, restrained status communication, aligned composition, and a single dominant focal point. Functional correctness is table stakes; visual maturity is a first-class product quality gate.
 
 ### 2.2 Product Goals
 
@@ -72,12 +72,12 @@ Point it at your backend, open the UI, and you immediately have structured reque
 - No Redis-backed dynamic config for the logging-only scope
 - No generic "plugin marketplace" positioning
 - No service discovery, load balancing, or API gateway expansion
-- Not competing with Nginx/Envoy/HAProxy on raw proxy throughput — PlugCore is an observability sidecar, not an edge proxy
+- Not competing with Nginx/Envoy/HAProxy on raw proxy throughput — Aetheros is an observability sidecar, not an edge proxy
 
 ## 4. Assumptions
 
 - Target backends speak HTTP/1.1
-- PlugCore runs as a single process in front of one upstream target (sidecar model)
+- Aetheros runs as a single process in front of one upstream target (sidecar model)
 - Most users will start with the UI and only touch YAML when they need advanced features
 - Logging configuration is loaded from YAML, environment variables, or the admin API — all three are first-class
 - The operator UI is the primary onboarding and configuration surface for new users
@@ -111,7 +111,7 @@ Point it at your backend, open the UI, and you immediately have structured reque
                          |
                          v
                  +--------------------------------------+
-                 |               PlugCore               |
+                 |               Aetheros               |
 Client --------->| Ingress -> Logging Policy -> Proxy --|-----> Backend
                  |             (rules + plugin)         |
                  |                                      |
@@ -124,7 +124,7 @@ Client --------->| Ingress -> Logging Policy -> Proxy --|-----> Backend
 
 ### Request Flow
 
-1. PlugCore accepts an HTTP request.
+1. Aetheros accepts an HTTP request.
 2. A `PlugContext` is created with request, response, timing, and trace metadata.
 3. Logging rules are evaluated for the request.
 4. The logging plugin emits request logs if enabled by policy.
@@ -135,7 +135,7 @@ Client --------->| Ingress -> Logging Policy -> Proxy --|-----> Backend
 ## 7. Repo Structure
 
 ```
-plugcore/
+aetheros/
   src/
     admin/         [Fastify admin API: routes, services, auth, SSE]
     cli/           [command-line interface: start, config, plugins commands]
@@ -160,7 +160,7 @@ plugcore/
   tests/
     unit/
     integration/
-    e2e/           [Playwright browser harness against real PlugCore/Admin stack]
+    e2e/           [Playwright browser harness against real Aetheros/Admin stack]
     fixtures/
   docs/
     MASTER_PLAN.md
@@ -250,7 +250,7 @@ rules:
 
 ### 10.1 Canonical Events
 
-PlugCore emits:
+Aetheros emits:
 
 - `http.request`
 - `http.response`
@@ -260,7 +260,7 @@ Canonical events include request id, correlation id, trace ids, request metadata
 
 ### 10.2 Schema Profiles
 
-- `plugcore`
+- `aetheros`
 - `ecs`
 - `otel-flat`
 
@@ -332,7 +332,7 @@ Retained CLI scope:
 - status
 - config show/set
 - logging/plugin inspection workflows used by the admin API
-- `npx plugcore --target <url>` for instant zero-install usage
+- `npx aetheros --target <url>` for instant zero-install usage
 
 ### 11.3 Operator UI
 
@@ -341,7 +341,7 @@ The operator UI is the **primary onboarding and configuration surface** for new 
 Shipped UI scope:
 
 - feature discovery for outputs, partner profiles, routing, audit, enrichment, redaction, and spillover capabilities
-- guided onboarding for placing PlugCore in front of an upstream service
+- guided onboarding for placing Aetheros in front of an upstream service
 - reusable-config authoring for shared HTTP/OTLP remote defaults plus HTTP/OTLP output templates and delivery templates
 - form-driven logging configuration with safe defaults and advanced controls
 - secret-safe runtime inspection and delivery actions
@@ -361,9 +361,9 @@ Delivered UI scope (DX extension, P44–P50 — all shipped):
 ### 11.3.1 Enterprise UI Design Standards
 
 
-**Design north star:** The PlugCore operator UI must present as serious, premium software — the kind of product a senior engineer would confidently demonstrate in a customer evaluation, a security review, or an internal architecture decision. It must not resemble a student project, a hackathon prototype, or a feature-complete-but-visually-immature internal tool.
+**Design north star:** The Aetheros operator UI must present as serious, premium software — the kind of product a senior engineer would confidently demonstrate in a customer evaluation, a security review, or an internal architecture decision. It must not resemble a student project, a hackathon prototype, or a feature-complete-but-visually-immature internal tool.
 
-Reference standard: products like Linear, Vercel Dashboard, Stripe Radar, Railway, and Tailscale Admin share a specific quality — calm composition, strong hierarchy, disciplined color restraint, flat surfaces with minimal chrome, and confident control styling. That is the target aesthetic for PlugCore.
+Reference standard: products like Linear, Vercel Dashboard, Stripe Radar, Railway, and Tailscale Admin share a specific quality — calm composition, strong hierarchy, disciplined color restraint, flat surfaces with minimal chrome, and confident control styling. That is the target aesthetic for Aetheros.
 
 #### Acceptance Criteria — All Routes
 
@@ -379,7 +379,7 @@ A route passes the enterprise design bar only when all of the following are true
 
 #### Explicitly Prohibited Patterns
 
-The following patterns are prohibited in the PlugCore operator UI. They must be eliminated wherever they currently exist and must not be introduced in new work:
+The following patterns are prohibited in the Aetheros operator UI. They must be eliminated wherever they currently exist and must not be introduced in new work:
 
 1. **Box accumulation.** Sections grouped inside bordered containers that are themselves inside larger bordered containers. Cards inside cards. Panels within panels. This creates visual noise and structural confusion without communicating genuine hierarchy.
 
@@ -415,7 +415,7 @@ The following patterns are prohibited in the PlugCore operator UI. They must be 
 
 **V1 migration (P59–P63): Complete.** The initial architecture migration delivered a service layer, SSE data flow, shared TypeScript API types, and a hand-rolled reactive rendering layer. These improvements addressed the most urgent structural issues in the original codebase.
 
-**V2 migration (P64–P69): Enterprise Architecture & React Pivot.** The V1 approach does not scale to PlugCore's enterprise ambitions. The hand-rolled reactive UI layer still mixes two rendering models and lacks standard frontend tooling. The shared TypeScript types are not machine-readable by CI/CD or external consumers. The admin API has no authentication. The backend service layer still leaks plugin internals through `PluginRegistry`.
+**V2 migration (P64–P69): Enterprise Architecture & React Pivot.** The V1 approach does not scale to Aetheros's enterprise ambitions. The hand-rolled reactive UI layer still mixes two rendering models and lacks standard frontend tooling. The shared TypeScript types are not machine-readable by CI/CD or external consumers. The admin API has no authentication. The backend service layer still leaks plugin internals through `PluginRegistry`.
 
 **Key V2 changes:**
 - **React/Vite SPA:** The zero-dependency self-contained HTML constraint has been lifted. The operator UI will be rebuilt as a React (or Preact) SPA built with Vite, served by Fastify from compiled static assets. The single-process sidecar deployment model is preserved.
@@ -431,7 +431,7 @@ The following patterns are prohibited in the PlugCore operator UI. They must be 
 ### 11.5 Enterprise Readiness & Scale
 
 
-This section defines what it means for PlugCore to be ready for huge teams and enterprise deployments.
+This section defines what it means for Aetheros to be ready for huge teams and enterprise deployments.
 
 #### Security & Trust
 
@@ -496,8 +496,8 @@ Remove tests that only validate removed features.
 - Admin API remains optional and separate from the proxy port
 - Remote delivery is still fail-open
 - File outputs remain optional
-- `npx plugcore --target http://localhost:3000` should work with zero config files for local development
-- Docker image should accept `PLUGCORE_TARGET`, `PLUGCORE_PRESET`, and partner-specific env vars (e.g., `DD_API_KEY`) for zero-YAML container deployment
+- `npx aetheros --target http://localhost:3000` should work with zero config files for local development
+- Docker image should accept `AETHEROS_TARGET`, `AETHEROS_PRESET`, and partner-specific env vars (e.g., `DD_API_KEY`) for zero-YAML container deployment
 - Environment-variable-only config mode: for basic setups, every essential setting should be configurable via env vars without a YAML file
 - Kubernetes sidecar manifests and docker-compose templates should be provided as deployment recipes
 

@@ -32,7 +32,7 @@ vi.mock('node:fs', () => ({
 }));
 
 vi.mock('../../../src/core/server.js', () => ({
-  PlugCoreServer: class MockPlugCoreServer {
+  AetherosServer: class MockAetherosServer {
     static fromConfig(...args: unknown[]) {
       return fromConfigMock(...args);
     }
@@ -107,14 +107,14 @@ describe('start CLI command', () => {
     processOnSpy.mockClear();
     processOffSpy.mockClear();
     fromConfigObjectMock.mockImplementation((config: unknown) => createServerInstance(config as { admin?: { enabled?: boolean; port?: number; host?: string } }));
-    delete process.env.PLUGCORE_PROXY_TARGET;
-    delete process.env.PLUGCORE_TARGET;
-    delete process.env.PLUGCORE_PRESET;
-    delete process.env.PLUGCORE_SCHEMA_PROFILE;
-    delete process.env.PLUGCORE_ADMIN_PORT;
-    delete process.env.PLUGCORE_ADMIN_HOST;
-    delete process.env.PLUGCORE_SERVER_PORT;
-    delete process.env.PLUGCORE_SERVER_HOST;
+    delete process.env.AETHEROS_PROXY_TARGET;
+    delete process.env.AETHEROS_TARGET;
+    delete process.env.AETHEROS_PRESET;
+    delete process.env.AETHEROS_SCHEMA_PROFILE;
+    delete process.env.AETHEROS_ADMIN_PORT;
+    delete process.env.AETHEROS_ADMIN_HOST;
+    delete process.env.AETHEROS_SERVER_PORT;
+    delete process.env.AETHEROS_SERVER_HOST;
     delete process.env.DD_API_KEY;
   });
 
@@ -129,7 +129,7 @@ describe('start CLI command', () => {
     const program = new Command();
     registerStartCommand(program);
 
-    await program.parseAsync(['node', 'plugcore', 'start']);
+    await program.parseAsync(['node', 'aetheros', 'start']);
 
     expect(fromConfigMock).toHaveBeenCalledWith('config/default.yaml', {
       port: undefined,
@@ -137,17 +137,17 @@ describe('start CLI command', () => {
     });
     expect(fromConfigObjectMock).not.toHaveBeenCalled();
     expect(openUrlInBrowserMock).not.toHaveBeenCalled();
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('PlugCore is running'));
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Aetheros is running'));
   });
 
   it('boots env-driven quick-start mode through a resolved config object', async () => {
     existsSyncMock.mockReturnValue(false);
-    process.env.PLUGCORE_PROXY_TARGET = 'http://backend:8080';
+    process.env.AETHEROS_PROXY_TARGET = 'http://backend:8080';
 
     const program = new Command();
     registerStartCommand(program);
 
-    await program.parseAsync(['node', 'plugcore', 'start']);
+    await program.parseAsync(['node', 'aetheros', 'start']);
 
     expect(fromConfigMock).not.toHaveBeenCalled();
     expect(fromConfigObjectMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -188,7 +188,7 @@ describe('start CLI command', () => {
     }));
     expect(adminStartMock).toHaveBeenCalledTimes(1);
     expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9090/ui');
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('PlugCore is running'));
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Aetheros is running'));
     expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Mode:     quick start'));
     expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('/ui'));
   });
@@ -199,7 +199,7 @@ describe('start CLI command', () => {
     const program = new Command();
     registerStartCommand(program);
 
-    await program.parseAsync(['node', 'plugcore', 'start', '--target', 'http://backend:8080', '--preset', 'dev']);
+    await program.parseAsync(['node', 'aetheros', 'start', '--target', 'http://backend:8080', '--preset', 'dev']);
 
     const [resolvedConfig] = fromConfigObjectMock.mock.calls[0] ?? [];
     expect(resolvedConfig).toEqual(expect.objectContaining({
@@ -222,7 +222,7 @@ describe('start CLI command', () => {
     const program = new Command();
     registerRootStartAction(program);
 
-    await program.parseAsync(['node', 'plugcore', '--target', 'http://backend:8080']);
+    await program.parseAsync(['node', 'aetheros', '--target', 'http://backend:8080']);
 
     expect(fromConfigObjectMock).toHaveBeenCalledWith(expect.objectContaining({
       proxy: expect.objectContaining({
@@ -235,14 +235,14 @@ describe('start CLI command', () => {
     expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9090/ui');
   });
 
-  it('prefers PLUGCORE_TARGET quick-start mode over config/default.yaml when no explicit config path is provided', async () => {
+  it('prefers AETHEROS_TARGET quick-start mode over config/default.yaml when no explicit config path is provided', async () => {
     existsSyncMock.mockReturnValue(true);
-    process.env.PLUGCORE_TARGET = 'http://backend:8080';
+    process.env.AETHEROS_TARGET = 'http://backend:8080';
 
     const program = new Command();
     registerRootStartAction(program);
 
-    await program.parseAsync(['node', 'plugcore']);
+    await program.parseAsync(['node', 'aetheros']);
 
     expect(fromConfigMock).not.toHaveBeenCalled();
     expect(fromConfigObjectMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -257,14 +257,14 @@ describe('start CLI command', () => {
 
   it('preserves env-driven server host and port in quick-start mode when flags are absent', async () => {
     existsSyncMock.mockReturnValue(false);
-    process.env.PLUGCORE_TARGET = 'http://backend:8080';
-    process.env.PLUGCORE_SERVER_PORT = '4310';
-    process.env.PLUGCORE_SERVER_HOST = '127.0.0.1';
+    process.env.AETHEROS_TARGET = 'http://backend:8080';
+    process.env.AETHEROS_SERVER_PORT = '4310';
+    process.env.AETHEROS_SERVER_HOST = '127.0.0.1';
 
     const program = new Command();
     registerRootStartAction(program);
 
-    await program.parseAsync(['node', 'plugcore']);
+    await program.parseAsync(['node', 'aetheros']);
 
     expect(fromConfigObjectMock).toHaveBeenCalledWith(expect.objectContaining({
       server: expect.objectContaining({
@@ -277,15 +277,15 @@ describe('start CLI command', () => {
     });
   });
 
-  it('applies PLUGCORE_PRESET to the quick-start logging plugin config', async () => {
+  it('applies AETHEROS_PRESET to the quick-start logging plugin config', async () => {
     existsSyncMock.mockReturnValue(false);
-    process.env.PLUGCORE_TARGET = 'http://backend:8080';
-    process.env.PLUGCORE_PRESET = 'compliance';
+    process.env.AETHEROS_TARGET = 'http://backend:8080';
+    process.env.AETHEROS_PRESET = 'compliance';
 
     const program = new Command();
     registerRootStartAction(program);
 
-    await program.parseAsync(['node', 'plugcore']);
+    await program.parseAsync(['node', 'aetheros']);
 
     const [resolvedConfig] = fromConfigObjectMock.mock.calls[0] ?? [];
     expect(resolvedConfig).toEqual(expect.objectContaining({
@@ -301,14 +301,14 @@ describe('start CLI command', () => {
 
   it('uses env-only partner outputs and admin port in quick-start mode', async () => {
     existsSyncMock.mockReturnValue(false);
-    process.env.PLUGCORE_TARGET = 'http://backend:8080';
-    process.env.PLUGCORE_ADMIN_PORT = '9191';
+    process.env.AETHEROS_TARGET = 'http://backend:8080';
+    process.env.AETHEROS_ADMIN_PORT = '9191';
     process.env.DD_API_KEY = 'dd-secret';
 
     const program = new Command();
     registerRootStartAction(program);
 
-    await program.parseAsync(['node', 'plugcore']);
+    await program.parseAsync(['node', 'aetheros']);
 
     const [resolvedConfig] = fromConfigObjectMock.mock.calls[0] ?? [];
     expect(resolvedConfig).toEqual(expect.objectContaining({
@@ -347,13 +347,13 @@ describe('start CLI command', () => {
 
   it('preserves explicit admin host config for admin startup and UI routing', async () => {
     existsSyncMock.mockReturnValue(false);
-    process.env.PLUGCORE_TARGET = 'http://backend:8080';
-    process.env.PLUGCORE_ADMIN_HOST = '0.0.0.0';
+    process.env.AETHEROS_TARGET = 'http://backend:8080';
+    process.env.AETHEROS_ADMIN_HOST = '0.0.0.0';
 
     const program = new Command();
     registerRootStartAction(program);
 
-    await program.parseAsync(['node', 'plugcore']);
+    await program.parseAsync(['node', 'aetheros']);
 
     expect(fromConfigObjectMock).toHaveBeenCalledWith(expect.objectContaining({
       admin: {
@@ -383,7 +383,7 @@ describe('start CLI command', () => {
     const program = new Command();
     registerRootStartAction(program);
 
-    await program.parseAsync(['node', 'plugcore', '--target', 'http://backend:8080', '--host', '0.0.0.0']);
+    await program.parseAsync(['node', 'aetheros', '--target', 'http://backend:8080', '--host', '0.0.0.0']);
 
     expect(fromConfigObjectMock).toHaveBeenCalledWith(expect.objectContaining({
       admin: {
@@ -408,7 +408,7 @@ describe('start CLI command', () => {
     const program = new Command();
     registerRootStartAction(program);
 
-    await program.parseAsync(['node', 'plugcore', '--target', 'http://backend:8080', '--no-open']);
+    await program.parseAsync(['node', 'aetheros', '--target', 'http://backend:8080', '--no-open']);
 
     expect(openUrlInBrowserMock).not.toHaveBeenCalled();
     expect(warnSpy).not.toHaveBeenCalled();
@@ -430,7 +430,7 @@ describe('start CLI command', () => {
     registerRootStartAction(program);
 
     await expect(
-      program.parseAsync(['node', 'plugcore', '--target', 'http://backend:8080']),
+      program.parseAsync(['node', 'aetheros', '--target', 'http://backend:8080']),
     ).rejects.toThrow('process.exit:1');
 
     expect(server.stop).toHaveBeenCalledTimes(1);
@@ -454,7 +454,7 @@ describe('start CLI command', () => {
     const program = new Command();
     registerRootStartAction(program);
 
-    await program.parseAsync(['node', 'plugcore', '--target', 'http://backend:8080']);
+    await program.parseAsync(['node', 'aetheros', '--target', 'http://backend:8080']);
 
     const sigintHandler = processOnSpy.mock.calls.find(([signal]) => signal === 'SIGINT')?.[1];
     expect(sigintHandler).toBeTypeOf('function');

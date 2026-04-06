@@ -9,8 +9,8 @@ import { registerStatusCommand } from './commands/status.js';
 const program = new Command();
 
 program
-  .name('plugcore')
-  .description('PlugCore - drop-in observability sidecar')
+  .name('aetheros')
+  .description('Aetheros - drop-in observability sidecar')
   .version('1.0.0');
 
 registerRootStartAction(program);

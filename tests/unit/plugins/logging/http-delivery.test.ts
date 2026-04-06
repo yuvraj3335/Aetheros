@@ -10,7 +10,7 @@ describe('logging HTTP delivery manager', () => {
   const tempDirs: string[] = [];
 
   function createTempDir(): string {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'plugcore-http-spillover-'));
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-http-spillover-'));
     tempDirs.push(directory);
     return directory;
   }
@@ -47,7 +47,7 @@ describe('logging HTTP delivery manager', () => {
         profile: 'datadog',
         datadog: {
           apiKeyEnv: 'DD_API_KEY',
-          source: 'plugcore-tests',
+          source: 'aetheros-tests',
           tags: ['team:platform'],
         },
       },
@@ -123,10 +123,10 @@ describe('logging HTTP delivery manager', () => {
         url: 'https://logs.example.com/_bulk',
         profileConfig: {
           dataStream: {
-            dataset: 'plugcore.http',
+            dataset: 'aetheros.http',
             namespace: 'production',
           },
-          pipeline: 'plugcore-http',
+          pipeline: 'aetheros-http',
         },
       },
     ]);
@@ -137,11 +137,11 @@ describe('logging HTTP delivery manager', () => {
       format: 'ndjson',
       profileConfig: {
         action: 'create',
-        index: 'logs-plugcore.http-production',
-        pipeline: 'plugcore-http',
+        index: 'logs-aetheros.http-production',
+        pipeline: 'aetheros-http',
         dataStream: {
           type: 'logs',
-          dataset: 'plugcore.http',
+          dataset: 'aetheros.http',
           namespace: 'production',
         },
       },
@@ -523,7 +523,7 @@ describe('logging HTTP delivery manager', () => {
           url: 'https://logs.example.com/api/v2/logs',
           datadog: {
             apiKey: 'dd-test-key',
-            source: 'plugcore',
+            source: 'aetheros',
             tags: ['env:test', 'team:platform'],
           },
         },
@@ -561,7 +561,7 @@ describe('logging HTTP delivery manager', () => {
       message: 'response sent',
       service: 'orders-api',
       hostname: 'host-1',
-      ddsource: 'plugcore',
+      ddsource: 'aetheros',
       ddtags: expect.stringContaining('team:platform'),
     }));
 
@@ -583,7 +583,7 @@ describe('logging HTTP delivery manager', () => {
             value: 'splunk-token',
           },
           profileConfig: {
-            sourcetype: 'plugcore:json',
+            sourcetype: 'aetheros:json',
             index: 'gateway',
             fields: {
               team: 'platform',
@@ -640,8 +640,8 @@ describe('logging HTTP delivery manager', () => {
 
     const [payload] = String(options.body).trim().split('\n').map((line) => JSON.parse(line));
     expect(payload).toEqual(expect.objectContaining({
-      source: 'plugcore',
-      sourcetype: 'plugcore:json',
+      source: 'aetheros',
+      sourcetype: 'aetheros:json',
       index: 'gateway',
       host: 'host-1',
       fields: expect.objectContaining({
@@ -667,10 +667,10 @@ describe('logging HTTP delivery manager', () => {
           url: 'https://logs.example.com/_bulk',
           profileConfig: {
             dataStream: {
-              dataset: 'plugcore.http',
+              dataset: 'aetheros.http',
               namespace: 'production',
             },
-            pipeline: 'plugcore-http',
+            pipeline: 'aetheros-http',
           },
         },
       ],
@@ -726,8 +726,8 @@ describe('logging HTTP delivery manager', () => {
     const [action, document] = String(options.body).trim().split('\n').map((line) => JSON.parse(line));
     expect(action).toEqual({
       create: {
-        _index: 'logs-plugcore.http-production',
-        pipeline: 'plugcore-http',
+        _index: 'logs-aetheros.http-production',
+        pipeline: 'aetheros-http',
       },
     });
     expect(document).toEqual(expect.objectContaining({
@@ -755,11 +755,11 @@ describe('logging HTTP delivery manager', () => {
       },
       data_stream: {
         type: 'logs',
-        dataset: 'plugcore.http',
+        dataset: 'aetheros.http',
         namespace: 'production',
       },
       event: {
-        dataset: 'plugcore.http',
+        dataset: 'aetheros.http',
       },
     }));
 
@@ -896,7 +896,7 @@ describe('logging HTTP delivery manager', () => {
           url: 'https://logs.example.com/api/v2/logs',
           datadog: {
             apiKey: 'dd-test-key',
-            source: 'plugcore',
+            source: 'aetheros',
           },
         },
       ],
@@ -1004,7 +1004,7 @@ describe('logging HTTP delivery manager', () => {
     const [, diagnosticOptions] = fetchMock.mock.calls[0] as [string, RequestInit];
     const diagnosticPayload = JSON.parse(diagnosticOptions.body as string);
     expect(diagnosticPayload[0]).toEqual(expect.objectContaining({
-      eventType: 'plugcore.delivery.test',
+      eventType: 'aetheros.delivery.test',
       serviceVersion: '1.0.0',
       diagnostic: expect.objectContaining({
         destinationId: 'remote-main',

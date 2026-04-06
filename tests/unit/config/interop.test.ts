@@ -4,7 +4,7 @@ import { exportLoggingConfig, importLoggingConfig } from '../../../src/config/in
 import type { LoggingConfig } from '../../../src/plugins/logging/types.js';
 
 describe('config interop', () => {
-  it('imports OpenTelemetry Collector exporters into PlugCore outputs and skips invalid exporters with warnings', () => {
+  it('imports OpenTelemetry Collector exporters into Aetheros outputs and skips invalid exporters with warnings', () => {
     const imported = importLoggingConfig('otel', `
 exporters:
   otlphttp/main:
@@ -24,7 +24,7 @@ service:
       exporters: [otlphttp/main, datadog/primary, splunk_hec/broken, debug]
 `);
 
-    expect(imported.summary).toContain('Imported 2 PlugCore destinations');
+    expect(imported.summary).toContain('Imported 2 Aetheros destinations');
     expect(imported.config).toMatchObject({
       preset: 'service',
       outputs: {
@@ -145,7 +145,7 @@ service:
     });
   });
 
-  it('exports PlugCore logging config as an OTel Collector fragment with env references and warnings', () => {
+  it('exports Aetheros logging config as an OTel Collector fragment with env references and warnings', () => {
     const config: LoggingConfig = {
       preset: 'service',
       outputs: {
@@ -180,7 +180,7 @@ service:
               passwordEnv: 'ELASTIC_PASS',
             },
             profileConfig: {
-              index: 'plugcore-logs',
+              index: 'aetheros-logs',
             },
           },
           {
@@ -221,7 +221,7 @@ service:
         endpoint: 'https://elastic.example.com',
         user: '${env:ELASTIC_USER}',
         password: '${env:ELASTIC_PASS}',
-        logs_index: 'plugcore-logs',
+        logs_index: 'aetheros-logs',
       },
     });
     expect(parsed.service.pipelines.logs.exporters).toEqual([
@@ -235,7 +235,7 @@ service:
     ]));
   });
 
-  it('exports datadog.site when the PlugCore output relies on profile defaults instead of an explicit URL', () => {
+  it('exports datadog.site when the Aetheros output relies on profile defaults instead of an explicit URL', () => {
     const config: LoggingConfig = {
       preset: 'service',
       outputs: {
@@ -340,7 +340,7 @@ service:
     expect(imported.config.outputs?.otlp?.[0]?.headers).toBeUndefined();
   });
 
-  it('imports PlugCore bootstrap config snippets from YAML and warns about ignored root keys', () => {
+  it('imports Aetheros bootstrap config snippets from YAML and warns about ignored root keys', () => {
     const imported = importLoggingConfig('yaml', `
 server:
   port: 3000

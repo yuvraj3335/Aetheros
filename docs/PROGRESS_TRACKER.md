@@ -1,4 +1,4 @@
-# PlugCore Progress Tracker
+# Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-05
 > **Current Phase:** P82 — Enterprise security posture and IAM foundation
@@ -45,7 +45,7 @@
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P82-T1 Secure-by-default admin posture | done | P81-T4 | `admin.host` loopback default; zero-config DX preserved |
-| P82-T2 RBAC and scoped admin tokens | done | P82-T1 | `admin`/`viewer` roles; `PLUGCORE_ADMIN_API_KEY` env var |
+| P82-T2 RBAC and scoped admin tokens | done | P82-T1 | `admin`/`viewer` roles; `AETHEROS_ADMIN_API_KEY` env var |
 | P82-T3 CSRF threat model | done | P82-T2 | Documented: `sessionStorage` + JS-set headers; no CSRF tokens needed |
 | P82-T4 Supply chain and SBOM documentation | **pending** | P82-T3 | No SBOM, no `npm audit` policy, no `SECURITY.md` |
 
@@ -128,7 +128,7 @@
 
 ### P97 — Performance
 
-| Task | Status | Dep | Notes |
+| Task | Status | Dep | Notes | 
 |------|--------|-----|-------|
 | P97-T1 Policy resolution caching | pending | P86-T2 | Runs synchronously on every proxied request; no LRU cache |
 | P97-T2 Remove stale `src/redis/` references | pending | — | Directory deleted; stale references remain in src/, tests/, docs/ |

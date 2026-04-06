@@ -30,7 +30,7 @@ async function testManualProxy() {
     const proxyReq = http.request(
       { hostname: '127.0.0.1', port: backendPort, path: req.url, method: req.method, headers: req.headers },
       (proxyRes) => {
-        // Buffer body, then send (like PlugCore)
+        // Buffer body, then send (like Aetheros)
         const chunks: Buffer[] = [];
         proxyRes.on('data', (c: Buffer) => chunks.push(c));
         proxyRes.on('end', () => {

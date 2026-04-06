@@ -38,14 +38,14 @@ describe('Admin API control plane', () => {
       method: 'OPTIONS',
       url: '/health',
       headers: {
-        host: 'admin.plugcore.test',
-        origin: 'http://admin.plugcore.test',
+        host: 'admin.aetheros.test',
+        origin: 'http://admin.aetheros.test',
         'access-control-request-method': 'GET',
       },
     });
 
     expect(res.statusCode).toBe(204);
-    expect(res.headers['access-control-allow-origin']).toBe('http://admin.plugcore.test');
+    expect(res.headers['access-control-allow-origin']).toBe('http://admin.aetheros.test');
     expect(res.headers['access-control-allow-methods']).toContain('GET');
 
     harness.config.admin.http = {
@@ -74,7 +74,7 @@ describe('Admin API control plane', () => {
       method: 'OPTIONS',
       url: '/health',
       headers: {
-        host: 'admin.plugcore.test',
+        host: 'admin.aetheros.test',
         origin: 'https://evil.example.com',
         'access-control-request-method': 'GET',
       },
