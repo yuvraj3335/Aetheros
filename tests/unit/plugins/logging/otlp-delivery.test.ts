@@ -859,6 +859,78 @@ describe('logging OTLP delivery manager', () => {
     await manager.close();
   });
 
+  it('opens the OTLP delivery circuit breaker after repeated failures and resumes once reset', async () => {
+    const spilloverPath = createTempDir();
+    fetchMock.mockResolvedValue(new Response('collector down', { status: 503 }));
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'http://collector:4318/v1/logs',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 1,
+        },
+        retry: {
+          maxAttempts: 1,
+          maxFailures: 3,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    await manager.enqueue(createEvent({ requestId: 'req-trip', correlationId: 'corr-trip' }));
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      health: 'degraded',
+      circuitBreakerOpen: true,
+      consecutiveFailures: 3,
+      failedBatches: 3,
+      spillover: expect.objectContaining({
+        storedItems: 1,
+      }),
+    }));
+
+    const callsWhenOpen = fetchMock.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(fetchMock).toHaveBeenCalledTimes(callsWhenOpen);
+
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 200 }));
+
+    const resume = await manager.control('resume', { destinationId: 'otel-main' });
+    expect(resume.destinations[0]).toEqual(expect.objectContaining({
+      ok: true,
+      changed: true,
+      runtime: expect.objectContaining({
+        circuitBreakerOpen: false,
+      }),
+    }));
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      health: 'healthy',
+      circuitBreakerOpen: false,
+      consecutiveFailures: 0,
+      sentEvents: 1,
+      spillover: expect.objectContaining({
+        storedItems: 0,
+        replayedEvents: 1,
+      }),
+    }));
+
+    await manager.close();
+  });
+
   it('does not duplicate OTLP spillover entries when replay fails terminally', async () => {
     const spilloverPath = createTempDir();
     fetchMock.mockResolvedValue(new Response('collector down', { status: 503 }));

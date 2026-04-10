@@ -1033,7 +1033,7 @@ describe('validatePluginConfig', () => {
       delivery: {
         queue: { maxItems: 0 },
         batch: { maxItems: 0, maxBytes: 0 },
-        retry: { maxAttempts: 0 },
+        retry: { maxAttempts: 0, maxFailures: 0 },
       },
     });
 

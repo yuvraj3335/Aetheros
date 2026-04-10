@@ -171,6 +171,7 @@ export interface BatchDeliveryConfig {
 
 export interface RetryDeliveryConfig {
   maxAttempts?: number;
+  maxFailures?: number;
   initialDelayMs?: number;
   maxDelayMs?: number;
   statusCodes?: number[];

@@ -27,6 +27,7 @@ export interface SpilloverOperationsDestinationState {
   health: DeliverySummaryHealth;
   pressure: DeliveryPressureLevel;
   paused: boolean;
+  circuitBreakerOpen?: boolean;
   inFlight: boolean;
   queueSize: number;
   queuedBytes: number;
@@ -320,6 +321,7 @@ function buildDestinationState(input: {
     health: summary?.health ?? destination.health,
     pressure: summary?.pressure ?? 'idle',
     paused: destination.paused,
+    circuitBreakerOpen: destination.circuitBreakerOpen,
     inFlight: destination.inFlight,
     queueSize: destination.queueSize,
     queuedBytes: destination.queuedBytes,
@@ -337,7 +339,11 @@ function buildDestinationState(input: {
       purgeOnStartup: spillover.purgeOnStartup,
     },
     actions: {
-      canReplay: spillover.enabled && spillover.storedItems > 0 && !destination.paused && !spillover.replaying,
+      canReplay: spillover.enabled
+        && spillover.storedItems > 0
+        && !destination.paused
+        && destination.circuitBreakerOpen !== true
+        && !spillover.replaying,
       canPurge: spillover.enabled && spillover.storedItems > 0 && !destination.inFlight,
       requiresPurgeConfirmation: spillover.storedItems > 0,
     },

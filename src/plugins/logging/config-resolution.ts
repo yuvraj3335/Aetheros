@@ -699,6 +699,7 @@ function validateSharedConfig(config: SharedLoggingConfigShape, prefix = ''): vo
   assertStrictPositiveNumber(resolvedDelivery?.batch?.maxBytes, `${prefix}delivery.batch.maxBytes`);
   assertPositiveNumber(resolvedDelivery?.batch?.flushIntervalMs, `${prefix}delivery.batch.flushIntervalMs`);
   assertStrictPositiveNumber(resolvedDelivery?.retry?.maxAttempts, `${prefix}delivery.retry.maxAttempts`);
+  assertStrictPositiveNumber(resolvedDelivery?.retry?.maxFailures, `${prefix}delivery.retry.maxFailures`);
   assertPositiveNumber(resolvedDelivery?.retry?.initialDelayMs, `${prefix}delivery.retry.initialDelayMs`);
   assertPositiveNumber(resolvedDelivery?.retry?.maxDelayMs, `${prefix}delivery.retry.maxDelayMs`);
   assertStrictPositiveNumber(resolvedDelivery?.spillover?.maxItems, `${prefix}delivery.spillover.maxItems`);

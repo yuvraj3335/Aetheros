@@ -36,6 +36,7 @@ describe('logging HTTP delivery manager', () => {
     expect(delivery.queue.maxItems).toBe(5000);
     expect(delivery.batch.maxItems).toBe(200);
     expect(delivery.retry.maxAttempts).toBe(5);
+    expect(delivery.retry.maxFailures).toBe(10);
     expect(delivery.retry.statusCodes).toContain(503);
   });
 
@@ -428,6 +429,54 @@ describe('logging HTTP delivery manager', () => {
       spillover: expect.objectContaining({
         storedItems: 1,
         spooledEvents: 1,
+      }),
+    }));
+
+    await manager.close();
+  });
+
+  it('counts spillover capacity rejections as dropped events and visible spillover rejects', async () => {
+    const spilloverPath = createTempDir();
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        queue: {
+          maxItems: 1,
+          overflow: 'drop-oldest',
+        },
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 1,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    await manager.control('pause', { destinationId: 'remote-main' });
+    await manager.enqueue({ msg: 'first' });
+    await manager.enqueue({ msg: 'second' });
+    await manager.enqueue({ msg: 'third' });
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      acceptedEvents: 3,
+      droppedEvents: 1,
+      queueSize: 1,
+      lastError: expect.stringContaining('delivery queue overflow'),
+      spillover: expect.objectContaining({
+        storedItems: 1,
+        spooledEvents: 1,
+        rejectedEvents: 1,
+        lastError: expect.stringContaining('Spillover capacity exceeded'),
       }),
     }));
 
@@ -1134,6 +1183,78 @@ describe('logging HTTP delivery manager', () => {
       health: 'healthy',
       consecutiveFailures: 0,
       sentEvents: 1,
+    }));
+
+    await manager.close();
+  });
+
+  it('opens the HTTP delivery circuit breaker after repeated failures and resumes once reset', async () => {
+    const spilloverPath = createTempDir();
+    fetchMock.mockResolvedValue(new Response('collector down', { status: 503 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 1,
+        },
+        retry: {
+          maxAttempts: 1,
+          maxFailures: 3,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+        spillover: {
+          enabled: true,
+          path: spilloverPath,
+          maxItems: 10,
+          maxBytes: 1_000_000,
+        },
+      },
+    );
+
+    await manager.enqueue({ msg: 'trip-breaker' });
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      health: 'degraded',
+      circuitBreakerOpen: true,
+      consecutiveFailures: 3,
+      failedBatches: 3,
+      spillover: expect.objectContaining({
+        storedItems: 1,
+      }),
+    }));
+
+    const callsWhenOpen = fetchMock.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(fetchMock).toHaveBeenCalledTimes(callsWhenOpen);
+
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 202 }));
+
+    const resume = await manager.control('resume', { destinationId: 'remote-main' });
+    expect(resume.destinations[0]).toEqual(expect.objectContaining({
+      ok: true,
+      changed: true,
+      runtime: expect.objectContaining({
+        circuitBreakerOpen: false,
+      }),
+    }));
+
+    await expect.poll(() => manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      health: 'healthy',
+      circuitBreakerOpen: false,
+      consecutiveFailures: 0,
+      sentEvents: 1,
+      spillover: expect.objectContaining({
+        storedItems: 0,
+        replayedEvents: 1,
+      }),
     }));
 
     await manager.close();

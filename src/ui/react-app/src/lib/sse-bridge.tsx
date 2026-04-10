@@ -8,6 +8,7 @@ import type {
 } from '../../../../shared/api-types.js';
 import { openAdminAuthPrompt, useAdminAuthState } from './admin-auth.js';
 import { OPERATOR_QUERY_KEYS } from './api.js';
+import { collectDestinationRecords } from './runtime.js';
 import { useOperatorUiState } from './ui-state.js';
 
 function mergePluginPayload(
@@ -103,6 +104,59 @@ function mergeTransitions(
       .sort((left, right) => left.timestamp.localeCompare(right.timestamp))
       .slice(-200),
   };
+}
+
+function readNonNegativeNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? value
+    : 0;
+}
+
+function collectSpilloverDropNotifications(
+  current: LoggingPluginDetailResponse | undefined,
+  next: LoggingPluginDetailResponse | undefined,
+): string[] {
+  if (!current?.runtime || !next?.runtime) {
+    return [];
+  }
+
+  const currentByKey = new Map(
+    collectDestinationRecords(current.runtime).map((destination) => [destination.key, destination]),
+  );
+  const dropDeltas = collectDestinationRecords(next.runtime)
+    .map((destination) => {
+      const previous = currentByKey.get(destination.key);
+      if (!previous) {
+        return null;
+      }
+
+      const addedRejections = readNonNegativeNumber(destination.spillover?.rejectedEvents)
+        - readNonNegativeNumber(previous.spillover?.rejectedEvents);
+
+      return addedRejections > 0
+        ? {
+          destinationId: destination.id,
+          droppedEvents: addedRejections,
+        }
+        : null;
+    })
+    .filter((entry): entry is { destinationId: string; droppedEvents: number } => entry !== null);
+
+  if (dropDeltas.length === 0) {
+    return [];
+  }
+
+  if (dropDeltas.length === 1) {
+    const [entry] = dropDeltas;
+    return [
+      `Spillover dropped ${entry.droppedEvents} event${entry.droppedEvents === 1 ? '' : 's'} for ${entry.destinationId} because the disk-backed spillover store reached capacity.`,
+    ];
+  }
+
+  const totalDroppedEvents = dropDeltas.reduce((sum, entry) => sum + entry.droppedEvents, 0);
+  return [
+    `Spillover dropped ${totalDroppedEvents} event${totalDroppedEvents === 1 ? '' : 's'} across ${dropDeltas.length} destinations because the disk-backed spillover store reached capacity.`,
+  ];
 }
 
 function parseAuthenticatedSseBlock(
@@ -268,7 +322,7 @@ function connectAuthenticatedSse(options: {
 export function OperatorSseBridge(): null {
   const queryClient = useQueryClient();
   const { apiKey, promptOpen, promptReason } = useAdminAuthState();
-  const { setLiveUpdatesStatus } = useOperatorUiState();
+  const { pushToast, setLiveUpdatesStatus } = useOperatorUiState();
   const shouldResyncOnReconnect = useRef(false);
 
   const handleSseEvent = useEffectEvent((
@@ -283,10 +337,12 @@ export function OperatorSseBridge(): null {
         break;
       }
       case 'delivery-health': {
-        queryClient.setQueryData<LoggingPluginDetailResponse | undefined>(
-          OPERATOR_QUERY_KEYS.plugin,
-          (current) => mergePluginPayload(current, payload.plugin),
-        );
+        const current = queryClient.getQueryData<LoggingPluginDetailResponse | undefined>(OPERATOR_QUERY_KEYS.plugin);
+        const next = mergePluginPayload(current, payload.plugin);
+        queryClient.setQueryData(OPERATOR_QUERY_KEYS.plugin, next);
+        collectSpilloverDropNotifications(current, next).forEach((message) => {
+          pushToast(message, 'error');
+        });
         break;
       }
       case 'metrics-snapshot': {

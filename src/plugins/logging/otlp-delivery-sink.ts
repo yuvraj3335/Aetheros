@@ -70,6 +70,7 @@ export class OtlpDeliverySink {
   private closed = false;
   private retrying = false;
   private paused = false;
+  private circuitBreakerOpen = false;
   private acceptedEvents = 0;
   private sentEvents = 0;
   private droppedEvents = 0;
@@ -103,7 +104,7 @@ export class OtlpDeliverySink {
       },
     );
 
-    if (this.spillover.hasItems && !this.paused && this.isReadyForDelivery()) {
+    if (this.spillover.hasItems && this.canDrainAutomatically()) {
       this.scheduleFlush();
     }
 
@@ -146,7 +147,7 @@ export class OtlpDeliverySink {
 
     if (outcome === 'spilled') {
       this.acceptedEvents += 1;
-      if (!this.paused && this.isReadyForDelivery()) {
+      if (this.canDrainAutomatically()) {
         this.scheduleFlush();
       }
       return;
@@ -156,7 +157,7 @@ export class OtlpDeliverySink {
     this.queuedBytes += entry.bytes;
     this.acceptedEvents += 1;
 
-    if (this.paused || !this.isReadyForDelivery()) {
+    if (!this.canDrainAutomatically()) {
       return;
     }
 
@@ -197,6 +198,7 @@ export class OtlpDeliverySink {
       },
       health: this.resolveHealth(),
       paused: this.paused,
+      circuitBreakerOpen: this.circuitBreakerOpen,
       inFlight: this.flushPromise !== null,
       queueSize: this.queue.length,
       queuedBytes: this.queuedBytes,
@@ -245,8 +247,10 @@ export class OtlpDeliverySink {
   }
 
   resume(): DeliveryControlResult<OtlpOutputRuntimeState> {
-    const changed = this.paused;
+    const changed = this.paused || this.circuitBreakerOpen;
+    const resetCircuitBreaker = this.circuitBreakerOpen;
     this.paused = false;
+    this.circuitBreakerOpen = false;
 
     if (this.isReadyForDelivery() && (this.queue.length > 0 || this.spillover.hasItems)) {
       this.requestFlush();
@@ -257,7 +261,9 @@ export class OtlpDeliverySink {
       true,
       changed,
       changed
-        ? 'Destination resumed and any queued events are eligible to drain'
+        ? resetCircuitBreaker
+          ? 'Destination resumed, the delivery circuit breaker was reset, and queued events are eligible to drain'
+          : 'Destination resumed and any queued events are eligible to drain'
         : 'Destination was already active',
     );
   }
@@ -269,6 +275,15 @@ export class OtlpDeliverySink {
         false,
         false,
         'Destination is paused; resume it before forcing a flush',
+      );
+    }
+
+    if (this.circuitBreakerOpen) {
+      return this.buildControlResult(
+        'flush',
+        false,
+        false,
+        'Delivery circuit breaker is open; resume the destination before forcing a flush',
       );
     }
 
@@ -310,6 +325,15 @@ export class OtlpDeliverySink {
         false,
         false,
         'Destination is paused; resume it before replaying spillover',
+      );
+    }
+
+    if (this.circuitBreakerOpen) {
+      return this.buildControlResult(
+        'replay',
+        false,
+        false,
+        'Delivery circuit breaker is open; resume the destination before replaying spillover',
       );
     }
 
@@ -422,7 +446,7 @@ export class OtlpDeliverySink {
     this.closed = true;
     this.clearFlushTimer();
 
-    if ((this.paused || !this.isReadyForDelivery()) && !this.flushPromise && this.queue.length > 0) {
+    if ((this.paused || this.circuitBreakerOpen || !this.isReadyForDelivery()) && !this.flushPromise && this.queue.length > 0) {
       await this.persistOrDrop(this.drainQueue(), 'delivery shutdown while paused');
       return;
     }
@@ -453,7 +477,7 @@ export class OtlpDeliverySink {
       return 'paused';
     }
 
-    if (!this.isReadyForDelivery()) {
+    if (!this.isReadyForDelivery() || this.circuitBreakerOpen) {
       return 'degraded';
     }
 
@@ -572,12 +596,15 @@ export class OtlpDeliverySink {
       || this.queuedBytes >= this.delivery.batch.maxBytes;
   }
 
+  private canDrainAutomatically(): boolean {
+    return !this.paused && !this.circuitBreakerOpen && this.isReadyForDelivery();
+  }
+
   private scheduleFlush(): void {
     if (
       this.flushTimer
       || this.closed
-      || this.paused
-      || !this.isReadyForDelivery()
+      || !this.canDrainAutomatically()
       || (this.queue.length === 0 && !this.spillover.hasItems)
     ) {
       return;
@@ -602,8 +629,7 @@ export class OtlpDeliverySink {
   private requestFlush(): void {
     if (
       this.flushPromise
-      || this.paused
-      || !this.isReadyForDelivery()
+      || !this.canDrainAutomatically()
       || (this.queue.length === 0 && !this.spillover.hasItems)
     ) {
       return;
@@ -735,6 +761,7 @@ export class OtlpDeliverySink {
         const response = await this.sendBatch(batch);
         if (response.ok) {
           this.retrying = false;
+          this.circuitBreakerOpen = false;
           this.consecutiveFailures = 0;
           this.sentEvents += batch.entries.length;
           this.lastSuccessAt = new Date().toISOString();
@@ -860,7 +887,13 @@ export class OtlpDeliverySink {
   private markFailure(message: string): void {
     this.retrying = false;
     this.consecutiveFailures += 1;
-    this.lastError = message;
+    if (this.consecutiveFailures >= this.delivery.retry.maxFailures) {
+      this.circuitBreakerOpen = true;
+      this.clearFlushTimer();
+      this.lastError = `Delivery circuit breaker opened after ${this.consecutiveFailures} consecutive failures: ${message}`;
+    } else {
+      this.lastError = message;
+    }
     this.lastErrorAt = new Date().toISOString();
     this.lastFailureTs = Date.now();
   }

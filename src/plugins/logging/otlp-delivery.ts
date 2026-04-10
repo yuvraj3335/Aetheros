@@ -92,6 +92,7 @@ export interface OtlpOutputRuntimeState {
   };
   health: 'healthy' | 'retrying' | 'degraded' | 'paused';
   paused: boolean;
+  circuitBreakerOpen?: boolean;
   inFlight: boolean;
   queueSize: number;
   queuedBytes: number;

@@ -359,6 +359,45 @@ describe('React operator UI shell', () => {
     }));
   });
 
+  it('shows an operator toast when spillover rejections increase over the SSE delivery-health stream', async () => {
+    const fixtures = createOperatorUiFixtures();
+    renderOperatorUiAt('/ui/');
+    await screen.findByRole('heading', { name: 'Overview' });
+    await waitFor(() => {
+      expect(screen.getByText('Logging active')).toBeInTheDocument();
+    });
+
+    const source = getLatestEventSource();
+    const nextRuntime = structuredClone(fixtures.plugin.runtime);
+    nextRuntime.channels.default.remote.http.destinations[0] = {
+      ...nextRuntime.channels.default.remote.http.destinations[0],
+      droppedEvents: 3,
+      spillover: {
+        ...nextRuntime.channels.default.remote.http.destinations[0].spillover,
+        rejectedEvents: 2,
+        lastError: 'Spillover capacity exceeded while handling delivery queue overflow: spilled oldest',
+      },
+    };
+
+    act(() => {
+      source.emit('delivery-health', {
+        plugin: {
+          enabled: true,
+          runtime: {
+            deliveryHealth: nextRuntime.deliveryHealth,
+            channels: nextRuntime.channels,
+            spilloverOperations: nextRuntime.spilloverOperations,
+            inspector: nextRuntime.inspector,
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Spillover dropped 2 events for primary-http/i)).toBeInTheDocument();
+    });
+  });
+
   it('surfaces SSE reconnect state and resyncs live queries after the stream opens again', async () => {
     renderOperatorUiAt('/ui/');
     await screen.findByRole('heading', { name: 'Overview' });

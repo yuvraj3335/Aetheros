@@ -56,6 +56,7 @@ export interface ResolvedDeliveryConfig {
   };
   retry: {
     maxAttempts: number;
+    maxFailures: number;
     initialDelayMs: number;
     maxDelayMs: number;
     statusCodes: number[];
@@ -141,6 +142,7 @@ export interface HttpOutputRuntimeState {
   };
   health: 'healthy' | 'retrying' | 'degraded' | 'paused';
   paused: boolean;
+  circuitBreakerOpen?: boolean;
   inFlight: boolean;
   queueSize: number;
   queuedBytes: number;
@@ -268,6 +270,7 @@ export function normalizeDeliveryConfig(config: DeliveryConfig | undefined): Res
     },
     retry: {
       maxAttempts: clampPositiveInteger(config?.retry?.maxAttempts, 5),
+      maxFailures: clampPositiveInteger(config?.retry?.maxFailures, 10),
       initialDelayMs: config?.retry?.initialDelayMs ?? 500,
       maxDelayMs: config?.retry?.maxDelayMs ?? 10_000,
       statusCodes: config?.retry?.statusCodes ?? DEFAULT_RETRY_STATUS_CODES,
