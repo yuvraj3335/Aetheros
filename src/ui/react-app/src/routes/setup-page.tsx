@@ -31,7 +31,6 @@ import {
 import { deepClone, downloadTextFile, safeJsonStringify } from '../lib/format.js';
 import { getLoggingConfig } from '../lib/runtime.js';
 import {
-  BUTTON_ROW_CLASS,
   SURFACE_CARD_CLASS,
 } from '../lib/ui-classnames.js';
 import type { PreflightResponse } from '../types/api.js';

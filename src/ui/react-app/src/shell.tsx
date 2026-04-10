@@ -22,7 +22,6 @@ import {
 import { formatUptime } from './lib/format.js';
 import { getPageLearnContext } from './lib/learn.js';
 import { buildSetupProgress } from './lib/setup-progress.js';
-import { LABEL_TEXT_CLASS, META_TEXT_CLASS } from './lib/ui-classnames.js';
 import { cn } from './lib/utils.js';
 import {
   getOperatorContextualNav,
@@ -106,15 +105,6 @@ function getLiveUpdatesStatus(status: ReturnType<typeof useOperatorUiState>['liv
   }
 
   return null;
-}
-
-function getStatusItemClassName(muted = false): string {
-  return cn(
-    'topbar-status-item inline-flex min-h-[1.1rem] shrink-0 items-center gap-2 whitespace-nowrap text-[var(--type-supporting-meta)] font-[var(--weight-role-meta)] leading-[1.18] tracking-[-0.01em] before:size-[0.45rem] before:rounded-full before:bg-current before:content-[""]',
-    muted
-      ? 'topbar-status-item-muted text-[var(--text-muted)] before:opacity-20 before:shadow-none'
-      : 'text-[var(--text-soft)] before:opacity-50 before:shadow-[0_0_0_0.22rem_hsl(210_34%_97%)]',
-  );
 }
 
 function ShellSidebarContent({

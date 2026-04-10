@@ -3,4 +3,5 @@ dist/
 .env
 *.log
 coverage/
+reports/
 .DS_Store

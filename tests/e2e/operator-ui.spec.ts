@@ -37,42 +37,42 @@ test.describe('operator UI browser flows', () => {
   test('shows first-run dashboard guidance and updates live after new traffic', async ({ page }) => {
     await goToUiRoute(page, app);
 
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Get Started' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Show partner presets' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Open Setup' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open supporting context' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open Setup' }).first()).toBeVisible();
 
     const proxyResponse = await app.requestProxy('/echo?status=202', { method: 'GET' });
     expect(proxyResponse.status).toBe(202);
 
     await expect(page.getByRole('heading', { name: 'Traffic is flowing through Aetheros' })).toBeVisible({ timeout: 5000 });
-    await expect(page.getByRole('heading', { name: 'Latest captured event' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Latest captured event' }).getByText('GET /echo', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Latest event' })).toBeVisible();
+    await expect(page.getByText('GET /echo', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open Setup' }).first()).toBeVisible();
   });
 
   test('runs the welcome-path setup onboarding and applies a real remote destination', async ({ page }) => {
     await goToUiRoute(page, app);
-    await page.getByRole('button', { name: 'Show partner presets' }).click();
+    await page.getByRole('button', { name: 'Open supporting context' }).click();
+    await expect(page.getByText('Partner presets')).toBeVisible();
     await page.getByRole('link', { name: /Send to Datadog/i }).click();
 
     await expect(page.getByRole('heading', { name: 'Setup' })).toBeVisible();
     await saveAdminKey(page, app);
-    await expect(page.getByRole('heading', { name: 'Datadog path loaded' })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Destination type' })).toContainText('HTTP');
     await expect(page.getByRole('textbox', { name: 'Destination URL' })).toHaveValue('https://http-intake.logs.datadoghq.com/api/v2/logs');
 
     await page.getByRole('textbox', { name: 'Destination URL' }).fill(app.intakeUrl);
     await page.getByRole('textbox', { name: 'Profile or sink type' }).fill('generic');
-    await page.getByRole('button', { name: 'Show authentication' }).click();
+    await page.getByRole('button', { name: 'Configure authentication' }).click();
     await chooseComboboxOption(page, 'Auth type', 'none');
 
     for (let count = 0; count < 4; count += 1) {
       await page.getByRole('button', { name: 'Next' }).click();
     }
 
-    await expect(page.getByText('This review still applies through the same config-history workflow')).toBeVisible();
-    await page.getByRole('button', { name: 'Apply Setup' }).click();
+    await expect(page.getByText(/standard config-history workflow/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Apply setup' }).click();
     await expect(page.getByText('Guided setup applied successfully')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Send one request through Aetheros now' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open Live events' })).toBeVisible();
@@ -85,21 +85,23 @@ test.describe('operator UI browser flows', () => {
     expect(intakeRequests[0]?.body).toContain('/echo');
 
     await goToUiRoute(page, app);
-    await expect(page.getByRole('heading', { name: 'Get Started' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Get started' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Traffic is flowing through Aetheros' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Latest captured event' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Latest event' })).toBeVisible();
   });
 
   test('rolls back configuration history through the browser workspace', async ({ page }) => {
     await app.seedRemoteHttpOutput();
     await goToUiRoute(page, app, '/configuration');
 
-    await expect(page.getByRole('heading', { name: 'Configuration' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Advanced config' })).toBeVisible();
     await saveAdminKey(page, app);
+    await page.getByRole('button', { name: 'History' }).click();
     await chooseComboboxOption(page, 'Selected revision', new RegExp(app.initialRevisionId));
     await page.getByRole('button', { name: 'Roll back' }).click();
 
     await expect(page.getByText('Rollback applied.')).toBeVisible();
+    await page.getByRole('button', { name: 'Editor' }).click();
     await expect
       .poll(async () => await page.getByRole('textbox', { name: 'Logging config JSON' }).inputValue())
       .not.toContain(app.intakeUrl);
@@ -112,18 +114,18 @@ test.describe('operator UI browser flows', () => {
     await goToUiRoute(page, app, '/setup');
 
     await expect(page.getByRole('heading', { name: 'Setup' })).toBeVisible();
-    await page.getByRole('button', { name: /Review/i }).click();
-    await page.getByRole('button', { name: 'Apply Setup' }).click();
+    await page.getByRole('button', { name: 'Step 7 of 7: Review' }).click();
+    await page.getByRole('button', { name: 'Apply setup' }).click();
 
-    const dialog = page.getByRole('dialog', { name: 'Admin authentication required' });
+    const dialog = page.getByRole('dialog', { name: 'Authentication required' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Admin API authentication required via API key')).toBeVisible();
 
     await page.getByLabel('Admin API key').fill(app.adminApiKey);
     await page.getByRole('button', { name: 'Save key' }).click();
-    await expect(page.getByRole('dialog', { name: 'Admin authentication required' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Authentication required' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Apply Setup' }).click();
+    await page.getByRole('button', { name: 'Apply setup' }).click();
     await expect(page.getByText('Guided setup applied successfully')).toBeVisible();
   });
 });

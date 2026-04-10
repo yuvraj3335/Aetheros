@@ -9,7 +9,6 @@ import {
   Badge,
   Button,
   ConfigViewer,
-  EmptyState,
   KeyValueList,
   Notice,
   PageHeader,
@@ -305,6 +304,7 @@ export function SimulatorPage(): JSX.Element {
         <div className="grid gap-1 min-w-[9rem]">
           <label className={FIELD_LABEL_CLASS}>Source</label>
           <SelectInput
+            aria-label="Simulation source"
             value={sourceType}
             onChange={(event) => setSourceType(event.currentTarget.value as SimulatorSource)}
           >
@@ -324,6 +324,7 @@ export function SimulatorPage(): JSX.Element {
                   : `Event${recentEvents.length > 0 ? ` · ${recentEvents.length} buffered` : ''}`}
             </label>
             <SelectInput
+              aria-label="Recent event"
               disabled={recentEventsLoading || recentEventsUnavailable || recentEvents.length === 0}
               value={selectedSeq}
               onChange={(event) => setSelectedSeq(event.currentTarget.value)}
@@ -348,7 +349,11 @@ export function SimulatorPage(): JSX.Element {
           {configUnavailable && (
             <p className="m-0 text-[0.72rem] text-[var(--warning)]">Config unavailable</p>
           )}
-          <SelectInput value={target} onChange={(event) => setTarget(event.currentTarget.value)}>
+          <SelectInput
+            aria-label="Target output / template"
+            value={target}
+            onChange={(event) => setTarget(event.currentTarget.value)}
+          >
             {targetOptions.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
@@ -876,4 +881,3 @@ function getTargetPreviewMeta(targetPreview: unknown): string {
 
   return `${transport} · ${label}`;
 }
-

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Button,
@@ -83,27 +83,30 @@ function withHelpId<Props extends object>(props: Props, helpId?: string): Props 
 }
 
 function FormField({ label, hint, children }: { label: string; hint?: string; children: ReactNode }): JSX.Element {
+  const labeledChildren = Children.map(children, (child) => {
+    if (!isValidElement(child)) {
+      return child;
+    }
+
+    const props = child.props as { 'aria-label'?: string };
+    if (props['aria-label']) {
+      return child;
+    }
+
+    return cloneElement(child as ReactElement<Record<string, unknown>>, { 'aria-label': label });
+  });
+
   return (
     <div className="grid gap-1.5">
       <span className="text-[0.8rem] font-[500] text-[var(--text)]">{label}</span>
       {hint ? <p className="m-0 -mt-0.5 text-[0.73rem] leading-snug text-[var(--text-muted)]">{hint}</p> : null}
-      {children}
+      {labeledChildren}
     </div>
   );
 }
 
 function countEntries(value: Record<string, unknown> | undefined): number {
   return Object.keys(value ?? {}).length;
-}
-
-function getProcessingDraftHelpId(kind: ProcessingKind): string {
-  if (kind === 'redaction-profile') {
-    return 'redaction';
-  }
-  if (kind === 'masking-profile') {
-    return 'masking';
-  }
-  return 'enrichment-profiles';
 }
 
 function isProcessingDraftPristine(draft: ProcessingDraft): boolean {

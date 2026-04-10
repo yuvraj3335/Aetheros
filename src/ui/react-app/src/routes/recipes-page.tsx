@@ -78,8 +78,6 @@ const RECIPE_VERIFY_FALLBACKS: Record<string, { label: string; to: string }> = {
 
 const WORKSPACE_CLASS = 'grid min-w-0 gap-6 px-[var(--route-content-inline)]';
 const LIBRARY_SECTION_CLASS = 'grid gap-4 border-y border-[var(--border-subtle)] py-5';
-const LIBRARY_HEADER_CLASS =
-  'flex flex-col gap-4 min-[841px]:flex-row min-[841px]:items-end min-[841px]:justify-between';
 const COLLECTION_GRID_CLASS = 'grid gap-4 min-[721px]:grid-cols-3';
 const COLLECTION_CARD_CLASS =
   'grid w-full gap-3 rounded-[var(--radius-lg)] border border-transparent bg-transparent px-4 py-4 text-left shadow-none transition-[border-color,background-color,box-shadow,color]';

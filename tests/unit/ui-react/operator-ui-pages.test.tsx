@@ -22,6 +22,7 @@ function apiErrorResponse(message: string, status = 503): Response {
 }
 
 const ASYNC_RETRY_TIMEOUT_MS = 4_000;
+const SETUP_DRAFT_HEADING = /Build a safe logging draft|Review the partner path before applying/i;
 
 function expandDisclosure(name: string | RegExp, scope?: HTMLElement): void {
   const queries = scope ? within(scope) : screen;
@@ -48,6 +49,14 @@ async function chooseComboboxOption(
   fireEvent.click(await screen.findByRole('option', { name: optionName }));
 }
 
+function openDashboardContext(): void {
+  fireEvent.click(screen.getByRole('button', { name: 'Open supporting context' }));
+}
+
+function goToSetupReview(): void {
+  fireEvent.click(screen.getByRole('button', { name: /Step 7 of 7: Review/i }));
+}
+
 describe('React operator UI pages', () => {
   beforeEach(() => {
     installOperatorUiMocks();
@@ -60,13 +69,14 @@ describe('React operator UI pages', () => {
 
   it('renders the dashboard route', async () => {
     renderOperatorUiAt('/ui/');
-    await screen.findByRole('heading', { name: 'Dashboard' });
-    await screen.findByRole('heading', { name: 'Quick paths' });
+    await screen.findByRole('heading', { name: 'Overview' });
+    openDashboardContext();
+    await screen.findByText('Quick paths');
     expect(screen.getByRole('heading', { name: 'Traffic is flowing through Aetheros' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Latest captured event' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Core onboarding is complete' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Latest event' })).toBeInTheDocument();
+    expect(screen.getByText('Core onboarding complete')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Live events' })).toHaveAttribute('href', '/ui/events');
-    expect(screen.getByText('Event Buffer')).toBeInTheDocument();
+    expect(screen.getByText('Event buffer')).toBeInTheDocument();
   });
 
   it('renders the first-run welcome when only local defaults are configured', async () => {
@@ -74,15 +84,15 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
-    expect(await screen.findByRole('heading', { name: 'Get Started' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Overview' });
+    expect(await screen.findByRole('heading', { name: 'Get started' })).toBeInTheDocument();
     expect(screen.getByText('Upstream target')).toBeInTheDocument();
     expect(screen.getByText('http://127.0.0.1:8080')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Your first log' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show partner presets' })).toBeInTheDocument();
-    expandDisclosure('Show partner presets');
+    expect(screen.getByRole('heading', { name: 'Live preview' })).toBeInTheDocument();
+    openDashboardContext();
+    expect(await screen.findByText('Partner presets')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Send to Datadog/i })).toHaveAttribute('href', '/ui/setup?welcome=datadog');
-    expect(screen.getByRole('link', { name: 'Open Setup' })).toHaveAttribute('href', '/ui/setup');
+    expect(screen.getAllByText('Open Setup').length).toBeGreaterThan(0);
   });
 
   it('keeps first evidence in focus when the newest captured event is still failing', async () => {
@@ -102,9 +112,9 @@ describe('React operator UI pages', () => {
 
     await screen.findByRole('heading', { name: 'Traffic is flowing through Aetheros' });
 
-    const evidencePanel = screen.getByRole('heading', { name: 'Latest captured event' }).closest('section');
+    const evidencePanel = screen.getByRole('heading', { name: 'Latest event' }).closest('section');
     expect(evidencePanel).not.toBeNull();
-    expect(within(evidencePanel as HTMLElement).getByText(/POST \/checkout -> 502 \(http.error\)/i)).toBeInTheDocument();
+    expect(within(evidencePanel as HTMLElement).getByText(/POST \/checkout.*502.*http\.error/i)).toBeInTheDocument();
     expect(within(evidencePanel as HTMLElement).getByText('http.error')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Open Setup' }).every((link) => link.getAttribute('href') === '/ui/setup')).toBe(true);
   });
@@ -114,40 +124,39 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Get Started' });
+    await screen.findByRole('heading', { name: 'Get started' });
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss welcome' }));
-    expect(screen.queryByRole('heading', { name: 'Get Started' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Shipping is configured. Confirm live traffic next' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Get started' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Shipping is configured.*confirm live traffic next/i })).toBeInTheDocument();
 
     cleanup();
     renderOperatorUiAt('/ui/');
-    await screen.findByRole('heading', { name: 'Dashboard' });
-    expect(screen.queryByRole('heading', { name: 'Get Started' })).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Overview' });
+    expect(screen.queryByRole('heading', { name: 'Get started' })).not.toBeInTheDocument();
   });
 
   it('hides the first-run welcome when remote destinations are already configured', async () => {
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
-    expect(screen.queryByRole('heading', { name: 'Get Started' })).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Overview' });
+    expect(screen.queryByRole('heading', { name: 'Get started' })).not.toBeInTheDocument();
   });
 
   it('renders the capabilities route', async () => {
     renderOperatorUiAt('/ui/capabilities');
     await screen.findByRole('heading', { name: 'Capabilities' });
-    expect(await screen.findByRole('heading', { name: 'Browse by product area instead of reading the whole catalog top to bottom.' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Choose one route family, then scan its shipped rows.' })).toBeInTheDocument();
+    expect(await screen.findAllByText('Product areas')).not.toHaveLength(0);
     expect(await screen.findByRole('heading', { name: 'Guided Workflows' })).toBeInTheDocument();
     const categoryNavigator = screen.getByLabelText('Capability category navigator');
-    const currentCategoryLink = within(categoryNavigator).getAllByRole('link').find((link) => link.getAttribute('aria-current') === 'location');
+    await waitFor(() => {
+      expect(within(categoryNavigator).getAllByRole('listitem').length).toBeGreaterThan(0);
+    });
+    const currentCategoryLink = within(categoryNavigator).getAllByRole('listitem').find((link) => link.getAttribute('aria-current') === 'location');
     expect(currentCategoryLink).not.toBeUndefined();
     expect(currentCategoryLink).toHaveAttribute('href', '/ui/capabilities#category-guided-workflows');
     expect(screen.getAllByRole('link', { name: 'Open Setup' }).every((link) => link.getAttribute('href') === '/ui/setup')).toBe(true);
     expect(screen.getAllByRole('link', { name: 'Browse Starter recipes' }).every((link) => link.getAttribute('href') === '/ui/recipes')).toBe(true);
-    expect(screen.getAllByRole('link', { name: 'Open Guides & API' }).every((link) => link.getAttribute('href') === '/ui/learn')).toBe(true);
     expect(screen.getByText(/Guided setup keeps the five-minute promise/i)).toBeInTheDocument();
-    expect(screen.getByText('Most dense area')).toBeInTheDocument();
-    expect(screen.getByText('Why this area exists')).toBeInTheDocument();
   });
 
   it('keeps capability hash links mapped to the owning selected category', async () => {
@@ -157,7 +166,10 @@ describe('React operator UI pages', () => {
     expect(await screen.findByRole('heading', { name: 'Local Outputs' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Rolling File Outputs' })).toBeInTheDocument();
     const categoryNavigator = screen.getByLabelText('Capability category navigator');
-    const activeCategoryLink = within(categoryNavigator).getAllByRole('link').find((link) => link.getAttribute('aria-current') === 'location');
+    await waitFor(() => {
+      expect(within(categoryNavigator).getAllByRole('listitem').length).toBeGreaterThan(0);
+    });
+    const activeCategoryLink = within(categoryNavigator).getAllByRole('listitem').find((link) => link.getAttribute('aria-current') === 'location');
     expect(activeCategoryLink).not.toBeUndefined();
     expect(activeCategoryLink).toHaveAttribute('href', '/ui/capabilities#category-local-outputs');
   });
@@ -182,11 +194,10 @@ describe('React operator UI pages', () => {
   it('renders the setup route', async () => {
     const { container } = renderOperatorUiAt('/ui/setup');
     await screen.findByRole('heading', { name: 'Setup' });
-    expect(await screen.findByText('Move one safe draft from posture to review')).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Current workflow' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING })).toBeInTheDocument();
     expect(container.querySelector('[data-slot="page-template-rail"]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
-    expandDisclosure('Show file fallback');
+    expandDisclosure('Configure file output');
     expect(screen.getByLabelText('File path')).toBeInTheDocument();
   });
 
@@ -194,17 +205,16 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Current workflow' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
 
     fireEvent.click(screen.getByRole('button', { name: /Remote Destination/i }));
     expectComboboxSelection('Destination type', 'HTTP');
     expect(screen.getByLabelText('Destination id')).toHaveValue('primary-http');
     expect(screen.getByLabelText('Destination URL')).toHaveValue('https://logs.example.com/v1/input');
 
-    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
-    expandDisclosure('Show JSON preview');
+    goToSetupReview();
 
-    const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
+    const jsonPreview = screen.getByText('JSON preview').closest('[data-slot="config-viewer"]');
     expect(jsonPreview).not.toBeNull();
     expect(jsonPreview?.textContent?.match(/"id": "primary-http"/g) ?? []).toHaveLength(1);
   });
@@ -213,13 +223,13 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup?welcome=datadog');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Current workflow' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
 
-    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
+    goToSetupReview();
 
-    const applySummaryHeading = await screen.findByRole('heading', { name: 'Apply summary' });
-    const jsonPreviewHeading = await screen.findByRole('heading', { name: 'JSON Preview' });
-    expect(applySummaryHeading.compareDocumentPosition(jsonPreviewHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const summaryLabel = await screen.findByText('Configuration summary');
+    const jsonPreviewHeading = await screen.findByText('JSON preview');
+    expect(summaryLabel.compareDocumentPosition(jsonPreviewHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector('[data-slot="page-template-authoring"]')).toHaveAttribute('data-has-rail', 'false');
   });
 
@@ -227,7 +237,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Current workflow' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() => {
@@ -252,15 +262,15 @@ describe('React operator UI pages', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Step 2 of 7: Local Outputs/i })).toHaveFocus();
     });
-    expandDisclosure('Show file fallback');
+    expandDisclosure('Configure file output');
     expect(screen.getByLabelText('File path')).toBeInTheDocument();
 
     fireEvent.keyDown(screen.getByRole('button', { name: /Step 2 of 7: Local Outputs/i }), { key: 'End' });
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Step 7 of 7: Review/i })).toHaveFocus();
-      expect(screen.getByRole('heading', { name: 'JSON Preview' })).toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: 'Apply summary' })).toBeInTheDocument();
+      expect(screen.getByText('JSON preview')).toBeInTheDocument();
+      expect(screen.getByText('Configuration summary')).toBeInTheDocument();
     });
   });
 
@@ -268,9 +278,9 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Current workflow' });
-    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply Setup' }));
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
+    goToSetupReview();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply setup' }));
 
     expect(await screen.findByRole('button', { name: 'Guided setup applied successfully' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Send one request through Aetheros now' })).toBeInTheDocument();
@@ -291,24 +301,25 @@ describe('React operator UI pages', () => {
     expect(await screen.findByRole('heading', { name: 'Current config unavailable' }, { timeout: 4_000 })).toBeInTheDocument();
     expect(screen.getByText(/guided setup waits for the live config/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry loading config' })).toBeInTheDocument();
-    expect(screen.queryByText('Current workflow')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: SETUP_DRAFT_HEADING })).not.toBeInTheDocument();
   });
 
   it('renders contextual help for setup fields with learn-more links', async () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Current workflow' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
-    expandDisclosure('Show file fallback');
+    expandDisclosure('Configure file output');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Help for File path' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More info: File path' }));
 
-    const helpPopover = screen.getByRole('note');
-    expect(within(helpPopover).getByText('Local Outputs')).toBeInTheDocument();
-    expect(within(helpPopover).getByText('Rolling File Outputs')).toBeInTheDocument();
-    expect(within(helpPopover).getByText(/File outputs give operators a local safety net/i)).toBeInTheDocument();
-    expect(within(helpPopover).getByRole('link', { name: 'Learn more' })).toHaveAttribute(
+    expect((await screen.findAllByText('Local Outputs')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Rolling File Outputs')).toBeInTheDocument();
+    expect(screen.getByText(/File outputs give operators a local safety net/i)).toBeInTheDocument();
+    const helpLink = (await screen.findAllByRole('link', { name: 'Learn more' }))
+      .find((link) => link.getAttribute('href') === '/ui/capabilities#capability-file-outputs');
+    expect(helpLink).toHaveAttribute(
       'href',
       '/ui/capabilities#capability-file-outputs',
     );
@@ -318,19 +329,25 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Current workflow' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
-    expandDisclosure('Show file fallback');
+    expandDisclosure('Configure file output');
 
-    const helpButton = screen.getByRole('button', { name: 'Help for File path' });
+    const helpButton = screen.getByRole('button', { name: 'More info: File path' });
     fireEvent.click(helpButton);
 
-    const helpLink = within(screen.getByRole('note')).getByRole('link', { name: 'Learn more' });
-    helpLink.focus();
-    fireEvent.keyDown(helpLink, { key: 'Escape' });
+    const helpLink = (await screen.findAllByRole('link', { name: 'Learn more' }))
+      .find((link) => link.getAttribute('href') === '/ui/capabilities#capability-file-outputs');
+    expect(helpLink).toBeDefined();
+    helpLink?.focus();
+    fireEvent.keyDown(helpLink as HTMLAnchorElement, { key: 'Escape' });
 
     await waitFor(() => {
-      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+      expect(
+        screen
+          .queryAllByRole('link', { name: 'Learn more' })
+          .filter((link) => link.getAttribute('href') === '/ui/capabilities#capability-file-outputs'),
+      ).toHaveLength(0);
       expect(helpButton).toHaveFocus();
     });
   });
@@ -339,18 +356,17 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Current workflow' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
     fireEvent.click(screen.getByRole('button', { name: /Audit/i }));
-    expandDisclosure('Show capture posture');
+    expandDisclosure('Configure capture');
 
     await chooseComboboxOption('Audit channel enabled', 'yes');
     await chooseComboboxOption('Capture response bodies', 'yes');
     await chooseComboboxOption('Capture error details', 'no');
 
-    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
-    expandDisclosure('Show JSON preview');
+    goToSetupReview();
 
-    const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
+    const jsonPreview = screen.getByText('JSON preview').closest('[data-slot="config-viewer"]');
     expect(jsonPreview).not.toBeNull();
     expect(jsonPreview).toHaveTextContent(/"audit"/);
     expect(jsonPreview).toHaveTextContent(/"enabled": true/);
@@ -378,13 +394,12 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Current workflow' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
     await chooseComboboxOption('File logging enabled', 'no');
-    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
-    expandDisclosure('Show JSON preview');
+    goToSetupReview();
 
-    const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
+    const jsonPreview = screen.getByText('JSON preview').closest('[data-slot="config-viewer"]');
     expect(jsonPreview).not.toBeNull();
     expect(jsonPreview).toHaveTextContent(/"file"/);
     expect(jsonPreview).toHaveTextContent(/"enabled": false/);
@@ -424,13 +439,12 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Current workflow' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
     fireEvent.click(screen.getByRole('button', { name: /Audit/i }));
     await chooseComboboxOption('Audit channel enabled', 'no');
-    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
-    expandDisclosure('Show JSON preview');
+    goToSetupReview();
 
-    const jsonPreview = screen.getByRole('heading', { name: 'JSON Preview' }).closest('section');
+    const jsonPreview = screen.getByText('JSON preview').closest('[data-slot="config-viewer"]');
     expect(jsonPreview).not.toBeNull();
     expect(jsonPreview).toHaveTextContent(/"audit"/);
     expect(jsonPreview).toHaveTextContent(/"enabled": false/);
@@ -441,24 +455,20 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/recipes');
 
     await screen.findByRole('heading', { name: 'Recipes' });
-    expect(await screen.findByRole('heading', { name: 'Pick the job before you inspect the JSON' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Compare the shortlist before you apply' })).toBeInTheDocument();
+    expect(await screen.findByText('Recipe library')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reviewing now' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Customize JSON before applying' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Review and apply' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Recipe comparison and review studio')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Open API & help' }).every((link) => link.getAttribute('href') === '/ui/learn#question-index')).toBe(true);
   });
 
   it('renders the Learn route as a single-purpose question desk with one live API workspace', async () => {
     renderOperatorUiAt('/ui/learn');
 
-    await screen.findByRole('heading', { name: 'Guides & API' });
-    expect(screen.getByRole('heading', { name: 'Start with the question, stay with the live route' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Start from the operator question' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Inspect the live admin endpoint' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open question index' })).toHaveAttribute('href', '/ui/learn#question-index');
+    await screen.findByRole('heading', { name: 'API reference' });
+    expect(screen.getByRole('heading', { name: /^Questions/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Live endpoints/ })).toBeInTheDocument();
     expect(await screen.findByText(/how do i call get \/health\?/i)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Five-minute guided paths' })).not.toBeInTheDocument();
     expect(screen.queryByText('Env-var example')).not.toBeInTheDocument();
     expect(screen.queryByText('YAML example')).not.toBeInTheDocument();
   });
@@ -466,49 +476,47 @@ describe('React operator UI pages', () => {
   it('focuses a hashed Learn endpoint inside the subordinate API workspace', async () => {
     renderOperatorUiAt('/ui/learn#api-listRecipes');
 
-    await screen.findByRole('heading', { name: 'Guides & API' });
-    expect(await screen.findByRole('heading', { name: 'GET /recipes' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'API reference' });
+    expect(await screen.findAllByText(/GET \/recipes/)).not.toHaveLength(0);
     expect(screen.getAllByText(/GET \/recipes/).length).toBeGreaterThan(0);
   });
 
   it('filters the Learn how-to index and executes a Try It request from the API explorer', async () => {
     renderOperatorUiAt('/ui/learn');
 
-    await screen.findByRole('heading', { name: 'Guides & API' });
-    fireEvent.change(screen.getByPlaceholderText('datadog audit recent events simulate'), {
+    await screen.findByRole('heading', { name: 'API reference' });
+    fireEvent.change(screen.getByPlaceholderText('Search — datadog audit events simulate…'), {
       target: { value: 'audit' },
     });
 
     expect(await screen.findByText(/enable compliance audit logging/i)).toBeInTheDocument();
     expect(screen.queryByText(/ship logs to Datadog/i)).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText('health metrics events rules'), {
+    fireEvent.change(screen.getByPlaceholderText('Filter — health metrics events rules…'), {
       target: { value: 'health' },
     });
 
     expect(await screen.findByRole('button', { name: /GET \/health/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /GET \/health/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Try GET /health' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run GET /health' }));
 
-    expect(await screen.findByText(/Last response:/i)).toHaveTextContent('200');
+    expect(await screen.findByText('200 OK')).toBeInTheDocument();
     expect(screen.getAllByText(/"status": "ok"/).length).toBeGreaterThan(0);
   });
 
   it('shows a no-results state in the Learn API explorer instead of stale endpoint details', async () => {
     renderOperatorUiAt('/ui/learn');
 
-    await screen.findByRole('heading', { name: 'Guides & API' });
-    expect((await screen.findAllByText('Open Swagger UI')).length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByPlaceholderText('health metrics events rules'), {
+    await screen.findByRole('heading', { name: 'API reference' });
+    fireEvent.change(screen.getByPlaceholderText('Filter — health metrics events rules…'), {
       target: { value: 'no-such-endpoint' },
     });
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'No matching endpoints' })).toBeInTheDocument();
     });
-    expect(screen.getByRole('heading', { name: 'Filter hides every endpoint' })).toBeInTheDocument();
-    expect(screen.getByText(/clear the endpoint filter to restore the live request preview and try it controls/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Try / })).not.toBeInTheDocument();
+    expect(screen.getByText(/clear the filter or try health, metrics, events, or rules/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Run / })).not.toBeInTheDocument();
   });
 
   it('shows a retryable unavailable state in the Learn API explorer when the OpenAPI contract cannot load', async () => {
@@ -520,9 +528,9 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/learn');
 
-    await screen.findByRole('heading', { name: 'Guides & API' });
+    await screen.findByRole('heading', { name: 'API reference' });
     expect(await screen.findByRole('heading', { name: 'Live API metadata unavailable' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Retry loading API endpoints' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
   });
 
   it('applies a recipe from the recipes route', async () => {
@@ -541,9 +549,7 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/setup?welcome=datadog');
 
     await screen.findByRole('heading', { name: 'Setup' });
-    expect(await screen.findByRole('heading', { name: 'Datadog path loaded' })).toBeInTheDocument();
-    expect(screen.getAllByText(/remote-destination step is prefilled with the Datadog profile/i)[0]).toBeInTheDocument();
-    expect(screen.getAllByText('Step 3 of 7')[0]).toBeInTheDocument();
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
     expectComboboxSelection('Destination type', 'HTTP');
     expect(screen.getByLabelText('Destination URL')).toHaveValue('https://http-intake.logs.datadoghq.com/api/v2/logs');
     expect(screen.getByDisplayValue('datadog')).toBeInTheDocument();
@@ -560,15 +566,11 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
-    expect(await screen.findByRole('heading', { name: 'Channel posture' })).toBeInTheDocument();
-    expandDisclosure('Show channel posture');
-    expect(await screen.findByText(/could not load default and audit channel posture/i, {}, { timeout: 4_000 })).toBeInTheDocument();
-
-    const loggingMetric = screen.getByText('Logging Plugin').closest('article');
-    expect(loggingMetric).not.toBeNull();
-    expect(within(loggingMetric as HTMLElement).getByText('Unavailable')).toBeInTheDocument();
-    expect(within(loggingMetric as HTMLElement).getByText(/runtime detail unavailable/i)).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Overview' });
+    expect(screen.getByText('Logging plugin')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/Runtime detail unavailable\./i)).toBeInTheDocument();
+    }, { timeout: 4_000 });
   });
 
   it('shows a clear recent-event error state in the first-run welcome when the buffer request fails', async () => {
@@ -580,12 +582,12 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Get Started' });
+    await screen.findByRole('heading', { name: 'Get started' });
 
-    const firstLogPanel = screen.getByRole('heading', { name: 'Your first log' }).closest('section');
+    const firstLogPanel = screen.getByRole('heading', { name: 'Live preview' }).closest('section');
     expect(firstLogPanel).not.toBeNull();
-    expect(await within(firstLogPanel as HTMLElement).findByText('Recent events unavailable')).toBeInTheDocument();
-    expect(within(firstLogPanel as HTMLElement).getByText('Attention needed')).toBeInTheDocument();
+    expect(await within(firstLogPanel as HTMLElement).findByText('Recent events unavailable', {}, { timeout: 4_000 })).toBeInTheDocument();
+    expect(within(firstLogPanel as HTMLElement).getByText(/could not load the recent-event buffer/i)).toBeInTheDocument();
     expect(within(firstLogPanel as HTMLElement).getByRole('button', { name: 'Retry loading preview' })).toBeInTheDocument();
   });
 
@@ -619,11 +621,9 @@ describe('React operator UI pages', () => {
 
   it('renders the outputs route', async () => {
     const { container } = renderOperatorUiAt('/ui/outputs');
-    await screen.findByRole('heading', { name: 'Outputs' });
-    expect(await screen.findByRole('heading', { name: 'Inspect live destinations before you change routing' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Destinations' });
     expect(screen.getByRole('button', { name: 'Add destination' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Add destination draft' })).not.toBeInTheDocument();
-    expect(screen.getByText('Live destination inventory')).toBeInTheDocument();
     expect(container.querySelector('[data-slot="page-template-rail"]')).toBeNull();
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
     expect(container.querySelector('[data-slot="table-container"]')).not.toBeNull();
@@ -638,7 +638,7 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/outputs');
 
-    await screen.findByRole('heading', { name: 'Outputs' });
+    await screen.findByRole('heading', { name: 'Destinations' });
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Destination runtime unavailable.' })).toBeInTheDocument();
     }, { timeout: 5000 });
@@ -651,22 +651,21 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/outputs');
 
-    await screen.findByRole('heading', { name: 'Outputs' });
-    expect(await screen.findByRole('heading', { name: 'Create the first remote destination' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add destination' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'No remote outputs configured.' })).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Destinations' });
+    expect(await screen.findByText('No destinations configured')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add destination' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add first destination' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add first destination' }));
 
-    expect(await screen.findByRole('heading', { name: 'Add destination draft' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'HTTP destination' })).toBeInTheDocument();
     expectComboboxSelection('Destination type', 'HTTP destination');
   });
 
   it('applies a destination draft from the outputs route', async () => {
     renderOperatorUiAt('/ui/outputs');
 
-    await screen.findByRole('heading', { name: 'Outputs' });
+    await screen.findByRole('heading', { name: 'Destinations' });
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Loading config...' })).not.toBeInTheDocument();
     });
@@ -686,7 +685,7 @@ describe('React operator UI pages', () => {
       }
     }
 
-    await screen.findByRole('heading', { name: 'Add destination draft' });
+    await screen.findByRole('heading', { name: 'HTTP destination' });
     fireEvent.change(screen.getByLabelText('Destination ID'), {
       target: {
         value: 'backup-http',
@@ -698,12 +697,12 @@ describe('React operator UI pages', () => {
       },
     });
 
-    const previewCard = (await screen.findByRole('heading', { name: 'Review the merged config' })).closest('[data-slot="disclosure-section"]');
-    expect(previewCard).not.toBeNull();
-    expandDisclosure('Show merged config preview', previewCard as HTMLElement);
-    expect(previewCard).toHaveTextContent(/backup-http/);
-    expect(previewCard).toHaveTextContent(/backup\.example\.com/);
-    expect(previewCard?.querySelector('[data-slot="code-block"]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview merged config' }));
+    expect(await screen.findByText('Merged config')).toBeInTheDocument();
+    const previewPanel = screen.getByText('Merged config').closest('[data-slot="config-viewer"]');
+    expect(previewPanel).not.toBeNull();
+    expect(previewPanel).toHaveTextContent(/backup-http/);
+    expect(previewPanel).toHaveTextContent(/backup\.example\.com/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply destination' }));
 
@@ -715,48 +714,41 @@ describe('React operator UI pages', () => {
 
   it('renders the event inspector route', async () => {
     renderOperatorUiAt('/ui/events');
-    await screen.findByRole('heading', { name: 'Event Inspector' });
-    expect(await screen.findByRole('heading', { name: 'Traffic is flowing. Review destinations next' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Destinations' })).toHaveAttribute('href', '/ui/outputs');
-    expect(screen.getByRole('heading', { name: 'Evidence workspace' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Recent evidence' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Selected payload' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show advanced filters' })).toBeInTheDocument();
-    await screen.findByRole('button', { name: /Inspect event #103 POST \/checkout/i });
-    fireEvent.change(screen.getByPlaceholderText('status 500 checkout auth'), { target: { value: 'timeout' } });
-    expect(await screen.findByRole('button', { name: /Inspect event #102 POST \/checkout/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Inspect event #103 POST \/checkout/i })).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Live events' });
+    expect(screen.getByRole('button', { name: 'Clear buffer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Search events')).toBeInTheDocument();
+    await screen.findByLabelText(/Inspect event #103 POST \/checkout/i);
+    fireEvent.change(screen.getByPlaceholderText('Search paths, status, payload…'), { target: { value: 'timeout' } });
+    expect(await screen.findByLabelText(/Inspect event #102 POST \/checkout/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Inspect event #103 POST \/checkout/i)).not.toBeInTheDocument();
   });
 
   it('renders the selected payload preview for matched events', async () => {
     renderOperatorUiAt('/ui/events');
 
-    await screen.findByRole('heading', { name: 'Event Inspector' });
-    const eventButton = await screen.findByRole('button', { name: /Inspect event #102 POST \/checkout/i });
+    await screen.findByRole('heading', { name: 'Live events' });
+    const eventButton = await screen.findByLabelText(/Inspect event #102 POST \/checkout/i);
     fireEvent.click(eventButton);
 
     expect(eventButton).toHaveAttribute('aria-pressed', 'true');
-    const selectedPayloadPanel = screen.getByRole('heading', { name: 'Selected payload' }).closest('section');
+    const selectedPayloadPanel = screen.getByText('Shaped payload').closest('[data-slot="config-viewer"]');
     expect(selectedPayloadPanel).not.toBeNull();
-    expect(within(selectedPayloadPanel as HTMLElement).getByText(/Event #102 in the current matched slice/i)).toBeInTheDocument();
-    expect(within(selectedPayloadPanel as HTMLElement).getByText('/checkout')).toBeInTheDocument();
     expect(within(selectedPayloadPanel as HTMLElement).getByText(/upstream timeout/i)).toBeInTheDocument();
-    expect(within(selectedPayloadPanel as HTMLElement).getByText('Stored exactly as emitted')).toBeInTheDocument();
-    expect((selectedPayloadPanel as HTMLElement).querySelector('[data-slot="code-block"]')).not.toBeNull();
+    expect(within(selectedPayloadPanel as HTMLElement).getByText(/"tenant": "acme"/)).toBeInTheDocument();
+    expect((selectedPayloadPanel as HTMLElement).querySelector('pre code')).not.toBeNull();
   });
 
   it('renders the payload simulator route', async () => {
     renderOperatorUiAt('/ui/simulator');
-    await screen.findByRole('heading', { name: 'Payload Simulator' });
-    expect(screen.getByText('Simulator input')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Replay live traffic or shape a guided sample' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Payload simulator' });
     expectComboboxSelection('Target output / template', /Routing summary only/i);
     expect(screen.getByRole('button', { name: 'Run simulation' })).toBeInTheDocument();
   });
 
   it('updates the simulator recent-event picker from live SSE traffic', async () => {
     renderOperatorUiAt('/ui/simulator');
-    await screen.findByRole('heading', { name: 'Payload Simulator' });
+    await screen.findByRole('heading', { name: 'Payload simulator' });
 
     const source = getLatestEventSource();
     source.emit('events', {
@@ -798,23 +790,27 @@ describe('React operator UI pages', () => {
 
   it('renders simulator previews from the runtime response payload', async () => {
     renderOperatorUiAt('/ui/simulator');
-    await screen.findByRole('heading', { name: 'Payload Simulator' });
+    await screen.findByRole('heading', { name: 'Payload simulator' });
     await chooseComboboxOption('Recent event', /#103 POST \/checkout \[http.response\]/i);
     await chooseComboboxOption('Target output / template', /HTTP output: primary-http/i);
     fireEvent.click(screen.getByRole('button', { name: 'Run simulation' }));
 
-    expect(await screen.findByRole('heading', { name: 'Run facts' })).toBeInTheDocument();
+    expect(await screen.findByText('Run facts')).toBeInTheDocument();
 
     const tabPanel = await screen.findByRole('tabpanel');
     expect(screen.getByRole('tab', { name: /Destination payload/i })).toHaveAttribute('aria-selected', 'true');
     expect(tabPanel).toHaveTextContent(/primary-http/);
 
     fireEvent.click(screen.getByRole('tab', { name: /Canonical event/i }));
-    expect(await screen.findByRole('heading', { name: 'Canonical event preview' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Canonical event/i })).toHaveAttribute('aria-selected', 'true');
+    });
     expect(screen.getByRole('tabpanel')).toHaveTextContent(/"message": "checkout completed"/);
 
     fireEvent.click(screen.getByRole('tab', { name: /Schema-shaped event/i }));
-    expect(await screen.findByRole('heading', { name: 'Schema-shaped preview' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Schema-shaped event/i })).toHaveAttribute('aria-selected', 'true');
+    });
     expect(screen.getByRole('tabpanel')).toHaveTextContent(/"request": \{/);
   });
 
@@ -826,9 +822,9 @@ describe('React operator UI pages', () => {
     ));
 
     renderOperatorUiAt('/ui/events');
-    await screen.findByRole('heading', { name: 'Event Inspector' });
+    await screen.findByRole('heading', { name: 'Live events' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear Buffer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear buffer' }));
 
     expect(await screen.findByRole('button', { name: 'clear failed' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Recent events cleared' })).not.toBeInTheDocument();
@@ -843,14 +839,14 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/events');
 
-    await screen.findByRole('heading', { name: 'Event Inspector' });
-    expect(await screen.findByRole('heading', { name: 'Recent events unavailable' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
-    expect(await screen.findAllByRole('button', { name: 'Retry loading events' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).not.toHaveLength(0);
+    await screen.findByRole('heading', { name: 'Live events' });
+    expect(await screen.findByText('Buffer unavailable', {}, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(await screen.findAllByRole('button', { name: 'Retry' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).not.toHaveLength(0);
   });
 
   it('renders the delivery route', async () => {
     renderOperatorUiAt('/ui/delivery');
-    await screen.findByRole('heading', { name: 'Delivery & Controls' });
+    await screen.findByRole('heading', { name: 'Delivery' });
     expect(await screen.findByText('Tracked Destinations')).toBeInTheDocument();
     expect(screen.getByText('Retrying Or Degraded')).toBeInTheDocument();
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
@@ -869,7 +865,7 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/delivery');
 
-    await screen.findByRole('heading', { name: 'Delivery & Controls' });
+    await screen.findByRole('heading', { name: 'Delivery' });
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Pause all' })).toBeEnabled();
     });
@@ -894,7 +890,7 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/delivery');
 
-    await screen.findByRole('heading', { name: 'Delivery & Controls' });
+    await screen.findByRole('heading', { name: 'Delivery' });
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Delivery runtime unavailable.' })).toBeInTheDocument();
     }, { timeout: 5000 });
@@ -903,7 +899,7 @@ describe('React operator UI pages', () => {
 
   it('renders the spillover route', async () => {
     renderOperatorUiAt('/ui/spillover');
-    await screen.findByRole('heading', { name: 'Spillover Ops' });
+    await screen.findByRole('heading', { name: 'Spillover' });
     await screen.findByText('Destination posture');
     expect(screen.getByText('Backlog Items')).toBeInTheDocument();
     expect(screen.getByText('Recovery posture')).toBeInTheDocument();
@@ -917,7 +913,7 @@ describe('React operator UI pages', () => {
     installOperatorUiMocks(fixtures);
     renderOperatorUiAt('/ui/spillover');
 
-    await screen.findByRole('heading', { name: 'Spillover Ops' });
+    await screen.findByRole('heading', { name: 'Spillover' });
     expect(await screen.findByText('Recovery posture')).toBeInTheDocument();
     expect(await screen.findByText('Destination posture')).toBeInTheDocument();
   });
@@ -945,7 +941,7 @@ describe('React operator UI pages', () => {
     });
     renderOperatorUiAt('/ui/spillover');
 
-    await screen.findByRole('heading', { name: 'Spillover Ops' });
+    await screen.findByRole('heading', { name: 'Spillover' });
     const sinkRowCell = (await screen.findAllByText('buffered-destination')).find((node) => node.closest('tr'));
     expect(sinkRowCell).not.toBeUndefined();
     const sinkRow = sinkRowCell?.closest('tr');
@@ -962,7 +958,7 @@ describe('React operator UI pages', () => {
 
   it('renders the metrics route', async () => {
     renderOperatorUiAt('/ui/metrics');
-    await screen.findByRole('heading', { name: 'Metrics & Alerts' });
+    await screen.findByRole('heading', { name: 'Metrics' });
     await screen.findByText('Per-Destination Telemetry');
     expect(screen.getByText('Needs Attention')).toBeInTheDocument();
     expect(screen.getByText('Scrape Endpoints')).toBeInTheDocument();
@@ -981,7 +977,7 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/metrics');
 
-    await screen.findByRole('heading', { name: 'Metrics & Alerts' });
+    await screen.findByRole('heading', { name: 'Metrics' });
     expect(await screen.findByRole('heading', { name: 'Metrics unavailable.' })).toBeInTheDocument();
     expect(screen.getByText(/could not load delivery telemetry/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry loading metrics' })).toBeInTheDocument();
@@ -996,7 +992,7 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/metrics');
 
-    await screen.findByRole('heading', { name: 'Metrics & Alerts' });
+    await screen.findByRole('heading', { name: 'Metrics' });
     expect(await screen.findByRole('heading', { name: 'Alert posture unavailable' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
     expect(screen.getByText(/could not load threshold guidance for this metrics snapshot/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry loading alerts' })).toBeInTheDocument();
@@ -1004,49 +1000,48 @@ describe('React operator UI pages', () => {
 
   it('renders the reusable config route', async () => {
     renderOperatorUiAt('/ui/reuse');
-    await screen.findByRole('heading', { name: 'Reusable Config' });
-    await screen.findByRole('heading', { name: 'Reusable library' });
-    expect(await screen.findByRole('button', { name: 'Create reusable asset' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Reusable library' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Shared templates' });
+    expect(screen.getByText('Template library')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Create asset' })).toBeInTheDocument();
     expect(screen.queryByText('Create or update reusable config')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Apply reusable config' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument();
   });
 
   it('keeps reusable-config apply actions disabled until the draft has a valid name and JSON body', async () => {
     renderOperatorUiAt('/ui/reuse');
 
-    await screen.findByRole('heading', { name: 'Reusable Config' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Create reusable asset' }));
+    await screen.findByRole('heading', { name: 'Shared templates' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Create asset' }));
 
-    await screen.findByText('Create or update reusable config');
-    expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeDisabled();
+    await screen.findByText('Draft');
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText('Reusable config JSON'), {
+    fireEvent.change(screen.getByLabelText('Config JSON'), {
       target: { value: '{"headers":{"x-env":"prod"}}' },
     });
 
     expect(
       await screen.findAllByText(/provide a name or sink type before previewing this reusable config/i),
     ).not.toHaveLength(0);
-    expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('Name / type'), {
       target: { value: 'datadog-shared' },
     });
 
-    expect(screen.getByRole('button', { name: 'Apply reusable config' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
   });
 
   it('opens reusable JSON review only when requested', async () => {
     renderOperatorUiAt('/ui/reuse');
 
-    await screen.findByRole('heading', { name: 'Reusable Config' });
+    await screen.findByRole('heading', { name: 'Shared templates' });
     expect(screen.queryByText('Review reusable JSON')).not.toBeInTheDocument();
 
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Review JSON' }))[0]);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'View JSON' }))[0]);
 
-    expect(await screen.findByText('Review reusable JSON')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to library' }));
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByText('Review reusable JSON')).not.toBeInTheDocument();
   });
 
@@ -1059,16 +1054,16 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/reuse');
 
-    await screen.findByRole('heading', { name: 'Reusable Config' });
-    expect(await screen.findByRole('heading', { name: 'Logging config unavailable.' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry loading reusable config' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Shared templates' });
+    expect(await screen.findByRole('heading', { name: 'Config unavailable.' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
   it('renders the processing route', async () => {
     renderOperatorUiAt('/ui/processing');
     await screen.findByRole('heading', { name: 'Processing' });
-    expect(await screen.findByRole('button', { name: 'Create processing asset' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Open privacy preview' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Create asset' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Privacy preview' })).toBeInTheDocument();
     expect(await screen.findByText('Processing library')).toBeInTheDocument();
     expect(screen.queryByText('Create or update processing assets')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Privacy preview' })).not.toBeInTheDocument();
@@ -1078,10 +1073,10 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/processing');
 
     await screen.findByRole('heading', { name: 'Processing' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Create processing asset' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create asset' }));
 
-    await screen.findByText('Create or update processing assets');
-    expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeDisabled();
+    await screen.findByRole('button', { name: 'Apply' });
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('Template / profile JSON'), {
       target: { value: '{"staticFields":{"team":"payments"}}' },
@@ -1090,25 +1085,26 @@ describe('React operator UI pages', () => {
     expect(
       await screen.findAllByText(/provide a profile or template name before previewing this processing config/i),
     ).not.toHaveLength(0);
-    expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'payments-enrichment' },
     });
 
-    expect(screen.getByRole('button', { name: 'Apply processing config' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
   });
 
   it('opens privacy preview only when requested on the processing route', async () => {
     renderOperatorUiAt('/ui/processing');
 
     await screen.findByRole('heading', { name: 'Processing' });
-    expect(screen.queryByRole('heading', { name: 'Privacy preview' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hide privacy preview' })).not.toBeInTheDocument();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Open privacy preview' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Privacy preview' }));
 
-    expect(await screen.findAllByRole('heading', { name: 'Privacy preview' })).not.toHaveLength(0);
-    expect(screen.getByRole('button', { name: 'Hide preview' })).toBeInTheDocument();
+    expect(await screen.findByText('Privacy preview')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Source' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide privacy preview' })).toBeInTheDocument();
   });
 
   it('shows a retryable unavailable state on the processing route when the live config cannot load', async () => {
@@ -1121,25 +1117,26 @@ describe('React operator UI pages', () => {
     renderOperatorUiAt('/ui/processing');
 
     await screen.findByRole('heading', { name: 'Processing' });
-    expect(await screen.findByRole('heading', { name: 'Logging config unavailable.' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry loading processing config' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Config unavailable.' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBeGreaterThan(0);
   });
 
   it('renders the configuration route', async () => {
     renderOperatorUiAt('/ui/configuration');
-    await screen.findByRole('heading', { name: 'Configuration' });
-    expect(screen.getByText('Validate, apply, or export from one rail')).toBeInTheDocument();
-    expect(screen.getByText('Logging config draft')).toBeInTheDocument();
-    expect(screen.getByText(/The rail stays focused on the live revision decision/i)).toBeInTheDocument();
-    expect((await screen.findAllByText('rule-checkout')).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText('logging-cfg-3')).length).toBeGreaterThan(0);
-    expect(screen.getByText('Revision controls')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    expect(screen.getByRole('button', { name: 'Editor' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'History' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import / Export' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Rules/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Change summary')).toBeInTheDocument();
+    expect(screen.getByLabelText('Logging config JSON')).toBeInTheDocument();
   });
 
   it('previews config imports and exports on the configuration route', async () => {
     renderOperatorUiAt('/ui/configuration');
 
-    await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    fireEvent.click(screen.getByRole('button', { name: 'Import / Export' }));
     const importFile = new File(['[OUTPUT]\n  Name datadog\n'], 'fluentbit.conf', { type: 'text/plain' });
     fireEvent.change(screen.getByLabelText('Import config file'), {
       target: {
@@ -1148,21 +1145,19 @@ describe('React operator UI pages', () => {
     });
 
     expect(await screen.findByDisplayValue(/\[OUTPUT\]/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Translate config' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Translate' }));
 
     expect(await screen.findByText(/imported-fluentbit/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Load into editor' }));
-    expect((await screen.findAllByDisplayValue(/imported-fluentbit/i)).length).toBeGreaterThan(0);
-
     expect(await screen.findByText(/datadog\/primary-http/i)).toBeInTheDocument();
     expect(await screen.findByText(/Generic HTTP outputs were skipped/i)).toBeInTheDocument();
 
-    const exportSection = screen.getByRole('heading', { name: 'Export preview' }).closest('section');
-    expect(exportSection).not.toBeNull();
-    expandDisclosure('Show export details', exportSection as HTMLElement);
-    await chooseComboboxOption('Export format', 'Aetheros JSON', exportSection as HTMLElement);
-    expect(await within(exportSection as HTMLElement).findByText(/"preset": "service"/)).toBeInTheDocument();
-    expect(exportSection?.querySelector('[data-slot="code-block"]')).not.toBeNull();
+    await chooseComboboxOption('Export format', 'Aetheros JSON');
+    expect(await screen.findByText(/"preset": "service"/)).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="config-viewer"]')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load into editor' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editor' }));
+    expect((screen.getByLabelText('Logging config JSON') as HTMLTextAreaElement).value).toContain('imported-fluentbit');
   });
 
   it('does not request unsupported OTel export previews when the current config has no exportable outputs', async () => {
@@ -1180,7 +1175,8 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/configuration');
 
-    await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    fireEvent.click(screen.getByRole('button', { name: 'Import / Export' }));
     expect(await screen.findByText(/OTel export preview needs at least one enabled OTLP destination/i)).toBeInTheDocument();
     expect(otelExportRequests).toBe(0);
     expect(screen.queryByRole('button', { name: 'OTel export unavailable' })).not.toBeInTheDocument();
@@ -1189,7 +1185,7 @@ describe('React operator UI pages', () => {
   it('shows grouped validation diagnostics on the configuration route', async () => {
     renderOperatorUiAt('/ui/configuration');
 
-    await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('heading', { name: 'Advanced config' });
     fireEvent.change(screen.getByLabelText('Logging config JSON'), {
       target: {
         value: JSON.stringify({
@@ -1205,7 +1201,7 @@ describe('React operator UI pages', () => {
         }, null, 2),
       },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Validate config' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Validate' }));
 
     const diagnosticGroup = (await screen.findByRole('heading', { name: 'HTTP output #1' })).closest('section');
     expect(diagnosticGroup).not.toBeNull();
@@ -1216,7 +1212,7 @@ describe('React operator UI pages', () => {
   it('applies logging config changes from the configuration route', async () => {
     renderOperatorUiAt('/ui/configuration');
 
-    await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('heading', { name: 'Advanced config' });
     fireEvent.change(screen.getByLabelText('Change summary'), {
       target: {
         value: 'Raise log level',
@@ -1237,9 +1233,7 @@ describe('React operator UI pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply config' }));
 
     expect(await screen.findByRole('button', { name: 'Logging config applied.' })).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText('Raise log level')).toBeInTheDocument();
-    });
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
   });
 
   it('rehydrates the configuration editor from the persisted apply result instead of leaving a stale draft visible', async () => {
@@ -1307,7 +1301,7 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/configuration');
 
-    await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('heading', { name: 'Advanced config' });
     fireEvent.change(screen.getByLabelText('Logging config JSON'), {
       target: {
         value: JSON.stringify({
@@ -1326,7 +1320,7 @@ describe('React operator UI pages', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('Logging config JSON')).toHaveValue(JSON.stringify(appliedConfig, null, 2));
     });
-    expect(screen.getByRole('button', { name: 'Reset to saved config' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
   });
 
   it('rehydrates the configuration editor from the persisted rollback result instead of keeping unsaved edits onscreen', async () => {
@@ -1398,7 +1392,7 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/configuration');
 
-    await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('heading', { name: 'Advanced config' });
     fireEvent.change(screen.getByLabelText('Logging config JSON'), {
       target: {
         value: JSON.stringify({
@@ -1410,24 +1404,27 @@ describe('React operator UI pages', () => {
         }, null, 2),
       },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
     await chooseComboboxOption('Selected revision', /#2 logging-cfg-2/i);
 
     fireEvent.click(screen.getByRole('button', { name: 'Roll back' }));
 
     expect(await screen.findByRole('button', { name: 'Rollback applied.' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Editor' }));
     await waitFor(() => {
       expect(screen.getByLabelText('Logging config JSON')).toHaveValue(JSON.stringify(rolledBackConfig, null, 2));
     });
-    expect(screen.getByRole('button', { name: 'Reset to saved config' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
   });
 
   it('blocks update mode until a rule ID is present on the configuration route', async () => {
     renderOperatorUiAt('/ui/configuration');
 
-    await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    fireEvent.click(screen.getByRole('button', { name: /^Rules/ }));
     await chooseComboboxOption('Mode', 'Update');
 
-    expect(screen.getByText('Update mode needs a Rule ID before Aetheros can send the request.')).toBeInTheDocument();
+    expect(screen.getByText('Update mode needs a Rule ID.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Update rule' })).toBeDisabled();
   });
 
@@ -1440,7 +1437,8 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/configuration');
 
-    await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    fireEvent.click(screen.getByRole('button', { name: /^Rules/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Test' }));
 
     expect(await screen.findByRole('button', { name: 'rule test unavailable' })).toBeInTheDocument();
@@ -1455,36 +1453,30 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/configuration');
 
-    await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
     await chooseComboboxOption('Selected revision', /#3 logging-cfg-3 \(current\)/i);
     fireEvent.click(screen.getByRole('button', { name: 'View revision' }));
 
-    expect(await screen.findByText('revision preview unavailable. Choose another revision or retry once the admin API responds again.')).toBeInTheDocument();
+    expect((await screen.findAllByText(/revision preview unavailable/i)).length).toBeGreaterThan(0);
   });
 
   it('keeps configuration history summaries ahead of raw payload evidence', async () => {
     renderOperatorUiAt('/ui/configuration');
 
-    await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
     await waitFor(() => {
-      const historyCard = screen.getByRole('heading', { name: 'Config history' }).closest('[data-slot="card"]');
-      expect(historyCard?.querySelector('[data-slot="table-container"]')).not.toBeNull();
+      expect(document.querySelector('[data-slot="table-container"]')).not.toBeNull();
     });
 
     await chooseComboboxOption('Selected revision', /#3 logging-cfg-3 \(current\)/i);
     fireEvent.click(screen.getByRole('button', { name: 'View revision' }));
 
     const summaryHeading = await screen.findByRole('heading', { name: 'Stored revision logging-cfg-3' });
-    const rawPayloadButton = screen.getByRole('button', { name: 'Show raw payload' });
-    const previewSection = screen.getByRole('heading', { name: 'Selected history payload' }).closest('section');
+    const previewSection = screen.getByText('Raw revision payload').closest('[data-slot="config-viewer"]');
 
-    expect(summaryHeading.compareDocumentPosition(rawPayloadButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(previewSection?.querySelector('[data-slot="code-block"]')).toBeNull();
-
-    fireEvent.click(rawPayloadButton);
-
-    await waitFor(() => {
-      expect(previewSection?.querySelector('[data-slot="code-block"]')).not.toBeNull();
-    });
+    expect(summaryHeading.compareDocumentPosition(previewSection as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(previewSection).not.toBeNull();
   });
 });

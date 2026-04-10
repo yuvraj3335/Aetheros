@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -10,8 +11,6 @@ import {
   EmptyState,
   HealthBadge,
   KeyValueList,
-  MetricCard,
-  MetricGrid,
   Notice,
   PageHeader,
 } from '../components/ui.js';
@@ -29,9 +28,7 @@ import { asConfigSnapshot, recentEventsQueryOptions } from '../lib/api.js';
 import { cn, formatNumber, formatRelativeTime, formatUptimeMs, safeJsonStringify } from '../lib/format.js';
 import { buildSetupProgress } from '../lib/setup-progress.js';
 import {
-  BUTTON_ROW_CLASS,
   PANEL_LINK_CLASS,
-  STRIP_METRIC_GRID_CLASS,
 } from '../lib/ui-classnames.js';
 import { getOperatorRouteLabel } from '../navigation-model.js';
 import {
@@ -311,11 +308,6 @@ export function DashboardPage(): JSX.Element {
     : rulesQuery.isError
       ? 'Rule counts unavailable while the admin API reconnects.'
       : 'Loading rule match totals';
-  const deliveryHealthDetail = runtime?.deliveryHealth
-    ? `${formatNumber(remoteDestinations)} remote destinations`
-    : pluginQuery.isError
-      ? 'Remote delivery status unavailable while runtime data reloads.'
-      : 'Loading delivery health';
   const inspectorMetricValue = runtime?.inspector
     ? `${formatNumber(runtime.inspector.currentCount)} / ${formatNumber(runtime.inspector.bufferSize)}`
     : pluginQuery.isError
@@ -688,10 +680,10 @@ export function DashboardPage(): JSX.Element {
                   {/* Compact stat rows */}
                   <dl className={STAT_ROW_CLASS}>
                     {noTrafficFacts.map((fact) => (
-                      <>
-                        <dt key={`${fact.label}-label`} className={STAT_LABEL_CLASS}>{fact.label}</dt>
-                        <dd key={`${fact.label}-value`} className={STAT_VALUE_CLASS}>{fact.value}</dd>
-                      </>
+                      <Fragment key={fact.label}>
+                        <dt className={STAT_LABEL_CLASS}>{fact.label}</dt>
+                        <dd className={STAT_VALUE_CLASS}>{fact.value}</dd>
+                      </Fragment>
                     ))}
                   </dl>
 

@@ -640,6 +640,15 @@ npm run build
 npm test
 ```
 
+Supply-chain posture:
+
+```bash
+npm run audit:report
+npm run sbom:generate
+```
+
+Vulnerability disclosure and the dependency update policy live in [`SECURITY.md`](SECURITY.md).
+
 Browser E2E:
 
 ```bash

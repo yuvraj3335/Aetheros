@@ -308,7 +308,7 @@ The items below remain open hardening work. They are tracked roadmap gaps, not s
 
 **Security and Auth Gaps (P81–P84):**
 
-- **Supply-chain posture and SBOM documentation remain pending (P82-T4, severity-medium).** Aetheros still needs a published SBOM, documented `npm audit`/dependency update policy, and a public vulnerability reporting entrypoint.
+- **Dependency vulnerability remediation remains pending (P94-T1/P94-T2, severity-medium-to-high).** Aetheros now ships `SECURITY.md`, a tracked CycloneDX SBOM, and CI audit reporting, but dependency fixes and a blocking high/critical audit gate still need to land.
 
 **Concurrency and Data Integrity Gaps (P85–P86):**
 
@@ -345,7 +345,7 @@ The items below remain open hardening work. They are tracked roadmap gaps, not s
 - Config history is in-memory only (50 revisions). There is no durable audit trail across restarts. Organizations requiring long-term audit retention should export config history to an external system.
 - Spillover on disk can hold sensitive payload-derived data. Operators must ensure appropriate filesystem permissions and encryption-at-rest for spillover directories.
 - OTLP export supports `http/json` only. gRPC OTLP is not supported.
-- No SBOM, signed container images, or pinned CI artifacts are currently published. P82-T4 addresses supply chain documentation.
+- Aetheros now publishes a tracked CycloneDX SBOM and CI audit artifacts, but signed container images and stronger provenance guarantees are still future work.
 - Accessibility (WCAG) and internationalization (i18n) are not gated requirements. P84-T3 establishes a baseline accessibility testing foundation.
 
 ## Verification Checklist

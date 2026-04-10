@@ -27,11 +27,11 @@ async function chooseComboboxOption(label: string | RegExp, optionName: string |
 const routeGuardrailContracts = [
   {
     pathname: '/ui/',
-    heading: 'Dashboard',
+    heading: 'Overview',
     selectors: [
       '[data-slot="page-template-overview"]',
       '[data-slot="page-header"]',
-      '[data-slot="metric-grid"]',
+      'section[aria-labelledby="dashboard-latest-evidence-title"]',
     ],
   },
   {
@@ -48,17 +48,13 @@ const routeGuardrailContracts = [
   },
   {
     pathname: '/ui/configuration',
-    heading: 'Configuration',
+    heading: 'Advanced config',
     selectors: [
       '.contextual-subnav-shell',
       '[data-slot="contextual-subnav"]',
-      '[data-slot="page-template-review"]',
-      '[data-slot="page-template-body"]',
-      '[data-slot="page-template-main"]',
-      '[data-slot="page-template-rail"]',
+      '[data-slot="page-template-operations"]',
       '[data-slot="page-header"]',
-      '[data-slot="table-container"]',
-      '[data-slot="code-block"]',
+      '[data-slot="textarea"]',
     ],
   },
   {
@@ -75,15 +71,13 @@ const routeGuardrailContracts = [
   },
   {
     pathname: '/ui/outputs',
-    heading: 'Outputs',
+    heading: 'Destinations',
     selectors: [
       '.contextual-subnav-shell',
       '[data-slot="contextual-subnav"]',
-      '[data-slot="page-template-authoring"][data-has-rail="false"]',
-      '[data-slot="page-template-body"]',
-      '[data-slot="page-template-main"]',
+      '[data-slot="page-template-operations"]',
       '[data-slot="page-header"]',
-      '[data-slot="workflow-handoff"]',
+      '[data-slot="table-container"]',
     ],
   },
   {
@@ -112,7 +106,7 @@ const routeGuardrailContracts = [
   },
   {
     pathname: '/ui/learn',
-    heading: 'Guides & API',
+    heading: 'API reference',
     selectors: [
       '[data-slot="page-template-discovery"][data-has-rail="false"]',
       '[data-slot="page-template-body"]',
@@ -123,19 +117,17 @@ const routeGuardrailContracts = [
   },
   {
     pathname: '/ui/events',
-    heading: 'Event Inspector',
+    heading: 'Live events',
     selectors: [
-      '[data-slot="page-template-operations"]',
+      '[data-slot="events-page"]',
       '[data-slot="page-header"]',
-      '[data-slot="workflow-handoff"]',
-      '[data-slot="metric-grid"]',
-      '[data-slot="disclosure-section"]',
-      '[data-slot="surface-card"]',
+      'input[aria-label="Search events"]',
+      'button[aria-label^="Inspect event #"]',
     ],
   },
   {
     pathname: '/ui/delivery',
-    heading: 'Delivery & Controls',
+    heading: 'Delivery',
     selectors: [
       '[data-slot="page-template-operations"]',
       '[data-slot="page-header"]',
@@ -146,7 +138,7 @@ const routeGuardrailContracts = [
   },
   {
     pathname: '/ui/spillover',
-    heading: 'Spillover Ops',
+    heading: 'Spillover',
     selectors: [
       '[data-slot="page-template-operations"]',
       '[data-slot="page-header"]',
@@ -157,7 +149,7 @@ const routeGuardrailContracts = [
   },
   {
     pathname: '/ui/metrics',
-    heading: 'Metrics & Alerts',
+    heading: 'Metrics',
     selectors: [
       '[data-slot="page-template-operations"]',
       '[data-slot="page-header"]',
@@ -168,35 +160,27 @@ const routeGuardrailContracts = [
   },
   {
     pathname: '/ui/reuse',
-    heading: 'Reusable Config',
+    heading: 'Shared templates',
     selectors: [
-      '[data-slot="page-template-authoring"]',
-      '[data-slot="page-template-body"]',
-      '[data-slot="page-template-main"]',
+      '[data-slot="page-template-operations"]',
       '[data-slot="page-header"]',
-      '[data-slot="surface-card"]',
     ],
   },
   {
     pathname: '/ui/processing',
     heading: 'Processing',
     selectors: [
-      '[data-slot="page-template-authoring"]',
-      '[data-slot="page-template-body"]',
-      '[data-slot="page-template-main"]',
+      '[data-slot="page-template-operations"]',
       '[data-slot="page-header"]',
-      '[data-slot="surface-card"]',
     ],
   },
   {
     pathname: '/ui/simulator',
-    heading: 'Payload Simulator',
+    heading: 'Payload simulator',
     selectors: [
       '[data-slot="page-template-operations"]',
       '[data-slot="page-header"]',
-      '[data-slot="metric-grid"]',
-      '[data-slot="surface-card"]',
-      '[data-slot="disclosure-section"]',
+      '[aria-label="Target output / template"]',
     ],
   },
 ] as const;
@@ -214,7 +198,7 @@ describe('React operator UI visual guardrails', () => {
   it('keeps the shared shell structure used by the calmer React UI', async () => {
     const { container } = renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Overview' });
 
     await expectGuardrails(container, [
       '[data-slot="app-shell"]',
@@ -224,9 +208,7 @@ describe('React operator UI visual guardrails', () => {
       '[data-route-template="overview"]',
       '.sidebar-nav-section[data-nav-group="start"]',
       '.sidebar-nav-section[data-nav-group="reference"]',
-      '.nav-link-meta',
-      '.topbar-status-list',
-      '.topbar-status-item',
+      'button[aria-label="Open navigation"]',
     ]);
   });
 
@@ -235,29 +217,26 @@ describe('React operator UI visual guardrails', () => {
 
     const { container } = renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
-    await screen.findByRole('button', { name: 'Show partner presets' });
+    await screen.findByRole('heading', { name: 'Overview' });
+    await screen.findByRole('heading', { name: 'Get started' });
 
     await expectGuardrails(container, [
       '[data-slot="page-template-overview"]',
       'button[aria-label="Dismiss welcome"]',
       'section[aria-labelledby="dashboard-first-log-title"]',
-      'button[aria-expanded="false"][aria-controls]',
-      '[data-slot="metric-grid"]',
+      'button[aria-label="Open supporting context"]',
     ]);
   });
 
   it('keeps the configured dashboard runtime story and evidence layout hooks', async () => {
     const { container } = renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Overview' });
 
     await expectGuardrails(container, [
       '[data-slot="page-template-overview"]',
       'section[aria-labelledby="dashboard-latest-evidence-title"]',
-      '[data-slot="metric-grid"]',
-      '[data-slot="metric-card"]',
-      '[data-slot="disclosure-section"]',
+      '[data-slot="config-viewer"]',
     ]);
   });
 
@@ -286,14 +265,13 @@ describe('React operator UI visual guardrails', () => {
   it('keeps the simulator on the dominant-result workspace layout', async () => {
     const { container } = renderOperatorUiAt('/ui/simulator');
 
-    await screen.findByRole('heading', { name: 'Payload Simulator' });
+    await screen.findByRole('heading', { name: 'Payload simulator' });
     await chooseComboboxOption('Recent event', /#103 POST \/checkout \[http.response\]/i);
 
     await expectGuardrails(container, [
       '[data-slot="page-template-operations"]',
       '[data-slot="page-header"]',
-      '[data-slot="metric-grid"]',
-      '[data-slot="disclosure-section"]',
+      '[aria-label="Target output / template"]',
     ]);
 
     await chooseComboboxOption('Target output / template', /HTTP output: primary-http/i);
@@ -302,7 +280,7 @@ describe('React operator UI visual guardrails', () => {
     await expectGuardrails(container, [
       '[role="tabpanel"]',
       '[role="tab"]',
-      '[data-slot="code-block"]',
+      '[data-slot="config-viewer"]',
     ]);
   });
 });

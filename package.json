@@ -46,17 +46,21 @@
     "dist",
     "config/default.yaml",
     "config/schema",
-    "README.md"
+    "README.md",
+    "SECURITY.md",
+    "sbom"
   ],
   "directories": {
     "doc": "docs"
   },
   "scripts": {
+    "audit:report": "tsx scripts/run-npm-audit-report.ts",
     "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });\"",
     "openapi:generate": "openapi-typescript openapi/admin-api.yaml -o src/generated/admin-api.ts",
     "openapi:validate": "tsx scripts/validate-openapi.ts",
     "openapi:check-breaking": "tsx scripts/check-openapi-breaking.ts",
     "openapi:verify-compile-drift": "tsx scripts/verify-openapi-compile-drift.ts",
+    "sbom:generate": "tsx scripts/generate-sbom.ts",
     "ui:build": "vite build",
     "ui:dev": "vite",
     "build": "npm run openapi:generate && npm run clean && npm run ui:build && tsc -p tsconfig.build.json && node --input-type=module -e \"import { chmodSync } from 'node:fs'; chmodSync('dist/cli/index.js', 0o755);\"",

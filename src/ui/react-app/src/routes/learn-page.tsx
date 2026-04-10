@@ -32,7 +32,6 @@ import { useOperatorUiState } from '../lib/ui-state.js';
 import {
   DISCOVERY_INLINE_META_CLASS,
   ICON_BUTTON_FOCUS_CLASS,
-  SURFACE_LINK_CLASS,
   TEXT_LINK_CLASS,
 } from '../lib/ui-classnames.js';
 

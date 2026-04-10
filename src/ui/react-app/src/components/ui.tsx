@@ -4,7 +4,6 @@ import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
 import { buildCapabilityLearnMoreTo, findCapabilityHelp } from '../lib/capability-help.js';
 import { cn, formatMs, formatNumber, formatPercent } from '../lib/format.js';
 import {
-  BODY_SOFT_TEXT_CLASS,
   BODY_TEXT_CLASS,
   BUTTON_ROW_CLASS,
   COUNTER_TEXT_CLASS,
@@ -253,11 +252,13 @@ export function SpillBadge({ status }: { status?: string | null }): JSX.Element 
 export function PageHeader({
   title,
   subtitle,
+  description,
   actions,
   helpId,
 }: {
   title: string;
   subtitle?: string;
+  description?: ReactNode;
   actions?: ReactNode;
   helpId?: string;
 }): JSX.Element {
@@ -267,10 +268,16 @@ export function PageHeader({
       data-slot="page-header"
     >
       <div className="grid min-w-0 gap-1" data-slot="page-header-main">
-        <h1 className="m-0 text-[1.35rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[var(--text)]">{title}</h1>
+        <h1
+          className="m-0 text-[1.35rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[var(--text)]"
+          data-slot="page-header-heading"
+        >
+          {title}
+        </h1>
         {subtitle ? (
-          <p className="m-0 text-sm leading-[1.5] text-[var(--text-muted)]">{subtitle}</p>
+          <p className="m-0 text-sm leading-[1.5] text-[var(--text-muted)]" data-slot="page-subtitle">{subtitle}</p>
         ) : null}
+        {description ? <div data-slot="page-description">{description}</div> : null}
       </div>
       <SectionSupport variant="page-header" helpId={helpId} actions={actions} />
     </header>

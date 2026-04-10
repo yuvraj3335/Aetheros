@@ -9,6 +9,8 @@ import {
   resetOperatorUiTestState,
 } from './test-helpers.js';
 
+const SETUP_DRAFT_HEADING = /Build a safe logging draft|Review the partner path before applying/i;
+
 function apiErrorResponse(message: string, status = 401): Response {
   return new Response(JSON.stringify({ error: message }), {
     status,
@@ -41,7 +43,7 @@ describe('React operator UI admin auth', () => {
     window.sessionStorage.setItem(ADMIN_API_KEY_STORAGE_KEY, 'browser-admin-key');
 
     renderOperatorUiAt('/ui/');
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Overview' });
 
     const fetchSpy = vi.mocked(fetch);
     await waitFor(() => {
@@ -63,7 +65,7 @@ describe('React operator UI admin auth', () => {
 
     renderOperatorUiAt('/ui/setup');
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Current workflow' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
 
     fireEvent.click(screen.getByRole('button', { name: /Admin auth|Admin key saved/i }));
     await screen.findByRole('dialog', { name: 'Admin authentication' });
@@ -76,8 +78,8 @@ describe('React operator UI admin auth', () => {
       expect(window.sessionStorage.getItem(ADMIN_API_KEY_STORAGE_KEY)).toBe('browser-admin-key');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply Setup' }));
+    fireEvent.click(screen.getByRole('button', { name: /Step 7 of 7: Review/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply setup' }));
 
     expect(await screen.findByRole('button', { name: 'Guided setup applied successfully' })).toBeInTheDocument();
   });
@@ -91,12 +93,12 @@ describe('React operator UI admin auth', () => {
 
     renderOperatorUiAt('/ui/setup');
     await screen.findByRole('heading', { name: 'Setup' });
-    await screen.findByRole('heading', { name: 'Current workflow' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
 
-    fireEvent.click(screen.getByRole('button', { name: /Review/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply Setup' }));
+    fireEvent.click(screen.getByRole('button', { name: /Step 7 of 7: Review/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply setup' }));
 
-    const dialog = await screen.findByRole('dialog', { name: 'Admin authentication required' });
+    const dialog = await screen.findByRole('dialog', { name: 'Authentication required' });
     expect(dialog).toBeInTheDocument();
     expect(within(dialog).getByText('Admin API authentication required via API key')).toBeInTheDocument();
 
@@ -109,7 +111,7 @@ describe('React operator UI admin auth', () => {
       expect(window.sessionStorage.getItem(ADMIN_API_KEY_STORAGE_KEY)).toBe('rotated-browser-key');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply Setup' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply setup' }));
     expect(await screen.findByRole('button', { name: 'Guided setup applied successfully' })).toBeInTheDocument();
   });
 });

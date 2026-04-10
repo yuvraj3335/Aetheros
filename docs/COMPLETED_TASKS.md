@@ -1,0 +1,77 @@
+# Aetheros — Completed Work
+
+> This file is the lightweight record of completed phases. Full per-task detail is in `docs/PROGRESS_ARCHIVE.md`. The active task list is `docs/PROGRESS_TRACKER.md`.
+
+---
+
+## Infrastructure and Architecture (P59–P69)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P59 | Shared TypeScript API types (`src/shared/api-types.ts`) for compile-time backend/UI safety | 2026-03-29 |
+| P60 | Service layer extraction (`src/admin/services/`) — route handlers became thin adapters | 2026-03-29 |
+| P61 | SSE endpoint (`GET /sse`) for push-based UI updates, ETag support | 2026-03-29 |
+| P62 | Hand-rolled reactive rendering layer (replaced by React in P67–P68) | 2026-03-29 |
+| P63 | Component library extraction, legacy string-rendering removed | 2026-03-29 |
+| P64 | OpenAPI 3.1 contract (`openapi/admin-api.yaml`), generated TypeScript types, Fastify validation, `/api-docs` Swagger UI | 2026-03-29 |
+| P65 | Admin API authentication: API key (`Authorization: Bearer`), optional mTLS, audit-trail identity | 2026-03-29 |
+| P66 | Plugin-facing interfaces (`ILoggingPluginRuntime`), registry adapter boundary, mock-based service tests | 2026-03-29 |
+| P67 | Vite/React toolchain, Fastify static asset serving, `/ui` vs `/ui-legacy` split | 2026-03-29 |
+| P68 | All operator routes on React; `/ui-legacy` as compatibility alias; legacy renderer removed | 2026-03-29 |
+| P69 | Enterprise operability docs: SRE runbooks, failure modes, data privacy/retention, security hardening | 2026-03-29 |
+
+## DX-First Extension (P44–P50)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P44 | First-run welcome screen with "your first log" moment and one-click partner paths | 2026-03-29 |
+| P45 | Config recipes gallery with one-click apply | 2026-03-29 |
+| P46 | OTel/FluentBit config import with side-by-side preview | 2026-03-29 |
+| P47 | Contextual help tooltips, setup-progress tracking, "What's Next" recommendation engine | 2026-03-29 |
+| P50 | In-product documentation hub with interactive API explorer and tutorials | 2026-03-29 |
+
+## Operator UI Refinement — Round 1 (P70–P79)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P70 | Doc-only planning pass | 2026-03-30 |
+| P71 | Operator UI trust/state hardening; `otelExportSupported` guard (P126-T1 fix) | 2026-03-30 |
+| P72 | Shared visual-system reset (calmer primitives) | 2026-03-30 |
+| P73 | Shell/nav density reset; dashboard flattening; runtime analytics redesign | 2026-03-30 |
+| P74 | Setup/output workflow simplification; configuration authoring simplification; discovery-surface alignment | 2026-03-31 |
+| P75 | Interaction polish/responsive hardening; visual regression guardrails | 2026-03-31 |
+| P76 | Product-truth docs alignment; review-inventory reconciliation; validation stability | 2026-03-31 |
+| P77 | Logging runtime-truth follow-through; OTLP delivery hot-path sizing | 2026-03-31 |
+| P78 | Logging-plugin lifecycle/hook/runtime-control extraction into focused sibling modules | 2026-03-31 |
+| P79 | Admin API + plugin test megafile decomposition; first-class Playwright harness; admin server modularization | 2026-03-31 |
+
+## Admin Security and IAM (P81–P82 partial)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P81-T1 | Browser-scoped React admin auth entry/recovery flows; X-API-Key attachment; auth-enabled Playwright harness | 2026-04-04 |
+| P81-T2 | Uncaught admin error sanitization — generic 500 response, server-side context logged | 2026-04-04 |
+| P81-T3 | In-memory admin rate limiting + configurable auth-failure throttling | 2026-04-04 |
+| P81-T4 | Admin mTLS `rejectUnauthorized=false` threat model documentation | 2026-04-04 |
+| P81-T5 | Explicit admin HTTP hardening: `@fastify/cors`, security headers, admin body limit | 2026-04-04 |
+| P81-T6 | Structured auth audit logger (success, failure, rate-limit events) | 2026-04-04 |
+| P82-T1 | `admin.host` defaults to `127.0.0.1` — zero-config local DX preserved, explicit opt-in for remote | 2026-04-04 |
+| P82-T2 | Admin/viewer RBAC with default-admin compatibility; viewer `403` on mutating ops | 2026-04-04 |
+| P82-T3 | CSRF threat model documented: `sessionStorage` + JS-set headers; no CSRF tokens needed | 2026-04-04 |
+| P82-T4 | `SECURITY.md`, tracked CycloneDX SBOM, CI audit reporting, and dependency update policy | 2026-04-10 |
+
+## Enterprise UI Recovery — Round 2 (P80, P89–P93, P99–P106, P110–P119, P120–P124)
+
+All UI redesign, layout, typography, component migration, and design-system phases (P80, P89–P93, P99–P106, P110–P119, P120–P124) are complete as of **2026-04-05**. The UI uses React + Vite + shadcn/ui + Tailwind CSS v4, served by Fastify from compiled static assets. The operator UI passed the final Recovery II certification sweep under `output/playwright/p119-t2/`. The user has since performed additional manual aesthetic polish beyond what was implemented by agents.
+
+## Stale Reference Cleanup and Superseded Tasks
+
+| Item | Outcome | Completed |
+|------|---------|-----------|
+| P97-T2 Redis stale refs | `src/redis/` deleted; all `src/redis`, `redis/`, `RedisConfig` path refs removed. Only a generic JSDoc example comment remains in `plugin.interface.ts` — not a stale module reference. | 2026-04-03 |
+| P98-T1 Dark mode | Superseded — handled manually by product owner. Do not implement. | — |
+| P98-T2 Loading skeletons | Superseded — handled manually by product owner. Do not implement. | — |
+
+---
+
+> For full per-task notes and file-change detail, see `docs/PROGRESS_ARCHIVE.md`.

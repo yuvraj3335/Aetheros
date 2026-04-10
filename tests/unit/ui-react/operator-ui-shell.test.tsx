@@ -25,7 +25,6 @@ describe('React operator UI shell', () => {
 
     const primaryNav = screen.getByLabelText('Primary navigation');
 
-    expect(screen.getByRole('heading', { name: 'Operator UI' })).toBeInTheDocument();
     expect(screen.getAllByText('Start Here')[0]).toBeInTheDocument();
     expect(screen.getByText('Inspect')).toBeInTheDocument();
     expect(screen.getByText('Ship')).toBeInTheDocument();
@@ -42,44 +41,44 @@ describe('React operator UI shell', () => {
     expect(within(primaryNav).queryByRole('link', { name: 'Advanced config' })).not.toBeInTheDocument();
     expect(screen.queryByText(/\/ui-legacy/i)).not.toBeInTheDocument();
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
-    await screen.findByRole('heading', { name: 'Quick paths' });
+    await screen.findByRole('heading', { name: 'Overview' });
     await waitFor(() => {
       const setupLink = within(primaryNav).getByRole('link', { name: 'Setup' });
       expect(setupLink).toHaveAttribute('href', '/ui/setup');
-      expect(within(setupLink).getByText('Complete')).toHaveClass('nav-link-meta');
-      expect(screen.getByText('Logging active')).toHaveClass('topbar-status-item');
+      expect(within(setupLink).getByText('Complete')).toBeInTheDocument();
+      expect(screen.getByText('Logging active')).toBeInTheDocument();
       expect(screen.getByText('Confirm first evidence')).toBeInTheDocument();
     });
+    expect(screen.getByRole('heading', { name: 'Traffic is flowing through Aetheros' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open supporting context' }));
+    expect(await screen.findByText('Quick paths')).toBeInTheDocument();
   });
 
   it('keeps the shared shell chrome on Tailwind utility classes after the shadcn migration', async () => {
     const { container } = renderOperatorUiAt('/ui/delivery');
 
-    await screen.findByRole('heading', { name: 'Delivery & Controls' });
+    await screen.findByRole('heading', { name: 'Delivery' });
     const loggingStatus = await screen.findByText('Logging active');
 
     const shellRoot = container.querySelector('.app-shell');
     const topbar = container.querySelector('.topbar');
-    const topbarContext = container.querySelector('[data-slot="topbar-context"]');
     const contextualSubnav = container.querySelector('.contextual-subnav-shell');
     const menuButton = screen.getByRole('button', { name: 'Open navigation' });
     const activePrimaryLink = within(screen.getByLabelText('Primary navigation')).getByRole('link', { name: 'Delivery' });
 
     expect(shellRoot?.className).toContain('lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]');
-    expect(topbar?.className).toContain('lg:h-[40px]');
-    expect(topbarContext?.className).toContain('hidden');
-    expect(topbarContext?.className).toContain('lg:flex');
-    expect(contextualSubnav?.className).toContain('lg:h-[50px]');
-    expect(menuButton.className).toContain('lg:hidden');
-    expect(activePrimaryLink.className).toContain('border-l-[var(--accent)]');
-    expect(loggingStatus.className).toContain('before:size-[0.45rem]');
+    expect(topbar?.className).toContain('h-12');
+    expect(contextualSubnav?.className).toContain('h-11');
+    expect(menuButton).toHaveAttribute('aria-label', 'Open navigation');
+    expect(activePrimaryLink.className).toContain('nav-link-active');
+    expect(loggingStatus).toBeInTheDocument();
   });
 
   it('applies document-level chrome through React now that styles.css is token-only', async () => {
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Overview' });
 
     expect(document.documentElement.className).toContain('scroll-pt-24');
     expect(document.documentElement.className).toContain('[color-scheme:light]');
@@ -91,7 +90,7 @@ describe('React operator UI shell', () => {
   it('opens and dismisses the mobile navigation drawer from the sheet overlay', async () => {
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Overview' });
 
     const menuButton = screen.getByRole('button', { name: 'Open navigation' });
     expect(screen.queryByRole('dialog', { name: 'Primary navigation' })).not.toBeInTheDocument();
@@ -118,7 +117,7 @@ describe('React operator UI shell', () => {
   it('closes the mobile navigation drawer with Escape and returns focus to the menu button', async () => {
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Overview' });
 
     const menuButton = screen.getByRole('button', { name: 'Open navigation' });
 
@@ -137,10 +136,10 @@ describe('React operator UI shell', () => {
   it('shows contextual Learn and API links for the active page', async () => {
     renderOperatorUiAt('/ui/events');
 
-    await screen.findByRole('heading', { name: 'Event Inspector' });
+    await screen.findByRole('heading', { name: 'Live events' });
     expect(await screen.findByText('Verify captured traffic')).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Open help' })).toHaveAttribute('href', '/ui/learn#question-index');
-    expect(await screen.findByRole('link', { name: 'API docs' })).toHaveAttribute('href', '/api-docs');
+    expect(await screen.findByRole('link', { name: 'Help' })).toHaveAttribute('href', '/ui/learn#question-index');
+    expect(await screen.findByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/api-docs');
   });
 
   it('shows delivery contextual tabs while keeping Delivery active in the primary nav on secondary runtime routes', async () => {
@@ -164,7 +163,7 @@ describe('React operator UI shell', () => {
 
     const primaryNav = screen.getByLabelText('Primary navigation');
 
-    await screen.findByRole('heading', { name: 'Configuration' });
+    await screen.findByRole('heading', { name: 'Advanced config' });
     expect(within(primaryNav).queryByRole('link', { name: 'Advanced config' })).not.toBeInTheDocument();
     expect(within(primaryNav).getByRole('link', { name: 'Destinations' })).toHaveAttribute('aria-current', 'page');
 
@@ -180,20 +179,20 @@ describe('React operator UI shell', () => {
 
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Overview' });
     await waitFor(() => {
       const setupLink = within(screen.getByLabelText('Primary navigation')).getByRole('link', { name: 'Setup' });
       expect(setupLink).toHaveAttribute('href', '/ui/setup');
-      expect(within(setupLink).getByText('4/5 complete')).toHaveClass('nav-link-meta');
+      expect(within(setupLink).getByText('4/5 complete')).toBeInTheDocument();
     });
   });
 
   it.each([
-    ['/ui/', 'Dashboard', 'overview'],
-    ['/ui/events', 'Event Inspector', 'operations'],
+    ['/ui/', 'Overview', 'overview'],
+    ['/ui/events', 'Live events', 'operations'],
     ['/ui/recipes', 'Recipes', 'discovery'],
     ['/ui/setup', 'Setup', 'authoring'],
-    ['/ui/configuration', 'Configuration', 'review'],
+    ['/ui/configuration', 'Advanced config', 'review'],
   ])('exposes the active route template on the shared shell for %s', async (pathname, heading, template) => {
     const { container } = renderOperatorUiAt(pathname);
 
@@ -206,10 +205,10 @@ describe('React operator UI shell', () => {
 
   it.each([
     { pathname: '/ui/setup', heading: 'Setup', selector: '[data-slot="page-template-authoring"]', attributes: { 'data-has-lead': 'true', 'data-has-rail': 'false', 'data-has-sections': 'false' } },
-    { pathname: '/ui/configuration', heading: 'Configuration', selector: '[data-slot="page-template-review"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'true', 'data-has-sections': 'true' } },
+    { pathname: '/ui/configuration', heading: 'Advanced config', selector: '[data-slot="page-template-operations"]', attributes: { 'data-has-lead': 'false', 'data-has-summary': 'false' } },
     { pathname: '/ui/capabilities', heading: 'Capabilities', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'true', 'data-has-rail': 'false' } },
     { pathname: '/ui/recipes', heading: 'Recipes', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'false' } },
-    { pathname: '/ui/learn', heading: 'Guides & API', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'false' } },
+    { pathname: '/ui/learn', heading: 'API reference', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'false' } },
   ])('publishes template chrome metadata for %s', async ({ pathname, heading, selector, attributes }) => {
     const { container } = renderOperatorUiAt(pathname);
 
@@ -273,20 +272,20 @@ describe('React operator UI shell', () => {
 
     await screen.findByRole('heading', { name: 'Processing' });
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/ui-legacy');
-    await screen.findByRole('button', { name: 'Create processing asset' });
+    await screen.findByRole('button', { name: 'Create asset' });
   });
 
   it('keeps discovery routes working under the /ui-legacy compatibility basename', async () => {
     renderOperatorUiAt('/ui-legacy/learn');
 
-    await screen.findByRole('heading', { name: 'Guides & API' });
+    await screen.findByRole('heading', { name: 'API reference' });
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/ui-legacy');
-    expect(screen.getByRole('heading', { name: 'Start from the operator question' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Questions/ })).toBeInTheDocument();
   });
 
   it('applies SSE health updates through the TanStack Query cache', async () => {
     renderOperatorUiAt('/ui/');
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Overview' });
 
     const source = getLatestEventSource();
     source.emit('health', {
@@ -304,7 +303,7 @@ describe('React operator UI shell', () => {
 
   it('surfaces SSE reconnect state and resyncs live queries after the stream opens again', async () => {
     renderOperatorUiAt('/ui/');
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Overview' });
     await waitFor(() => {
       expect(screen.getByText('Logging active')).toBeInTheDocument();
     });
@@ -352,7 +351,7 @@ describe('React operator UI shell', () => {
 
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Dashboard' });
+    await screen.findByRole('heading', { name: 'Overview' });
 
     await waitFor(() => {
       expect(screen.getByText('Admin unavailable')).toBeInTheDocument();

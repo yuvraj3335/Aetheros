@@ -95,10 +95,6 @@ interface HistoryPayloadSummary {
   rawSummary: string;
 }
 
-function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
-  return (helpId ? { ...props, helpId } : props) as Props;
-}
-
 function inferImportFormat(
   fileName: string,
   currentFormat: ConfigImportResponse['format'],
@@ -834,6 +830,7 @@ export function ConfigurationPage(): JSX.Element {
               {/* Action row */}
               <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] pb-4">
                 <SelectInput
+                  aria-label="Selected revision"
                   value={selectedRevisionId}
                   onChange={(event) => setSelectedRevisionId(event.currentTarget.value)}
                   className="min-w-[14rem]"
@@ -932,6 +929,7 @@ export function ConfigurationPage(): JSX.Element {
                   hint={IMPORT_FORMAT_OPTIONS.find((o) => o.value === importFormat)?.hint}
                 >
                   <SelectInput
+                    aria-label="Source format"
                     value={importFormat}
                     onChange={(event) => setImportFormat(event.currentTarget.value as ConfigImportResponse['format'])}
                   >
@@ -1043,6 +1041,7 @@ export function ConfigurationPage(): JSX.Element {
                   hint={EXPORT_FORMAT_OPTIONS.find((o) => o.value === exportFormat)?.hint}
                 >
                   <SelectInput
+                    aria-label="Export format"
                     value={exportFormat}
                     onChange={(event) => setExportFormat(event.currentTarget.value as ConfigExportResponse['format'])}
                   >

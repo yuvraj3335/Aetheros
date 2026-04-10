@@ -1,40 +1,45 @@
 # Aetheros Progress Tracker
 
-> **Last Updated:** 2026-04-05
-> **Current Phase:** P82 — Enterprise security posture and IAM foundation
-> **Current Task:** P82-T4 — Supply chain and SBOM documentation
-> **Overall Status:** 267 total; 215 done; 46 pending; 6 superseded
+> **Last Updated:** 2026-04-10
+> **Current Phase:** P82 — Enterprise security posture — SBOM/supply chain
+> **Current Task:** P82-T5 — Fix mTLS hardcoded admin role
+> **Overall Status:** 71 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
 
 ## Status Dashboard
 
-| Phase | Name | Tasks | Done |
-|-------|------|-------|------|
-| P82 | Enterprise security posture and IAM foundation | 4 | 3 |
-| P83 | Documentation consistency and staleness cleanup | 3 | 0 |
-| P84 | Test coverage expansion for enterprise scenarios | 3 | 0 |
-| P85 | Core proxy and admin concurrency/safety hardening | 6 | 0 |
-| P86 | Logging delivery reliability and safety hardening | 5 | 0 |
-| P87 | SSRF and input validation hardening | 4 | 0 |
-| P88 | React UI robustness and error resilience | 4 | 0 |
-| P94 | Dependency security patching | 2 | 0 |
-| P95 | Code quality and maintainability hardening | 3 | 0 |
-| P96 | Developer tooling and lint hardening | 2 | 0 |
-| P97 | Performance optimization | 3 | 0 |
-| P98 | Frontend polish (functional only — T1/T2 superseded) | 2 | 0 |
-| P107 | Observability metrics and monitoring foundation | 2 | 0 |
-| P108 | Deployment manifest and build hardening | 2 | 0 |
-| P109 | Config validation and input safety hardening | 2 | 0 |
-| P126 | Actual bugs and integration gaps | 6 | 1 |
+| Phase | Name | Pending Tasks |
+|-------|------|---------------|
+| P82 | Enterprise security posture — SBOM/supply chain | 1 |
+| P83 | Documentation consistency and staleness cleanup | 3 |
+| P84 | Test coverage expansion for enterprise scenarios | 3 |
+| P85 | Core proxy and admin concurrency/safety hardening | 6 |
+| P86 | Logging delivery reliability and safety hardening | 5 |
+| P87 | SSRF and input validation hardening | 4 |
+| P88 | React UI robustness and error resilience | 4 |
+| P94 | Dependency security patching | 2 |
+| P95 | Code quality and maintainability hardening | 3 |
+| P96 | Developer tooling and lint hardening | 2 |
+| P97 | Performance optimization | 2 |
+| P98 | API error standardization + syntax highlighting | 2 |
+| P107 | Observability metrics and monitoring foundation | 2 |
+| P108 | Deployment manifest and build hardening | 2 |
+| P109 | Config validation and input safety hardening | 2 |
+| P126 | Actual bugs and integration gaps | 5 |
+| P127 | UI/Backend runtime type safety | 6 |
+| P128 | Slice-by-slice quality audit and remediation | 7 |
+| P129 | Backend and platform bug-bounty audit and remediation | 11 |
+| Total | Active roadmap | 71 |
 
 ---
 
-## Next Recommended Task
+## Completed Work Log
 
-**P82-T4** — Supply chain and SBOM documentation (`SECURITY.md`, SBOM, `npm audit` policy).
-
-**Parallel (all unblocked):** `P94-T1` (patch 4 npm vulns) · `P108-T1` (K8s manifest hardening) · `P126-T3` (proxy.target onboarding gap) · `P126-T4` (enable/disable plugin toggle)
+| Task | Status | Started | Completed | Files Changed | Validation | Notes |
+|------|--------|---------|-----------|---------------|------------|-------|
+| P82-T4 Supply chain and SBOM documentation | done | 2026-04-10 | 2026-04-10 | `package.json`, `.github/workflows/ci.yml`, `scripts/{generate-sbom,run-npm-audit-report}.ts`, `SECURITY.md`, `sbom/aetheros.cyclonedx.json`, `tests/unit/packaging/supply-chain-artifacts.test.ts`, `README.md`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,SECURITY_HARDENING,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md`, `.gitignore` | `npm run sbom:generate`; `npm run lint`; `npm run build`; `npm test` | Added a tracked CycloneDX SBOM, CI audit/SBOM reporting, a public security policy, and the dependency update workflow without prematurely turning the current audit backlog into a blocking gate. |
 
 ---
 
@@ -44,24 +49,21 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P82-T1 Secure-by-default admin posture | done | P81-T4 | `admin.host` loopback default; zero-config DX preserved |
-| P82-T2 RBAC and scoped admin tokens | done | P82-T1 | `admin`/`viewer` roles; `AETHEROS_ADMIN_API_KEY` env var |
-| P82-T3 CSRF threat model | done | P82-T2 | Documented: `sessionStorage` + JS-set headers; no CSRF tokens needed |
-| P82-T4 Supply chain and SBOM documentation | **pending** | P82-T3 | No SBOM, no `npm audit` policy, no `SECURITY.md` |
+| P82-T5 Fix mTLS hardcoded admin role | pending | — | `src/admin/auth.ts:465` — `role: 'admin'` hardcoded for every valid mTLS cert; should default to `'viewer'` |
 
 ### P83 — Documentation Consistency and Staleness Cleanup
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P83-T1 UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | pending | P119-T2 | §3 reads as current; agent prompt references P66/P68 as future |
+| P83-T1 UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | pending | — | §3 reads as current; agent prompt in §10 references P66/P68 as future |
 | P83-T2 Cross-reference numbering deduplication | pending | P83-T1 | §11.3.1 MASTER_PLAN vs §11 architecture doc — same content, two places |
-| P83-T3 Stale path and change-log cleanup | pending | P83-T2 | Old `src/ui/operator-ui/` paths; 32+ HTML comment change entries in arch doc |
+| P83-T3 Stale path and change-log cleanup | pending | P83-T2 | Old `src/ui/operator-ui/` paths; remaining HTML comment change entries in arch doc |
 
 ### P84 — Test Coverage Expansion
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P84-T1 Playwright E2E under admin auth | pending | P81-T1 | All 3 existing tests run unauthenticated |
+| P84-T1 Playwright E2E under admin auth | pending | — | All 3 existing tests run unauthenticated |
 | P84-T2 Broader route E2E coverage | pending | P84-T1 | Only 3 flows exist; need metrics, channels, events, rules CRUD, recipes, learn |
 | P84-T3 Accessibility (WCAG) test foundation | pending | P84-T2 | No `@axe-core/playwright`; no WCAG target documented |
 
@@ -69,8 +71,8 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P85-T1 Fix mutation lock race | pending | P79-T3 | `src/admin/services/rules.ts:83-96` — non-atomic check-then-act; data corruption under concurrent creates |
-| P85-T2 Fix SSE pump/close race + idle timeout | pending | P85-T1 | `sse.ts:49-97` — flags not atomic; no idle timeout (DoS); no connection limit |
+| P85-T1 Fix mutation lock race | pending | — | `src/admin/services/rules.ts:83-96` — non-atomic check-then-act; data corruption under concurrent creates |
+| P85-T2 Fix SSE pump/close race + idle timeout | pending | P85-T1 | `sse.ts:49-97` — flags not atomic; no idle timeout (DoS); no connection limit; `sse.ts:269` — `collectHealthEvents` not wrapped in `collectSafely` (uncaught exception crashes all SSE clients) |
 | P85-T3 Fix proxy stream error + backpressure | pending | P85-T2 | `proxy.ts:243-272` — truncated silent response; `body-handling.ts:228-231` — 4 listener leak; no backpressure |
 | P85-T4 Non-atomic state update + type safety | pending | P85-T3 | `rules.ts:296-308` — non-atomic; `events.ts:114+` — unsafe double casts; `sse.ts:91` — void suppresses rejections |
 | P85-T5 Pipeline timer/promise leak + rule limits | pending | P85-T4 | `pipeline.ts:6-18` — timeout leaks original promise; no max rule count; non-atomic stats counters |
@@ -80,7 +82,7 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P86-T1 Circuit breaker + spillover alerting | pending | P79-T3 | `http-delivery-sink.ts:451-469` — endless retries; `delivery-spillover.ts:187` — silent drops |
+| P86-T1 Circuit breaker + spillover alerting | pending | — | `http-delivery-sink.ts:451-469` — endless retries; `delivery-spillover.ts:187` — silent drops |
 | P86-T2 Config hot-reload atomicity + sink cleanup | pending | P86-T1 | `plugin-lifecycle.ts:76-123` — empty runtime race window; `Promise.all` aborts other sinks on error |
 | P86-T3 Credential sanitization + ReDoS hardening | pending | P86-T2 | `transport-auth.ts:298-309` — raw creds in errors; `masking.ts:22-31` — builtin patterns not ReDoS-validated; `otlp-serialization.ts:263-270` — no depth limit |
 | P86-T4 Sampling correctness + shutdown flush | pending | P86-T3 | `sampling.ts:22-67` — slow 5xx dropped; shutdown flush hardcoded 2s |
@@ -90,7 +92,7 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P87-T1 Block SSRF in proxy + transport URLs | pending | P79-T3 | `proxy.ts:139`, `transport-security.ts:179-184` — protocol-only validation; can reach 169.254.169.254 |
+| P87-T1 Block SSRF in proxy + transport URLs | pending | — | `proxy.ts:139`, `transport-security.ts:179-184` — protocol-only validation; can reach 169.254.169.254 |
 | P87-T2 XFF IP validation + log poisoning prevention | pending | P87-T1 | `context.ts:73-82` — arbitrary string accepted as clientIp |
 | P87-T3 Config path traversal + CRLF injection | pending | P87-T2 | `loader.ts:482,520` — `valueFile` path traversal; `proxy.ts:153` — CRLF in host header |
 | P87-T4 YAML anchor alias DoS | pending | P87-T3 | `loader.ts:54`, `openapi.ts:87` — `yaml.load()` with no `maxAliasCount`; deeply-nested anchors OOM the process |
@@ -99,7 +101,7 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P88-T1 Error boundaries + fetch timeout | pending | P79-T3 | No error boundaries in `app.tsx`; `api.ts:102-126` — `fetch()` with no timeout |
+| P88-T1 Error boundaries + fetch timeout | pending | — | No error boundaries in `app.tsx`; `api.ts:102-126` — `fetch()` with no timeout |
 | P88-T2 API response safety + SSE resilience | pending | P88-T1 | Unsafe property access on API responses; no 401/403 cache invalidation; no SSE reconnect limit |
 | P88-T3 Destructive action confirmation + form validation + event pagination | pending | P88-T2 | No confirm dialogs on destructive ops; no inline form validation; hard-coded event limit 120 |
 | P88-T4 SSE buffer cap + React Query retry | pending | P88-T3 | `sse-bridge.tsx:~233` — unbounded buffer OOM; `app.tsx:51` — `retry: 1` too low |
@@ -108,16 +110,16 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P94-T1 Patch npm vulnerabilities | **pending** | — | path-to-regexp (HIGH), lodash (HIGH), fastify (MOD), brace-expansion (MOD) — all fixable via `npm audit fix` |
-| P94-T2 Add npm audit gate to CI | pending | P94-T1 | `npm audit --audit-level=high` as build step |
+| P94-T1 Patch npm vulnerabilities | **pending** | — | `path-to-regexp` (HIGH), `vite` (HIGH — 3 CVEs), plus moderate findings — all fixable via `npm audit fix` |
+| P94-T2 Add npm audit gate to CI | pending | P94-T1 | `npm audit --audit-level=high` as build step; policy documented in `SECURITY.md` |
 
 ### P95 — Code Quality
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P95-T1 Rules engine ReDoS + regex caching | pending | P79-T3 | `matchers.ts:44` — no `safe-regex2`; no caching (recompiles per request) |
-| P95-T2 Codebase `as unknown as T` audit | pending | P85-T4 | 37 occurrences across 13 files |
-| P95-T3 Large file decomposition | pending | P95-T2 | 5 files >1000 LOC; `setup-page.tsx` (1693), `preflight.ts` (1367), `simulation.ts` (1317) |
+| P95-T1 Rules engine ReDoS + regex caching | pending | — | `matchers.ts:44` — no `safe-regex2`; no caching (recompiles per request) |
+| P95-T2 Codebase `as unknown as T` audit | pending | P85-T4 | 38 occurrences across 13+ files |
+| P95-T3 Large file decomposition | pending | P95-T2 | Files >1000 LOC: `setup-page.tsx` (2029), `preflight.ts` (1367), `loader.ts` (717 — growing) |
 
 ### P96 — Developer Tooling
 
@@ -128,19 +130,16 @@
 
 ### P97 — Performance
 
-| Task | Status | Dep | Notes | 
+| Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P97-T1 Policy resolution caching | pending | P86-T2 | Runs synchronously on every proxied request; no LRU cache |
-| P97-T2 Remove stale `src/redis/` references | pending | — | Directory deleted; stale references remain in src/, tests/, docs/ |
 | P97-T3 Proxy/plugin/rule benchmarking suite | pending | P97-T1 | `benchmarks/` has zero actual benchmarks |
 
-### P98 — Frontend Polish (functional tasks only)
+### P98 — API and UI Polish (functional tasks only)
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P98-T1 ~~Dark mode~~ | superseded | — | Handled manually by owner |
-| P98-T2 ~~Loading skeletons~~ | superseded | — | Handled manually by owner |
-| P98-T3 API error standardization + request ID | pending | P81-T2 | Inconsistent error shapes; no machine-readable codes; no requestId in errors |
+| P98-T3 API error standardization + request ID | pending | — | Inconsistent error shapes; no machine-readable codes; no `requestId` in errors |
 | P98-T4 Syntax highlighting in CodeBlock | pending | P98-T3 | `ui.tsx:232-244` — `data-language` attr but no highlighting library |
 
 ### P107 — Observability Metrics
@@ -161,26 +160,58 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P109-T1 Numeric range + API key format checks | pending | P79-T3 | Port/timeout/body-limit ranges unchecked; NaN from env vars; no key min-length |
+| P109-T1 Numeric range + API key format checks | pending | — | Port/timeout/body-limit ranges unchecked; NaN from env vars; no key min-length |
 | P109-T2 CLI TLS verification + URL validation | pending | P109-T1 | `api-client.ts` trusts all certs; no `--target`/`--admin-url` format validation |
 
 ### P126 — Actual Bugs and Integration Gaps
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P126-T1 ~~Export preview spam~~ | done | — | Fixed in P71 via `otelExportSupported` guard |
 | P126-T2 E2E tests for authenticated mutating workflows | pending | — | No test covers full auth mutations or 401 mid-session recovery |
 | P126-T3 Surface proxy.target onboarding gap | pending | — | Setup Basics has no target field or guidance; `ConfigUpdateRequest` only allows `proxy.timeout` |
-| P126-T4 Add enable/disable plugin toggle to UI | pending | — | `POST /plugins/logging/enable\|disable` endpoints exist but no UI surface |
-| P126-T5 Wire `/metrics/transitions` endpoint | pending | — | Documented in UI but never called; only embedded `recentTransitions` used |
-| P126-T6 Add upstream reachability to HealthResponse | pending | — | `GET /health` returns only `{status, uptime, plugins}`; fresh start shows unknown indefinitely |
+| P126-T4 Add enable/disable plugin toggle to UI | pending | — | `POST /plugins/logging/enable\|disable` endpoints exist but no UI surface; not wired in `api.ts` |
+| P126-T5 Wire `/metrics/transitions` endpoint | pending | — | `api.ts:238` has `getMetricsTransitions()` but `metrics-page.tsx` never calls it — only SSE `recentTransitions` used |
+| P126-T6 Add upstream reachability to HealthResponse | pending | — | `GET /health` returns only `{status, uptime, plugins}`; `upstreamReachable` missing from response + OpenAPI |
 
----
+### P127 — UI/Backend Runtime Type Safety
 
-## Resume Here
+| Task | Status | Dep | Notes |
+|------|--------|-----|-------|
+| P127-T1 Fix QueryOptions return types in api.ts | pending | — | `api.ts:355-449` — 11 `*QueryOptions()` functions return `QueryOptions<T>` not `UseQueryOptions<T>`; TS2353 on every `refetchInterval`; TS2769 in `use-operator-data.ts:39-75` |
+| P127-T2 Export LoggingConfig from shared api-types | pending | P127-T1 | `runtime.ts:3` imports `LoggingConfig` from `api-types.ts` but it is not re-exported there (TS2459); fix: add re-export in `src/shared/api-types.ts` |
+| P127-T3 Fix mergePluginPayload null initialisation | pending | P127-T2 | `sse-bridge.tsx:17-18` — returns `current` (undefined) when current is undefined; first SSE delivery-health event silently dropped on load/reconnect; should return `incoming` |
+| P127-T4 Guard rules setQueryData against missing payload | pending | P127-T3 | `sse-bridge.tsx:298` — `queryClient.setQueryData(OPERATOR_QUERY_KEYS.rules, payload.rules)` runs unconditionally; malformed SSE event corrupts rules cache; add `if (payload.rules != null)` guard |
+| P127-T5 Fix control.props unknown type in ui.tsx | pending | P127-T4 | `ui.tsx:631` — `control.props` is `unknown` (TS18046); add type assertion or proper discriminated-union narrowing |
+| P127-T6 Fix implicit any on output param in runtime.ts | pending | P127-T5 | `runtime.ts:193,199,205` — `output` parameter has implicit `any` type; annotate with correct union type from plugin interface |
 
-> 1. Read `AGENTS.md` → `docs/MASTER_PLAN.md` (task acceptance criteria) → this file (current state).
-> 2. Read `docs/PROGRESS_ARCHIVE.md` for historical completed-task detail when needed.
-> 3. Read `docs/UI_BACKEND_ARCHITECTURE.md` for any admin API or UI work.
->
-> **Active task:** P82-T4. **Parallel options:** P94-T1, P108-T1, P126-T3, P126-T4.
+### P128 — Slice-by-Slice Quality Audit and Remediation
+
+Every `P128` slice requires both a `Bug review` pass and a `BUG FIX followup` pass before it can be closed.
+
+| Task | Status | Dep | Notes |
+|------|--------|-----|-------|
+| P128-T1 Normalize TypeScript quality gate + baseline | pending | — | Root `tsconfig.json` lacks `jsx`; `npx tsc --noEmit` currently emits 3306 lines, dominated by `TS17004`/`TS2503`/`TS6142`; baseline and slice rules live in `docs/QUALITY_SLICE_PLAN.md` |
+| P128-T2 Shell/auth/shared UI audit + cleanup | pending | P128-T1 | Start with shell/auth/shared UI files where current lint and type churn overlaps: `app.tsx`, `shell.tsx`, `components/admin-auth.tsx`, `components/ui.tsx`, `route-manifest.tsx` |
+| P128-T3 Overview/monitoring routes audit + cleanup | pending | P128-T2 | Runtime overview cluster: `dashboard-page.tsx` (161 current type hits), `metrics-page.tsx` (122), `delivery-page.tsx` (88), `spillover-page.tsx` (90) |
+| P128-T4 Authoring routes audit + cleanup | pending | P128-T3 | Largest current route cluster: `setup-page.tsx` (321), `configuration-page.tsx` (169), `simulator-page.tsx` (145), `processing-page.tsx` (128), `outputs-page.tsx` (128), `channels-page.tsx` (125) |
+| P128-T5 Discovery/support routes audit + cleanup | pending | P128-T4 | Discovery cluster: `events-page.tsx` (156), `recipes-page.tsx` (93), `learn-page.tsx` (86), `reuse-page.tsx` (80), `capabilities-page.tsx` (66) |
+| P128-T6 UI React test harness + fixture alignment | pending | P128-T5 | `tests/unit/ui-react/*` still carries JSX flag noise plus stale fixture/nullability/readonly mismatches; clear this before final sweep |
+| P128-T7 Residual backend/test cleanup + final zero-drift sweep | pending | P128-T6 | Remaining current tail includes admin/cli/config/plugin tests (`Promise.withResolvers`, logger mock shape, config fixture shape, rule stats shape) plus final repo-wide lint/type closure |
+
+### P129 — Backend and Platform Bug-Bounty Audit and Remediation
+
+Every `P129` slice requires both a `Bug review` pass and a `BUG FIX followup` pass before it can be closed.
+
+| Task | Status | Dep | Notes |
+|------|--------|-----|-------|
+| P129-T1 Admin auth/control-plane boundary audit + cleanup | pending | P128-T7 | `src/admin/auth.ts` (700 LOC), `rate-limit.ts`, `http-hardening.ts`, `context.ts`, `server.ts`, `bootstrap.ts` — auth/control boundary logic and safe cleanup |
+| P129-T2 Admin routes/services/SSE/config-history audit + cleanup | pending | P129-T1 | `src/admin/routes/*`, `src/admin/services/*`, `config-history.ts`, `lifecycle.ts`, `shutdown.ts`, `openapi.ts` — control-plane duplication, SSE drift, handler/runtime inconsistencies |
+| P129-T3 Core proxy/runtime pipeline audit + cleanup | pending | P129-T2 | `src/core/server.ts` (519), `proxy.ts`, `body-handling.ts`, `context.ts`, `pipeline.ts`, `policy-resolution.ts` — hot request path, error path, and shutdown cleanup |
+| P129-T4 Config loader/validator/schema/env audit + cleanup | pending | P129-T3 | `src/config/loader.ts` (717), `validator.ts` (674), diagnostics helpers, schema boundary — coercion/validation/runtime cleanup |
+| P129-T5 Config interop/translation audit + cleanup | pending | P129-T4 | `src/config/interop/otel.ts` (850), `fluentbit.ts` (663), native/shared helpers — partner translation drift and duplicate logic |
+| P129-T6 Rules engine/policy resolution audit + cleanup | pending | P129-T5 | `src/rules/engine.ts`, `src/rules/matchers.ts`, `src/core/policy-resolution.ts` — matching correctness, hidden coupling, dead branches |
+| P129-T7 Plugin registry/shared contract/capability audit + cleanup | pending | P129-T6 | `plugin.interface.ts`, `registry.ts`, `admin-plugin-catalog.ts`, `src/shared/api-types.ts` (635), `src/ui/capabilities.ts` (840) — contract drift and boundary cleanup |
+| P129-T8 Logging delivery transport/sink/security audit + cleanup | pending | P129-T7 | `http-delivery-sink.ts` (923), `otlp-delivery-sink.ts` (897), transports/auth/security/sinks — retry/state/runtime coupling cleanup |
+| P129-T9 Logging runtime/config/simulation/spillover audit + cleanup | pending | P129-T8 | `preflight.ts` (1367), `simulation.ts` (1317), `config-resolution.ts` (1171), spillover/inspector/processors — highest-complexity logging slice |
+| P129-T10 CLI/startup/browser/api-client audit + cleanup | pending | P129-T9 | `src/cli/*`, `browser.ts`, `quick-start.ts`, `api-client.ts` — command flow, startup assumptions, and boundary/runtime cleanup |
+| P129-T11 OpenAPI/scripts/deploy/integration/packaging final sweep | pending | P129-T10 | `openapi/admin-api.yaml` (3468), scripts, deploy manifests, integration harnesses, packaging tests — final backend/platform consistency sweep |
