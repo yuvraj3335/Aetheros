@@ -1,18 +1,27 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type {
+  CapturedEvent as SharedCapturedEvent,
+  ConfigGetResponse,
+  ConfigResponse,
   ConfigSnapshotResponse,
   HealthResponse,
+  LoggingConfig as SharedLoggingConfig,
   LoggingPluginDetailResponse,
   OperatorUiBootstrapResponseMap,
   OperatorUiSseEventMap,
 } from '../../../src/shared/api-types.js';
+import type { CapturedEvent as RuntimeCapturedEvent } from '../../../src/plugins/logging/event-inspector.js';
+import type { LoggingConfig as RuntimeLoggingConfig } from '../../../src/plugins/logging/types.js';
 
 describe('shared admin/ui API contract', () => {
   it('keeps the operator UI bootstrap response map aligned with typed admin data', () => {
     expectTypeOf<OperatorUiBootstrapResponseMap['health']>().toEqualTypeOf<HealthResponse>();
+    expectTypeOf<ConfigResponse>().toEqualTypeOf<ConfigGetResponse>();
     expectTypeOf<Extract<OperatorUiBootstrapResponseMap['config'], ConfigSnapshotResponse>['proxy']['target']>()
       .toEqualTypeOf<string>();
     expectTypeOf<OperatorUiBootstrapResponseMap['plugin']>().toEqualTypeOf<LoggingPluginDetailResponse>();
+    expectTypeOf<SharedLoggingConfig>().toEqualTypeOf<RuntimeLoggingConfig>();
+    expectTypeOf<SharedCapturedEvent>().toEqualTypeOf<RuntimeCapturedEvent>();
     expectTypeOf<OperatorUiBootstrapResponseMap['rules'][number]['stats']['totalMatches']>()
       .toEqualTypeOf<number>();
     expectTypeOf<OperatorUiBootstrapResponseMap['caps']['categories'][number]['id']>()

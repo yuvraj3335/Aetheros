@@ -58,6 +58,9 @@ import type {
 } from '../plugins/logging/types.js';
 import type { CapabilityCatalog } from '../ui/capabilities.js';
 
+export type { CapturedEvent } from '../plugins/logging/event-inspector.js';
+export type { LoggingConfig } from '../plugins/logging/types.js';
+
 type Generated = components['schemas'];
 
 type AssertTrue<T extends true> = T;
@@ -107,6 +110,7 @@ export interface ConfigSnapshotResponse {
 }
 
 export type ConfigGetResponse = ConfigSnapshotResponse | ConfigUnavailableResponse;
+export type ConfigResponse = ConfigGetResponse;
 
 export interface ConfigUpdateRequest {
   proxy?: {

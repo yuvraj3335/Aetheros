@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P127 — UI/Backend runtime type safety
-> **Current Task:** P127-T2 — Export LoggingConfig from shared api-types
-> **Overall Status:** 68 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P127-T3 — Fix mergePluginPayload null initialisation
+> **Overall Status:** 67 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -28,10 +28,10 @@
 | P108 | Deployment manifest and build hardening | 2 |
 | P109 | Config validation and input safety hardening | 2 |
 | P126 | Actual bugs and integration gaps | 5 |
-| P127 | UI/Backend runtime type safety | 5 |
+| P127 | UI/Backend runtime type safety | 4 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 68 |
+| Total | Active roadmap | 67 |
 
 ---
 
@@ -39,6 +39,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P127-T2 Export LoggingConfig from shared api-types | done | 2026-04-11 | 2026-04-11 | `src/shared/api-types.ts`, `tests/unit/shared/api-types.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/shared/api-types.test.ts`; `npx tsc --noEmit` (cleared the shared `TS2459` missing-export failures so typecheck now advances to the next real `runtime.ts`/`setup-page.tsx`/`dashboard-page.tsx`/`events-page.tsx` backlog); `npm run build` | Re-exported `LoggingConfig` and `CapturedEvent` as type-only shared contract exports, added the missing `ConfigResponse` alias used by setup helpers, and locked the adapter surface with a focused regression test so the UI can keep importing from the shared composition layer without new runtime coupling. |
 | P127-T1 Fix QueryOptions return types in api.ts | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/lib/api.ts`, `tests/unit/ui-react/operator-query-options.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-query-options.test.ts`; `npx tsc --noEmit` (cleared the `api.ts` `TS2353` and query-helper `TS2769` failures; documented post-`P128-T1` baseline remains elsewhere); `npm run lint`; `npm run build`; `npm test` | Switched all 11 shared React Query helper factories to `UseQueryOptions` with typed query keys so the shell, hooks, and direct route-level `useQuery(...)` consumers regain observer options like `refetchInterval` and `refetchOnWindowFocus` without changing request paths or polling cadence. |
 | P128-T1 Normalize TypeScript quality gate + baseline | done | 2026-04-11 | 2026-04-11 | `tsconfig.json`, `src/admin/auth.ts`, `tests/unit/admin/auth.test.ts`, `tests/unit/packaging/typescript-toolchain.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/auth.test.ts tests/unit/packaging/typescript-toolchain.test.ts`; `npx tsc --noEmit` (874-line meaningful baseline, no `TS17004`/`TS6142` parser noise); `npm run lint`; `npm run build` | Enabled JSX-aware root typechecking for the React UI and tests, captured the real post-normalization type baseline for the remaining slices, and fixed the `PeerCertificate.subject.CN` compatibility regression that was blocking the required build validation. |
 | P82-T5 Fix mTLS hardcoded admin role | done | 2026-04-11 | 2026-04-11 | `src/admin/auth.ts`, `tests/fixtures/tls-assets.ts`, `tests/unit/admin/{auth,admin-api.auth}.test.ts`, `tests/integration/admin-api.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/admin/auth.test.ts tests/unit/admin/admin-api.auth.test.ts`; `npx vitest run tests/integration/admin-api.test.ts`; `npm test` | Trusted mTLS client certificates now authenticate as `viewer` by default and only elevate to `admin` when the certificate subject explicitly includes `OU=admin`, preserving actor/audit logging and mutating-route enforcement. |
@@ -174,7 +175,6 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P127-T2 Export LoggingConfig from shared api-types | pending | P127-T1 | `runtime.ts:3` imports `LoggingConfig` from `api-types.ts` but it is not re-exported there (TS2459); fix: add re-export in `src/shared/api-types.ts` |
 | P127-T3 Fix mergePluginPayload null initialisation | pending | P127-T2 | `sse-bridge.tsx:17-18` — returns `current` (undefined) when current is undefined; first SSE delivery-health event silently dropped on load/reconnect; should return `incoming` |
 | P127-T4 Guard rules setQueryData against missing payload | pending | P127-T3 | `sse-bridge.tsx:298` — `queryClient.setQueryData(OPERATOR_QUERY_KEYS.rules, payload.rules)` runs unconditionally; malformed SSE event corrupts rules cache; add `if (payload.rules != null)` guard |
 | P127-T5 Fix control.props unknown type in ui.tsx | pending | P127-T4 | `ui.tsx:631` — `control.props` is `unknown` (TS18046); add type assertion or proper discriminated-union narrowing |
