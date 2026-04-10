@@ -13,6 +13,7 @@ import type {
 import { getErrorMessage } from '../../utils/errors.js';
 import { AdminServiceError } from './errors.js';
 import type { ConfigHistoryService } from './config-history.js';
+import { createMutationQueue } from './mutation-queue.js';
 import { sanitizePluginConfigView } from './plugin-config-view.js';
 
 export interface PluginService {
@@ -43,7 +44,7 @@ export function createPluginService(
   ctx: PluginServiceContext,
   configHistory: ConfigHistoryService,
 ): PluginService {
-  let mutationChain = Promise.resolve();
+  const mutationQueue = createMutationQueue();
 
   function ensurePlugin(name: string) {
     const plugin = ctx.plugins.get(name);
@@ -84,21 +85,6 @@ export function createPluginService(
     const revision = await plugin.updateConfig(config, metadata);
     syncBootstrapPluginState(name, { config: plugin.getConfig() as Record<string, unknown> });
     return revision;
-  }
-
-  async function withMutationLock<T>(operation: () => Promise<T>): Promise<T> {
-    const previous = mutationChain;
-    let release!: () => void;
-    mutationChain = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await previous;
-
-    try {
-      return await operation();
-    } finally {
-      release();
-    }
   }
 
   return {
@@ -165,7 +151,7 @@ export function createPluginService(
       config: Record<string, unknown>,
       metadata: ConfigRevisionMetadata = { source: 'admin-api' },
     ): Promise<PluginConfigMutationResponse> {
-      return withMutationLock(async () => {
+      return mutationQueue.enqueue(async () => {
         ensurePlugin(name);
 
         try {
@@ -188,7 +174,7 @@ export function createPluginService(
       request: PluginConfigHistoryApplyRequest,
       authenticatedActor?: string,
     ): Promise<PluginConfigMutationResponse> {
-      return withMutationLock(async () => {
+      return mutationQueue.enqueue(async () => {
         ensurePlugin(name);
 
         if (!request.config || typeof request.config !== 'object' || Array.isArray(request.config)) {
@@ -221,7 +207,7 @@ export function createPluginService(
       request?: PluginConfigRollbackRequest,
       authenticatedActor?: string,
     ): Promise<PluginConfigRollbackResponse> {
-      return withMutationLock(async () => {
+      return mutationQueue.enqueue(async () => {
         ensurePlugin(name);
         const targetRevision = configHistory.getRevisionRecord(name, revisionId);
         if (configHistory.getCurrentRevision(name)?.id === revisionId) {
@@ -251,7 +237,7 @@ export function createPluginService(
     },
 
     async setEnabledState(name: string, enabled: boolean): Promise<PluginToggleResponse> {
-      return withMutationLock(async () => {
+      return mutationQueue.enqueue(async () => {
         ensurePlugin(name);
 
         try {

@@ -205,7 +205,7 @@ describe('rules service', () => {
     });
   });
 
-  it('serializes concurrent rule creation so overlapping requests do not lose earlier changes', async () => {
+  it('serializes 10 concurrent rule creations so overlapping requests do not lose earlier changes', async () => {
     const { plugins, plugin } = createPluginCatalogWithLogging();
     const config = createBaseConfig();
     let localRules = [...config.rules];
@@ -239,31 +239,28 @@ describe('rules service', () => {
       getRuleStats: () => [],
     });
 
+    const expectedPaths = Array.from({ length: 10 }, (_, index) => `/orders/${index}`);
     const first = service.createRule({
       plugin: 'logging',
-      match: { path: '/orders' },
+      match: { path: expectedPaths[0] },
       enabled: true,
     });
     await firstStartedPromise;
-    const second = service.createRule({
+    const remaining = expectedPaths.slice(1).map((path) => service.createRule({
       plugin: 'logging',
-      match: { path: '/health' },
+      match: { path },
       enabled: true,
-    });
+    }));
     firstRelease();
 
-    await expect(Promise.all([first, second])).resolves.toHaveLength(2);
-    expect(localRules).toHaveLength(2);
-    expect(localRules.map((rule) => rule.match)).toEqual([
-      { path: '/orders' },
-      { path: '/health' },
-    ]);
-    expect(ruleEngineUpdater).toHaveBeenNthCalledWith(1, expect.arrayContaining([
-      expect.objectContaining({ match: { path: '/orders' } }),
-    ]));
-    expect(ruleEngineUpdater).toHaveBeenNthCalledWith(2, expect.arrayContaining([
-      expect.objectContaining({ match: { path: '/orders' } }),
-      expect.objectContaining({ match: { path: '/health' } }),
-    ]));
+    const createdRules = await Promise.all([first, ...remaining]);
+    const createdIds = createdRules.map((rule) => rule.id);
+
+    expect(createdRules).toHaveLength(expectedPaths.length);
+    expect(createdIds.every((id): id is string => typeof id === 'string' && id.length > 0)).toBe(true);
+    expect(new Set(createdIds).size).toBe(expectedPaths.length);
+    expect(localRules).toHaveLength(expectedPaths.length);
+    expect(localRules.map((rule) => rule.match)).toEqual(expectedPaths.map((path) => ({ path })));
+    expect(ruleEngineUpdater).toHaveBeenCalledTimes(expectedPaths.length);
   });
 });

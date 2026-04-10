@@ -16,6 +16,7 @@ import type {
 } from '../../shared/api-types.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import { AdminServiceError } from './errors.js';
+import { createMutationQueue } from './mutation-queue.js';
 
 type InspectorEvent = EventsRecentResponse['events'][number];
 
@@ -28,7 +29,7 @@ export interface RulesService {
 }
 
 export function createRulesService(ctx: RulesServiceContext): RulesService {
-  let mutationChain = Promise.resolve();
+  const mutationQueue = createMutationQueue();
 
   function ensureRuleUpdatesEnabled(): NonNullable<RulesServiceContext['ruleEngineUpdater']> {
     if (!ctx.ruleEngineUpdater) {
@@ -78,21 +79,6 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
     }
 
     return headers;
-  }
-
-  async function withMutationLock<T>(operation: () => Promise<T>): Promise<T> {
-    const previous = mutationChain;
-    let release!: () => void;
-    mutationChain = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await previous;
-
-    try {
-      return await operation();
-    } finally {
-      release();
-    }
   }
 
   function toRuleTestRoutingEvent(evt: InspectorEvent): {
@@ -276,7 +262,7 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
     },
 
     async createRule(request: RuleCreateRequest): Promise<RuleConfig> {
-      return withMutationLock(async () => {
+      return mutationQueue.enqueue(async () => {
         const updateRuleEngine = ensureRuleUpdatesEnabled();
         const match = resolveRuleMatch(request.match, 'Rule must have a "match" object');
 
@@ -311,7 +297,7 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
     },
 
     async updateRule(id: string, request: RuleUpdateRequest): Promise<RuleConfig> {
-      return withMutationLock(async () => {
+      return mutationQueue.enqueue(async () => {
         const updateRuleEngine = ensureRuleUpdatesEnabled();
         const currentRules = ctx.getRules();
         const index = currentRules.findIndex((rule) => rule.id === id);
@@ -358,7 +344,7 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
     },
 
     async deleteRule(id: string): Promise<RuleDeleteResponse> {
-      return withMutationLock(async () => {
+      return mutationQueue.enqueue(async () => {
         const updateRuleEngine = ensureRuleUpdatesEnabled();
         const currentRules = ctx.getRules();
         const index = currentRules.findIndex((rule) => rule.id === id);

@@ -69,7 +69,7 @@ describe('plugin service', () => {
     });
   });
 
-  it('serializes concurrent plugin config mutations so later updates are not overwritten by slower earlier ones', async () => {
+  it('serializes 10 concurrent plugin config mutations so later updates are not overwritten by slower earlier ones', async () => {
     const { plugins, plugin } = createPluginCatalogWithLogging();
     const config = createBaseConfig();
     const configHistory = createConfigHistoryService({ plugins });
@@ -94,16 +94,23 @@ describe('plugin service', () => {
       return updateConfig(nextConfig, metadata);
     });
 
-    const first = service.updatePluginConfig('logging', { preset: 'dev' });
+    const expectedLevels = Array.from({ length: 10 }, (_, index) => `debug-${index}`);
+    const first = service.updatePluginConfig('logging', { preset: 'service', level: expectedLevels[0] });
     await firstStartedPromise;
-    const second = service.updatePluginConfig('logging', { preset: 'edge' });
+    const remaining = expectedLevels.slice(1).map((level) => service.updatePluginConfig('logging', {
+      preset: 'service',
+      level,
+    }));
     firstRelease();
 
-    await expect(Promise.all([first, second])).resolves.toHaveLength(2);
-    expect(config.plugins.logging?.config).toEqual({ preset: 'edge' });
+    const responses = await Promise.all([first, ...remaining]);
+
+    expect(responses).toHaveLength(expectedLevels.length);
+    expect(config.plugins.logging?.config).toEqual({ preset: 'service', level: expectedLevels.at(-1) });
     expect(configHistory.getSummary('logging')).toMatchObject({
-      currentRevisionId: 'logging-cfg-3',
-      totalRevisions: 3,
+      currentRevisionId: 'logging-cfg-11',
+      totalRevisions: 11,
     });
+    expect(plugin.updateConfig).toHaveBeenCalledTimes(expectedLevels.length);
   });
 });

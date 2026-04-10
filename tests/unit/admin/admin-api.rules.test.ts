@@ -55,6 +55,58 @@ describe('Admin API rules routes', () => {
     expect(harness.updatedRules).toEqual([]);
   });
 
+  it('serializes 10 concurrent POST /rules requests without duplicate ids or lost writes', async () => {
+    let firstRelease!: () => void;
+    let firstStarted!: () => void;
+    const firstStartedPromise = new Promise<void>((resolve) => {
+      firstStarted = resolve;
+    });
+    const firstBlocked = new Promise<void>((resolve) => {
+      firstRelease = resolve;
+    });
+    let callCount = 0;
+
+    await harness.restartAdmin({
+      ruleEngineUpdater: async (rules) => {
+        callCount += 1;
+        if (callCount === 1) {
+          firstStarted();
+          await firstBlocked;
+        }
+        harness.updatedRules = rules;
+      },
+      rulesGetter: () => harness.updatedRules,
+    });
+
+    const expectedPaths = Array.from({ length: 10 }, (_, index) => `/concurrency/${index}`);
+    const first = harness.admin.fastify.inject({
+      method: 'POST',
+      url: '/rules',
+      payload: {
+        plugin: 'logging',
+        match: { path: expectedPaths[0] },
+      },
+    });
+    await firstStartedPromise;
+    const remaining = expectedPaths.slice(1).map((path) => harness.admin.fastify.inject({
+      method: 'POST',
+      url: '/rules',
+      payload: {
+        plugin: 'logging',
+        match: { path },
+      },
+    }));
+    firstRelease();
+
+    const responses = await Promise.all([first, ...remaining]);
+    const createdIds = responses.map((response) => response.json().id as string);
+
+    expect(responses.every((response) => response.statusCode === 201)).toBe(true);
+    expect(new Set(createdIds).size).toBe(expectedPaths.length);
+    expect(harness.updatedRules).toHaveLength(expectedPaths.length);
+    expect(harness.updatedRules.map((rule) => rule.match.path)).toEqual(expectedPaths);
+  });
+
   it('validates logging rules against config-backed logging defaults when the plugin is not registered', async () => {
     const emptyRegistry = new PluginRegistry();
     const adminWithoutPlugin = new AdminServer({
