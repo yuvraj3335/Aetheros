@@ -20,6 +20,25 @@ export function cloneValue<T>(value: T): T {
   return value;
 }
 
+export function normalizeError(error: unknown, fallback = 'Unknown error'): Error {
+  if (error instanceof Error) {
+    return error;
+  }
+
+  return new Error(typeof error === 'string' && error.length > 0 ? error : fallback);
+}
+
+export function collectSettledErrors(
+  results: PromiseSettledResult<unknown>[],
+  label: string,
+): Error[] {
+  return results.flatMap((result, index) => (
+    result.status === 'rejected'
+      ? [normalizeError(result.reason, `${label} ${index + 1} failed`)]
+      : []
+  ));
+}
+
 export function deepMergeValues(base: unknown, override: unknown): unknown {
   if (override === undefined) {
     return cloneValue(base);

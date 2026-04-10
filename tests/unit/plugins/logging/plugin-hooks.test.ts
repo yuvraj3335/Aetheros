@@ -85,6 +85,98 @@ describe('logging plugin hook helpers', () => {
     resetLoggingSinkRegistry();
   });
 
+  it('swaps to the next runtime before waiting on previous sink cleanup during reload', async () => {
+    const enqueueTargets: string[] = [];
+    let releaseFirstClose: (() => void) | null = null;
+    let firstCloseStarted: (() => void) | null = null;
+    const firstClosePending = new Promise<void>((resolve) => {
+      firstCloseStarted = resolve;
+    });
+
+    registerLoggingSink({
+      type: 'tracking-sink',
+      create({ sink }) {
+        return {
+          async enqueue() {
+            enqueueTargets.push(sink.id);
+          },
+          async control(action) {
+            return { action, destinations: [] };
+          },
+          getRuntimeState() {
+            return {
+              supportedActions: ['pause', 'resume', 'flush', 'test'],
+              destinations: [],
+            };
+          },
+          async close() {
+            if (sink.id !== 'first-sink') {
+              return;
+            }
+
+            firstCloseStarted?.();
+            await new Promise<void>((resolve) => {
+              releaseFirstClose = resolve;
+            });
+          },
+        };
+      },
+    });
+
+    const state = createLoggingPluginState();
+    await initializeLoggingPluginState(state, {
+      outputs: {
+        stdout: { enabled: false },
+        sinks: [
+          {
+            id: 'first-sink',
+            type: 'tracking-sink',
+          },
+        ],
+      },
+      audit: {
+        enabled: false,
+        outputs: {
+          stdout: { enabled: false },
+          sinks: [],
+        },
+      },
+    });
+
+    try {
+      const reloadPromise = initializeLoggingPluginState(state, {
+        outputs: {
+          stdout: { enabled: false },
+          sinks: [
+            {
+              id: 'second-sink',
+              type: 'tracking-sink',
+            },
+          ],
+        },
+        audit: {
+          enabled: false,
+          outputs: {
+            stdout: { enabled: false },
+            sinks: [],
+          },
+        },
+      });
+
+      await firstClosePending;
+
+      const { ctx } = createMockContext();
+      await runLoggingOnResponse(state, ctx);
+
+      expect(enqueueTargets).toEqual(['second-sink']);
+
+      releaseFirstClose?.();
+      await reloadPromise;
+    } finally {
+      await resetLoggingPluginState(state);
+    }
+  });
+
   it('keeps audit emission fail-open when default-channel processors throw', async () => {
     const auditEnqueue = vi.fn().mockResolvedValue(undefined);
 

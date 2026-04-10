@@ -40,6 +40,33 @@ describe('logging HTTP delivery manager', () => {
     expect(delivery.retry.statusCodes).toContain(503);
   });
 
+  it('continues dispatcher cleanup after a sink close fails', async () => {
+    const firstSinkClose = vi.fn().mockRejectedValue(new Error('first sink close failed'));
+    const secondSinkClose = vi.fn().mockResolvedValue(undefined);
+    const firstDispatcherClose = vi.fn().mockResolvedValue(undefined);
+    const secondDispatcherClose = vi.fn().mockResolvedValue(undefined);
+    const manager = new HttpDeliveryManager<LoggingVendorProfileEvent>(undefined, undefined);
+    const internals = manager as unknown as {
+      sinks: Array<{ close(): Promise<void> }>;
+      dispatchers: Array<{ close(): Promise<void>; destroy(): Promise<void> }>;
+    };
+
+    internals.sinks = [
+      { close: firstSinkClose },
+      { close: secondSinkClose },
+    ];
+    internals.dispatchers = [
+      { close: firstDispatcherClose, destroy: vi.fn().mockResolvedValue(undefined) },
+      { close: secondDispatcherClose, destroy: vi.fn().mockResolvedValue(undefined) },
+    ];
+
+    await expect(manager.close()).rejects.toThrow('Failed to clean up one or more HTTP delivery resources');
+    expect(firstSinkClose).toHaveBeenCalledTimes(1);
+    expect(secondSinkClose).toHaveBeenCalledTimes(1);
+    expect(firstDispatcherClose).toHaveBeenCalledTimes(1);
+    expect(secondDispatcherClose).toHaveBeenCalledTimes(1);
+  });
+
   it('resolves Datadog outputs from env-backed api keys', () => {
     process.env.DD_API_KEY = 'test-key';
 

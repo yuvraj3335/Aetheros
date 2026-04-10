@@ -48,6 +48,7 @@ import type {
   OtlpProtocol,
   TelemetryValue,
 } from './transports.js';
+import { collectSettledErrors, normalizeError } from './shared.js';
 
 export { buildOtlpExportRequestPreview } from './otlp-serialization.js';
 
@@ -203,8 +204,18 @@ export class OtlpDeliveryManager {
   }
 
   async close(): Promise<void> {
-    await Promise.all(this.sinks.map((sink) => sink.close()));
-    await closeTransportDispatchers(this.dispatchers);
+    const sinkResults = await Promise.allSettled(this.sinks.map((sink) => sink.close()));
+    const errors = collectSettledErrors(sinkResults, 'OTLP delivery sink cleanup');
+
+    try {
+      await closeTransportDispatchers(this.dispatchers);
+    } catch (error) {
+      errors.push(normalizeError(error, 'Failed to close OTLP transport dispatchers'));
+    }
+
+    if (errors.length > 0) {
+      throw new AggregateError(errors, 'Failed to clean up one or more OTLP delivery resources');
+    }
   }
 
   private selectSinks(destinationId?: string): OtlpDeliverySink[] {

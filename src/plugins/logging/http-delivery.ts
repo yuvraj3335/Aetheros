@@ -33,6 +33,7 @@ import type {
   OverflowPolicy,
   SeverityThresholdConfig,
 } from './transports.js';
+import { collectSettledErrors, normalizeError } from './shared.js';
 
 interface QueueEntry<TEvent> {
   event: TEvent;
@@ -373,8 +374,18 @@ export class HttpDeliveryManager<TEvent = Record<string, unknown>> {
   }
 
   async close(): Promise<void> {
-    await Promise.all(this.sinks.map((sink) => sink.close()));
-    await closeTransportDispatchers(this.dispatchers);
+    const sinkResults = await Promise.allSettled(this.sinks.map((sink) => sink.close()));
+    const errors = collectSettledErrors(sinkResults, 'HTTP delivery sink cleanup');
+
+    try {
+      await closeTransportDispatchers(this.dispatchers);
+    } catch (error) {
+      errors.push(normalizeError(error, 'Failed to close HTTP transport dispatchers'));
+    }
+
+    if (errors.length > 0) {
+      throw new AggregateError(errors, 'Failed to clean up one or more HTTP delivery resources');
+    }
   }
 
   private selectSinks(destinationId?: string): HttpDeliverySink<TEvent>[] {

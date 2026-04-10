@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Agent } from 'undici';
 import type { TransportTlsConfig } from './transports.js';
 import type { SecretComponentPostureRuntimeState } from './secret-posture.js';
+import { collectSettledErrors } from './shared.js';
 
 const REDACTED_SECRET = '[REDACTED]';
 
@@ -342,13 +343,17 @@ export async function closeTransportDispatchers(
   dispatchers: Array<Agent | undefined>,
 ): Promise<void> {
   const uniqueDispatchers = [...new Set(dispatchers.filter((dispatcher): dispatcher is Agent => dispatcher !== undefined))];
-  await Promise.all(uniqueDispatchers.map(async (dispatcher) => {
+  const results = await Promise.allSettled(uniqueDispatchers.map(async (dispatcher) => {
     try {
       await dispatcher.close();
     } catch {
       await dispatcher.destroy();
     }
   }));
+  const errors = collectSettledErrors(results, 'Transport dispatcher cleanup');
+  if (errors.length > 0) {
+    throw new AggregateError(errors, 'Failed to clean up one or more transport dispatchers');
+  }
 }
 
 export function resolveConfiguredSecretMaterial(
