@@ -196,8 +196,11 @@ Read these files in order before touching any code:
 2. `docs/MASTER_PLAN.md`
 3. `docs/PROGRESS_TRACKER.md`
 4. `docs/UI_BACKEND_ARCHITECTURE.md`
+5. `docs/QUALITY_SLICE_PLAN.md`
 
 These files are the source of truth for everything: what to build, how to build it, architecture constraints, priority order, and what done looks like. Do not make assumptions — read first.
+
+For any quality slice in `P128` or `P129`, `docs/QUALITY_SLICE_PLAN.md` is mandatory: you must execute `Bug review` first, then `BUG FIX followup`, and use the required reporting structure.
 
 ---
 
@@ -221,6 +224,8 @@ From `docs/PROGRESS_TRACKER.md`, pick the highest-priority unblocked pending tas
 If the user names a task ID, do that task instead.
 
 Restate: task ID, title, all dependencies confirmed done, acceptance criteria verbatim, validation steps.
+
+If the selected task is in `P128` or `P129`, also restate the slice scope, required `Bug review` + `BUG FIX followup` flow, and the focused validation target from `docs/QUALITY_SLICE_PLAN.md`.
 
 ---
 
