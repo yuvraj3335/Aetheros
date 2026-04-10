@@ -17,6 +17,9 @@ export interface Plugin {
   /** Called once when the plugin is loaded. Use for setup (Redis connections, etc.) */
   onInit?(config: PluginConfig): Promise<void>;
 
+  /** Called when an initialized plugin can hot-reload config without a full destroy/init cycle. */
+  onConfigChange?(config: PluginConfig): Promise<void>;
+
   /** Called for each incoming request, before proxying */
   onRequest?(ctx: PlugContext): Promise<void>;
 

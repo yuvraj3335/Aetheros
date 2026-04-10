@@ -151,13 +151,54 @@ export function createChannelRuntime(
   };
 }
 
-export async function closeChannelRuntime(runtime: ChannelRuntime): Promise<void> {
-  runtime.logger?.flush();
-  await Promise.all([
+async function flushLogger(logger: Logger | null): Promise<void> {
+  if (!logger) {
+    return;
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    logger.flush((error?: Error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      resolve();
+    });
+  });
+}
+
+function normalizeCloseError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+export async function closeChannelRuntime(
+  runtime: ChannelRuntime,
+  options: { ignoreErrors?: boolean } = {},
+): Promise<void> {
+  const errors: Error[] = [];
+
+  try {
+    await flushLogger(runtime.logger);
+  } catch (error) {
+    errors.push(normalizeCloseError(error));
+  }
+
+  const results = await Promise.allSettled([
     runtime.httpDeliveryManager?.close(),
     runtime.otlpDeliveryManager?.close(),
     ...runtime.sinks.map((sink) => sink.instance.close()),
   ]);
+
+  results.forEach((result) => {
+    if (result.status === 'rejected') {
+      errors.push(normalizeCloseError(result.reason));
+    }
+  });
+
+  if (!options.ignoreErrors && errors.length > 0) {
+    throw new AggregateError(errors, 'Failed to close logging channel runtime');
+  }
 }
 
 export function resolveChannelMasker(

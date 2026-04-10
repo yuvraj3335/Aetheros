@@ -8,7 +8,12 @@ import pino from 'pino';
 import { AetherosServer } from '../../src/core/server.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 import { createTestBackend, TestBackend } from '../fixtures/test-backend.js';
-import { createLoggingPlugin, setLogFields } from '../../src/plugins/logging.plugin.js';
+import {
+  createLoggingPlugin,
+  registerLoggingSink,
+  resetLoggingSinkRegistry,
+  setLogFields,
+} from '../../src/plugins/logging.plugin.js';
 import type { Plugin } from '../../src/plugins/plugin.interface.js';
 import type { RuleConfig } from '../../src/config/schema.js';
 
@@ -438,6 +443,96 @@ describe('logging plugin v4 integration', () => {
 
     expect(responseLogs.length).toBe(2);
     expect(requestLogs.length).toBe(1);
+  });
+
+  it('keeps the replacement runtime live while the previous runtime is still closing', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const logger = createCapturingLogger(logs);
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+
+    let releaseClose!: () => void;
+    const closeStarted = new Promise<void>((resolve) => {
+      const closeReleased = new Promise<void>((release) => {
+        releaseClose = release;
+      });
+
+      registerLoggingSink({
+        type: 'blocking-close',
+        create() {
+          return {
+            async enqueue() {},
+            async control(action) {
+              return { action, destinations: [] };
+            },
+            getRuntimeState() {
+              return {
+                supportedActions: ['pause', 'resume', 'flush', 'replay', 'purge', 'test'],
+                destinations: [],
+              };
+            },
+            async close() {
+              resolve();
+              await closeReleased;
+            },
+          };
+        },
+      });
+    });
+
+    let server: AetherosServer | null = null;
+
+    try {
+      await registry.updateConfig('logging', {
+        preset: 'service',
+        outputs: {
+          stdout: { enabled: false },
+          sinks: [
+            {
+              id: 'blocking-close',
+              type: 'blocking-close',
+            },
+          ],
+        },
+      });
+
+      server = new AetherosServer({
+        port: 0,
+        host: '127.0.0.1',
+        proxy: { target: backend.url },
+        logger,
+        registry,
+      });
+      await server.start();
+      const baseUrl = `http://127.0.0.1:${server.address!.port}`;
+
+      await httpRequest(`${baseUrl}/health`);
+      const updatePromise = registry.updateConfig('logging', {
+        preset: 'dev',
+        outputs: {
+          stdout: { format: 'json' },
+        },
+      });
+
+      await closeStarted;
+      await httpRequest(`${baseUrl}/health?reload=1`);
+      releaseClose();
+      await updatePromise;
+      await server.stop();
+      server = null;
+
+      const requestLogs = logs.filter((entry) => entry.eventType === 'http.request' && entry.path === '/health');
+      const responseLogs = logs.filter((entry) => entry.eventType === 'http.response' && entry.path === '/health');
+
+      expect(requestLogs).toHaveLength(1);
+      expect(responseLogs).toHaveLength(1);
+    } finally {
+      releaseClose?.();
+      if (server) {
+        await server.stop().catch(() => undefined);
+      }
+      resetLoggingSinkRegistry();
+    }
   });
 
   it('writes general and error events to file outputs', async () => {

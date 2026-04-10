@@ -103,6 +103,29 @@ describe('PluginRegistry', () => {
     expect(calls).toEqual(['init', 'destroy', 'init']);
   });
 
+  it('uses in-place config reload hooks when plugins support hot reload', async () => {
+    const calls: string[] = [];
+    const plugin: Plugin = {
+      metadata: { name: 'custom-plugin', version: '1.0.0', priority: 50 },
+      onInit: vi.fn().mockImplementation(async (config) => {
+        calls.push(`init:${String(config.mode ?? 'unknown')}`);
+      }),
+      onConfigChange: vi.fn().mockImplementation(async (config) => {
+        calls.push(`reload:${String(config.mode ?? 'unknown')}`);
+      }),
+      onDestroy: vi.fn().mockResolvedValue(undefined),
+    };
+    const registry = new PluginRegistry();
+    registry.register(plugin);
+
+    await registry.updateConfig('custom-plugin', { mode: 'first' });
+    await registry.updateConfig('custom-plugin', { mode: 'second' });
+
+    expect(calls).toEqual(['init:first', 'reload:second']);
+    expect(plugin.onDestroy).not.toHaveBeenCalled();
+    expect(registry.getConfig('custom-plugin')).toEqual({ mode: 'second' });
+  });
+
   it('restores the previous runtime when a config update fails to reinitialize', async () => {
     let currentMode = 'initial';
     const initModes: string[] = [];
@@ -127,6 +150,35 @@ describe('PluginRegistry', () => {
     expect(currentMode).toBe('stable');
     expect(registry.getConfig('custom-plugin')).toEqual({ mode: 'stable' });
     expect(initModes).toEqual(['stable', 'broken', 'stable']);
+  });
+
+  it('rolls hot-reload plugins back to the previous config when in-place updates fail', async () => {
+    let currentMode = 'initial';
+    const reloadModes: string[] = [];
+    const plugin: Plugin = {
+      metadata: { name: 'custom-plugin', version: '1.0.0', priority: 50 },
+      onInit: vi.fn().mockImplementation(async (config) => {
+        currentMode = String(config.mode ?? 'initial');
+      }),
+      onConfigChange: vi.fn().mockImplementation(async (config) => {
+        const mode = String(config.mode ?? 'unknown');
+        reloadModes.push(mode);
+        if (mode === 'broken') {
+          throw new Error('broken reload');
+        }
+        currentMode = mode;
+      }),
+      onDestroy: vi.fn().mockResolvedValue(undefined),
+    };
+    const registry = new PluginRegistry();
+    registry.register(plugin);
+
+    await registry.updateConfig('custom-plugin', { mode: 'stable' });
+    await expect(registry.updateConfig('custom-plugin', { mode: 'broken' })).rejects.toThrow('broken reload');
+
+    expect(currentMode).toBe('stable');
+    expect(reloadModes).toEqual(['broken', 'stable']);
+    expect(registry.getConfig('custom-plugin')).toEqual({ mode: 'stable' });
   });
 
   it('records config revision history with metadata and current revision lookup', async () => {

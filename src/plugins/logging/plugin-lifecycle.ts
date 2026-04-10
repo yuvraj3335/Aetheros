@@ -53,12 +53,51 @@ export interface LoggingPluginState {
   eventBuffer: EventRingBuffer;
 }
 
+interface LoggingPluginSnapshot {
+  storedConfig: LoggingConfig;
+  policy: RuntimePolicy;
+  defaultRuntime: ChannelRuntime;
+  auditRuntime: ChannelRuntime;
+  defaultMasker: Masker | null;
+  auditMasker: Masker | null;
+  defaultProcessors: CompiledLoggingProcessor[];
+  auditProcessors: CompiledLoggingProcessor[];
+  defaultSamplingCounters: SamplingCounters;
+  auditSamplingCounters: SamplingCounters;
+  inspectorEnabled: boolean;
+  eventBuffer: EventRingBuffer;
+}
+
 export function createLoggingPluginState(defaultConfig?: LoggingConfig): LoggingPluginState {
   const baseConfig = cloneValue(defaultConfig ?? {});
   return {
     defaultConfig: baseConfig,
-    storedConfig: cloneValue(baseConfig),
-    policy: normalizeConfig(baseConfig),
+    ...buildEmptyLoggingPluginSnapshot(baseConfig),
+  };
+}
+
+export async function resetLoggingPluginState(state: LoggingPluginState): Promise<void> {
+  const currentSnapshot = captureRuntimeSnapshot(state);
+  await closeRuntimeSnapshot(currentSnapshot);
+  applyLoggingPluginSnapshot(state, buildEmptyLoggingPluginSnapshot(state.defaultConfig));
+}
+
+export async function initializeLoggingPluginState(
+  state: LoggingPluginState,
+  config: LoggingConfig,
+): Promise<void> {
+  const nextSnapshot = await buildInitializedLoggingPluginSnapshot(state.defaultConfig, config);
+  const previousSnapshot = captureRuntimeSnapshot(state);
+
+  applyLoggingPluginSnapshot(state, nextSnapshot);
+  await closeRuntimeSnapshot(previousSnapshot);
+}
+
+function buildEmptyLoggingPluginSnapshot(defaultConfig: LoggingConfig): LoggingPluginSnapshot {
+  const storedConfig = cloneValue(defaultConfig);
+  return {
+    storedConfig,
+    policy: normalizeConfig(storedConfig),
     defaultRuntime: createEmptyChannelRuntime(),
     auditRuntime: createEmptyChannelRuntime(),
     defaultMasker: null,
@@ -72,54 +111,105 @@ export function createLoggingPluginState(defaultConfig?: LoggingConfig): Logging
   };
 }
 
-export async function resetLoggingPluginState(state: LoggingPluginState): Promise<void> {
-  await Promise.all([
-    closeChannelRuntime(state.defaultRuntime),
-    closeChannelRuntime(state.auditRuntime),
-  ]);
+async function buildInitializedLoggingPluginSnapshot(
+  defaultConfig: LoggingConfig,
+  config: LoggingConfig,
+): Promise<LoggingPluginSnapshot> {
+  const storedConfig = mergeLoggingConfig(defaultConfig, config);
+  validateLoggingConfig(storedConfig);
 
-  state.defaultRuntime = createEmptyChannelRuntime();
-  state.auditRuntime = createEmptyChannelRuntime();
-  state.defaultMasker = null;
-  state.auditMasker = null;
-  state.defaultProcessors = [];
-  state.auditProcessors = [];
-  state.defaultSamplingCounters = emptySamplingCounters();
-  state.auditSamplingCounters = emptySamplingCounters();
+  const inspectorConfig = resolveInspectorConfig(storedConfig.inspector);
+  const policy = normalizeConfig(storedConfig);
+  const defaultMasker = policy.redaction.masking?.enabled
+    ? createMasker(policy.redaction.masking)
+    : null;
+  const auditMasker = policy.audit.redaction.masking?.enabled
+    ? createMasker(policy.audit.redaction.masking)
+    : null;
+  const defaultProcessors = compileLoggingProcessors(policy.processors, 'logging.processors');
+  const auditProcessors = compileLoggingProcessors(policy.audit.processors, 'logging.audit.processors');
+  let defaultRuntime: ChannelRuntime | null = null;
+  let auditRuntime: ChannelRuntime | null = null;
+
+  try {
+    defaultRuntime = createChannelRuntime(
+      policy,
+      'default',
+      buildRuleTemplateRuntimeOutputs(storedConfig, 'default'),
+    );
+    auditRuntime = createChannelRuntime(
+      policy.audit,
+      'audit',
+      buildRuleTemplateRuntimeOutputs(storedConfig, 'audit'),
+    );
+
+    return {
+      storedConfig,
+      policy,
+      defaultRuntime,
+      auditRuntime,
+      defaultMasker,
+      auditMasker,
+      defaultProcessors,
+      auditProcessors,
+      defaultSamplingCounters: emptySamplingCounters(),
+      auditSamplingCounters: emptySamplingCounters(),
+      inspectorEnabled: inspectorConfig.enabled,
+      eventBuffer: new EventRingBuffer(inspectorConfig.bufferSize),
+    };
+  } catch (error) {
+    await Promise.allSettled([
+      defaultRuntime ? closeChannelRuntime(defaultRuntime, { ignoreErrors: true }) : Promise.resolve(),
+      auditRuntime ? closeChannelRuntime(auditRuntime, { ignoreErrors: true }) : Promise.resolve(),
+    ]);
+    throw error;
+  }
 }
 
-export async function initializeLoggingPluginState(
+function applyLoggingPluginSnapshot(
   state: LoggingPluginState,
-  config: LoggingConfig,
+  snapshot: LoggingPluginSnapshot,
+): void {
+  state.storedConfig = snapshot.storedConfig;
+  state.policy = snapshot.policy;
+  state.defaultRuntime = snapshot.defaultRuntime;
+  state.auditRuntime = snapshot.auditRuntime;
+  state.defaultMasker = snapshot.defaultMasker;
+  state.auditMasker = snapshot.auditMasker;
+  state.defaultProcessors = snapshot.defaultProcessors;
+  state.auditProcessors = snapshot.auditProcessors;
+  state.defaultSamplingCounters = snapshot.defaultSamplingCounters;
+  state.auditSamplingCounters = snapshot.auditSamplingCounters;
+  state.inspectorEnabled = snapshot.inspectorEnabled;
+  state.eventBuffer = snapshot.eventBuffer;
+}
+
+function captureRuntimeSnapshot(state: LoggingPluginState): Pick<LoggingPluginSnapshot, 'defaultRuntime' | 'auditRuntime'> {
+  return {
+    defaultRuntime: state.defaultRuntime,
+    auditRuntime: state.auditRuntime,
+  };
+}
+
+async function closeRuntimeSnapshot(
+  snapshot: Pick<LoggingPluginSnapshot, 'defaultRuntime' | 'auditRuntime'>,
+  options: { ignoreErrors?: boolean } = {},
 ): Promise<void> {
-  const nextConfig = mergeLoggingConfig(state.defaultConfig, config);
-  validateLoggingConfig(nextConfig);
+  const errors: Error[] = [];
+  const results = await Promise.allSettled([
+    closeChannelRuntime(snapshot.defaultRuntime, options),
+    closeChannelRuntime(snapshot.auditRuntime, options),
+  ]);
 
-  await resetLoggingPluginState(state);
+  results.forEach((result) => {
+    if (result.status === 'rejected') {
+      errors.push(result.reason instanceof Error ? result.reason : new Error(String(result.reason)));
+    }
+  });
 
-  state.storedConfig = nextConfig;
-  const inspectorConfig = resolveInspectorConfig(state.storedConfig.inspector);
-  state.inspectorEnabled = inspectorConfig.enabled;
-  state.eventBuffer = new EventRingBuffer(inspectorConfig.bufferSize);
-  state.policy = normalizeConfig(state.storedConfig);
-  state.defaultMasker = state.policy.redaction.masking?.enabled
-    ? createMasker(state.policy.redaction.masking)
-    : null;
-  state.auditMasker = state.policy.audit.redaction.masking?.enabled
-    ? createMasker(state.policy.audit.redaction.masking)
-    : null;
-  state.defaultProcessors = compileLoggingProcessors(state.policy.processors, 'logging.processors');
-  state.auditProcessors = compileLoggingProcessors(state.policy.audit.processors, 'logging.audit.processors');
-  state.defaultRuntime = createChannelRuntime(
-    state.policy,
-    'default',
-    buildRuleTemplateRuntimeOutputs(state.storedConfig, 'default'),
-  );
-  state.auditRuntime = createChannelRuntime(
-    state.policy.audit,
-    'audit',
-    buildRuleTemplateRuntimeOutputs(state.storedConfig, 'audit'),
-  );
+  if (!options.ignoreErrors && errors.length > 0) {
+    throw new AggregateError(errors, 'Failed to close logging plugin runtime');
+  }
 }
 
 export function resolveEffectiveLoggingPolicy(

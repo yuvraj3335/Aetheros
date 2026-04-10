@@ -139,6 +139,37 @@ export class PluginRegistry {
 
     const previousConfig = cloneConfigValue(entry.config);
     const wasInitialized = entry.initialized;
+    const supportsHotReload = entry.initialized && typeof entry.plugin.onConfigChange === 'function';
+
+    if (supportsHotReload) {
+      entry.config = nextConfig;
+
+      try {
+        await entry.plugin.onConfigChange!(cloneConfigValue(nextConfig));
+        return this.recordConfigRevision(name, nextConfig, metadata);
+      } catch (error) {
+        entry.config = previousConfig;
+
+        try {
+          await entry.plugin.onConfigChange!(cloneConfigValue(previousConfig));
+        } catch (restoreError) {
+          const updateFailure = error instanceof Error ? error : new Error(String(error));
+          const rollbackFailure = restoreError instanceof Error ? restoreError : new Error(String(restoreError));
+          throw new Error(
+            `Failed to update plugin "${name}": ${
+              updateFailure.message
+            }. Rollback also failed: ${
+              rollbackFailure.message
+            }`,
+            {
+              cause: restoreError,
+            },
+          );
+        }
+
+        throw error;
+      }
+    }
 
     if (entry.initialized) {
       await this.destroyEntry(entry);

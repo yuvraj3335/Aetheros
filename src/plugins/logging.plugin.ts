@@ -136,6 +136,10 @@ export const createLoggingPlugin = (defaultConfig?: LoggingConfig): Plugin => {
       await initializeLoggingPluginState(state, config as LoggingConfig);
     },
 
+    onConfigChange: async (config: PluginConfig) => {
+      await initializeLoggingPluginState(state, config as LoggingConfig);
+    },
+
     onRequest: async (ctx: PlugContext) => {
       await runLoggingOnRequest(state, ctx);
     },

@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import type { Logger } from 'pino';
+import { describe, expect, it, vi } from 'vitest';
 import type { PlugContext, PlugRequest, PlugResponse } from '../../../../src/core/context.js';
+import { closeChannelRuntime } from '../../../../src/plugins/logging/channel-runtime.js';
 import {
   buildLoggingPluginRuntimeState,
   createLoggingPluginState,
@@ -123,5 +125,60 @@ describe('logging plugin lifecycle helpers', () => {
     } finally {
       await resetLoggingPluginState(state);
     }
+  });
+
+  it('awaits logger flush and still closes sibling outputs when one close fails', async () => {
+    let flushed = false;
+    const logger = {
+      flush: vi.fn((callback?: (error?: Error) => void) => {
+        setTimeout(() => {
+          flushed = true;
+          callback?.();
+        }, 5);
+      }),
+    } as unknown as Logger;
+    const httpClose = vi.fn(async () => {
+      if (!flushed) {
+        throw new Error('flush not awaited');
+      }
+
+      throw new Error('http close failed');
+    });
+    const otlpClose = vi.fn(async () => {
+      if (!flushed) {
+        throw new Error('flush not awaited');
+      }
+    });
+    const sinkClose = vi.fn(async () => {
+      if (!flushed) {
+        throw new Error('flush not awaited');
+      }
+    });
+
+    const failure = await closeChannelRuntime({
+      logger,
+      httpDeliveryManager: { close: httpClose } as NonNullable<ReturnType<typeof createLoggingPluginState>['defaultRuntime']['httpDeliveryManager']>,
+      otlpDeliveryManager: { close: otlpClose } as NonNullable<ReturnType<typeof createLoggingPluginState>['defaultRuntime']['otlpDeliveryManager']>,
+      sinks: [{
+        id: 'custom-sink',
+        type: 'custom-sink',
+        defaultsApplied: false,
+        routing: {},
+        instance: {
+          close: sinkClose,
+          enqueue: async () => undefined,
+          control: async (action) => ({ action, destinations: [] }),
+          getRuntimeState: () => ({ supportedActions: [], destinations: [] }),
+        },
+      }],
+    }).catch((error) => error as AggregateError);
+
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect(Array.from(failure.errors, (error) => error instanceof Error ? error.message : String(error))).toContain('http close failed');
+    expect(Array.from(failure.errors, (error) => error instanceof Error ? error.message : String(error))).not.toContain('flush not awaited');
+    expect(logger.flush).toHaveBeenCalledTimes(1);
+    expect(httpClose).toHaveBeenCalledTimes(1);
+    expect(otlpClose).toHaveBeenCalledTimes(1);
+    expect(sinkClose).toHaveBeenCalledTimes(1);
   });
 });
