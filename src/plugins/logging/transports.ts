@@ -207,6 +207,7 @@ export interface DeliveryConfig {
   template?: string;
   queue?: QueueDeliveryConfig;
   batch?: BatchDeliveryConfig;
+  shutdownFlushTimeoutMs?: number;
   retry?: RetryDeliveryConfig;
   spillover?: SpilloverDeliveryConfig;
   thresholds?: DeliveryThresholdsConfig;

@@ -204,8 +204,8 @@ export class OtlpDeliveryManager {
     };
   }
 
-  async close(): Promise<void> {
-    const sinkResults = await Promise.allSettled(this.sinks.map((sink) => sink.close()));
+  async close(options: { flushTimeoutMs?: number } = {}): Promise<void> {
+    const sinkResults = await Promise.allSettled(this.sinks.map((sink) => sink.close(options)));
     const errors = collectSettledErrors(sinkResults, 'OTLP delivery sink cleanup');
 
     try {

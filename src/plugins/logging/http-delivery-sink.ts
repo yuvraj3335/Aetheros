@@ -59,7 +59,7 @@ interface BatchPayload<TEvent> {
   headers: Record<string, string>;
 }
 
-const CLOSE_TIMEOUT_MS = 2000;
+const DEFAULT_CLOSE_TIMEOUT_MS = 2_000;
 
 export class HttpDeliverySink<TEvent> {
   private queue: QueueEntry<TEvent>[] = [];
@@ -224,7 +224,7 @@ export class HttpDeliverySink<TEvent> {
     return this.output.ruleOnly === true;
   }
 
-  async close(): Promise<void> {
+  async close(options: { flushTimeoutMs?: number } = {}): Promise<void> {
     this.closed = true;
     this.clearFlushTimer();
 
@@ -246,7 +246,7 @@ export class HttpDeliverySink<TEvent> {
 
     const timedOut = await Promise.race([
       flushPromise.then(() => false),
-      delay(CLOSE_TIMEOUT_MS, true),
+      delay(options.flushTimeoutMs ?? DEFAULT_CLOSE_TIMEOUT_MS, true),
     ]);
 
     if (timedOut && this.queue.length > 0) {

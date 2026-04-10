@@ -35,9 +35,60 @@ describe('logging HTTP delivery manager', () => {
 
     expect(delivery.queue.maxItems).toBe(5000);
     expect(delivery.batch.maxItems).toBe(200);
+    expect(delivery.shutdownFlushTimeoutMs).toBe(5_000);
     expect(delivery.retry.maxAttempts).toBe(5);
     expect(delivery.retry.maxFailures).toBe(10);
     expect(delivery.retry.statusCodes).toContain(503);
+  });
+
+  it('uses the configured shutdown flush timeout for HTTP sink close', async () => {
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        shutdownFlushTimeoutMs: 10,
+      },
+    );
+    const sink = ((manager as unknown as {
+      sinks: Array<{
+        queue: unknown[];
+        queuedBytes: number;
+        flushPromise: Promise<boolean> | null;
+        close(options?: { flushTimeoutMs?: number }): Promise<void>;
+      }>;
+    }).sinks[0]) as {
+      queue: unknown[];
+      queuedBytes: number;
+      flushPromise: Promise<boolean> | null;
+      close(options?: { flushTimeoutMs?: number }): Promise<void>;
+    };
+    let resolveFlush: ((value: boolean) => void) | null = null;
+
+    sink.queue = [{
+      event: { msg: 'pending' },
+      payload: { msg: 'pending' },
+      encoded: '{"msg":"pending"}',
+      bytes: 17,
+      enqueuedAt: Date.now(),
+    }];
+    sink.queuedBytes = 17;
+    sink.flushPromise = new Promise<boolean>((resolve) => {
+      resolveFlush = resolve;
+    });
+
+    const persistSpy = vi.spyOn(sink as object as { persistOrDrop: (entries: unknown[], reason: string) => Promise<void> }, 'persistOrDrop').mockResolvedValue(undefined);
+
+    await sink.close({ flushTimeoutMs: 10 });
+    resolveFlush?.(false);
+
+    expect(persistSpy).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ bytes: 17 })]),
+      'delivery shutdown flush timed out',
+    );
   });
 
   it('continues dispatcher cleanup after a sink close fails', async () => {

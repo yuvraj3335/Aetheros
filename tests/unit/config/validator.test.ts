@@ -551,6 +551,16 @@ describe('validatePluginConfig', () => {
     expect(result.valid).toBe(true);
   });
 
+  it('validates shutdown flush timeout delivery config', () => {
+    const result = validatePluginConfig('logging', {
+      delivery: {
+        shutdownFlushTimeoutMs: 7500,
+      },
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
   it('validates delivery threshold policies', () => {
     const result = validatePluginConfig('logging', {
       delivery: {
@@ -603,6 +613,21 @@ describe('validatePluginConfig', () => {
     expect(result.errors).toEqual(expect.arrayContaining([
       expect.objectContaining({
         path: '/config/delivery/spillover/path',
+      }),
+    ]));
+  });
+
+  it('rejects negative shutdown flush timeout delivery config', () => {
+    const result = validatePluginConfig('logging', {
+      delivery: {
+        shutdownFlushTimeoutMs: -1,
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        path: '/config/delivery/shutdownFlushTimeoutMs',
       }),
     ]));
   });

@@ -414,6 +414,7 @@
           },
           "additionalProperties": false
         },
+        "shutdownFlushTimeoutMs": { "type": "integer", "minimum": 0 },
         "retry": {
           "type": "object",
           "properties": {
@@ -498,6 +499,7 @@
           },
           "additionalProperties": false
         },
+        "shutdownFlushTimeoutMs": { "type": "integer", "minimum": 0 },
         "retry": {
           "type": "object",
           "properties": {

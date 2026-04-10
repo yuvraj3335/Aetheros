@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P86-T4
+> **Updated:** 2026-04-11 · **Active task:** P86-T5
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -24,6 +24,7 @@
 <!-- Changed 2026-04-11: completed P127-T4 by ignoring malformed `rules-stats` SSE payloads that omit `rules`, preserving the shared React Query rules cache during partial-event drift; the active task remains P86-T2. -->
 <!-- Changed 2026-04-11: completed P86-T2 by hot-swapping logging config/runtime state before retiring prior outputs, awaiting logger flushes, and closing sibling sinks/managers with all-settled cleanup; advanced the active task to P86-T3. -->
 <!-- Changed 2026-04-11: completed P86-T3 by redacting transport-auth failures before they surface through HTTP/OTLP delivery diagnostics/runtime state, validating builtin masking patterns against `safe-regex2` with a safer phone matcher, capping OTLP `AnyValue` recursion at 32 levels, and advancing the active task to P86-T4. -->
+<!-- Changed 2026-04-11: completed P86-T4 by evaluating slow 5xx responses against the stronger of slow/error sampling, adding a configurable 5s shutdown-only delivery flush timeout without regressing hot-reload teardown latency, and advancing the active task to P86-T5. -->
 
 ---
 

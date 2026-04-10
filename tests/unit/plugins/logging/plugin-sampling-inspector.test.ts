@@ -85,6 +85,43 @@ describe('logging plugin sampling and inspector runtime', () => {
     await plugin.onDestroy?.();
   });
 
+  it('captures slow 5xx responses when the error rate is higher than the slow rate', async () => {
+    const plugin = createLoggingPlugin();
+
+    await plugin.onInit?.({
+      preset: 'service',
+      sampling: {
+        successRate: 1.0,
+        errorRate: 1.0,
+        slowRequests: {
+          thresholdMs: 0,
+          rate: 0,
+          level: 'warn',
+        },
+      },
+    });
+
+    const { ctx, logger } = createMockContext({ id: 'slow-500-request' });
+    ctx.response.statusCode = 500;
+
+    await plugin.onResponse?.(ctx);
+
+    const runtime = plugin.getRuntimeState?.() as RuntimeState;
+    expect(runtime.channels.default.sampling.counters).toEqual(expect.objectContaining({
+      totalRequests: 1,
+      sampledResponses: 1,
+      droppedByErrorRate: 0,
+      droppedBySlowRate: 0,
+    }));
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'http.response',
+      statusCode: 500,
+      slow: true,
+    }));
+
+    await plugin.onDestroy?.();
+  });
+
   it('resets sampling counters on re-init', async () => {
     const plugin = createLoggingPlugin();
 

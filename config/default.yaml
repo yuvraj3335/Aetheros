@@ -197,6 +197,7 @@ plugins:
       #     overflow: 'drop-oldest'      # queue-full handling stays fail-open on the request path;
       #                                  # 'block' waits up to blockTimeoutMs for a flush before spilling/dropping if pressure remains
       #     blockTimeoutMs: 250
+      #   shutdownFlushTimeoutMs: 5000   # wait up to 5s on shutdown before spilling any still-queued delivery batches
       #   spillover:
       #     enabled: true                # opt-in disk spillover for prolonged downstream outages
       #     path: './data/logging-spillover'

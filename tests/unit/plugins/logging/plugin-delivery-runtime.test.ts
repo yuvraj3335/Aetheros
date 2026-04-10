@@ -53,6 +53,9 @@ describe('logging plugin delivery runtime', () => {
     });
 
     const runtime = plugin.getRuntimeState?.() as RuntimeState;
+    expect(runtime?.channels.default.delivery).toEqual(expect.objectContaining({
+      shutdownFlushTimeoutMs: 5_000,
+    }));
     expect(runtime?.channels.default.remote.http.destinations[0]).toEqual(expect.objectContaining({
       id: 'remote-main',
       sentEvents: 1,

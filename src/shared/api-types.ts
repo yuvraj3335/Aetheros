@@ -311,6 +311,7 @@ export interface LoggingChannelDeliveryConfigResponse {
   template?: string;
   queue: ResolvedDeliveryConfig['queue'];
   batch: ResolvedDeliveryConfig['batch'];
+  shutdownFlushTimeoutMs: ResolvedDeliveryConfig['shutdownFlushTimeoutMs'];
   retry: ResolvedDeliveryConfig['retry'];
   spillover: ResolvedDeliveryConfig['spillover'];
 }

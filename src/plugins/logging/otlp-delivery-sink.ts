@@ -60,7 +60,7 @@ interface BatchPayload {
   headers: Record<string, string>;
 }
 
-const CLOSE_TIMEOUT_MS = 2000;
+const DEFAULT_CLOSE_TIMEOUT_MS = 2_000;
 
 export class OtlpDeliverySink {
   private queue: QueueEntry[] = [];
@@ -442,7 +442,7 @@ export class OtlpDeliverySink {
     }
   }
 
-  async close(): Promise<void> {
+  async close(options: { flushTimeoutMs?: number } = {}): Promise<void> {
     this.closed = true;
     this.clearFlushTimer();
 
@@ -464,7 +464,7 @@ export class OtlpDeliverySink {
 
     const timedOut = await Promise.race([
       flushPromise.then(() => false),
-      delay(CLOSE_TIMEOUT_MS, true),
+      delay(options.flushTimeoutMs ?? DEFAULT_CLOSE_TIMEOUT_MS, true),
     ]);
 
     if (timedOut && this.queue.length > 0) {

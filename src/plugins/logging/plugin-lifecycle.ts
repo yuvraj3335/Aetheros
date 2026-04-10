@@ -58,6 +58,8 @@ interface LoggingPluginSnapshot {
   policy: RuntimePolicy;
   defaultRuntime: ChannelRuntime;
   auditRuntime: ChannelRuntime;
+  defaultShutdownFlushTimeoutMs: number;
+  auditShutdownFlushTimeoutMs: number;
   defaultMasker: Masker | null;
   auditMasker: Masker | null;
   defaultProcessors: CompiledLoggingProcessor[];
@@ -78,7 +80,7 @@ export function createLoggingPluginState(defaultConfig?: LoggingConfig): Logging
 
 export async function resetLoggingPluginState(state: LoggingPluginState): Promise<void> {
   const currentSnapshot = captureRuntimeSnapshot(state);
-  await closeRuntimeSnapshot(currentSnapshot);
+  await closeRuntimeSnapshot(currentSnapshot, { useShutdownTimeouts: true });
   applyLoggingPluginSnapshot(state, buildEmptyLoggingPluginSnapshot(state.defaultConfig));
 }
 
@@ -100,6 +102,8 @@ function buildEmptyLoggingPluginSnapshot(defaultConfig: LoggingConfig): LoggingP
     policy: normalizeConfig(storedConfig),
     defaultRuntime: createEmptyChannelRuntime(),
     auditRuntime: createEmptyChannelRuntime(),
+    defaultShutdownFlushTimeoutMs: 5_000,
+    auditShutdownFlushTimeoutMs: 5_000,
     defaultMasker: null,
     auditMasker: null,
     defaultProcessors: [],
@@ -148,6 +152,8 @@ async function buildInitializedLoggingPluginSnapshot(
       policy,
       defaultRuntime,
       auditRuntime,
+      defaultShutdownFlushTimeoutMs: policy.delivery.shutdownFlushTimeoutMs,
+      auditShutdownFlushTimeoutMs: policy.audit.delivery.shutdownFlushTimeoutMs,
       defaultMasker,
       auditMasker,
       defaultProcessors,
@@ -184,21 +190,37 @@ function applyLoggingPluginSnapshot(
   state.eventBuffer = snapshot.eventBuffer;
 }
 
-function captureRuntimeSnapshot(state: LoggingPluginState): Pick<LoggingPluginSnapshot, 'defaultRuntime' | 'auditRuntime'> {
+function captureRuntimeSnapshot(
+  state: LoggingPluginState,
+): Pick<
+  LoggingPluginSnapshot,
+  'defaultRuntime' | 'auditRuntime' | 'defaultShutdownFlushTimeoutMs' | 'auditShutdownFlushTimeoutMs'
+> {
   return {
     defaultRuntime: state.defaultRuntime,
     auditRuntime: state.auditRuntime,
+    defaultShutdownFlushTimeoutMs: state.policy.delivery.shutdownFlushTimeoutMs,
+    auditShutdownFlushTimeoutMs: state.policy.audit.delivery.shutdownFlushTimeoutMs,
   };
 }
 
 async function closeRuntimeSnapshot(
-  snapshot: Pick<LoggingPluginSnapshot, 'defaultRuntime' | 'auditRuntime'>,
-  options: { ignoreErrors?: boolean } = {},
+  snapshot: Pick<
+    LoggingPluginSnapshot,
+    'defaultRuntime' | 'auditRuntime' | 'defaultShutdownFlushTimeoutMs' | 'auditShutdownFlushTimeoutMs'
+  >,
+  options: { ignoreErrors?: boolean; useShutdownTimeouts?: boolean } = {},
 ): Promise<void> {
   const errors: Error[] = [];
   const results = await Promise.allSettled([
-    closeChannelRuntime(snapshot.defaultRuntime, options),
-    closeChannelRuntime(snapshot.auditRuntime, options),
+    closeChannelRuntime(snapshot.defaultRuntime, {
+      ignoreErrors: options.ignoreErrors,
+      flushTimeoutMs: options.useShutdownTimeouts ? snapshot.defaultShutdownFlushTimeoutMs : undefined,
+    }),
+    closeChannelRuntime(snapshot.auditRuntime, {
+      ignoreErrors: options.ignoreErrors,
+      flushTimeoutMs: options.useShutdownTimeouts ? snapshot.auditShutdownFlushTimeoutMs : undefined,
+    }),
   ]);
 
   results.forEach((result) => {

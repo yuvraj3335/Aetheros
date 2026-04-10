@@ -174,7 +174,7 @@ function normalizeCloseError(error: unknown): Error {
 
 export async function closeChannelRuntime(
   runtime: ChannelRuntime,
-  options: { ignoreErrors?: boolean } = {},
+  options: { ignoreErrors?: boolean; flushTimeoutMs?: number } = {},
 ): Promise<void> {
   const errors: Error[] = [];
 
@@ -185,8 +185,8 @@ export async function closeChannelRuntime(
   }
 
   const results = await Promise.allSettled([
-    runtime.httpDeliveryManager?.close(),
-    runtime.otlpDeliveryManager?.close(),
+    runtime.httpDeliveryManager?.close({ flushTimeoutMs: options.flushTimeoutMs }),
+    runtime.otlpDeliveryManager?.close({ flushTimeoutMs: options.flushTimeoutMs }),
     ...runtime.sinks.map((sink) => sink.instance.close()),
   ]);
 

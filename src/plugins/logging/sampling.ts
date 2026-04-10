@@ -26,6 +26,19 @@ export function shouldLogResponse(
   requestId: string,
 ): { shouldLog: boolean; level: LogLevel; slow: boolean; tier: SamplingTier } {
   const isSlow = durationMs >= policy.sampling.slowRequests.thresholdMs;
+  const isServerError = statusCode >= 500;
+  if (isSlow && isServerError) {
+    return {
+      shouldLog: deterministicSample(
+        requestId,
+        Math.max(policy.sampling.slowRequests.rate, policy.sampling.errorRate),
+      ),
+      level: 'error',
+      slow: true,
+      tier: 'error',
+    };
+  }
+
   if (isSlow && deterministicSample(requestId, policy.sampling.slowRequests.rate)) {
     return {
       shouldLog: true,

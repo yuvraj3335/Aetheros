@@ -55,6 +55,7 @@ export interface ResolvedDeliveryConfig {
     maxBytes: number;
     flushIntervalMs: number;
   };
+  shutdownFlushTimeoutMs: number;
   retry: {
     maxAttempts: number;
     maxFailures: number;
@@ -270,6 +271,7 @@ export function normalizeDeliveryConfig(config: DeliveryConfig | undefined): Res
       maxBytes: clampPositiveInteger(config?.batch?.maxBytes, 1_000_000),
       flushIntervalMs: config?.batch?.flushIntervalMs ?? 1000,
     },
+    shutdownFlushTimeoutMs: clampNonNegativeNumber(config?.shutdownFlushTimeoutMs, 5_000),
     retry: {
       maxAttempts: clampPositiveInteger(config?.retry?.maxAttempts, 5),
       maxFailures: clampPositiveInteger(config?.retry?.maxFailures, 10),
@@ -374,8 +376,8 @@ export class HttpDeliveryManager<TEvent = Record<string, unknown>> {
     };
   }
 
-  async close(): Promise<void> {
-    const sinkResults = await Promise.allSettled(this.sinks.map((sink) => sink.close()));
+  async close(options: { flushTimeoutMs?: number } = {}): Promise<void> {
+    const sinkResults = await Promise.allSettled(this.sinks.map((sink) => sink.close(options)));
     const errors = collectSettledErrors(sinkResults, 'HTTP delivery sink cleanup');
 
     try {

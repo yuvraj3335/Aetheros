@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OtlpDeliveryManager, resolveOtlpOutputs } from '../../../../src/plugins/logging/otlp-delivery.js';
+import { normalizeDeliveryConfig } from '../../../../src/plugins/logging/http-delivery.js';
 import {
   estimatePreparedOtlpExportEntryBytes,
   prepareOtlpExportEntry,
@@ -75,6 +76,64 @@ describe('logging OTLP delivery manager', () => {
       scopeName: 'aetheros.logging',
       scopeVersion: '4.0.0',
     }));
+  });
+
+  it('inherits the default shutdown flush timeout from the shared delivery config', () => {
+    expect(normalizeDeliveryConfig(undefined).shutdownFlushTimeoutMs).toBe(5_000);
+  });
+
+  it('uses the configured shutdown flush timeout for OTLP sink close', async () => {
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'http://collector:4318/v1/logs',
+        },
+      ],
+      {
+        shutdownFlushTimeoutMs: 10,
+      },
+      {
+        channel: 'default',
+        transport: 'otlp',
+      },
+    );
+    const sink = ((manager as unknown as {
+      sinks: Array<{
+        queue: unknown[];
+        queuedBytes: number;
+        flushPromise: Promise<boolean> | null;
+        close(options?: { flushTimeoutMs?: number }): Promise<void>;
+      }>;
+    }).sinks[0]) as {
+      queue: unknown[];
+      queuedBytes: number;
+      flushPromise: Promise<boolean> | null;
+      close(options?: { flushTimeoutMs?: number }): Promise<void>;
+    };
+    let resolveFlush: ((value: boolean) => void) | null = null;
+
+    const event = createEvent({ requestId: 'pending-shutdown', correlationId: 'pending-shutdown' });
+    sink.queue = [{
+      event,
+      prepared: prepareOtlpExportEntry(resolveOtlpOutputs([{ url: 'http://collector:4318/v1/logs' }])[0], event),
+      bytes: 128,
+      enqueuedAt: Date.now(),
+    }];
+    sink.queuedBytes = 128;
+    sink.flushPromise = new Promise<boolean>((resolve) => {
+      resolveFlush = resolve;
+    });
+
+    const persistSpy = vi.spyOn(sink as object as { persistOrDrop: (entries: unknown[], reason: string) => Promise<void> }, 'persistOrDrop').mockResolvedValue(undefined);
+
+    await sink.close({ flushTimeoutMs: 10 });
+    resolveFlush?.(false);
+
+    expect(persistSpy).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ bytes: 128 })]),
+      'delivery shutdown flush timed out',
+    );
   });
 
   it('continues dispatcher cleanup after a sink close fails', async () => {

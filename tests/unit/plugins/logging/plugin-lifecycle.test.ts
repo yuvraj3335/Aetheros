@@ -181,4 +181,37 @@ describe('logging plugin lifecycle helpers', () => {
     expect(otlpClose).toHaveBeenCalledTimes(1);
     expect(sinkClose).toHaveBeenCalledTimes(1);
   });
+
+  it('uses the configured shutdown flush timeout only during plugin teardown', async () => {
+    const state = createLoggingPluginState();
+    await initializeLoggingPluginState(state, {
+      outputs: {
+        stdout: { enabled: false },
+        http: [
+          {
+            id: 'remote-main',
+            url: 'https://logs.example.com/intake',
+          },
+        ],
+      },
+      delivery: {
+        shutdownFlushTimeoutMs: 10,
+      },
+    });
+
+    try {
+      const closeSpy = vi.spyOn(
+        state.defaultRuntime.httpDeliveryManager as object as {
+          close(options?: { flushTimeoutMs?: number }): Promise<void>;
+        },
+        'close',
+      ).mockResolvedValue(undefined);
+
+      await resetLoggingPluginState(state);
+
+      expect(closeSpy).toHaveBeenCalledWith({ flushTimeoutMs: 10 });
+    } finally {
+      await resetLoggingPluginState(state);
+    }
+  });
 });

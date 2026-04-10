@@ -253,6 +253,7 @@ describe('logging plugin config contract', () => {
       },
       delivery: {
         queue: { maxItems: 50, overflow: 'block' },
+        shutdownFlushTimeoutMs: 7_500,
         retry: { maxAttempts: 7, maxFailures: 11 },
       },
     });
@@ -265,6 +266,7 @@ describe('logging plugin config contract', () => {
     }));
     expect(policy.delivery.queue.maxItems).toBe(50);
     expect(policy.delivery.queue.overflow).toBe('block');
+    expect(policy.delivery.shutdownFlushTimeoutMs).toBe(7_500);
     expect(policy.delivery.retry.maxAttempts).toBe(7);
     expect(policy.delivery.retry.maxFailures).toBe(11);
   });

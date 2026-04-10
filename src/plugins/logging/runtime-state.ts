@@ -116,6 +116,7 @@ function describeChannelDeliveryConfig(policy: RuntimeChannelPolicy) {
     template: policy.deliveryTemplate,
     queue: { ...policy.delivery.queue },
     batch: { ...policy.delivery.batch },
+    shutdownFlushTimeoutMs: policy.delivery.shutdownFlushTimeoutMs,
     retry: {
       ...policy.delivery.retry,
       statusCodes: [...policy.delivery.retry.statusCodes],
