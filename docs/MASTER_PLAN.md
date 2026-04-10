@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P127-T3
+> **Updated:** 2026-04-11 · **Active task:** P127-T4
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -11,6 +11,7 @@
 <!-- Changed 2026-04-11: completed P128-T1 by enabling JSX-aware root typechecking, capturing the real lint/type/build baseline, and fixing the PeerCertificate CN compatibility blocker so build validation passes; advanced the active task to P127-T1. -->
 <!-- Changed 2026-04-11: completed P127-T1 by switching the shared React Query helper factories to UseQueryOptions-backed observer options, restoring useQuery compatibility, and locking the polling contract with focused tests; advanced the active task to P127-T2. -->
 <!-- Changed 2026-04-11: completed P127-T2 by re-exporting the shared LoggingConfig/CapturedEvent contract types plus the ConfigResponse alias from the api-types composition layer, clearing the TS2459 shared-import hole without introducing runtime cycles; advanced the active task to P127-T3. -->
+<!-- Changed 2026-04-11: completed P127-T3 by seeding the logging plugin query cache from the first delivery-health SSE payload so runtime health is visible before the full plugin detail query resolves; advanced the active task to P127-T4. -->
 
 ---
 

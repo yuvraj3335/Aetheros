@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createOperatorUiFixtures,
   createFirstRunOperatorUiFixtures,
   getLatestEventSource,
   installOperatorUiMocks,
@@ -299,6 +300,63 @@ describe('React operator UI shell', () => {
     await waitFor(() => {
       expect(screen.getByText('3 plugin(s), up 1h 0m')).toBeInTheDocument();
     });
+  });
+
+  it('hydrates delivery health from SSE when the plugin detail query has not resolved yet', async () => {
+    const fixtures = createOperatorUiFixtures();
+    let resolvePluginResponse: ((response: Response) => void) | undefined;
+    const pendingPluginResponse = new Promise<Response>((resolve) => {
+      resolvePluginResponse = resolve;
+    });
+
+    installOperatorUiMocks(fixtures, (requestUrl, method) => {
+      if (requestUrl.pathname === '/plugins/logging' && method === 'GET') {
+        return pendingPluginResponse;
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/');
+    await screen.findByRole('heading', { name: 'Overview' });
+
+    await waitFor(() => {
+      expect(screen.getByText('Logging loading')).toBeInTheDocument();
+    });
+
+    const source = getLatestEventSource();
+    act(() => {
+      source.emit('delivery-health', {
+        plugin: {
+          enabled: true,
+          runtime: {
+            deliveryHealth: {
+              ...fixtures.plugin.runtime.deliveryHealth,
+              overallHealth: 'retrying',
+            },
+            channels: fixtures.plugin.runtime.channels,
+            spilloverOperations: fixtures.plugin.runtime.spilloverOperations,
+            inspector: fixtures.plugin.runtime.inspector,
+          },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Logging active')).toBeInTheDocument();
+      expect(screen.getByText('retrying')).toBeInTheDocument();
+    });
+
+    fixtures.plugin.runtime.deliveryHealth = {
+      ...fixtures.plugin.runtime.deliveryHealth,
+      overallHealth: 'retrying',
+    };
+    resolvePluginResponse?.(new Response(JSON.stringify(fixtures.plugin), {
+      status: 200,
+      headers: {
+        'content-type': 'application/json',
+      },
+    }));
   });
 
   it('surfaces SSE reconnect state and resyncs live queries after the stream opens again', async () => {

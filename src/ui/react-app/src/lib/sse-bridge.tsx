@@ -15,7 +15,7 @@ function mergePluginPayload(
   incoming: OperatorUiSseEventMap['delivery-health']['plugin'],
 ): LoggingPluginDetailResponse | undefined {
   if (!current) {
-    return current;
+    return incoming;
   }
 
   return {
