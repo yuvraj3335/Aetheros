@@ -23,7 +23,7 @@
 <!-- Changed 2026-04-11: completed P86-T1 by adding configurable delivery circuit breakers across the HTTP/OTLP sinks, surfacing spillover-drop operator alerts through the existing delivery-health SSE/runtime path, and advancing the active task to P86-T2. -->
 <!-- Changed 2026-04-11: completed P127-T4 by ignoring malformed `rules-stats` SSE payloads that omit `rules`, preserving the shared React Query rules cache during partial-event drift; the active task remains P86-T2. -->
 <!-- Changed 2026-04-11: completed P86-T2 by hot-swapping logging config/runtime state before retiring prior outputs, awaiting logger flushes, and closing sibling sinks/managers with all-settled cleanup; advanced the active task to P86-T3. -->
-<!-- Changed 2026-04-11: completed P86-T3 by threading transport-auth error redaction through HTTP/OTLP delivery failures and diagnostics, then locking the existing builtin masking safety and OTLP AnyValue depth guards with focused regressions; advanced the active task to P86-T4. -->
+<!-- Changed 2026-04-11: completed P86-T3 by redacting transport-auth failures before they surface through HTTP/OTLP delivery diagnostics/runtime state, validating builtin masking patterns against `safe-regex2` with a safer phone matcher, capping OTLP `AnyValue` recursion at 32 levels, and advancing the active task to P86-T4. -->
 
 ---
 
