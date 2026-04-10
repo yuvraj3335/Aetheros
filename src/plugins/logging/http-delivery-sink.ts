@@ -59,6 +59,8 @@ interface BatchPayload<TEvent> {
   headers: Record<string, string>;
 }
 
+type FlushResult = 'delivered' | 'failed' | 'stopped';
+
 const DEFAULT_CLOSE_TIMEOUT_MS = 2_000;
 
 export class HttpDeliverySink<TEvent> {
@@ -66,6 +68,7 @@ export class HttpDeliverySink<TEvent> {
   private queuedBytes = 0;
   private flushTimer: NodeJS.Timeout | null = null;
   private flushPromise: Promise<boolean> | null = null;
+  private flushGeneration = 0;
   private closed = false;
   private retrying = false;
   private paused = false;
@@ -237,9 +240,7 @@ export class HttpDeliverySink<TEvent> {
       return;
     }
 
-    this.requestFlush();
-
-    const flushPromise = this.flushPromise;
+    const flushPromise = this.requestFlush();
     if (!flushPromise) {
       return;
     }
@@ -262,6 +263,7 @@ export class HttpDeliverySink<TEvent> {
     const changed = !this.paused;
     this.paused = true;
     this.retrying = false;
+    this.invalidateFlushGeneration();
     this.clearFlushTimer();
 
     return this.buildControlResult(
@@ -333,8 +335,8 @@ export class HttpDeliverySink<TEvent> {
       );
     }
 
-    this.requestFlush();
-    const flushed = this.flushPromise ? await this.flushPromise : true;
+    const flushPromise = this.requestFlush();
+    const flushed = flushPromise ? await flushPromise : true;
 
     return this.buildControlResult(
       'flush',
@@ -392,8 +394,8 @@ export class HttpDeliverySink<TEvent> {
       );
     }
 
-    this.requestFlush();
-    const replayed = this.flushPromise ? await this.flushPromise : true;
+    const flushPromise = this.requestFlush();
+    const replayed = flushPromise ? await flushPromise : true;
 
     return this.buildControlResult(
       'replay',
@@ -555,7 +557,7 @@ export class HttpDeliverySink<TEvent> {
   }
 
   private async waitForQueueCapacity(nextBytes: number): Promise<void> {
-    this.requestFlush();
+    const flushPromise = this.requestFlush();
 
     if (!this.isQueueFull(nextBytes)) {
       return;
@@ -566,13 +568,13 @@ export class HttpDeliverySink<TEvent> {
       return;
     }
 
-    if (!this.flushPromise) {
+    if (!flushPromise) {
       await delay(timeoutMs);
       return;
     }
 
     await Promise.race([
-      this.flushPromise.catch(() => undefined),
+      flushPromise.catch(() => undefined),
       delay(timeoutMs),
     ]);
   }
@@ -629,27 +631,36 @@ export class HttpDeliverySink<TEvent> {
     this.flushTimer = null;
   }
 
-  private requestFlush(): void {
+  private requestFlush(): Promise<boolean> | null {
     if (
       this.flushPromise
       || !this.canDrainAutomatically()
       || (this.queue.length === 0 && !this.spillover.hasItems)
     ) {
-      return;
+      return this.flushPromise;
     }
 
     this.clearFlushTimer();
-    this.flushPromise = this.flushLoop().finally(() => {
+    const generation = this.flushGeneration;
+    const flushLoopPromise = this.flushLoop(generation);
+    const trackedFlush = flushLoopPromise.finally(() => {
+      if (this.flushPromise !== trackedFlush) {
+        return;
+      }
+
       this.flushPromise = null;
       if (!this.closed && (this.queue.length > 0 || this.spillover.hasItems)) {
         this.scheduleFlush();
       }
     });
+    this.flushPromise = trackedFlush;
+
+    return trackedFlush;
   }
 
-  private async flushLoop(): Promise<boolean> {
+  private async flushLoop(generation: number): Promise<boolean> {
     while (this.queue.length > 0 || this.spillover.hasItems) {
-      if (this.paused) {
+      if (!this.canContinueFlush(generation)) {
         return false;
       }
 
@@ -666,17 +677,19 @@ export class HttpDeliverySink<TEvent> {
         this.spillover.beginReplay();
       }
 
-      const delivered = await this.sendBatchWithRetry(batch, replayBatch !== null);
+      const flushResult = await this.sendBatchWithRetry(batch, replayBatch !== null, generation);
       if (replayBatch) {
-        if (delivered) {
+        if (flushResult === 'delivered') {
           await this.spillover.ackBatch(replayBatch.spilloverBatch);
           this.spillover.endReplay(replayBatch.entries.length);
         } else {
           this.spillover.endReplay(0);
         }
+      } else if (flushResult === 'stopped') {
+        await this.restoreInterruptedBatch(batch.entries, 'delivery flush stopped before the queue drained');
       }
 
-      if (!delivered) {
+      if (flushResult !== 'delivered') {
         return false;
       }
     }
@@ -758,8 +771,16 @@ export class HttpDeliverySink<TEvent> {
     return this.output.secretPosture?.ready !== false;
   }
 
-  private async sendBatchWithRetry(batch: BatchPayload<TEvent>, replaying = false): Promise<boolean> {
+  private async sendBatchWithRetry(
+    batch: BatchPayload<TEvent>,
+    replaying = false,
+    generation = this.flushGeneration,
+  ): Promise<FlushResult> {
     for (let attempt = 1; attempt <= this.delivery.retry.maxAttempts; attempt += 1) {
+      if (!this.canContinueFlush(generation)) {
+        return 'stopped';
+      }
+
       this.lastAttemptAt = new Date().toISOString();
 
       try {
@@ -772,7 +793,7 @@ export class HttpDeliverySink<TEvent> {
           this.lastSuccessAt = new Date().toISOString();
           this.lastSuccessTs = Date.now();
           this.lastError = undefined;
-          return true;
+          return 'delivered';
         }
 
         const body = await readResponseBody(response);
@@ -783,12 +804,16 @@ export class HttpDeliverySink<TEvent> {
           if (!replaying) {
             await this.persistOrDrop(batch.entries, message);
           }
-          return false;
+          return 'failed';
         }
 
         this.markRetry(message);
         await this.waitForRetry(attempt);
       } catch (error) {
+        if (!this.canContinueFlush(generation)) {
+          return 'stopped';
+        }
+
         const message = this.sanitizeErrorMessage(error instanceof Error ? error.message : String(error));
         if (attempt === this.delivery.retry.maxAttempts) {
           this.markFailure(message);
@@ -796,7 +821,7 @@ export class HttpDeliverySink<TEvent> {
           if (!replaying) {
             await this.persistOrDrop(batch.entries, message);
           }
-          return false;
+          return 'failed';
         }
 
         this.markRetry(message);
@@ -804,7 +829,7 @@ export class HttpDeliverySink<TEvent> {
       }
     }
 
-    return false;
+    return 'failed';
   }
 
   private sanitizeErrorMessage(message: string): string {
@@ -881,6 +906,24 @@ export class HttpDeliverySink<TEvent> {
     return entries;
   }
 
+  private async restoreInterruptedBatch(entries: QueueEntry<TEvent>[], reason: string): Promise<void> {
+    if (entries.length === 0) {
+      return;
+    }
+
+    const additionalBytes = entries.reduce((total, entry) => total + entry.bytes, 0);
+    if (
+      (this.queue.length + entries.length) <= this.delivery.queue.maxItems
+      && (this.queuedBytes + additionalBytes) <= this.delivery.queue.maxBytes
+    ) {
+      this.queue.unshift(...entries);
+      this.queuedBytes += additionalBytes;
+      return;
+    }
+
+    await this.persistOrDrop(entries, reason);
+  }
+
   private dropEntries(entries: QueueEntry<TEvent>[], reason: string): void {
     this.droppedEvents += entries.length;
     this.lastError = reason;
@@ -908,6 +951,14 @@ export class HttpDeliverySink<TEvent> {
     }
     this.lastErrorAt = new Date().toISOString();
     this.lastFailureTs = Date.now();
+  }
+
+  private invalidateFlushGeneration(): void {
+    this.flushGeneration += 1;
+  }
+
+  private canContinueFlush(generation: number): boolean {
+    return generation === this.flushGeneration && !this.paused && !this.circuitBreakerOpen && this.isReadyForDelivery();
   }
 }
 

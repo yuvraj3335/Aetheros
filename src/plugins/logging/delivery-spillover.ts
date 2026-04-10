@@ -1,8 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { sanitizePathSegment } from './shared.js';
 
 export const DEFAULT_DELIVERY_SPILLOVER_PATH = './data/logging-spillover';
+const SPILLOVER_LOCK_TIMEOUT_MS = 30_000;
+const ACK_BATCH_DELETE_ATTEMPTS = 3;
+const ACK_BATCH_RETRY_DELAY_MS = 25;
 
 export interface ResolvedDeliverySpilloverConfig {
   enabled: boolean;
@@ -69,6 +73,12 @@ interface TrackedSpilloverFile {
   storedAt: string;
 }
 
+interface SpilloverLockWaiter {
+  resolve: (release: () => void) => void;
+  reject: (error: Error) => void;
+  timer: NodeJS.Timeout;
+}
+
 export interface DeliverySpilloverBatchItem<TPayload> {
   handle: string;
   storedAt: string;
@@ -94,7 +104,8 @@ export interface DeliverySpilloverPurgeResult {
 export class DeliverySpilloverStore<TPayload> {
   private readonly directoryPath?: string;
   private readonly trackedFiles: TrackedSpilloverFile[] = [];
-  private operationChain: Promise<void> = Promise.resolve();
+  private lockHeld = false;
+  private readonly lockQueue: SpilloverLockWaiter[] = [];
   private sequence = 0;
   private storedItems = 0;
   private storedBytes = 0;
@@ -170,58 +181,61 @@ export class DeliverySpilloverStore<TPayload> {
       return { stored: 0, rejected: payloads.length };
     }
 
-    return this.withLock(async () => {
-      let rejected = 0;
+    try {
+      return await this.withLock(async () => {
+        let rejected = 0;
 
-      for (const payload of payloads) {
-        const envelope: PersistedSpilloverEnvelope<TPayload> = {
-          version: 1,
-          storedAt: new Date().toISOString(),
-          bytes: Math.max(0, Math.floor(payload.bytes)),
-          data: payload.data,
+        for (const payload of payloads) {
+          const envelope: PersistedSpilloverEnvelope<TPayload> = {
+            version: 1,
+            storedAt: new Date().toISOString(),
+            bytes: Math.max(0, Math.floor(payload.bytes)),
+            data: payload.data,
+          };
+          const serialized = JSON.stringify(envelope);
+          const fileBytes = Buffer.byteLength(serialized);
+
+          if (!this.hasCapacityFor(fileBytes)) {
+            rejected += 1;
+            this.rejectedEvents += 1;
+            this.recordError(`Spillover capacity exceeded while handling ${reason}`);
+            continue;
+          }
+
+          const fileName = this.buildFileName();
+          const filePath = path.join(this.directoryPath!, fileName);
+
+          try {
+            await fs.promises.writeFile(filePath, serialized, 'utf8');
+            this.trackedFiles.push({
+              name: fileName,
+              path: filePath,
+              bytes: fileBytes,
+              storedAt: envelope.storedAt,
+            });
+            this.trackedFiles.sort((left, right) => left.name.localeCompare(right.name));
+            this.storedItems += 1;
+            this.storedBytes += fileBytes;
+            this.spooledEvents += 1;
+            this.lastSpillAt = envelope.storedAt;
+            this.lastError = undefined;
+          } catch (error) {
+            rejected += 1;
+            this.rejectedEvents += 1;
+            this.recordError(error instanceof Error ? error.message : String(error));
+          }
+        }
+
+        return {
+          stored: payloads.length - rejected,
+          rejected,
         };
-        const serialized = JSON.stringify(envelope);
-        const fileBytes = Buffer.byteLength(serialized);
-
-        if (!this.hasCapacityFor(fileBytes)) {
-          rejected += 1;
-          this.rejectedEvents += 1;
-          this.recordError(`Spillover capacity exceeded while handling ${reason}`);
-          continue;
-        }
-
-        const fileName = this.buildFileName();
-        const filePath = path.join(this.directoryPath!, fileName);
-
-        try {
-          await fs.promises.writeFile(filePath, serialized, 'utf8');
-          this.trackedFiles.push({
-            name: fileName,
-            path: filePath,
-            bytes: fileBytes,
-            storedAt: envelope.storedAt,
-          });
-          this.trackedFiles.sort((left, right) => left.name.localeCompare(right.name));
-          this.storedItems += 1;
-          this.storedBytes += fileBytes;
-          this.spooledEvents += 1;
-          this.lastSpillAt = envelope.storedAt;
-          this.lastError = undefined;
-        } catch (error) {
-          rejected += 1;
-          this.rejectedEvents += 1;
-          this.recordError(error instanceof Error ? error.message : String(error));
-        }
-      }
-
-      return {
-        stored: 0,
-        rejected,
-      };
-    }).then((result) => {
-      result.stored = payloads.length - result.rejected;
-      return result;
-    });
+      });
+    } catch (error) {
+      this.rejectedEvents += payloads.length;
+      this.recordError(error instanceof Error ? error.message : String(error));
+      return { stored: 0, rejected: payloads.length };
+    }
   }
 
   async loadBatch(
@@ -232,31 +246,36 @@ export class DeliverySpilloverStore<TPayload> {
       return { items: [], totalBytes: 0 };
     }
 
-    return this.withLock(async () => {
-      const items: DeliverySpilloverBatchItem<TPayload>[] = [];
-      let totalBytes = 0;
+    try {
+      return await this.withLock(async () => {
+        const items: DeliverySpilloverBatchItem<TPayload>[] = [];
+        let totalBytes = 0;
 
-      for (const file of [...this.trackedFiles]) {
-        const parsed = await this.readTrackedFile(file);
-        if (!parsed) {
-          continue;
+        for (const file of [...this.trackedFiles]) {
+          const parsed = await this.readTrackedFile(file);
+          if (!parsed) {
+            continue;
+          }
+
+          const nextBytes = totalBytes + parsed.bytes;
+          if (items.length > 0 && (items.length >= maxItems || nextBytes > maxBytes)) {
+            break;
+          }
+
+          items.push(parsed);
+          totalBytes = nextBytes;
+
+          if (items.length >= maxItems) {
+            break;
+          }
         }
 
-        const nextBytes = totalBytes + parsed.bytes;
-        if (items.length > 0 && (items.length >= maxItems || nextBytes > maxBytes)) {
-          break;
-        }
-
-        items.push(parsed);
-        totalBytes = nextBytes;
-
-        if (items.length >= maxItems) {
-          break;
-        }
-      }
-
-      return { items, totalBytes };
-    });
+        return { items, totalBytes };
+      });
+    } catch (error) {
+      this.recordError(error instanceof Error ? error.message : String(error));
+      return { items: [], totalBytes: 0 };
+    }
   }
 
   async ackBatch(batch: DeliverySpilloverBatch<TPayload>): Promise<void> {
@@ -267,16 +286,13 @@ export class DeliverySpilloverStore<TPayload> {
     await this.withLock(async () => {
       for (const item of batch.items) {
         const file = this.trackedFiles.find((candidate) => candidate.path === item.handle);
+        const deleted = await this.deleteAckedFile(item.handle);
         if (file) {
           this.removeTrackedFile(file.path, false);
         }
-
-        try {
-          await fs.promises.rm(item.handle, { force: true });
-        } catch (error) {
-          this.recordError(error instanceof Error ? error.message : String(error));
+        if (!deleted) {
+          this.recordError(`Failed to remove acknowledged spillover file ${path.basename(item.handle)} after ${ACK_BATCH_DELETE_ATTEMPTS} attempts`);
         }
-
       }
     });
   }
@@ -434,19 +450,83 @@ export class DeliverySpilloverStore<TPayload> {
     this.lastErrorAt = new Date().toISOString();
   }
 
+  private async deleteAckedFile(filePath: string): Promise<boolean> {
+    let lastError: string | undefined;
+
+    for (let attempt = 1; attempt <= ACK_BATCH_DELETE_ATTEMPTS; attempt += 1) {
+      try {
+        await fs.promises.rm(filePath, { force: true });
+        return true;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+        if (attempt < ACK_BATCH_DELETE_ATTEMPTS) {
+          await delay(ACK_BATCH_RETRY_DELAY_MS);
+        }
+      }
+    }
+
+    if (lastError) {
+      this.recordError(lastError);
+    }
+    return false;
+  }
+
   private async withLock<T>(operation: () => Promise<T>): Promise<T> {
-    const previous = this.operationChain;
-    let release!: () => void;
-    this.operationChain = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await previous;
+    const release = await this.acquireLock();
 
     try {
       return await operation();
     } finally {
       release();
     }
+  }
+
+  private acquireLock(): Promise<() => void> {
+    if (!this.lockHeld) {
+      this.lockHeld = true;
+      return Promise.resolve(this.createReleaseLock());
+    }
+
+    return new Promise<() => void>((resolve, reject) => {
+      const waiter: SpilloverLockWaiter = {
+        resolve: (nextRelease) => {
+          clearTimeout(waiter.timer);
+          resolve(nextRelease);
+        },
+        reject: (error) => {
+          clearTimeout(waiter.timer);
+          reject(error);
+        },
+        timer: setTimeout(() => {
+          const index = this.lockQueue.indexOf(waiter);
+          if (index >= 0) {
+            this.lockQueue.splice(index, 1);
+          }
+          reject(new Error(`Timed out waiting ${SPILLOVER_LOCK_TIMEOUT_MS}ms for the spillover lock`));
+        }, SPILLOVER_LOCK_TIMEOUT_MS),
+      };
+      waiter.timer.unref();
+      this.lockQueue.push(waiter);
+    });
+  }
+
+  private createReleaseLock(): () => void {
+    let released = false;
+
+    return () => {
+      if (released) {
+        return;
+      }
+      released = true;
+
+      const next = this.lockQueue.shift();
+      if (next) {
+        next.resolve(this.createReleaseLock());
+        return;
+      }
+
+      this.lockHeld = false;
+    };
   }
 }
 

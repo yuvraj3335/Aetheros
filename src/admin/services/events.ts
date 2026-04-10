@@ -57,7 +57,7 @@ export function createEventsService(ctx: EventsServiceContext): EventsService {
     }
 
     const parsed = Number(value);
-    if (!Number.isInteger(parsed)) {
+    if (!Number.isSafeInteger(parsed)) {
       return { error: `Query parameter "${name}" must be an integer` };
     }
 
@@ -109,7 +109,7 @@ export function createEventsService(ctx: EventsServiceContext): EventsService {
       }
 
       const payload = built.payload ?? {};
-      const limit = parseOptionalIntegerParam(query.limit, 'limit', { min: 1, max: 500, clampMax: true });
+      const limit = parseOptionalIntegerParam(query.limit, 'limit', { min: 1, max: 1000, clampMax: true });
       if (limit.error) {
         throw new AdminServiceError(400, limit.error);
       }

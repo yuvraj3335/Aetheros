@@ -71,6 +71,24 @@ describe('Admin API events routes', () => {
     expect(harness.plugin.controlRuntime).not.toHaveBeenCalled();
   });
 
+  it('GET /events/recent clamps large limits to 1000 before hitting the logging runtime', async () => {
+    (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: true,
+      events: [],
+      stats: { enabled: true, bufferSize: 200, currentCount: 0, totalCaptured: 0, oldestSeq: null, newestSeq: null },
+    });
+
+    const res = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/events/recent?limit=5000',
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect((harness.plugin.controlRuntime as ReturnType<typeof vi.fn>)).toHaveBeenCalledWith('inspector-query', {
+      limit: 1000,
+    });
+  });
+
   it('GET /events/recent returns structured errors when inspector queries fail', async () => {
     (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockRejectedValueOnce('inspector offline');
 

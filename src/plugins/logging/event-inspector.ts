@@ -120,8 +120,10 @@ export interface EventBufferStats {
 const DEFAULT_BUFFER_SIZE = 200;
 const MAX_BUFFER_SIZE = 2000;
 const MIN_BUFFER_SIZE = 10;
+const MAX_RECENT_EVENT_RESULTS = 1000;
 const DEFAULT_TOP_PATHS = 5;
 const MAX_TOP_PATHS = 20;
+const SEQ_REBASE_THRESHOLD = Number.MAX_SAFE_INTEGER - MAX_BUFFER_SIZE;
 
 interface BufferedCapturedEvent extends CapturedEvent {
   simulation?: InspectorSimulationRequestSnapshot;
@@ -144,8 +146,12 @@ export class EventRingBuffer {
   }
 
   push(entry: Omit<BufferedCapturedEvent, 'seq' | 'capturedAt'>): void {
+    if (this.seq >= SEQ_REBASE_THRESHOLD) {
+      this.rebaseSequenceNumbers();
+    }
+
     this.seq += 1;
-    this.totalCaptured += 1;
+    this.totalCaptured = Math.min(Number.MAX_SAFE_INTEGER, this.totalCaptured + 1);
     const captured: BufferedCapturedEvent = {
       ...entry,
       seq: this.seq,
@@ -159,7 +165,7 @@ export class EventRingBuffer {
   }
 
   getRecent(options?: EventFilterOptions): CapturedEvent[] {
-    return this.collectMatches(options, options?.limit ?? this.size).map(toCapturedEvent);
+    return this.collectMatches(options, resolveRecentEventLimit(options?.limit, this.size)).map(toCapturedEvent);
   }
 
   getAggregation(options?: EventAggregateOptions): EventAggregationSummary {
@@ -170,7 +176,7 @@ export class EventRingBuffer {
   }
 
   getSimulationSnapshot(seq: number): InspectorSimulationRequestSnapshot | null {
-    if (!Number.isFinite(seq) || seq < 1) {
+    if (!Number.isSafeInteger(seq) || seq < 1) {
       return null;
     }
 
@@ -234,6 +240,29 @@ export class EventRingBuffer {
 
     return result;
   }
+
+  private rebaseSequenceNumbers(): void {
+    if (this.count === 0) {
+      this.seq = 0;
+      return;
+    }
+
+    const oldestIndex = (this.writeIndex - this.count + this.size) % this.size;
+    let nextSeq = 1;
+
+    for (let i = 0; i < this.count; i += 1) {
+      const index = (oldestIndex + i) % this.size;
+      const entry = this.buffer[index];
+      if (!entry) {
+        continue;
+      }
+
+      entry.seq = nextSeq;
+      nextSeq += 1;
+    }
+
+    this.seq = this.count;
+  }
 }
 
 function matchesFilter(
@@ -268,6 +297,15 @@ function toCapturedEvent(entry: BufferedCapturedEvent): CapturedEvent {
     durationMs: entry.durationMs,
     event: cloneValue(entry.event),
   };
+}
+
+function resolveRecentEventLimit(limit: number | undefined, fallback: number): number {
+  const normalizedFallback = Math.max(1, Math.min(MAX_RECENT_EVENT_RESULTS, Math.floor(fallback)));
+  if (limit === undefined || !Number.isFinite(limit)) {
+    return normalizedFallback;
+  }
+
+  return Math.max(1, Math.min(MAX_RECENT_EVENT_RESULTS, Math.floor(limit)));
 }
 
 function cloneValue<T>(value: T): T {

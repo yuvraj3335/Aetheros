@@ -180,6 +180,18 @@ describe('EventRingBuffer', () => {
     expect(limited[0].seq).toBe(10);
   });
 
+  it('caps recent-event queries at 1000 results even when a larger limit is requested', () => {
+    buffer = new EventRingBuffer(2000);
+    for (let i = 0; i < 1500; i += 1) {
+      buffer.push(makeEntry({ path: `/bulk/${i}` }));
+    }
+
+    const limited = buffer.getRecent({ limit: 1500 });
+    expect(limited).toHaveLength(1000);
+    expect(limited[0].seq).toBe(1500);
+    expect(limited[999].seq).toBe(501);
+  });
+
   it('combines filters', () => {
     buffer = new EventRingBuffer(50);
     buffer.push(makeEntry({ channel: 'http', statusCode: 200 }));
@@ -314,6 +326,28 @@ describe('EventRingBuffer', () => {
         maxMs: 125,
       },
     ]);
+  });
+
+  it('rebases sequence numbers before they can overflow safe integers', () => {
+    buffer = new EventRingBuffer(50);
+    buffer.push(makeEntry({ path: '/before/1' }));
+    buffer.push(makeEntry({ path: '/before/2' }));
+
+    const internals = buffer as unknown as {
+      seq: number;
+      totalCaptured: number;
+    };
+    internals.seq = Number.MAX_SAFE_INTEGER - 1;
+    internals.totalCaptured = Number.MAX_SAFE_INTEGER;
+
+    buffer.push(makeEntry({ path: '/after/rebase' }));
+
+    expect(buffer.getRecent().slice(0, 3).map((event) => event.seq)).toEqual([3, 2, 1]);
+    expect(buffer.getStats()).toEqual(expect.objectContaining({
+      newestSeq: 3,
+      oldestSeq: 1,
+      totalCaptured: Number.MAX_SAFE_INTEGER,
+    }));
   });
 });
 

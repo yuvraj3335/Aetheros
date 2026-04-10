@@ -22,13 +22,13 @@ describe('events and metrics services', () => {
     const service = createEventsService({ logging: plugin });
 
     await service.getRecentEvents({
-      limit: '900',
+      limit: '1500',
       statusMin: '200',
     });
 
     expect(plugin.controlRuntime).toHaveBeenCalledWith('inspector-query', {
       statusMin: 200,
-      limit: 500,
+      limit: 1000,
     });
   });
 

@@ -67,6 +67,12 @@
 |-------|-------------|-----------|
 | P85 | Admin mutation queue serialization, SSE teardown/idle-timeout safety, proxy stream truncation/backpressure handling, atomic rule snapshots, timeout fencing plus rule limits, and bounded upstream keep-alive pools | 2026-04-11 |
 
+## Logging Delivery Reliability (P86)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P86 | Delivery circuit breakers and spillover alerting, hot-reload/sink cleanup hardening, transport-auth/masking/OTLP serialization safety, slow-5xx sampling plus shutdown flush coordination, and spillover-lock/HTTP-sink/inspector-bounds hardening | 2026-04-11 |
+
 ## Enterprise UI Recovery — Round 2 (P80, P89–P93, P99–P106, P110–P119, P120–P124)
 
 All UI redesign, layout, typography, component migration, and design-system phases (P80, P89–P93, P99–P106, P110–P119, P120–P124) are complete as of **2026-04-05**. The UI uses React + Vite + shadcn/ui + Tailwind CSS v4, served by Fastify from compiled static assets. The operator UI passed the final Recovery II certification sweep under `output/playwright/p119-t2/`. The user has since performed additional manual aesthetic polish beyond what was implemented by agents.

@@ -91,6 +91,58 @@ describe('logging HTTP delivery manager', () => {
     );
   });
 
+  it('forces flush actions to await the active flush promise returned by requestFlush', async () => {
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      undefined,
+    );
+    const sink = ((manager as unknown as {
+      sinks: Array<{
+        queue: unknown[];
+        queuedBytes: number;
+        flushPromise: Promise<boolean> | null;
+        flush(): Promise<{ ok: boolean; changed: boolean; action: string }>;
+        requestFlush(): Promise<boolean> | null;
+      }>;
+    }).sinks[0]) as {
+      queue: unknown[];
+      queuedBytes: number;
+      flushPromise: Promise<boolean> | null;
+      flush(): Promise<{ ok: boolean; changed: boolean; action: string }>;
+      requestFlush(): Promise<boolean> | null;
+    };
+    const activeFlush = Promise.resolve(false);
+
+    sink.queue = [{
+      event: { msg: 'pending' },
+      payload: { msg: 'pending' },
+      encoded: '{"msg":"pending"}',
+      bytes: 17,
+      enqueuedAt: Date.now(),
+    }];
+    sink.queuedBytes = 17;
+    sink.flushPromise = activeFlush;
+
+    const requestFlushSpy = vi.spyOn(sink, 'requestFlush').mockImplementation(() => {
+      sink.flushPromise = null;
+      return activeFlush;
+    });
+
+    const result = await sink.flush();
+
+    expect(requestFlushSpy).toHaveBeenCalledTimes(1);
+    expect(result).toEqual(expect.objectContaining({
+      ok: false,
+      changed: false,
+      action: 'flush',
+    }));
+  });
+
   it('continues dispatcher cleanup after a sink close fails', async () => {
     const firstSinkClose = vi.fn().mockRejectedValue(new Error('first sink close failed'));
     const secondSinkClose = vi.fn().mockResolvedValue(undefined);
@@ -685,6 +737,58 @@ describe('logging HTTP delivery manager', () => {
     expect(runtime.sentEvents).toBe(1);
     expect(runtime.retriedBatches).toBe(1);
     expect(runtime.health).toBe('healthy');
+
+    await manager.close();
+  });
+
+  it('stops HTTP retries after a destination is paused and restores the interrupted batch', async () => {
+    fetchMock.mockResolvedValue(new Response('busy', { status: 503 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'remote-main',
+          url: 'https://logs.example.com/intake',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+        retry: {
+          maxAttempts: 5,
+          initialDelayMs: 20,
+          maxDelayMs: 20,
+        },
+      },
+    );
+
+    await manager.enqueue({ msg: 'pause-during-retry' });
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    const pause = await manager.control('pause', { destinationId: 'remote-main' });
+    expect(pause.destinations[0]).toEqual(expect.objectContaining({
+      ok: true,
+      changed: true,
+      runtime: expect.objectContaining({
+        paused: true,
+      }),
+    }));
+
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      health: 'paused',
+      queueSize: 1,
+      sentEvents: 0,
+      failedBatches: 0,
+      retriedBatches: 1,
+    }));
 
     await manager.close();
   });
