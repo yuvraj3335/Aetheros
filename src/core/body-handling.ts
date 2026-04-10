@@ -46,6 +46,23 @@ export class RequestBodyTooLargeError extends Error {
   }
 }
 
+function drainBufferedRequestBody(req: http.IncomingMessage, maxBytes: number): Buffer | null {
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  for (let chunk = req.read(); chunk !== null; chunk = req.read()) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buffer.length;
+    if (totalBytes > maxBytes) {
+      throw new RequestBodyTooLargeError(totalBytes, maxBytes);
+    }
+
+    chunks.push(buffer);
+  }
+
+  return chunks.length > 0 ? Buffer.concat(chunks) : null;
+}
+
 function getSingleHeaderValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -166,6 +183,20 @@ export function resolveProxyResponsePlan(
 
 export function readRequestBody(req: http.IncomingMessage, maxBytes: number): Promise<Buffer | null> {
   return new Promise((resolve, reject) => {
+    if (req.destroyed && !req.complete) {
+      reject(new Error('Request aborted while buffering body'));
+      return;
+    }
+
+    if (req.readableEnded || req.complete) {
+      try {
+        resolve(drainBufferedRequestBody(req, maxBytes));
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+      return;
+    }
+
     const chunks: Buffer[] = [];
     let totalBytes = 0;
     let settled = false;
@@ -226,8 +257,8 @@ export function readRequestBody(req: http.IncomingMessage, maxBytes: number): Pr
     };
 
     req.on('data', onData);
-    req.on('end', onEnd);
-    req.on('error', onError);
-    req.on('close', onClose);
+    req.once('end', onEnd);
+    req.once('error', onError);
+    req.once('close', onClose);
   });
 }

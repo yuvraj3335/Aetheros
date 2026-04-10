@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P85 — Core proxy and admin concurrency/safety hardening
-> **Current Task:** P85-T3 — Fix proxy stream error + backpressure
-> **Overall Status:** 62 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P85-T4 — Non-atomic state update + type safety
+> **Overall Status:** 61 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -15,7 +15,7 @@
 | P82 | Enterprise security posture — SBOM/supply chain | 0 |
 | P83 | Documentation consistency and staleness cleanup | 3 |
 | P84 | Test coverage expansion for enterprise scenarios | 3 |
-| P85 | Core proxy and admin concurrency/safety hardening | 4 |
+| P85 | Core proxy and admin concurrency/safety hardening | 3 |
 | P86 | Logging delivery reliability and safety hardening | 5 |
 | P87 | SSRF and input validation hardening | 3 |
 | P88 | React UI robustness and error resilience | 4 |
@@ -31,7 +31,7 @@
 | P127 | UI/Backend runtime type safety | 3 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 62 |
+| Total | Active roadmap | 61 |
 
 ---
 
@@ -39,6 +39,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P85-T3 Fix proxy stream error + backpressure | done | 2026-04-11 | 2026-04-11 | `src/core/{body-handling,proxy}.ts`, `tests/unit/core/{body-handling,proxy}.test.ts`, `tests/integration/proxy.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/core/body-handling.test.ts tests/unit/core/proxy.test.ts tests/integration/proxy.test.ts tests/integration/server.test.ts`; `npm test` | Replaced the streamed `pipe(...)` path with explicit lifecycle handling so truncated upstream responses now abort the downstream client instead of hanging, downstream backpressure pauses and resumes upstream reads explicitly, downstream disconnects tear down the upstream promptly, and request-body buffering now drains already-ended requests instead of leaving impossible listeners behind. |
 | P85-T2 Fix SSE pump/close race + idle timeout | done | 2026-04-11 | 2026-04-11 | `src/{admin/routes/{index,sse},admin/server,admin/services/sse,config/{loader,schema}.ts,generated/admin-api.ts}`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `tests/unit/{admin/{openapi,sse-route,services/sse.service},config/{loader,validator}}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/services/sse.service.test.ts tests/unit/admin/sse-route.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts`; `npm test` | Reworked the admin SSE route into a single scheduled pump with idempotent teardown so close races stop arming orphaned timers, wrapped the last unprotected health collector, added a config-backed `admin.http.sse.idleTimeoutMs` override with a 30-minute default plus a 50-stream cap, and locked the behavior with route/service/config/OpenAPI regressions. |
 | P85-T1 Fix mutation lock race | done | 2026-04-11 | 2026-04-11 | `src/admin/services/{mutation-queue,plugins,rules}.ts`, `tests/unit/admin/{admin-api.rules,services/{plugin,rules}.service}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/services/rules.service.test.ts tests/unit/admin/services/plugin.service.test.ts tests/unit/admin/admin-api.rules.test.ts`; `npm run lint`; `npm test` | Replaced the duplicated inline mutation locks with a shared serial mutation queue for admin rule/plugin writes, then added 10-request concurrency regressions at the service and rules-route layers so overlapping creates/config updates keep every write and return unique rule ids. |
 | P87-T4 YAML anchor alias DoS | done | 2026-04-11 | 2026-04-11 | `package.json`, `package-lock.json`, `src/{config/loader,admin/openapi}.ts`, `tests/unit/{config/loader,admin/openapi}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/config/loader.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Swapped the vulnerable runtime YAML parse sites over to the alias-bounded `yaml` parser with a `maxAliasCount` of 50, added explicit config/OpenAPI parse errors, and locked the mitigation with regressions that reject resource-exhaustion alias payloads during startup/admin schema loading. |
@@ -74,7 +75,6 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P85-T3 Fix proxy stream error + backpressure | pending | P85-T2 | `proxy.ts:243-272` — truncated silent response; `body-handling.ts:228-231` — 4 listener leak; no backpressure |
 | P85-T4 Non-atomic state update + type safety | pending | P85-T3 | `rules.ts:296-308` — non-atomic; `events.ts:114+` — unsafe double casts; `sse.ts:91` — void suppresses rejections |
 | P85-T5 Pipeline timer/promise leak + rule limits | pending | P85-T4 | `pipeline.ts:6-18` — timeout leaks original promise; no max rule count; non-atomic stats counters |
 | P85-T6 HTTP agent keepAliveTimeout + maxFreeSockets | pending | P85-T5 | `proxy.ts:132-133` — no `keepAliveTimeout` → ECONNRESET on rolling deploys; no `maxFreeSockets` |

@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P85-T3
+> **Updated:** 2026-04-11 · **Active task:** P85-T4
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -16,6 +16,7 @@
 <!-- Changed 2026-04-11: completed P87-T4 by moving config/OpenAPI YAML parsing to an alias-bounded parser with explicit failure handling, adding DoS regressions, and advancing the active task to P85-T1. -->
 <!-- Changed 2026-04-11: completed P85-T1 by replacing the duplicated admin mutation locks with a shared serial queue and adding 10-request rule/config concurrency regressions; advanced the active task to P85-T2. -->
 <!-- Changed 2026-04-11: completed P85-T2 by serializing SSE pump teardown, adding config-backed SSE idle expiry plus a 50-stream cap, and advancing the active task to P85-T3. -->
+<!-- Changed 2026-04-11: completed P85-T3 by replacing implicit proxy piping with explicit stream lifecycle handling, adding truncation/backpressure/client-abort regressions, and advancing the active task to P85-T4. -->
 
 ---
 

@@ -233,6 +233,70 @@ describe('ProxyManager', () => {
     expect(clientBody).toBe('buffer-me');
   });
 
+  it('pauses streamed writes until the downstream response drains', async () => {
+    const writeOffsets: number[] = [];
+
+    const { server: backend, port: backendPort } = await startTestBackend((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.write('first-');
+      setTimeout(() => res.write('second-'), 5);
+      setTimeout(() => res.end('third'), 10);
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({ target: `http://127.0.0.1:${backendPort}` });
+    proxies.push(proxy);
+
+    const { clientBody, cleanup } = await createStreamingProxyRequest(
+      proxy,
+      backendPort,
+      '/backpressure',
+      {
+        streamResponse: true,
+        captureResponseBody: false,
+      },
+      `http://127.0.0.1:${backendPort}`,
+      (frontResponse) => {
+        const originalWrite = frontResponse.write.bind(frontResponse);
+        let firstWriteAt = 0;
+        let writeCount = 0;
+
+        frontResponse.write = ((chunk: unknown, encoding?: unknown, callback?: unknown) => {
+          if (writeCount === 0) {
+            firstWriteAt = Date.now();
+          }
+          writeOffsets.push(Date.now() - firstWriteAt);
+          writeCount += 1;
+
+          let result: boolean;
+          if (typeof encoding === 'function') {
+            result = originalWrite(chunk as never, encoding as never);
+          } else if (callback !== undefined) {
+            result = originalWrite(chunk as never, encoding as never, callback as never);
+          } else if (encoding !== undefined) {
+            result = originalWrite(chunk as never, encoding as never);
+          } else {
+            result = originalWrite(chunk as never);
+          }
+
+          if (writeCount === 1) {
+            setTimeout(() => {
+              frontResponse.emit('drain');
+            }, 60);
+            return false;
+          }
+
+          return result;
+        }) as typeof frontResponse.write;
+      },
+    );
+    cleanup();
+
+    expect(clientBody).toBe('first-second-third');
+    expect(writeOffsets).toHaveLength(3);
+    expect(writeOffsets[1]).toBeGreaterThanOrEqual(40);
+  });
+
   // Helper: creates a real HTTP server, sends a request, creates a context, and proxies
   async function createProxyRequest(
     proxy: ProxyManager,
@@ -312,11 +376,13 @@ describe('ProxyManager', () => {
     path: string,
     options: { streamResponse: true; captureResponseBody: boolean; maxCaptureBytes?: number },
     targetUrl = `http://127.0.0.1:${backendPort}`,
+    decorateResponse?: (res: http.ServerResponse) => void,
   ): Promise<{ ctx: ReturnType<typeof createContext>; clientBody: string; cleanup: () => void }> {
     return new Promise((resolve) => {
       let currentContext: ReturnType<typeof createContext> | null = null;
 
       const frontServer = http.createServer(async (req, res) => {
+        decorateResponse?.(res);
         const ctx = createContext(req, res, { targetUrl });
         currentContext = ctx;
 

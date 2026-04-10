@@ -40,6 +40,92 @@ function httpRequest(
   });
 }
 
+function closeServer(server: http.Server): Promise<void> {
+  return new Promise((resolve) => {
+    server.close(() => resolve());
+  });
+}
+
+function streamingHttpRequestWithLifecycle(
+  url: string,
+): Promise<{
+  statusCode: number;
+  headers: http.IncomingHttpHeaders;
+  body: string;
+  aborted: boolean;
+  errorMessage?: string;
+}> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const timeout = setTimeout(() => {
+      reject(new Error('Timed out waiting for streamed response lifecycle'));
+    }, 2000);
+    timeout.unref();
+
+    const req = http.request({
+      hostname: parsed.hostname,
+      port: parsed.port,
+      path: parsed.pathname + parsed.search,
+      method: 'GET',
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      let settled = false;
+
+      const finish = (result: {
+        statusCode: number;
+        headers: http.IncomingHttpHeaders;
+        body: string;
+        aborted: boolean;
+        errorMessage?: string;
+      }) => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        clearTimeout(timeout);
+        resolve(result);
+      };
+
+      res.on('data', (chunk) => {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      });
+      res.on('end', () => {
+        finish({
+          statusCode: res.statusCode ?? 0,
+          headers: res.headers,
+          body: Buffer.concat(chunks).toString(),
+          aborted: false,
+        });
+      });
+      res.on('aborted', () => {
+        finish({
+          statusCode: res.statusCode ?? 0,
+          headers: res.headers,
+          body: Buffer.concat(chunks).toString(),
+          aborted: true,
+          errorMessage: 'aborted',
+        });
+      });
+      res.on('error', (error) => {
+        finish({
+          statusCode: res.statusCode ?? 0,
+          headers: res.headers,
+          body: Buffer.concat(chunks).toString(),
+          aborted: true,
+          errorMessage: error.message,
+        });
+      });
+    });
+
+    req.on('error', (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    });
+    req.end();
+  });
+}
+
 describe('Proxy integration tests', () => {
   let backend: TestBackend;
   let server: AetherosServer;
@@ -229,6 +315,134 @@ describe('Proxy integration tests', () => {
       expect(firstByteTiming.body).toBe('first-second');
       expect(firstByteTiming.firstChunkDelayMs).toBeLessThan(firstByteTiming.completionDelayMs);
       expect(firstByteTiming.completionDelayMs).toBeGreaterThan(20);
+    });
+
+    it('signals truncated streamed upstream responses to the client instead of hanging', async () => {
+      const streamingBackend = http.createServer((req, res) => {
+        res.writeHead(200, { 'content-type': 'text/plain' });
+        res.write('partial-');
+        setTimeout(() => {
+          req.socket.destroy();
+        }, 40);
+      });
+
+      await new Promise<void>((resolve) => {
+        streamingBackend.listen(0, '127.0.0.1', () => resolve());
+      });
+
+      const address = streamingBackend.address();
+      if (!address || typeof address === 'string') {
+        throw new Error('Failed to start truncated streaming backend');
+      }
+
+      const streamingServer = new AetherosServer({
+        port: 0,
+        host: '127.0.0.1',
+        proxy: { target: `http://127.0.0.1:${address.port}` },
+        logger,
+      });
+      await streamingServer.start();
+
+      try {
+        const response = await streamingHttpRequestWithLifecycle(
+          `http://127.0.0.1:${streamingServer.address!.port}/truncated`,
+        );
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body).toBe('partial-');
+        expect(response.aborted).toBe(true);
+        expect(response.errorMessage).toBe('aborted');
+      } finally {
+        await streamingServer.stop();
+        await closeServer(streamingBackend);
+      }
+    });
+
+    it('tears down the upstream stream promptly when the downstream client aborts', async () => {
+      let resolveBackendClose: ((closedAt: number) => void) | null = null;
+      const backendClosed = new Promise<number>((resolve) => {
+        resolveBackendClose = resolve;
+      });
+
+      const streamingBackend = http.createServer((req, res) => {
+        res.writeHead(200, { 'content-type': 'text/plain' });
+
+        const interval = setInterval(() => {
+          res.write('chunk-');
+        }, 20);
+        interval.unref();
+
+        req.on('close', () => {
+          clearInterval(interval);
+          resolveBackendClose?.(Date.now());
+        });
+      });
+
+      await new Promise<void>((resolve) => {
+        streamingBackend.listen(0, '127.0.0.1', () => resolve());
+      });
+
+      const address = streamingBackend.address();
+      if (!address || typeof address === 'string') {
+        throw new Error('Failed to start abort-stream backend');
+      }
+
+      const streamingServer = new AetherosServer({
+        port: 0,
+        host: '127.0.0.1',
+        proxy: { target: `http://127.0.0.1:${address.port}` },
+        logger,
+      });
+      await streamingServer.start();
+
+      let clientAbortAt = 0;
+
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const timeout = setTimeout(() => {
+            reject(new Error('Timed out waiting to abort the downstream client'));
+          }, 2000);
+          timeout.unref();
+
+          const req = http.request({
+            hostname: '127.0.0.1',
+            port: streamingServer.address!.port,
+            path: '/abort',
+            method: 'GET',
+          }, (res) => {
+            res.on('data', () => {
+              if (clientAbortAt !== 0) {
+                return;
+              }
+
+              clientAbortAt = Date.now();
+              clearTimeout(timeout);
+              req.destroy();
+              resolve();
+            });
+          });
+
+          req.on('error', () => {
+            // Destroying the request is the behavior under test.
+          });
+          req.end();
+        });
+
+        const closedAt = await Promise.race([
+          backendClosed,
+          new Promise<number>((_, reject) => {
+            const timeout = setTimeout(() => {
+              reject(new Error('Timed out waiting for upstream teardown after downstream abort'));
+            }, 500);
+            timeout.unref();
+          }),
+        ]);
+
+        expect(closedAt - clientAbortAt).toBeLessThan(150);
+      } finally {
+        await streamingServer.stop();
+        await closeServer(streamingBackend);
+      }
     });
   });
 

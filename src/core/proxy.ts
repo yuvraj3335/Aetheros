@@ -116,6 +116,12 @@ function parseContentLength(value: string | string[] | undefined): number | unde
   return parsed;
 }
 
+function createProxyStreamError(message: string): Error {
+  const error = new Error(message);
+  error.name = 'ProxyStreamError';
+  return error;
+}
+
 export class ProxyManager {
   private defaultTarget: URL;
   private timeout: number;
@@ -157,6 +163,88 @@ export class ProxyManager {
       const requestImpl = parsed.protocol === 'https:' ? https.request : http.request;
       const agent = parsed.protocol === 'https:' ? this.httpsAgent : this.httpAgent;
 
+      let settled = false;
+      let responseCleanup: (() => void) | null = null;
+      let currentProxyRes: http.IncomingMessage | null = null;
+
+      const updateProxyDuration = () => {
+        ctx.timing.proxyDuration = Number(process.hrtime.bigint() - startTime) / 1e6;
+      };
+
+      const cleanup = () => {
+        req.off('error', onRequestError);
+        res.off('close', onClientClose);
+        proxyReq.off('error', onProxyRequestError);
+        proxyReq.off('timeout', onProxyRequestTimeout);
+        responseCleanup?.();
+        responseCleanup = null;
+      };
+
+      const resolveOnce = () => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        cleanup();
+        resolve();
+      };
+
+      const rejectOnce = (
+        error: Error,
+        teardown: {
+          destroyClientResponse?: boolean;
+          destroyProxyRequest?: boolean;
+          destroyProxyResponse?: boolean;
+        } = {},
+      ) => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        cleanup();
+
+        if (teardown.destroyProxyResponse && currentProxyRes && !currentProxyRes.destroyed) {
+          currentProxyRes.destroy();
+        }
+
+        if (teardown.destroyProxyRequest && !proxyReq.destroyed) {
+          proxyReq.destroy();
+        }
+
+        if (teardown.destroyClientResponse && !res.writableEnded && !res.destroyed) {
+          res.destroy(error);
+        }
+
+        reject(error);
+      };
+
+      const onRequestError = (error: Error) => {
+        rejectOnce(error, { destroyProxyRequest: true, destroyProxyResponse: true });
+      };
+
+      const onClientClose = () => {
+        if (settled || res.writableEnded) {
+          return;
+        }
+
+        updateProxyDuration();
+        rejectOnce(createProxyStreamError('Client aborted proxy response'), {
+          destroyProxyRequest: true,
+          destroyProxyResponse: true,
+        });
+      };
+
+      const onProxyRequestError = (error: Error) => {
+        updateProxyDuration();
+        rejectOnce(error, { destroyClientResponse: streamResponse && res.headersSent });
+      };
+
+      const onProxyRequestTimeout = () => {
+        proxyReq.destroy(createProxyStreamError('Proxy request timeout'));
+      };
+
       const proxyReq = requestImpl(
         {
           hostname: parsed.hostname,
@@ -168,7 +256,8 @@ export class ProxyManager {
           timeout: this.timeout,
         },
         (proxyRes) => {
-          ctx.timing.proxyDuration = Number(process.hrtime.bigint() - startTime) / 1e6;
+          currentProxyRes = proxyRes;
+          updateProxyDuration();
           ctx.response.statusCode = proxyRes.statusCode ?? 502;
 
           // Copy response headers
@@ -179,6 +268,14 @@ export class ProxyManager {
             }
           }
           ctx.response.headers = respHeaders;
+
+          if (streamResponse && (res.writableEnded || res.destroyed)) {
+            rejectOnce(createProxyStreamError('Client aborted proxy response'), {
+              destroyProxyRequest: true,
+              destroyProxyResponse: true,
+            });
+            return;
+          }
 
           if (streamResponse && !res.headersSent) {
             const outgoingHeaders = stripHopByHopHeaders({ ...respHeaders });
@@ -210,37 +307,7 @@ export class ProxyManager {
             });
           }
 
-          if (bufferResponseBody) {
-            proxyRes.on('data', (chunk: Buffer | string) => {
-              const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-              capturedBytes += buffer.length;
-
-              if (!shouldCapStreamedCapture) {
-                chunks.push(buffer);
-                return;
-              }
-
-              if (omittedResponseBody) {
-                return;
-              }
-
-              if (capturedBytes > maxCaptureBytes) {
-                omittedResponseBody = true;
-                chunks.length = 0;
-                ctx.state.set('_logging.responseBodyOmitted', {
-                  kind: 'too-large',
-                  bytes: capturedBytes,
-                  maxBytes: maxCaptureBytes,
-                  source: 'capture-limit',
-                });
-                return;
-              }
-
-              chunks.push(buffer);
-            });
-          }
-
-          proxyRes.on('end', () => {
+          const finalizeCapturedResponseBody = () => {
             if (bufferResponseBody) {
               if (omittedResponseBody) {
                 ctx.response.body = null;
@@ -257,30 +324,99 @@ export class ProxyManager {
                 ctx.response.body = Buffer.concat(chunks);
               }
             }
-            resolve();
-          });
-          proxyRes.on('error', (err) => {
-            ctx.timing.proxyDuration = Number(process.hrtime.bigint() - startTime) / 1e6;
-            if (streamResponse && !res.writableEnded && !res.destroyed) {
-              res.destroy(err);
+          };
+
+          const onProxyData = (chunk: Buffer | string) => {
+            const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+
+            if (bufferResponseBody) {
+              capturedBytes += buffer.length;
+
+              if (!shouldCapStreamedCapture) {
+                chunks.push(buffer);
+              } else if (!omittedResponseBody) {
+                if (capturedBytes > maxCaptureBytes) {
+                  omittedResponseBody = true;
+                  chunks.length = 0;
+                  ctx.state.set('_logging.responseBodyOmitted', {
+                    kind: 'too-large',
+                    bytes: capturedBytes,
+                    maxBytes: maxCaptureBytes,
+                    source: 'capture-limit',
+                  });
+                } else {
+                  chunks.push(buffer);
+                }
+              }
             }
-            reject(err);
-          });
+
+            if (!streamResponse || res.writableEnded || res.destroyed) {
+              return;
+            }
+
+            if (!res.write(buffer)) {
+              proxyRes.pause();
+            }
+          };
+
+          const onResponseDrain = () => {
+            if (!settled && proxyRes.isPaused()) {
+              proxyRes.resume();
+            }
+          };
+
+          const onProxyEnd = () => {
+            finalizeCapturedResponseBody();
+
+            if (streamResponse && !res.writableEnded && !res.destroyed) {
+              res.end();
+            }
+
+            resolveOnce();
+          };
+
+          const onProxyAborted = () => {
+            updateProxyDuration();
+            rejectOnce(createProxyStreamError('Upstream response truncated before completion'), {
+              destroyClientResponse: streamResponse,
+            });
+          };
+
+          const onProxyClose = () => {
+            if (!settled && !proxyRes.complete) {
+              onProxyAborted();
+            }
+          };
+
+          const onProxyError = (error: Error) => {
+            updateProxyDuration();
+            rejectOnce(error, { destroyClientResponse: streamResponse });
+          };
+
+          responseCleanup = () => {
+            proxyRes.off('data', onProxyData);
+            proxyRes.off('end', onProxyEnd);
+            proxyRes.off('aborted', onProxyAborted);
+            proxyRes.off('close', onProxyClose);
+            proxyRes.off('error', onProxyError);
+            res.off('drain', onResponseDrain);
+          };
+
+          proxyRes.on('data', onProxyData);
+          proxyRes.once('end', onProxyEnd);
+          proxyRes.once('aborted', onProxyAborted);
+          proxyRes.once('close', onProxyClose);
+          proxyRes.once('error', onProxyError);
 
           if (streamResponse) {
-            proxyRes.pipe(res);
+            res.on('drain', onResponseDrain);
           }
         },
       );
 
-      proxyReq.on('error', (err) => {
-        ctx.timing.proxyDuration = Number(process.hrtime.bigint() - startTime) / 1e6;
-        reject(err);
-      });
-
-      proxyReq.on('timeout', () => {
-        proxyReq.destroy(new Error('Proxy request timeout'));
-      });
+      res.on('close', onClientClose);
+      proxyReq.on('error', onProxyRequestError);
+      proxyReq.on('timeout', onProxyRequestTimeout);
 
       if (ctx.request.body !== null) {
         proxyReq.end(ctx.request.body);
@@ -297,7 +433,7 @@ export class ProxyManager {
 
       // Pipe the incoming request body to the proxy request.
       // Forward source errors so the proxy request doesn't hang.
-      req.on('error', (err) => proxyReq.destroy(err));
+      req.on('error', onRequestError);
       req.pipe(proxyReq);
     });
   }
