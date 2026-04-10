@@ -48,6 +48,9 @@ export interface PreparedOtlpExportEntry {
 
 export const DEFAULT_OTLP_SCOPE_NAME = 'aetheros.logging';
 export const DEFAULT_OTLP_SCOPE_VERSION = '4.0.0';
+export const MAX_OTLP_ANY_VALUE_DEPTH = 32;
+
+const OTLP_MAX_DEPTH_PLACEHOLDER = '[Truncated: max depth exceeded]';
 
 export function buildOtlpExportRequestPreview(
   output: ResolvedOtlpOutputConfig,
@@ -222,11 +225,11 @@ function toSeverityNumber(level: CanonicalLogEvent['level']): number {
   }
 }
 
-function toAttributes(values: Record<string, unknown>): OtlpAttribute[] {
+function toAttributes(values: Record<string, unknown>, depth = 0): OtlpAttribute[] {
   const attributes: OtlpAttribute[] = [];
 
   for (const [key, value] of Object.entries(values)) {
-    const anyValue = toAnyValue(value);
+    const anyValue = toAnyValue(value, depth);
     if (!anyValue) {
       continue;
     }
@@ -237,7 +240,7 @@ function toAttributes(values: Record<string, unknown>): OtlpAttribute[] {
   return attributes;
 }
 
-export function toAnyValue(value: unknown): OtlpAnyValue | undefined {
+export function toAnyValue(value: unknown, depth = 0): OtlpAnyValue | undefined {
   if (value === undefined || value === null) {
     return undefined;
   }
@@ -261,19 +264,27 @@ export function toAnyValue(value: unknown): OtlpAnyValue | undefined {
   }
 
   if (Array.isArray(value)) {
+    if (depth >= MAX_OTLP_ANY_VALUE_DEPTH) {
+      return { stringValue: OTLP_MAX_DEPTH_PLACEHOLDER };
+    }
+
     return {
       arrayValue: {
         values: value
-          .map((item) => toAnyValue(item))
+          .map((item) => toAnyValue(item, depth + 1))
           .filter((item): item is OtlpAnyValue => item !== undefined),
       },
     };
   }
 
   if (typeof value === 'object') {
+    if (depth >= MAX_OTLP_ANY_VALUE_DEPTH) {
+      return { stringValue: OTLP_MAX_DEPTH_PLACEHOLDER };
+    }
+
     return {
       kvlistValue: {
-        values: toAttributes(value as Record<string, unknown>),
+        values: toAttributes(value as Record<string, unknown>, depth + 1),
       },
     };
   }

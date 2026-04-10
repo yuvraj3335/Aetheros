@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { resolveOtlpOutputs } from '../../../../src/plugins/logging/otlp-delivery.js';
 import {
+  MAX_OTLP_ANY_VALUE_DEPTH,
   buildOtlpExportRequestFromPreparedEntries,
   estimatePreparedOtlpExportEntryBytes,
   prepareOtlpExportEntry,
+  toAnyValue,
   toOtlpExportRequest,
 } from '../../../../src/plugins/logging/otlp-serialization.js';
 import type { CanonicalLogEvent } from '../../../../src/plugins/logging.plugin.js';
@@ -97,5 +99,22 @@ describe('otlp serialization helpers', () => {
 
     expect(preparedRequest).toEqual(canonicalRequest);
     expect((preparedRequest as { resourceLogs: unknown[] }).resourceLogs).toHaveLength(2);
+  });
+
+  it('caps deeply nested AnyValue objects at depth 32', () => {
+    let value: unknown = 'leaf';
+    for (let index = 0; index <= MAX_OTLP_ANY_VALUE_DEPTH; index += 1) {
+      value = { [`level${index}`]: value };
+    }
+
+    const serialized = toAnyValue(value);
+    let current = serialized;
+
+    for (let depth = 0; depth < MAX_OTLP_ANY_VALUE_DEPTH; depth += 1) {
+      expect(current?.kvlistValue?.values).toHaveLength(1);
+      current = current?.kvlistValue?.values[0]?.value;
+    }
+
+    expect(current).toEqual({ stringValue: '[Truncated: max depth exceeded]' });
   });
 });

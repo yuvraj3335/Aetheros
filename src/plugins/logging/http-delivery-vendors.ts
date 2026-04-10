@@ -269,6 +269,7 @@ function resolveBaseHttpOutput(
     timeoutMs: config.timeoutMs ?? 5000,
     compression: config.compression ?? 'none',
     dispatcher: resolvedTls?.dispatcher,
+    sanitizeErrorMessage: resolvedTransport.sanitizeErrorMessage,
   };
 }
 

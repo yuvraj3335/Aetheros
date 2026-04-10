@@ -425,7 +425,7 @@ export class OtlpDeliverySink {
       const response = await this.sendBatch(diagnostic);
       if (!response.ok) {
         const body = await readResponseBody(response);
-        const message = `Diagnostic failed with HTTP ${response.status}${body ? `: ${body}` : ''}`;
+        const message = this.sanitizeErrorMessage(`Diagnostic failed with HTTP ${response.status}${body ? `: ${body}` : ''}`);
         this.lastTestStatus = 'failure';
         this.lastTestError = message;
         return this.buildControlResult('test', false, false, message);
@@ -435,7 +435,7 @@ export class OtlpDeliverySink {
       this.lastTestError = undefined;
       return this.buildControlResult('test', true, false, 'Diagnostic request succeeded');
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = this.sanitizeErrorMessage(error instanceof Error ? error.message : String(error));
       this.lastTestStatus = 'failure';
       this.lastTestError = message;
       return this.buildControlResult('test', false, false, `Diagnostic failed: ${message}`);
@@ -771,7 +771,7 @@ export class OtlpDeliverySink {
         }
 
         const body = await readResponseBody(response);
-        const message = `HTTP ${response.status}${body ? `: ${body}` : ''}`;
+        const message = this.sanitizeErrorMessage(`HTTP ${response.status}${body ? `: ${body}` : ''}`);
         if (!this.delivery.retry.statusCodes.includes(response.status) || attempt === this.delivery.retry.maxAttempts) {
           this.markFailure(message);
           this.failedBatches += 1;
@@ -784,7 +784,7 @@ export class OtlpDeliverySink {
         this.markRetry(message);
         await this.waitForRetry(attempt);
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = this.sanitizeErrorMessage(error instanceof Error ? error.message : String(error));
         if (attempt === this.delivery.retry.maxAttempts) {
           this.markFailure(message);
           this.failedBatches += 1;
@@ -800,6 +800,12 @@ export class OtlpDeliverySink {
     }
 
     return false;
+  }
+
+  private sanitizeErrorMessage(message: string): string {
+    return this.output.sanitizeErrorMessage
+      ? this.output.sanitizeErrorMessage(message)
+      : message;
   }
 
   private async sendBatch(batch: BatchPayload): Promise<Response> {

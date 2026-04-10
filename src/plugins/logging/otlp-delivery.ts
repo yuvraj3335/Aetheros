@@ -71,6 +71,7 @@ export interface ResolvedOtlpOutputConfig {
   scopeName: string;
   scopeVersion: string;
   dispatcher?: Agent;
+  sanitizeErrorMessage?: (message: string) => string;
 }
 
 export interface OtlpOutputRuntimeState {
@@ -267,6 +268,7 @@ function resolveOtlpOutput(config: OtlpOutputConfig, index: number): ResolvedOtl
     scopeName: config.scopeName ?? DEFAULT_OTLP_SCOPE_NAME,
     scopeVersion: config.scopeVersion ?? DEFAULT_OTLP_SCOPE_VERSION,
     dispatcher: resolvedTls?.dispatcher,
+    sanitizeErrorMessage: resolvedTransport.sanitizeErrorMessage,
   };
 }
 

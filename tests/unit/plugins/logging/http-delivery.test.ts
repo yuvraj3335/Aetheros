@@ -144,6 +144,55 @@ describe('logging HTTP delivery manager', () => {
     }));
   });
 
+  it('redacts auth secrets from HTTP delivery failures before surfacing runtime state', async () => {
+    fetchMock.mockResolvedValue(new Response('authorization Bearer raw-secret rejected', { status: 401 }));
+
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'generic-main',
+          url: 'https://logs.example.com/intake',
+          auth: {
+            type: 'bearer',
+            token: 'raw-secret',
+          },
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 1,
+        },
+        retry: {
+          maxAttempts: 1,
+          initialDelayMs: 1,
+          maxDelayMs: 1,
+        },
+      },
+    );
+
+    await manager.enqueue({ msg: 'hello' });
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    await vi.waitFor(() => {
+      expect(manager.getRuntimeState().destinations[0]?.lastError).toBe(
+        'HTTP 401: authorization [REDACTED] rejected',
+      );
+    });
+
+    const runtime = manager.getRuntimeState().destinations[0];
+    expect(runtime).toEqual(expect.objectContaining({
+      id: 'generic-main',
+      lastError: 'HTTP 401: authorization [REDACTED] rejected',
+    }));
+    expect(JSON.stringify(runtime)).not.toContain('raw-secret');
+
+    await manager.close();
+  });
+
   it('resolves Elastic outputs with data-stream defaults', () => {
     const outputs = resolveHttpOutputs([
       {

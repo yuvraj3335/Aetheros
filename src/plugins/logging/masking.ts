@@ -23,7 +23,7 @@ const BUILTIN_PATTERNS: Record<string, RegExp> = {
   // Matches common email formats
   email: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g,
   // Matches phone numbers: +1-234-567-8900, (234) 567-8900, 234.567.8900, etc.
-  phone: /(?:\+?1[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]?\d{4}/g,
+  phone: /\+?1[-.\s]?\d{3}[-.\s]?\d{3}[-.\s]?\d{4}|\(\d{3}\)[-.\s]?\d{3}[-.\s]?\d{4}|\d{3}[-.\s]?\d{3}[-.\s]?\d{4}/g,
   // Matches 13-19 digit credit card numbers with optional separators
   creditCard: /\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{1,7}\b/g,
   // Matches US SSN formats: 123-45-6789 or 123456789
@@ -68,6 +68,7 @@ export function createMasker(config: MaskingConfig): Masker {
       const mode = typeof entry === 'string' ? 'full' : entry.mode;
       const builtin = BUILTIN_PATTERNS[name];
       if (builtin) {
+        assertSafeMaskingRegex(builtin, `builtin masking pattern "${name}"`);
         if (mode === 'partial' && PARTIAL_REPLACERS[name]) {
           // Clone regex to reset lastIndex for global regexes
           patterns.push({
@@ -85,13 +86,7 @@ export function createMasker(config: MaskingConfig): Masker {
   if (config.customPatterns) {
     for (const custom of config.customPatterns) {
       // ReDoS protection: validate custom patterns before compilation
-      if (!safeRegex(custom.pattern)) {
-        throw new Error(
-          `Unsafe regex pattern "${custom.pattern}" in custom pattern "${custom.name}": ` +
-          'pattern may cause catastrophic backtracking (ReDoS). ' +
-          'Please simplify the pattern to avoid nested quantifiers.',
-        );
-      }
+      assertSafeMaskingRegex(custom.pattern, `regex pattern "${custom.pattern}" in custom pattern "${custom.name}"`);
       const flags = custom.flags ?? 'g';
       patterns.push({
         regex: new RegExp(custom.pattern, flags),
@@ -163,4 +158,15 @@ export function createMasker(config: MaskingConfig): Masker {
   }
 
   return { mask, maskObject };
+}
+
+function assertSafeMaskingRegex(pattern: RegExp | string, label: string): void {
+  if (safeRegex(pattern)) {
+    return;
+  }
+
+  throw new Error(
+    `Unsafe ${label}: pattern may cause catastrophic backtracking (ReDoS). ` +
+    'Please simplify the pattern to avoid nested quantifiers.',
+  );
 }

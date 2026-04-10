@@ -4,6 +4,7 @@ import type { SecretComponentPostureRuntimeState } from './secret-posture.js';
 const REDACTED_SECRET = '[REDACTED]';
 const SENSITIVE_HEADER_PATTERN = /(^|[-_])(authorization|token|secret|api[-_]?key|apikey|password)($|[-_])/i;
 const HEADER_NAME_PATTERN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+const BUFFER_FROM = Buffer.from.bind(Buffer);
 
 export interface TransportAuthRuntimeState {
   type: TransportAuthConfig['type'];
@@ -16,6 +17,7 @@ export interface PreparedTransportAuth {
   headers: Record<string, string>;
   auth?: TransportAuthRuntimeState;
   posture?: SecretComponentPostureRuntimeState;
+  sanitizeErrorMessage?: (message: string) => string;
 }
 
 interface SecretValueResolution {
@@ -75,6 +77,7 @@ export function prepareTransportAuthHeaders(
     headers: resolvedHeaders,
     auth: inspection.auth,
     posture: inspection.posture,
+    sanitizeErrorMessage: inspection.sanitizeErrorMessage,
   };
 }
 
@@ -147,6 +150,7 @@ function inspectTransportAuth(
   value?: string;
   auth?: TransportAuthRuntimeState;
   posture?: SecretComponentPostureRuntimeState;
+  sanitizeErrorMessage?: (message: string) => string;
 } | undefined {
   if (!config) {
     if (options.required) {
@@ -172,55 +176,59 @@ function inspectTransportAuth(
     return undefined;
   }
 
-  if (config.type === 'bearer') {
-    const header = normalizeHeaderName(config.header ?? 'authorization', `${label}.header`);
-    const scheme = normalizeAuthScheme(config.scheme ?? 'Bearer', `${label}.scheme`);
-    const token = resolveSecretValue(
-      { inlineValue: config.token, envName: config.tokenEnv },
-      `${label}.token`,
-      'token',
-      options.strict === true,
-    );
-    return buildAuthInspection('bearer', header, scheme, { token }, (resolved) => `${scheme} ${resolved.token}`);
-  }
+  try {
+    if (config.type === 'bearer') {
+      const header = normalizeHeaderName(config.header ?? 'authorization', `${label}.header`);
+      const scheme = normalizeAuthScheme(config.scheme ?? 'Bearer', `${label}.scheme`);
+      const token = resolveSecretValue(
+        { inlineValue: config.token, envName: config.tokenEnv },
+        `${label}.token`,
+        'token',
+        options.strict === true,
+      );
+      return buildAuthInspection('bearer', header, scheme, { token }, (resolved) => `${scheme} ${resolved.token}`);
+    }
 
-  if (config.type === 'basic') {
-    const header = normalizeHeaderName(config.header ?? 'authorization', `${label}.header`);
-    const username = resolveSecretValue(
-      { inlineValue: config.username, envName: config.usernameEnv },
-      `${label}.username`,
-      'username',
-      options.strict === true,
-    );
-    const password = resolveSecretValue(
-      { inlineValue: config.password, envName: config.passwordEnv },
-      `${label}.password`,
-      'password',
-      options.strict === true,
-    );
-    return buildAuthInspection('basic', header, 'Basic', { username, password }, (resolved) => {
-      const encoded = Buffer.from(`${resolved.username}:${resolved.password}`, 'utf-8').toString('base64');
-      return `Basic ${encoded}`;
-    });
-  }
+    if (config.type === 'basic') {
+      const header = normalizeHeaderName(config.header ?? 'authorization', `${label}.header`);
+      const username = resolveSecretValue(
+        { inlineValue: config.username, envName: config.usernameEnv },
+        `${label}.username`,
+        'username',
+        options.strict === true,
+      );
+      const password = resolveSecretValue(
+        { inlineValue: config.password, envName: config.passwordEnv },
+        `${label}.password`,
+        'password',
+        options.strict === true,
+      );
+      return buildAuthInspection('basic', header, 'Basic', { username, password }, (resolved) => {
+        const encoded = Buffer.from(`${resolved.username}:${resolved.password}`, 'utf-8').toString('base64');
+        return `Basic ${encoded}`;
+      });
+    }
 
-  if (config.type === 'header') {
-    const header = normalizeHeaderName(config.header, `${label}.header`);
-    const scheme = config.scheme === undefined
-      ? undefined
-      : normalizeAuthScheme(config.scheme, `${label}.scheme`);
-    const value = resolveSecretValue(
-      { inlineValue: config.value, envName: config.valueEnv },
-      `${label}.value`,
-      'value',
-      options.strict === true,
-    );
-    return buildAuthInspection('header', header, scheme, { value }, (resolved) => (
-      scheme ? `${scheme} ${resolved.value}` : resolved.value
-    ));
-  }
+    if (config.type === 'header') {
+      const header = normalizeHeaderName(config.header, `${label}.header`);
+      const scheme = config.scheme === undefined
+        ? undefined
+        : normalizeAuthScheme(config.scheme, `${label}.scheme`);
+      const value = resolveSecretValue(
+        { inlineValue: config.value, envName: config.valueEnv },
+        `${label}.value`,
+        'value',
+        options.strict === true,
+      );
+      return buildAuthInspection('header', header, scheme, { value }, (resolved) => (
+        scheme ? `${scheme} ${resolved.value}` : resolved.value
+      ));
+    }
 
-  throw new Error(`${label}.type must be "bearer", "basic", or "header"`);
+    throw new Error(`${label}.type must be "bearer", "basic", or "header"`);
+  } catch (error) {
+    throw sanitizeTransportAuthError(error, collectInlineTransportAuthSecrets(config));
+  }
 }
 
 function buildAuthInspection(
@@ -234,6 +242,7 @@ function buildAuthInspection(
   value?: string;
   auth?: TransportAuthRuntimeState;
   posture: SecretComponentPostureRuntimeState;
+  sanitizeErrorMessage?: (message: string) => string;
 } {
   const references = Object.values(values)
     .filter((value) => value.reference !== undefined)
@@ -246,24 +255,37 @@ function buildAuthInspection(
       .filter(([, value]) => value.source !== undefined)
       .map(([key, value]) => [key, value.source!]),
   );
+  let headerValue: string | undefined;
+  let auth: TransportAuthRuntimeState | undefined;
+  let sanitizeErrorMessage: ((message: string) => string) | undefined;
+
+  if (ready) {
+    const resolvedValues = Object.fromEntries(
+      Object.entries(values).map(([key, value]) => [key, value.value!]),
+    );
+
+    try {
+      headerValue = buildHeaderValue(resolvedValues);
+    } catch (error) {
+      throw sanitizeTransportAuthError(error, collectTransportAuthSecrets(type, scheme, resolvedValues));
+    }
+
+    sanitizeErrorMessage = createTransportAuthErrorSanitizer(
+      collectTransportAuthSecrets(type, scheme, resolvedValues),
+    );
+    auth = {
+      type,
+      header,
+      scheme,
+      sources,
+    };
+  }
 
   return {
     header,
-    value: ready
-      ? buildHeaderValue(
-        Object.fromEntries(
-          Object.entries(values).map(([key, value]) => [key, value.value!]),
-        ),
-      )
-      : undefined,
-    auth: ready
-      ? {
-        type,
-        header,
-        scheme,
-        sources,
-      }
-      : undefined,
+    value: headerValue,
+    auth,
+    sanitizeErrorMessage,
     posture: {
       component: 'auth',
       status: ready ? 'healthy' : 'degraded',
@@ -276,6 +298,44 @@ function buildAuthInspection(
       remediation,
     },
   };
+}
+
+function collectTransportAuthSecrets(
+  type: TransportAuthConfig['type'],
+  scheme: string | undefined,
+  resolvedValues: Record<string, string>,
+): string[] {
+  const secrets = new Set(
+    Object.values(resolvedValues).filter((value) => value.length > 0),
+  );
+
+  switch (type) {
+    case 'bearer':
+      if (resolvedValues.token) {
+        secrets.add(`${scheme ?? 'Bearer'} ${resolvedValues.token}`);
+      }
+      break;
+    case 'basic':
+      if (resolvedValues.username && resolvedValues.password) {
+        const combined = `${resolvedValues.username}:${resolvedValues.password}`;
+        secrets.add(combined);
+        try {
+          const encoded = BUFFER_FROM(combined, 'utf-8').toString('base64');
+          secrets.add(encoded);
+          secrets.add(`Basic ${encoded}`);
+        } catch {
+          // If encoding itself failed, redact the raw components we already have.
+        }
+      }
+      break;
+    case 'header':
+      if (resolvedValues.value && scheme) {
+        secrets.add(`${scheme} ${resolvedValues.value}`);
+      }
+      break;
+  }
+
+  return [...secrets].sort((left, right) => right.length - left.length);
 }
 
 function resolveSecretValue(
@@ -399,4 +459,58 @@ function normalizeAuthScheme(value: string | undefined, label: string): string {
 function findHeaderKey(headers: Record<string, string>, expectedHeader: string): string | undefined {
   const normalized = expectedHeader.toLowerCase();
   return Object.keys(headers).find((header) => header.toLowerCase() === normalized);
+}
+
+function collectInlineTransportAuthSecrets(config: TransportAuthConfig): string[] {
+  const candidates = config.type === 'bearer'
+    ? [config.token]
+    : config.type === 'basic'
+      ? [config.username, config.password]
+      : [config.value];
+
+  return [...new Set(
+    candidates
+      .filter((value): value is string => typeof value === 'string' && value.length > 0)
+      .sort((left, right) => right.length - left.length),
+  )];
+}
+
+function sanitizeTransportAuthError(error: unknown, secrets: string[]): Error {
+  const fallbackMessage = 'Invalid transport authentication configuration';
+  const normalized = error instanceof Error
+    ? error
+    : new Error(typeof error === 'string' && error.length > 0 ? error : fallbackMessage);
+  const sanitizedMessage = redactTransportAuthSecrets(normalized.message, secrets);
+
+  if (sanitizedMessage === normalized.message && typeof normalized.stack !== 'string') {
+    return normalized;
+  }
+
+  normalized.message = sanitizedMessage;
+  if (typeof normalized.stack === 'string') {
+    normalized.stack = redactTransportAuthSecrets(normalized.stack, secrets);
+  }
+
+  return normalized;
+}
+
+function redactTransportAuthSecrets(value: string, secrets: string[]): string {
+  let sanitized = value;
+  for (const secret of secrets) {
+    if (secret.length === 0) {
+      continue;
+    }
+    sanitized = sanitized.split(secret).join(REDACTED_SECRET);
+  }
+  return sanitized;
+}
+
+function createTransportAuthErrorSanitizer(
+  secrets: string[],
+): ((message: string) => string) | undefined {
+  if (secrets.length === 0) {
+    return undefined;
+  }
+
+  return (message: string): string => redactTransportAuthSecrets(message, secrets);
 }

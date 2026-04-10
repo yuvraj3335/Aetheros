@@ -142,6 +142,37 @@ describe('logging OTLP delivery manager', () => {
     }));
   });
 
+  it('redacts auth secrets from OTLP diagnostic errors before surfacing runtime state', async () => {
+    fetchMock.mockRejectedValue(new Error('invalid authorization header "Bearer raw-secret"'));
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'https://collector.example.com/v1/logs',
+          auth: {
+            type: 'bearer',
+            token: 'raw-secret',
+          },
+        },
+      ],
+      undefined,
+    );
+
+    const result = await manager.control('test', { destinationId: 'otel-main' });
+
+    expect(result.destinations[0]).toEqual(expect.objectContaining({
+      ok: false,
+      message: 'Diagnostic failed: invalid authorization header "[REDACTED]"',
+      runtime: expect.objectContaining({
+        lastTestError: 'invalid authorization header "[REDACTED]"',
+      }),
+    }));
+    expect(JSON.stringify(result.destinations[0])).not.toContain('raw-secret');
+
+    await manager.close();
+  });
+
   it('surfaces degraded secret posture for missing OTLP auth env refs without throwing', () => {
     delete process.env.MISSING_OTLP_TOKEN;
 

@@ -116,6 +116,7 @@ export interface ResolvedHttpOutputConfig {
   timeoutMs: number;
   compression: CompressionFormat;
   dispatcher?: Agent;
+  sanitizeErrorMessage?: (message: string) => string;
   datadog?: {
     source: string;
     service?: string;
