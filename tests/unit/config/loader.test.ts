@@ -441,6 +441,19 @@ admin:
     fs.unlinkSync(tmpPath);
   });
 
+  it('rejects YAML alias expansion that exceeds the configured safety limit', () => {
+    const tmpPath = path.join(os.tmpdir(), `aetheros-alias-dos-${Date.now()}.yaml`);
+    fs.writeFileSync(
+      tmpPath,
+      `proxy:\n  target: http://localhost:8080\naliases: &alias [1]\nexplosion: [${Array.from({ length: 60 }, () => '*alias').join(', ')}]\n`,
+    );
+
+    expect(() => loadConfig(tmpPath)).toThrow('Failed to parse configuration file');
+    expect(() => loadConfig(tmpPath)).toThrow('resource exhaustion attack');
+
+    fs.unlinkSync(tmpPath);
+  });
+
   it('warns when unsupported plugin entries are present', () => {
     const emitWarningSpy = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
 

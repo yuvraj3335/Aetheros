@@ -471,4 +471,33 @@ describe('admin OpenAPI integration', () => {
     });
     expect(res.json().error).toContain('"from"');
   });
+
+  it('rejects OpenAPI specs that exceed the YAML alias safety limit', async () => {
+    const maliciousSpec = `openapi: 3.1.0\ninfo:\n  title: Alias DoS\n  version: 1.0.0\npaths:\n  /health:\n    get: &health\n      operationId: getHealth\n      responses:\n        "200":\n          description: ok\n${Array.from({ length: 60 }, (_, index) => `  /health-${index}:\n    get: *health`).join('\n')}\n`;
+
+    vi.resetModules();
+    vi.doMock('node:fs', async () => {
+      const actualFs = await vi.importActual<typeof import('node:fs')>('node:fs');
+      return {
+        ...actualFs,
+        readFileSync: ((filePath: Parameters<typeof actualFs.readFileSync>[0], options?: Parameters<typeof actualFs.readFileSync>[1]) => {
+          if (typeof filePath === 'string' && filePath.endsWith('openapi/admin-api.yaml')) {
+            return maliciousSpec;
+          }
+
+          return actualFs.readFileSync(filePath, options as never);
+        }) as typeof actualFs.readFileSync,
+      };
+    });
+
+    try {
+      const { getAdminRouteSchema } = await import('../../../src/admin/openapi.js');
+
+      expect(() => getAdminRouteSchema('getHealth')).toThrow('Failed to parse OpenAPI document');
+      expect(() => getAdminRouteSchema('getHealth')).toThrow('resource exhaustion attack');
+    } finally {
+      vi.doUnmock('node:fs');
+      vi.resetModules();
+    }
+  });
 });

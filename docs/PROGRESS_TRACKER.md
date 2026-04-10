@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-11
-> **Current Phase:** P87 — SSRF and input validation hardening
-> **Current Task:** P87-T4 — YAML anchor alias DoS
-> **Overall Status:** 65 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P85 — Core proxy and admin concurrency/safety hardening
+> **Current Task:** P85-T1 — Fix mutation lock race
+> **Overall Status:** 64 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -17,7 +17,7 @@
 | P84 | Test coverage expansion for enterprise scenarios | 3 |
 | P85 | Core proxy and admin concurrency/safety hardening | 6 |
 | P86 | Logging delivery reliability and safety hardening | 5 |
-| P87 | SSRF and input validation hardening | 4 |
+| P87 | SSRF and input validation hardening | 3 |
 | P88 | React UI robustness and error resilience | 4 |
 | P94 | Dependency security patching | 1 |
 | P95 | Code quality and maintainability hardening | 3 |
@@ -31,7 +31,7 @@
 | P127 | UI/Backend runtime type safety | 3 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 65 |
+| Total | Active roadmap | 64 |
 
 ---
 
@@ -39,6 +39,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P87-T4 YAML anchor alias DoS | done | 2026-04-11 | 2026-04-11 | `package.json`, `package-lock.json`, `src/{config/loader,admin/openapi}.ts`, `tests/unit/{config/loader,admin/openapi}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/config/loader.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Swapped the vulnerable runtime YAML parse sites over to the alias-bounded `yaml` parser with a `maxAliasCount` of 50, added explicit config/OpenAPI parse errors, and locked the mitigation with regressions that reject resource-exhaustion alias payloads during startup/admin schema loading. |
 | P94-T1 Patch npm vulnerabilities | done | 2026-04-11 | 2026-04-11 | `package-lock.json`, `tests/unit/packaging/supply-chain-artifacts.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/packaging/supply-chain-artifacts.test.ts tests/unit/rules/matchers.test.ts tests/unit/admin/admin-bootstrap.test.ts tests/unit/ui-react/vite-config.test.ts`; `npm audit`; `npm run build`; `npm test` | Refreshed the committed dependency graph to patched `path-to-regexp`, `vite`, `fastify`, `axios`, `lodash`, and `brace-expansion` resolutions, then added a packaging regression that keeps the audited lockfile entries at or above their fixed versions. |
 | P127-T3 Fix mergePluginPayload null initialisation | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/lib/sse-bridge.tsx`, `tests/unit/ui-react/operator-ui-shell.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-shell.test.tsx`; `npm test` | Seeded the logging plugin query cache from the first `delivery-health` SSE payload when no plugin detail response is cached yet, and added a regression that keeps `/plugins/logging` unresolved so the shell/dashboard prove runtime health still hydrates immediately from live SSE traffic. |
 | P127-T2 Export LoggingConfig from shared api-types | done | 2026-04-11 | 2026-04-11 | `src/shared/api-types.ts`, `tests/unit/shared/api-types.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/shared/api-types.test.ts`; `npx tsc --noEmit` (cleared the shared `TS2459` missing-export failures so typecheck now advances to the next real `runtime.ts`/`setup-page.tsx`/`dashboard-page.tsx`/`events-page.tsx` backlog); `npm run build` | Re-exported `LoggingConfig` and `CapturedEvent` as type-only shared contract exports, added the missing `ConfigResponse` alias used by setup helpers, and locked the adapter surface with a focused regression test so the UI can keep importing from the shared composition layer without new runtime coupling. |
@@ -95,7 +96,6 @@
 | P87-T1 Block SSRF in proxy + transport URLs | pending | — | `proxy.ts:139`, `transport-security.ts:179-184` — protocol-only validation; can reach 169.254.169.254 |
 | P87-T2 XFF IP validation + log poisoning prevention | pending | P87-T1 | `context.ts:73-82` — arbitrary string accepted as clientIp |
 | P87-T3 Config path traversal + CRLF injection | pending | P87-T2 | `loader.ts:482,520` — `valueFile` path traversal; `proxy.ts:153` — CRLF in host header |
-| P87-T4 YAML anchor alias DoS | pending | — | `loader.ts:54`, `openapi.ts:87` — `yaml.load()` with no `maxAliasCount`; deeply-nested anchors OOM the process |
 
 ### P88 — React UI Robustness
 

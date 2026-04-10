@@ -103,7 +103,8 @@
     "safe-regex2": "^4.0.0",
     "tailwind-merge": "^3.5.0",
     "undici": "^7.24.5",
-    "uuid": "^13.0.0"
+    "uuid": "^13.0.0",
+    "yaml": "^2.8.3"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^12.1.0",

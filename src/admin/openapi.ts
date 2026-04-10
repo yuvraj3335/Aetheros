@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
 import type { FastifyInstance, FastifySchema } from 'fastify';
-import yaml from 'js-yaml';
+import { parse as parseYaml } from 'yaml';
 
 type JsonSchema = Record<string, unknown>;
 
@@ -78,13 +78,25 @@ const PREFERRED_CONTENT_TYPES = [
   'text/event-stream',
 ] as const;
 const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'patch', 'head', 'options'] as const;
+const YAML_ALIAS_LIMIT = 50;
 
 let cachedDocument: OpenApiDocument | null = null;
 const cachedOperationSchemas = new Map<string, FastifySchema>();
 
 function loadAdminOpenApiDocument(): OpenApiDocument {
   if (!cachedDocument) {
-    const parsed = yaml.load(readFileSync(ADMIN_OPENAPI_SPEC_PATH, 'utf8'));
+    let parsed: unknown;
+    try {
+      parsed = parseYaml(readFileSync(ADMIN_OPENAPI_SPEC_PATH, 'utf8'), {
+        maxAliasCount: YAML_ALIAS_LIMIT,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed to parse OpenAPI document at ${ADMIN_OPENAPI_SPEC_PATH}: ${message}`, {
+        cause: error,
+      });
+    }
+
     if (!parsed || typeof parsed !== 'object') {
       throw new Error(`Failed to parse OpenAPI document at ${ADMIN_OPENAPI_SPEC_PATH}`);
     }

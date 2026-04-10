@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P87-T4
+> **Updated:** 2026-04-11 · **Active task:** P85-T1
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -13,6 +13,7 @@
 <!-- Changed 2026-04-11: completed P127-T2 by re-exporting the shared LoggingConfig/CapturedEvent contract types plus the ConfigResponse alias from the api-types composition layer, clearing the TS2459 shared-import hole without introducing runtime cycles; advanced the active task to P127-T3. -->
 <!-- Changed 2026-04-11: completed P127-T3 by seeding the logging plugin query cache from the first delivery-health SSE payload so runtime health is visible before the full plugin detail query resolves; advanced the active task to P127-T4. -->
 <!-- Changed 2026-04-11: completed P94-T1 by refreshing the audited dependency graph to patched fastify/path-to-regexp/vite/axios/lodash/brace-expansion resolutions, adding a lockfile regression test for the supply-chain surface, and advancing the active task to P87-T4. -->
+<!-- Changed 2026-04-11: completed P87-T4 by moving config/OpenAPI YAML parsing to an alias-bounded parser with explicit failure handling, adding DoS regressions, and advancing the active task to P85-T1. -->
 
 ---
 

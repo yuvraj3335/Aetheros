@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import yaml from 'js-yaml';
+import { parse as parseYaml } from 'yaml';
 import type {
   AdminAuthFailureRateLimitConfig,
   AdminConfig,
@@ -29,6 +29,7 @@ const ALLOWED_ENV_OVERRIDES = {
   admin: new Set(['port', 'host', 'enabled']),
 } as const;
 const ENV_BOOTSTRAP_WARNING_CODE = 'AETHEROS_ENV_BOOTSTRAP';
+const YAML_ALIAS_LIMIT = 50;
 
 type LoggingOutputRecord = Record<string, unknown>;
 
@@ -51,7 +52,14 @@ export function loadConfigFile(filePath: string): Record<string, unknown> {
     return {};
   }
 
-  const parsed = yaml.load(content);
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(content, { maxAliasCount: YAML_ALIAS_LIMIT });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Failed to parse configuration file "${filePath}": ${message}`, { cause: error });
+  }
+
   if (parsed === undefined) {
     return {};
   }
