@@ -351,7 +351,9 @@ export function OperatorSseBridge(): null {
         break;
       }
       case 'rules-stats': {
-        queryClient.setQueryData(OPERATOR_QUERY_KEYS.rules, payload.rules);
+        if (payload.rules != null) {
+          queryClient.setQueryData(OPERATOR_QUERY_KEYS.rules, payload.rules);
+        }
         break;
       }
       case 'events': {

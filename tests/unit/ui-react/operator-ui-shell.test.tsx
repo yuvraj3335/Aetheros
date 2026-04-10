@@ -359,6 +359,27 @@ describe('React operator UI shell', () => {
     }));
   });
 
+  it('keeps the cached rules list when a malformed rules-stats SSE payload omits rules', async () => {
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    fireEvent.click(screen.getByRole('button', { name: /^Rules/ }));
+
+    await waitFor(() => {
+      expect(screen.getByText('rule-checkout')).toBeInTheDocument();
+    });
+
+    const source = getLatestEventSource();
+    act(() => {
+      source.emit('rules-stats', {});
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('rule-checkout')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('No rules configured.')).not.toBeInTheDocument();
+  });
+
   it('shows an operator toast when spillover rejections increase over the SSE delivery-health stream', async () => {
     const fixtures = createOperatorUiFixtures();
     renderOperatorUiAt('/ui/');
