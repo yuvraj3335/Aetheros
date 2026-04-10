@@ -206,8 +206,19 @@ describe('admin OpenAPI integration', () => {
                 type: 'integer',
                 minimum: 1,
               }),
+              sse: expect.objectContaining({
+                $ref: '#/components/schemas/AdminSseConfig',
+              }),
               cors: expect.objectContaining({
                 $ref: '#/components/schemas/AdminCorsConfig',
+              }),
+            }),
+          },
+          AdminSseConfig: {
+            properties: expect.objectContaining({
+              idleTimeoutMs: expect.objectContaining({
+                type: 'integer',
+                minimum: 1,
               }),
             }),
           },

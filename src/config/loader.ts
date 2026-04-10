@@ -10,6 +10,7 @@ import type {
   AdminGlobalRateLimitConfig,
   AdminHttpConfig,
   AdminMtlsConfig,
+  AdminSseConfig,
   AdminRateLimitConfig,
   AetherosConfig,
   PluginEntry,
@@ -503,14 +504,16 @@ function normalizeAdminHttpConfig(rawHttp: unknown): AdminHttpConfig | undefined
     ? rawHttp.bodyLimitBytes as number
     : undefined;
   const cors = normalizeAdminCorsConfig(rawHttp.cors);
+  const sse = normalizeAdminSseConfig(rawHttp.sse);
 
-  if (bodyLimitBytes === undefined && !cors) {
+  if (bodyLimitBytes === undefined && !cors && !sse) {
     return undefined;
   }
 
   return {
     ...(bodyLimitBytes !== undefined ? { bodyLimitBytes } : {}),
     ...(cors ? { cors } : {}),
+    ...(sse ? { sse } : {}),
   };
 }
 
@@ -531,13 +534,28 @@ function normalizeAdminCorsConfig(rawCors: unknown): AdminCorsConfig | undefined
     : undefined;
 }
 
+function normalizeAdminSseConfig(rawSse: unknown): AdminSseConfig | undefined {
+  if (!isPlainObject(rawSse)) {
+    return undefined;
+  }
+
+  const idleTimeoutMs = Number.isInteger(rawSse.idleTimeoutMs)
+    ? rawSse.idleTimeoutMs as number
+    : undefined;
+
+  return idleTimeoutMs !== undefined
+    ? { idleTimeoutMs }
+    : undefined;
+}
+
 function shouldOmitEmptyAdminHttpConfig(rawHttp: unknown): boolean {
   if (!isPlainObject(rawHttp)) {
     return false;
   }
 
   return rawHttp.bodyLimitBytes === undefined
-    && shouldOmitEmptyAdminCorsConfig(rawHttp.cors);
+    && shouldOmitEmptyAdminCorsConfig(rawHttp.cors)
+    && shouldOmitEmptyAdminSseConfig(rawHttp.sse);
 }
 
 function shouldOmitEmptyAdminCorsConfig(rawCors: unknown): boolean {
@@ -552,6 +570,18 @@ function shouldOmitEmptyAdminCorsConfig(rawCors: unknown): boolean {
   const allowedOrigins = rawCors.allowedOrigins;
   return allowedOrigins === undefined
     || (Array.isArray(allowedOrigins) && allowedOrigins.length === 0);
+}
+
+function shouldOmitEmptyAdminSseConfig(rawSse: unknown): boolean {
+  if (rawSse === undefined) {
+    return true;
+  }
+
+  if (!isPlainObject(rawSse)) {
+    return false;
+  }
+
+  return rawSse.idleTimeoutMs === undefined;
 }
 
 function normalizeAdminRateLimitConfig(rawRateLimit: unknown): AdminRateLimitConfig | undefined {

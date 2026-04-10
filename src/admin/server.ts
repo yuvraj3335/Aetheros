@@ -30,7 +30,9 @@ export class AdminServer {
     });
     this.app = appRuntime.app;
     this.tlsEnabled = appRuntime.tlsEnabled;
-    registerAdminRoutes(this.app, bootstrap.services, this.lifecycleTracker);
+    registerAdminRoutes(this.app, bootstrap.services, this.lifecycleTracker, {
+      getAdminConfig: () => this.options.config?.admin,
+    });
   }
 
   async start(): Promise<void> {

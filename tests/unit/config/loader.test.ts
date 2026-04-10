@@ -340,6 +340,8 @@ admin:
 admin:
   http:
     bodyLimitBytes: 262144
+    sse:
+      idleTimeoutMs: 600000
     cors:
       allowedOrigins:
         - 'https://ops.example.com'
@@ -350,6 +352,9 @@ admin:
 
     expect(config.admin.http).toEqual({
       bodyLimitBytes: 262144,
+      sse: {
+        idleTimeoutMs: 600000,
+      },
       cors: {
         allowedOrigins: [
           'https://ops.example.com',
@@ -387,6 +392,7 @@ admin:
     fs.writeFileSync(configPath, `
 admin:
   http:
+    sse: {}
     cors:
       allowedOrigins: []
 `.trimStart());

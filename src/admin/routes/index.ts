@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import type { AdminConfig } from '../../config/schema.js';
 import type { AdminLifecycleTracker } from '../lifecycle.js';
 import type { AdminServices } from '../services/index.js';
 import { registerConfigRoutes } from './config.js';
@@ -15,9 +16,12 @@ export function registerAdminRoutes(
   app: FastifyInstance,
   services: AdminServices,
   lifecycleTracker: AdminLifecycleTracker,
+  options: {
+    getAdminConfig?: () => AdminConfig | undefined;
+  } = {},
 ): void {
   registerAdminControlPlaneRoutes(app, services);
-  registerAdminOperatorSurfaceRoutes(app, services, lifecycleTracker);
+  registerAdminOperatorSurfaceRoutes(app, services, lifecycleTracker, options);
 }
 
 export function registerAdminControlPlaneRoutes(
@@ -40,9 +44,13 @@ export function registerAdminOperatorSurfaceRoutes(
   app: FastifyInstance,
   services: Pick<AdminServices, 'ui' | 'sse'>,
   lifecycleTracker: AdminLifecycleTracker,
+  options: {
+    getAdminConfig?: () => AdminConfig | undefined;
+  } = {},
 ): void {
   registerUiRoutes(app, services.ui);
   registerSseRoutes(app, services.sse, {
+    getAdminConfig: options.getAdminConfig,
     registerLongLivedConnection: (close) => lifecycleTracker.registerLongLivedConnection(close),
   });
 }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminServer } from '../../../src/admin/server.js';
 import type { AetherosConfig, RuleConfig } from '../../../src/config/schema.js';
+import { resolveSseRouteSettings } from '../../../src/admin/routes/sse.js';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
 import type { CapturedEvent } from '../../../src/plugins/logging/event-inspector.js';
@@ -324,6 +325,26 @@ describe('Admin SSE route', () => {
     await admin.stop().catch(() => undefined);
   });
 
+  it('uses the default 30 minute idle timeout and applies config overrides', () => {
+    expect(resolveSseRouteSettings(undefined)).toEqual({
+      idleTimeoutMs: 30 * 60 * 1000,
+      maxConnections: 50,
+    });
+
+    expect(resolveSseRouteSettings({
+      port: 9090,
+      enabled: true,
+      http: {
+        sse: {
+          idleTimeoutMs: 2_500,
+        },
+      },
+    })).toEqual({
+      idleTimeoutMs: 2_500,
+      maxConnections: 50,
+    });
+  });
+
   it('streams typed realtime events and emits deltas after runtime changes', async () => {
     const baseUrl = `http://127.0.0.1:${admin.address?.port}`;
     const response = await fetch(`${baseUrl}/sse`);
@@ -384,4 +405,76 @@ describe('Admin SSE route', () => {
       transitions: [expect.objectContaining({ to: 'degraded', destinationId: 'primary-http' })],
     });
   }, 15000);
+
+  it('closes idle SSE sessions after the configured timeout', async () => {
+    await admin.stop();
+    admin = new AdminServer({
+      host: '127.0.0.1',
+      port: 0,
+      registry,
+      config: {
+        ...createBaseConfig(),
+        admin: {
+          ...createBaseConfig().admin,
+          http: {
+            sse: {
+              idleTimeoutMs: 75,
+            },
+          },
+        },
+      },
+      rulesGetter: () => rulesRef.current,
+      ruleStatsGetter: () => ruleStatsRef.current,
+    });
+    await admin.start();
+
+    const baseUrl = `http://127.0.0.1:${admin.address?.port}`;
+    const response = await fetch(`${baseUrl}/sse`);
+
+    await expect(Promise.race([
+      response.text(),
+      new Promise<string>((_, reject) => {
+        const timeout = setTimeout(() => {
+          clearTimeout(timeout);
+          reject(new Error('Timed out waiting for the SSE stream to close'));
+        }, 1500);
+      }),
+    ])).resolves.toContain('event: ready');
+  }, 5000);
+
+  it('caps concurrent SSE sessions at 50 connections', async () => {
+    const baseUrl = `http://127.0.0.1:${admin.address?.port}`;
+    const responses: Response[] = [];
+
+    try {
+      for (let index = 0; index < 50; index += 1) {
+        responses.push(await fetch(`${baseUrl}/sse`));
+      }
+
+      expect(responses.every((response) => response.ok)).toBe(true);
+
+      const overflowResponse = await fetch(`${baseUrl}/sse`);
+      const overflowBody = await Promise.race([
+        overflowResponse.text(),
+        new Promise<string>((_, reject) => {
+          const timeout = setTimeout(() => {
+            clearTimeout(timeout);
+            reject(new Error('Timed out waiting for the capped SSE stream to close'));
+          }, 1500);
+        }),
+      ]);
+
+      expect(overflowResponse.ok).toBe(true);
+      expect(overflowBody).toContain('retry: 5000');
+      expect(overflowBody).not.toContain('event: ready');
+    } finally {
+      await Promise.all(responses.map(async (response) => {
+        try {
+          await response.body?.cancel();
+        } catch {
+          // Ignore teardown races while closing the test streams.
+        }
+      }));
+    }
+  }, 10000);
 });

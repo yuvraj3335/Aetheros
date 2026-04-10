@@ -130,6 +130,26 @@ function createRecentResponse(seqs: number[]) {
 }
 
 describe('sse service', () => {
+  it('keeps the session alive when health polling fails', async () => {
+    const deps = createDependencies({
+      health: {
+        getHealth: vi.fn(() => {
+          throw new Error('health unavailable');
+        }),
+      },
+    });
+
+    const session = createSseService(deps).createSession();
+    const pollEvents = await session.poll();
+
+    expect(pollEvents.map((event) => event.event)).toEqual(expect.arrayContaining([
+      'metrics-snapshot',
+      'rules-stats',
+      'events',
+    ]));
+    expect(pollEvents.some((event) => event.event === 'health')).toBe(false);
+  });
+
   it('does not re-emit the same health transition on every poll', async () => {
     const transition = {
       timestamp: '2026-03-30T00:00:05.000Z',

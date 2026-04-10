@@ -671,8 +671,12 @@ export interface components {
         AdminCorsConfig: {
             allowedOrigins?: string[];
         };
+        AdminSseConfig: {
+            idleTimeoutMs?: number;
+        };
         AdminHttpConfig: {
             bodyLimitBytes?: number;
+            sse?: components["schemas"]["AdminSseConfig"];
             cors?: components["schemas"]["AdminCorsConfig"];
         };
         AdminGlobalRateLimitConfig: {

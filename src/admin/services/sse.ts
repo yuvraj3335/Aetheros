@@ -266,7 +266,7 @@ export function createSseService(deps: SseServiceDependencies): SseService {
 
           const now = Date.now();
           const events: Array<OperatorUiSseEventEnvelope> = [];
-          events.push(...await collectHealthEvents(now));
+          events.push(...await collectSafely(() => collectHealthEvents(now)));
           events.push(...await collectSafely(() => collectPluginEvents(now)));
           events.push(...await collectSafely(() => collectMetricsEvents(now)));
           events.push(...await collectSafely(() => collectRuleEvents(now)));

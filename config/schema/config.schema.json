@@ -81,6 +81,13 @@
           "type": "object",
           "properties": {
             "bodyLimitBytes": { "type": "integer", "minimum": 1 },
+            "sse": {
+              "type": "object",
+              "properties": {
+                "idleTimeoutMs": { "type": "integer", "minimum": 1 }
+              },
+              "additionalProperties": false
+            },
             "cors": {
               "type": "object",
               "properties": {

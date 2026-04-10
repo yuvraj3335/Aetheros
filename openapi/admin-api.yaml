@@ -1423,12 +1423,21 @@ components:
             type: string
             minLength: 1
       additionalProperties: false
+    AdminSseConfig:
+      type: object
+      properties:
+        idleTimeoutMs:
+          type: integer
+          minimum: 1
+      additionalProperties: false
     AdminHttpConfig:
       type: object
       properties:
         bodyLimitBytes:
           type: integer
           minimum: 1
+        sse:
+          $ref: '#/components/schemas/AdminSseConfig'
         cors:
           $ref: '#/components/schemas/AdminCorsConfig'
       additionalProperties: false

@@ -46,9 +46,14 @@ export interface AdminCorsConfig {
   allowedOrigins?: string[];
 }
 
+export interface AdminSseConfig {
+  idleTimeoutMs?: number;
+}
+
 export interface AdminHttpConfig {
   bodyLimitBytes?: number;
   cors?: AdminCorsConfig;
+  sse?: AdminSseConfig;
 }
 
 export interface AdminGlobalRateLimitConfig {
