@@ -45,7 +45,7 @@
 | P78 | Logging-plugin lifecycle/hook/runtime-control extraction into focused sibling modules | 2026-03-31 |
 | P79 | Admin API + plugin test megafile decomposition; first-class Playwright harness; admin server modularization | 2026-03-31 |
 
-## Admin Security and IAM (P81–P82 partial)
+## Admin Security and IAM (P81–P82)
 
 | Phase | What shipped | Completed |
 |-------|-------------|-----------|
@@ -59,6 +59,7 @@
 | P82-T2 | Admin/viewer RBAC with default-admin compatibility; viewer `403` on mutating ops | 2026-04-04 |
 | P82-T3 | CSRF threat model documented: `sessionStorage` + JS-set headers; no CSRF tokens needed | 2026-04-04 |
 | P82-T4 | `SECURITY.md`, tracked CycloneDX SBOM, CI audit reporting, and dependency update policy | 2026-04-10 |
+| P82-T5 | Trusted mTLS client certificates now authenticate as `viewer` by default; only certificates with `OU=admin` gain admin-scoped mutation access while preserving CN-based actor audit trails | 2026-04-11 |
 
 ## Enterprise UI Recovery — Round 2 (P80, P89–P93, P99–P106, P110–P119, P120–P124)
 

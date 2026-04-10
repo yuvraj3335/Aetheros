@@ -11,6 +11,8 @@ export interface GeneratedTlsAssets {
   serverKeyPath: string;
   clientCertPath: string;
   clientKeyPath: string;
+  adminClientCertPath: string;
+  adminClientKeyPath: string;
   cleanup(): void;
 }
 
@@ -26,6 +28,10 @@ export function createGeneratedTlsAssets(): GeneratedTlsAssets {
   const clientCsrPath = path.join(directory, 'client.csr');
   const clientCertPath = path.join(directory, 'client.pem');
   const clientExtPath = path.join(directory, 'client.ext');
+  const adminClientKeyPath = path.join(directory, 'admin-client-key.pem');
+  const adminClientCsrPath = path.join(directory, 'admin-client.csr');
+  const adminClientCertPath = path.join(directory, 'admin-client.pem');
+  const adminClientExtPath = path.join(directory, 'admin-client.ext');
   const serialPath = path.join(directory, 'ca.srl');
 
   fs.writeFileSync(serverExtPath, [
@@ -33,6 +39,7 @@ export function createGeneratedTlsAssets(): GeneratedTlsAssets {
     'extendedKeyUsage=serverAuth',
   ].join('\n'));
   fs.writeFileSync(clientExtPath, 'extendedKeyUsage=clientAuth\n');
+  fs.writeFileSync(adminClientExtPath, 'extendedKeyUsage=clientAuth\n');
 
   runOpenSsl([
     'req',
@@ -91,6 +98,28 @@ export function createGeneratedTlsAssets(): GeneratedTlsAssets {
     '-extfile', clientExtPath,
   ]);
 
+  runOpenSsl([
+    'req',
+    '-newkey', 'rsa:2048',
+    '-nodes',
+    '-subj', '/CN=aetheros-admin-client/OU=admin',
+    '-keyout', adminClientKeyPath,
+    '-out', adminClientCsrPath,
+  ]);
+
+  runOpenSsl([
+    'x509',
+    '-req',
+    '-in', adminClientCsrPath,
+    '-CA', caCertPath,
+    '-CAkey', caKeyPath,
+    '-CAserial', serialPath,
+    '-out', adminClientCertPath,
+    '-days', '1',
+    '-sha256',
+    '-extfile', adminClientExtPath,
+  ]);
+
   return {
     directory,
     caCertPath,
@@ -99,6 +128,8 @@ export function createGeneratedTlsAssets(): GeneratedTlsAssets {
     serverKeyPath,
     clientCertPath,
     clientKeyPath,
+    adminClientCertPath,
+    adminClientKeyPath,
     cleanup() {
       fs.rmSync(directory, { recursive: true, force: true });
     },

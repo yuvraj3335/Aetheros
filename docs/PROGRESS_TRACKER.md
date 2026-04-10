@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
-> **Last Updated:** 2026-04-10
-> **Current Phase:** P82 — Enterprise security posture — SBOM/supply chain
-> **Current Task:** P82-T5 — Fix mTLS hardcoded admin role
-> **Overall Status:** 71 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Last Updated:** 2026-04-11
+> **Current Phase:** P128 — Slice-by-slice quality audit and remediation
+> **Current Task:** P128-T1 — Normalize TypeScript quality gate + baseline
+> **Overall Status:** 70 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -12,7 +12,7 @@
 
 | Phase | Name | Pending Tasks |
 |-------|------|---------------|
-| P82 | Enterprise security posture — SBOM/supply chain | 1 |
+| P82 | Enterprise security posture — SBOM/supply chain | 0 |
 | P83 | Documentation consistency and staleness cleanup | 3 |
 | P84 | Test coverage expansion for enterprise scenarios | 3 |
 | P85 | Core proxy and admin concurrency/safety hardening | 6 |
@@ -31,7 +31,7 @@
 | P127 | UI/Backend runtime type safety | 6 |
 | P128 | Slice-by-slice quality audit and remediation | 7 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 71 |
+| Total | Active roadmap | 70 |
 
 ---
 
@@ -39,17 +39,12 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P82-T5 Fix mTLS hardcoded admin role | done | 2026-04-11 | 2026-04-11 | `src/admin/auth.ts`, `tests/fixtures/tls-assets.ts`, `tests/unit/admin/{auth,admin-api.auth}.test.ts`, `tests/integration/admin-api.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/admin/auth.test.ts tests/unit/admin/admin-api.auth.test.ts`; `npx vitest run tests/integration/admin-api.test.ts`; `npm test` | Trusted mTLS client certificates now authenticate as `viewer` by default and only elevate to `admin` when the certificate subject explicitly includes `OU=admin`, preserving actor/audit logging and mutating-route enforcement. |
 | P82-T4 Supply chain and SBOM documentation | done | 2026-04-10 | 2026-04-10 | `package.json`, `.github/workflows/ci.yml`, `scripts/{generate-sbom,run-npm-audit-report}.ts`, `SECURITY.md`, `sbom/aetheros.cyclonedx.json`, `tests/unit/packaging/supply-chain-artifacts.test.ts`, `README.md`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,SECURITY_HARDENING,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md`, `.gitignore` | `npm run sbom:generate`; `npm run lint`; `npm run build`; `npm test` | Added a tracked CycloneDX SBOM, CI audit/SBOM reporting, a public security policy, and the dependency update workflow without prematurely turning the current audit backlog into a blocking gate. |
 
 ---
 
 ## Pending Tasks
-
-### P82 — Enterprise Security Posture and IAM Foundation
-
-| Task | Status | Dep | Notes |
-|------|--------|-----|-------|
-| P82-T5 Fix mTLS hardcoded admin role | pending | — | `src/admin/auth.ts:465` — `role: 'admin'` hardcoded for every valid mTLS cert; should default to `'viewer'` |
 
 ### P83 — Documentation Consistency and Staleness Cleanup
 

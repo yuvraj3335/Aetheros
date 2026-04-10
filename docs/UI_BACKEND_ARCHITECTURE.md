@@ -1,7 +1,7 @@
 # Backend + UI Architecture Direction
 
-> **Version:** 2.6.0 · **Last Updated:** 2026-04-10
-> **Status:** All architecture migration phases complete (V1: P59–P63, V2: P64–P69). All UI redesign/recovery phases complete (P70–P81, P89–P93, P99–P119, P120–P124). Admin auth (P81) complete. P82-T1/T2/T3/T4 complete. Active work is P82-T5 plus backend hardening, integration gaps, and multi-phase slice-by-slice quality remediation — see `docs/PROGRESS_TRACKER.md` and `docs/QUALITY_SLICE_PLAN.md`.
+> **Version:** 2.6.0 · **Last Updated:** 2026-04-11
+> **Status:** All architecture migration phases complete (V1: P59–P63, V2: P64–P69). All UI redesign/recovery phases complete (P70–P81, P89–P93, P99–P119, P120–P124). Admin auth (P81) complete. P82 is complete, including viewer-by-default mTLS role resolution with explicit `OU=admin` elevation for admin-scoped mutations. Active work is P128-T1 plus backend hardening, integration gaps, and multi-phase slice-by-slice quality remediation — see `docs/PROGRESS_TRACKER.md` and `docs/QUALITY_SLICE_PLAN.md`.
 > **UI stack:** React 19 + Vite + shadcn/ui + Tailwind CSS v4, served by Fastify at `/ui`. The product owner has additionally performed manual aesthetic polish beyond what was agent-implemented.
 > **Scope:** Admin API backend layer, operator UI rendering/state/data-flow, API contract strategy, enterprise security posture, design quality standards, and the contract between frontend and backend
 

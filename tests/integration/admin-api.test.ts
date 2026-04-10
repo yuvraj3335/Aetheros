@@ -670,7 +670,7 @@ describe('admin API integration', () => {
     }
   });
 
-  it('enforces admin mTLS on mutating routes and records the certificate CN', async () => {
+  it('treats trusted client certificates as viewers by default and only grants admin to admin OU certs', async () => {
     const tlsAssets = createGeneratedTlsAssets();
     const secureRegistry = new PluginRegistry();
     secureRegistry.register(createLoggingPlugin());
@@ -688,6 +688,7 @@ describe('admin API integration', () => {
           port: 0,
           enabled: true,
           auth: {
+            requireAuthForReads: true,
             mtls: {
               certFile: tlsAssets.serverCertPath,
               keyFile: tlsAssets.serverKeyPath,
@@ -704,8 +705,10 @@ describe('admin API integration', () => {
     });
 
     const ca = fs.readFileSync(tlsAssets.caCertPath, 'utf8');
-    const cert = fs.readFileSync(tlsAssets.clientCertPath, 'utf8');
-    const key = fs.readFileSync(tlsAssets.clientKeyPath, 'utf8');
+    const viewerCert = fs.readFileSync(tlsAssets.clientCertPath, 'utf8');
+    const viewerKey = fs.readFileSync(tlsAssets.clientKeyPath, 'utf8');
+    const adminCert = fs.readFileSync(tlsAssets.adminClientCertPath, 'utf8');
+    const adminKey = fs.readFileSync(tlsAssets.adminClientKeyPath, 'utf8');
 
     try {
       await secureAdmin.start();
@@ -723,25 +726,54 @@ describe('admin API integration', () => {
       );
       expect(unauthorized.statusCode).toBe(401);
 
-      const authorized = await httpsJsonRequest(
+      const viewerRead = await httpsJsonRequest(
+        secureBaseUrl,
+        '/plugins/logging',
+        'GET',
+        undefined,
+        {
+          ca,
+          cert: viewerCert,
+          key: viewerKey,
+        },
+      );
+      expect(viewerRead.statusCode).toBe(200);
+
+      const viewerMutation = await httpsJsonRequest(
+        secureBaseUrl,
+        '/plugins/logging/config/history/apply',
+        'POST',
+        {
+          config: { preset: 'dev' },
+          changeSummary: 'Viewer certificate update',
+        },
+        {
+          ca,
+          cert: viewerCert,
+          key: viewerKey,
+        },
+      );
+      expect(viewerMutation.statusCode).toBe(403);
+
+      const adminAuthorized = await httpsJsonRequest(
         secureBaseUrl,
         '/plugins/logging/config/history/apply',
         'POST',
         {
           config: { preset: 'dev', level: 'debug' },
-          changeSummary: 'Client certificate update',
+          changeSummary: 'Admin client certificate update',
         },
         {
           ca,
-          cert,
-          key,
+          cert: adminCert,
+          key: adminKey,
         },
       );
 
-      expect(authorized.statusCode).toBe(200);
-      expect(authorized.body.revision).toMatchObject({
-        actor: 'aetheros-client',
-        changeSummary: 'Client certificate update',
+      expect(adminAuthorized.statusCode).toBe(200);
+      expect(adminAuthorized.body.revision).toMatchObject({
+        actor: 'aetheros-admin-client',
+        changeSummary: 'Admin client certificate update',
       });
     } finally {
       await secureAdmin.stop().catch(() => undefined);

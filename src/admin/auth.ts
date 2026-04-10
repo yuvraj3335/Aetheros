@@ -80,6 +80,15 @@ interface AdminAuthenticationAttempt {
   certificateCn?: string;
 }
 
+interface PeerCertificateSubject {
+  CN?: string;
+  OU?: string | string[];
+}
+
+interface PeerCertificateLike {
+  subject?: PeerCertificateSubject;
+}
+
 const ADMIN_API_KEY_ENV = 'AETHEROS_ADMIN_API_KEY';
 const DEFAULT_ENV_ADMIN_API_KEY_NAME = 'env:AETHEROS_ADMIN_API_KEY';
 const DEFAULT_ADMIN_GLOBAL_RATE_LIMIT = {
@@ -452,9 +461,7 @@ function extractMtlsIdentity(request: FastifyRequest): AdminRequestAuthIdentity 
   }
 
   const peerCertificate = socket.getPeerCertificate();
-  const commonName = typeof peerCertificate?.subject?.CN === 'string'
-    ? peerCertificate.subject.CN.trim()
-    : '';
+  const commonName = getCertificateCommonName(peerCertificate);
   if (!commonName) {
     return null;
   }
@@ -462,7 +469,7 @@ function extractMtlsIdentity(request: FastifyRequest): AdminRequestAuthIdentity 
   return {
     actor: commonName,
     method: 'mtls',
-    role: 'admin',
+    role: resolveMtlsAuthRole(peerCertificate),
     certificateCn: commonName,
   };
 }
@@ -501,9 +508,7 @@ function resolveMtlsFailure(
   }
 
   const peerCertificate = socket.getPeerCertificate();
-  const commonName = typeof peerCertificate?.subject?.CN === 'string'
-    ? peerCertificate.subject.CN.trim()
-    : '';
+  const commonName = getCertificateCommonName(peerCertificate);
   const hasPresentedCertificate = Object.keys(peerCertificate ?? {}).length > 0;
 
   if (!hasPresentedCertificate) {
@@ -530,6 +535,34 @@ function resolveMtlsFailure(
     attemptedMethod: 'mtls',
     reason: 'missing-client-certificate-cn',
   };
+}
+
+function resolveMtlsAuthRole(peerCertificate: PeerCertificateLike | undefined): AdminAuthRole {
+  return getCertificateSubjectValues(peerCertificate?.subject?.OU)
+    .some((organizationalUnit) => organizationalUnit.toLowerCase() === 'admin')
+    ? 'admin'
+    : 'viewer';
+}
+
+function getCertificateCommonName(peerCertificate: PeerCertificateLike | undefined): string {
+  const commonName = peerCertificate?.subject?.CN;
+  return typeof commonName === 'string' ? commonName.trim() : '';
+}
+
+function getCertificateSubjectValues(value: string | string[] | undefined): string[] {
+  if (typeof value === 'string') {
+    const normalized = value.trim();
+    return normalized.length > 0 ? [normalized] : [];
+  }
+
+  if (Array.isArray(value)) {
+    return value
+      .filter((entry): entry is string => typeof entry === 'string')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+  }
+
+  return [];
 }
 
 function getRequesterIp(request: FastifyRequest): string {

@@ -80,4 +80,138 @@ describe('admin auth helpers', () => {
       await app.close();
     }
   });
+
+  it('treats trusted mTLS peers as viewers by default', async () => {
+    tlsAssets = createGeneratedTlsAssets();
+
+    const adminConfig: AdminConfig = {
+      port: 9090,
+      enabled: true,
+      auth: {
+        requireAuthForReads: true,
+        mtls: {
+          certFile: tlsAssets.serverCertPath,
+          keyFile: tlsAssets.serverKeyPath,
+          caFile: tlsAssets.caCertPath,
+        },
+      },
+    };
+
+    const app = Fastify({ logger: false });
+    registerAdminSecurity(app, {
+      getAdminConfig: () => adminConfig,
+    });
+    app.addHook('onRequest', async (request) => {
+      Object.defineProperty(request.raw.socket, 'authorized', {
+        configurable: true,
+        value: true,
+      });
+      Object.defineProperty(request.raw.socket, 'getPeerCertificate', {
+        configurable: true,
+        value: () => ({
+          subject: {
+            CN: 'viewer-client',
+          },
+        }),
+      });
+    });
+    app.get('/plugins/logging', {
+      schema: {
+        operationId: 'getPlugin',
+      },
+    }, async (request) => ({
+      adminAuth: request.adminAuth,
+    }));
+
+    await app.ready();
+
+    try {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/plugins/logging',
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        adminAuth: {
+          actor: 'viewer-client',
+          method: 'mtls',
+          role: 'viewer',
+          certificateCn: 'viewer-client',
+        },
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('elevates trusted mTLS peers with admin OU to admin role', async () => {
+    tlsAssets = createGeneratedTlsAssets();
+
+    const adminConfig: AdminConfig = {
+      port: 9090,
+      enabled: true,
+      auth: {
+        requireAuthForReads: true,
+        mtls: {
+          certFile: tlsAssets.serverCertPath,
+          keyFile: tlsAssets.serverKeyPath,
+          caFile: tlsAssets.caCertPath,
+        },
+      },
+    };
+
+    const app = Fastify({ logger: false });
+    registerAdminSecurity(app, {
+      getAdminConfig: () => adminConfig,
+    });
+    app.addHook('onRequest', async (request) => {
+      Object.defineProperty(request.raw.socket, 'authorized', {
+        configurable: true,
+        value: true,
+      });
+      Object.defineProperty(request.raw.socket, 'getPeerCertificate', {
+        configurable: true,
+        value: () => ({
+          subject: {
+            CN: 'admin-client',
+            OU: 'admin',
+          },
+        }),
+      });
+    });
+    app.put('/config', {
+      schema: {
+        operationId: 'updateConfig',
+      },
+    }, async (request) => ({
+      adminAuth: request.adminAuth,
+    }));
+
+    await app.ready();
+
+    try {
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/config',
+        payload: {
+          proxy: {
+            timeout: 5000,
+          },
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        adminAuth: {
+          actor: 'admin-client',
+          method: 'mtls',
+          role: 'admin',
+          certificateCn: 'admin-client',
+        },
+      });
+    } finally {
+      await app.close();
+    }
+  });
 });

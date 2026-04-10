@@ -1,12 +1,13 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-10 · **Active task:** P82-T5
+> **Updated:** 2026-04-11 · **Active task:** P128-T1
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 <!-- Changed 2026-04-10: completed P82-T4 with SECURITY.md, CycloneDX SBOM generation, and CI supply-chain reporting; advanced the active task to P82-T5. -->
+<!-- Changed 2026-04-11: completed P82-T5 by making trusted mTLS clients viewer-scoped by default and requiring OU=admin for admin-scoped mutations; advanced the active task to P128-T1. -->
 
 ---
 

@@ -53,6 +53,37 @@ describe('Admin API auth', () => {
     await harness.restartAdmin();
   }
 
+  async function restartWithMtls(options?: {
+    requireAuthForReads?: boolean;
+  }): Promise<void> {
+    tlsAssets = createGeneratedTlsAssets();
+    harness.config.admin.auth = {
+      ...(options?.requireAuthForReads ? { requireAuthForReads: true } : {}),
+      mtls: {
+        certFile: tlsAssets.serverCertPath,
+        keyFile: tlsAssets.serverKeyPath,
+        caFile: tlsAssets.caCertPath,
+      },
+    };
+    delete harness.config.admin.rateLimit;
+    await harness.restartAdmin();
+  }
+
+  function mockAuthorizedMtlsPeer(subject: { CN: string; OU?: string | string[] }): void {
+    harness.admin.fastify.addHook('onRequest', async (request) => {
+      Object.defineProperty(request.raw.socket, 'authorized', {
+        configurable: true,
+        value: true,
+      });
+      Object.defineProperty(request.raw.socket, 'getPeerCertificate', {
+        configurable: true,
+        value: () => ({
+          subject,
+        }),
+      });
+    });
+  }
+
   it('requires authentication for mutating routes when admin API keys are configured', async () => {
     await restartWithApiKey();
     harness.adminAuditLogger.warn.mockClear();
@@ -336,6 +367,88 @@ service:
         statusCode: 403,
       }),
       'Admin API mutating operation completed',
+    );
+  });
+
+  it('treats trusted mTLS certificates as viewer-scoped unless OU explicitly requests admin', async () => {
+    await restartWithMtls({ requireAuthForReads: true });
+    mockAuthorizedMtlsPeer({
+      CN: 'viewer-client',
+    });
+    harness.adminLogger.info.mockClear();
+    harness.adminAuditLogger.info.mockClear();
+
+    const readRes = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/plugins/logging',
+    });
+    expect(readRes.statusCode).toBe(200);
+
+    const mutationRes = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+    expect(mutationRes.statusCode).toBe(403);
+    expect(mutationRes.json()).toEqual({
+      error: 'Admin API requires an admin-scoped credential for this operation',
+    });
+    expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
+    expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.success',
+        actor: 'viewer-client',
+        authMethod: 'mtls',
+        authRole: 'viewer',
+        certificateCn: 'viewer-client',
+      }),
+      'Admin authentication succeeded',
+    );
+    expect(harness.adminLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor: 'viewer-client',
+        authMethod: 'mtls',
+        authRole: 'viewer',
+        operationId: 'updateConfig',
+        statusCode: 403,
+      }),
+      'Admin API mutating operation completed',
+    );
+  });
+
+  it('allows admin mutations for trusted mTLS certificates with admin OU', async () => {
+    await restartWithMtls();
+    mockAuthorizedMtlsPeer({
+      CN: 'admin-client',
+      OU: 'admin',
+    });
+    harness.adminLogger.info.mockClear();
+    harness.adminAuditLogger.info.mockClear();
+
+    const mutationRes = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+    expect(mutationRes.statusCode).toBe(200);
+    expect(harness.proxyUpdateSpy).toHaveBeenCalledWith({ timeout: 5000 });
+    expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.success',
+        actor: 'admin-client',
+        authMethod: 'mtls',
+        authRole: 'admin',
+        certificateCn: 'admin-client',
+      }),
+      'Admin authentication succeeded',
     );
   });
 
