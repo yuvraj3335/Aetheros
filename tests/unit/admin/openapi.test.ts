@@ -175,6 +175,14 @@ describe('admin OpenAPI integration', () => {
           AdminMutualTlsAuth: { type: 'mutualTLS' },
         },
         schemas: {
+          ServerConfig: {
+            properties: expect.objectContaining({
+              maxRules: expect.objectContaining({
+                type: 'integer',
+                description: expect.stringContaining('Defaults to 500'),
+              }),
+            }),
+          },
           AdminApiKeyConfig: {
             properties: expect.objectContaining({
               role: expect.objectContaining({
@@ -219,6 +227,17 @@ describe('admin OpenAPI integration', () => {
               idleTimeoutMs: expect.objectContaining({
                 type: 'integer',
                 minimum: 1,
+              }),
+            }),
+          },
+          RuleStatsResponse: {
+            description: expect.stringContaining('Best-effort'),
+            properties: expect.objectContaining({
+              totalMatches: expect.objectContaining({
+                description: expect.stringContaining('Approximate count'),
+              }),
+              lastMatchAt: expect.objectContaining({
+                description: expect.stringContaining('Approximate Unix epoch timestamp'),
               }),
             }),
           },

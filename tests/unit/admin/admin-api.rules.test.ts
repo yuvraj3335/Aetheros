@@ -122,6 +122,36 @@ describe('Admin API rules routes', () => {
     expect(harness.updatedRules.map((rule) => rule.match.path)).toEqual(expectedPaths);
   });
 
+  it('rejects POST /rules when server.maxRules is reached', async () => {
+    harness.config.server.maxRules = 1;
+    await harness.restartAdmin();
+
+    const first = await harness.admin.fastify.inject({
+      method: 'POST',
+      url: '/rules',
+      payload: {
+        plugin: 'logging',
+        match: { path: '/first' },
+      },
+    });
+    expect(first.statusCode).toBe(201);
+
+    const second = await harness.admin.fastify.inject({
+      method: 'POST',
+      url: '/rules',
+      payload: {
+        plugin: 'logging',
+        match: { path: '/second' },
+      },
+    });
+
+    expect(second.statusCode).toBe(400);
+    expect(second.json()).toEqual({
+      error: expect.stringContaining('must contain no more than 1 rule'),
+    });
+    expect(harness.updatedRules).toHaveLength(1);
+  });
+
   it('validates logging rules against config-backed logging defaults when the plugin is not registered', async () => {
     const emptyRegistry = new PluginRegistry();
     const adminWithoutPlugin = new AdminServer({

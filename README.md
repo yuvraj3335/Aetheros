@@ -257,6 +257,7 @@ The default config lives at [`config/default.yaml`](config/default.yaml).
 server:
   port: 3000
   maxRequestBodyBytes: 1048576
+  # maxRules: 500
 
 proxy:
   target: 'http://localhost:8787'
@@ -575,6 +576,8 @@ The admin API runs on a separate port, `9090` by default.
 | PUT | `/rules/:id` | Update a logging rule |
 | DELETE | `/rules/:id` | Delete a logging rule |
 | POST | `/rules/test` | Dry-run a rule match against recent inspector events |
+
+Rule `totalMatches` and `lastMatchAt` counters are best-effort live stats. They may be slightly approximate around concurrent traffic, hook timeouts, or rule-engine swaps.
 
 Examples:
 

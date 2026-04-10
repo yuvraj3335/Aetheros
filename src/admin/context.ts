@@ -26,6 +26,7 @@ export interface RulesServiceContext {
   plugins: IPluginCatalog;
   logging: ILoggingPluginRuntime | null;
   config?: AetherosConfig;
+  maxRules?: number;
   getRules: () => RuleConfig[];
   getRuleSnapshot?: () => RuleSnapshot;
   setRules: (rules: RuleConfig[]) => void;

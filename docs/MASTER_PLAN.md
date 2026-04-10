@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P85-T5
+> **Updated:** 2026-04-11 · **Active task:** P85-T6
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -18,6 +18,7 @@
 <!-- Changed 2026-04-11: completed P85-T2 by serializing SSE pump teardown, adding config-backed SSE idle expiry plus a 50-stream cap, and advancing the active task to P85-T3. -->
 <!-- Changed 2026-04-11: completed P85-T3 by replacing implicit proxy piping with explicit stream lifecycle handling, adding truncation/backpressure/client-abort regressions, and advancing the active task to P85-T4. -->
 <!-- Changed 2026-04-11: completed P85-T4 by swapping rules and rule-engine stats through a shared atomic snapshot, validating logging inspector runtime responses before shaping admin API output, and hardening scheduled SSE pump execution against unhandled rejections; advanced the active task to P85-T5. -->
+<!-- Changed 2026-04-11: completed P85-T5 by fencing timed-out plugin hooks from mutating live request state, wiring a configurable server.maxRules limit through validation/admin bootstrap, documenting best-effort rule stats, and advancing the active task to P85-T6. -->
 
 ---
 

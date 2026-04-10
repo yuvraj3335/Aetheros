@@ -17,6 +17,7 @@ import { validateRuleDeliveryIntent } from '../plugins/logging/rule-delivery-int
 import { resolveConfiguredSecretMaterial } from '../plugins/logging/transport-security.js';
 import { compilePathMatcher } from '../rules/matchers.js';
 import ipaddr from 'ipaddr.js';
+import { DEFAULT_MAX_RULES } from './schema.js';
 import type { AdminMtlsConfig } from './schema.js';
 
 export interface ValidationError {
@@ -31,6 +32,7 @@ export interface ValidationResult {
 
 export interface ValidationOptions {
   resolveSecretReferences?: boolean;
+  maxRules?: number;
 }
 
 let ajvInstance: Ajv | null = null;
@@ -89,6 +91,37 @@ function validateProxyTarget(target: unknown): ValidationError[] {
   }
 
   return [];
+}
+
+function resolveConfiguredMaxRules(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0
+    ? value
+    : DEFAULT_MAX_RULES;
+}
+
+function getConfiguredMaxRules(config: unknown, fallback?: number): number {
+  if (!config || typeof config !== 'object') {
+    return resolveConfiguredMaxRules(fallback);
+  }
+
+  return resolveConfiguredMaxRules(
+    (config as {
+      server?: {
+        maxRules?: unknown;
+      };
+    }).server?.maxRules ?? fallback,
+  );
+}
+
+function validateRuleCount(rules: unknown, maxRules: number): ValidationError[] {
+  if (!Array.isArray(rules) || rules.length <= maxRules) {
+    return [];
+  }
+
+  return [{
+    path: '/rules',
+    message: `must contain no more than ${maxRules} ${maxRules === 1 ? 'rule' : 'rules'}`,
+  }];
 }
 
 interface ValidatedSecretSelection {
@@ -167,6 +200,14 @@ export function validateConfig(config: unknown, options: ValidationOptions = {})
     return { valid: false, errors: matcherErrors };
   }
 
+  const ruleCountErrors = validateRuleCount(
+    config && typeof config === 'object' ? (config as { rules?: unknown }).rules : undefined,
+    getConfiguredMaxRules(config, options.maxRules),
+  );
+  if (ruleCountErrors.length > 0) {
+    return { valid: false, errors: ruleCountErrors };
+  }
+
   const adminAuthErrors = validateAdminAuthConfig(config, options);
   if (adminAuthErrors.length > 0) {
     return { valid: false, errors: adminAuthErrors };
@@ -209,7 +250,16 @@ export function validatePluginConfig(pluginName: string, config: unknown): Valid
   return { valid: false, errors: formatValidationErrors(validate.errors) };
 }
 
-export function validateRules(rules: unknown, loggingBaseConfig: unknown = {}): ValidationResult {
+export function validateRules(
+  rules: unknown,
+  loggingBaseConfig: unknown = {},
+  options: ValidationOptions = {},
+): ValidationResult {
+  const ruleCountErrors = validateRuleCount(rules, resolveConfiguredMaxRules(options.maxRules));
+  if (ruleCountErrors.length > 0) {
+    return { valid: false, errors: ruleCountErrors };
+  }
+
   const validation = validateConfig({
     proxy: { target: 'http://localhost:8080' },
     plugins: {

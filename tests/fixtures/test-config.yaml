@@ -4,6 +4,7 @@ server:
   trustProxy: true
   bufferRequestBody: true
   maxRequestBodyBytes: 2097152
+  maxRules: 250
 
 proxy:
   target: 'http://localhost:8787'

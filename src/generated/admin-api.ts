@@ -623,6 +623,8 @@ export interface components {
             trustProxy: boolean;
             bufferRequestBody: boolean;
             maxRequestBodyBytes: number;
+            /** @description Optional bootstrap-only cap on the total number of configured rules. Defaults to 500 when omitted. */
+            maxRules?: number;
         };
         ProxyConfig: {
             target: string;
@@ -1143,8 +1145,11 @@ export interface components {
             name: string;
             enabled: boolean;
         };
+        /** @description Best-effort per-rule counters for the current process. In-flight traffic around hook timeouts or rule swaps can make these values approximate. */
         RuleStatsResponse: {
+            /** @description Approximate count of requests that matched the rule since the current stats baseline. */
             totalMatches: number;
+            /** @description Approximate Unix epoch timestamp in milliseconds for the most recent observed match. */
             lastMatchAt: number | null;
         };
         RuleDeliveryResolvedOutput: {

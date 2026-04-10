@@ -61,6 +61,7 @@ Buffered-http sinks surface under `transport: sinks`, but they reuse the same HT
 |--------------|---------|------------------|-----------------|----------|
 | Unauthorized admin request | Admin auth enabled and request lacks valid API key or mTLS identity | Fastify returns `401` with a structured auth error | Admin logs show rejected unauthenticated request | Supply valid bearer or `X-API-Key`, or fix mTLS client certs |
 | Validation failure on admin request | Query, path, or body does not match OpenAPI-backed route schema | Fastify returns `400` with a human-readable validation message | Client sees structured JSON error | Fix the request shape |
+| Rule limit exceeded | Bootstrap config or admin rule mutation would push the rule set past `server.maxRules` (default `500`) | Validation fails before the rule engine swaps state; existing rules keep running | Config validation or `/rules` response returns a `400` error scoped to `/rules` | Raise `server.maxRules` if the deployment genuinely needs more rules, or consolidate overlapping rules |
 | UI assets missing | `dist/operator-ui/index.html` is absent | `/ui` returns `503` with a build-missing HTML page | Browser shows build warning | Build UI assets or deploy a build that includes them |
 | SSE disconnect | Browser or network drops `EventSource` | UI keeps TanStack Query polling for live and slow endpoints | Browser devtools show SSE reconnects; data still refreshes on intervals | Restore network path or keep using interval-based polling |
 
@@ -77,5 +78,6 @@ Buffered-http sinks surface under `transport: sinks`, but they reuse the same HT
 
 - Admin API auth failures are hard failures by design.
 - Invalid config and rule mutations are rejected before they change runtime state.
+- Rule match counters exposed through `/rules` are best-effort live stats and may be slightly approximate around concurrent traffic, hook timeouts, or rule-engine swaps.
 - Admin mTLS certificate changes require restart; there is no hot reload.
 - A full process crash or restart affects both proxy and admin listeners.

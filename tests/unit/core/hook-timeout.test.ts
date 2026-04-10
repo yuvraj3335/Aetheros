@@ -4,6 +4,23 @@ import type { Plugin } from '../../../src/plugins/plugin.interface.js';
 import type { PlugContext } from '../../../src/core/context.js';
 
 function makeCtx(): PlugContext {
+  const rawRes = {
+    headersSent: false,
+    appendHeader: vi.fn(),
+    cork: vi.fn(),
+    destroy: vi.fn(),
+    end: vi.fn(),
+    flushHeaders: vi.fn(),
+    removeHeader: vi.fn(),
+    setHeader: vi.fn(),
+    setHeaders: vi.fn(),
+    uncork: vi.fn(),
+    write: vi.fn(() => true),
+    writeContinue: vi.fn(),
+    writeEarlyHints: vi.fn(),
+    writeHead: vi.fn(),
+  } as unknown as PlugContext['raw']['res'];
+
   return {
     request: {
       id: 'test',
@@ -42,7 +59,7 @@ function makeCtx(): PlugContext {
     },
     raw: {
       req: {} as PlugContext['raw']['req'],
-      res: {} as PlugContext['raw']['res'],
+      res: rawRes,
     },
   };
 }
@@ -63,6 +80,25 @@ function makeHangingPlugin(name: string): Plugin {
 }
 
 describe('Plugin hook timeout enforcement', () => {
+  it('cleans up the timeout timer when a hook times out', async () => {
+    vi.useFakeTimers();
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+
+    try {
+      const pipeline = new PluginPipeline(100);
+      const ctx = makeCtx();
+      const runPromise = pipeline.runOnRequest(ctx, [makeHangingPlugin('hanger')]);
+
+      await vi.advanceTimersByTimeAsync(100);
+      await runPromise;
+
+      expect(clearTimeoutSpy).toHaveBeenCalled();
+    } finally {
+      clearTimeoutSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('should timeout a hanging onRequest hook', async () => {
     const pipeline = new PluginPipeline(100); // 100ms timeout
     const ctx = makeCtx();
@@ -121,6 +157,55 @@ describe('Plugin hook timeout enforcement', () => {
 
     await pipeline.runOnRequest(ctx, [hangingPlugin, goodPlugin]);
     expect(secondPluginCalled).toBe(true);
+  });
+
+  it('fences late onRequest mutations after timeout so the real context stays unchanged', async () => {
+    const pipeline = new PluginPipeline(20);
+    const ctx = makeCtx();
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let secondPluginCalled = false;
+    const plugins: Plugin[] = [
+      {
+        metadata: { name: 'late-writer', version: '1.0.0', priority: 50 },
+        onRequest: async (hookCtx) => {
+          await blocked;
+          hookCtx.skipProxy = true;
+          hookCtx.targetUrl = 'http://late.example';
+          hookCtx.response.statusCode = 418;
+          hookCtx.response.headers['x-late'] = '1';
+          hookCtx.response.body = Buffer.from('late');
+          hookCtx.state.set('late', true);
+          hookCtx.raw.res.writeHead(204, { 'x-late': '1' });
+          hookCtx.raw.res.end('late');
+        },
+      },
+      {
+        metadata: { name: 'second', version: '1.0.0', priority: 60 },
+        onRequest: async () => {
+          secondPluginCalled = true;
+        },
+      },
+    ];
+
+    await pipeline.runOnRequest(ctx, plugins);
+    expect(secondPluginCalled).toBe(true);
+
+    release();
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
+
+    expect(ctx.skipProxy).toBe(false);
+    expect(ctx.targetUrl).toBe('http://localhost:8080');
+    expect(ctx.response.statusCode).toBe(200);
+    expect(ctx.response.headers).toEqual({});
+    expect(ctx.response.body).toBeNull();
+    expect(ctx.state.has('late')).toBe(false);
+    expect(ctx.raw.res.writeHead).not.toHaveBeenCalled();
+    expect(ctx.raw.res.end).not.toHaveBeenCalled();
   });
 
   it('should not timeout fast plugins', async () => {

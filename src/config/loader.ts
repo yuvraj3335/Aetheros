@@ -25,7 +25,7 @@ import {
 } from './schema.js';
 
 const ALLOWED_ENV_OVERRIDES = {
-  server: new Set(['port', 'host', 'trustProxy', 'bufferRequestBody', 'maxRequestBodyBytes']),
+  server: new Set(['port', 'host', 'trustProxy', 'bufferRequestBody', 'maxRequestBodyBytes', 'maxRules']),
   proxy: new Set(['target', 'timeout', 'changeOrigin', 'xfwd']),
   admin: new Set(['port', 'host', 'enabled']),
 } as const;

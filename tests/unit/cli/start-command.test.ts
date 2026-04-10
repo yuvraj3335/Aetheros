@@ -75,7 +75,10 @@ function createServerInstance(config?: { admin?: { enabled?: boolean; port?: num
     stop: vi.fn().mockResolvedValue(undefined),
     getConfig: vi.fn(() => config),
     getRegistry: vi.fn(() => ({})),
+    getMaxRules: vi.fn(() => 500),
     getRules: vi.fn(() => []),
+    getRuleSnapshot: vi.fn(() => ({ rules: [], stats: [] })),
+    getRuleEngine: vi.fn(() => null),
     updateRules: vi.fn(),
     updateProxyOptions: vi.fn(),
     address: { port: 3000 },
@@ -181,10 +184,12 @@ describe('start CLI command', () => {
           enabled: true,
         },
       }),
+      maxRules: 500,
       plugins: expect.objectContaining({
         viaInterface: true,
       }),
       rulesGetter: expect.any(Function),
+      ruleSnapshotGetter: expect.any(Function),
     }));
     expect(adminStartMock).toHaveBeenCalledTimes(1);
     expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9090/ui');
@@ -334,6 +339,7 @@ describe('start CLI command', () => {
     }));
     expect(adminConstructorMock).toHaveBeenCalledWith(expect.objectContaining({
       port: 9191,
+      maxRules: 500,
       config: expect.objectContaining({
         admin: {
           port: 9191,
@@ -366,6 +372,7 @@ describe('start CLI command', () => {
       host: undefined,
     });
     expect(adminConstructorMock).toHaveBeenCalledWith(expect.objectContaining({
+      maxRules: 500,
       config: expect.objectContaining({
         admin: {
           port: 9090,

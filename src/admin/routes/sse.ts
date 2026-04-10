@@ -25,12 +25,15 @@ export function resolveSseRouteSettings(adminConfig: AdminConfig | undefined): {
   idleTimeoutMs: number;
   maxConnections: number;
 } {
-  const idleTimeoutMs = adminConfig?.http?.sse?.idleTimeoutMs;
+  const configuredIdleTimeoutMs = adminConfig?.http?.sse?.idleTimeoutMs;
+  const idleTimeoutMs = typeof configuredIdleTimeoutMs === 'number'
+    && Number.isInteger(configuredIdleTimeoutMs)
+    && configuredIdleTimeoutMs > 0
+    ? configuredIdleTimeoutMs
+    : DEFAULT_SSE_IDLE_TIMEOUT_MS;
 
   return {
-    idleTimeoutMs: Number.isInteger(idleTimeoutMs) && idleTimeoutMs > 0
-      ? idleTimeoutMs
-      : DEFAULT_SSE_IDLE_TIMEOUT_MS,
+    idleTimeoutMs,
     maxConnections: MAX_SSE_CONNECTIONS,
   };
 }

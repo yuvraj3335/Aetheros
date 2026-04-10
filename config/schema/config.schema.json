@@ -11,7 +11,8 @@
         "host": { "type": "string", "default": "0.0.0.0" },
         "trustProxy": { "type": "boolean", "default": false },
         "bufferRequestBody": { "type": "boolean", "default": false },
-        "maxRequestBodyBytes": { "type": "integer", "minimum": 1, "default": 1048576 }
+        "maxRequestBodyBytes": { "type": "integer", "minimum": 1, "default": 1048576 },
+        "maxRules": { "type": "integer", "minimum": 1, "default": 500 }
       },
       "additionalProperties": false
     },

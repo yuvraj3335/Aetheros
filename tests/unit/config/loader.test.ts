@@ -42,6 +42,7 @@ describe('loadConfig', () => {
     expect(config.server.trustProxy).toBe(true);
     expect(config.server.bufferRequestBody).toBe(true);
     expect(config.server.maxRequestBodyBytes).toBe(2097152);
+    expect(config.server.maxRules).toBe(250);
     expect(config.proxy.target).toBe('http://localhost:8787');
     expect(config.proxy.timeout).toBe(15000);
     expect(config.proxy.changeOrigin).toBe(false);
@@ -86,6 +87,7 @@ describe('loadConfig', () => {
   it('applies top-level env overrides', () => {
     process.env.AETHEROS_SERVER_PORT = '5000';
     process.env.AETHEROS_SERVER_MAX_REQUEST_BODY_BYTES = '2048';
+    process.env.AETHEROS_SERVER_MAX_RULES = '75';
     process.env.AETHEROS_PROXY_TARGET = 'http://env-backend:3000';
     process.env.AETHEROS_ADMIN_HOST = '0.0.0.0';
     process.env.AETHEROS_ADMIN_ENABLED = 'false';
@@ -94,6 +96,7 @@ describe('loadConfig', () => {
 
     expect(config.server.port).toBe(5000);
     expect(config.server.maxRequestBodyBytes).toBe(2048);
+    expect(config.server.maxRules).toBe(75);
     expect(config.proxy.target).toBe('http://env-backend:3000');
     expect(config.admin.host).toBe('0.0.0.0');
     expect(config.admin.enabled).toBe(false);

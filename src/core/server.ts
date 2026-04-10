@@ -16,6 +16,7 @@ import {
 } from './policy-resolution.js';
 import { ProxyManager, type ProxyOptions, stripHopByHopHeaders } from './proxy.js';
 import { loadConfig } from '../config/loader.js';
+import { DEFAULT_MAX_RULES } from '../config/schema.js';
 import type { AetherosConfig, RuleConfig } from '../config/schema.js';
 import { validateConfig, validateRules } from '../config/validator.js';
 import { createLoggingPlugin } from '../plugins/logging.plugin.js';
@@ -29,6 +30,7 @@ export interface ServerOptions {
   trustProxy?: boolean;
   bufferRequestBody?: boolean;
   maxRequestBodyBytes?: number;
+  maxRules?: number;
   proxy: ProxyOptions;
   logger?: Logger;
   registry?: PluginRegistry;
@@ -151,6 +153,10 @@ export class AetherosServer {
     this.logger.info({ ruleCount: this.ruleState.rules.length }, 'Rule engine updated via admin API');
   }
 
+  getMaxRules(): number {
+    return this.options.maxRules ?? this.config?.server.maxRules ?? DEFAULT_MAX_RULES;
+  }
+
   updateProxyOptions(proxyOptions: Partial<ProxyOptions>): void {
     this.options.proxy = { ...this.options.proxy, ...proxyOptions };
     this.proxyManager.updateOptions(proxyOptions);
@@ -218,6 +224,7 @@ export class AetherosServer {
       trustProxy: overrides.trustProxy ?? config.server.trustProxy,
       bufferRequestBody: overrides.bufferRequestBody ?? config.server.bufferRequestBody,
       maxRequestBodyBytes: overrides.maxRequestBodyBytes ?? config.server.maxRequestBodyBytes,
+      maxRules: overrides.maxRules ?? config.server.maxRules,
       proxy: {
         target: overrides.proxy?.target ?? config.proxy.target,
         timeout: overrides.proxy?.timeout ?? config.proxy.timeout,
@@ -433,7 +440,9 @@ export class AetherosServer {
     const validation = validateRules(rules, getLoggingBaseConfig({
       registry: this.registry,
       config: this.config,
-    }));
+    }), {
+      maxRules: this.getMaxRules(),
+    });
     if (validation.valid) {
       return;
     }

@@ -1321,6 +1321,9 @@ components:
           type: boolean
         maxRequestBodyBytes:
           type: integer
+        maxRules:
+          type: integer
+          description: Optional bootstrap-only cap on the total number of configured rules. Defaults to 500 when omitted.
       required: [port, host, trustProxy, bufferRequestBody, maxRequestBodyBytes]
       additionalProperties: false
     ProxyConfig:
@@ -2573,13 +2576,16 @@ components:
       additionalProperties: false
     RuleStatsResponse:
       type: object
+      description: Best-effort per-rule counters for the current process. In-flight traffic around hook timeouts or rule swaps can make these values approximate.
       properties:
         totalMatches:
           type: integer
+          description: Approximate count of requests that matched the rule since the current stats baseline.
         lastMatchAt:
           oneOf:
             - type: integer
             - type: 'null'
+          description: Approximate Unix epoch timestamp in milliseconds for the most recent observed match.
       required: [totalMatches, lastMatchAt]
       additionalProperties: false
     RuleDeliveryResolvedOutput:

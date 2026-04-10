@@ -141,4 +141,56 @@ rules:
       ],
     });
   });
+
+  it('rejects programmatic construction when initial rules exceed maxRules', () => {
+    expect(() => new AetherosServer({
+      port: 0,
+      host: '127.0.0.1',
+      maxRules: 1,
+      proxy: { target: 'http://localhost:8080' },
+      registry: new PluginRegistry(),
+      rules: [
+        {
+          id: 'rule-1',
+          plugin: 'logging',
+          match: { path: '/orders' },
+        },
+        {
+          id: 'rule-2',
+          plugin: 'logging',
+          match: { path: '/health' },
+        },
+      ],
+    })).toThrow('must contain no more than 1 rule');
+  });
+
+  it('rejects rule updates that exceed maxRules', () => {
+    const server = new AetherosServer({
+      port: 0,
+      host: '127.0.0.1',
+      maxRules: 1,
+      proxy: { target: 'http://localhost:8080' },
+      registry: new PluginRegistry(),
+      rules: [
+        {
+          id: 'rule-1',
+          plugin: 'logging',
+          match: { path: '/orders' },
+        },
+      ],
+    });
+
+    expect(() => server.updateRules([
+      {
+        id: 'rule-1',
+        plugin: 'logging',
+        match: { path: '/orders' },
+      },
+      {
+        id: 'rule-2',
+        plugin: 'logging',
+        match: { path: '/health' },
+      },
+    ])).toThrow('must contain no more than 1 rule');
+  });
 });

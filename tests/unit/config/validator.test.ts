@@ -225,6 +225,56 @@ describe('validateConfig', () => {
     );
   });
 
+  it('rejects configs with more than the default 500 rules', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      rules: Array.from({ length: 501 }, (_, index) => ({
+        id: `rule-${index}`,
+        plugin: 'logging',
+        match: { path: `/route-${index}` },
+      })),
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/rules',
+          message: expect.stringContaining('500 rules'),
+        }),
+      ]),
+    );
+  });
+
+  it('rejects configs that exceed a custom server.maxRules limit', () => {
+    const result = validateConfig({
+      server: {
+        port: 3000,
+        host: '0.0.0.0',
+        trustProxy: false,
+        bufferRequestBody: false,
+        maxRequestBodyBytes: 1048576,
+        maxRules: 2,
+      },
+      proxy: { target: 'http://localhost:8080' },
+      rules: Array.from({ length: 3 }, (_, index) => ({
+        id: `rule-${index}`,
+        plugin: 'logging',
+        match: { path: `/route-${index}` },
+      })),
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/rules',
+          message: expect.stringContaining('2 rules'),
+        }),
+      ]),
+    );
+  });
+
   it('rejects removed plugin names in rules', () => {
     const result = validateConfig({
       proxy: { target: 'http://localhost:8080' },

@@ -10,6 +10,7 @@ export interface AdminBootstrapOptions {
   plugins?: IPluginCatalog;
   registry?: PluginRuntimeSource;
   config?: AetherosConfig;
+  maxRules?: number;
   ruleEngineUpdater?: (rules: RuleConfig[]) => Promise<void> | void;
   rulesGetter?: () => RuleConfig[];
   ruleSnapshotGetter?: () => RuleSnapshot;
@@ -82,6 +83,7 @@ export function createAdminBootstrap(
         plugins,
         logging,
         config: options.config,
+        maxRules: options.maxRules ?? options.config?.server.maxRules,
         getRules,
         getRuleSnapshot: options.ruleSnapshotGetter
           ? () => {

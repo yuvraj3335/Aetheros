@@ -6,6 +6,7 @@ export interface ServerConfig {
   trustProxy: boolean;
   bufferRequestBody: boolean;
   maxRequestBodyBytes: number;
+  maxRules?: number;
 }
 
 export interface ProxyConfig {
@@ -129,6 +130,8 @@ export const DEFAULT_SERVER: ServerConfig = {
   bufferRequestBody: false,
   maxRequestBodyBytes: 1024 * 1024,
 };
+
+export const DEFAULT_MAX_RULES = 500;
 
 export const DEFAULT_PROXY: Omit<ProxyConfig, 'target'> = {
   timeout: 30000,
