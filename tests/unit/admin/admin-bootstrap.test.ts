@@ -103,4 +103,49 @@ describe('admin bootstrap composition', () => {
     expect(config.rules.map((rule) => rule.id)).toEqual(['base-rule', 'rule-2']);
     expect(updates.at(-1)?.map((rule) => rule.id)).toEqual(['base-rule', 'rule-2']);
   });
+
+  it('prefers an external rule snapshot over split getters when one is provided', async () => {
+    const registry = new PluginRegistry();
+    registry.register(createMockPlugin('logging'));
+    await registry.updateConfig('logging', { preset: 'service' });
+
+    const bootstrap = createAdminBootstrap({
+      registry,
+      config: createBaseConfig(),
+      rulesGetter: vi.fn(() => {
+        throw new Error('split rules getter should not be used when a snapshot getter exists');
+      }),
+      ruleStatsGetter: vi.fn(() => {
+        throw new Error('split stats getter should not be used when a snapshot getter exists');
+      }),
+      ruleSnapshotGetter: () => ({
+        rules: [
+          {
+            id: 'snapshot-rule',
+            plugin: 'logging',
+            match: { path: '/snapshot' },
+          },
+        ],
+        stats: [
+          {
+            id: 'snapshot-rule',
+            plugin: 'logging',
+            enabled: true,
+            totalMatches: 9,
+            lastMatchAt: 1711756800000,
+          },
+        ],
+      }),
+    }, Date.UTC(2026, 2, 31));
+
+    expect(bootstrap.services.rules.listRules()).toEqual([
+      expect.objectContaining({
+        id: 'snapshot-rule',
+        stats: {
+          totalMatches: 9,
+          lastMatchAt: 1711756800000,
+        },
+      }),
+    ]);
+  });
 });

@@ -9,6 +9,21 @@ import {
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
+function createInspectorResponse(events: ReturnType<typeof createCapturedEvent>[]) {
+  return {
+    ok: true,
+    events,
+    stats: {
+      enabled: true,
+      bufferSize: 200,
+      currentCount: events.length,
+      totalCaptured: events.length,
+      oldestSeq: events.length ? events[events.length - 1].seq : null,
+      newestSeq: events.length ? events[0].seq : null,
+    },
+  };
+}
+
 describe('Admin API rules routes', () => {
   let harness: AdminApiHarness;
 
@@ -316,13 +331,11 @@ describe('Admin API rules routes', () => {
   });
 
   it('POST /rules/test returns matching events from inspector', async () => {
-    (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      events: [
-        createCapturedEvent({ seq: 1, path: '/api/users', method: 'GET', eventType: 'http.response', statusCode: 200 }),
-        createCapturedEvent({ seq: 2, path: '/health', method: 'GET', eventType: 'http.response', statusCode: 200 }),
-        createCapturedEvent({ seq: 3, path: '/api/orders', method: 'POST', eventType: 'http.response', statusCode: 201 }),
-      ],
-    });
+    (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce(createInspectorResponse([
+      createCapturedEvent({ seq: 1, path: '/api/users', method: 'GET', eventType: 'http.response', statusCode: 200 }),
+      createCapturedEvent({ seq: 2, path: '/health', method: 'GET', eventType: 'http.response', statusCode: 200 }),
+      createCapturedEvent({ seq: 3, path: '/api/orders', method: 'POST', eventType: 'http.response', statusCode: 201 }),
+    ]));
 
     const res = await harness.admin.fastify.inject({
       method: 'POST',
@@ -360,12 +373,10 @@ describe('Admin API rules routes', () => {
     await harness.registry.updateConfig('logging', deliveryConfig);
     harness.config.plugins.logging.config = deliveryConfig;
 
-    (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      events: [
+    (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce(createInspectorResponse([
         createCapturedEvent({ seq: 1, path: '/api/users', method: 'GET', eventType: 'http.response', statusCode: 200, channel: 'http' }),
         createCapturedEvent({ seq: 2, path: '/health', method: 'GET', eventType: 'http.response', statusCode: 200, channel: 'http' }),
-      ],
-    });
+      ]));
 
     const res = await harness.admin.fastify.inject({
       method: 'POST',
@@ -400,11 +411,9 @@ describe('Admin API rules routes', () => {
   });
 
   it('POST /rules/test returns empty result when no events match', async () => {
-    (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      events: [
+    (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce(createInspectorResponse([
         createCapturedEvent({ seq: 1, path: '/health', method: 'GET', eventType: 'http.response' }),
-      ],
-    });
+      ]));
 
     const res = await harness.admin.fastify.inject({
       method: 'POST',
@@ -470,7 +479,7 @@ describe('Admin API rules routes', () => {
   });
 
   it('POST /rules/test returns empty when inspector has no events', async () => {
-    (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ events: [] });
+    (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce(createInspectorResponse([]));
 
     const res = await harness.admin.fastify.inject({
       method: 'POST',

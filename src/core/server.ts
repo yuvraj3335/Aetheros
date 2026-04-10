@@ -21,7 +21,7 @@ import { validateConfig, validateRules } from '../config/validator.js';
 import { createLoggingPlugin } from '../plugins/logging.plugin.js';
 import type { Plugin, PluginConfig } from '../plugins/plugin.interface.js';
 import { PluginRegistry } from '../plugins/registry.js';
-import { RuleEngine } from '../rules/engine.js';
+import { RuleEngine, type RuleMatchStats } from '../rules/engine.js';
 
 export interface ServerOptions {
   port?: number;
@@ -33,6 +33,16 @@ export interface ServerOptions {
   logger?: Logger;
   registry?: PluginRegistry;
   rules?: RuleConfig[];
+}
+
+export interface RuleRuntimeSnapshot {
+  rules: RuleConfig[];
+  stats: RuleMatchStats[];
+}
+
+interface RuleRuntimeState {
+  rules: RuleConfig[];
+  engine: RuleEngine | null;
 }
 
 const BUILTIN_PLUGIN_FACTORIES = {
@@ -72,8 +82,7 @@ export class AetherosServer {
   private readonly logger: Logger;
   private readonly options: ServerOptions;
   private config?: AetherosConfig;
-  private ruleEngine: RuleEngine | null;
-  private currentRules: RuleConfig[];
+  private ruleState: RuleRuntimeState;
   private readonly activeConnections = new Set<import('node:net').Socket>();
   private shuttingDown = false;
 
@@ -83,9 +92,9 @@ export class AetherosServer {
     this.proxyManager = new ProxyManager(options.proxy);
     this.pipeline = new PluginPipeline();
     this.registry = options.registry ?? new PluginRegistry();
-    this.currentRules = [...(options.rules ?? [])];
-    this.assertValidRules(this.currentRules);
-    this.ruleEngine = this.currentRules.length > 0 ? new RuleEngine(this.currentRules) : null;
+    const initialRules = [...(options.rules ?? [])];
+    this.assertValidRules(initialRules);
+    this.ruleState = this.createRuleState(initialRules);
 
     this.server = http.createServer((req, res) => {
       if (this.shuttingDown) {
@@ -114,24 +123,32 @@ export class AetherosServer {
   }
 
   getRules(): RuleConfig[] {
-    return [...this.currentRules];
+    return [...this.ruleState.rules];
   }
 
   getRuleEngine(): RuleEngine | null {
-    return this.ruleEngine;
+    return this.ruleState.engine;
+  }
+
+  getRuleSnapshot(): RuleRuntimeSnapshot {
+    const { rules, engine } = this.ruleState;
+
+    return {
+      rules: [...rules],
+      stats: engine?.getStats() ?? [],
+    };
   }
 
   updateRules(rules: RuleConfig[]): void {
     this.assertValidRules(rules);
-    const previousStats = this.ruleEngine?.exportStats();
-    this.currentRules = [...rules];
-    this.ruleEngine = rules.length > 0 ? new RuleEngine(rules, previousStats) : null;
+    const previousStats = this.ruleState.engine?.exportStats();
+    this.ruleState = this.createRuleState(rules, previousStats);
 
     if (this.config) {
-      this.config.rules = [...rules];
+      this.config.rules = [...this.ruleState.rules];
     }
 
-    this.logger.info({ ruleCount: rules.length }, 'Rule engine updated via admin API');
+    this.logger.info({ ruleCount: this.ruleState.rules.length }, 'Rule engine updated via admin API');
   }
 
   updateProxyOptions(proxyOptions: Partial<ProxyOptions>): void {
@@ -242,10 +259,11 @@ export class AetherosServer {
     let plugins = allPlugins;
     const pluginConfigOverrides = new Map<string, PluginConfig | null>();
     const pluginRuleSelections = new Map<string, RuleConfig | undefined>();
+    const ruleEngine = this.ruleState.engine;
 
     try {
-      if (this.ruleEngine) {
-        const evalResults = this.ruleEngine.evaluate(
+      if (ruleEngine) {
+        const evalResults = ruleEngine.evaluate(
           {
             path: ctx.request.path,
             method: ctx.request.method,
@@ -422,6 +440,18 @@ export class AetherosServer {
 
     const messages = validation.errors.map((error) => `  ${error.path}: ${error.message}`).join('\n');
     throw new Error(`Invalid rules:\n${messages}`);
+  }
+
+  private createRuleState(
+    rules: RuleConfig[],
+    previousStats?: ReturnType<RuleEngine['exportStats']>,
+  ): RuleRuntimeState {
+    const nextRules = [...rules];
+
+    return {
+      rules: nextRules,
+      engine: nextRules.length > 0 ? new RuleEngine(nextRules, previousStats) : null,
+    };
   }
 
   async start(): Promise<void> {

@@ -2,6 +2,7 @@ import type { AetherosConfig, RuleConfig } from '../config/schema.js';
 import { createAdminPluginCatalog, type PluginRuntimeSource } from '../plugins/admin-plugin-catalog.js';
 import { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
 import type { RuleMatchStats } from '../rules/engine.js';
+import type { RuleSnapshot } from './context.js';
 import { asLoggingPluginRuntime, type IPluginCatalog } from './interfaces/plugins.js';
 import { createAdminServices, type AdminServices } from './services/index.js';
 
@@ -11,6 +12,7 @@ export interface AdminBootstrapOptions {
   config?: AetherosConfig;
   ruleEngineUpdater?: (rules: RuleConfig[]) => Promise<void> | void;
   rulesGetter?: () => RuleConfig[];
+  ruleSnapshotGetter?: () => RuleSnapshot;
   ruleStatsGetter?: () => RuleMatchStats[];
   ruleMatchTester?: (ctx: { path: string; method: string; headers: Record<string, string>; clientIp: string }) => string[];
   proxyConfigUpdater?: (proxyConfig: Partial<AetherosConfig['proxy']>) => Promise<void> | void;
@@ -26,11 +28,19 @@ export function createAdminBootstrap(
   startTime = Date.now(),
 ): AdminBootstrapResult {
   const plugins = resolveAdminPluginCatalog(options);
-  let localRules = options.rulesGetter
-    ? [...options.rulesGetter()]
-    : [...(options.config?.rules ?? [])];
+  let localRules = options.ruleSnapshotGetter
+    ? [...options.ruleSnapshotGetter().rules]
+    : options.rulesGetter
+      ? [...options.rulesGetter()]
+      : [...(options.config?.rules ?? [])];
   const metricsTracker = new HealthTransitionTracker();
-  const getRules = () => (options.rulesGetter ? options.rulesGetter() : localRules);
+  const getRules = () => (
+    options.rulesGetter
+      ? options.rulesGetter()
+      : options.ruleSnapshotGetter
+        ? options.ruleSnapshotGetter().rules
+        : localRules
+  );
   const setRules = (rules: RuleConfig[]) => {
     localRules = [...rules];
     if (options.config) {
@@ -73,6 +83,17 @@ export function createAdminBootstrap(
         logging,
         config: options.config,
         getRules,
+        getRuleSnapshot: options.ruleSnapshotGetter
+          ? () => {
+            const snapshot = options.ruleSnapshotGetter?.();
+            return snapshot
+              ? {
+                rules: [...snapshot.rules],
+                stats: [...snapshot.stats],
+              }
+              : { rules: [], stats: [] };
+          }
+          : undefined,
         setRules,
         ruleEngineUpdater: options.ruleEngineUpdater,
         getRuleStats: options.ruleStatsGetter,

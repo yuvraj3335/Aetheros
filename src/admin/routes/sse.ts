@@ -94,7 +94,9 @@ export function registerSseRoutes(
 
       pollTimer = setTimeout(() => {
         pollTimer = null;
-        void pump();
+        void pump().catch(() => {
+          close();
+        });
       }, delayMs);
       pollTimer.unref?.();
     };

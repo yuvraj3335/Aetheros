@@ -3,6 +3,11 @@ import type { ILoggingPluginRuntime, IPluginCatalog } from './interfaces/plugins
 import type { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
 import type { RuleMatchStats } from '../rules/engine.js';
 
+export interface RuleSnapshot {
+  rules: RuleConfig[];
+  stats: RuleMatchStats[];
+}
+
 export interface HealthServiceContext {
   plugins: IPluginCatalog;
   getUptime: () => number;
@@ -22,6 +27,7 @@ export interface RulesServiceContext {
   logging: ILoggingPluginRuntime | null;
   config?: AetherosConfig;
   getRules: () => RuleConfig[];
+  getRuleSnapshot?: () => RuleSnapshot;
   setRules: (rules: RuleConfig[]) => void;
   ruleEngineUpdater?: (rules: RuleConfig[]) => Promise<void> | void;
   getRuleStats?: () => RuleMatchStats[];

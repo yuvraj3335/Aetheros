@@ -22,7 +22,24 @@ export function createMockPlugin(name: string, priority = 90): Plugin {
     onInit: vi.fn().mockResolvedValue(undefined),
     onDestroy: vi.fn().mockResolvedValue(undefined),
     getRuntimeState: vi.fn(() => ({ mode: 'ok' })),
-    controlRuntime: vi.fn(async (action, payload) => ({ ok: true, action, payload })),
+    controlRuntime: vi.fn(async (action, payload) => {
+      if (action === 'inspector-query') {
+        return {
+          ok: true,
+          events: [],
+          stats: {
+            enabled: true,
+            bufferSize: 200,
+            currentCount: 0,
+            totalCaptured: 0,
+            oldestSeq: null,
+            newestSeq: null,
+          },
+        };
+      }
+
+      return { ok: true, action, payload };
+    }),
   };
 }
 

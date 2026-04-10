@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../../../src/config/loader.js';
 import { AetherosServer } from '../../../src/core/server.js';
+import { PluginRegistry } from '../../../src/plugins/registry.js';
 
 describe('AetherosServer config bootstrap', () => {
   const tempPaths: string[] = [];
@@ -74,6 +75,70 @@ rules:
           },
         },
       },
+    });
+  });
+
+  it('returns aligned rule snapshots across rule engine swaps', () => {
+    const server = new AetherosServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: 'http://localhost:8080' },
+      registry: new PluginRegistry(),
+      rules: [
+        {
+          id: 'rule-1',
+          plugin: 'logging',
+          match: { path: '/orders' },
+        },
+      ],
+    });
+
+    expect(server.getRuleSnapshot()).toEqual({
+      rules: [
+        {
+          id: 'rule-1',
+          plugin: 'logging',
+          match: { path: '/orders' },
+        },
+      ],
+      stats: [
+        {
+          id: 'rule-1',
+          plugin: 'logging',
+          enabled: true,
+          totalMatches: 0,
+          lastMatchAt: null,
+        },
+      ],
+    });
+
+    server.updateRules([
+      {
+        id: 'rule-2',
+        plugin: 'logging',
+        match: { path: '/health' },
+        enabled: false,
+      },
+    ]);
+
+    expect(server.getRuleSnapshot()).toEqual({
+      rules: [
+        {
+          id: 'rule-2',
+          plugin: 'logging',
+          match: { path: '/health' },
+          enabled: false,
+        },
+      ],
+      stats: [
+        {
+          id: 'rule-2',
+          plugin: 'logging',
+          enabled: false,
+          totalMatches: 0,
+          lastMatchAt: null,
+        },
+      ],
     });
   });
 });

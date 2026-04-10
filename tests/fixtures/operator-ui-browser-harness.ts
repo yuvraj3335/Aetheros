@@ -193,6 +193,7 @@ export async function startOperatorUiBrowserHarness(options?: {
     registry: server.getRegistry(),
     config,
     ruleEngineUpdater: (rules) => server.updateRules(rules),
+    ruleSnapshotGetter: () => server.getRuleSnapshot(),
     rulesGetter: () => server.getRules(),
     ruleStatsGetter: () => server.getRuleEngine()?.getStats() ?? [],
     ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],

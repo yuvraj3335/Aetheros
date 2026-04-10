@@ -286,6 +286,7 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
         config,
         port: adminPort,
         ruleEngineUpdater: (rules) => server.updateRules(rules),
+        ruleSnapshotGetter: () => server.getRuleSnapshot(),
         rulesGetter: () => server.getRules(),
         ruleStatsGetter: () => server.getRuleEngine()?.getStats() ?? [],
         ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],

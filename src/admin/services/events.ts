@@ -12,6 +12,13 @@ import type {
 } from '../../shared/api-types.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import { AdminServiceError } from './errors.js';
+import {
+  parseEventsAggregateResponse,
+  parseEventsClearResponse,
+  parseEventsRecentResponse,
+  parseRuntimeObjectResponse,
+  toRuntimeControlPayload,
+} from './logging-runtime-responses.js';
 
 interface ParsedInspectorPayload {
   payload?: Record<string, unknown>;
@@ -111,7 +118,7 @@ export function createEventsService(ctx: EventsServiceContext): EventsService {
       }
 
       try {
-        return await plugin.controlRuntime('inspector-query', payload) as unknown as EventsRecentResponse;
+        return parseEventsRecentResponse(await plugin.controlRuntime('inspector-query', payload));
       } catch (error) {
         throw new AdminServiceError(500, `Failed to fetch recent events: ${getErrorMessage(error)}`);
       }
@@ -134,7 +141,7 @@ export function createEventsService(ctx: EventsServiceContext): EventsService {
       }
 
       try {
-        return await plugin.controlRuntime('inspector-aggregate', payload) as unknown as EventsAggregateResponse;
+        return parseEventsAggregateResponse(await plugin.controlRuntime('inspector-aggregate', payload));
       } catch (error) {
         throw new AdminServiceError(500, `Failed to aggregate recent events: ${getErrorMessage(error)}`);
       }
@@ -143,7 +150,7 @@ export function createEventsService(ctx: EventsServiceContext): EventsService {
     async clearRecentEvents(): Promise<EventsClearResponse> {
       const plugin = getLoggingPlugin();
       try {
-        return await plugin.controlRuntime('inspector-clear') as unknown as EventsClearResponse;
+        return parseEventsClearResponse(await plugin.controlRuntime('inspector-clear'));
       } catch (error) {
         throw new AdminServiceError(500, `Failed to clear recent events: ${getErrorMessage(error)}`);
       }
@@ -152,7 +159,10 @@ export function createEventsService(ctx: EventsServiceContext): EventsService {
     async simulateEvent(body: EventsSimulateRequest): Promise<EventsSimulateResponse> {
       const plugin = getLoggingPlugin();
       try {
-        return await plugin.controlRuntime('inspector-simulate', body as unknown as Record<string, unknown>) as EventsSimulateResponse;
+        return parseRuntimeObjectResponse(
+          await plugin.controlRuntime('inspector-simulate', toRuntimeControlPayload(body)),
+          'simulation preview',
+        ) as EventsSimulateResponse;
       } catch (error) {
         throw new AdminServiceError(400, `Failed to simulate event: ${getErrorMessage(error)}`);
       }
@@ -161,7 +171,10 @@ export function createEventsService(ctx: EventsServiceContext): EventsService {
     async previewPrivacy(body: EventsPrivacyPreviewRequest): Promise<EventsPrivacyPreviewResponse> {
       const plugin = getLoggingPlugin();
       try {
-        return await plugin.controlRuntime('privacy-preview', body as unknown as Record<string, unknown>) as EventsPrivacyPreviewResponse;
+        return parseRuntimeObjectResponse(
+          await plugin.controlRuntime('privacy-preview', toRuntimeControlPayload(body)),
+          'privacy preview',
+        ) as EventsPrivacyPreviewResponse;
       } catch (error) {
         throw new AdminServiceError(400, `Failed to preview privacy policy: ${getErrorMessage(error)}`);
       }

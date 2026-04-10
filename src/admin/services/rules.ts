@@ -16,6 +16,7 @@ import type {
 } from '../../shared/api-types.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import { AdminServiceError } from './errors.js';
+import { parseEventsRecentResponse } from './logging-runtime-responses.js';
 import { createMutationQueue } from './mutation-queue.js';
 
 type InspectorEvent = EventsRecentResponse['events'][number];
@@ -128,8 +129,9 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
 
   return {
     listRules(): RulesListResponse {
-      const rules = ctx.getRules();
-      const stats = ctx.getRuleStats?.() ?? [];
+      const snapshot = ctx.getRuleSnapshot?.();
+      const rules = snapshot?.rules ?? ctx.getRules();
+      const stats = snapshot?.stats ?? ctx.getRuleStats?.() ?? [];
       const loggingBaseConfig = getRuleValidationBaseConfig();
 
       return rules.map((rule, index) => {
@@ -165,7 +167,9 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
 
       let inspectorResult: EventsRecentResponse | null;
       try {
-        inspectorResult = await plugin.controlRuntime('inspector-query', { limit: 500 }) as unknown as EventsRecentResponse | null;
+        inspectorResult = parseEventsRecentResponse(
+          await plugin.controlRuntime('inspector-query', { limit: 500 }),
+        );
       } catch (error) {
         throw new AdminServiceError(500, `Failed to load recent events for rule testing: ${getErrorMessage(error)}`);
       }
