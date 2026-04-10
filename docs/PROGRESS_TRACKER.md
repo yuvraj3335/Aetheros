@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-11
-> **Current Phase:** P85 — Core proxy and admin concurrency/safety hardening
-> **Current Task:** P85-T6 — HTTP agent keepAliveTimeout + maxFreeSockets
-> **Overall Status:** 59 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P86 — Logging delivery reliability and safety hardening
+> **Current Task:** P86-T1 — Circuit breaker + spillover alerting
+> **Overall Status:** 58 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -15,7 +15,7 @@
 | P82 | Enterprise security posture — SBOM/supply chain | 0 |
 | P83 | Documentation consistency and staleness cleanup | 3 |
 | P84 | Test coverage expansion for enterprise scenarios | 3 |
-| P85 | Core proxy and admin concurrency/safety hardening | 1 |
+| P85 | Core proxy and admin concurrency/safety hardening | 0 |
 | P86 | Logging delivery reliability and safety hardening | 5 |
 | P87 | SSRF and input validation hardening | 3 |
 | P88 | React UI robustness and error resilience | 4 |
@@ -31,7 +31,7 @@
 | P127 | UI/Backend runtime type safety | 3 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 59 |
+| Total | Active roadmap | 58 |
 
 ---
 
@@ -39,6 +39,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P85-T6 HTTP agent keepAliveTimeout + maxFreeSockets | done | 2026-04-11 | 2026-04-11 | `src/core/proxy.ts`, `tests/unit/core/proxy.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/core/proxy.test.ts tests/integration/proxy.test.ts`; `npm test` | Bounded the reusable upstream HTTP/HTTPS keep-alive pools with a 5s idle timeout and 32 free sockets so rolling upstream deploys retire stale idle connections instead of hanging onto them indefinitely, and added a regression that locks the constructor defaults for both agent types. |
 | P85-T5 Pipeline timer/promise leak + rule limits | done | 2026-04-11 | 2026-04-11 | `src/{core/{pipeline,server},config/{loader,schema,validator},admin/{bootstrap,context,routes/sse,services/rules},cli/commands/start}.ts`, `config/{default.yaml,schema/config.schema.json}`, `openapi/admin-api.yaml`, `src/generated/admin-api.ts`, `tests/{fixtures/test-config.yaml,unit/{admin/{admin-api.rules,openapi}.test.ts,cli/start-command.test.ts,config/{loader,validator}.test.ts,core/{hook-timeout,server-config}.test.ts}}`, `README.md`, `docs/{FAILURE_MODES,MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/core/hook-timeout.test.ts tests/unit/core/pipeline.test.ts tests/unit/core/server-config.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/admin-api.rules.test.ts tests/unit/admin/openapi.test.ts`; `npx vitest run tests/unit/cli/start-command.test.ts`; `npm run lint`; `npm run build`; `npm test` | Fenced timed-out plugin hooks from mutating the live request context after timeout, threaded a configurable `server.maxRules` limit from config/bootstrap/CLI through admin rule validation, documented `/rules` stats as best-effort live counters, and fixed the SSE route narrowing plus CLI quick-start harness drift surfaced by repo-wide validation. |
 | P85-T4 Non-atomic state update + type safety | done | 2026-04-11 | 2026-04-11 | `src/{core/server,admin/{bootstrap,context,routes/sse,services/{events,logging-runtime-responses,rules}},cli/commands/start}.ts`, `tests/{fixtures/operator-ui-browser-harness.ts,integration/admin-api.test.ts,unit/{admin/{admin-api.helpers,admin-api.rules,admin-bootstrap,services/events-metrics}.test.ts,core/server-config.test.ts}}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/admin-api.rules.test.ts tests/unit/admin/admin-api.events.test.ts tests/unit/admin/admin-bootstrap.test.ts tests/unit/admin/services/events-metrics.service.test.ts tests/unit/admin/services/rules.service.test.ts tests/unit/admin/sse-route.test.ts tests/unit/core/server-config.test.ts`; `npm test` | Replaced the split rule/rule-engine reads with an atomic server snapshot that admin list/SSE consumers can read consistently during live updates, validated logging inspector runtime envelopes before shaping recent/aggregate/clear responses or rule-test inspector data, and wrapped scheduled SSE pump runs in an explicit rejection handler while refreshing the admin test harnesses to the real inspector payload shape. |
 | P85-T3 Fix proxy stream error + backpressure | done | 2026-04-11 | 2026-04-11 | `src/core/{body-handling,proxy}.ts`, `tests/unit/core/{body-handling,proxy}.test.ts`, `tests/integration/proxy.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/core/body-handling.test.ts tests/unit/core/proxy.test.ts tests/integration/proxy.test.ts tests/integration/server.test.ts`; `npm test` | Replaced the streamed `pipe(...)` path with explicit lifecycle handling so truncated upstream responses now abort the downstream client instead of hanging, downstream backpressure pauses and resumes upstream reads explicitly, downstream disconnects tear down the upstream promptly, and request-body buffering now drains already-ended requests instead of leaving impossible listeners behind. |
@@ -72,12 +73,6 @@
 | P84-T1 Playwright E2E under admin auth | pending | — | All 3 existing tests run unauthenticated |
 | P84-T2 Broader route E2E coverage | pending | P84-T1 | Only 3 flows exist; need metrics, channels, events, rules CRUD, recipes, learn |
 | P84-T3 Accessibility (WCAG) test foundation | pending | P84-T2 | No `@axe-core/playwright`; no WCAG target documented |
-
-### P85 — Core Proxy and Admin Concurrency/Safety
-
-| Task | Status | Dep | Notes |
-|------|--------|-----|-------|
-| P85-T6 HTTP agent keepAliveTimeout + maxFreeSockets | pending | P85-T5 | `proxy.ts:132-133` — no `keepAliveTimeout` → ECONNRESET on rolling deploys; no `maxFreeSockets` |
 
 ### P86 — Logging Delivery Reliability
 

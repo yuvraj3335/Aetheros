@@ -3,6 +3,8 @@ import http from 'node:http';
 import { ProxyManager, buildProxyPath, parseTargetUrl, stripHopByHopHeaders } from '../../../src/core/proxy.js';
 import { createContext } from '../../../src/core/context.js';
 
+type InternalAgent = http.Agent & { options: http.AgentOptions };
+
 function startTestBackend(handler: http.RequestListener): Promise<{ server: http.Server; port: number }> {
   return new Promise((resolve) => {
     const server = http.createServer(handler);
@@ -22,6 +24,23 @@ describe('ProxyManager', () => {
     for (const p of proxies) p.close();
     servers.length = 0;
     proxies.length = 0;
+  });
+
+  it('uses bounded keep-alive pools for upstream HTTP and HTTPS reuse', () => {
+    const proxy = new ProxyManager({ target: 'http://127.0.0.1:8080' });
+    proxies.push(proxy);
+
+    const agents = [
+      Reflect.get(proxy, 'httpAgent') as InternalAgent,
+      Reflect.get(proxy, 'httpsAgent') as InternalAgent,
+    ];
+
+    for (const agent of agents) {
+      expect(agent.options.keepAlive).toBe(true);
+      expect(agent.options.keepAliveTimeout).toBe(5_000);
+      expect(agent.maxSockets).toBe(256);
+      expect(agent.maxFreeSockets).toBe(32);
+    }
   });
 
   it('should forward a GET request and capture the response', async () => {

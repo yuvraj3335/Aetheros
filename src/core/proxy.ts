@@ -15,6 +15,13 @@ export interface ProxyForwardOptions {
   maxCaptureBytes?: number;
 }
 
+const UPSTREAM_AGENT_OPTIONS: http.AgentOptions = {
+  keepAlive: true,
+  keepAliveTimeout: 5_000,
+  maxSockets: 256,
+  maxFreeSockets: 32,
+};
+
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
   'keep-alive',
@@ -135,8 +142,8 @@ export class ProxyManager {
     this.timeout = options.timeout ?? 30000;
     this.changeOrigin = options.changeOrigin ?? true;
     this.xfwd = options.xfwd ?? true;
-    this.httpAgent = new http.Agent({ keepAlive: true, maxSockets: 256 });
-    this.httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 256 });
+    this.httpAgent = new http.Agent(UPSTREAM_AGENT_OPTIONS);
+    this.httpsAgent = new https.Agent(UPSTREAM_AGENT_OPTIONS);
   }
 
   forward(ctx: PlugContext, options: ProxyForwardOptions = {}): Promise<void> {

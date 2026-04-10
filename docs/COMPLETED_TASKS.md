@@ -61,6 +61,12 @@
 | P82-T4 | `SECURITY.md`, tracked CycloneDX SBOM, CI audit reporting, and dependency update policy | 2026-04-10 |
 | P82-T5 | Trusted mTLS client certificates now authenticate as `viewer` by default; only certificates with `OU=admin` gain admin-scoped mutation access while preserving CN-based actor audit trails | 2026-04-11 |
 
+## Core Proxy and Admin Concurrency/Safety (P85)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P85 | Admin mutation queue serialization, SSE teardown/idle-timeout safety, proxy stream truncation/backpressure handling, atomic rule snapshots, timeout fencing plus rule limits, and bounded upstream keep-alive pools | 2026-04-11 |
+
 ## Enterprise UI Recovery — Round 2 (P80, P89–P93, P99–P106, P110–P119, P120–P124)
 
 All UI redesign, layout, typography, component migration, and design-system phases (P80, P89–P93, P99–P106, P110–P119, P120–P124) are complete as of **2026-04-05**. The UI uses React + Vite + shadcn/ui + Tailwind CSS v4, served by Fastify from compiled static assets. The operator UI passed the final Recovery II certification sweep under `output/playwright/p119-t2/`. The user has since performed additional manual aesthetic polish beyond what was implemented by agents.
