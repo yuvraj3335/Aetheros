@@ -1,6 +1,6 @@
 # Aetheros Quality Slice Plan
 
-> **Updated:** 2026-04-10
+> **Updated:** 2026-04-11
 > **Purpose:** Break lint, type, and bug-bounty-style runtime cleanup into small slices instead of repo-wide sweeps.
 > **Source of truth:** `docs/MASTER_PLAN.md` + `docs/PROGRESS_TRACKER.md`
 > **Execution rule:** One slice at a time. No repo-wide cleanup passes.
@@ -23,13 +23,13 @@ Every quality slice in `P128` and `P129` has two required parts:
 
 That requirement applies to every slice in the map below, not just to the phase as a whole.
 
-## Current measured baseline (2026-04-10)
+## Current measured baseline (2026-04-11)
 
 | Command | Current result | Notes |
 |---------|----------------|-------|
-| `npm run lint` | 16 errors across 10 files | All current findings are `@typescript-eslint/no-unused-vars`; concentrated in `src/ui/react-app/src/routes/*`, `src/ui/react-app/src/shell.tsx`, and `src/ui/react-app/src/components/ui.tsx`. |
-| `npx tsc --noEmit` | 3306 output lines | Dominant codes: `TS17004` 2318, `TS2503` 155, `TS6142` 110, `TS18046` 96. Biggest clusters: `setup-page.tsx`, `ui.tsx`, `configuration-page.tsx`, `dashboard-page.tsx`, `events-page.tsx`, `simulator-page.tsx`, plus `tests/unit/ui-react/*`. |
-| `npm run build` | Passes | Vite bundle warning persists: `dist/operator-ui/assets/index-*.js` is about 800 kB minified / 227 kB gzip. Track under `P108-T2`; do not widen slice work just to code-split unless a touched change requires it. |
+| `npm run lint` | Passes | Global ESLint baseline is currently clean. Keep it that way during all remaining slices. |
+| `npx tsc --noEmit` | 874 output lines | TSX/JSX parser noise is removed; remaining failures are now real follow-up work. Dominant codes: `TS2503` 155, `TS18046` 96, `TS2339` 35, `TS2322` 34, `TS2769` 22, `TS7006` 20, `TS2345` 17. Biggest clusters: `channels-page.tsx` (50), `setup-page.tsx` (46), `components/ui.tsx` (34), `outputs-page.tsx` (17), `metrics-page.tsx` (17), `dashboard-page.tsx` (15), `spillover-page.tsx` (14), `configuration-page.tsx` (14), `delivery-page.tsx` (11), and `tests/unit/ui-react/test-helpers.tsx` (11). |
+| `npm run build` | Passes | `tsconfig.build.json` remains the build-only backend transpile config. Vite still warns that `dist/operator-ui/assets/index-*.js` is about 801 kB minified / 228 kB gzip; track that only under `P108-T2`. |
 
 ## Slice workflow
 
@@ -103,7 +103,7 @@ If something is suspicious but not proven, label it as a likely issue and do not
 
 ## Validation policy
 
-- `P128-T1` must make `npx tsc --noEmit` meaningful for TSX/JSX files before broader slices start.
+- `P128-T1` must make `npx tsc --noEmit` meaningful for TSX/JSX files before broader slices start. A non-zero exit is acceptable in this slice only when the remaining output is a documented, sliceable baseline rather than parser/config noise.
 - `P128-T2` to `P128-T6` must:
   - run focused tests for the touched flows
   - keep global `npm run lint` and `npx tsc --noEmit` from getting worse
@@ -121,7 +121,7 @@ If something is suspicious but not proven, label it as a likely issue and do not
 
 | Task | Slice | Required passes | Primary scope | Current hotspots |
 |------|-------|-----------------|---------------|------------------|
-| `P128-T1` | Toolchain baseline | `Bug review` + `BUG FIX followup` | Root typecheck config, JSX/TSX coverage, quality-baseline doc | `tsconfig.json`, root `npx tsc --noEmit` noise, `tests/unit/ui-react/*` |
+| `P128-T1` | Toolchain baseline | `Bug review` + `BUG FIX followup` | Root typecheck config, JSX/TSX coverage, quality-baseline doc | `tsconfig.json`, root JSX/lib coverage, refreshed `npx tsc --noEmit` baseline, `tests/unit/ui-react/*` |
 | `P128-T2` | Shell + shared UI | `Bug review` + `BUG FIX followup` | App shell, auth gate, route manifest, shared UI helpers/primitives | `app.tsx`, `shell.tsx`, `components/admin-auth.tsx`, `components/ui.tsx`, `route-manifest.tsx` |
 | `P128-T3` | Overview + monitoring routes | `Bug review` + `BUG FIX followup` | Dashboard, metrics, delivery, spillover flows | `dashboard-page.tsx`, `metrics-page.tsx`, `delivery-page.tsx`, `spillover-page.tsx` |
 | `P128-T4` | Authoring routes | `Bug review` + `BUG FIX followup` | Setup, configuration, processing, outputs, simulator, channels flows | `setup-page.tsx`, `configuration-page.tsx`, `processing-page.tsx`, `outputs-page.tsx`, `simulator-page.tsx`, `channels-page.tsx` |

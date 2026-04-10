@@ -81,7 +81,7 @@ interface AdminAuthenticationAttempt {
 }
 
 interface PeerCertificateSubject {
-  CN?: string;
+  CN?: string | string[];
   OU?: string | string[];
 }
 
@@ -545,8 +545,7 @@ function resolveMtlsAuthRole(peerCertificate: PeerCertificateLike | undefined): 
 }
 
 function getCertificateCommonName(peerCertificate: PeerCertificateLike | undefined): string {
-  const commonName = peerCertificate?.subject?.CN;
-  return typeof commonName === 'string' ? commonName.trim() : '';
+  return getCertificateSubjectValues(peerCertificate?.subject?.CN)[0] ?? '';
 }
 
 function getCertificateSubjectValues(value: string | string[] | undefined): string[] {

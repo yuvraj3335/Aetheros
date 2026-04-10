@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-11
-> **Current Phase:** P128 — Slice-by-slice quality audit and remediation
-> **Current Task:** P128-T1 — Normalize TypeScript quality gate + baseline
-> **Overall Status:** 70 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P127 — UI/Backend runtime type safety
+> **Current Task:** P127-T1 — Fix QueryOptions return types in api.ts
+> **Overall Status:** 69 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -29,9 +29,9 @@
 | P109 | Config validation and input safety hardening | 2 |
 | P126 | Actual bugs and integration gaps | 5 |
 | P127 | UI/Backend runtime type safety | 6 |
-| P128 | Slice-by-slice quality audit and remediation | 7 |
+| P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 70 |
+| Total | Active roadmap | 69 |
 
 ---
 
@@ -39,6 +39,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P128-T1 Normalize TypeScript quality gate + baseline | done | 2026-04-11 | 2026-04-11 | `tsconfig.json`, `src/admin/auth.ts`, `tests/unit/admin/auth.test.ts`, `tests/unit/packaging/typescript-toolchain.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/auth.test.ts tests/unit/packaging/typescript-toolchain.test.ts`; `npx tsc --noEmit` (874-line meaningful baseline, no `TS17004`/`TS6142` parser noise); `npm run lint`; `npm run build` | Enabled JSX-aware root typechecking for the React UI and tests, captured the real post-normalization type baseline for the remaining slices, and fixed the `PeerCertificate.subject.CN` compatibility regression that was blocking the required build validation. |
 | P82-T5 Fix mTLS hardcoded admin role | done | 2026-04-11 | 2026-04-11 | `src/admin/auth.ts`, `tests/fixtures/tls-assets.ts`, `tests/unit/admin/{auth,admin-api.auth}.test.ts`, `tests/integration/admin-api.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/admin/auth.test.ts tests/unit/admin/admin-api.auth.test.ts`; `npx vitest run tests/integration/admin-api.test.ts`; `npm test` | Trusted mTLS client certificates now authenticate as `viewer` by default and only elevate to `admin` when the certificate subject explicitly includes `OU=admin`, preserving actor/audit logging and mutating-route enforcement. |
 | P82-T4 Supply chain and SBOM documentation | done | 2026-04-10 | 2026-04-10 | `package.json`, `.github/workflows/ci.yml`, `scripts/{generate-sbom,run-npm-audit-report}.ts`, `SECURITY.md`, `sbom/aetheros.cyclonedx.json`, `tests/unit/packaging/supply-chain-artifacts.test.ts`, `README.md`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,SECURITY_HARDENING,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md`, `.gitignore` | `npm run sbom:generate`; `npm run lint`; `npm run build`; `npm test` | Added a tracked CycloneDX SBOM, CI audit/SBOM reporting, a public security policy, and the dependency update workflow without prematurely turning the current audit backlog into a blocking gate. |
 
@@ -185,12 +186,11 @@ Every `P128` slice requires both a `Bug review` pass and a `BUG FIX followup` pa
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P128-T1 Normalize TypeScript quality gate + baseline | pending | — | Root `tsconfig.json` lacks `jsx`; `npx tsc --noEmit` currently emits 3306 lines, dominated by `TS17004`/`TS2503`/`TS6142`; baseline and slice rules live in `docs/QUALITY_SLICE_PLAN.md` |
-| P128-T2 Shell/auth/shared UI audit + cleanup | pending | P128-T1 | Start with shell/auth/shared UI files where current lint and type churn overlaps: `app.tsx`, `shell.tsx`, `components/admin-auth.tsx`, `components/ui.tsx`, `route-manifest.tsx` |
-| P128-T3 Overview/monitoring routes audit + cleanup | pending | P128-T2 | Runtime overview cluster: `dashboard-page.tsx` (161 current type hits), `metrics-page.tsx` (122), `delivery-page.tsx` (88), `spillover-page.tsx` (90) |
-| P128-T4 Authoring routes audit + cleanup | pending | P128-T3 | Largest current route cluster: `setup-page.tsx` (321), `configuration-page.tsx` (169), `simulator-page.tsx` (145), `processing-page.tsx` (128), `outputs-page.tsx` (128), `channels-page.tsx` (125) |
-| P128-T5 Discovery/support routes audit + cleanup | pending | P128-T4 | Discovery cluster: `events-page.tsx` (156), `recipes-page.tsx` (93), `learn-page.tsx` (86), `reuse-page.tsx` (80), `capabilities-page.tsx` (66) |
-| P128-T6 UI React test harness + fixture alignment | pending | P128-T5 | `tests/unit/ui-react/*` still carries JSX flag noise plus stale fixture/nullability/readonly mismatches; clear this before final sweep |
+| P128-T2 Shell/auth/shared UI audit + cleanup | pending | P128-T1 | Current shell/shared hotspots after `P128-T1`: `components/ui.tsx` (34), `shell.tsx` (4), `components/admin-auth.tsx` (2), `app.tsx` (1); `route-manifest.tsx` is currently type-clean |
+| P128-T3 Overview/monitoring routes audit + cleanup | pending | P128-T2 | Runtime overview cluster: `metrics-page.tsx` (17), `dashboard-page.tsx` (15), `spillover-page.tsx` (14), `delivery-page.tsx` (11) |
+| P128-T4 Authoring routes audit + cleanup | pending | P128-T3 | Largest current route cluster: `channels-page.tsx` (50), `setup-page.tsx` (46), `outputs-page.tsx` (17), `configuration-page.tsx` (14), `simulator-page.tsx` (3), `processing-page.tsx` (3) |
+| P128-T5 Discovery/support routes audit + cleanup | pending | P128-T4 | Discovery cluster: `events-page.tsx` (9), `reuse-page.tsx` (2), `learn-page.tsx` (2), `capabilities-page.tsx` (2), `recipes-page.tsx` (1) |
+| P128-T6 UI React test harness + fixture alignment | pending | P128-T5 | `tests/unit/ui-react/test-helpers.tsx` (11) and `shared-ui-components.test.tsx` (5) now lead the test-harness backlog; the focused auth/shell/shadcn suites are currently type-clean |
 | P128-T7 Residual backend/test cleanup + final zero-drift sweep | pending | P128-T6 | Remaining current tail includes admin/cli/config/plugin tests (`Promise.withResolvers`, logger mock shape, config fixture shape, rule stats shape) plus final repo-wide lint/type closure |
 
 ### P129 — Backend and Platform Bug-Bounty Audit and Remediation
