@@ -1,4 +1,4 @@
-import type { QueryOptions } from '@tanstack/react-query';
+import type { UseQueryOptions } from '@tanstack/react-query';
 import type {
   AggregateEventsQuery,
   AggregateEventsResponse,
@@ -69,6 +69,15 @@ export const OPERATOR_QUERY_KEYS = {
   aggregateEvents: queryKeys.aggregateEvents,
   eventsRoot: queryKeys.eventsRoot,
 } as const;
+
+type OperatorQueryOptions<TData, TQueryKey extends readonly unknown[]> = UseQueryOptions<
+  TData,
+  Error,
+  TData,
+  TQueryKey
+>;
+
+type RecentEventsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.recentEvents, number];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -352,7 +361,7 @@ export const api = {
   },
 };
 
-export function healthQueryOptions(): QueryOptions<HealthResponse> {
+export function healthQueryOptions(): OperatorQueryOptions<HealthResponse, typeof OPERATOR_QUERY_KEYS.health> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.health,
     queryFn: api.getHealth,
@@ -361,7 +370,7 @@ export function healthQueryOptions(): QueryOptions<HealthResponse> {
   };
 }
 
-export function configQueryOptions(): QueryOptions<ConfigResponse> {
+export function configQueryOptions(): OperatorQueryOptions<ConfigResponse, typeof OPERATOR_QUERY_KEYS.config> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.config,
     queryFn: api.getConfig,
@@ -370,7 +379,7 @@ export function configQueryOptions(): QueryOptions<ConfigResponse> {
   };
 }
 
-export function recipesQueryOptions(): QueryOptions<RecipesResponse> {
+export function recipesQueryOptions(): OperatorQueryOptions<RecipesResponse, typeof OPERATOR_QUERY_KEYS.recipes> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.recipes,
     queryFn: api.getRecipes,
@@ -379,7 +388,7 @@ export function recipesQueryOptions(): QueryOptions<RecipesResponse> {
   };
 }
 
-export function pluginQueryOptions(): QueryOptions<LoggingPluginDetail> {
+export function pluginQueryOptions(): OperatorQueryOptions<LoggingPluginDetail, typeof OPERATOR_QUERY_KEYS.plugin> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.plugin,
     queryFn: api.getLoggingPlugin,
@@ -388,7 +397,7 @@ export function pluginQueryOptions(): QueryOptions<LoggingPluginDetail> {
   };
 }
 
-export function openApiQueryOptions(): QueryOptions<OpenApiDocument> {
+export function openApiQueryOptions(): OperatorQueryOptions<OpenApiDocument, typeof OPERATOR_QUERY_KEYS.openApi> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.openApi,
     queryFn: api.getOpenApiDocument,
@@ -397,7 +406,7 @@ export function openApiQueryOptions(): QueryOptions<OpenApiDocument> {
   };
 }
 
-export function rulesQueryOptions(): QueryOptions<RulesResponse> {
+export function rulesQueryOptions(): OperatorQueryOptions<RulesResponse, typeof OPERATOR_QUERY_KEYS.rules> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.rules,
     queryFn: api.getRules,
@@ -406,7 +415,7 @@ export function rulesQueryOptions(): QueryOptions<RulesResponse> {
   };
 }
 
-export function capabilitiesQueryOptions(): QueryOptions<CapabilitiesResponse> {
+export function capabilitiesQueryOptions(): OperatorQueryOptions<CapabilitiesResponse, typeof OPERATOR_QUERY_KEYS.capabilities> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.capabilities,
     queryFn: api.getCapabilities,
@@ -415,7 +424,7 @@ export function capabilitiesQueryOptions(): QueryOptions<CapabilitiesResponse> {
   };
 }
 
-export function metricsQueryOptions(): QueryOptions<MetricsJsonResponse> {
+export function metricsQueryOptions(): OperatorQueryOptions<MetricsJsonResponse, typeof OPERATOR_QUERY_KEYS.metricsJson> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.metricsJson,
     queryFn: api.getMetricsJson,
@@ -424,7 +433,7 @@ export function metricsQueryOptions(): QueryOptions<MetricsJsonResponse> {
   };
 }
 
-export function alertsQueryOptions(): QueryOptions<MetricsAlertsResponse> {
+export function alertsQueryOptions(): OperatorQueryOptions<MetricsAlertsResponse, typeof OPERATOR_QUERY_KEYS.alerts> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.alerts,
     queryFn: api.getMetricsAlerts,
@@ -433,7 +442,7 @@ export function alertsQueryOptions(): QueryOptions<MetricsAlertsResponse> {
   };
 }
 
-export function configHistoryQueryOptions(): QueryOptions<ConfigHistoryListResponse> {
+export function configHistoryQueryOptions(): OperatorQueryOptions<ConfigHistoryListResponse, typeof OPERATOR_QUERY_KEYS.configHistory> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.configHistory,
     queryFn: api.getConfigHistory,
@@ -442,9 +451,9 @@ export function configHistoryQueryOptions(): QueryOptions<ConfigHistoryListRespo
   };
 }
 
-export function recentEventsQueryOptions(limit = 120): QueryOptions<RecentEventsResponse> {
+export function recentEventsQueryOptions(limit = 120): OperatorQueryOptions<RecentEventsResponse, RecentEventsQueryKey> {
   return {
-    queryKey: [...OPERATOR_QUERY_KEYS.recentEvents, limit],
+    queryKey: [...OPERATOR_QUERY_KEYS.recentEvents, limit] as const,
     queryFn: () => api.getRecentEvents({ limit: String(limit) }),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,

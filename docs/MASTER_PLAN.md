@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P127-T1
+> **Updated:** 2026-04-11 · **Active task:** P127-T2
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -9,6 +9,7 @@
 <!-- Changed 2026-04-10: completed P82-T4 with SECURITY.md, CycloneDX SBOM generation, and CI supply-chain reporting; advanced the active task to P82-T5. -->
 <!-- Changed 2026-04-11: completed P82-T5 by making trusted mTLS clients viewer-scoped by default and requiring OU=admin for admin-scoped mutations; advanced the active task to P128-T1. -->
 <!-- Changed 2026-04-11: completed P128-T1 by enabling JSX-aware root typechecking, capturing the real lint/type/build baseline, and fixing the PeerCertificate CN compatibility blocker so build validation passes; advanced the active task to P127-T1. -->
+<!-- Changed 2026-04-11: completed P127-T1 by switching the shared React Query helper factories to UseQueryOptions-backed observer options, restoring useQuery compatibility, and locking the polling contract with focused tests; advanced the active task to P127-T2. -->
 
 ---
 
