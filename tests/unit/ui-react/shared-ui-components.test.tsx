@@ -241,6 +241,18 @@ describe('shared UI components', () => {
     expect(emptyState?.querySelector('[data-slot="empty-state-copy"]')).not.toBeNull();
   });
 
+  it('threads inline field errors through aria metadata for invalid controls', () => {
+    render(
+      <Field error="Rule headers JSON: Expected property name." label="Headers JSON">
+        <TextInput />
+      </Field>,
+    );
+
+    const input = screen.getByRole('textbox', { name: 'Headers JSON' });
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Rule headers JSON: Expected property name.')).toBeInTheDocument();
+  });
+
   it('marks busy buttons with the shared loading affordance hooks', () => {
     render(<Button busy tone="primary">Apply draft</Button>);
 

@@ -313,6 +313,8 @@ describe('React operator UI admin auth', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause all' }));
+    const pauseDialog = await screen.findByRole('dialog', { name: /pause delivery/i });
+    fireEvent.click(within(pauseDialog).getByRole('button', { name: 'Pause all' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Authentication required' });
     expect(within(dialog).getByText('Admin API authentication required via API key')).toBeInTheDocument();
@@ -327,6 +329,8 @@ describe('React operator UI admin auth', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause all' }));
+    const retryPauseDialog = await screen.findByRole('dialog', { name: /pause delivery/i });
+    fireEvent.click(within(retryPauseDialog).getByRole('button', { name: 'Pause all' }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();

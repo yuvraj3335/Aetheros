@@ -58,6 +58,14 @@ async function chooseComboboxOption(
   fireEvent.click(await screen.findByRole('option', { name: optionName }));
 }
 
+async function confirmDialogAction(
+  dialogName: string | RegExp,
+  buttonName: string | RegExp,
+): Promise<void> {
+  const dialog = await screen.findByRole('dialog', { name: dialogName });
+  fireEvent.click(within(dialog).getByRole('button', { name: buttonName }));
+}
+
 function openDashboardContext(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Open supporting context' }));
 }
@@ -114,6 +122,25 @@ function setDeliveryManagersPaused(
   ].forEach((destination) => {
     destination.paused = paused;
     destination.health = paused ? 'paused' : 'healthy';
+  });
+}
+
+function buildRecentEvents(total: number) {
+  return Array.from({ length: total }, (_, index) => {
+    const seq = total - index;
+
+    return {
+      seq,
+      capturedAt: '2026-03-29T10:27:00.000Z',
+      channel: seq % 2 === 0 ? 'default' : 'audit',
+      eventType: seq % 3 === 0 ? 'http.error' : 'http.response',
+      level: seq % 3 === 0 ? 'error' : 'info',
+      method: 'GET',
+      path: `/orders/${seq}`,
+      statusCode: seq % 3 === 0 ? 502 : 200,
+      durationMs: 20 + (seq % 10),
+      event: { message: `order ${seq}` },
+    };
   });
 }
 
@@ -1298,9 +1325,53 @@ describe('React operator UI pages', () => {
     expect(await within(trendsPanel).findByText('/checkout')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear buffer' }));
+    await confirmDialogAction(/clear event buffer/i, 'Clear buffer');
 
     expect(await screen.findByRole('button', { name: 'Recent events cleared' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'No trend data yet' })).toBeInTheDocument();
+  });
+
+  it('requires confirmation before clearing buffered events and can load more than 120 recent events', async () => {
+    const fixtures = createOperatorUiFixtures();
+    const requestedLimits: string[] = [];
+    fixtures.recentEvents.events = buildRecentEvents(150);
+    fixtures.recentEvents.stats = {
+      enabled: true,
+      bufferSize: 200,
+      currentCount: 150,
+      totalCaptured: 150,
+      oldestSeq: 1,
+      newestSeq: 150,
+    };
+
+    installOperatorUiMocks(fixtures, (requestUrl, method) => {
+      if (requestUrl.pathname === '/events/recent' && method === 'GET') {
+        requestedLimits.push(requestUrl.searchParams.get('limit') ?? '');
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/events');
+
+    await screen.findByRole('heading', { name: 'Live events' });
+    expect(await screen.findByLabelText(/Inspect event #150 GET \/orders\/150/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Inspect event #30 GET \/orders\/30/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear buffer' }));
+    const clearDialog = await screen.findByRole('dialog', { name: /clear event buffer/i });
+    fireEvent.click(within(clearDialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('button', { name: 'Recent events cleared' })).not.toBeInTheDocument();
+    expect(requestedLimits).toContain('120');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+    await waitFor(() => {
+      expect(requestedLimits).toContain('150');
+      expect(screen.getByLabelText(/Inspect event #30 GET \/orders\/30/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   });
 
   it('renders the payload simulator route', async () => {
@@ -1389,6 +1460,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'Live events' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear buffer' }));
+    await confirmDialogAction(/clear event buffer/i, 'Clear buffer');
 
     expect(await screen.findByRole('button', { name: 'clear failed' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Recent events cleared' })).not.toBeInTheDocument();
@@ -1437,6 +1509,7 @@ describe('React operator UI pages', () => {
       expect(screen.getByRole('button', { name: 'Pause all' })).toBeEnabled();
     });
     fireEvent.click(screen.getByRole('button', { name: 'Pause all' }));
+    await confirmDialogAction(/pause delivery/i, 'Pause all');
 
     await waitFor(() => {
       expect(actionBodies).toHaveLength(3);
@@ -1466,6 +1539,7 @@ describe('React operator UI pages', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause all' }));
+    await confirmDialogAction(/pause delivery/i, 'Pause all');
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Pause all' })).toBeDisabled();
@@ -1548,6 +1622,42 @@ describe('React operator UI pages', () => {
       expect(actionBodies).toEqual(expect.arrayContaining([
         { channel: 'default', sinkId: 'buffered-sink', destinationId: 'buffered-destination' },
       ]));
+    });
+  });
+
+  it('requires confirmation before purging spillover backlog', async () => {
+    const purgeBodies: Record<string, unknown>[] = [];
+
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/plugins/logging/runtime/actions/purge' && method === 'POST' && typeof init?.body === 'string') {
+        purgeBodies.push(JSON.parse(init.body) as Record<string, unknown>);
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/spillover');
+
+    await screen.findByRole('heading', { name: 'Spillover' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Purge all' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Purge all' }));
+
+    const purgeDialog = await screen.findByRole('dialog', { name: /purge spillover backlog/i });
+    fireEvent.click(within(purgeDialog).getByRole('button', { name: 'Cancel' }));
+    expect(purgeBodies).toHaveLength(0);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Purge all' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Purge all' }));
+    await confirmDialogAction(/purge spillover backlog/i, 'Purge backlog');
+
+    await waitFor(() => {
+      expect(purgeBodies.length).toBeGreaterThan(0);
+    });
+    expect(purgeBodies[0]).toMatchObject({
+      channel: 'default',
+      transport: 'http',
+      confirmAll: true,
+      confirmPurge: true,
     });
   });
 
@@ -1896,6 +2006,28 @@ describe('React operator UI pages', () => {
     await waitFor(() => {
       expect(globalSettingsQueries.getByLabelText('Proxy timeout (ms)')).toHaveValue(45000);
     });
+  });
+
+  it('shows inline validation for invalid proxy timeout values on the configuration route', async () => {
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    const globalSettingsSection = screen.getByRole('heading', { name: 'Global settings' }).closest('section');
+    expect(globalSettingsSection).not.toBeNull();
+
+    const globalSettingsQueries = within(globalSettingsSection as HTMLElement);
+    await waitFor(() => {
+      expect(globalSettingsQueries.getByLabelText('Proxy timeout (ms)')).toBeInTheDocument();
+    });
+    fireEvent.change(globalSettingsQueries.getByLabelText('Proxy timeout (ms)'), {
+      target: {
+        value: '-1',
+      },
+    });
+
+    expect(globalSettingsQueries.getByText('Proxy timeout must be a non-negative integer in milliseconds.')).toBeInTheDocument();
+    expect(globalSettingsQueries.getByLabelText('Proxy timeout (ms)')).toHaveAttribute('aria-invalid', 'true');
+    expect(globalSettingsQueries.getByRole('button', { name: 'Apply timeout' })).toBeDisabled();
   });
 
   it('previews config imports and exports on the configuration route', async () => {
@@ -2333,6 +2465,7 @@ describe('React operator UI pages', () => {
     await chooseComboboxOption('Selected revision', /#2 logging-cfg-2/i);
 
     fireEvent.click(screen.getByRole('button', { name: 'Roll back' }));
+    await confirmDialogAction(/roll back to this revision/i, 'Roll back config');
 
     expect(await screen.findByRole('button', { name: 'Rollback applied.' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Editor' }));
@@ -2350,7 +2483,53 @@ describe('React operator UI pages', () => {
     await chooseComboboxOption('Mode', 'Update');
 
     expect(screen.getByText('Update mode needs a Rule ID.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Rule ID')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('button', { name: 'Update rule' })).toBeDisabled();
+  });
+
+  it('shows inline validation for invalid rule JSON and confirms before deleting rules', async () => {
+    const deletedRuleIds: string[] = [];
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => {
+      if (requestUrl.pathname.startsWith('/rules/') && method === 'DELETE') {
+        deletedRuleIds.push(decodeURIComponent(requestUrl.pathname.split('/').at(-1) ?? ''));
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    fireEvent.click(screen.getByRole('button', { name: /^Rules/ }));
+
+    fireEvent.change(screen.getByLabelText('Headers JSON'), {
+      target: {
+        value: '{',
+      },
+    });
+
+    expect(screen.getByText(/Rule headers JSON:/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Headers JSON')).toHaveAttribute('aria-invalid', 'true');
+    const createButtons = screen.getAllByRole('button', { name: 'Create rule' });
+    expect(createButtons.at(-1)).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Headers JSON'), {
+      target: {
+        value: '',
+      },
+    });
+
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Delete' }))[0]);
+    const deleteDialog = await screen.findByRole('dialog', { name: /delete this rule/i });
+    fireEvent.click(within(deleteDialog).getByRole('button', { name: 'Cancel' }));
+    expect(deletedRuleIds).toHaveLength(0);
+
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Delete' }))[0]);
+    await confirmDialogAction(/delete this rule/i, 'Delete rule');
+
+    await waitFor(() => {
+      expect(deletedRuleIds).toContain('rule-checkout');
+    });
   });
 
   it('surfaces rule test failures on the configuration route instead of failing silently', async () => {

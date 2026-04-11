@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ConfirmationDialog } from '../components/confirmation-dialog.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { runRuntimeAction } from '../lib/api.js';
@@ -85,6 +86,13 @@ interface SpilloverTableRow extends SpilloverDestinationRow {
 }
 
 type ActionResponse = Awaited<ReturnType<typeof runRuntimeAction>>;
+
+interface PurgeConfirmationState {
+  targets: SpilloverActionTarget[];
+  scopeLabel: string;
+  confirmAll?: boolean;
+  description: string;
+}
 
 function collectSpilloverDestinations(operations: SpilloverOperations | undefined): SpilloverDestinationRow[] {
   if (!operations) {
@@ -230,6 +238,7 @@ export function SpilloverPage(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
   const { pushToast } = useToast();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [purgeConfirmation, setPurgeConfirmation] = useState<PurgeConfirmationState | null>(null);
   const runtime = pluginQuery.data?.runtime;
   const operations = runtime?.spilloverOperations;
   const destinations = collectSpilloverDestinations(operations);
@@ -256,6 +265,30 @@ export function SpilloverPage(): JSX.Element {
     );
     return buildSpilloverTableRow(destination, runtimeRecord);
   });
+
+  const openPurgeConfirmation = (
+    targets: SpilloverActionTarget[],
+    scopeLabel: string,
+    options?: {
+      confirmAll?: boolean;
+    },
+  ): void => {
+    if (targets.length === 0) {
+      pushToast('No spillover targets are available to purge.', 'warning');
+      return;
+    }
+
+    const description = options?.confirmAll
+      ? `This permanently removes buffered spillover data for ${formatNumber(targets.length)} spillover manager${targets.length === 1 ? '' : 's'}. Replay is usually safer once downstream delivery has recovered.`
+      : `This permanently removes the buffered spillover backlog for ${scopeLabel}. Replay is usually safer once downstream delivery has recovered.`;
+
+    setPurgeConfirmation({
+      targets,
+      scopeLabel,
+      confirmAll: options?.confirmAll,
+      description,
+    });
+  };
 
   const handleAction = async (
     action: 'replay' | 'purge',
@@ -304,7 +337,8 @@ export function SpilloverPage(): JSX.Element {
   };
 
   return (
-    <OperationsPageTemplate
+    <>
+      <OperationsPageTemplate
       className={RUNTIME_PAGE_CLASS}
       header={(
         <PageHeader
@@ -323,7 +357,7 @@ export function SpilloverPage(): JSX.Element {
                 busy={pendingAction === 'purge'}
                 tone="danger"
                 disabled={pendingAction !== null || purgeTargets.length === 0}
-                onClick={() => void handleAction('purge', purgeTargets, 'all spillover-enabled managers', { confirmAll: true, confirmPurge: true })}
+                onClick={() => openPurgeConfirmation(purgeTargets, 'all spillover-enabled managers', { confirmAll: true })}
               >
                 Purge all
               </Button>
@@ -517,7 +551,7 @@ export function SpilloverPage(): JSX.Element {
                                 busy={pendingAction === 'purge'}
                                 tone="danger"
                                 disabled={purgeDisabled}
-                                onClick={() => target && void handleAction('purge', [target], row.destinationKey, { confirmPurge: true })}
+                                onClick={() => target && openPurgeConfirmation([target], row.destinationKey)}
                               >
                                 Purge
                               </Button>
@@ -576,6 +610,33 @@ export function SpilloverPage(): JSX.Element {
           </div>
         </Card>
       )}
-    />
+      />
+
+      <ConfirmationDialog
+        busy={pendingAction === 'purge'}
+        confirmLabel="Purge backlog"
+        confirmTone="danger"
+        description={purgeConfirmation?.description ?? 'Permanently remove the selected spillover backlog.'}
+        open={purgeConfirmation !== null}
+        title="Purge spillover backlog?"
+        onConfirm={() => {
+          if (!purgeConfirmation) {
+            return;
+          }
+
+          const nextConfirmation = purgeConfirmation;
+          setPurgeConfirmation(null);
+          void handleAction('purge', nextConfirmation.targets, nextConfirmation.scopeLabel, {
+            ...(nextConfirmation.confirmAll ? { confirmAll: true } : {}),
+            confirmPurge: true,
+          });
+        }}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setPurgeConfirmation(null);
+          }
+        }}
+      />
+    </>
   );
 }

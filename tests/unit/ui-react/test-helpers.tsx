@@ -1578,7 +1578,15 @@ export function installOperatorUiMocks(
       });
     }
     if (requestUrl.pathname === '/events/recent' && method === 'GET') {
-      return jsonResponse(fixtures.recentEvents);
+      const requestedLimit = Number.parseInt(requestUrl.searchParams.get('limit') ?? '', 10);
+      const limit = Number.isFinite(requestedLimit) && requestedLimit > 0
+        ? requestedLimit
+        : fixtures.recentEvents.events.length;
+
+      return jsonResponse({
+        ...fixtures.recentEvents,
+        events: fixtures.recentEvents.events.slice(0, limit),
+      });
     }
     if (requestUrl.pathname === '/events/aggregate' && method === 'GET') {
       return jsonResponse(buildAggregateEventsResponse(fixtures, requestUrl));

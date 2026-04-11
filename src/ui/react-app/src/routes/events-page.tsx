@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
 import type { CapturedEvent } from '../../../../shared/api-types.js';
+import { ConfirmationDialog } from '../components/confirmation-dialog.js';
 import {
   Badge,
   Button,
@@ -53,6 +54,8 @@ interface SafeMutationResponse<TBody> {
 
 type EventsPageView = 'buffer' | 'trends';
 
+const RECENT_EVENTS_PAGE_SIZE = 120;
+const MAX_RECENT_EVENTS_LIMIT = 1000;
 const TRENDS_TOP_PATHS = '8';
 
 // ─── Page ──────────────────────────────────────────────────────────────────
@@ -63,11 +66,17 @@ export function EventsPage(): JSX.Element {
   const [selectedEventSeq, setSelectedEventSeq] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [pausedSnapshot, setPausedSnapshot] = useState<CapturedEvent[]>([]);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [recentEventsLimit, setRecentEventsLimit] = useState(RECENT_EVENTS_PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeView, setActiveView] = useState<EventsPageView>('buffer');
   const [isPending, startTransition] = useTransition();
   const search = useDeferredValue(eventFilters.search);
-  const recentEventsQuery = useQuery(recentEventsQueryOptions());
+  const recentEventsQuery = useQuery({
+    ...recentEventsQueryOptions(recentEventsLimit),
+    placeholderData: (previous) => previous,
+  });
 
   const clearMutation = useMutation({
     mutationFn: clearRecentEvents,
@@ -79,6 +88,8 @@ export function EventsPage(): JSX.Element {
       pushToast('Recent events cleared', 'success');
       setSelectedEventSeq(null);
       setPausedSnapshot([]);
+      setRecentEventsLimit(RECENT_EVENTS_PAGE_SIZE);
+      setLoadingMore(false);
       await queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.eventsRoot });
     },
     onError: (error) => {
@@ -166,61 +177,92 @@ export function EventsPage(): JSX.Element {
   const bufferCount = paused
     ? pausedSnapshot.length
     : (recentEventsQuery.data?.stats?.currentCount ?? sourceEvents.length);
+  const hasMoreBufferedEvents = !paused
+    && !recentEventsLoading
+    && !recentEventsUnavailable
+    && bufferCount > sourceEvents.length;
 
   const topFailureClass = failureSummary.statusClasses[0];
 
+  useEffect(() => {
+    if (!loadingMore) {
+      return;
+    }
+
+    const loadedCount = recentEventsQuery.data?.events.length ?? 0;
+    const expectedCount = Math.min(recentEventsLimit, recentEventsQuery.data?.stats?.currentCount ?? recentEventsLimit);
+    if (loadedCount >= expectedCount || recentEventsQuery.isError) {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, recentEventsLimit, recentEventsQuery.data, recentEventsQuery.isError]);
+
+  const handleLoadMore = (): void => {
+    const nextLimit = Math.min(
+      recentEventsLimit + RECENT_EVENTS_PAGE_SIZE,
+      MAX_RECENT_EVENTS_LIMIT,
+      recentEventsQuery.data?.stats?.currentCount ?? recentEventsLimit + RECENT_EVENTS_PAGE_SIZE,
+    );
+    if (nextLimit <= recentEventsLimit) {
+      return;
+    }
+
+    setLoadingMore(true);
+    setRecentEventsLimit(nextLimit);
+  };
+
   return (
-    <div className="grid min-h-0 w-full min-w-0 gap-0" data-slot="events-page">
-      <PageHeader
-        title="Live events"
-        subtitle="Inspect recent captured traffic and verify shaping, routing, and redaction."
-        actions={activeView === 'buffer' ? (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className={cn(
-                'inline-flex h-8 items-center gap-2 rounded-[var(--radius-sm)] border px-3 text-[0.82rem] font-medium transition-colors',
-                paused
-                  ? 'border-[var(--warning-border,hsl(34_82%_38%_/_0.3))] bg-[hsl(34_82%_38%_/_0.06)] text-[var(--warning,hsl(34_82%_30%))] hover:bg-[hsl(34_82%_38%_/_0.1)]'
-                  : 'border-[var(--border)] bg-transparent text-[var(--text-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
-              )}
-              onClick={() => {
-                if (paused) {
-                  setPaused(false);
-                  setPausedSnapshot([]);
-                } else {
-                  setPaused(true);
-                  setPausedSnapshot(recentEventsQuery.data?.events ?? []);
-                }
-              }}
-            >
-              <span
-                aria-hidden="true"
+    <>
+      <div className="grid min-h-0 w-full min-w-0 gap-0" data-slot="events-page">
+        <PageHeader
+          title="Live events"
+          subtitle="Inspect recent captured traffic and verify shaping, routing, and redaction."
+          actions={activeView === 'buffer' ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
                 className={cn(
-                  'inline-block size-1.5 rounded-full',
-                  paused ? 'bg-[var(--warning,hsl(34_82%_38%))]' : 'bg-[var(--success,hsl(155_57%_35%))] shadow-[0_0_0_0.2rem_hsl(155_57%_35%_/_0.15)]',
+                  'inline-flex h-8 items-center gap-2 rounded-[var(--radius-sm)] border px-3 text-[0.82rem] font-medium transition-colors',
+                  paused
+                    ? 'border-[var(--warning-border,hsl(34_82%_38%_/_0.3))] bg-[hsl(34_82%_38%_/_0.06)] text-[var(--warning,hsl(34_82%_30%))] hover:bg-[hsl(34_82%_38%_/_0.1)]'
+                    : 'border-[var(--border)] bg-transparent text-[var(--text-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]',
                 )}
-              />
-              {paused ? 'Paused' : 'Live'}
-            </button>
+                onClick={() => {
+                  if (paused) {
+                    setPaused(false);
+                    setPausedSnapshot([]);
+                  } else {
+                    setPaused(true);
+                    setPausedSnapshot(recentEventsQuery.data?.events ?? []);
+                  }
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'inline-block size-1.5 rounded-full',
+                    paused ? 'bg-[var(--warning,hsl(34_82%_38%))]' : 'bg-[var(--success,hsl(155_57%_35%))] shadow-[0_0_0_0.2rem_hsl(155_57%_35%_/_0.15)]',
+                  )}
+                />
+                {paused ? 'Paused' : 'Live'}
+              </button>
+              <Button
+                busy={clearMutation.isPending}
+                tone="outline"
+                onClick={() => setClearConfirmOpen(true)}
+              >
+                Clear buffer
+              </Button>
+            </div>
+          ) : (
             <Button
               busy={clearMutation.isPending}
               tone="outline"
-              onClick={() => clearMutation.mutate()}
+              onClick={() => setClearConfirmOpen(true)}
             >
               Clear buffer
             </Button>
-          </div>
-        ) : (
-          <Button
-            busy={clearMutation.isPending}
-            tone="outline"
-            onClick={() => clearMutation.mutate()}
-          >
-            Clear buffer
-          </Button>
-        )}
-      />
+          )}
+        />
       <div className="grid gap-0">
         <div className="border-b border-[var(--border-subtle)] py-3" aria-label="Events views" role="tablist">
           {[
@@ -354,73 +396,85 @@ export function EventsPage(): JSX.Element {
                     ) : null}
                   />
                 ) : (
-                  <div className="divide-y divide-[var(--border-subtle)]" role="list">
-                    {filteredEvents.map((entry) => {
-                      const isSelected = selectedEvent?.seq === entry.seq;
-                      const tone = getEventTone(entry);
-                      return (
-                        <button
-                          key={entry.seq}
-                          aria-label={`Inspect event #${entry.seq} ${entry.method} ${entry.path}`}
-                          aria-pressed={isSelected}
-                          className={cn(
-                            'group flex w-full min-w-0 items-stretch gap-0 py-0 text-left transition-colors',
-                            isSelected
-                              ? 'bg-[hsl(204_66%_47%_/_0.05)]'
-                              : 'hover:bg-[var(--surface-hover)]',
-                          )}
-                          role="listitem"
-                          type="button"
-                          onClick={() => setSelectedEventSeq(entry.seq)}
-                        >
-                          <span
-                            aria-hidden="true"
+                  <>
+                    <div className="divide-y divide-[var(--border-subtle)]" role="list">
+                      {filteredEvents.map((entry) => {
+                        const isSelected = selectedEvent?.seq === entry.seq;
+                        const tone = getEventTone(entry);
+                        return (
+                          <button
+                            key={entry.seq}
+                            aria-label={`Inspect event #${entry.seq} ${entry.method} ${entry.path}`}
+                            aria-pressed={isSelected}
                             className={cn(
-                              'mr-3 w-[3px] shrink-0 self-stretch rounded-r-sm',
+                              'group flex w-full min-w-0 items-stretch gap-0 py-0 text-left transition-colors',
                               isSelected
-                                ? 'bg-[var(--accent,hsl(204_66%_47%))]'
-                                : tone === 'error'
-                                  ? 'bg-[var(--error,hsl(5_63%_46%))] opacity-40 group-hover:opacity-70'
-                                  : tone === 'warning'
-                                    ? 'bg-[var(--warning,hsl(34_82%_38%))] opacity-40 group-hover:opacity-70'
-                                    : 'bg-transparent',
+                                ? 'bg-[hsl(204_66%_47%_/_0.05)]'
+                                : 'hover:bg-[var(--surface-hover)]',
                             )}
-                          />
-                          <div className="flex min-w-0 flex-1 flex-col gap-1 py-2.5 pr-3">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span className={cn(
-                                'shrink-0 rounded-[3px] px-1.5 py-0.5 font-mono text-[0.7rem] font-semibold uppercase tracking-[0.04em]',
-                                getMethodStyle(entry.method),
-                              )}>
-                                {entry.method}
-                              </span>
-                              <span className="min-w-0 flex-1 truncate text-[0.88rem] font-medium tracking-[-0.01em] text-[var(--text)]">
-                                {entry.path}
-                              </span>
-                              {entry.statusCode != null && (
+                            role="listitem"
+                            type="button"
+                            onClick={() => setSelectedEventSeq(entry.seq)}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                'mr-3 w-[3px] shrink-0 self-stretch rounded-r-sm',
+                                isSelected
+                                  ? 'bg-[var(--accent,hsl(204_66%_47%))]'
+                                  : tone === 'error'
+                                    ? 'bg-[var(--error,hsl(5_63%_46%))] opacity-40 group-hover:opacity-70'
+                                    : tone === 'warning'
+                                      ? 'bg-[var(--warning,hsl(34_82%_38%))] opacity-40 group-hover:opacity-70'
+                                      : 'bg-transparent',
+                              )}
+                            />
+                            <div className="flex min-w-0 flex-1 flex-col gap-1 py-2.5 pr-3">
+                              <div className="flex min-w-0 items-center gap-2">
                                 <span className={cn(
-                                  'shrink-0 text-[0.8rem] font-semibold tabular-nums',
-                                  tone === 'error' ? 'text-[var(--error,hsl(5_63%_46%))]'
-                                    : tone === 'warning' ? 'text-[var(--warning,hsl(34_82%_38%))]'
-                                    : 'text-[var(--text-muted)]',
+                                  'shrink-0 rounded-[3px] px-1.5 py-0.5 font-mono text-[0.7rem] font-semibold uppercase tracking-[0.04em]',
+                                  getMethodStyle(entry.method),
                                 )}>
-                                  {entry.statusCode}
+                                  {entry.method}
                                 </span>
-                              )}
+                                <span className="min-w-0 flex-1 truncate text-[0.88rem] font-medium tracking-[-0.01em] text-[var(--text)]">
+                                  {entry.path}
+                                </span>
+                                {entry.statusCode != null && (
+                                  <span className={cn(
+                                    'shrink-0 text-[0.8rem] font-semibold tabular-nums',
+                                    tone === 'error' ? 'text-[var(--error,hsl(5_63%_46%))]'
+                                      : tone === 'warning' ? 'text-[var(--warning,hsl(34_82%_38%))]'
+                                      : 'text-[var(--text-muted)]',
+                                  )}>
+                                    {entry.statusCode}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-3 text-[0.75rem] text-[var(--text-muted)]">
+                                <span className="font-mono">{formatTime(entry.capturedAt)}</span>
+                                {entry.durationMs != null && (
+                                  <span>{formatMs(entry.durationMs)}</span>
+                                )}
+                                <span>{entry.channel}</span>
+                                <span>{entry.eventType}</span>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-3 text-[0.75rem] text-[var(--text-muted)]">
-                              <span className="font-mono">{formatTime(entry.capturedAt)}</span>
-                              {entry.durationMs != null && (
-                                <span>{formatMs(entry.durationMs)}</span>
-                              )}
-                              <span>{entry.channel}</span>
-                              <span>{entry.eventType}</span>
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {hasMoreBufferedEvents ? (
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+                        <p className="text-[0.8rem] text-[var(--text-muted)]">
+                          Showing {formatNumber(sourceEvents.length)} of {formatNumber(bufferCount)} buffered events.
+                        </p>
+                        <Button busy={loadingMore} disabled={loadingMore} onClick={handleLoadMore}>
+                          Load more
+                        </Button>
+                      </div>
+                    ) : null}
+                  </>
                 )}
               </div>
 
@@ -511,7 +565,22 @@ export function EventsPage(): JSX.Element {
           </div>
         )}
       </div>
-    </div>
+      </div>
+
+      <ConfirmationDialog
+        busy={clearMutation.isPending}
+        confirmLabel="Clear buffer"
+        confirmTone="danger"
+        description={`Remove ${formatNumber(bufferCount)} buffered event${bufferCount === 1 ? '' : 's'} from the live inspector. New traffic will appear again as Aetheros captures it.`}
+        open={clearConfirmOpen}
+        title="Clear event buffer?"
+        onConfirm={() => {
+          setClearConfirmOpen(false);
+          clearMutation.mutate();
+        }}
+        onOpenChange={setClearConfirmOpen}
+      />
+    </>
   );
 }
 

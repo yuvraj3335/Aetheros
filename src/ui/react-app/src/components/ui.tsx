@@ -95,6 +95,7 @@ const FIELD_CLASS = 'flex items-start justify-between gap-6 py-3.5 first:pt-0 la
 const FIELD_LABEL_COL_CLASS = 'flex min-w-0 flex-1 flex-col gap-0.5';
 const FIELD_CONTROL_CLASS = 'w-[min(14rem,45%)] shrink-0';
 const FIELD_HINT_CLASS = 'text-sm text-[var(--text-muted)] leading-snug [text-wrap:pretty]';
+const FIELD_ERROR_CLASS = 'text-sm text-[var(--error)] leading-snug [text-wrap:pretty]';
 const NOTICE_BASE_CLASS =
   'rounded-[var(--radius-md)] border-l-2 border-y-0 border-r-0 bg-transparent px-0 py-1 pl-4 text-[var(--text)] leading-[1.5] shadow-none';
 const CODE_BLOCK_CLASS =
@@ -624,19 +625,30 @@ export function KeyFacts({
 export function Field({
   label,
   hint,
+  error,
   children,
   helpId,
 }: {
   label: string;
   hint?: string;
+  error?: string;
   children: ReactNode;
   helpId?: string;
 }): JSX.Element {
   const generatedId = useId();
   const hintId = useId();
-  const control = withFieldMetadata(children, generatedId, hint ? hintId : undefined);
+  const errorId = useId();
+  const control = withFieldMetadata(
+    children,
+    generatedId,
+    [
+      hint ? hintId : undefined,
+      error ? errorId : undefined,
+    ],
+    error != null,
+  );
   const controlId = isValidElement(control) && 'id' in control.props
-    ? control.props.id as string | undefined
+    ? (control.props as Record<string, unknown>).id as string | undefined
     : undefined;
 
   return (
@@ -653,6 +665,7 @@ export function Field({
           {helpId ? <CapabilityHelpButton capabilityId={helpId} label={label} /> : null}
         </div>
         {hint ? <span id={hintId} className={FIELD_HINT_CLASS}>{hint}</span> : null}
+        {error ? <span id={errorId} className={FIELD_ERROR_CLASS}>{error}</span> : null}
       </div>
       <div className={FIELD_CONTROL_CLASS}>{control}</div>
     </div>
@@ -664,15 +677,26 @@ export function Field({
 export function StackedField({
   label,
   hint,
+  error,
   children,
 }: {
   label: string;
   hint?: string;
+  error?: string;
   children: ReactNode;
 }): JSX.Element {
   const generatedId = useId();
   const hintId = useId();
-  const control = withFieldMetadata(children, generatedId, hint ? hintId : undefined);
+  const errorId = useId();
+  const control = withFieldMetadata(
+    children,
+    generatedId,
+    [
+      hint ? hintId : undefined,
+      error ? errorId : undefined,
+    ],
+    error != null,
+  );
   const controlId = isValidElement(control) && 'id' in (control.props as Record<string, unknown>)
     ? (control.props as Record<string, unknown>).id as string | undefined
     : undefined;
@@ -689,6 +713,7 @@ export function StackedField({
         )}
       </div>
       {hint ? <span id={hintId} className={FIELD_HINT_CLASS}>{hint}</span> : null}
+      {error ? <span id={errorId} className={FIELD_ERROR_CLASS}>{error}</span> : null}
       {control}
     </div>
   );
@@ -1187,7 +1212,8 @@ function CapabilityHelpButton({
 function withFieldMetadata(
   children: ReactNode,
   generatedId: string,
-  hintId?: string,
+  describedByIds: Array<string | undefined>,
+  invalid = false,
 ): ReactNode {
   if (!isValidElement(children)) {
     return children;
@@ -1196,12 +1222,16 @@ function withFieldMetadata(
   const childProps = children.props as {
     id?: string;
     'aria-describedby'?: string;
+    'aria-invalid'?: boolean | 'true' | 'false';
   };
-  const describedBy = [childProps['aria-describedby'], hintId].filter(Boolean).join(' ') || undefined;
+  const describedBy = [childProps['aria-describedby'], ...describedByIds].filter(Boolean).join(' ') || undefined;
+  const ariaInvalid = invalid || childProps['aria-invalid'] === true || childProps['aria-invalid'] === 'true';
+  const control = children as React.ReactElement<Record<string, unknown>>;
 
-  return cloneElement(children, {
+  return cloneElement(control, {
     id: childProps.id ?? generatedId,
     ...(describedBy ? { 'aria-describedby': describedBy } : {}),
+    ...(ariaInvalid ? { 'aria-invalid': true } : {}),
   });
 }
 

@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P88-T3
+> **Updated:** 2026-04-11 · **Active task:** P88-T4
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -43,6 +43,7 @@
 <!-- Changed 2026-04-11: completed P130-T7 by reusing the existing logging plugin/config mutation paths to expose live capability toggles where backend support exists, leaving unsupported catalog rows explicitly read-only, and advancing the active task to P88-T1. -->
 <!-- Changed 2026-04-11: completed P88-T1 by adding route-scoped UI error boundaries, a shared 30s request timeout with React Query abort-signal propagation, and partial logging-detail guards for config-history surfaces; advanced the active task to P88-T2. -->
 <!-- Changed 2026-04-11: completed P88-T2 by null-guarding route-level API response access, clearing auth-sensitive React Query caches on 401/403 failures, and capping authenticated SSE reconnect attempts at 20; advanced the active task to P88-T3. -->
+<!-- Changed 2026-04-11: completed P88-T3 by adding shared destructive-action confirmation dialogs, inline field validation metadata/errors, and bounded recent-event load-more behavior beyond the old 120-item UI cap; advanced the active task to P88-T4. -->
 
 ---
 

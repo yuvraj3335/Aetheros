@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { ConfirmationDialog } from '../components/confirmation-dialog.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { OPERATOR_QUERY_KEYS, runRuntimeAction } from '../lib/api.js';
 import { formatBytes, formatNumber, formatPercent } from '../lib/format.js';
@@ -228,6 +229,7 @@ export function DeliveryPage(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
   const { pushToast } = useToast();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [pauseConfirmOpen, setPauseConfirmOpen] = useState(false);
   const runtime = pluginQuery.data?.runtime;
   const channels = runtime?.channels;
   const runtimeUnavailable = pluginQuery.failureCount > 0 && !channels;
@@ -326,7 +328,8 @@ export function DeliveryPage(): JSX.Element {
   };
 
   return (
-    <OperationsPageTemplate
+    <>
+      <OperationsPageTemplate
       className={RUNTIME_PAGE_CLASS}
       header={(
         <PageHeader
@@ -354,7 +357,7 @@ export function DeliveryPage(): JSX.Element {
                 busy={pendingAction === 'pause'}
                 tone="warning"
                 disabled={pendingAction !== null || pauseTargets.length === 0}
-                onClick={() => void handleAction('pause', pauseTargets, 'all active delivery managers')}
+                onClick={() => setPauseConfirmOpen(true)}
               >
                 Pause all
               </Button>
@@ -632,6 +635,21 @@ export function DeliveryPage(): JSX.Element {
           </div>
         </Card>
       )}
-    />
+      />
+
+      <ConfirmationDialog
+        busy={pendingAction === 'pause'}
+        confirmLabel="Pause all"
+        confirmTone="warning"
+        description={`Pause ${formatNumber(pauseTargets.length)} active delivery manager${pauseTargets.length === 1 ? '' : 's'} until you resume them from this page.`}
+        open={pauseConfirmOpen}
+        title="Pause delivery?"
+        onConfirm={() => {
+          setPauseConfirmOpen(false);
+          void handleAction('pause', pauseTargets, 'all active delivery managers');
+        }}
+        onOpenChange={setPauseConfirmOpen}
+      />
+    </>
   );
 }

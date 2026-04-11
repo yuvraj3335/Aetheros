@@ -43,6 +43,7 @@ import {
   TextArea,
   TextInput,
 } from '../components/ui.js';
+import { ConfirmationDialog } from '../components/confirmation-dialog.js';
 
 interface RuleDraft {
   mode: 'create' | 'update';
@@ -210,7 +211,7 @@ function describeHistoryPayload(payload: Record<string, unknown>): HistoryPayloa
       title: 'Previewed rule match results',
       summary: 'Inspect the tested event count and output matches before opening the full raw rule-test payload.',
       detail: payload.deliverySummary
-        ? `Delivery posture: ${payload.deliverySummary.matchedOutputs.length} matched output${payload.deliverySummary.matchedOutputs.length === 1 ? '' : 's'} in the simulated route.`
+        ? `Delivery posture: ${payload.deliverySummary.outputs.length} matched output${payload.deliverySummary.outputs.length === 1 ? '' : 's'} in the simulated route.`
         : 'No delivery summary was returned for this payload.',
       facts: [
         { label: 'Events tested', value: String(payload.totalTested) },
@@ -359,6 +360,19 @@ function buildRulePayload(draft: RuleDraft) {
   };
 }
 
+function getProxyTimeoutValidationError(value: string): string | undefined {
+  if (!value.trim()) {
+    return 'Enter a timeout in milliseconds.';
+  }
+
+  const nextTimeout = Number(value);
+  if (!Number.isInteger(nextTimeout) || nextTimeout < 0) {
+    return 'Proxy timeout must be a non-negative integer in milliseconds.';
+  }
+
+  return undefined;
+}
+
 export function ConfigurationPage(): JSX.Element {
   const configQuery = useConfigQuery();
   const pluginQuery = useLoggingPluginQuery();
@@ -395,7 +409,9 @@ export function ConfigurationPage(): JSX.Element {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [proxyTimeoutText, setProxyTimeoutText] = useState('');
   const [savedProxyTimeoutText, setSavedProxyTimeoutText] = useState('');
+  const [rollbackConfirmOpen, setRollbackConfirmOpen] = useState(false);
   const [ruleDraft, setRuleDraft] = useState<RuleDraft>(DEFAULT_RULE_DRAFT);
+  const [ruleDeleteTarget, setRuleDeleteTarget] = useState<string | null>(null);
   const [ruleTestId, setRuleTestId] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<ConfigValidationResponse | null>(null);
   const [validationBusy, setValidationBusy] = useState(false);
@@ -421,8 +437,8 @@ export function ConfigurationPage(): JSX.Element {
   );
   const importWarnings = Array.isArray(importPreview?.warnings) ? importPreview.warnings : [];
   const exportWarnings = Array.isArray(exportPreview?.warnings) ? exportPreview.warnings : [];
-  const editorIsDirty = savedConfigText !== '' && configText !== '' && configText !== savedConfigText;
-  const proxyTimeoutIsDirty = savedProxyTimeoutText !== '' && proxyTimeoutText !== '' && proxyTimeoutText !== savedProxyTimeoutText;
+  const editorIsDirty = savedConfigText !== '' && configText !== savedConfigText;
+  const proxyTimeoutIsDirty = savedProxyTimeoutText !== '' && proxyTimeoutText !== savedProxyTimeoutText;
   const otelExportSupported = hasOtelExportableOutputs(configLoaded as LoggingConfig | null | undefined);
 
   useEffect(() => {
@@ -516,6 +532,28 @@ export function ConfigurationPage(): JSX.Element {
   const historyLoading = historyQuery.isLoading && !historyQuery.data;
   const historyUnavailable = historyQuery.isError && !historyQuery.data;
   const ruleUpdateRequiresId = ruleDraft.mode === 'update' && !ruleDraft.id.trim();
+  const proxyTimeoutValidationError = configSnapshot ? getProxyTimeoutValidationError(proxyTimeoutText) : undefined;
+  const configTextValidation = useMemo(
+    () => parseJsonText<Record<string, unknown>>(configText, 'Logging config JSON'),
+    [configText],
+  );
+  const configTextValidationError = configTextValidation.ok ? undefined : configTextValidation.error;
+  const ruleHeadersValidation = useMemo(
+    () => parseJsonText<Record<string, string>>(ruleDraft.headersJson, 'Rule headers JSON'),
+    [ruleDraft.headersJson],
+  );
+  const ruleConfigValidation = useMemo(
+    () => parseJsonText<Record<string, unknown>>(ruleDraft.configJson, 'Rule config JSON'),
+    [ruleDraft.configJson],
+  );
+  const ruleDeliveryValidation = useMemo(
+    () => parseJsonText<Record<string, unknown>>(ruleDraft.deliveryJson, 'Rule delivery JSON'),
+    [ruleDraft.deliveryJson],
+  );
+  const ruleDraftHasErrors = ruleUpdateRequiresId
+    || !ruleHeadersValidation.ok
+    || !ruleConfigValidation.ok
+    || !ruleDeliveryValidation.ok;
   const validationReviewExpanded = validationReviewOpen || Boolean(validationResult);
   const setRuleDraftValue = <Key extends keyof RuleDraft>(key: Key, value: RuleDraft[Key]) => {
     setRuleDraft((current) => ({ ...current, [key]: value }));
@@ -697,6 +735,16 @@ export function ConfigurationPage(): JSX.Element {
     }
   };
 
+  const deleteRuleById = async (id: string): Promise<void> => {
+    const response = await deleteRuleMutation.mutateAsync(id);
+    if (response.ok) {
+      pushToast('Rule deleted.', 'success');
+      return;
+    }
+
+    pushToast(response.body && 'error' in response.body ? response.body.error : 'Delete failed', 'error');
+  };
+
   const resetConfigEditor = () => {
     if (!configLoaded) {
       return;
@@ -713,12 +761,12 @@ export function ConfigurationPage(): JSX.Element {
       return;
     }
 
-    const nextTimeout = Number(proxyTimeoutText);
-    if (!Number.isInteger(nextTimeout) || nextTimeout < 0) {
-      pushToast('Proxy timeout must be a non-negative integer in milliseconds.', 'error');
+    if (proxyTimeoutValidationError) {
+      pushToast(proxyTimeoutValidationError, 'error');
       return;
     }
 
+    const nextTimeout = Number(proxyTimeoutText);
     const response = await updateGlobalConfigMutation.mutateAsync({
       proxy: {
         timeout: nextTimeout,
@@ -758,8 +806,8 @@ export function ConfigurationPage(): JSX.Element {
   };
 
   const submitRule = async () => {
-    if (ruleUpdateRequiresId) {
-      pushToast('Enter a Rule ID or start from Edit before updating a rule.', 'error');
+    if (ruleDraftHasErrors) {
+      pushToast('Fix the inline rule validation errors before saving.', 'error');
       return;
     }
 
@@ -807,8 +855,9 @@ export function ConfigurationPage(): JSX.Element {
         : 'muted';
 
   return (
-    <OperationsPageTemplate
-      header={(
+    <>
+      <OperationsPageTemplate
+        header={(
         <PageHeader
           title="Advanced config"
           subtitle="Edit config, manage rules, and review history."
@@ -959,9 +1008,11 @@ export function ConfigurationPage(): JSX.Element {
                     </Notice>
                     <Field
                       label="Proxy timeout (ms)"
+                      error={proxyTimeoutValidationError}
                       hint="Applied via PUT /config to the live proxy runtime."
                     >
                       <TextInput
+                        aria-invalid={proxyTimeoutValidationError ? true : undefined}
                         inputMode="numeric"
                         min={0}
                         onChange={(event) => setProxyTimeoutText(event.currentTarget.value)}
@@ -974,7 +1025,7 @@ export function ConfigurationPage(): JSX.Element {
                     <div className={BUTTON_ROW_CLASS}>
                       <Button
                         busy={updateGlobalConfigMutation.isPending}
-                        disabled={!configSnapshot || !proxyTimeoutIsDirty}
+                        disabled={!configSnapshot || !proxyTimeoutIsDirty || Boolean(proxyTimeoutValidationError)}
                         onClick={applyProxyTimeout}
                       >
                         Apply timeout
@@ -1014,8 +1065,9 @@ export function ConfigurationPage(): JSX.Element {
               </Field>
 
               {/* JSON editor */}
-              <Field label="Logging config JSON">
+              <Field error={configTextValidationError} label="Logging config JSON">
                 <TextArea
+                  aria-invalid={configTextValidationError ? true : undefined}
                   className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
                   rows={22}
                   value={configText}
@@ -1087,10 +1139,10 @@ export function ConfigurationPage(): JSX.Element {
 
               {/* Sticky action bar */}
               <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg)] py-4">
-                <Button busy={applyMutation.isPending} tone="primary" onClick={applyConfig}>
+                <Button busy={applyMutation.isPending} disabled={configTextValidationError != null} tone="primary" onClick={applyConfig}>
                   Apply config
                 </Button>
-                <Button busy={validationBusy} onClick={() => void validateConfig()}>
+                <Button busy={validationBusy} disabled={configTextValidationError != null} onClick={() => void validateConfig()}>
                   Validate
                 </Button>
                 <Button disabled={!editorIsDirty || !configLoaded} onClick={resetConfigEditor}>
@@ -1141,7 +1193,7 @@ export function ConfigurationPage(): JSX.Element {
                   busy={rollbackMutation.isPending}
                   tone="danger"
                   disabled={!selectedRevisionId || historyUnavailable}
-                  onClick={rollbackSelectedRevision}
+                  onClick={() => setRollbackConfirmOpen(true)}
                 >
                   Roll back
                 </Button>
@@ -1452,15 +1504,7 @@ export function ConfigurationPage(): JSX.Element {
                             </Button>
                             <Button
                               tone="danger"
-                              onClick={async () => {
-                                if (!row.id) return;
-                                const response = await deleteRuleMutation.mutateAsync(row.id);
-                                if (response.ok) {
-                                  pushToast('Rule deleted.', 'success');
-                                } else {
-                                  pushToast(response.body && 'error' in response.body ? response.body.error : 'Delete failed', 'error');
-                                }
-                              }}
+                              onClick={() => row.id && setRuleDeleteTarget(row.id)}
                             >
                               Delete
                             </Button>
@@ -1493,6 +1537,7 @@ export function ConfigurationPage(): JSX.Element {
                       </SelectInput>
                     </Field>
                     <Field
+                      error={ruleUpdateRequiresId ? 'Update mode needs a Rule ID.' : undefined}
                       label="Rule ID"
                       hint={
                         ruleDraft.mode === 'update'
@@ -1501,6 +1546,7 @@ export function ConfigurationPage(): JSX.Element {
                       }
                     >
                       <TextInput
+                        aria-invalid={ruleUpdateRequiresId ? true : undefined}
                         value={ruleDraft.id}
                         onChange={(event) => setRuleDraftValue('id', event.currentTarget.value)}
                       />
@@ -1538,24 +1584,27 @@ export function ConfigurationPage(): JSX.Element {
                   </div>
                   {/* Right: JSON overrides */}
                   <div className="grid content-start gap-3">
-                    <Field label="Headers JSON">
+                    <Field error={ruleHeadersValidation.ok ? undefined : ruleHeadersValidation.error} label="Headers JSON">
                       <TextArea
+                        aria-invalid={ruleHeadersValidation.ok ? undefined : true}
                         className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
                         rows={4}
                         value={ruleDraft.headersJson}
                         onChange={(event) => setRuleDraftValue('headersJson', event.currentTarget.value)}
                       />
                     </Field>
-                    <Field label="Config override JSON">
+                    <Field error={ruleConfigValidation.ok ? undefined : ruleConfigValidation.error} label="Config override JSON">
                       <TextArea
+                        aria-invalid={ruleConfigValidation.ok ? undefined : true}
                         className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
                         rows={4}
                         value={ruleDraft.configJson}
                         onChange={(event) => setRuleDraftValue('configJson', event.currentTarget.value)}
                       />
                     </Field>
-                    <Field label="Delivery JSON">
+                    <Field error={ruleDeliveryValidation.ok ? undefined : ruleDeliveryValidation.error} label="Delivery JSON">
                       <TextArea
+                        aria-invalid={ruleDeliveryValidation.ok ? undefined : true}
                         className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
                         rows={4}
                         value={ruleDraft.deliveryJson}
@@ -1565,15 +1614,11 @@ export function ConfigurationPage(): JSX.Element {
                   </div>
                 </div>
 
-                {ruleUpdateRequiresId && (
-                  <div className="mt-3"><Notice tone="warning">Update mode needs a Rule ID.</Notice></div>
-                )}
-
                 <div className="mt-3 flex gap-2">
                   <Button
                     busy={createRuleMutation.isPending || updateRuleMutation.isPending}
                     tone="primary"
-                    disabled={ruleUpdateRequiresId}
+                    disabled={ruleDraftHasErrors}
                     onClick={submitRule}
                   >
                     {ruleDraft.mode === 'create' ? 'Create rule' : 'Update rule'}
@@ -1602,6 +1647,44 @@ export function ConfigurationPage(): JSX.Element {
           )}
         </div>
       )}
-    />
+      />
+      <ConfirmationDialog
+        confirmLabel="Roll back config"
+        confirmTone="danger"
+        description={selectedRevisionId
+          ? `This makes revision ${selectedRevisionId} live again and records a new rollback revision in history.`
+          : 'This applies the selected revision as the live logging config again.'}
+        open={rollbackConfirmOpen}
+        title="Roll back to this revision?"
+        onConfirm={() => {
+          setRollbackConfirmOpen(false);
+          void rollbackSelectedRevision();
+        }}
+        onOpenChange={setRollbackConfirmOpen}
+      />
+      <ConfirmationDialog
+        confirmLabel="Delete rule"
+        confirmTone="danger"
+        description={ruleDeleteTarget
+          ? `Delete rule ${ruleDeleteTarget} from the live rule set. This removes it immediately from future request matching.`
+          : 'Delete the selected rule from the live rule set.'}
+        open={ruleDeleteTarget !== null}
+        title="Delete this rule?"
+        onConfirm={() => {
+          if (!ruleDeleteTarget) {
+            return;
+          }
+
+          const nextRuleId = ruleDeleteTarget;
+          setRuleDeleteTarget(null);
+          void deleteRuleById(nextRuleId);
+        }}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setRuleDeleteTarget(null);
+          }
+        }}
+      />
+    </>
   );
 }

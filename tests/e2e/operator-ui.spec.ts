@@ -40,6 +40,16 @@ async function chooseComboboxOption(
   await page.getByRole('option', { name: optionName }).click();
 }
 
+async function confirmDialogAction(
+  page: Page,
+  dialogName: string | RegExp,
+  buttonName: string | RegExp,
+): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: dialogName });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: buttonName }).click();
+}
+
 test.describe('operator UI browser flows', () => {
   let app: OperatorUiBrowserHarness;
 
@@ -116,6 +126,7 @@ test.describe('operator UI browser flows', () => {
     await page.getByRole('button', { name: 'History' }).click();
     await chooseComboboxOption(page, 'Selected revision', new RegExp(app.initialRevisionId));
     await page.getByRole('button', { name: 'Roll back' }).click();
+    await confirmDialogAction(page, /roll back to this revision/i, 'Roll back config');
 
     await expect(page.getByText('Rollback applied.')).toBeVisible();
     await page.getByRole('button', { name: 'Editor' }).click();
