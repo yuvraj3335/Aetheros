@@ -148,6 +148,7 @@ const BASE_FIXTURE_RESPONSES = {
     status: 'ok',
     uptime: 1200,
     plugins: 1,
+    upstreamReachable: true,
   },
   config: {
     server: { port: 3000, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
@@ -696,6 +697,7 @@ export function createFirstRunNoTrafficOperatorUiFixtures(): FixtureResponses {
     oldestSeq: null,
     newestSeq: null,
   };
+  fixtures.health.upstreamReachable = null;
 
   return fixtures;
 }

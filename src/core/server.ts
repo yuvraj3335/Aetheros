@@ -14,7 +14,12 @@ import {
   resolveEffectiveTraceHeaderPriority,
   resolveMaxRequestBodyBytes,
 } from './policy-resolution.js';
-import { ProxyManager, type ProxyOptions, stripHopByHopHeaders } from './proxy.js';
+import {
+  PROXY_UPSTREAM_REACHABILITY_STATE_KEY,
+  ProxyManager,
+  type ProxyOptions,
+  stripHopByHopHeaders,
+} from './proxy.js';
 import { loadConfig } from '../config/loader.js';
 import { DEFAULT_MAX_RULES } from '../config/schema.js';
 import type { AetherosConfig, RuleConfig } from '../config/schema.js';
@@ -85,6 +90,7 @@ export class AetherosServer {
   private readonly options: ServerOptions;
   private config?: AetherosConfig;
   private ruleState: RuleRuntimeState;
+  private upstreamReachable: boolean | null = null;
   private readonly activeConnections = new Set<import('node:net').Socket>();
   private shuttingDown = false;
 
@@ -157,9 +163,17 @@ export class AetherosServer {
     return this.options.maxRules ?? this.config?.server.maxRules ?? DEFAULT_MAX_RULES;
   }
 
+  getUpstreamReachability(): boolean | null {
+    return this.upstreamReachable;
+  }
+
   updateProxyOptions(proxyOptions: Partial<ProxyOptions>): void {
     this.options.proxy = { ...this.options.proxy, ...proxyOptions };
     this.proxyManager.updateOptions(proxyOptions);
+
+    if (proxyOptions.target !== undefined) {
+      this.upstreamReachable = null;
+    }
 
     if (this.config) {
       this.config.proxy = { ...this.config.proxy, ...proxyOptions };
@@ -199,6 +213,15 @@ export class AetherosServer {
       if (Object.keys(effectiveConfig).length > 0) {
         ctx.state.set(`_pluginConfig.${pluginName}`, effectiveConfig);
       }
+    }
+  }
+
+  private updateUpstreamReachabilityFromContext(
+    ctx: import('./context.js').PlugContext,
+  ): void {
+    const reachable = ctx.state.get(PROXY_UPSTREAM_REACHABILITY_STATE_KEY);
+    if (typeof reachable === 'boolean') {
+      this.upstreamReachable = reachable;
     }
   }
 
@@ -341,6 +364,7 @@ export class AetherosServer {
           registry: this.registry,
           config: this.config,
         }));
+        this.updateUpstreamReachabilityFromContext(ctx);
       }
 
       await this.pipeline.runOnResponse(ctx, plugins);
@@ -350,6 +374,7 @@ export class AetherosServer {
         this.sendResponse(ctx);
       }
     } catch (err) {
+      this.updateUpstreamReachabilityFromContext(ctx);
       ctx.error = err as Error;
 
       // If the proxy never responded, the context still carries the default 200.

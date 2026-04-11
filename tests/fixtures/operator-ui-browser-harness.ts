@@ -193,6 +193,7 @@ export async function startOperatorUiBrowserHarness(options?: {
     logger,
     registry: server.getRegistry(),
     config,
+    upstreamReachabilityGetter: () => server.getUpstreamReachability(),
     ruleEngineUpdater: (rules) => server.updateRules(rules),
     ruleSnapshotGetter: () => server.getRuleSnapshot(),
     rulesGetter: () => server.getRules(),

@@ -88,6 +88,7 @@ describe('React operator UI pages', () => {
     expect(await screen.findByRole('heading', { name: 'Get started' })).toBeInTheDocument();
     expect(screen.getByText('Upstream target')).toBeInTheDocument();
     expect(screen.getByText('http://127.0.0.1:8080')).toBeInTheDocument();
+    expect(screen.getByText('Send any request through Aetheros to confirm the upstream target.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Live preview' })).toBeInTheDocument();
     openDashboardContext();
     expect(await screen.findByText('Partner presets')).toBeInTheDocument();
@@ -117,6 +118,18 @@ describe('React operator UI pages', () => {
     expect(within(evidencePanel as HTMLElement).getByText(/POST \/checkout.*502.*http\.error/i)).toBeInTheDocument();
     expect(within(evidencePanel as HTMLElement).getByText('http.error')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Open Setup' }).every((link) => link.getAttribute('href') === '/ui/setup')).toBe(true);
+  });
+
+  it('shows the health-reported upstream failure state before recent-event evidence is available', async () => {
+    const fixtures = createFirstRunNoTrafficOperatorUiFixtures();
+    fixtures.health.upstreamReachable = false;
+
+    installOperatorUiMocks(fixtures);
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Overview' });
+    expect(await screen.findByText('Upstream unreachable')).toBeInTheDocument();
+    expect(screen.getByText(/recently failed to reach the upstream target/i)).toBeInTheDocument();
   });
 
   it('dismisses the first-run welcome and keeps it hidden after rerender', async () => {

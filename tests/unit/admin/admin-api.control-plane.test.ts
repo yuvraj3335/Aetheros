@@ -31,6 +31,7 @@ describe('Admin API control plane', () => {
     expect(res.json()).toMatchObject({
       status: 'ok',
       plugins: 1,
+      upstreamReachable: null,
     });
   }, 10_000);
 

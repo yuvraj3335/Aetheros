@@ -294,6 +294,7 @@ describe('React operator UI shell', () => {
         status: 'ok',
         uptime: 3_600_000,
         plugins: 3,
+        upstreamReachable: true,
       },
     });
 

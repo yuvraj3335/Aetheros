@@ -290,7 +290,8 @@ export function DashboardPage(): JSX.Element {
   const showWelcome = welcomeEligible && dismissalLoaded && !welcomeDismissed;
   const latestTrafficSummary = formatEventSummary(latestEvent);
   const adminApiStatus = healthQuery.data?.status ?? (healthQuery.isError ? 'Unavailable' : 'Loading');
-  const upstreamConfirmed = latestReachabilityEvent?.eventType === 'http.response';
+  const upstreamReachable = healthQuery.data?.upstreamReachable ?? null;
+  const upstreamConfirmed = upstreamReachable === true;
   const loggingPluginStatus = pluginQuery.data
     ? pluginQuery.data.enabled
       ? 'Active'
@@ -328,27 +329,25 @@ export function DashboardPage(): JSX.Element {
     : alertsQuery.isError
       ? 'Alert posture unavailable while metrics alerts reload.'
       : 'Waiting for metrics alerts';
-  const reachabilitySummary = recentEventsUnavailable
-    ? 'Aetheros could not load the recent-event preview. Check the admin API and retry.'
-    : upstreamConfirmed
-    ? `Confirmed through live traffic: ${formatEventSummary(latestReachabilityEvent)}.`
-    : latestReachabilityEvent?.eventType === 'http.error'
-      ? `Aetheros captured traffic, but the upstream target has not returned a successful response yet. Latest event: ${formatEventSummary(latestReachabilityEvent)}.`
+  const reachabilitySummary = upstreamReachable === true
+    ? `Confirmed through live traffic: ${formatEventSummary(latestReachabilityEvent ?? latestEvent)}.`
+    : upstreamReachable === false
+      ? latestReachabilityEvent
+        ? `Aetheros recently failed to reach the upstream target. Latest event: ${formatEventSummary(latestReachabilityEvent)}.`
+        : 'Aetheros recently failed to reach the upstream target. Check the upstream service, then send another request to confirm recovery.'
       : 'Send any request through Aetheros to confirm the upstream target.';
   const firstRunTrafficTone = upstreamConfirmed
     ? 'success'
-    : recentEventsUnavailable || latestReachabilityEvent?.eventType === 'http.error'
+    : upstreamReachable === false
       ? 'warning'
       : 'info';
   const firstRunTrafficLabel = upstreamConfirmed
     ? 'Upstream confirmed'
-    : recentEventsUnavailable
-      ? 'Preview unavailable'
-      : latestReachabilityEvent?.eventType === 'http.error'
-        ? 'Traffic waiting'
-        : recentEventsLoading
-          ? 'Loading traffic'
-          : 'Waiting for traffic';
+    : upstreamReachable === false
+      ? 'Upstream unreachable'
+      : recentEventsLoading
+        ? 'Loading traffic'
+        : 'Waiting for traffic';
   const dashboardMode = latestEvent ? 'with-traffic' : showWelcome ? 'first-run' : 'configured-no-traffic';
   const showingFirstRunLanding = dashboardMode === 'first-run';
   const showingWithTraffic = dashboardMode === 'with-traffic';

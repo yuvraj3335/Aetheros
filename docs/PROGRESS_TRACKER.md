@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-11
-> **Current Phase:** P126 — Actual bugs and integration gaps
-> **Current Task:** P126-T6 — Add upstream reachability to HealthResponse
-> **Overall Status:** 45 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P130 — Backend–UI integration completeness
+> **Current Task:** P130-T1 — Generic Plugin Management page
+> **Overall Status:** 72 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -27,11 +27,17 @@
 | P107 | Observability metrics and monitoring foundation | 2 |
 | P108 | Deployment manifest and build hardening | 2 |
 | P109 | Config validation and input safety hardening | 1 |
-| P126 | Actual bugs and integration gaps | 2 |
-| P127 | UI/Backend runtime type safety | 2 |
+| P130 | Backend–UI integration completeness | 7 |
+| P131 | DX & UX hardening (functional) | 4 |
+| P132 | Enterprise: SSO / identity provider integration | 4 |
+| P133 | Enterprise: durable audit trail | 4 |
+| P134 | Enterprise: API key lifecycle management | 5 |
+| P135 | Enterprise: fleet management | 4 |
+| P126 | Actual bugs and integration gaps (remaining) | 1 |
+| P127 | UI/Backend runtime type safety (remaining) | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 45 |
+| Total | Active roadmap | 72 |
 
 ---
 
@@ -39,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P126-T6 Add upstream reachability to HealthResponse | done | 2026-04-11 | 2026-04-11 | `src/{core/{proxy,server},utils/target-url-validation}.ts`, `src/admin/{bootstrap,context,services/health}.ts`, `src/cli/commands/start.ts`, `src/shared/api-types.ts`, `openapi/admin-api.yaml`, `src/generated/admin-api.ts`, `src/ui/react-app/src/routes/dashboard-page.tsx`, `tests/{integration/admin-api.test.ts,fixtures/operator-ui-browser-harness.ts,unit/{admin/{admin-api.control-plane,admin-bootstrap,openapi,services/sse.service}.test.ts,shared/api-types.test.ts,ui-react/{operator-ui-pages,operator-ui-shell,test-helpers}.test.ts{x}}}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/admin-api.control-plane.test.ts tests/unit/admin/admin-bootstrap.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/services/sse.service.test.ts tests/unit/shared/api-types.test.ts`; `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npx vitest run tests/integration/admin-api.test.ts`; `npm run build`; `npm test` | Tracked nullable upstream reachability on the core proxy runtime, exposed it through the admin health service/OpenAPI/generated contracts, switched the dashboard’s no-traffic guidance to the backend truth source so fresh starts stay `null` until real proxy traffic arrives, and fixed the `ipaddr.process(...)` narrowing plus upstream-agent option typing needed for build validation to pass cleanly. |
 | P126-T5 Wire `/metrics/transitions` endpoint | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/lib/{api,sse-bridge}.ts`, `src/ui/react-app/src/routes/metrics-page.tsx`, `tests/unit/ui-react/{test-helpers,operator-ui-pages}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm test` | Wired the metrics route to the dedicated `/metrics/transitions` query with an incremental `since` cursor seeded from the latest snapshot transition, merged endpoint-backed transitions with the live metrics snapshot so the table stays current without duplicate rows, and invalidated the transitions query alongside the other live metrics surfaces after SSE reconnects. |
 | P126-T4 Enable/disable plugin toggle | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{types/api,lib/api,hooks/use-operator-data}.ts`, `src/ui/react-app/src/shell.tsx`, `tests/unit/ui-react/{test-helpers,operator-ui-shell,operator-ui-auth}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/operator-ui-auth.test.tsx`; `npm test` | Wired the existing logging-plugin enable/disable admin endpoints into the shared React API layer, added a topbar toggle that reflects the live plugin-enabled state and reuses the admin-auth prompt flow, and locked the behavior with shell/auth regressions that prove the control refetches the plugin snapshot and recovers cleanly after a 401 once a valid key is saved. |
 | P126-T3 Surface proxy.target onboarding gap | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/routes/setup-page.tsx`, `tests/unit/ui-react/operator-ui-pages.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | Manual review; `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm test` | Surfaced the live `proxy.target` in Setup Basics as a read-only upstream-target field, added an inline warning when the bootstrap config omits it so operators know setup cannot generate live traffic without a proxy target first, and kept the flow UI-only because `/config` already exposes the needed value while runtime config writes remain intentionally limited to `proxy.timeout`. |
@@ -151,11 +158,80 @@
 |------|--------|-----|-------|
 | P109-T2 CLI TLS verification + URL validation | pending | P109-T1 | `api-client.ts` trusts all certs; no `--target`/`--admin-url` format validation |
 
+### P130 — Backend–UI Integration Completeness
+
+Wire existing backend endpoints that have no UI surface. T1–T5 require no backend changes; T6 needs two new alert endpoints; T7 needs a capability backend check.
+
+| Task | Status | Dep | Notes |
+|------|--------|-----|-------|
+| P130-T1 Generic Plugin Management page | pending | — | `GET /plugins` unused; `api.ts` hardcodes `getLoggingPlugin()` everywhere; need generic `getPlugin(name)` + `/plugins` route listing all installed plugins with enable/disable/config |
+| P130-T2 Global config section in Configuration page | pending | — | `PUT /config` in `src/admin/routes/config.ts:75` never called from UI; wire global timeout/CORS/rate-limit fields |
+| P130-T3 Aggregate Events tab | pending | — | `GET /events/aggregate` exists and works; Events page only uses `GET /events/recent` |
+| P130-T4 Config export dropdown | pending | — | `GET /config/export/{format}` (yaml/json/otel) exists; no export button in UI |
+| P130-T5 Delivery runtime action controls | pending | — | `POST /plugins/logging/runtime/actions/{action}` supports pause/resume/drain/purge; Delivery page has no Pause/Resume/Drain buttons |
+| P130-T6 Alert suppression actions | pending | P130-T5 | `GET /metrics/alerts` read-only in UI; need `POST /metrics/alerts/{id}/mute` and `PATCH /metrics/alerts/{id}/threshold` backend + wire UI |
+| P130-T7 Capability toggles | pending | — | Capabilities page shows read-only catalog; check if `PUT /capabilities/{name}` or config equivalent exists; make toggleable where supported |
+
+### P131 — DX & UX Hardening (Functional)
+
+Functional behavior fixes only — no styling, no skeletons, no CSS mobile polish.
+
+| Task | Status | Dep | Notes |
+|------|--------|-----|-------|
+| P131-T1 Config editor inline validation highlights | pending | — | `POST /config/validate` returns field paths; errors only shown as toast; map paths to editor line numbers and show gutter annotations |
+| P131-T2 Processing page live preview | pending | — | `processing-page.tsx`: users must click "Preview" manually; backend has `POST /events/privacy-preview`; debounce 300ms on input change |
+| P131-T3 Config import diff preview | pending | — | `POST /config/import` applies with no preview; `GET /plugins/logging/config/history/diff` already exists; show diff modal before confirming |
+| P131-T4 Rules dedicated navigation route | pending | — | Rules CRUD is inside Configuration tab; verify `/rules` route existence; add to sidebar nav as first-class entry |
+
+### P132 — Enterprise: SSO / Identity Provider Integration
+
+OIDC authorization-code flow for admin UI login and JWT Bearer support for the admin API. Requires `openid-client` dep.
+
+| Task | Status | Dep | Notes |
+|------|--------|-----|-------|
+| P132-T1 OIDC provider middleware | pending | — | New `src/admin/oidc-auth.ts`; configurable `admin.oidc` block; authorization-code + PKCE flow; signed session cookie |
+| P132-T2 JWT Bearer verification for admin API | pending | P132-T1 | Accept `Authorization: Bearer` alongside `X-API-Key`; verify against OIDC JWKS; 401 on expired/invalid |
+| P132-T3 Group-to-role claim mapping | pending | P132-T2 | Configurable claim path → admin/viewer mapping; falls back to viewer |
+| P132-T4 Session management | pending | P132-T3 | Access token refresh before expiry; logout invalidation; configurable session max-age |
+
+### P133 — Enterprise: Durable Audit Trail
+
+HMAC-signed append-only JSONL audit log. No new external deps (Node.js `crypto`).
+
+| Task | Status | Dep | Notes |
+|------|--------|-----|-------|
+| P133-T1 Append-only HMAC-signed audit log | pending | — | New `src/admin/audit-log.ts`; log every admin mutation with `{ timestamp, actor, action, before, after, sourceIp, hmac }`; configurable file or stdout |
+| P133-T2 GET /audit endpoint | pending | P133-T1 | New `src/admin/routes/audit.ts`; paginated with actor/action/since/until/limit filters; viewer-accessible; update OpenAPI |
+| P133-T3 SIEM forwarding | pending | P133-T2 | `admin.audit.siem` config: webhook (POST JSONL batch) or syslog (RFC 5424); failures logged but non-blocking |
+| P133-T4 Audit Log UI page | pending | P133-T2 | `/audit` route in operator UI; table: timestamp, actor, action, sourceIp; date/actor filter controls; expandable before/after diff rows |
+
+### P134 — Enterprise: API Key Lifecycle Management
+
+Expiry, scopes, rotation, revocation. Backward-compatible: existing config-file keys auto-register as permanent admin-scoped entries.
+
+| Task | Status | Dep | Notes |
+|------|--------|-----|-------|
+| P134-T1 Key schema + persistent store | pending | — | New `src/admin/key-store.ts`; schema `{ id, name, keyHash, role, scopes[], expiresAt?, createdAt, lastUsedAt, revokedAt? }`; persisted to configurable JSON file |
+| P134-T2 GET/POST/DELETE /admin/keys CRUD | pending | P134-T1 | Create returns plaintext once; list never exposes plaintext; delete = immediate revoke; `manage:keys` scope required; update OpenAPI |
+| P134-T3 Key expiry + scope enforcement at auth time | pending | P134-T2 | Check `expiresAt`/`revokedAt` in `src/admin/auth.ts`; 401 with `WWW-Authenticate: API-Key error="expired"`; scope-based route guard; update `lastUsedAt` on auth |
+| P134-T4 Key rotation endpoint | pending | P134-T3 | `POST /admin/keys/{id}/rotate`; old key gets grace-period expiry (default 24h); new plaintext returned once; update OpenAPI |
+| P134-T5 API Keys management UI | pending | P134-T4 | `/admin/keys` route; table: name/role/scopes/created/expires/last-used/status; Create/Revoke/Rotate actions; plaintext shown once in copy-to-clipboard modal |
+
+### P135 — Enterprise: Fleet Management
+
+CLI-first fleet coordination, then optional hub server. P135-T3 depends on P135-T2 client-side heartbeat.
+
+| Task | Status | Dep | Notes |
+|------|--------|-----|-------|
+| P135-T1 Fleet CLI commands | pending | — | New `src/cli/fleet.ts`; `aetheros fleet apply` + `fleet status`; newline-delimited targets file; per-instance status table; partial failure does not abort |
+| P135-T2 Instance heartbeat registration | pending | P135-T1 | `admin.hub.url` config; POST heartbeat `{ instanceId, adminUrl, version, startedAt }` to hub on startup and every `heartbeatIntervalMs`; failure is warning-only |
+| P135-T3 Hub server + fleet overview UI | pending | P135-T2 | New `src/hub/` module; `GET /hub/instances` + `GET /hub/instances/{id}/health`; `aetheros hub start` CLI; Fleet Overview page in operator UI |
+| P135-T4 Fleet-wide config push | pending | P135-T3 | Hub `POST /hub/push-config` fans out to all instances; per-instance result summary; "Push to All" button in Configuration page when hub detected |
+
 ### P126 — Actual Bugs and Integration Gaps
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P126-T6 Add upstream reachability to HealthResponse | pending | — | `GET /health` returns only `{status, uptime, plugins}`; `upstreamReachable` missing from response + OpenAPI |
 | P126-T2 E2E tests for authenticated mutating workflows | pending | — | No test covers full auth mutations or 401 mid-session recovery |
 
 ### P127 — UI/Backend Runtime Type Safety
@@ -171,12 +247,12 @@ Every `P128` slice requires both a `Bug review` pass and a `BUG FIX followup` pa
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P128-T2 Shell/auth/shared UI audit + cleanup | pending | P128-T1 | Current shell/shared hotspots after `P128-T1`: `components/ui.tsx` (34), `shell.tsx` (4), `components/admin-auth.tsx` (2), `app.tsx` (1); `route-manifest.tsx` is currently type-clean |
-| P128-T3 Overview/monitoring routes audit + cleanup | pending | P128-T2 | Runtime overview cluster: `metrics-page.tsx` (17), `dashboard-page.tsx` (15), `spillover-page.tsx` (14), `delivery-page.tsx` (11) |
-| P128-T4 Authoring routes audit + cleanup | pending | P128-T3 | Largest current route cluster: `channels-page.tsx` (50), `setup-page.tsx` (46), `outputs-page.tsx` (17), `configuration-page.tsx` (14), `simulator-page.tsx` (3), `processing-page.tsx` (3) |
-| P128-T5 Discovery/support routes audit + cleanup | pending | P128-T4 | Discovery cluster: `events-page.tsx` (9), `reuse-page.tsx` (2), `learn-page.tsx` (2), `capabilities-page.tsx` (2), `recipes-page.tsx` (1) |
-| P128-T6 UI React test harness + fixture alignment | pending | P128-T5 | `tests/unit/ui-react/test-helpers.tsx` (11) and `shared-ui-components.test.tsx` (5) now lead the test-harness backlog; the focused auth/shell/shadcn suites are currently type-clean |
-| P128-T7 Residual backend/test cleanup + final zero-drift sweep | pending | P128-T6 | Remaining current tail includes admin/cli/config/plugin tests (`Promise.withResolvers`, logger mock shape, config fixture shape, rule stats shape) plus final repo-wide lint/type closure |
+| P128-T2 Shell/auth/shared UI audit + cleanup | pending | P128-T1 | Current shell/shared hotspots: `components/ui.tsx` (34), `shell.tsx` (4), `components/admin-auth.tsx` (2), `app.tsx` (1); also covers new nav entries added by P131-T4 (rules), P133-T4 (audit), P134-T5 (keys), P135-T3 (fleet), and any OIDC login surface from P132 |
+| P128-T3 Overview/monitoring routes audit + cleanup | pending | P128-T2 | Runtime overview cluster: `metrics-page.tsx` (17), `dashboard-page.tsx` (15), `spillover-page.tsx` (14), `delivery-page.tsx` (11); also covers new delivery controls (P130-T5), aggregate events tab (P130-T3), and alert suppression UI (P130-T6) |
+| P128-T4 Authoring routes audit + cleanup | pending | P128-T3 | Authoring cluster: `channels-page.tsx` (50), `setup-page.tsx` (46), `outputs-page.tsx` (17), `configuration-page.tsx` (14), `simulator-page.tsx` (3), `processing-page.tsx` (3); also covers global config section (P130-T2), export dropdown (P130-T4), inline validation highlights (P131-T1), live preview (P131-T2), and import diff modal (P131-T3) |
+| P128-T5 Discovery/support routes audit + cleanup | pending | P128-T4 | Discovery cluster: `events-page.tsx` (9), `reuse-page.tsx` (2), `learn-page.tsx` (2), `capabilities-page.tsx` (2), `recipes-page.tsx` (1); also covers new plugin management page (P130-T1) and capability toggles (P130-T7) |
+| P128-T6 UI React test harness + fixture alignment | pending | P128-T5 | `tests/unit/ui-react/test-helpers.tsx` (11) and `shared-ui-components.test.tsx` (5); also updates test fixtures to cover new pages and components from P130–P135 |
+| P128-T7 Residual backend/test cleanup + final zero-drift sweep | pending | P128-T6 | Remaining tail: admin/cli/config/plugin tests plus final repo-wide lint/type closure; also covers all new P130–P135 UI pages in the final zero-drift sweep |
 
 ### P129 — Backend and Platform Bug-Bounty Audit and Remediation
 
@@ -184,8 +260,8 @@ Every `P129` slice requires both a `Bug review` pass and a `BUG FIX followup` pa
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P129-T1 Admin auth/control-plane boundary audit + cleanup | pending | P128-T7 | `src/admin/auth.ts` (700 LOC), `rate-limit.ts`, `http-hardening.ts`, `context.ts`, `server.ts`, `bootstrap.ts` — auth/control boundary logic and safe cleanup |
-| P129-T2 Admin routes/services/SSE/config-history audit + cleanup | pending | P129-T1 | `src/admin/routes/*`, `src/admin/services/*`, `config-history.ts`, `lifecycle.ts`, `shutdown.ts`, `openapi.ts` — control-plane duplication, SSE drift, handler/runtime inconsistencies |
+| P129-T1 Admin auth/control-plane boundary audit + cleanup | pending | P128-T7 | `src/admin/auth.ts` (700 LOC), `rate-limit.ts`, `http-hardening.ts`, `context.ts`, `server.ts`, `bootstrap.ts`; also covers new OIDC middleware (P132) and key expiry/scope enforcement added to auth.ts (P134-T3) |
+| P129-T2 Admin routes/services/SSE/config-history audit + cleanup | pending | P129-T1 | `src/admin/routes/*`, `src/admin/services/*`, `config-history.ts`, `lifecycle.ts`, `shutdown.ts`, `openapi.ts`; also covers new audit log routes (P133-T1/T2), API key CRUD routes (P134-T2/T4), and alert mute/threshold endpoints (P130-T6) |
 | P129-T3 Core proxy/runtime pipeline audit + cleanup | pending | P129-T2 | `src/core/server.ts` (519), `proxy.ts`, `body-handling.ts`, `context.ts`, `pipeline.ts`, `policy-resolution.ts` — hot request path, error path, and shutdown cleanup |
 | P129-T4 Config loader/validator/schema/env audit + cleanup | pending | P129-T3 | `src/config/loader.ts` (717), `validator.ts` (674), diagnostics helpers, schema boundary — coercion/validation/runtime cleanup |
 | P129-T5 Config interop/translation audit + cleanup | pending | P129-T4 | `src/config/interop/otel.ts` (850), `fluentbit.ts` (663), native/shared helpers — partner translation drift and duplicate logic |
@@ -194,4 +270,4 @@ Every `P129` slice requires both a `Bug review` pass and a `BUG FIX followup` pa
 | P129-T8 Logging delivery transport/sink/security audit + cleanup | pending | P129-T7 | `http-delivery-sink.ts` (923), `otlp-delivery-sink.ts` (897), transports/auth/security/sinks — retry/state/runtime coupling cleanup |
 | P129-T9 Logging runtime/config/simulation/spillover audit + cleanup | pending | P129-T8 | `preflight.ts` (1367), `simulation.ts` (1317), `config-resolution.ts` (1171), spillover/inspector/processors — highest-complexity logging slice |
 | P129-T10 CLI/startup/browser/api-client audit + cleanup | pending | P129-T9 | `src/cli/*`, `browser.ts`, `quick-start.ts`, `api-client.ts` — command flow, startup assumptions, and boundary/runtime cleanup |
-| P129-T11 OpenAPI/scripts/deploy/integration/packaging final sweep | pending | P129-T10 | `openapi/admin-api.yaml` (3468), scripts, deploy manifests, integration harnesses, packaging tests — final backend/platform consistency sweep |
+| P129-T11 OpenAPI/scripts/deploy/integration/packaging final sweep | pending | P129-T10 | `openapi/admin-api.yaml` (3468), scripts, deploy manifests, integration harnesses, packaging tests — final backend/platform consistency sweep; also covers all new endpoints introduced in P130–P135 |

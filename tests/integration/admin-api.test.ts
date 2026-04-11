@@ -211,6 +211,7 @@ describe('admin API integration', () => {
       host: '127.0.0.1',
       logger,
       registry: server.getRegistry(),
+      upstreamReachabilityGetter: () => server.getUpstreamReachability(),
       config: {
         server: { port: 0, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
         proxy: { target: backend.url, timeout: 30000, changeOrigin: true, xfwd: true },
@@ -242,6 +243,7 @@ describe('admin API integration', () => {
       port: 0,
       logger,
       registry: server.getRegistry(),
+      upstreamReachabilityGetter: () => server.getUpstreamReachability(),
       config: {
         server: { port: 0, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
         proxy: { target: backend.url, timeout: 30000, changeOrigin: true, xfwd: true },
@@ -267,6 +269,7 @@ describe('admin API integration', () => {
       port: 0,
       logger,
       registry: server.getRegistry(),
+      upstreamReachabilityGetter: () => server.getUpstreamReachability(),
       config: {
         server: { port: 0, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
         proxy: { target: backend.url, timeout: 30000, changeOrigin: true, xfwd: true },
@@ -294,6 +297,42 @@ describe('admin API integration', () => {
         loopbackAdmin.stop(),
         networkAdmin.stop(),
       ]);
+    }
+  });
+
+  it('reports upstream reachability through GET /health across startup, success, and failure', async () => {
+    const initial = await httpJsonRequest(adminBaseUrl, '/health');
+    expect(initial.statusCode).toBe(200);
+    expect(initial.body).toMatchObject({
+      status: 'ok',
+      upstreamReachable: null,
+    });
+
+    const healthyProxy = await httpJsonRequest(proxyBaseUrl, '/health');
+    expect(healthyProxy.statusCode).toBe(200);
+
+    const afterSuccess = await httpJsonRequest(adminBaseUrl, '/health');
+    expect(afterSuccess.statusCode).toBe(200);
+    expect(afterSuccess.body).toMatchObject({
+      status: 'ok',
+      upstreamReachable: true,
+    });
+
+    try {
+      server.updateProxyOptions({ target: 'http://127.0.0.1:1' });
+
+      const failedProxy = await httpJsonRequest(proxyBaseUrl, '/health');
+      expect(failedProxy.statusCode).toBe(502);
+
+      const afterFailure = await httpJsonRequest(adminBaseUrl, '/health');
+      expect(afterFailure.statusCode).toBe(200);
+      expect(afterFailure.body).toMatchObject({
+        status: 'ok',
+        upstreamReachable: false,
+      });
+    } finally {
+      server.updateProxyOptions({ target: backend.url });
+      await httpJsonRequest(proxyBaseUrl, '/health');
     }
   });
 

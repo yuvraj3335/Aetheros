@@ -264,6 +264,21 @@ describe('admin OpenAPI integration', () => {
               }),
             }),
           },
+          NullableBoolean: {
+            oneOf: [
+              { type: 'boolean' },
+              { type: 'null' },
+            ],
+          },
+          HealthResponse: {
+            properties: expect.objectContaining({
+              upstreamReachable: {
+                $ref: '#/components/schemas/NullableBoolean',
+                description: expect.stringContaining('most recent proxied upstream attempt'),
+              },
+            }),
+            required: expect.arrayContaining(['upstreamReachable']),
+          },
           RuleStatsResponse: {
             description: expect.stringContaining('Best-effort'),
             properties: expect.objectContaining({

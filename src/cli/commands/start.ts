@@ -287,6 +287,7 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
         plugins: createAdminPluginCatalog(server.getRegistry()),
         config,
         port: adminPort,
+        upstreamReachabilityGetter: () => server.getUpstreamReachability(),
         maxRules: server.getMaxRules(),
         ruleEngineUpdater: (rules) => server.updateRules(rules),
         ruleSnapshotGetter: () => server.getRuleSnapshot(),

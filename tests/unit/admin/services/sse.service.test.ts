@@ -20,6 +20,7 @@ function createDependencies(overrides: {
       status: 'ok',
       uptime: 1500,
       plugins: 1,
+      upstreamReachable: null,
     })),
     ...overrides.health,
   } as HealthService;

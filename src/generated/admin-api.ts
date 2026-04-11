@@ -605,6 +605,7 @@ export interface components {
             [key: string]: string;
         };
         StringArrayOrSingle: string | string[];
+        NullableBoolean: boolean | null;
         NullableInteger: number | null;
         NullableNumber: number | null;
         NullableString: string | null;
@@ -616,6 +617,8 @@ export interface components {
             status: "ok";
             uptime: number;
             plugins: number;
+            /** @description Whether the most recent proxied upstream attempt reached an upstream response; null before any proxied traffic has been observed. */
+            upstreamReachable: components["schemas"]["NullableBoolean"];
         };
         ServerConfig: {
             port: number;

@@ -10,6 +10,7 @@ export interface AdminBootstrapOptions {
   plugins?: IPluginCatalog;
   registry?: PluginRuntimeSource;
   config?: AetherosConfig;
+  upstreamReachabilityGetter?: () => boolean | null;
   maxRules?: number;
   ruleEngineUpdater?: (rules: RuleConfig[]) => Promise<void> | void;
   rulesGetter?: () => RuleConfig[];
@@ -57,6 +58,7 @@ export function createAdminBootstrap(
       health: {
         plugins,
         getUptime,
+        getUpstreamReachability: options.upstreamReachabilityGetter,
       },
       config: {
         plugins,

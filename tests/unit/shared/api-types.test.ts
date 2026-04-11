@@ -16,6 +16,8 @@ import type { LoggingConfig as RuntimeLoggingConfig } from '../../../src/plugins
 describe('shared admin/ui API contract', () => {
   it('keeps the operator UI bootstrap response map aligned with typed admin data', () => {
     expectTypeOf<OperatorUiBootstrapResponseMap['health']>().toEqualTypeOf<HealthResponse>();
+    expectTypeOf<OperatorUiBootstrapResponseMap['health']['upstreamReachable']>()
+      .toEqualTypeOf<boolean | null>();
     expectTypeOf<ConfigResponse>().toEqualTypeOf<ConfigGetResponse>();
     expectTypeOf<Extract<OperatorUiBootstrapResponseMap['config'], ConfigSnapshotResponse>['proxy']['target']>()
       .toEqualTypeOf<string>();

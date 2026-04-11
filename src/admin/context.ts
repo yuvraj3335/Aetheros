@@ -11,6 +11,7 @@ export interface RuleSnapshot {
 export interface HealthServiceContext {
   plugins: IPluginCatalog;
   getUptime: () => number;
+  getUpstreamReachability?: () => boolean | null;
 }
 
 export interface PluginServiceContext {

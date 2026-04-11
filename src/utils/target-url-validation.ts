@@ -55,11 +55,7 @@ function isBlockedIpRange(hostname: string): boolean {
     return false;
   }
 
-  let address = ipaddr.parse(hostname);
-  if (address.kind() === 'ipv6' && address.isIPv4MappedAddress()) {
-    address = address.toIPv4Address();
-  }
-
+  const address = ipaddr.process(hostname);
   return INTERNAL_IP_RANGES.has(address.range());
 }
 

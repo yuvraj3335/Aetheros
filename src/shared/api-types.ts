@@ -67,6 +67,7 @@ type AssertTrue<T extends true> = T;
 type IsAssignable<Left, Right> = [Left] extends [Right] ? true : false;
 
 export type GeneratedContractAssertions = [
+  AssertTrue<IsAssignable<Generated['HealthResponse'], HealthResponse>>,
   AssertTrue<IsAssignable<Generated['HealthTransition'], HealthTransition>>,
   AssertTrue<IsAssignable<Generated['MetricsJsonResponse'], DeliveryMetricsSnapshot>>,
   AssertTrue<IsAssignable<Generated['LoggingChannelSamplingResponse'], ChannelSamplingSnapshot>>,
@@ -95,6 +96,7 @@ export interface HealthResponse {
   status: 'ok';
   uptime: number;
   plugins: number;
+  upstreamReachable: boolean | null;
 }
 
 export interface ConfigUnavailableResponse {

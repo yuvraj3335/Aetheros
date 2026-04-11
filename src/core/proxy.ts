@@ -21,7 +21,13 @@ export interface ProxyForwardOptions {
   maxCaptureBytes?: number;
 }
 
-const UPSTREAM_AGENT_OPTIONS: http.AgentOptions = {
+export const PROXY_UPSTREAM_REACHABILITY_STATE_KEY = '_proxy.upstreamReachable';
+
+type UpstreamAgentOptions = http.AgentOptions & {
+  keepAliveTimeout: number;
+};
+
+const UPSTREAM_AGENT_OPTIONS: UpstreamAgentOptions = {
   keepAlive: true,
   keepAliveTimeout: 5_000,
   maxSockets: 256,
@@ -158,6 +164,10 @@ function assertSafeHeaderValue(
   }
 }
 
+function setUpstreamReachabilityState(ctx: PlugContext, reachable: boolean): void {
+  ctx.state.set(PROXY_UPSTREAM_REACHABILITY_STATE_KEY, reachable);
+}
+
 export class ProxyManager {
   private defaultTarget: URL;
   private timeout: number;
@@ -283,6 +293,7 @@ export class ProxyManager {
 
       const onProxyRequestError = (error: Error) => {
         updateProxyDuration();
+        setUpstreamReachabilityState(ctx, false);
         rejectOnce(error, { destroyClientResponse: streamResponse && res.headersSent });
       };
 
@@ -303,6 +314,7 @@ export class ProxyManager {
         (proxyRes) => {
           currentProxyRes = proxyRes;
           updateProxyDuration();
+          setUpstreamReachabilityState(ctx, true);
           ctx.response.statusCode = proxyRes.statusCode ?? 502;
 
           // Copy response headers
@@ -422,6 +434,7 @@ export class ProxyManager {
 
           const onProxyAborted = () => {
             updateProxyDuration();
+            setUpstreamReachabilityState(ctx, false);
             rejectOnce(createProxyStreamError('Upstream response truncated before completion'), {
               destroyClientResponse: streamResponse,
             });
@@ -435,6 +448,7 @@ export class ProxyManager {
 
           const onProxyError = (error: Error) => {
             updateProxyDuration();
+            setUpstreamReachabilityState(ctx, false);
             rejectOnce(error, { destroyClientResponse: streamResponse });
           };
 

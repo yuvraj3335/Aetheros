@@ -104,6 +104,24 @@ describe('admin bootstrap composition', () => {
     expect(updates.at(-1)?.map((rule) => rule.id)).toEqual(['base-rule', 'rule-2']);
   });
 
+  it('passes upstream reachability through the health service when provided', async () => {
+    const registry = new PluginRegistry();
+    registry.register(createMockPlugin('logging'));
+    await registry.updateConfig('logging', { preset: 'service' });
+
+    const bootstrap = createAdminBootstrap({
+      registry,
+      config: createBaseConfig(),
+      upstreamReachabilityGetter: () => true,
+    }, Date.UTC(2026, 2, 31));
+
+    expect(bootstrap.services.health.getHealth()).toMatchObject({
+      status: 'ok',
+      plugins: 1,
+      upstreamReachable: true,
+    });
+  });
+
   it('prefers an external rule snapshot over split getters when one is provided', async () => {
     const registry = new PluginRegistry();
     registry.register(createMockPlugin('logging'));

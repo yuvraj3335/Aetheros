@@ -1277,6 +1277,10 @@ components:
         - type: array
           items:
             type: string
+    NullableBoolean:
+      oneOf:
+        - type: boolean
+        - type: 'null'
     NullableInteger:
       oneOf:
         - type: integer
@@ -1306,7 +1310,10 @@ components:
           type: number
         plugins:
           type: integer
-      required: [status, uptime, plugins]
+        upstreamReachable:
+          $ref: '#/components/schemas/NullableBoolean'
+          description: Whether the most recent proxied upstream attempt reached an upstream response; null before any proxied traffic has been observed.
+      required: [status, uptime, plugins, upstreamReachable]
       additionalProperties: false
     ServerConfig:
       type: object
