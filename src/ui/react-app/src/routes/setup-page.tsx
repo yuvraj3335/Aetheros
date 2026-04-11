@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dump as toYaml } from 'js-yaml';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { useLocation } from 'react-router-dom';
-import type { ConfigResponse, LoggingConfig } from '../../../../shared/api-types.js';
+import type { ConfigSnapshotResponse, LoggingConfig } from '../../../../shared/api-types.js';
 import { isInternalTargetHost } from '../../../../utils/target-url-validation.js';
 import { AuthoringSection } from '../components/authoring.js';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
@@ -72,6 +72,23 @@ type WelcomeSetupPath = 'datadog' | 'elastic' | 'loki' | 'otlp' | 'local';
 type SetupDestinationTransport = Exclude<SetupDraft['destinationType'], 'none'>;
 type PreflightCategoryKey = typeof PREFLIGHT_CATEGORY_ORDER[number];
 type PreflightStatus = PreflightResponse['categories'][PreflightCategoryKey]['status'];
+type SetupOutputs = NonNullable<LoggingConfig['outputs']>;
+type SetupHttpOutput = NonNullable<SetupOutputs['http']>[number];
+type SetupOtlpOutput = NonNullable<SetupOutputs['otlp']>[number];
+type SetupSinkOutput = NonNullable<SetupOutputs['sinks']>[number];
+type SetupRouting = SetupHttpOutput['routing'] | SetupOtlpOutput['routing'] | SetupSinkOutput['routing'];
+type SetupRoutingConfig = NonNullable<SetupRouting>;
+type SetupRoutingChannel = NonNullable<SetupRoutingConfig['channels']>[number];
+type SetupRoutingEvent = NonNullable<SetupRoutingConfig['events']>[number];
+type SetupRoutingLevel = NonNullable<SetupRoutingConfig['levels']>[number];
+type SetupRoutingOutcome = NonNullable<SetupRoutingConfig['outcomes']>[number];
+type SetupAuthConfig = SetupHttpOutput['auth'];
+type DeliveryQueueOverflow = NonNullable<NonNullable<NonNullable<LoggingConfig['delivery']>['queue']>['overflow']>;
+
+const SETUP_ROUTING_CHANNELS = ['http', 'audit'] as const satisfies readonly SetupRoutingChannel[];
+const SETUP_ROUTING_EVENTS = ['http.request', 'http.response', 'http.error'] as const satisfies readonly SetupRoutingEvent[];
+const SETUP_ROUTING_LEVELS = ['debug', 'info', 'warn', 'error'] as const satisfies readonly SetupRoutingLevel[];
+const SETUP_ROUTING_OUTCOMES = ['received', 'success', 'failure'] as const satisfies readonly SetupRoutingOutcome[];
 
 interface SetupDraft {
   preset: string;
@@ -314,7 +331,7 @@ function normalizeProbeHost(host: string | undefined): string {
   return host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
 }
 
-function buildProxyProbeCommand(configSnapshot: ConfigResponse | null): string {
+function buildProxyProbeCommand(configSnapshot: ConfigSnapshotResponse | null): string {
   const host = normalizeProbeHost(configSnapshot?.server?.host);
   const port = typeof configSnapshot?.server?.port === 'number' ? configSnapshot.server.port : 3000;
   return `curl -i http://${host}:${port}/`;
@@ -1581,7 +1598,7 @@ function buildSetupConfig(
   baseConfig: LoggingConfig | null,
   hydratedDestinationRef: SetupDestinationRef | null,
 ): LoggingConfig {
-  const config = baseConfig ? deepClone(baseConfig) : { preset: 'service' };
+  const config: LoggingConfig = baseConfig ? deepClone(baseConfig) : { preset: 'service' };
   config.preset = draft.preset as LoggingConfig['preset'];
   config.level = draft.level as LoggingConfig['level'];
   config.schemaProfile = draft.schemaProfile as LoggingConfig['schemaProfile'];
@@ -1594,37 +1611,32 @@ function buildSetupConfig(
     },
   };
 
-  config.outputs = config.outputs ?? {};
-  config.outputs.stdout = {
+  const outputs = (config.outputs ??= {});
+  outputs.stdout = {
     enabled: draft.stdoutEnabled,
     format: draft.stdoutFormat as 'json' | 'pretty',
   };
   if (draft.fileEnabled) {
-    config.outputs.file = {
+    outputs.file = {
       enabled: true,
       path: draft.filePath,
       frequency: draft.fileFrequency as 'hourly' | 'daily',
       maxFiles: numberOrUndefined(draft.fileMaxFiles) ?? 14,
     };
-  } else if (config.outputs.file) {
-    config.outputs.file = {
-      ...config.outputs.file,
+  } else if (outputs.file) {
+    outputs.file = {
+      ...outputs.file,
       enabled: false,
     };
   }
 
   removeWizardOutputs(config, hydratedDestinationRef);
-  const destination = buildDestinationFromDraft(draft);
-  if (destination) {
-    if (draft.destinationType === 'http') {
-      config.outputs.http = [...(config.outputs.http ?? []), destination as LoggingConfig['outputs']['http'][number]];
-    }
-    if (draft.destinationType === 'otlp') {
-      config.outputs.otlp = [...(config.outputs.otlp ?? []), destination as LoggingConfig['outputs']['otlp'][number]];
-    }
-    if (draft.destinationType === 'sinks') {
-      config.outputs.sinks = [...(config.outputs.sinks ?? []), destination as LoggingConfig['outputs']['sinks'][number]];
-    }
+  if (draft.destinationType === 'http') {
+    outputs.http = [...(outputs.http ?? []), buildHttpDestinationFromDraft(draft)];
+  } else if (draft.destinationType === 'otlp') {
+    outputs.otlp = [...(outputs.otlp ?? []), buildOtlpDestinationFromDraft(draft)];
+  } else if (draft.destinationType === 'sinks') {
+    outputs.sinks = [...(outputs.sinks ?? []), buildSinkDestinationFromDraft(draft)];
   }
 
   config.delivery = {
@@ -1634,7 +1646,7 @@ function buildSetupConfig(
         queue: {
           ...(config.delivery?.queue ?? {}),
           ...(numberOrUndefined(draft.queueMaxItems) ? { maxItems: numberOrUndefined(draft.queueMaxItems) } : {}),
-          ...(draft.queueOverflow ? { overflow: draft.queueOverflow as NonNullable<LoggingConfig['delivery']>['queue']['overflow'] } : {}),
+          ...(draft.queueOverflow ? { overflow: draft.queueOverflow as DeliveryQueueOverflow } : {}),
         },
         batch: {
           ...(config.delivery?.batch ?? {}),
@@ -1699,45 +1711,6 @@ function buildSetupConfig(
   return config;
 }
 
-function buildDestinationFromDraft(draft: SetupDraft): Record<string, unknown> | null {
-  if (draft.destinationType === 'none') {
-    return null;
-  }
-
-  const base: Record<string, unknown> = {
-    id: draft.destinationId || `${draft.destinationType}-dest-1`,
-  };
-
-  if (draft.destinationTemplate) {
-    base.template = draft.destinationTemplate;
-  }
-  if (draft.destinationUrl) {
-    base.url = draft.destinationUrl;
-    if (shouldAllowInternalTarget(draft.destinationUrl)) {
-      base.allowInternalTargets = true;
-    }
-  }
-  if (draft.destinationProfile) {
-    if (draft.destinationType === 'sinks') {
-      base.type = draft.destinationProfile;
-    } else {
-      base.profile = draft.destinationProfile;
-    }
-  }
-
-  const auth = buildAuth(draft);
-  if (auth) {
-    base.auth = auth;
-  }
-
-  const routing = buildRouting(draft);
-  if (routing) {
-    base.routing = routing;
-  }
-
-  return base;
-}
-
 function shouldAllowInternalTarget(url: string): boolean {
   try {
     return isInternalTargetHost(new URL(url).hostname);
@@ -1746,7 +1719,21 @@ function shouldAllowInternalTarget(url: string): boolean {
   }
 }
 
-function buildAuth(draft: SetupDraft): Record<string, unknown> | null {
+function buildDestinationBase(draft: SetupDraft): {
+  id: string;
+  template?: string;
+  routing?: SetupRouting;
+} {
+  const routing = buildRouting(draft);
+
+  return {
+    id: draft.destinationId || `${draft.destinationType}-dest-1`,
+    ...(draft.destinationTemplate ? { template: draft.destinationTemplate } : {}),
+    ...(routing ? { routing } : {}),
+  };
+}
+
+function buildAuth(draft: SetupDraft): SetupAuthConfig | null {
   if (draft.authType === 'none') {
     return null;
   }
@@ -1762,27 +1749,81 @@ function buildAuth(draft: SetupDraft): Record<string, unknown> | null {
   return null;
 }
 
-function buildRouting(draft: SetupDraft): Record<string, unknown> | null {
-  const routing: Record<string, unknown> = {};
-  if (draft.routingChannels) {
-    routing.channels = splitCsv(draft.routingChannels);
+function buildRouting(draft: SetupDraft): SetupRouting | null {
+  const routing: NonNullable<SetupRouting> = {};
+  const channels = splitAllowedCsv(draft.routingChannels, SETUP_ROUTING_CHANNELS);
+  const events = splitAllowedCsv(draft.routingEvents, SETUP_ROUTING_EVENTS);
+  const levels = splitAllowedCsv(draft.routingLevels, SETUP_ROUTING_LEVELS);
+  const outcomes = splitAllowedCsv(draft.routingOutcomes, SETUP_ROUTING_OUTCOMES);
+
+  if (channels.length > 0) {
+    routing.channels = channels;
   }
-  if (draft.routingEvents) {
-    routing.events = splitCsv(draft.routingEvents);
+  if (events.length > 0) {
+    routing.events = events;
   }
-  if (draft.routingLevels) {
-    routing.levels = splitCsv(draft.routingLevels);
+  if (levels.length > 0) {
+    routing.levels = levels;
   }
-  if (draft.routingOutcomes) {
-    routing.outcomes = splitCsv(draft.routingOutcomes);
+  if (outcomes.length > 0) {
+    routing.outcomes = outcomes;
   }
-  return Object.keys(routing).length ? routing : null;
+
+  return Object.keys(routing).length > 0 ? routing : null;
+}
+
+function buildHttpDestinationFromDraft(draft: SetupDraft): SetupHttpOutput {
+  const auth = buildAuth(draft);
+
+  return {
+    ...buildDestinationBase(draft),
+    ...(draft.destinationUrl ? { url: draft.destinationUrl } : {}),
+    ...(shouldAllowInternalTarget(draft.destinationUrl) ? { allowInternalTargets: true } : {}),
+    ...(draft.destinationProfile ? { profile: draft.destinationProfile as SetupHttpOutput['profile'] } : {}),
+    ...(auth ? { auth } : {}),
+  };
+}
+
+function buildOtlpDestinationFromDraft(draft: SetupDraft): SetupOtlpOutput {
+  const auth = buildAuth(draft);
+
+  return {
+    ...buildDestinationBase(draft),
+    ...(draft.destinationUrl ? { url: draft.destinationUrl } : {}),
+    ...(shouldAllowInternalTarget(draft.destinationUrl) ? { allowInternalTargets: true } : {}),
+    ...(auth ? { auth } : {}),
+  };
+}
+
+function buildSinkDestinationFromDraft(draft: SetupDraft): SetupSinkOutput {
+  const auth = buildAuth(draft);
+  const config: NonNullable<SetupSinkOutput['config']> = {};
+
+  if (draft.destinationUrl) {
+    config.url = draft.destinationUrl;
+    if (shouldAllowInternalTarget(draft.destinationUrl)) {
+      config.allowInternalTargets = true;
+    }
+  }
+  if (auth) {
+    config.auth = auth;
+  }
+
+  return {
+    ...buildDestinationBase(draft),
+    ...(draft.destinationProfile ? { type: draft.destinationProfile } : {}),
+    ...(Object.keys(config).length > 0 ? { config } : {}),
+  };
 }
 
 function removeWizardOutputs(
   config: LoggingConfig,
   hydratedDestinationRef: SetupDestinationRef | null,
 ): void {
+  if (!config.outputs) {
+    return;
+  }
+
   config.outputs.http = (config.outputs.http ?? []).filter((output) => !shouldRemoveDraftDestination('http', output, hydratedDestinationRef));
   config.outputs.otlp = (config.outputs.otlp ?? []).filter((output) => !shouldRemoveDraftDestination('otlp', output, hydratedDestinationRef));
   config.outputs.sinks = (config.outputs.sinks ?? []).filter((output) => !shouldRemoveDraftDestination('sinks', output, hydratedDestinationRef));
@@ -1795,6 +1836,11 @@ function numberOrUndefined(value: string): number | undefined {
 
 function splitCsv(value: string): string[] {
   return value.split(',').map((entry) => entry.trim()).filter(Boolean);
+}
+
+function splitAllowedCsv<TValue extends string>(value: string, allowed: readonly TValue[]): TValue[] {
+  const allowedValues = new Set<string>(allowed);
+  return splitCsv(value).filter((entry): entry is TValue => allowedValues.has(entry));
 }
 
 function serializeSetupDraftForSync(draft: SetupDraft): string {
@@ -1896,7 +1942,7 @@ function selectHydratedDestination(
   authUsernameEnv: string | null;
   authPasswordEnv: string | null;
   authValueEnv: string | null;
-  routing: LoggingConfig['outputs']['http'][number]['routing'] | LoggingConfig['outputs']['otlp'][number]['routing'] | LoggingConfig['outputs']['sinks'][number]['routing'];
+  routing: SetupRouting;
   ref: SetupDestinationRef;
 } | null {
   const httpOutput = config?.outputs?.http?.find((output) => output.enabled !== false);
@@ -1961,7 +2007,7 @@ function selectHydratedDestination(
   return null;
 }
 
-function readAuthDraft(auth: LoggingConfig['outputs']['http'][number]['auth']): {
+function readAuthDraft(auth: SetupAuthConfig): {
   authType: SetupDraft['authType'];
   authHeader: string | null;
   authTokenEnv: string | null;
@@ -2031,7 +2077,7 @@ function readTrimmedString(value: unknown): string | null {
 
 function shouldRemoveDraftDestination(
   transport: SetupDestinationTransport,
-  output: { id?: string } & Record<string, unknown>,
+  output: SetupHttpOutput | SetupOtlpOutput | SetupSinkOutput,
   hydratedDestinationRef: SetupDestinationRef | null,
 ): boolean {
   const id = readTrimmedString(output.id);
@@ -2058,8 +2104,8 @@ function shouldRemoveDraftDestination(
   }
 
   const outputUrl = transport === 'sinks'
-    ? readTrimmedString((output.config as { url?: unknown } | undefined)?.url)
-    : readTrimmedString(output.url);
+    ? readTrimmedString('config' in output ? output.config?.url : undefined)
+    : readTrimmedString('url' in output ? output.url : undefined);
 
   return outputUrl === hydratedDestinationRef.url;
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import {

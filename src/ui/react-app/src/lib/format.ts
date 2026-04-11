@@ -154,6 +154,25 @@ export function parseJsonObject<TValue extends Record<string, unknown>>(
   }
 }
 
+export function parseJsonStringRecord(
+  value: string,
+  label: string,
+): Record<string, string> | undefined {
+  const parsed = parseJsonObject<Record<string, unknown>>(value, label);
+  if (!parsed) {
+    return undefined;
+  }
+
+  return Object.fromEntries(
+    Object.entries(parsed)
+      .filter(([, entry]) => entry !== undefined && entry !== null)
+      .map(([key, entry]) => [
+        key,
+        typeof entry === 'string' ? entry : JSON.stringify(entry),
+      ]),
+  );
+}
+
 export function deepClone<TValue>(value: TValue): TValue {
   return JSON.parse(JSON.stringify(value)) as TValue;
 }

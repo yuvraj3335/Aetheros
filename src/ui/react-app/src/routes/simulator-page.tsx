@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type JSX } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { asConfigSnapshot, configQueryOptions, recentEventsQueryOptions } from '../lib/api.js';
-import { cn, formatNumber, parseJsonObject, safeJsonStringify } from '../lib/format.js';
+import { cn, formatNumber, parseJsonObject, parseJsonStringRecord, safeJsonStringify } from '../lib/format.js';
 import { buildSimulationTargetOptions, getLoggingConfig, parseSimulationTargetValue } from '../lib/runtime.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import {
@@ -258,12 +258,12 @@ export function SimulatorPage(): JSX.Element {
               method: sample.method,
               path: sample.path,
               body: sample.requestBody || undefined,
-              headers: parseJsonObject<Record<string, unknown>>(sample.requestHeaders, 'Request headers JSON'),
+              headers: parseJsonStringRecord(sample.requestHeaders, 'Request headers JSON'),
             },
             response: sample.eventType === 'http.request' ? undefined : {
               statusCode: parseOptionalStatusCode(sample.statusCode),
               body: sample.responseBody || undefined,
-              headers: parseJsonObject<Record<string, unknown>>(sample.responseHeaders, 'Response headers JSON'),
+              headers: parseJsonStringRecord(sample.responseHeaders, 'Response headers JSON'),
             },
             state: parseJsonObject<Record<string, unknown>>(sample.state, 'State JSON'),
           },

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  type JSX,
   useId,
   useMemo,
   useState,
@@ -28,6 +29,7 @@ import {
 } from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import type {
+  ApiErrorResponse,
   ConfigExportResponse,
   ConfigHistoryDiffResponse,
   ConfigHistoryRevisionResponse,
@@ -140,21 +142,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isConfigHistoryRevisionPayload(
-  payload: Record<string, unknown>,
+  payload: unknown,
 ): payload is ConfigHistoryRevisionResponse {
-  return isRecord(payload.revision) && typeof payload.revision.id === 'string';
+  return isRecord(payload)
+    && isRecord(payload.revision)
+    && typeof payload.revision.id === 'string';
 }
 
 function isConfigHistoryDiffPayload(
-  payload: Record<string, unknown>,
+  payload: unknown,
 ): payload is ConfigHistoryDiffResponse {
-  return isRecord(payload.from)
+  return isRecord(payload)
+    && isRecord(payload.from)
     && isRecord(payload.to)
     && isRecord(payload.summary)
     && Array.isArray(payload.entries);
 }
 
-function describeHistoryPayload(payload: Record<string, unknown>): HistoryPayloadSummary {
+function describeHistoryPayload(payload: unknown): HistoryPayloadSummary {
   if (isConfigHistoryRevisionPayload(payload)) {
     const { revision } = payload;
     return {
@@ -196,12 +201,14 @@ function describeHistoryPayload(payload: Record<string, unknown>): HistoryPayloa
     };
   }
 
+  const topLevelKeys = isRecord(payload) ? Object.keys(payload).length : 0;
+
   return {
     eyebrow: 'Payload summary',
     title: 'Review payload',
     summary: 'Start with the high-level payload shape before opening the full raw JSON body.',
     facts: [
-      { label: 'Top-level keys', value: String(Object.keys(payload).length) },
+      { label: 'Top-level keys', value: String(topLevelKeys) },
       { label: 'Payload type', value: 'JSON object' },
     ],
     changedPaths: [],
@@ -325,6 +332,51 @@ function getProxyTimeoutValidationError(value: string): string | undefined {
   }
 
   return undefined;
+}
+
+function parseConfigEditorDocument(
+  value: string,
+): {
+  ok: true;
+  value: Record<string, unknown>;
+} | {
+  ok: false;
+  error: string;
+} {
+  const parsed = parseJsonText<unknown>(value, 'Logging config JSON');
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      error: parsed.error ?? 'Invalid config JSON',
+    };
+  }
+
+  if (!isRecord(parsed.value)) {
+    return {
+      ok: false,
+      error: 'Logging config JSON must be a JSON object.',
+    };
+  }
+
+  return {
+    ok: true,
+    value: parsed.value,
+  };
+}
+
+function hasMutationBody<TBody extends object>(
+  response: {
+    ok: boolean;
+    body: TBody | ApiErrorResponse | null;
+  },
+): response is {
+  ok: true;
+  body: TBody;
+} {
+  return response.ok
+    && typeof response.body === 'object'
+    && response.body !== null
+    && !('error' in response.body);
 }
 
 interface ConfigEditorLineAnnotation {
@@ -469,7 +521,7 @@ export function ConfigurationPage(): JSX.Element {
   const [headerExportBusy, setHeaderExportBusy] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [selectedRevisionId, setSelectedRevisionId] = useState('');
-  const [historyPayload, setHistoryPayload] = useState<Record<string, unknown> | null>(null);
+  const [historyPayload, setHistoryPayload] = useState<unknown | null>(null);
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [proxyTimeoutText, setProxyTimeoutText] = useState('');
@@ -599,10 +651,7 @@ export function ConfigurationPage(): JSX.Element {
   const historyLoading = historyQuery.isLoading && !historyQuery.data;
   const historyUnavailable = historyQuery.isError && !historyQuery.data;
   const proxyTimeoutValidationError = configSnapshot ? getProxyTimeoutValidationError(proxyTimeoutText) : undefined;
-  const configTextValidation = useMemo(
-    () => parseJsonText<Record<string, unknown>>(configText, 'Logging config JSON'),
-    [configText],
-  );
+  const configTextValidation = useMemo(() => parseConfigEditorDocument(configText), [configText]);
   const configTextValidationError = configTextValidation.ok ? undefined : configTextValidation.error;
   const configValidationLineAnnotations = useMemo(
     () => buildConfigValidationLineAnnotations(configText, validationResult?.diagnostics).map((annotation) => ({
@@ -623,9 +672,9 @@ export function ConfigurationPage(): JSX.Element {
   };
 
   const applyConfig = async () => {
-    const parsed = parseJsonText<Record<string, unknown>>(configText, 'Logging config JSON');
+    const parsed = parseConfigEditorDocument(configText);
     if (!parsed.ok) {
-      pushToast(parsed.error ?? 'Invalid config JSON', 'error');
+      pushToast(parsed.error, 'error');
       return;
     }
 
@@ -645,7 +694,7 @@ export function ConfigurationPage(): JSX.Element {
       config: parsed.value,
     });
 
-    if (response.ok) {
+    if (hasMutationBody(response)) {
       const nextConfigText = serializeLoggingConfig(response.body.config as LoggingConfig);
       setSavedConfigText(nextConfigText);
       setConfigText(nextConfigText);
@@ -658,9 +707,9 @@ export function ConfigurationPage(): JSX.Element {
   };
 
   const validateConfig = async (): Promise<ConfigValidationResponse | null> => {
-    const parsed = parseJsonText<Record<string, unknown>>(configText, 'Logging config JSON');
+    const parsed = parseConfigEditorDocument(configText);
     if (!parsed.ok) {
-      pushToast(parsed.error ?? 'Invalid config JSON', 'error');
+      pushToast(parsed.error, 'error');
       setValidationResult(null);
       return null;
     }
@@ -757,7 +806,7 @@ export function ConfigurationPage(): JSX.Element {
     setHistoryPayload(null);
     try {
       const revision = await api.getConfigRevision(selectedRevisionId);
-      setHistoryPayload(revision as unknown as Record<string, unknown>);
+      setHistoryPayload(revision);
     } catch (error) {
       const message = getRequestErrorMessage(error, 'Failed to load config history preview');
       setHistoryError(message);
@@ -773,7 +822,7 @@ export function ConfigurationPage(): JSX.Element {
     setHistoryPayload(null);
     try {
       const diff = await api.getConfigDiff(from, to);
-      setHistoryPayload(diff as unknown as Record<string, unknown>);
+      setHistoryPayload(diff);
     } catch (error) {
       const message = getRequestErrorMessage(error, 'Failed to load config diff');
       setHistoryError(message);
@@ -795,7 +844,7 @@ export function ConfigurationPage(): JSX.Element {
         changeSummary: `Rolled back to ${selectedRevisionId}`,
       },
     });
-    if (response.ok) {
+    if (hasMutationBody(response)) {
       const nextConfigText = serializeLoggingConfig(response.body.config as LoggingConfig);
       setSavedConfigText(nextConfigText);
       setConfigText(nextConfigText);
@@ -835,7 +884,7 @@ export function ConfigurationPage(): JSX.Element {
       },
     });
 
-    if (response.ok) {
+    if (hasMutationBody(response)) {
       const nextTimeoutText = String(response.body.config.proxy.timeout);
       setSavedProxyTimeoutText(nextTimeoutText);
       setProxyTimeoutText(nextTimeoutText);
@@ -869,7 +918,7 @@ export function ConfigurationPage(): JSX.Element {
 
   const historyRevisions = historyQuery.data?.revisions ?? [];
   const selectedRevision = historyRevisions.find((revision) => revision.id === selectedRevisionId) ?? null;
-  const historyPayloadSummary = historyPayload ? describeHistoryPayload(historyPayload) : null;
+  const historyPayloadSummary = historyPayload != null ? describeHistoryPayload(historyPayload) : null;
   const validationStatus = validationBusy
     ? 'Validating now'
     : validationResult
@@ -1253,7 +1302,7 @@ export function ConfigurationPage(): JSX.Element {
               {/* Preview below table */}
               {historyBusy && <Notice tone="info">Loading preview...</Notice>}
               {historyError && <Notice tone="danger">{historyError}</Notice>}
-              {historyPayload && historyPayloadSummary && (
+              {historyPayload != null && historyPayloadSummary && (
                 <div className="mt-4 grid gap-3 border-t border-[var(--border-subtle)] pt-4">
                   <div>
                     <p className="text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">

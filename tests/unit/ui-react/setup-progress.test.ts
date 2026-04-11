@@ -89,6 +89,14 @@ describe('setup progress helper', () => {
             path: '/checkout',
           },
           config: {},
+          stats: {
+            totalMatches: 0,
+            lastMatchAt: null,
+          },
+          deliverySummary: {
+            hasOverrides: false,
+            outputs: [],
+          },
         },
       ],
       capabilities: getCapabilityCatalog(),

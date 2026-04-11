@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P128 — Slice-by-slice quality audit and remediation
-> **Current Task:** P128-T4 — Authoring routes audit + cleanup
-> **Overall Status:** 45 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P128-T5 — Discovery/support routes audit + cleanup
+> **Overall Status:** 44 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -35,9 +35,9 @@
 | P135 | Enterprise: fleet management | 4 |
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
-| P128 | Slice-by-slice quality audit and remediation | 4 |
+| P128 | Slice-by-slice quality audit and remediation | 3 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 45 |
+| Total | Active roadmap | 44 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P128-T4 Authoring routes audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{lib/{format.ts,setup-progress.ts},routes/{channels-page.tsx,configuration-page.tsx,outputs-page.tsx,processing-page.tsx,setup-page.tsx,simulator-page.tsx}}`, `tests/unit/ui-react/{operator-ui-pages.test.tsx,setup-progress.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/setup-progress.test.ts`; `npm run lint`; `npx tsc --noEmit` (256-line repo-wide baseline; cleared all diagnostics in the touched authoring routes, setup-progress helper, and focused UI tests); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the authoring slice by requiring object-backed Configuration editor payloads, aligning setup/output sink and routing authoring flows to the live logging config contract, normalizing privacy/simulator sample header parsing to string records, and locking the sink/config-editor regressions without UI restyling. |
 | P128-T3 Overview/monitoring routes audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{types/api.ts,lib/{api.ts,sse-bridge.tsx},routes/{dashboard-page.tsx,delivery-page.tsx,events-page.tsx,metrics-page.tsx,spillover-page.tsx}}`, `tests/unit/ui-react/{operator-ui-pages.test.tsx,operator-ui-guardrails.test.tsx,test-helpers.tsx}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-guardrails.test.tsx`; `npm run lint`; `npx tsc --noEmit` (448-line repo-wide baseline; cleared all diagnostics in the touched overview/monitoring routes, SSE bridge, and UI test-harness files); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the overview/monitoring slice by tightening shared runtime/API typing, fixing dashboard/delivery/metrics/events/spillover query and action handling against partial SSE/runtime state, and widening the operator UI fixtures to current backend contracts without changing styling. |
 | P128-T2 Shell/auth/shared UI audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{app,shell,components/{admin-auth,ui},lib/{toast-context,ui-state}}.tsx`, `tests/unit/ui-react/{operator-ui-app,operator-ui-shell,shared-ui-components,ui-state}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/shared-ui-components.test.tsx tests/unit/ui-react/shadcn-components.test.tsx`; `npx vitest run tests/unit/ui-react/operator-ui-app.test.tsx tests/unit/ui-react/ui-state.test.tsx`; `npm run lint`; `npx tsc --noEmit` (764-line repo-wide baseline; cleared all diagnostics in the touched shell/auth/shared UI files and tests); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the shell/auth/shared UI slice by switching the shared shell/auth primitives to React 19-safe JSX typing, aligning the shared toast helper with existing `error`-tone callers, and tightening the shared `DataTable` plus shell spillover test harness contracts without changing routing or styling. |
 | P127-T6 Fix implicit any on output param in runtime.ts | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/lib/runtime.ts`, `tests/unit/ui-react/runtime.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/runtime.test.ts`; `npm run lint`; `npx tsc --noEmit` (confirmed no `src/ui/react-app/src/lib/runtime.ts` or `tests/unit/ui-react/runtime.test.ts` diagnostics while the documented repo-wide JSX/type backlog remains queued for P128/P129); `npm run build` | Derived explicit `LoggingConfig.outputs` element types for the simulator target-option builder so HTTP, OTLP, and sink output iterations stay `noImplicitAny`-safe, and added focused regressions that cover all output/template labels plus sink-template target parsing. |
@@ -243,7 +244,7 @@ Every `P128` slice requires both a `Bug review` pass and a `BUG FIX followup` pa
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P128-T3 Overview/monitoring routes audit + cleanup | done | P128-T2 | Runtime overview cluster now compiles cleanly under the JSX-enabled slice gate; dashboard, delivery, metrics, spillover, SSE bridge, and supporting UI fixtures were aligned to the shared runtime/API contract without styling changes |
-| P128-T4 Authoring routes audit + cleanup | pending | P128-T3 | Authoring cluster: `channels-page.tsx` (50), `setup-page.tsx` (46), `outputs-page.tsx` (17), `configuration-page.tsx` (14), `simulator-page.tsx` (3), `processing-page.tsx` (3); also covers global config section (P130-T2), export dropdown (P130-T4), inline validation highlights (P131-T1), live preview (P131-T2), and import diff modal (P131-T3) |
+| P128-T4 Authoring routes audit + cleanup | done | P128-T3 | Authoring cluster now compiles cleanly under the slice gate; setup/configuration/processing/outputs/simulator/channels flows were aligned to the live logging contract and guarded against empty-config, sink-shape, and sample-header mismatches without styling changes |
 | P128-T5 Discovery/support routes audit + cleanup | pending | P128-T4 | Discovery cluster: `events-page.tsx` (9), `reuse-page.tsx` (2), `learn-page.tsx` (2), `capabilities-page.tsx` (2), `recipes-page.tsx` (1); also covers new plugin management page (P130-T1) and capability toggles (P130-T7) |
 | P128-T6 UI React test harness + fixture alignment | pending | P128-T5 | `tests/unit/ui-react/test-helpers.tsx` (11) and `shared-ui-components.test.tsx` (5); also updates test fixtures to cover new pages and components from P130–P135 |
 | P128-T7 Residual backend/test cleanup + final zero-drift sweep | pending | P128-T6 | Remaining tail: admin/cli/config/plugin tests plus final repo-wide lint/type closure; also covers all new P130–P135 UI pages in the final zero-drift sweep |

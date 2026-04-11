@@ -2,6 +2,7 @@ import type { LoggingConfig } from '../../../../shared/api-types.js';
 import type {
   CapabilitiesResponse,
   ConfigResponse,
+  ConfigSnapshotResponse,
   RulesResponse,
 } from '../types/api.js';
 import { findCapabilityHelp } from './capability-help.js';
@@ -107,11 +108,12 @@ const SETUP_MILESTONES: SetupMilestoneDefinition[] = [
 ];
 
 export function buildSetupProgress(inputs: SetupProgressInputs): SetupProgressSummary {
-  const loggingConfig = getLoggingConfig(inputs.config);
+  const configSnapshot = asConfigSnapshot(inputs.config);
+  const loggingConfig = getLoggingConfig(configSnapshot);
   const rules = Array.isArray(inputs.rules) ? inputs.rules : [];
 
   const status = {
-    upstream: hasUpstreamTarget(inputs.config),
+    upstream: hasUpstreamTarget(configSnapshot),
     localOutputs: hasLocalOutputs(loggingConfig),
     remoteDestinations: countRemoteDestinations(loggingConfig) > 0,
     privacy: hasPrivacyControls(loggingConfig),
@@ -160,8 +162,16 @@ export function buildSetupProgress(inputs: SetupProgressInputs): SetupProgressSu
   };
 }
 
-function hasUpstreamTarget(config: ConfigResponse | null | undefined): boolean {
-  if (!config || typeof config !== 'object' || !('proxy' in config)) {
+function asConfigSnapshot(config: ConfigResponse | null | undefined): ConfigSnapshotResponse | null {
+  if (!config || typeof config !== 'object' || !('plugins' in config)) {
+    return null;
+  }
+
+  return config;
+}
+
+function hasUpstreamTarget(config: ConfigSnapshotResponse | null | undefined): boolean {
+  if (!config) {
     return false;
   }
 

@@ -837,6 +837,62 @@ describe('React operator UI pages', () => {
     });
   });
 
+  it('nests sink destination runtime settings under sink config when guided setup applies a sink target', async () => {
+    const fixtures = createFirstRunOperatorUiFixtures();
+    let appliedConfig: Record<string, unknown> | null = null;
+
+    installOperatorUiMocks(fixtures, (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/plugins/logging/config/history/apply' && method === 'POST') {
+        appliedConfig = typeof init?.body === 'string'
+          ? (JSON.parse(init.body) as { config?: Record<string, unknown> }).config ?? null
+          : null;
+      }
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
+
+    fireEvent.click(screen.getByRole('button', { name: /Remote Destination/i }));
+    await chooseComboboxOption('Destination type', 'Sink');
+    fireEvent.change(screen.getByLabelText('Destination URL'), {
+      target: { value: 'http://127.0.0.1:4318/v1/logs' },
+    });
+    fireEvent.change(screen.getByLabelText('Profile or sink type'), {
+      target: { value: 'buffered-http' },
+    });
+
+    expandDisclosure('Configure authentication');
+    await chooseComboboxOption('Auth type', 'bearer');
+    fireEvent.change(await screen.findByLabelText('Token env var'), {
+      target: { value: 'BUFFERED_HTTP_TOKEN' },
+    });
+
+    goToSetupReview();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply setup' }));
+
+    expect(await screen.findByRole('button', { name: 'Guided setup applied successfully' })).toBeInTheDocument();
+    expect(appliedConfig).toMatchObject({
+      outputs: {
+        sinks: [
+          expect.objectContaining({
+            type: 'buffered-http',
+            config: expect.objectContaining({
+              url: 'http://127.0.0.1:4318/v1/logs',
+              allowInternalTargets: true,
+              auth: expect.objectContaining({
+                type: 'bearer',
+                tokenEnv: 'BUFFERED_HTTP_TOKEN',
+              }),
+            }),
+          }),
+        ],
+      },
+    });
+  });
+
   it('blocks the setup wizard until the current config is available', async () => {
     vi.useFakeTimers();
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
@@ -2273,6 +2329,21 @@ describe('React operator UI pages', () => {
     expect(globalSettingsQueries.getByText('Proxy timeout must be a non-negative integer in milliseconds.')).toBeInTheDocument();
     expect(globalSettingsQueries.getByLabelText('Proxy timeout (ms)')).toHaveAttribute('aria-invalid', 'true');
     expect(globalSettingsQueries.getByRole('button', { name: 'Apply timeout' })).toBeDisabled();
+  });
+
+  it('requires a JSON object before configuration validation or apply actions stay enabled', async () => {
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    fireEvent.change(screen.getByLabelText('Logging config JSON'), {
+      target: {
+        value: '',
+      },
+    });
+
+    expect(screen.getByText('Logging config JSON must be a JSON object.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apply config' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeDisabled();
   });
 
   it('previews config imports and exports on the configuration route', async () => {

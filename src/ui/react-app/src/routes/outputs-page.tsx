@@ -1,9 +1,10 @@
-import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode, useMemo, useState } from 'react';
+import { Children, cloneElement, isValidElement, type JSX, type ReactElement, type ReactNode, useMemo, useState } from 'react';
 import type { LoggingPluginDetailResponse } from '../../../../shared/api-types.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
-import { cn, formatNumber } from '../lib/format.js';
+import { cn, formatBytes, formatNumber, formatPercent } from '../lib/format.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseCommaList, parseJsonText } from '../lib/logging-config.js';
+import { collectDestinationRecords, type DestinationRecord } from '../lib/runtime.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import {
   BUTTON_ROW_CLASS,
@@ -26,6 +27,35 @@ import {
 } from '../components/ui.js';
 
 type AddDestinationType = 'http' | 'otlp' | 'sinks';
+type OutputConfig = NonNullable<LoggingPluginDetailResponse['config']['outputs']>;
+type HttpOutputConfig = NonNullable<OutputConfig['http']>[number];
+type OtlpOutputConfig = NonNullable<OutputConfig['otlp']>[number];
+type SinkOutputConfig = NonNullable<OutputConfig['sinks']>[number];
+type OutputRoutingConfig = HttpOutputConfig['routing'];
+type OutputRoutingShape = NonNullable<OutputRoutingConfig>;
+type OutputRoutingChannel = NonNullable<OutputRoutingShape['channels']>[number];
+type OutputRoutingEvent = NonNullable<OutputRoutingShape['events']>[number];
+type OutputRoutingLevel = NonNullable<OutputRoutingShape['levels']>[number];
+type OutputRoutingOutcome = NonNullable<OutputRoutingShape['outcomes']>[number];
+
+const OUTPUT_ROUTING_CHANNELS = ['http', 'audit'] as const satisfies readonly OutputRoutingChannel[];
+const OUTPUT_ROUTING_EVENTS = ['http.request', 'http.response', 'http.error'] as const satisfies readonly OutputRoutingEvent[];
+const OUTPUT_ROUTING_LEVELS = ['debug', 'info', 'warn', 'error'] as const satisfies readonly OutputRoutingLevel[];
+const OUTPUT_ROUTING_OUTCOMES = ['received', 'success', 'failure'] as const satisfies readonly OutputRoutingOutcome[];
+
+interface OutputRow {
+  channel: 'default' | 'audit';
+  kind: string;
+  id: string;
+  url: string;
+  profile: string;
+  health?: string;
+  queueSize: number;
+  queueUtilizationPct?: number;
+  queuedBytes?: number;
+  sent: number;
+  dropped: number;
+}
 
 interface AddDestinationDraft {
   type: AddDestinationType;
@@ -100,64 +130,71 @@ function getDestinationTypeLabel(type: AddDestinationType): string {
   return type === 'sinks' ? 'Sink' : type.toUpperCase();
 }
 
-function collectOutputs(plugin: LoggingPluginDetailResponse | undefined) {
-  const runtime = plugin?.runtime;
-  if (!runtime?.channels) {
-    return [];
+function buildOutputRow(record: DestinationRecord): OutputRow {
+  return {
+    channel: record.channel,
+    kind: record.transport === 'sinks'
+      ? `Sink:${record.sinkType ?? 'configured'}`
+      : record.transport.toUpperCase(),
+    id: record.id,
+    url: record.url ?? '-',
+    profile: record.profile ?? record.template ?? 'Runtime-managed delivery',
+    health: record.health,
+    queueSize: record.queueSize ?? 0,
+    queueUtilizationPct: record.queueUtilizationPct,
+    queuedBytes: record.queuedBytes,
+    sent: record.sentEvents ?? 0,
+    dropped: record.droppedEvents ?? 0,
+  };
+}
+
+function collectOutputs(plugin: LoggingPluginDetailResponse | undefined): OutputRow[] {
+  return collectDestinationRecords(plugin?.runtime).map(buildOutputRow);
+}
+
+function parseAllowedRoutingValues<TValue extends string>(
+  value: string,
+  allowed: readonly TValue[],
+): TValue[] | undefined {
+  const parsed = parseCommaList(value);
+  if (!parsed) {
+    return undefined;
   }
 
-  return (['default', 'audit'] as const).flatMap((channelName) => {
-    const channel = runtime.channels[channelName];
-    if (!channel) {
-      return [];
-    }
+  const allowedValues = new Set<string>(allowed);
+  const filtered = parsed.filter((entry): entry is TValue => allowedValues.has(entry));
+  return filtered.length > 0 ? filtered : undefined;
+}
 
-    const httpDestinations = Array.isArray(channel.remote?.http?.destinations) ? channel.remote.http.destinations : [];
-    const otlpDestinations = Array.isArray(channel.remote?.otlp?.destinations) ? channel.remote.otlp.destinations : [];
-    const sinkGroups = Array.isArray(channel.remote?.sinks) ? channel.remote.sinks : [];
-    const httpRows = httpDestinations.map((destination) => ({
-      channel: channelName,
-      kind: 'HTTP',
-      id: destination.id ?? destination.url ?? '-',
-      url: destination.url ?? '-',
-      profile: destination.profile ?? '-',
-      health: destination.health,
-      queueSize: destination.queueSize,
-      queueCapacity: destination.queueCapacity,
-      sent: destination.sentEvents,
-      dropped: destination.droppedEvents,
-    }));
+function buildOutputRouting(draft: AddDestinationDraft): OutputRoutingConfig | undefined {
+  const routing: NonNullable<OutputRoutingConfig> = {};
+  const channels = parseAllowedRoutingValues(draft.routingChannels, OUTPUT_ROUTING_CHANNELS);
+  const events = parseAllowedRoutingValues(draft.routingEvents, OUTPUT_ROUTING_EVENTS);
+  const levels = parseAllowedRoutingValues(draft.routingLevels, OUTPUT_ROUTING_LEVELS);
+  const outcomes = parseAllowedRoutingValues(draft.routingOutcomes, OUTPUT_ROUTING_OUTCOMES);
 
-    const otlpRows = otlpDestinations.map((destination) => ({
-      channel: channelName,
-      kind: 'OTLP',
-      id: destination.id ?? destination.url ?? '-',
-      url: destination.url ?? '-',
-      profile: destination.protocol ?? '-',
-      health: destination.health,
-      queueSize: destination.queueSize,
-      queueCapacity: destination.queueCapacity,
-      sent: destination.sentEvents,
-      dropped: destination.droppedEvents,
-    }));
+  if (channels) {
+    routing.channels = channels;
+  }
+  if (events) {
+    routing.events = events;
+  }
+  if (levels) {
+    routing.levels = levels;
+  }
+  if (outcomes) {
+    routing.outcomes = outcomes;
+  }
 
-    const sinkRows = sinkGroups.flatMap((sink) => (
-      (Array.isArray(sink.destinations) ? sink.destinations : []).map((destination) => ({
-        channel: channelName,
-        kind: `Sink:${sink.type}`,
-        id: destination.id ?? destination.url ?? sink.id,
-        url: destination.url ?? '-',
-        profile: sink.profile ?? '-',
-        health: destination.health,
-        queueSize: destination.queueSize,
-        queueCapacity: destination.queueCapacity,
-        sent: destination.sentEvents,
-        dropped: destination.droppedEvents,
-      }))
-    ));
+  return Object.keys(routing).length > 0 ? routing : undefined;
+}
 
-    return [...httpRows, ...otlpRows, ...sinkRows];
-  });
+function isOtlpProtocol(value: string): value is NonNullable<OtlpOutputConfig['protocol']> {
+  return value === 'http/json' || value === 'http/protobuf' || value === 'grpc';
+}
+
+function isCompressionFormat(value: string): value is NonNullable<OtlpOutputConfig['compression']> {
+  return value === 'none' || value === 'gzip';
 }
 
 function buildDraftConfig(
@@ -169,47 +206,34 @@ function buildDraftConfig(
     nextConfig.outputs = {};
   }
 
-  const authResult = parseJsonText<Record<string, unknown>>(draft.authJson, 'Auth JSON');
+  const authResult = parseJsonText<HttpOutputConfig['auth']>(draft.authJson, 'Auth JSON');
   if (!authResult.ok) {
     return { nextConfig, error: authResult.error };
   }
 
-  const sinkConfigResult = parseJsonText<Record<string, unknown>>(draft.sinkConfigJson, 'Sink config JSON');
+  const sinkConfigResult = parseJsonText<SinkOutputConfig['config']>(draft.sinkConfigJson, 'Sink config JSON');
   if (!sinkConfigResult.ok) {
     return { nextConfig, error: sinkConfigResult.error };
   }
 
-  const routing = {
-    channels: parseCommaList(draft.routingChannels),
-    events: parseCommaList(draft.routingEvents),
-    levels: parseCommaList(draft.routingLevels),
-    outcomes: parseCommaList(draft.routingOutcomes),
-  };
-
-  const hasRouting = Object.values(routing).some((entry) => Array.isArray(entry) && entry.length > 0);
   const base = {
     id: draft.id.trim() || undefined,
     template: draft.template.trim() || undefined,
-    auth: authResult.value,
-    routing: hasRouting ? routing : undefined,
+    routing: buildOutputRouting(draft),
   };
+  const outputs = (nextConfig.outputs ??= {});
 
   if (draft.type === 'http') {
-    if (!nextConfig.outputs.http) {
-      nextConfig.outputs.http = [];
-    }
-
-    nextConfig.outputs.http.push({
+    const nextOutput: HttpOutputConfig = {
       ...base,
+      auth: authResult.value,
       url: draft.url.trim() || undefined,
       profile: draft.profile.trim() || undefined,
-    });
-  } else if (draft.type === 'otlp') {
-    if (!nextConfig.outputs.otlp) {
-      nextConfig.outputs.otlp = [];
-    }
+    };
 
-    const resourceAttributesResult = parseJsonText<Record<string, string | number | boolean>>(
+    outputs.http = [...(outputs.http ?? []), nextOutput];
+  } else if (draft.type === 'otlp') {
+    const resourceAttributesResult = parseJsonText<OtlpOutputConfig['resourceAttributes']>(
       draft.otlpResourceAttributes,
       'OTLP resource attributes JSON',
     );
@@ -217,26 +241,29 @@ function buildDraftConfig(
       return { nextConfig, error: resourceAttributesResult.error };
     }
 
-    nextConfig.outputs.otlp.push({
+    const otlpProtocol = draft.otlpProtocol.trim();
+    const otlpCompression = draft.otlpCompression.trim();
+    const nextOutput: OtlpOutputConfig = {
       ...base,
+      auth: authResult.value,
       url: draft.url.trim() || undefined,
-      protocol: draft.otlpProtocol.trim() || undefined,
-      compression: draft.otlpCompression.trim() || undefined,
+      protocol: isOtlpProtocol(otlpProtocol) ? otlpProtocol : undefined,
+      compression: isCompressionFormat(otlpCompression) ? otlpCompression : undefined,
       resourceAttributes: resourceAttributesResult.value,
       scopeName: draft.otlpScopeName.trim() || undefined,
       scopeVersion: draft.otlpScopeVersion.trim() || undefined,
-    });
-  } else {
-    if (!nextConfig.outputs.sinks) {
-      nextConfig.outputs.sinks = [];
-    }
+    };
 
-    nextConfig.outputs.sinks.push({
+    outputs.otlp = [...(outputs.otlp ?? []), nextOutput];
+  } else {
+    const nextOutput: SinkOutputConfig = {
       ...base,
       type: draft.sinkType.trim() || undefined,
       profile: draft.sinkProfile.trim() || undefined,
       config: sinkConfigResult.value,
-    });
+    };
+
+    outputs.sinks = [...(outputs.sinks ?? []), nextOutput];
   }
 
   return { nextConfig };
@@ -249,19 +276,22 @@ export function OutputsPage(): JSX.Element {
   const [draft, setDraft] = useState<AddDestinationDraft>(createInitialDraft());
   const [showForm, setShowForm] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const pluginData = pluginQuery.data;
+  const currentConfig = pluginData?.config;
+  const runtimeChannels = pluginData?.runtime?.channels;
 
-  const outputs = useMemo(() => collectOutputs(pluginQuery.data), [pluginQuery.data]);
+  const outputs = useMemo(() => collectOutputs(pluginData), [pluginData]);
   const preview = useMemo(() => {
-    if (!pluginQuery.data?.config) {
+    if (!currentConfig) {
       return null;
     }
 
-    return buildDraftConfig(pluginQuery.data.config, draft);
-  }, [draft, pluginQuery.data?.config]);
-  const runtimeLoading = pluginQuery.isLoading && !pluginQuery.data?.runtime?.channels;
-  const runtimeUnavailable = pluginQuery.isError && !pluginQuery.data?.runtime?.channels;
-  const configLoading = pluginQuery.isLoading && !pluginQuery.data?.config;
-  const configUnavailable = pluginQuery.isError && !pluginQuery.data?.config;
+    return buildDraftConfig(currentConfig, draft);
+  }, [currentConfig, draft]);
+  const runtimeLoading = pluginQuery.isLoading && !runtimeChannels;
+  const runtimeUnavailable = pluginQuery.isError && !runtimeChannels;
+  const configLoading = pluginQuery.isLoading && !currentConfig;
+  const configUnavailable = pluginQuery.isError && !currentConfig;
   const totalDestinations = outputs.length;
   const healthyDestinations = outputs.filter((output) => output.health === 'healthy').length;
   const destinationsNeedingAttention = outputs.filter((output) => output.health !== 'healthy').length;
@@ -432,8 +462,13 @@ export function OutputsPage(): JSX.Element {
                     header: 'Queue',
                     render: (row) => (
                       <div className={KEY_VALUE_STACK_CLASS}>
-                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.queueSize)} / {formatNumber(row.queueCapacity)}</span>
-                        <span className={TABLE_SUBTLE_CLASS}>queued now / capacity</span>
+                        <span className={TABLE_PRIMARY_CLASS}>{formatNumber(row.queueSize)}</span>
+                        <span className={TABLE_SUBTLE_CLASS}>
+                          {typeof row.queueUtilizationPct === 'number'
+                            ? `${formatPercent(row.queueUtilizationPct)} utilized`
+                            : 'queued now'}
+                          {typeof row.queuedBytes === 'number' ? ` · ${formatBytes(row.queuedBytes)}` : ''}
+                        </span>
                       </div>
                     ),
                   },

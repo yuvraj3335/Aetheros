@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Children, cloneElement, isValidElement, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useMemo, useRef, useState, type JSX, type ReactElement, type ReactNode } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Button,
@@ -14,7 +14,7 @@ import {
 } from '../components/ui.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { api, recentEventsQueryOptions } from '../lib/api.js';
-import { parseJsonObject } from '../lib/format.js';
+import { parseJsonObject, parseJsonStringRecord } from '../lib/format.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import type { PrivacyPreviewRequest, PrivacyPreviewResponse } from '../types/api.js';
@@ -245,14 +245,14 @@ function buildPrivacyPreviewRequest(input: {
         request: {
           method: privacySample.method,
           path: privacySample.path,
-          headers: parseJsonObject<Record<string, unknown>>(privacySample.requestHeaders, 'Request headers JSON') ?? {},
+          headers: parseJsonStringRecord(privacySample.requestHeaders, 'Request headers JSON') ?? {},
           body: privacySample.requestBody,
         },
         response: privacySample.eventType === 'http.request'
           ? undefined
           : {
               statusCode: parseOptionalStatusCode(privacySample.statusCode),
-              headers: parseJsonObject<Record<string, unknown>>(privacySample.responseHeaders, 'Response headers JSON') ?? {},
+              headers: parseJsonStringRecord(privacySample.responseHeaders, 'Response headers JSON') ?? {},
               body: privacySample.responseBody,
             },
         state: parseJsonObject<Record<string, unknown>>(privacySample.state, 'State JSON') ?? {},
