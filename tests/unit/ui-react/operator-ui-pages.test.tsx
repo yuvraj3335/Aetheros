@@ -2259,7 +2259,7 @@ describe('React operator UI pages', () => {
     expect(screen.queryByRole('button', { name: 'OTel export unavailable' })).not.toBeInTheDocument();
   });
 
-  it('shows grouped validation diagnostics on the configuration route', async () => {
+  it('shows grouped validation diagnostics and gutter line annotations on the configuration route', async () => {
     renderOperatorUiAt('/ui/configuration');
 
     await screen.findByRole('heading', { name: 'Advanced config' });
@@ -2284,6 +2284,8 @@ describe('React operator UI pages', () => {
     expect(diagnosticGroup).not.toBeNull();
     expect(diagnosticGroup).toHaveTextContent(/error/i);
     expect(diagnosticGroup).toHaveTextContent(/warning/i);
+    expect(await screen.findByText('Line 6')).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="config-validation-gutter"] [data-line="6"]')).not.toBeNull();
   });
 
   it('applies logging config changes from the configuration route', async () => {

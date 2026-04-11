@@ -1,4 +1,11 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type TextareaHTMLAttributes,
+  type UIEventHandler,
+} from 'react';
 import type { LoggingConfig } from '../../../../shared/api-types.js';
 import { useConfigQuery, useDeleteRuleMutation, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
 import {
@@ -11,6 +18,7 @@ import {
 } from '../hooks/use-operator-data.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { api } from '../lib/api.js';
+import { buildConfigValidationLineAnnotations } from '../lib/config-validation-annotations.js';
 import { downloadTextFile, parseJsonText } from '../lib/logging-config.js';
 import { cn, formatBytes, formatMs, formatNumber, formatRelativeTime, formatTime } from '../lib/format.js';
 import { useConfigHistoryQuery } from '../hooks/use-operator-data.js';
@@ -373,6 +381,120 @@ function getProxyTimeoutValidationError(value: string): string | undefined {
   return undefined;
 }
 
+interface ConfigEditorLineAnnotation {
+  line: number;
+  title: string;
+}
+
+function ConfigValidationAnnotatedTextArea({
+  annotations,
+  className,
+  id,
+  onScroll,
+  value,
+  ...props
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  annotations: ConfigEditorLineAnnotation[];
+}): JSX.Element {
+  const [scrollTop, setScrollTop] = useState(0);
+  const [metrics, setMetrics] = useState({
+    height: 0,
+    lineHeight: 20,
+    paddingTop: 8,
+  });
+
+  useEffect(() => {
+    if (!id) {
+      return undefined;
+    }
+
+    const textarea = document.getElementById(id);
+    if (!(textarea instanceof HTMLTextAreaElement)) {
+      return undefined;
+    }
+
+    const updateMetrics = () => {
+      const styles = window.getComputedStyle(textarea);
+      const nextLineHeight = Number.parseFloat(styles.lineHeight) || 20;
+      const nextPaddingTop = Number.parseFloat(styles.paddingTop) || 8;
+
+      setMetrics({
+        height: textarea.clientHeight,
+        lineHeight: nextLineHeight,
+        paddingTop: nextPaddingTop,
+      });
+      setScrollTop(textarea.scrollTop);
+    };
+
+    updateMetrics();
+
+    const observer = new ResizeObserver(updateMetrics);
+    observer.observe(textarea);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [id, value]);
+
+  const handleScroll: UIEventHandler<HTMLTextAreaElement> = (event) => {
+    setScrollTop(event.currentTarget.scrollTop);
+    onScroll?.(event);
+  };
+
+  if (annotations.length === 0) {
+    return (
+      <TextArea
+        {...props}
+        className={className}
+        id={id}
+        onScroll={handleScroll}
+        value={value}
+      />
+    );
+  }
+
+  return (
+    <div className="grid min-w-0 grid-cols-[4.75rem_minmax(0,1fr)] gap-3">
+      <div
+        aria-hidden="true"
+        className="relative min-h-32 overflow-hidden rounded-[var(--radius-sm)] border border-[var(--error-border)] bg-[var(--surface-muted)]"
+        data-slot="config-validation-gutter"
+        style={metrics.height > 0 ? { height: `${metrics.height}px` } : undefined}
+      >
+        {annotations.map((annotation) => {
+          const top = metrics.paddingTop + ((annotation.line - 1) * metrics.lineHeight) - scrollTop;
+          if (metrics.height > 0 && (top < -24 || top > metrics.height)) {
+            return null;
+          }
+
+          return (
+            <div
+              className="pointer-events-none absolute left-2 right-2"
+              data-line={annotation.line}
+              key={`${annotation.line}-${annotation.title}`}
+              style={{ top: `${top}px` }}
+            >
+              <span
+                className="inline-flex rounded-[3px] border border-[var(--error-border)] bg-[var(--surface-code)] px-1.5 py-0.5 text-[0.64rem] font-semibold uppercase tracking-[0.04em] text-[var(--error)]"
+                title={annotation.title}
+              >
+                Line {annotation.line}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <TextArea
+        {...props}
+        className={className}
+        id={id}
+        onScroll={handleScroll}
+        value={value}
+      />
+    </div>
+  );
+}
+
 export function ConfigurationPage(): JSX.Element {
   const configQuery = useConfigQuery();
   const pluginQuery = useLoggingPluginQuery();
@@ -538,6 +660,13 @@ export function ConfigurationPage(): JSX.Element {
     [configText],
   );
   const configTextValidationError = configTextValidation.ok ? undefined : configTextValidation.error;
+  const configValidationLineAnnotations = useMemo(
+    () => buildConfigValidationLineAnnotations(configText, validationResult?.diagnostics).map((annotation) => ({
+      line: annotation.line,
+      title: `${annotation.locations.join(', ')}: ${annotation.messages.join(' ')}`,
+    })),
+    [configText, validationResult?.diagnostics],
+  );
   const ruleHeadersValidation = useMemo(
     () => parseJsonText<Record<string, string>>(ruleDraft.headersJson, 'Rule headers JSON'),
     [ruleDraft.headersJson],
@@ -1066,7 +1195,8 @@ export function ConfigurationPage(): JSX.Element {
 
               {/* JSON editor */}
               <Field error={configTextValidationError} label="Logging config JSON">
-                <TextArea
+                <ConfigValidationAnnotatedTextArea
+                  annotations={configValidationLineAnnotations}
                   aria-invalid={configTextValidationError ? true : undefined}
                   className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
                   rows={22}
