@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signAdminAuditEntry } from '../../../src/admin/audit-log.js';
+import { createAdminKeyStore } from '../../../src/admin/key-store.js';
 import {
   createGeneratedTlsAssets,
   type GeneratedTlsAssets,
@@ -567,6 +568,135 @@ service:
       },
     });
     expect(rotated.statusCode).toBe(201);
+  });
+
+  it('rejects expired managed API keys with a WWW-Authenticate expired header', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-auth-expired-key-'));
+    const storePath = path.join(tempDir, 'admin-keys.json');
+
+    try {
+      const keyStore = createAdminKeyStore({ storePath });
+      const expiredKey = keyStore.createKey({
+        name: 'expired-key',
+        role: 'viewer',
+        scopes: ['write:*'],
+        expiresAt: '2026-04-10T23:59:59.000Z',
+      });
+
+      harness.config.admin.keys = { storePath };
+      harness.config.admin.auth = {};
+      await harness.restartAdmin({ keyStore });
+
+      const response = await harness.admin.fastify.inject({
+        method: 'PUT',
+        url: '/config',
+        headers: bearerHeaders(expiredKey.plaintextKey),
+        payload: {
+          proxy: {
+            timeout: 5000,
+          },
+        },
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.headers['www-authenticate']).toBe('API-Key error="expired"');
+      expect(response.json()).toEqual({
+        error: 'Admin API authentication required via API key',
+      });
+      expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('allows viewer-scoped managed keys with write:* on mutating routes', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-auth-write-scope-'));
+    const storePath = path.join(tempDir, 'admin-keys.json');
+
+    try {
+      const keyStore = createAdminKeyStore({ storePath });
+      const writerKey = keyStore.createKey({
+        name: 'writer-key',
+        role: 'viewer',
+        scopes: ['write:*'],
+      });
+
+      harness.config.admin.keys = { storePath };
+      harness.config.admin.auth = {};
+      await harness.restartAdmin({ keyStore });
+
+      const response = await harness.admin.fastify.inject({
+        method: 'PUT',
+        url: '/config',
+        headers: bearerHeaders(writerKey.plaintextKey),
+        payload: {
+          proxy: {
+            timeout: 5000,
+          },
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(harness.proxyUpdateSpy).toHaveBeenCalledWith({ timeout: 5000 });
+      expect(keyStore.getKey(writerKey.record.id)?.lastUsedAt).not.toBeNull();
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('allows operation-scoped managed keys only on matching mutations and updates lastUsedAt after auth', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-auth-operation-scope-'));
+    const storePath = path.join(tempDir, 'admin-keys.json');
+    const timestamps = [
+      new Date('2026-04-11T10:00:00.000Z'),
+      new Date('2026-04-11T10:05:00.000Z'),
+      new Date('2026-04-11T10:10:00.000Z'),
+    ];
+
+    try {
+      const keyStore = createAdminKeyStore({
+        storePath,
+        now: () => timestamps.shift() ?? new Date('2026-04-11T10:10:00.000Z'),
+      });
+      const scopedKey = keyStore.createKey({
+        name: 'config-writer',
+        role: 'viewer',
+        scopes: ['updateConfig'],
+      });
+
+      harness.config.admin.keys = { storePath };
+      harness.config.admin.auth = {};
+      await harness.restartAdmin({ keyStore });
+
+      const allowed = await harness.admin.fastify.inject({
+        method: 'PUT',
+        url: '/config',
+        headers: bearerHeaders(scopedKey.plaintextKey),
+        payload: {
+          proxy: {
+            timeout: 5000,
+          },
+        },
+      });
+
+      expect(allowed.statusCode).toBe(200);
+      expect(keyStore.getKey(scopedKey.record.id)?.lastUsedAt).toBe('2026-04-11T10:05:00.000Z');
+
+      const forbidden = await harness.admin.fastify.inject({
+        method: 'POST',
+        url: '/rules',
+        headers: bearerHeaders(scopedKey.plaintextKey),
+        payload: {
+          plugin: 'logging',
+          match: { path: '/scope-miss' },
+        },
+      });
+
+      expect(forbidden.statusCode).toBe(403);
+      expect(keyStore.getKey(scopedKey.record.id)?.lastUsedAt).toBe('2026-04-11T10:10:00.000Z');
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 
   it('accepts verified OIDC bearer tokens for mutating routes when jwksUri is configured', async () => {

@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-11
-> **Current Phase:** P129 — Backend and platform bug-bounty audit and remediation
-> **Current Task:** P129-T2 — Admin routes/services/SSE/config-history audit + cleanup
-> **Overall Status:** 39 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P134 — Enterprise: API key lifecycle management
+> **Current Task:** P134-T4 — Key rotation endpoint
+> **Overall Status:** 38 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -31,13 +31,13 @@
 | P131 | DX & UX hardening (functional) | 0 |
 | P132 | Enterprise: SSO / identity provider integration | 0 |
 | P133 | Enterprise: durable audit trail | 0 |
-| P134 | Enterprise: API key lifecycle management | 3 |
+| P134 | Enterprise: API key lifecycle management | 2 |
 | P135 | Enterprise: fleet management | 4 |
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 10 |
-| Total | Active roadmap | 39 |
+| Total | Active roadmap | 38 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P134-T3 Key expiry + scope enforcement at auth time | done | 2026-04-11 | 2026-04-11 | `src/admin/{auth,key-store}.ts`, `tests/unit/admin/{admin-api.auth,admin-api.keys,key-store}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/key-store.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/admin-api.keys.test.ts`; `npm run lint`; `npm run build`; `npm test` | Enforced store-backed API-key `expiresAt`/`revokedAt` checks during auth, returned `WWW-Authenticate: API-Key error="expired"` for expired matches, applied `write:*` plus operation-scoped mutation authorization while preserving dedicated `manage:keys` handling, and persisted `lastUsedAt` on every successful API-key authentication. |
 | P129-T1 Admin auth/control-plane boundary audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/admin/{app,auth,http-hardening,oidc-auth,routes/{index,ui},server}.ts`, `tests/unit/admin/{admin-api.auth,oidc-auth}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/auth.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/admin-bootstrap.test.ts tests/integration/admin-api.test.ts`; `npx vitest run tests/unit/admin/oidc-auth.test.ts`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the admin auth/control-plane slice by restoring documented OIDC read-auth semantics, failing closed when configured API-key material cannot be resolved, fixing delegated CORS preflight method reflection for the PATCH alert-threshold route, extending server-tracked OIDC sessions to refresh after access-token expiry within the session max-age window, and isolating per-server OIDC session state across in-process restarts. |
 | P128-T7 Residual backend/test cleanup + final zero-drift sweep | done | 2026-04-11 | 2026-04-11 | `src/{cli/commands/start,config/schema,plugins/logging/{channel-runtime,http-delivery}}.ts`, `src/ui/react-app/src/{components/{authoring,confirmation-dialog,logo},components/ui/{badge,button,card,dialog,input,label,popover,select,separator,sheet,table,tabs,tooltip},hooks/use-operator-data,routes/audit-page}.tsx`, `tests/{integration/logging-remote.test.ts,unit/{admin/{admin-api.rules,admin-bootstrap,audit-log,oidc-auth,sse-route}.test.ts,admin/services/{config-history.service,events-metrics.service,helpers,keys.service,sse.service}.test.ts,cli/start-command.test.ts,core/proxy.test.ts,plugins/logging/{http-delivery,otlp-delivery,plugin-hooks,plugin-lifecycle}.test.ts}}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm test` | Completed the required `Bug review` + `BUG FIX followup` for the final `P128` sweep by clearing the remaining repo-wide type drift across shared React JSX annotations, admin/logging helper contracts, CLI/core/plugin test fixtures, and close-only runtime typing while keeping the full lint/build/test gate green. |
 | P134-T2 GET/POST/DELETE /admin/keys CRUD | done | 2026-04-11 | 2026-04-11 | `src/admin/{app,auth,bootstrap,context,key-store,server,routes/{index,keys},services/{index,keys}}.ts`, `openapi/admin-api.yaml`, `src/{generated/admin-api.ts,shared/api-types.ts}`, `tests/unit/admin/{admin-api.keys,key-store,openapi}.test.ts`, `tests/unit/admin/services/keys.service.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/auth.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/key-store.test.ts tests/unit/admin/services/keys.service.test.ts tests/unit/admin/admin-api.keys.test.ts tests/unit/admin/openapi.test.ts`; `npm run openapi:validate`; `npm run lint`; `npm run build`; `npm test` | Added persistent `/admin/keys` CRUD that returns plaintext only on create, keeps list and audit payloads sanitized, authorizes the endpoints with `manage:keys` scope or admin role, and consults the shared key store during auth so revoked managed keys lose access immediately. |
@@ -221,7 +222,7 @@ Expiry, scopes, rotation, revocation. Backward-compatible: existing config-file 
 |------|--------|-----|-------|
 | P134-T1 Key schema + persistent store | done | — | Added `src/admin/key-store.ts`, wired `admin.keys.storePath` through config/OpenAPI, and auto-registered resolved bootstrap API keys into hashed persistent entries during admin-server startup |
 | P134-T2 GET/POST/DELETE /admin/keys CRUD | done | P134-T1 | Added authenticated `/admin/keys` list/create/revoke routes, one-time plaintext key returns, sanitized list and audit payload shaping, and immediate revoke enforcement through the shared key-store-backed auth path |
-| P134-T3 Key expiry + scope enforcement at auth time | pending | P134-T2 | Check `expiresAt`/`revokedAt` in `src/admin/auth.ts`; 401 with `WWW-Authenticate: API-Key error="expired"`; scope-based route guard; update `lastUsedAt` on auth |
+| P134-T3 Key expiry + scope enforcement at auth time | done | P134-T2 | `src/admin/auth.ts` now rejects expired/revoked managed keys during auth, returns `WWW-Authenticate: API-Key error="expired"` for expired matches, enforces `write:*`/operation scopes on mutating API-key requests, and persists `lastUsedAt` on every successful API-key authentication |
 | P134-T4 Key rotation endpoint | pending | P134-T3 | `POST /admin/keys/{id}/rotate`; old key gets grace-period expiry (default 24h); new plaintext returned once; update OpenAPI |
 | P134-T5 API Keys management UI | pending | P134-T4 | `/admin/keys` route; table: name/role/scopes/created/expires/last-used/status; Create/Revoke/Rotate actions; plaintext shown once in copy-to-clipboard modal |
 

@@ -56,6 +56,7 @@ type AdminAuthAttemptMethod =
   | 'api-key-or-mtls-or-oidc';
 type AdminAuthFailureReason =
   | 'invalid-api-key'
+  | 'expired-api-key'
   | 'invalid-bearer-token'
   | 'missing-api-key'
   | 'missing-oidc-session'
@@ -71,6 +72,7 @@ export interface ResolvedAdminApiKey {
   scopes: string[];
   keyHash: string;
   source: string;
+  expiresAt?: string;
   revokedAt?: string;
 }
 
@@ -104,6 +106,7 @@ interface AdminAuthenticationAttempt {
   attemptedMethod: AdminAuthAttemptMethod;
   failureReason?: AdminAuthFailureReason;
   certificateCn?: string;
+  wwwAuthenticateHeader?: string;
 }
 
 interface PeerCertificateSubject {
@@ -117,6 +120,8 @@ interface PeerCertificateLike {
 
 const ADMIN_API_KEY_ENV = 'AETHEROS_ADMIN_API_KEY';
 const DEFAULT_ENV_ADMIN_API_KEY_NAME = 'env:AETHEROS_ADMIN_API_KEY';
+const ADMIN_KEY_MANAGEMENT_SCOPE = 'manage:keys';
+const ADMIN_WRITE_SCOPE = 'write:*';
 const DEFAULT_ADMIN_GLOBAL_RATE_LIMIT = {
   enabled: true,
   windowMs: 60_000,
@@ -221,6 +226,7 @@ export function registerAdminSecurity(
       if (rateLimit.authFailures.enabled) {
         authFailureRateLimiter.reset(requesterIp);
       }
+      touchAuthenticatedAdminApiKey(authAttempt.identity, options.getAdminKeyStore?.());
       request.adminAuth = authAttempt.identity;
       auditLogger?.info({
         ...buildAdminAuthAuditContext(request, requesterIp),
@@ -275,6 +281,10 @@ export function registerAdminSecurity(
         });
         return;
       }
+    }
+
+    if (authAttempt.wwwAuthenticateHeader) {
+      reply.header('www-authenticate', authAttempt.wwwAuthenticateHeader);
     }
 
     reply.status(401).send({
@@ -491,8 +501,22 @@ function isAuthorizedForRequest(
   request: FastifyRequest,
   identity: AdminRequestAuthIdentity,
 ): boolean {
+  const requiredApiKeyScopes = resolveRequiredAdminApiKeyScopes(request);
+
+  if (identity.method === 'api-key') {
+    if (requiredApiKeyScopes.length === 0) {
+      return true;
+    }
+
+    if (isUnrestrictedAdminApiKey(identity)) {
+      return true;
+    }
+
+    return requiredApiKeyScopes.some((scope) => hasAdminScope(identity, scope));
+  }
+
   if (isAdminKeyManagementOperation(request)) {
-    return identity.role === 'admin' || hasAdminScope(identity, 'manage:keys');
+    return identity.role === 'admin';
   }
 
   if (!isMutatingRequest(request)) {
@@ -523,18 +547,18 @@ async function authenticateAdminRequest(
   const authorizationBearer = extractAuthorizationBearerToken(request);
   const headerApiKey = extractHeaderApiKey(request);
 
-  const authorizationApiKeyIdentity = resolveApiKeyIdentity(authorizationBearer, security.apiKeys);
-  if (authorizationApiKeyIdentity) {
+  const authorizationApiKeyAttempt = resolveApiKeyIdentity(authorizationBearer, security.apiKeys);
+  if (authorizationApiKeyAttempt.identity) {
     return {
-      identity: authorizationApiKeyIdentity,
+      identity: authorizationApiKeyAttempt.identity,
       attemptedMethod: 'api-key',
     };
   }
 
-  const headerApiKeyIdentity = resolveApiKeyIdentity(headerApiKey, security.apiKeys);
-  if (headerApiKeyIdentity) {
+  const headerApiKeyAttempt = resolveApiKeyIdentity(headerApiKey, security.apiKeys);
+  if (headerApiKeyAttempt.identity) {
     return {
-      identity: headerApiKeyIdentity,
+      identity: headerApiKeyAttempt.identity,
       attemptedMethod: 'api-key',
     };
   }
@@ -601,11 +625,20 @@ async function authenticateAdminRequest(
       : 'api-key',
     failureReason: jwtBearerCandidate
       ? 'invalid-bearer-token'
+      : authorizationApiKeyAttempt.failureReason === 'expired-api-key'
+        ? authorizationApiKeyAttempt.failureReason
+      : headerApiKeyAttempt.failureReason === 'expired-api-key'
+        ? headerApiKeyAttempt.failureReason
       : authorizationBearer || headerApiKey
       ? 'invalid-api-key'
       : security.hasOidc
         ? 'missing-oidc-session'
         : 'missing-api-key',
+    ...(authorizationApiKeyAttempt.failureReason === 'expired-api-key'
+      ? { wwwAuthenticateHeader: authorizationApiKeyAttempt.wwwAuthenticateHeader }
+      : headerApiKeyAttempt.failureReason === 'expired-api-key'
+        ? { wwwAuthenticateHeader: headerApiKeyAttempt.wwwAuthenticateHeader }
+        : {}),
   };
 }
 
@@ -629,24 +662,51 @@ function extractHeaderApiKey(request: FastifyRequest): string | null {
 function resolveApiKeyIdentity(
   candidate: string | null,
   apiKeys: ResolvedAdminApiKey[],
-): AdminRequestAuthIdentity | null {
+): AdminAuthenticationAttempt {
   if (!candidate) {
-    return null;
+    return {
+      identity: null,
+      attemptedMethod: 'api-key',
+    };
   }
 
   const candidateHash = hashAdminApiKey(candidate);
   const matchedApiKey = apiKeys.find((apiKey) => secureEquals(apiKey.keyHash, candidateHash));
-  if (!matchedApiKey || matchedApiKey.revokedAt) {
-    return null;
+  if (!matchedApiKey) {
+    return {
+      identity: null,
+      attemptedMethod: 'api-key',
+      failureReason: 'invalid-api-key',
+    };
+  }
+
+  if (matchedApiKey.revokedAt) {
+    return {
+      identity: null,
+      attemptedMethod: 'api-key',
+      failureReason: 'invalid-api-key',
+    };
+  }
+
+  if (isAdminApiKeyExpired(matchedApiKey.expiresAt)) {
+    return {
+      identity: null,
+      attemptedMethod: 'api-key',
+      failureReason: 'expired-api-key',
+      wwwAuthenticateHeader: 'API-Key error="expired"',
+    };
   }
 
   return {
-    actor: matchedApiKey.name,
-    method: 'api-key',
-    role: matchedApiKey.role,
-    scopes: [...matchedApiKey.scopes],
-    keyId: matchedApiKey.id,
-    keyName: matchedApiKey.name,
+    identity: {
+      actor: matchedApiKey.name,
+      method: 'api-key',
+      role: matchedApiKey.role,
+      scopes: [...matchedApiKey.scopes],
+      keyId: matchedApiKey.id,
+      keyName: matchedApiKey.name,
+    },
+    attemptedMethod: 'api-key',
   };
 }
 
@@ -878,6 +938,7 @@ function resolveAvailableAdminApiKeys(
       scopes: [...record.scopes],
       keyHash: record.keyHash,
       source: 'store',
+      ...(record.expiresAt ? { expiresAt: record.expiresAt } : {}),
       ...(record.revokedAt ? { revokedAt: record.revokedAt } : {}),
     }));
   }
@@ -885,8 +946,28 @@ function resolveAvailableAdminApiKeys(
   return resolveConfiguredAdminApiKeys(authConfig);
 }
 
+function touchAuthenticatedAdminApiKey(
+  identity: AdminRequestAuthIdentity,
+  keyStore: AdminKeyStore | undefined,
+): void {
+  if (identity.method !== 'api-key' || !identity.keyId || !keyStore) {
+    return;
+  }
+
+  keyStore.markKeyUsed(identity.keyId);
+}
+
 function getSingleHeaderValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
+}
+
+function isAdminApiKeyExpired(expiresAt: string | undefined): boolean {
+  if (!expiresAt) {
+    return false;
+  }
+
+  const expiresAtMs = Date.parse(expiresAt);
+  return !Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now();
 }
 
 function buildAuthFailureMessage(security: ResolvedAdminSecurityState): string {
@@ -971,8 +1052,30 @@ function isAdminKeyManagementOperation(request: FastifyRequest): boolean {
   return typeof operationId === 'string' && ADMIN_KEY_MANAGEMENT_OPERATION_IDS.has(operationId);
 }
 
+function resolveRequiredAdminApiKeyScopes(request: FastifyRequest): string[] {
+  if (isAdminKeyManagementOperation(request)) {
+    return [ADMIN_KEY_MANAGEMENT_SCOPE];
+  }
+
+  const operationId = getOperationId(request);
+  if (typeof operationId !== 'string' || !isMutatingRequest(request)) {
+    return [];
+  }
+
+  return [ADMIN_WRITE_SCOPE, operationId];
+}
+
+function isUnrestrictedAdminApiKey(identity: AdminRequestAuthIdentity): boolean {
+  return identity.method === 'api-key'
+    && identity.role === 'admin'
+    && (
+      (identity.scopes?.length ?? 0) === 0
+      || ((identity.scopes?.length ?? 0) === 1 && identity.scopes?.[0] === '*')
+    );
+}
+
 function hasAdminScope(identity: AdminRequestAuthIdentity, scope: string): boolean {
-  return identity.scopes?.includes('*') === true || identity.scopes?.includes(scope) === true;
+  return identity.scopes?.includes(scope) === true;
 }
 
 function isOperatorUiRequest(request: FastifyRequest): boolean {

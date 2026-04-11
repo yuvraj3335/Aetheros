@@ -146,6 +146,42 @@ describe('admin key store', () => {
     }
   });
 
+  it('updates lastUsedAt and persists the change across reloads', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-key-store-last-used-'));
+    const storePath = path.join(tempDir, 'admin-keys.json');
+    const timestamps = [
+      new Date('2026-04-11T00:00:00.000Z'),
+      new Date('2026-04-11T00:05:00.000Z'),
+    ];
+
+    try {
+      const store = createAdminKeyStore({
+        storePath,
+        now: () => timestamps.shift() ?? new Date('2026-04-11T00:05:00.000Z'),
+      });
+
+      const created = store.createKey({
+        name: 'usage-tracker',
+        role: 'viewer',
+        scopes: ['write:*'],
+      });
+      const updated = store.markKeyUsed(created.record.id);
+
+      expect(updated).toMatchObject({
+        id: created.record.id,
+        lastUsedAt: '2026-04-11T00:05:00.000Z',
+      });
+
+      const reloaded = createAdminKeyStore({ storePath });
+      expect(reloaded.getKey(created.record.id)).toMatchObject({
+        id: created.record.id,
+        lastUsedAt: '2026-04-11T00:05:00.000Z',
+      });
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it('auto-registers configured admin auth keys when the admin server boots', async () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-key-bootstrap-'));
     const storePath = path.join(tempDir, 'admin-keys.json');

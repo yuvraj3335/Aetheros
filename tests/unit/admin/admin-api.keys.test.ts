@@ -203,6 +203,7 @@ describe('Admin API key routes', () => {
       headers: bearerHeaders(created.plaintextKey),
     });
     expect(rejected.statusCode).toBe(401);
+    expect(rejected.headers['www-authenticate']).toBeUndefined();
     expect(rejected.json()).toEqual({
       error: 'Admin API authentication required via API key',
     });

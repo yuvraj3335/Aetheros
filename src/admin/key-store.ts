@@ -34,6 +34,7 @@ export interface AdminKeyStore {
     plaintextKey: string;
     record: AdminKeyRecord;
   };
+  markKeyUsed(id: string): AdminKeyRecord | null;
   revokeKey(id: string): AdminKeyRecord | null;
   syncBootstrapKeys(keys: readonly AdminBootstrapKeyRegistration[]): AdminKeyRecord[];
 }
@@ -113,6 +114,17 @@ export function createAdminKeyStore(options: {
         plaintextKey,
         record: cloneAdminKeyRecord(record),
       };
+    },
+    markKeyUsed(id: string): AdminKeyRecord | null {
+      const existingRecord = records.find((candidate) => candidate.id === id);
+      if (!existingRecord) {
+        return null;
+      }
+
+      existingRecord.lastUsedAt = now().toISOString();
+      persist();
+
+      return cloneAdminKeyRecord(existingRecord);
     },
     revokeKey(id: string): AdminKeyRecord | null {
       const existingRecord = records.find((candidate) => candidate.id === id);
