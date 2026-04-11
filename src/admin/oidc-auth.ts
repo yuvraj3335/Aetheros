@@ -4,7 +4,7 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import * as oidc from 'openid-client';
 import type { AdminAuthRole, AdminConfig, AdminOidcConfig } from '../config/schema.js';
@@ -12,15 +12,17 @@ import { getAdminRouteSchema } from './openapi.js';
 
 export const ADMIN_OIDC_LOGIN_PATH = '/admin/login';
 export const ADMIN_OIDC_CALLBACK_PATH = '/admin/oidc/callback';
+export const ADMIN_OIDC_LOGOUT_PATH = '/admin/logout';
 export const ADMIN_OIDC_LOGIN_COOKIE_NAME = 'aetheros_admin_oidc_login';
 export const ADMIN_OIDC_SESSION_COOKIE_NAME = 'aetheros_admin_session';
 
 const ADMIN_OIDC_DEFAULT_SCOPES = ['openid', 'profile', 'email'] as const;
 const ADMIN_OIDC_LOGIN_TTL_SECONDS = 10 * 60;
-const ADMIN_OIDC_SESSION_MAX_AGE_SECONDS = 60 * 60;
+const ADMIN_OIDC_DEFAULT_SESSION_MAX_AGE_SECONDS = 60 * 60;
+const ADMIN_OIDC_SESSION_REFRESH_WINDOW_SECONDS = 60;
 const ADMIN_OIDC_LOGIN_ISSUER = 'aetheros-admin-oidc-login';
 const ADMIN_OIDC_SESSION_ISSUER = 'aetheros-admin-oidc-session';
-const ADMIN_OIDC_SESSION_VERSION = 2;
+const ADMIN_OIDC_SESSION_VERSION = 3;
 
 interface AdminOidcPendingLoginClaims {
   iss: typeof ADMIN_OIDC_LOGIN_ISSUER;
@@ -61,12 +63,33 @@ export interface AdminOidcJwtVerificationMetadata {
   jwksUri: string;
 }
 
+interface StoredAdminOidcSession {
+  sessionId: string;
+  subject: string;
+  role: AdminAuthRole;
+  issuerUrl: string;
+  clientId: string;
+  accessTokenExpiresAt: number;
+  sessionExpiresAt: number;
+  refreshToken: string | null;
+  email?: string;
+  name?: string;
+}
+
 interface RegisterAdminOidcRoutesOptions {
   getAdminConfig: () => AdminConfig | undefined;
   logger?: Logger;
 }
 
 const oidcDiscoveryCache = new Map<string, Promise<oidc.Configuration>>();
+const oidcSessionStore = new Map<string, StoredAdminOidcSession>();
+const oidcSessionRefreshes = new Map<string, Promise<StoredAdminOidcSession | null>>();
+
+export function resetAdminOidcStateForTests(): void {
+  oidcDiscoveryCache.clear();
+  oidcSessionStore.clear();
+  oidcSessionRefreshes.clear();
+}
 
 export function registerAdminOidcRoutes(
   app: FastifyInstance,
@@ -112,9 +135,7 @@ export function registerAdminOidcRoutes(
       };
 
       reply.header('cache-control', 'no-store');
-      reply.header(
-        'set-cookie',
-        serializeAdminCookie(
+      appendSetCookieHeader(reply, serializeAdminCookie(
           ADMIN_OIDC_LOGIN_COOKIE_NAME,
           encodeSignedJwt(loginClaims, oidcConfig.clientSecret),
           {
@@ -123,8 +144,7 @@ export function registerAdminOidcRoutes(
             sameSite: 'Lax',
             secure: shouldUseSecureAdminOidcCookie(oidcConfig),
           },
-        ),
-      );
+        ));
       reply.redirect(authorizationUrl.href, 302);
     } catch (error) {
       options.logger?.error({
@@ -151,15 +171,7 @@ export function registerAdminOidcRoutes(
 
     const loginClaims = readAdminOidcLoginClaims(request, oidcConfig);
     if (!loginClaims) {
-      reply.header(
-        'set-cookie',
-        serializeAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, '', {
-          expiresAtMs: 0,
-          httpOnly: true,
-          sameSite: 'Lax',
-          secure: shouldUseSecureAdminOidcCookie(oidcConfig),
-        }),
-      );
+      appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, oidcConfig));
       reply.status(400).send({
         error: 'OIDC login state is missing or invalid',
       });
@@ -169,15 +181,7 @@ export function registerAdminOidcRoutes(
     const callbackUrl = new URL(request.url, loginClaims.redirectUri);
     const providerError = callbackUrl.searchParams.get('error');
     if (providerError) {
-      reply.header(
-        'set-cookie',
-        serializeAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, '', {
-          expiresAtMs: 0,
-          httpOnly: true,
-          sameSite: 'Lax',
-          secure: shouldUseSecureAdminOidcCookie(oidcConfig),
-        }),
-      );
+      appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, oidcConfig));
       reply.status(400).send({
         error: callbackUrl.searchParams.get('error_description') ?? providerError,
       });
@@ -200,40 +204,17 @@ export function registerAdminOidcRoutes(
         throw new Error('OIDC provider response did not include an id_token subject');
       }
 
-      const issuedAt = getUnixTimestampSeconds();
-      const expiresIn = tokenResponse.expiresIn();
-      const sessionClaims: AdminOidcSessionClaims = {
-        iss: ADMIN_OIDC_SESSION_ISSUER,
-        version: ADMIN_OIDC_SESSION_VERSION,
-        iat: issuedAt,
-        exp: issuedAt + normalizeSessionLifetimeSeconds(expiresIn),
-        jti: randomUUID(),
-        sub: claims.sub,
-        role: resolveAdminOidcRole(claims as Record<string, unknown>, oidcConfig),
-        issuerUrl: oidcConfig.issuerUrl,
-        clientId: oidcConfig.clientId,
-        ...(typeof claims.email === 'string' ? { email: claims.email } : {}),
-        ...(typeof claims.name === 'string' ? { name: claims.name } : {}),
-      };
+      const session = createStoredAdminOidcSession(
+        tokenResponse,
+        claims as Record<string, unknown> & { sub: string },
+        oidcConfig,
+      );
+      storeAdminOidcSession(session);
 
       reply.header('cache-control', 'no-store');
-      reply.header('set-cookie', [
-        serializeAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, '', {
-          expiresAtMs: 0,
-          httpOnly: true,
-          sameSite: 'Lax',
-          secure: shouldUseSecureAdminOidcCookie(oidcConfig),
-        }),
-        serializeAdminCookie(
-          ADMIN_OIDC_SESSION_COOKIE_NAME,
-          encodeSignedJwt(sessionClaims, oidcConfig.clientSecret),
-          {
-            expiresAtMs: sessionClaims.exp * 1000,
-            httpOnly: true,
-            sameSite: 'Lax',
-            secure: shouldUseSecureAdminOidcCookie(oidcConfig),
-          },
-        ),
+      appendSetCookieHeader(reply, [
+        expireAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, oidcConfig),
+        createAdminOidcSessionCookie(session, oidcConfig),
       ]);
       reply.redirect(loginClaims.returnTo, 302);
     } catch (error) {
@@ -241,19 +222,32 @@ export function registerAdminOidcRoutes(
         err: error,
         route: ADMIN_OIDC_CALLBACK_PATH,
       }, 'Failed to complete admin OIDC login flow');
-      reply.header(
-        'set-cookie',
-        serializeAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, '', {
-          expiresAtMs: 0,
-          httpOnly: true,
-          sameSite: 'Lax',
-          secure: shouldUseSecureAdminOidcCookie(oidcConfig),
-        }),
-      );
+      appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, oidcConfig));
       reply.status(400).send({
         error: 'OIDC login failed',
       });
     }
+  });
+
+  app.get(ADMIN_OIDC_LOGOUT_PATH, {
+    schema: getAdminRouteSchema('logoutAdminOidcSession'),
+  }, async (request, reply) => {
+    const oidcConfig = options.getAdminConfig()?.oidc;
+    if (oidcConfig) {
+      pruneExpiredAdminOidcSessions();
+      const claims = readAdminOidcSessionClaims(request, oidcConfig);
+      if (claims?.jti) {
+        revokeAdminOidcSession(claims.jti);
+      }
+
+      reply.header('cache-control', 'no-store');
+      appendSetCookieHeader(reply, [
+        expireAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, oidcConfig),
+        expireAdminCookie(ADMIN_OIDC_SESSION_COOKIE_NAME, oidcConfig),
+      ]);
+    }
+
+    reply.code(204).send();
   });
 }
 
@@ -262,7 +256,9 @@ export function isAdminOidcConfigured(adminConfig: AdminConfig | undefined): boo
 }
 
 export function isAdminOidcPublicPath(pathname: string): boolean {
-  return pathname === ADMIN_OIDC_LOGIN_PATH || pathname === ADMIN_OIDC_CALLBACK_PATH;
+  return pathname === ADMIN_OIDC_LOGIN_PATH
+    || pathname === ADMIN_OIDC_CALLBACK_PATH
+    || pathname === ADMIN_OIDC_LOGOUT_PATH;
 }
 
 export function buildAdminOidcLoginHref(returnTo: string): string {
@@ -323,15 +319,86 @@ export async function resolveAdminOidcJwtVerificationMetadata(
   };
 }
 
-export function readAdminOidcSessionIdentity(
+export async function readAdminOidcSessionIdentity(
   request: FastifyRequest,
+  reply: FastifyReply,
   adminConfig: AdminConfig | undefined,
-): AdminOidcSessionIdentity | null {
+  options: {
+    allowRefresh?: boolean;
+    logger?: Pick<Logger, 'warn'>;
+  } = {},
+): Promise<AdminOidcSessionIdentity | null> {
   const oidcConfig = adminConfig?.oidc;
   if (!oidcConfig) {
     return null;
   }
 
+  pruneExpiredAdminOidcSessions();
+  const claims = readAdminOidcSessionClaims(request, oidcConfig);
+  if (!claims) {
+    return null;
+  }
+
+  let session = oidcSessionStore.get(claims.jti);
+  if (!session) {
+    appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_SESSION_COOKIE_NAME, oidcConfig));
+    return null;
+  }
+
+  if (
+    session.issuerUrl !== oidcConfig.issuerUrl
+    || session.clientId !== oidcConfig.clientId
+    || session.subject !== claims.sub
+  ) {
+    revokeAdminOidcSession(session.sessionId);
+    appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_SESSION_COOKIE_NAME, oidcConfig));
+    return null;
+  }
+
+  const now = getUnixTimestampSeconds();
+  if (session.sessionExpiresAt <= now) {
+    revokeAdminOidcSession(session.sessionId);
+    appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_SESSION_COOKIE_NAME, oidcConfig));
+    return null;
+  }
+
+  const shouldRefresh = (
+    options.allowRefresh !== false
+    && session.refreshToken
+    && session.accessTokenExpiresAt - now <= ADMIN_OIDC_SESSION_REFRESH_WINDOW_SECONDS
+    && session.sessionExpiresAt > now
+  );
+  if (shouldRefresh) {
+    const refreshedSession = await refreshAdminOidcSession(session, oidcConfig, options.logger);
+    if (!refreshedSession) {
+      appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_SESSION_COOKIE_NAME, oidcConfig));
+      return null;
+    }
+
+    session = refreshedSession;
+    appendSetCookieHeader(reply, createAdminOidcSessionCookie(session, oidcConfig));
+  }
+
+  if (session.accessTokenExpiresAt <= getUnixTimestampSeconds()) {
+    revokeAdminOidcSession(session.sessionId);
+    appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_SESSION_COOKIE_NAME, oidcConfig));
+    return null;
+  }
+
+  return {
+    actor: session.subject,
+    role: session.role,
+    subject: session.subject,
+    sessionId: session.sessionId,
+    ...(typeof session.email === 'string' ? { email: session.email } : {}),
+    ...(typeof session.name === 'string' ? { name: session.name } : {}),
+  };
+}
+
+function readAdminOidcSessionClaims(
+  request: FastifyRequest,
+  oidcConfig: AdminOidcConfig,
+): AdminOidcSessionClaims | null {
   const rawCookie = getAdminCookieValue(request.headers.cookie, ADMIN_OIDC_SESSION_COOKIE_NAME);
   if (!rawCookie) {
     return null;
@@ -362,14 +429,7 @@ export function readAdminOidcSessionIdentity(
     return null;
   }
 
-  return {
-    actor: claims.sub,
-    role: claims.role,
-    subject: claims.sub,
-    sessionId: claims.jti,
-    ...(typeof claims.email === 'string' ? { email: claims.email } : {}),
-    ...(typeof claims.name === 'string' ? { name: claims.name } : {}),
-  };
+  return claims;
 }
 
 function readAdminOidcLoginClaims(
@@ -391,6 +451,188 @@ function readAdminOidcLoginClaims(
   }
 
   return claims;
+}
+
+function createStoredAdminOidcSession(
+  tokenResponse: Awaited<ReturnType<typeof oidc.authorizationCodeGrant>>,
+  claims: Record<string, unknown> & { sub: string },
+  oidcConfig: AdminOidcConfig,
+): StoredAdminOidcSession {
+  const issuedAt = getUnixTimestampSeconds();
+  const sessionExpiresAt = issuedAt + resolveAdminOidcSessionMaxAgeSeconds(oidcConfig);
+  const accessTokenExpiresAt = Math.min(
+    sessionExpiresAt,
+    issuedAt + normalizeAccessTokenLifetimeSeconds(tokenResponse.expiresIn()),
+  );
+
+  return {
+    sessionId: randomUUID(),
+    subject: claims.sub,
+    role: resolveAdminOidcRole(claims, oidcConfig),
+    issuerUrl: oidcConfig.issuerUrl,
+    clientId: oidcConfig.clientId,
+    accessTokenExpiresAt,
+    sessionExpiresAt,
+    refreshToken: typeof tokenResponse.refresh_token === 'string' && tokenResponse.refresh_token.length > 0
+      ? tokenResponse.refresh_token
+      : null,
+    ...(typeof claims.email === 'string' ? { email: claims.email } : {}),
+    ...(typeof claims.name === 'string' ? { name: claims.name } : {}),
+  };
+}
+
+function storeAdminOidcSession(session: StoredAdminOidcSession): void {
+  pruneExpiredAdminOidcSessions();
+  oidcSessionStore.set(session.sessionId, session);
+}
+
+function revokeAdminOidcSession(sessionId: string): void {
+  oidcSessionStore.delete(sessionId);
+  oidcSessionRefreshes.delete(sessionId);
+}
+
+function pruneExpiredAdminOidcSessions(now = getUnixTimestampSeconds()): void {
+  for (const [sessionId, session] of oidcSessionStore.entries()) {
+    if (session.sessionExpiresAt <= now || session.accessTokenExpiresAt <= now) {
+      oidcSessionStore.delete(sessionId);
+      oidcSessionRefreshes.delete(sessionId);
+    }
+  }
+}
+
+function createAdminOidcSessionCookie(
+  session: StoredAdminOidcSession,
+  oidcConfig: AdminOidcConfig,
+): string {
+  const sessionClaims = buildAdminOidcSessionClaims(session);
+  return serializeAdminCookie(
+    ADMIN_OIDC_SESSION_COOKIE_NAME,
+    encodeSignedJwt(sessionClaims, oidcConfig.clientSecret),
+    {
+      expiresAtMs: sessionClaims.exp * 1000,
+      httpOnly: true,
+      sameSite: 'Lax',
+      secure: shouldUseSecureAdminOidcCookie(oidcConfig),
+    },
+  );
+}
+
+function buildAdminOidcSessionClaims(
+  session: StoredAdminOidcSession,
+  issuedAt = getUnixTimestampSeconds(),
+): AdminOidcSessionClaims {
+  return {
+    iss: ADMIN_OIDC_SESSION_ISSUER,
+    version: ADMIN_OIDC_SESSION_VERSION,
+    iat: issuedAt,
+    exp: Math.min(session.accessTokenExpiresAt, session.sessionExpiresAt),
+    jti: session.sessionId,
+    sub: session.subject,
+    role: session.role,
+    issuerUrl: session.issuerUrl,
+    clientId: session.clientId,
+    ...(typeof session.email === 'string' ? { email: session.email } : {}),
+    ...(typeof session.name === 'string' ? { name: session.name } : {}),
+  };
+}
+
+function resolveAdminOidcSessionMaxAgeSeconds(oidcConfig: AdminOidcConfig): number {
+  return Number.isInteger(oidcConfig.sessionMaxAgeSec) && (oidcConfig.sessionMaxAgeSec as number) >= 60
+    ? oidcConfig.sessionMaxAgeSec as number
+    : ADMIN_OIDC_DEFAULT_SESSION_MAX_AGE_SECONDS;
+}
+
+function normalizeAccessTokenLifetimeSeconds(expiresIn: number | undefined): number {
+  if (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn)) {
+    return ADMIN_OIDC_DEFAULT_SESSION_MAX_AGE_SECONDS;
+  }
+
+  return Math.max(1, Math.floor(expiresIn));
+}
+
+async function refreshAdminOidcSession(
+  session: StoredAdminOidcSession,
+  oidcConfig: AdminOidcConfig,
+  logger?: Pick<Logger, 'warn'>,
+): Promise<StoredAdminOidcSession | null> {
+  const inflightRefresh = oidcSessionRefreshes.get(session.sessionId);
+  if (inflightRefresh) {
+    return inflightRefresh;
+  }
+
+  const refreshPromise = (async () => {
+    const currentSession = oidcSessionStore.get(session.sessionId);
+    if (currentSession !== session) {
+      return currentSession ?? null;
+    }
+
+    if (!session.refreshToken) {
+      return session;
+    }
+
+    try {
+      const provider = await getOidcConfiguration(oidcConfig);
+      const tokenResponse = await oidc.refreshTokenGrant(provider, session.refreshToken);
+      const refreshedSession = buildRefreshedAdminOidcSession(session, tokenResponse, oidcConfig);
+      if (oidcSessionStore.get(session.sessionId) !== session) {
+        return oidcSessionStore.get(session.sessionId) ?? null;
+      }
+
+      storeAdminOidcSession(refreshedSession);
+      return refreshedSession;
+    } catch (error) {
+      if (oidcSessionStore.get(session.sessionId) === session) {
+        revokeAdminOidcSession(session.sessionId);
+      }
+
+      logger?.warn({
+        err: error,
+        sessionId: session.sessionId,
+        subject: session.subject,
+      }, 'Failed to refresh admin OIDC session');
+      return null;
+    } finally {
+      oidcSessionRefreshes.delete(session.sessionId);
+    }
+  })();
+
+  oidcSessionRefreshes.set(session.sessionId, refreshPromise);
+  return refreshPromise;
+}
+
+function buildRefreshedAdminOidcSession(
+  session: StoredAdminOidcSession,
+  tokenResponse: Awaited<ReturnType<typeof oidc.refreshTokenGrant>>,
+  oidcConfig: AdminOidcConfig,
+): StoredAdminOidcSession {
+  const claims = tokenResponse.claims() as Record<string, unknown> | undefined;
+  if (claims && typeof claims.sub === 'string' && claims.sub !== session.subject) {
+    throw new Error('OIDC session refresh returned a different subject');
+  }
+
+  if (claims && 'sub' in claims && typeof claims.sub !== 'string') {
+    throw new Error('OIDC session refresh returned an invalid id_token subject');
+  }
+
+  const issuedAt = getUnixTimestampSeconds();
+  const accessTokenExpiresAt = Math.min(
+    session.sessionExpiresAt,
+    issuedAt + normalizeAccessTokenLifetimeSeconds(tokenResponse.expiresIn()),
+  );
+  if (accessTokenExpiresAt <= issuedAt) {
+    throw new Error('OIDC session exceeded the configured maximum age');
+  }
+
+  return {
+    ...session,
+    accessTokenExpiresAt,
+    role: claims ? resolveAdminOidcRole(claims, oidcConfig) : session.role,
+    refreshToken: typeof tokenResponse.refresh_token === 'string' && tokenResponse.refresh_token.length > 0
+      ? tokenResponse.refresh_token
+      : session.refreshToken,
+    ...(claims && typeof claims.email === 'string' ? { email: claims.email } : {}),
+    ...(claims && typeof claims.name === 'string' ? { name: claims.name } : {}),
+  };
 }
 
 async function getOidcConfiguration(oidcConfig: AdminOidcConfig): Promise<oidc.Configuration> {
@@ -499,19 +741,15 @@ function normalizeAdminOidcReturnTo(rawValue: unknown): string {
     return '/ui';
   }
 
-  if (candidate.startsWith(ADMIN_OIDC_LOGIN_PATH) || candidate.startsWith(ADMIN_OIDC_CALLBACK_PATH)) {
+  if (
+    candidate.startsWith(ADMIN_OIDC_LOGIN_PATH)
+    || candidate.startsWith(ADMIN_OIDC_CALLBACK_PATH)
+    || candidate.startsWith(ADMIN_OIDC_LOGOUT_PATH)
+  ) {
     return '/ui';
   }
 
   return candidate.startsWith('/ui') || candidate.startsWith('/ui-legacy') ? candidate : '/ui';
-}
-
-function normalizeSessionLifetimeSeconds(expiresIn: number | undefined): number {
-  if (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn)) {
-    return ADMIN_OIDC_SESSION_MAX_AGE_SECONDS;
-  }
-
-  return Math.max(60, Math.min(Math.floor(expiresIn), ADMIN_OIDC_SESSION_MAX_AGE_SECONDS));
 }
 
 function shouldUseSecureAdminOidcCookie(oidcConfig: AdminOidcConfig): boolean {
@@ -647,4 +885,25 @@ function serializeAdminCookie(
   }
 
   return segments.join('; ');
+}
+
+function expireAdminCookie(name: string, oidcConfig: AdminOidcConfig): string {
+  return serializeAdminCookie(name, '', {
+    expiresAtMs: 0,
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: shouldUseSecureAdminOidcCookie(oidcConfig),
+  });
+}
+
+function appendSetCookieHeader(reply: FastifyReply, cookies: string | string[]): void {
+  const nextCookies = Array.isArray(cookies) ? cookies : [cookies];
+  const existingHeader = reply.getHeader('set-cookie');
+  const existingCookies = Array.isArray(existingHeader)
+    ? existingHeader.filter((value): value is string => typeof value === 'string')
+    : typeof existingHeader === 'string'
+      ? [existingHeader]
+      : [];
+
+  reply.header('set-cookie', [...existingCookies, ...nextCookies]);
 }

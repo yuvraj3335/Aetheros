@@ -1256,6 +1256,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+  /admin/logout:
+    get:
+      operationId: logoutAdminOidcSession
+      tags: [Auth]
+      responses:
+        '204':
+          description: Clears the local admin OIDC session cookie.
   /sse:
     get:
       operationId: getOperatorUiSse
@@ -1593,6 +1600,10 @@ components:
         jwksUri:
           type: string
           minLength: 1
+        sessionMaxAgeSec:
+          type: integer
+          minimum: 60
+          default: 3600
         roleClaimPath:
           type: string
           minLength: 1

@@ -192,7 +192,7 @@ export function registerAdminSecurity(
     }
 
     const requesterIp = getRequesterIp(request);
-    const authAttempt = await authenticateAdminRequest(request, security, adminConfig);
+    const authAttempt = await authenticateAdminRequest(request, reply, security, adminConfig, options.logger);
     if (authAttempt.identity) {
       if (rateLimit.authFailures.enabled) {
         authFailureRateLimiter.reset(requesterIp);
@@ -434,8 +434,10 @@ function getOperationId(request: FastifyRequest): string | undefined {
 
 async function authenticateAdminRequest(
   request: FastifyRequest,
+  reply: FastifyReply,
   security: ResolvedAdminSecurityState,
   adminConfig: AdminConfig | undefined,
+  logger?: Logger,
 ): Promise<AdminAuthenticationAttempt> {
   const authorizationBearer = extractAuthorizationBearerToken(request);
   const headerApiKey = extractHeaderApiKey(request);
@@ -472,7 +474,9 @@ async function authenticateAdminRequest(
   }
 
   if (security.hasOidc) {
-    const oidcIdentity = readAdminOidcSessionIdentity(request, adminConfig);
+    const oidcIdentity = await readAdminOidcSessionIdentity(request, reply, adminConfig, {
+      logger,
+    });
     if (oidcIdentity) {
       return {
         identity: {

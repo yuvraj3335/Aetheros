@@ -711,6 +711,7 @@ function validateAdminOidcConfig(config: unknown): ValidationError[] {
     clientSecret?: unknown;
     redirectUri?: unknown;
     jwksUri?: unknown;
+    sessionMaxAgeSec?: unknown;
     roleClaimPath?: unknown;
     adminGroup?: unknown;
     viewerGroup?: unknown;
@@ -766,6 +767,15 @@ function validateAdminOidcConfig(config: unknown): ValidationError[] {
       errors.push({
         path: '/admin/oidc/jwksUri',
         message: 'must be an absolute http:// or https:// URL',
+      });
+    }
+  }
+
+  if (oidcConfig.sessionMaxAgeSec !== undefined) {
+    if (!Number.isInteger(oidcConfig.sessionMaxAgeSec) || (oidcConfig.sessionMaxAgeSec as number) < 60) {
+      errors.push({
+        path: '/admin/oidc/sessionMaxAgeSec',
+        message: 'must be an integer greater than or equal to 60',
       });
     }
   }

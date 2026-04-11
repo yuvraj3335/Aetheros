@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P132-T4
+> **Updated:** 2026-04-11 · **Active task:** P133-T1
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -52,6 +52,7 @@
 <!-- Changed 2026-04-11: completed P132-T1 by adding OIDC discovery/PKCE login routes, signed browser session cookies, admin.oidc config redaction/validation, and advancing the active task to P132-T2. -->
 <!-- Changed 2026-04-11: completed P132-T2 by accepting verified OIDC JWT bearer tokens alongside API keys and browser sessions, adding configurable admin.oidc.jwksUri overrides plus 30-second clock tolerance, and advancing the active task to P132-T3. -->
 <!-- Changed 2026-04-11: completed P132-T3 by mapping OIDC session and bearer roles from configurable claim paths with viewer fallback, invalidating pre-mapping session cookies, and advancing the active task to P132-T4. -->
+<!-- Changed 2026-04-11: completed P132-T4 by replacing the stateless browser OIDC cookie with a refresh-token-backed server-side session registry, adding deduplicated pre-expiry refresh plus /admin/logout invalidation and configurable session max-age, and advancing the active task to P133-T1. -->
 
 ---
 

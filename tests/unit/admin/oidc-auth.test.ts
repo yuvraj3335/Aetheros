@@ -7,6 +7,7 @@ vi.mock('openid-client', () => ({
   randomState: vi.fn(),
   buildAuthorizationUrl: vi.fn(),
   authorizationCodeGrant: vi.fn(),
+  refreshTokenGrant: vi.fn(),
 }));
 
 import * as oidc from 'openid-client';
@@ -35,6 +36,31 @@ function getCookieHeader(setCookieHeaders: string[], cookieName: string): string
   }
 
   return cookie.split(';', 1)[0]!;
+}
+
+async function completeOidcLogin(harness: AdminApiHarness, returnTo = '/ui/plugins'): Promise<{
+  loginRes: Awaited<ReturnType<typeof harness.admin.fastify.inject>>;
+  callbackRes: Awaited<ReturnType<typeof harness.admin.fastify.inject>>;
+  sessionCookie: string;
+}> {
+  const loginRes = await harness.admin.fastify.inject({
+    method: 'GET',
+    url: `/admin/login?returnTo=${encodeURIComponent(returnTo)}`,
+  });
+  const loginCookie = getCookieHeader(getSetCookieHeaders(loginRes.headers), ADMIN_OIDC_LOGIN_COOKIE_NAME);
+  const callbackRes = await harness.admin.fastify.inject({
+    method: 'GET',
+    url: '/admin/oidc/callback?code=mock-code&state=oidc-state',
+    headers: {
+      cookie: loginCookie,
+    },
+  });
+
+  return {
+    loginRes,
+    callbackRes,
+    sessionCookie: getCookieHeader(getSetCookieHeaders(callbackRes.headers), ADMIN_OIDC_SESSION_COOKIE_NAME),
+  };
 }
 
 describe('admin OIDC login flow', () => {
@@ -83,6 +109,7 @@ describe('admin OIDC login flow', () => {
 
   afterEach(async () => {
     await harness.cleanup();
+    vi.useRealTimers();
     vi.clearAllMocks();
   });
 
@@ -118,19 +145,7 @@ describe('admin OIDC login flow', () => {
   });
 
   it('completes the callback, issues a session cookie, and authenticates mutating admin routes', async () => {
-    const loginRes = await harness.admin.fastify.inject({
-      method: 'GET',
-      url: '/admin/login?returnTo=/ui/plugins',
-    });
-    const loginCookie = getCookieHeader(getSetCookieHeaders(loginRes.headers), ADMIN_OIDC_LOGIN_COOKIE_NAME);
-
-    const callbackRes = await harness.admin.fastify.inject({
-      method: 'GET',
-      url: '/admin/oidc/callback?code=mock-code&state=oidc-state',
-      headers: {
-        cookie: loginCookie,
-      },
-    });
+    const { callbackRes, sessionCookie } = await completeOidcLogin(harness);
 
     expect(callbackRes.statusCode).toBe(302);
     expect(callbackRes.headers.location).toBe('/ui/plugins');
@@ -145,7 +160,6 @@ describe('admin OIDC login flow', () => {
     );
 
     const callbackSetCookies = getSetCookieHeaders(callbackRes.headers);
-    const sessionCookie = getCookieHeader(callbackSetCookies, ADMIN_OIDC_SESSION_COOKIE_NAME);
     expect(sessionCookie).toContain(`${ADMIN_OIDC_SESSION_COOKIE_NAME}=`);
     expect(callbackSetCookies.find((value) => value.startsWith(`${ADMIN_OIDC_LOGIN_COOKIE_NAME}=`))).toContain('Max-Age=0');
 
@@ -188,20 +202,7 @@ describe('admin OIDC login flow', () => {
       expiresIn: () => 900,
     } as never);
 
-    const loginRes = await harness.admin.fastify.inject({
-      method: 'GET',
-      url: '/admin/login?returnTo=/ui/plugins',
-    });
-    const loginCookie = getCookieHeader(getSetCookieHeaders(loginRes.headers), ADMIN_OIDC_LOGIN_COOKIE_NAME);
-
-    const callbackRes = await harness.admin.fastify.inject({
-      method: 'GET',
-      url: '/admin/oidc/callback?code=mock-code&state=oidc-state',
-      headers: {
-        cookie: loginCookie,
-      },
-    });
-    const sessionCookie = getCookieHeader(getSetCookieHeaders(callbackRes.headers), ADMIN_OIDC_SESSION_COOKIE_NAME);
+    const { sessionCookie } = await completeOidcLogin(harness);
 
     harness.adminAuditLogger.info.mockClear();
     harness.adminLogger.info.mockClear();
@@ -243,6 +244,162 @@ describe('admin OIDC login flow', () => {
       }),
       'Admin API mutating operation completed',
     );
+  });
+
+  it('caps the session cookie lifetime to admin.oidc.sessionMaxAgeSec', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-04-11T00:00:00.000Z'));
+    harness.config.admin.oidc = {
+      ...harness.config.admin.oidc!,
+      sessionMaxAgeSec: 120,
+    };
+    await harness.restartAdmin();
+
+    const { callbackRes } = await completeOidcLogin(harness);
+    const sessionCookie = getSetCookieHeaders(callbackRes.headers)
+      .find((value) => value.startsWith(`${ADMIN_OIDC_SESSION_COOKIE_NAME}=`));
+
+    expect(sessionCookie).toContain('Max-Age=120');
+  });
+
+  it('refreshes an expiring OIDC session before serving the operator UI shell', async () => {
+    vi.mocked(oidc.authorizationCodeGrant).mockResolvedValueOnce({
+      claims: () => ({
+        sub: 'oidc-user',
+        email: 'operator@example.com',
+        name: 'OIDC Operator',
+        groups: ['aetheros-admins'],
+      }),
+      expiresIn: () => 30,
+      refresh_token: 'refresh-token-1',
+    } as never);
+    vi.mocked(oidc.refreshTokenGrant).mockResolvedValueOnce({
+      claims: () => ({
+        sub: 'oidc-user',
+        email: 'operator@example.com',
+        name: 'OIDC Operator',
+        groups: ['aetheros-admins'],
+      }),
+      expiresIn: () => 900,
+      refresh_token: 'refresh-token-2',
+    } as never);
+
+    const { sessionCookie } = await completeOidcLogin(harness, '/ui/dashboard');
+
+    const uiRes = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/ui/dashboard',
+      headers: {
+        cookie: sessionCookie,
+      },
+    });
+
+    expect(uiRes.statusCode).toBe(200);
+    expect(uiRes.headers['content-type']).toContain('text/html');
+    expect(uiRes.body).toContain('id="root"');
+    expect(vi.mocked(oidc.refreshTokenGrant)).toHaveBeenCalledTimes(1);
+    expect(getSetCookieHeaders(uiRes.headers).some((value) => (
+      value.startsWith(`${ADMIN_OIDC_SESSION_COOKIE_NAME}=`) && !value.includes('Max-Age=0')
+    ))).toBe(true);
+  });
+
+  it('deduplicates concurrent refresh requests for the same OIDC session', async () => {
+    vi.mocked(oidc.authorizationCodeGrant).mockResolvedValueOnce({
+      claims: () => ({
+        sub: 'oidc-user',
+        email: 'operator@example.com',
+        name: 'OIDC Operator',
+        groups: ['aetheros-admins'],
+      }),
+      expiresIn: () => 30,
+      refresh_token: 'refresh-token-1',
+    } as never);
+
+    let markRefreshStarted: (() => void) | null = null;
+    const refreshStarted = new Promise<void>((resolve) => {
+      markRefreshStarted = resolve;
+    });
+    let resolveRefresh: ((value: never) => void) | null = null;
+    const refreshPromise = new Promise((resolve) => {
+      resolveRefresh = resolve as (value: never) => void;
+    });
+    vi.mocked(oidc.refreshTokenGrant).mockImplementationOnce(async () => {
+      markRefreshStarted?.();
+      return refreshPromise as never;
+    });
+
+    const { sessionCookie } = await completeOidcLogin(harness);
+
+    const firstRequest = harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/plugins/logging',
+      headers: {
+        cookie: sessionCookie,
+      },
+    });
+    const secondRequest = harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/plugins/logging',
+      headers: {
+        cookie: sessionCookie,
+      },
+    });
+
+    await refreshStarted;
+    expect(vi.mocked(oidc.refreshTokenGrant)).toHaveBeenCalledTimes(1);
+
+    resolveRefresh?.({
+      claims: () => ({
+        sub: 'oidc-user',
+        email: 'operator@example.com',
+        name: 'OIDC Operator',
+        groups: ['aetheros-admins'],
+      }),
+      expiresIn: () => 900,
+      refresh_token: 'refresh-token-2',
+    } as never);
+
+    const [firstResponse, secondResponse] = await Promise.all([firstRequest, secondRequest]);
+    expect(firstResponse.statusCode).toBe(200);
+    expect(secondResponse.statusCode).toBe(200);
+  });
+
+  it('invalidates the stored session on logout and clears the session cookie', async () => {
+    vi.mocked(oidc.authorizationCodeGrant).mockResolvedValueOnce({
+      claims: () => ({
+        sub: 'oidc-user',
+        email: 'operator@example.com',
+        name: 'OIDC Operator',
+        groups: ['aetheros-admins'],
+      }),
+      expiresIn: () => 900,
+      refresh_token: 'refresh-token-1',
+    } as never);
+
+    const { sessionCookie } = await completeOidcLogin(harness);
+
+    const logoutRes = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/admin/logout',
+      headers: {
+        cookie: sessionCookie,
+      },
+    });
+
+    expect(logoutRes.statusCode).toBe(204);
+    expect(getSetCookieHeaders(logoutRes.headers).some((value) => (
+      value.startsWith(`${ADMIN_OIDC_SESSION_COOKIE_NAME}=`) && value.includes('Max-Age=0')
+    ))).toBe(true);
+
+    const afterLogoutRes = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/plugins/logging',
+      headers: {
+        cookie: sessionCookie,
+      },
+    });
+
+    expect(afterLogoutRes.statusCode).toBe(401);
   });
 
   it('rejects the callback when the signed login cookie is missing', async () => {

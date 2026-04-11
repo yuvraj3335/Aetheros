@@ -322,6 +322,7 @@ admin:
     clientSecret: 'oidc-client-secret'
     redirectUri: 'https://admin.example.com/admin/oidc/callback'
     jwksUri: ' https://idp.example.com/.well-known/jwks.json '
+    sessionMaxAgeSec: 7200
     roleClaimPath: ' realm_access.roles '
     adminGroup: ' aetheros-admins '
     viewerGroup: ' aetheros-viewers '
@@ -339,6 +340,7 @@ admin:
       clientSecret: 'oidc-client-secret',
       redirectUri: 'https://admin.example.com/admin/oidc/callback',
       jwksUri: 'https://idp.example.com/.well-known/jwks.json',
+      sessionMaxAgeSec: 7200,
       roleClaimPath: 'realm_access.roles',
       adminGroup: 'aetheros-admins',
       viewerGroup: 'aetheros-viewers',

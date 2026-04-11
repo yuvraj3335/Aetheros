@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { AdminServer, type AdminServerOptions } from '../../../src/admin/server.js';
+import { resetAdminOidcStateForTests } from '../../../src/admin/oidc-auth.js';
 import type { AetherosConfig } from '../../../src/config/schema.js';
 import type { CapturedEvent } from '../../../src/plugins/logging/event-inspector.js';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
@@ -171,6 +172,7 @@ export async function createAdminApiHarness(): Promise<AdminApiHarness> {
     async cleanup() {
       await state.admin?.stop().catch(() => undefined);
       state.admin = null;
+      resetAdminOidcStateForTests();
     },
   };
 }

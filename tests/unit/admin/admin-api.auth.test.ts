@@ -1018,6 +1018,7 @@ service:
       clientSecret: '[REDACTED]',
       redirectUri: 'https://admin.example.com/admin/oidc/callback',
       jwksUri: 'https://idp.example.com/.well-known/jwks.json',
+      sessionMaxAgeSec: 3600,
       scopes: ['openid', 'profile', 'email'],
     });
   });

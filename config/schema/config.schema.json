@@ -88,6 +88,7 @@
             "clientSecret": { "type": "string", "minLength": 1 },
             "redirectUri": { "type": "string", "minLength": 1 },
             "jwksUri": { "type": "string", "minLength": 1 },
+            "sessionMaxAgeSec": { "type": "integer", "minimum": 60, "default": 3600 },
             "roleClaimPath": { "type": "string", "minLength": 1 },
             "adminGroup": { "type": "string", "minLength": 1 },
             "viewerGroup": { "type": "string", "minLength": 1 },

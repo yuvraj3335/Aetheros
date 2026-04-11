@@ -97,6 +97,12 @@
 |-------|-------------|-----------|
 | P131 | Config editor line-level validation highlights, 300 ms live privacy previews, import diff confirmation, and a first-class `/ui/rules` sidebar route backed by the shared rules workspace | 2026-04-11 |
 
+## Enterprise: SSO / Identity Provider Integration (P132)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P132 | OIDC discovery + PKCE browser login, verified JWT bearer auth, configurable group-to-role mapping, refresh-token-backed browser session management with deduplicated pre-expiry refresh, `GET /admin/logout`, and configurable `admin.oidc.sessionMaxAgeSec` | 2026-04-11 |
+
 ## Enterprise UI Recovery — Round 2 (P80, P89–P93, P99–P106, P110–P119, P120–P124)
 
 All UI redesign, layout, typography, component migration, and design-system phases (P80, P89–P93, P99–P106, P110–P119, P120–P124) are complete as of **2026-04-05**. The UI uses React + Vite + shadcn/ui + Tailwind CSS v4, served by Fastify from compiled static assets. The operator UI passed the final Recovery II certification sweep under `output/playwright/p119-t2/`. The user has since performed additional manual aesthetic polish beyond what was implemented by agents.

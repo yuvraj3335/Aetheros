@@ -598,6 +598,9 @@ function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined
   const clientSecret = typeof rawOidc.clientSecret === 'string' ? rawOidc.clientSecret : '';
   const redirectUri = typeof rawOidc.redirectUri === 'string' ? rawOidc.redirectUri.trim() : '';
   const jwksUri = typeof rawOidc.jwksUri === 'string' ? rawOidc.jwksUri.trim() : '';
+  const sessionMaxAgeSec = Number.isInteger(rawOidc.sessionMaxAgeSec)
+    ? rawOidc.sessionMaxAgeSec as number
+    : undefined;
   const roleClaimPath = typeof rawOidc.roleClaimPath === 'string' ? rawOidc.roleClaimPath.trim() : '';
   const adminGroup = typeof rawOidc.adminGroup === 'string' ? rawOidc.adminGroup.trim() : '';
   const viewerGroup = typeof rawOidc.viewerGroup === 'string' ? rawOidc.viewerGroup.trim() : '';
@@ -614,6 +617,7 @@ function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined
     && !clientSecret
     && !redirectUri
     && !jwksUri
+    && sessionMaxAgeSec === undefined
     && !roleClaimPath
     && !adminGroup
     && !viewerGroup
@@ -628,6 +632,7 @@ function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined
     ...(clientSecret ? { clientSecret } : {}),
     ...(redirectUri ? { redirectUri } : {}),
     ...(jwksUri ? { jwksUri } : {}),
+    ...(sessionMaxAgeSec !== undefined ? { sessionMaxAgeSec } : {}),
     ...(roleClaimPath ? { roleClaimPath } : {}),
     ...(adminGroup ? { adminGroup } : {}),
     ...(viewerGroup ? { viewerGroup } : {}),
@@ -651,6 +656,7 @@ function shouldOmitEmptyAdminOidcConfig(rawOidc: unknown): boolean {
     && rawOidc.clientSecret === undefined
     && rawOidc.redirectUri === undefined
     && rawOidc.jwksUri === undefined
+    && rawOidc.sessionMaxAgeSec === undefined
     && rawOidc.roleClaimPath === undefined
     && rawOidc.adminGroup === undefined
     && rawOidc.viewerGroup === undefined

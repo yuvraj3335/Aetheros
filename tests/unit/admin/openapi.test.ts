@@ -268,6 +268,11 @@ describe('admin OpenAPI integration', () => {
                 type: 'string',
                 minLength: 1,
               }),
+              sessionMaxAgeSec: expect.objectContaining({
+                type: 'integer',
+                minimum: 60,
+                default: 3600,
+              }),
               roleClaimPath: expect.objectContaining({
                 type: 'string',
                 minLength: 1,
@@ -379,6 +384,13 @@ describe('admin OpenAPI integration', () => {
           get: expect.objectContaining({
             responses: expect.objectContaining({
               '302': expect.any(Object),
+            }),
+          }),
+        },
+        '/admin/logout': {
+          get: expect.objectContaining({
+            responses: expect.objectContaining({
+              '204': expect.any(Object),
             }),
           }),
         },

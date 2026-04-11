@@ -530,6 +530,7 @@ describe('validateConfig', () => {
           clientSecret: 'oidc-client-secret',
           redirectUri: 'https://admin.example.com/admin/oidc/callback',
           jwksUri: 'https://idp.example.com/.well-known/jwks.json',
+          sessionMaxAgeSec: 7200,
           roleClaimPath: 'groups',
           adminGroup: 'aetheros-admins',
           viewerGroup: 'aetheros-viewers',
@@ -572,6 +573,30 @@ describe('validateConfig', () => {
         expect.objectContaining({
           path: '/admin/oidc/scopes',
           message: expect.stringContaining('"openid"'),
+        }),
+      ]),
+    );
+  });
+
+  it('rejects invalid admin OIDC session max age values', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        oidc: {
+          issuerUrl: 'https://idp.example.com',
+          clientId: 'operator-ui',
+          clientSecret: 'oidc-client-secret',
+          redirectUri: 'https://admin.example.com/admin/oidc/callback',
+          sessionMaxAgeSec: 0,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/oidc/sessionMaxAgeSec',
         }),
       ]),
     );

@@ -23,7 +23,7 @@ export function registerUiRoutes(
     getAdminConfig?: () => AdminConfig | undefined;
   } = {},
 ): void {
-  function sendOperatorUi(request: FastifyRequest, reply: FastifyReply): FastifyReply {
+  async function sendOperatorUi(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> {
     if (!hasBuiltOperatorUi()) {
       return reply
         .code(503)
@@ -32,7 +32,10 @@ export function registerUiRoutes(
     }
 
     const adminConfig = options.getAdminConfig?.();
-    if (isAdminOidcConfigured(adminConfig) && !readAdminOidcSessionIdentity(request, adminConfig)) {
+    if (
+      isAdminOidcConfigured(adminConfig)
+      && !(await readAdminOidcSessionIdentity(request, reply, adminConfig))
+    ) {
       return reply.redirect(buildAdminOidcLoginHref(request.url), 302);
     }
 
