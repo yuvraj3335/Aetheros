@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type JSX } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import {

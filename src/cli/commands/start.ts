@@ -83,10 +83,10 @@ function ensureQuickStartLoggingConfig(config: AetherosConfig, preset?: string):
   loggingEntry.enabled = true;
 
   if (preset) {
-    loggingEntry.config = {
-      ...loggingEntry.config,
-      preset,
-    };
+      loggingEntry.config = {
+        ...loggingEntry.config,
+        preset: preset as NonNullable<typeof loggingEntry.config.preset>,
+      };
   } else if (loggingEntry.config.preset === undefined) {
     loggingEntry.config = {
       ...loggingEntry.config,

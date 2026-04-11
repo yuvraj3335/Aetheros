@@ -258,7 +258,7 @@ function normalizeDeliveryThresholds(
   };
 }
 
-export function normalizeDeliveryConfig(config: DeliveryConfig | undefined): ResolvedDeliveryConfig {
+export function normalizeDeliveryConfig(config?: DeliveryConfig): ResolvedDeliveryConfig {
   return {
     queue: {
       maxItems: clampPositiveInteger(config?.queue?.maxItems, 5000),

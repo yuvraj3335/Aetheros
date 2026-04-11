@@ -1,3 +1,5 @@
+import type { JSX } from 'react';
+
 export function AetherosLogo({ className }: { className?: string }): JSX.Element {
   return (
     <svg

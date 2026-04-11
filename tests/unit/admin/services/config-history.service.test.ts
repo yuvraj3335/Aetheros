@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createConfigHistoryService } from '../../../../src/admin/services/config-history.js';
+import type { PluginConfig } from '../../../../src/plugins/plugin.interface.js';
 import { createPluginCatalogWithLogging } from './helpers.js';
 
 describe('config history service', () => {
   it('lists redacted revision history and diff details', async () => {
     const { plugins, plugin } = createPluginCatalogWithLogging();
-    plugin.getPublicConfig = vi.fn((cfg: Record<string, unknown>) => {
+    plugin.getPublicConfig = vi.fn((config?: PluginConfig) => {
+      const cfg = (config ?? {}) as Record<string, unknown>;
       const outputs = cfg.outputs as { http?: Array<{ auth?: { value?: string } }> } | undefined;
       return {
         preset: cfg.preset,

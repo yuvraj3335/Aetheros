@@ -91,6 +91,12 @@
 |-------|-------------|-----------|
 | P127 | Cleared the remaining runtime-type-safety hotspot by deriving explicit `LoggingConfig.outputs` element types for the simulator target builder and locking output/template parsing with focused regressions | 2026-04-11 |
 
+## Slice-by-Slice Quality Audit and Remediation (P128)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P128 | Closed the bounded quality-remediation wave by clearing the final repo-wide type drift across shared React JSX annotations, admin/logging helper contracts, and residual CLI/core/plugin test fixtures, leaving the repo on a clean lint/type/build/test baseline for `P129` | 2026-04-11 |
+
 ## Backend–UI Integration Completeness (P130)
 
 | Phase | What shipped | Completed |

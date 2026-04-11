@@ -1,4 +1,4 @@
-import type { Logger } from 'pino';
+import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import type { PlugContext, PlugRequest, PlugResponse } from '../../../../src/core/context.js';
 import { closeChannelRuntime } from '../../../../src/plugins/logging/channel-runtime.js';
@@ -40,16 +40,7 @@ function createMockContext(): PlugContext {
     targetUrl: 'http://localhost:8080',
     skipProxy: false,
     error: null,
-    logger: {
-      info() {},
-      debug() {},
-      warn() {},
-      error() {},
-      child() {
-        return this;
-      },
-      flush() {},
-    } as PlugContext['logger'],
+    logger: pino({ enabled: false }),
     timing: {
       pluginDurations: new Map(),
       proxyDuration: 0,
@@ -129,14 +120,14 @@ describe('logging plugin lifecycle helpers', () => {
 
   it('awaits logger flush and still closes sibling outputs when one close fails', async () => {
     let flushed = false;
-    const logger = {
-      flush: vi.fn((callback?: (error?: Error) => void) => {
-        setTimeout(() => {
-          flushed = true;
-          callback?.();
-        }, 5);
-      }),
-    } as unknown as Logger;
+    const logger = pino({ enabled: false });
+    vi.spyOn(logger, 'flush').mockImplementation((callback?: (error?: Error) => void) => {
+      setTimeout(() => {
+        flushed = true;
+        callback?.();
+      }, 5);
+      return logger;
+    });
     const httpClose = vi.fn(async () => {
       if (!flushed) {
         throw new Error('flush not awaited');
@@ -155,27 +146,29 @@ describe('logging plugin lifecycle helpers', () => {
       }
     });
 
-    const failure = await closeChannelRuntime({
-      logger,
-      httpDeliveryManager: { close: httpClose } as NonNullable<ReturnType<typeof createLoggingPluginState>['defaultRuntime']['httpDeliveryManager']>,
-      otlpDeliveryManager: { close: otlpClose } as NonNullable<ReturnType<typeof createLoggingPluginState>['defaultRuntime']['otlpDeliveryManager']>,
-      sinks: [{
-        id: 'custom-sink',
-        type: 'custom-sink',
-        defaultsApplied: false,
-        routing: {},
-        instance: {
-          close: sinkClose,
-          enqueue: async () => undefined,
-          control: async (action) => ({ action, destinations: [] }),
-          getRuntimeState: () => ({ supportedActions: [], destinations: [] }),
-        },
-      }],
-    }).catch((error) => error as AggregateError);
+    let failure: AggregateError | null = null;
+    try {
+      await closeChannelRuntime({
+        logger,
+        httpDeliveryManager: { close: httpClose },
+        otlpDeliveryManager: { close: otlpClose },
+        sinks: [{
+          instance: {
+            close: sinkClose,
+          },
+        }],
+      });
+    } catch (error) {
+      if (error instanceof AggregateError) {
+        failure = error;
+      } else {
+        throw error;
+      }
+    }
 
     expect(failure).toBeInstanceOf(AggregateError);
-    expect(Array.from(failure.errors, (error) => error instanceof Error ? error.message : String(error))).toContain('http close failed');
-    expect(Array.from(failure.errors, (error) => error instanceof Error ? error.message : String(error))).not.toContain('flush not awaited');
+    expect(Array.from(failure!.errors, (error) => error instanceof Error ? error.message : String(error))).toContain('http close failed');
+    expect(Array.from(failure!.errors, (error) => error instanceof Error ? error.message : String(error))).not.toContain('flush not awaited');
     expect(logger.flush).toHaveBeenCalledTimes(1);
     expect(httpClose).toHaveBeenCalledTimes(1);
     expect(otlpClose).toHaveBeenCalledTimes(1);

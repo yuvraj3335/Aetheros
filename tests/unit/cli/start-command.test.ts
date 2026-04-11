@@ -464,8 +464,11 @@ describe('start CLI command', () => {
 
   it('guards shutdown against repeated signals and removes listeners before stopping services', async () => {
     existsSyncMock.mockReturnValue(false);
-    const adminStopDeferred = Promise.withResolvers<void>();
-    adminStopMock.mockReturnValue(adminStopDeferred.promise);
+    let resolveAdminStop!: () => void;
+    const adminStopDeferred = new Promise<void>((resolve) => {
+      resolveAdminStop = resolve;
+    });
+    adminStopMock.mockReturnValue(adminStopDeferred);
     const server = createServerInstance({ admin: { enabled: true, port: 9090 } });
     fromConfigObjectMock.mockReturnValue(server);
 
@@ -492,7 +495,7 @@ describe('start CLI command', () => {
     expect(processOffSpy).toHaveBeenNthCalledWith(1, 'SIGINT', sigintHandler);
     expect(processOffSpy).toHaveBeenNthCalledWith(2, 'SIGTERM', sigintHandler);
 
-    adminStopDeferred.resolve();
+    resolveAdminStop();
     await firstSignal;
     await secondSignal;
 

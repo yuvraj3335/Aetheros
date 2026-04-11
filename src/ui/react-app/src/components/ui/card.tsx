@@ -1,4 +1,5 @@
 import * as React from 'react';
+import type { JSX } from 'react';
 import { Slot } from 'radix-ui';
 import { META_TEXT_CLASS, SECTION_TITLE_CLASS } from '../../lib/ui-classnames.js';
 import { cn } from '../../lib/utils.js';

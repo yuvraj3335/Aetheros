@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MetricsAlertsResponse, MetricsJsonResponse } from '../../../../src/shared/api-types.js';
+import type {
+  EventsRecentQuery,
+  EventsRecentResponse,
+  MetricsAlertsResponse,
+  MetricsJsonResponse,
+} from '../../../../src/shared/api-types.js';
 import type { EventsService } from '../../../../src/admin/services/events.js';
 import type { HealthService } from '../../../../src/admin/services/health.js';
 import type { MetricsService } from '../../../../src/admin/services/metrics.js';
@@ -64,7 +69,7 @@ function createDependencies(overrides: {
       recentTransitions: [],
     } as MetricsJsonResponse)),
     getTransitions: vi.fn(() => ({ transitions: [] })),
-    getAlerts: vi.fn(() => ({ recommendations: [] } as MetricsAlertsResponse)),
+    getAlerts: vi.fn(() => createAlertsResponse()),
     reset: vi.fn(),
     ...overrides.metrics,
   } as MetricsService;
@@ -102,6 +107,48 @@ function createDependencies(overrides: {
   };
 }
 
+function createAlertsResponse(): MetricsAlertsResponse {
+  return {
+    recommendations: [],
+    policy: {
+      channels: {
+        default: {
+          queueDepthPct: { warning: 75, critical: 90 },
+          spilloverDepthPct: { warning: 60, critical: 85 },
+          consecutiveFailures: { warning: 3, critical: 6 },
+          dropRatePct: { warning: 1, critical: 5, minEvents: 50 },
+          replayLagMs: { warning: 300_000, critical: 900_000 },
+          degradedDestinations: { warning: 1, critical: 2 },
+        },
+        audit: {
+          queueDepthPct: { warning: 75, critical: 90 },
+          spilloverDepthPct: { warning: 60, critical: 85 },
+          consecutiveFailures: { warning: 3, critical: 6 },
+          dropRatePct: { warning: 1, critical: 5, minEvents: 50 },
+          replayLagMs: { warning: 300_000, critical: 900_000 },
+          degradedDestinations: { warning: 1, critical: 2 },
+        },
+      },
+      auditOverridesConfigured: false,
+    },
+    summary: {
+      observed: false,
+      status: 'healthy',
+      activeAlerts: 0,
+      warningAlerts: 0,
+      criticalAlerts: 0,
+      noisy: false,
+      noisyTransitions: 0,
+      guidance: [],
+    },
+    channels: {
+      default: { observed: false, status: 'healthy', activeAlerts: 0, warningAlerts: 0, criticalAlerts: 0, guidance: [], alerts: [] },
+      audit: { observed: false, status: 'healthy', activeAlerts: 0, warningAlerts: 0, criticalAlerts: 0, guidance: [], alerts: [] },
+    },
+    alerts: [],
+  };
+}
+
 function createCapturedEvent(seq: number): CapturedEvent {
   return {
     seq,
@@ -115,7 +162,7 @@ function createCapturedEvent(seq: number): CapturedEvent {
   };
 }
 
-function createRecentResponse(seqs: number[]) {
+function createRecentResponse(seqs: number[]): EventsRecentResponse {
   return {
     ok: true,
     events: seqs.map(createCapturedEvent),
@@ -185,7 +232,10 @@ describe('sse service', () => {
       createRecentResponse([100, 99]),
       createRecentResponse([800, 799]),
     ];
-    const getRecentEvents = vi.fn(async () => responses.shift() ?? createRecentResponse([]));
+    const getRecentEvents = vi.fn(async (query: EventsRecentQuery) => {
+      void query;
+      return responses.shift() ?? createRecentResponse([]);
+    });
 
     const deps = createDependencies({
       events: {

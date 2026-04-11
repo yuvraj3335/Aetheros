@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { TLSSocket } from 'node:tls';
 import pino from 'pino';
 import { AetherosServer } from '../../src/core/server.js';
+import type { LoggingPluginRuntimeState } from '../../src/shared/api-types.js';
 import { PluginRegistry } from '../../src/plugins/registry.js';
 import { AdminServer } from '../../src/admin/server.js';
 import {
@@ -1536,21 +1537,11 @@ describe('remote logging delivery integration', () => {
     const response = await httpRequest(`${proxyUrl}/health`);
     expect(response.statusCode).toBe(200);
 
-    let pausedRuntime: Record<string, unknown> | null = null;
+    let pausedRuntime: LoggingPluginRuntimeState | null = null;
     await expect.poll(async () => {
       const pausedDetail = await httpRequest(`${adminUrl}/plugins/logging`);
-      pausedRuntime = JSON.parse(pausedDetail.body).runtime;
-      const runtime = pausedRuntime as {
-        channels: {
-          default: {
-            remote: {
-              http: {
-                destinations: Array<Record<string, unknown>>;
-              };
-            };
-          };
-        };
-      };
+      pausedRuntime = JSON.parse(pausedDetail.body).runtime as LoggingPluginRuntimeState;
+      const runtime = pausedRuntime;
       return {
         requests: intake.requests.length,
         destination: runtime.channels.default.remote.http.destinations[0],
@@ -1565,24 +1556,18 @@ describe('remote logging delivery integration', () => {
       }),
     });
     expect(intake.requests).toHaveLength(0);
+    const pausedRuntimeSnapshot = pausedRuntime as LoggingPluginRuntimeState | null;
+    if (!pausedRuntimeSnapshot) {
+      throw new Error('Expected paused runtime snapshot for the HTTP destination');
+    }
 
-    expect((pausedRuntime as {
-      channels: {
-        default: {
-          remote: {
-            http: {
-              destinations: Array<Record<string, unknown>>;
-            };
-          };
-        };
-      };
-    }).channels.default.remote.http.destinations[0]).toEqual(expect.objectContaining({
+    expect(pausedRuntimeSnapshot.channels.default.remote.http.destinations[0]).toEqual(expect.objectContaining({
       id: 'remote-main',
       paused: true,
       health: 'paused',
       queueSize: 1,
     }));
-    expect(pausedRuntime.deliveryHealth.channels.default).toEqual(expect.objectContaining({
+    expect(pausedRuntimeSnapshot.deliveryHealth.channels.default).toEqual(expect.objectContaining({
       overallHealth: 'paused',
       pressure: 'saturated',
       totalQueueSize: 1,
@@ -1893,19 +1878,11 @@ describe('remote logging delivery integration', () => {
     const response = await httpRequest(`${proxyUrl}/health`);
     expect(response.statusCode).toBe(200);
 
-    let pausedRuntime: Record<string, unknown> | null = null;
+    let pausedRuntime: LoggingPluginRuntimeState | null = null;
     await expect.poll(async () => {
       const pausedDetail = await httpRequest(`${adminUrl}/plugins/logging`);
-      pausedRuntime = JSON.parse(pausedDetail.body).runtime;
-      const runtime = pausedRuntime as {
-        channels: {
-          default: {
-            remote: {
-              sinks: Array<Record<string, unknown>>;
-            };
-          };
-        };
-      };
+      pausedRuntime = JSON.parse(pausedDetail.body).runtime as LoggingPluginRuntimeState;
+      const runtime = pausedRuntime;
       return {
         requests: intake.requests.length,
         sink: runtime.channels.default.remote.sinks[0],
@@ -1923,31 +1900,14 @@ describe('remote logging delivery integration', () => {
       }),
     });
     expect(intake.requests).toHaveLength(0);
+    const pausedRuntimeSnapshot = pausedRuntime as LoggingPluginRuntimeState | null;
+    if (!pausedRuntimeSnapshot) {
+      throw new Error('Expected paused runtime snapshot for the custom sink');
+    }
 
-    expect((pausedRuntime as {
-      sinkRegistry: { builtIn: string[] };
-      vendorProfileRegistry: { custom: string[] };
-      channels: {
-        default: {
-          remote: {
-            sinks: Array<Record<string, unknown>>;
-          };
-        };
-      };
-    }).sinkRegistry.builtIn).toContain('buffered-http');
-    expect((pausedRuntime as {
-      sinkRegistry: { builtIn: string[] };
-      vendorProfileRegistry: { custom: string[] };
-    }).vendorProfileRegistry.custom).toContain('splunk-hec-custom');
-    expect((pausedRuntime as {
-      channels: {
-        default: {
-          remote: {
-            sinks: Array<Record<string, unknown>>;
-          };
-        };
-      };
-    }).channels.default.remote.sinks[0]).toEqual(expect.objectContaining({
+    expect(pausedRuntimeSnapshot.sinkRegistry.builtIn).toContain('buffered-http');
+    expect(pausedRuntimeSnapshot.vendorProfileRegistry.custom).toContain('splunk-hec-custom');
+    expect(pausedRuntimeSnapshot.channels.default.remote.sinks[0]).toEqual(expect.objectContaining({
       id: 'splunk-main',
       type: 'buffered-http',
       profile: 'splunk-hec-custom',

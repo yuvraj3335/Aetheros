@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminServer } from '../../../src/admin/server.js';
 import type { AetherosConfig } from '../../../src/config/schema.js';
+import type { LoggingConfig } from '../../../src/plugins/logging/types.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
 import {
   createAdminApiHarness,
@@ -257,7 +258,7 @@ describe('Admin API rules routes', () => {
   });
 
   it('GET /rules returns resolved delivery summaries for guided rule targets', async () => {
-    const deliveryConfig = {
+    const deliveryConfig: LoggingConfig = {
       preset: 'service',
       outputs: {
         stdout: { enabled: false },
@@ -276,7 +277,7 @@ describe('Admin API rules routes', () => {
       },
     };
     await harness.registry.updateConfig('logging', deliveryConfig);
-    harness.config.plugins.logging.config = deliveryConfig;
+    harness.config.plugins.logging!.config = deliveryConfig;
     harness.updatedRules = [
       {
         id: 'route-output-rule',
@@ -312,7 +313,7 @@ describe('Admin API rules routes', () => {
   });
 
   it('GET /rules returns structured errors when saved delivery targets drift out of config', async () => {
-    const deliveryConfig = {
+    const deliveryConfig: LoggingConfig = {
       preset: 'service',
       outputs: {
         stdout: { enabled: false },
@@ -322,7 +323,7 @@ describe('Admin API rules routes', () => {
       },
     };
     await harness.registry.updateConfig('logging', deliveryConfig);
-    harness.config.plugins.logging.config = deliveryConfig;
+    harness.config.plugins.logging!.config = deliveryConfig;
     harness.updatedRules = [
       {
         id: 'drifted-route-output-rule',
@@ -337,7 +338,7 @@ describe('Admin API rules routes', () => {
     ];
 
     await harness.registry.updateConfig('logging', { preset: 'service' });
-    harness.config.plugins.logging.config = { preset: 'service' };
+    harness.config.plugins.logging!.config = { preset: 'service' } as LoggingConfig;
 
     const res = await harness.admin.fastify.inject({ method: 'GET', url: '/rules' });
 
@@ -382,7 +383,7 @@ describe('Admin API rules routes', () => {
   });
 
   it('POST /rules/test returns resolved delivery previews and output match counts', async () => {
-    const deliveryConfig = {
+    const deliveryConfig: LoggingConfig = {
       preset: 'service',
       outputs: {
         stdout: { enabled: false },
@@ -401,7 +402,7 @@ describe('Admin API rules routes', () => {
       },
     };
     await harness.registry.updateConfig('logging', deliveryConfig);
-    harness.config.plugins.logging.config = deliveryConfig;
+    harness.config.plugins.logging!.config = deliveryConfig;
 
     (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce(createInspectorResponse([
         createCapturedEvent({ seq: 1, path: '/api/users', method: 'GET', eventType: 'http.response', statusCode: 200, channel: 'http' }),

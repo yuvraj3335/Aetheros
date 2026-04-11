@@ -1,3 +1,4 @@
+import type { OutgoingHttpHeaders } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('openid-client', () => ({
@@ -20,13 +21,19 @@ import {
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
-function getSetCookieHeaders(headers: Record<string, string | string[] | undefined>): string[] {
+function getSetCookieHeaders(headers: OutgoingHttpHeaders): string[] {
   const setCookie = headers['set-cookie'];
   if (!setCookie) {
     return [];
   }
 
-  return Array.isArray(setCookie) ? setCookie : [setCookie];
+  if (typeof setCookie === 'string') {
+    return [setCookie];
+  }
+
+  return Array.isArray(setCookie)
+    ? setCookie.filter((value): value is string => typeof value === 'string')
+    : [];
 }
 
 function getCookieHeader(setCookieHeaders: string[], cookieName: string): string {
@@ -319,7 +326,7 @@ describe('admin OIDC login flow', () => {
     const refreshStarted = new Promise<void>((resolve) => {
       markRefreshStarted = resolve;
     });
-    let resolveRefresh: ((value: never) => void) | null = null;
+    let resolveRefresh!: (value: never) => void;
     const refreshPromise = new Promise((resolve) => {
       resolveRefresh = resolve as (value: never) => void;
     });
@@ -348,7 +355,7 @@ describe('admin OIDC login flow', () => {
     await refreshStarted;
     expect(vi.mocked(oidc.refreshTokenGrant)).toHaveBeenCalledTimes(1);
 
-    resolveRefresh?.({
+    resolveRefresh({
       claims: () => ({
         sub: 'oidc-user',
         email: 'operator@example.com',

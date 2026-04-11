@@ -4,6 +4,7 @@ import type { IPluginCatalog } from '../../../src/admin/interfaces/plugins.js';
 import type { AetherosConfig } from '../../../src/config/schema.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
 import { createMockPlugin } from './admin-api.helpers.js';
+import { createMockPluginCatalog, createMockPluginRuntime } from './services/helpers.js';
 
 function createBaseConfig(): AetherosConfig {
   return {
@@ -29,13 +30,8 @@ describe('admin bootstrap composition', () => {
   });
 
   it('prefers an explicit plugin catalog over the registry fallback', async () => {
-    const catalogPlugin = createMockPlugin('logging');
-    const catalog: IPluginCatalog = {
-      get: vi.fn(() => catalogPlugin),
-      list: vi.fn(() => [catalogPlugin]),
-      count: vi.fn(() => 1),
-      getConfigHistoryLimit: vi.fn(() => 25),
-    };
+    const catalogPlugin = createMockPluginRuntime('logging');
+    const catalog: IPluginCatalog = createMockPluginCatalog([catalogPlugin], 25);
     const registry = new PluginRegistry();
     registry.register(createMockPlugin('logging'));
     await registry.updateConfig('logging', { preset: 'service' });

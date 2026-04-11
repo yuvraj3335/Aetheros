@@ -4,6 +4,7 @@
 > **Purpose:** Break lint, type, and bug-bounty-style runtime cleanup into small slices instead of repo-wide sweeps.
 > **Source of truth:** `docs/MASTER_PLAN.md` + `docs/PROGRESS_TRACKER.md`
 > **Execution rule:** One slice at a time. No repo-wide cleanup passes.
+> **Current slice:** `P129-T1` — Admin auth/control-plane boundary audit + cleanup
 
 ---
 
@@ -28,8 +29,8 @@ That requirement applies to every slice in the map below, not just to the phase 
 | Command | Current result | Notes |
 |---------|----------------|-------|
 | `npm run lint` | Passes | Global ESLint baseline is currently clean. Keep it that way during all remaining slices. |
-| `npx tsc --noEmit` | 874 output lines | TSX/JSX parser noise is removed; remaining failures are now real follow-up work. Dominant codes: `TS2503` 155, `TS18046` 96, `TS2339` 35, `TS2322` 34, `TS2769` 22, `TS7006` 20, `TS2345` 17. Biggest clusters: `channels-page.tsx` (50), `setup-page.tsx` (46), `components/ui.tsx` (34), `outputs-page.tsx` (17), `metrics-page.tsx` (17), `dashboard-page.tsx` (15), `spillover-page.tsx` (14), `configuration-page.tsx` (14), `delivery-page.tsx` (11), and `tests/unit/ui-react/test-helpers.tsx` (11). |
-| `npm run build` | Passes | `tsconfig.build.json` remains the build-only backend transpile config. Vite still warns that `dist/operator-ui/assets/index-*.js` is about 801 kB minified / 228 kB gzip; track that only under `P108-T2`. |
+| `npx tsc --noEmit` | Passes | `P128-T7` closed the final repo-wide type backlog on 2026-04-11. Keep the zero-drift baseline clean throughout `P129`. |
+| `npm run build` | Passes | `tsconfig.build.json` remains the build-only backend transpile config. Vite still warns about the large operator UI chunk; track that only under `P108-T2`. |
 
 ## Slice workflow
 
@@ -39,7 +40,7 @@ That requirement applies to every slice in the map below, not just to the phase 
 4. Dry-run the main user flows in that slice before patching.
 5. Run the `BUG FIX followup` for confirmed bugs, safe cleanup, and minimal supporting tests.
 6. Validate the slice before closing it.
-7. Update `docs/PROGRESS_TRACKER.md` only after validation passes.
+7. Update the tracker and slice-plan status only after validation passes.
 
 `P128-T2` to `P128-T7` should normally start after `P127-T1` to `P127-T6`, unless the active task explicitly combines the overlapping files into one bounded patch.
 
@@ -109,10 +110,10 @@ If something is suspicious but not proven, label it as a likely issue and do not
   - keep global `npm run lint` and `npx tsc --noEmit` from getting worse
   - drive slice-local files to zero known lint/type errors before marking the slice done
   - run `npm run build` whenever UI runtime code is touched
-- `P128-T7` is the only slice that can close the full-program quality gate with repo-wide zero remaining lint/type errors.
+- `P128-T7` is the only slice that can close the full-program quality gate with repo-wide zero remaining lint/type errors, and it completed that closure on 2026-04-11.
 - `P129-T1` to `P129-T10` must:
   - run focused tests for the touched backend/platform surfaces
-  - keep global `npm run lint`, `npm run build`, and `npm test` behavior from regressing
+  - keep the clean global lint/type/build/test baseline from regressing
   - record confirmed versus likely findings clearly
   - prefer bug fixes and real cleanup over tracker-only churn
 - `P129-T11` is the backend/platform final sweep and should only close when the remaining contract/script/deploy/integration issues for that wave are resolved or explicitly documented as isolated follow-up work.
@@ -128,6 +129,8 @@ If something is suspicious but not proven, label it as a likely issue and do not
 | `P128-T5` | Discovery/support routes | `Bug review` + `BUG FIX followup` | Events, recipes, learn, reuse, capabilities flows | `events-page.tsx`, `recipes-page.tsx`, `learn-page.tsx`, `reuse-page.tsx`, `capabilities-page.tsx` |
 | `P128-T6` | UI test harness + fixtures | `Bug review` + `BUG FIX followup` | React unit tests, test helpers, fixture/type alignment | `tests/unit/ui-react/*`, shared test helpers, fixture builders |
 | `P128-T7` | Residual backend/test cleanup + final sweep | `Bug review` + `BUG FIX followup` | Non-UI stragglers surfaced after UI slices, final repo-wide gate | `tests/unit/admin/*`, `tests/unit/cli/*`, `tests/unit/config/*`, `tests/unit/plugins/*`, any remaining root type/lint failures |
+
+`P128` is complete as of 2026-04-11. `P129-T1` is the next active quality slice and starts from a clean repo-wide lint/type baseline.
 
 ## P129 Slice Map
 

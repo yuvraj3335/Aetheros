@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import {
   ApiError,
   alertsQueryOptions,
@@ -26,7 +26,10 @@ import {
 import type {
   ApiErrorResponse,
   ApplyConfigRequest,
+  ApplyConfigResponse,
   ConfigUpdateRequest,
+  ConfigUpdateResponse,
+  RecipeApplyResponse,
   RecipeApplyRequest,
   RollbackConfigRequest,
   RollbackConfigResponse,
@@ -84,7 +87,17 @@ export function useConfigHistoryQuery() {
   return useQuery(configHistoryQueryOptions());
 }
 
-export function useApplyLoggingConfigMutation() {
+type ApiSafeMutationResponse<TBody> = {
+  ok: boolean;
+  status: number;
+  body: TBody | ApiErrorResponse | null;
+};
+
+export function useApplyLoggingConfigMutation(): UseMutationResult<
+  ApiSafeMutationResponse<ApplyConfigResponse>,
+  Error,
+  ApplyConfigRequest
+> {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -104,7 +117,11 @@ export function useApplyLoggingConfigMutation() {
   });
 }
 
-export function useApplyRecipeMutation() {
+export function useApplyRecipeMutation(): UseMutationResult<
+  ApiSafeMutationResponse<RecipeApplyResponse>,
+  Error,
+  RecipeApplyRequest
+> {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -204,7 +221,11 @@ export function useRollbackLoggingConfigMutation() {
   });
 }
 
-export function useUpdateGlobalConfigMutation() {
+export function useUpdateGlobalConfigMutation(): UseMutationResult<
+  ApiSafeMutationResponse<ConfigUpdateResponse>,
+  Error,
+  ConfigUpdateRequest
+> {
   const queryClient = useQueryClient();
 
   return useMutation({

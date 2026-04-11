@@ -87,7 +87,7 @@ describe('logging plugin hook helpers', () => {
 
   it('swaps to the next runtime before waiting on previous sink cleanup during reload', async () => {
     const enqueueTargets: string[] = [];
-    let releaseFirstClose: (() => void) | null = null;
+    let releaseFirstClose!: () => void;
     let firstCloseStarted: (() => void) | null = null;
     const firstClosePending = new Promise<void>((resolve) => {
       firstCloseStarted = resolve;
@@ -170,7 +170,7 @@ describe('logging plugin hook helpers', () => {
 
       expect(enqueueTargets).toEqual(['second-sink']);
 
-      releaseFirstClose?.();
+      releaseFirstClose();
       await reloadPromise;
     } finally {
       await resetLoggingPluginState(state);

@@ -3,7 +3,7 @@ import http from 'node:http';
 import { ProxyManager, buildProxyPath, parseTargetUrl, stripHopByHopHeaders } from '../../../src/core/proxy.js';
 import { createContext } from '../../../src/core/context.js';
 
-type InternalAgent = http.Agent & { options: http.AgentOptions };
+type InternalAgent = http.Agent & { options: http.AgentOptions & { keepAliveTimeout?: number } };
 
 function startTestBackend(handler: http.RequestListener): Promise<{ server: http.Server; port: number }> {
   return new Promise((resolve) => {

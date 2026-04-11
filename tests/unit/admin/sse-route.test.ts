@@ -5,6 +5,7 @@ import { resolveSseRouteSettings } from '../../../src/admin/routes/sse.js';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
 import type { CapturedEvent } from '../../../src/plugins/logging/event-inspector.js';
+import type { RuleMatchStats } from '../../../src/rules/engine.js';
 
 function createBaseConfig(): AetherosConfig {
   return {
@@ -297,14 +298,14 @@ describe('Admin SSE route', () => {
   let eventsRef: { current: CapturedEvent[] };
   let runtimeStateRef: { current: ReturnType<typeof createRuntimeState> };
   let rulesRef: { current: RuleConfig[] };
-  let ruleStatsRef: { current: Array<{ id: string; totalMatches: number; lastMatchAt: number | null }> };
+  let ruleStatsRef: { current: RuleMatchStats[] };
 
   beforeEach(async () => {
     registry = new PluginRegistry();
     eventsRef = { current: [createEvent(1, '/orders')] };
     runtimeStateRef = { current: createRuntimeState('healthy', eventsRef.current) };
     rulesRef = { current: [...createBaseConfig().rules] };
-    ruleStatsRef = { current: [{ id: 'rule-1', totalMatches: 1, lastMatchAt: Date.now() }] };
+    ruleStatsRef = { current: [{ id: 'rule-1', plugin: 'logging', enabled: true, totalMatches: 1, lastMatchAt: Date.now() }] };
 
     registry.register(createStreamingPlugin(runtimeStateRef, eventsRef));
     await registry.updateConfig('logging', { preset: 'service' });
@@ -373,7 +374,7 @@ describe('Admin SSE route', () => {
 
     eventsRef.current = [createEvent(2, '/checkout'), ...eventsRef.current];
     runtimeStateRef.current = createRuntimeState('degraded', eventsRef.current);
-    ruleStatsRef.current = [{ id: 'rule-1', totalMatches: 3, lastMatchAt: Date.now() }];
+    ruleStatsRef.current = [{ id: 'rule-1', plugin: 'logging', enabled: true, totalMatches: 3, lastMatchAt: Date.now() }];
 
     const deltaResponse = await fetch(`${baseUrl}/sse`);
     const deltaEvents = await readSseEvents(deltaResponse, {

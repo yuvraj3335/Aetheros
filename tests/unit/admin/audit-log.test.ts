@@ -8,6 +8,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AdminConfig } from '../../../src/config/schema.js';
 import {
+  type AdminAuditEntry,
   computeAdminAuditEntryHmac,
   createAdminAuditLog,
   queryAdminAuditEntries,
@@ -133,15 +134,7 @@ describe('admin audit log', () => {
     const lines = fs.readFileSync(filePath, 'utf8').trim().split('\n');
     expect(lines).toHaveLength(1);
 
-    const entry = JSON.parse(lines[0]) as {
-      timestamp: string;
-      actor: string;
-      action: string;
-      before: unknown;
-      after: unknown;
-      sourceIp: string;
-      hmac: string;
-    };
+    const entry = JSON.parse(lines[0]) as AdminAuditEntry;
 
     expect(entry).toMatchObject({
       actor: 'ops-primary',
@@ -291,7 +284,7 @@ describe('admin audit log', () => {
     const requestStarted = new Promise<void>((resolve) => {
       signalRequestStarted = resolve;
     });
-    let releaseResponse: (() => void) | null = null;
+    let releaseResponse!: () => void;
     const server = http.createServer(async (_request, response) => {
       signalRequestStarted?.();
       await new Promise<void>((release) => {
@@ -331,7 +324,7 @@ describe('admin audit log', () => {
     ])).resolves.toBe('resolved');
 
     await requestStarted;
-    releaseResponse?.();
+    releaseResponse();
     await waitFor(() => adminLogger.error.mock.calls.length > 0);
     expect(adminLogger.error).toHaveBeenCalledWith(
       expect.objectContaining({

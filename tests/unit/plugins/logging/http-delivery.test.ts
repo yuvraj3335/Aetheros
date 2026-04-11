@@ -66,7 +66,7 @@ describe('logging HTTP delivery manager', () => {
       flushPromise: Promise<boolean> | null;
       close(options?: { flushTimeoutMs?: number }): Promise<void>;
     };
-    let resolveFlush: ((value: boolean) => void) | null = null;
+    let resolveFlush!: (value: boolean) => void;
 
     sink.queue = [{
       event: { msg: 'pending' },
@@ -83,7 +83,7 @@ describe('logging HTTP delivery manager', () => {
     const persistSpy = vi.spyOn(sink as object as { persistOrDrop: (entries: unknown[], reason: string) => Promise<void> }, 'persistOrDrop').mockResolvedValue(undefined);
 
     await sink.close({ flushTimeoutMs: 10 });
-    resolveFlush?.(false);
+    resolveFlush(false);
 
     expect(persistSpy).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ bytes: 17 })]),

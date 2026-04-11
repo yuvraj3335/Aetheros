@@ -1,3 +1,4 @@
+import type { LoggingConfig } from '../plugins/logging/types.js';
 import type { OutputRoutingConfig, TransportTlsConfig } from '../plugins/logging/transports.js';
 
 export const MAX_NETWORK_PORT = 65_535;
@@ -142,14 +143,14 @@ export interface AdminRateLimitConfig {
   authFailures?: AdminAuthFailureRateLimitConfig;
 }
 
-export interface PluginEntry {
+export interface PluginEntry<TConfig = Record<string, unknown>> {
   enabled: boolean;
   priority: number;
-  config: Record<string, unknown>;
+  config: TConfig;
 }
 
 export interface PluginsConfig {
-  logging?: PluginEntry;
+  logging?: PluginEntry<LoggingConfig>;
 }
 
 export interface RuleMatch {

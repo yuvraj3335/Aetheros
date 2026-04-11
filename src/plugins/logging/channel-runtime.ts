@@ -172,8 +172,23 @@ function normalizeCloseError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
+interface CloseableRuntimeManager {
+  close(options?: { flushTimeoutMs?: number }): Promise<void>;
+}
+
+interface CloseableRuntimeSink {
+  instance: {
+    close(): Promise<void>;
+  };
+}
+
 export async function closeChannelRuntime(
-  runtime: ChannelRuntime,
+  runtime: {
+    logger: Logger | null;
+    httpDeliveryManager: CloseableRuntimeManager | null;
+    otlpDeliveryManager: CloseableRuntimeManager | null;
+    sinks: CloseableRuntimeSink[];
+  },
   options: { ignoreErrors?: boolean; flushTimeoutMs?: number } = {},
 ): Promise<void> {
   const errors: Error[] = [];

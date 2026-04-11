@@ -1,4 +1,5 @@
 import * as React from 'react';
+import type { JSX } from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { XIcon } from 'lucide-react';
 import { BODY_TEXT_CLASS, SECTION_TITLE_CLASS } from '../../lib/ui-classnames.js';

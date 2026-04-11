@@ -72,11 +72,13 @@ describe('keys service', () => {
     service.createKey({
       name: 'ops-primary',
       role: 'admin',
+      scopes: [],
     });
 
     expect(() => service.createKey({
       name: 'ops-primary',
       role: 'viewer',
+      scopes: [],
     })).toThrow('Admin API key name "ops-primary" already exists');
   });
 });

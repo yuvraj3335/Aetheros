@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HealthTransitionTracker } from '../../../../src/plugins/logging/delivery-metrics.js';
 import { createEventsService } from '../../../../src/admin/services/events.js';
 import { createMetricsService } from '../../../../src/admin/services/metrics.js';
-import { createPluginCatalogWithLogging } from './helpers.js';
+import { createMockLoggingRuntimeState, createPluginCatalogWithLogging } from './helpers.js';
 
 function createDeliveryHealth(health: 'healthy' | 'degraded') {
   return {
@@ -137,9 +137,9 @@ describe('events and metrics services', () => {
 
   it('mutes active metric alerts without mutating logging config', () => {
     const { plugin } = createPluginCatalogWithLogging();
-    plugin.getRuntimeState.mockReturnValue({
+    plugin.getRuntimeState.mockReturnValue(createMockLoggingRuntimeState({
       deliveryHealth: createDeliveryHealth('degraded'),
-    });
+    }));
     const service = createMetricsService({
       logging: plugin,
       metricsTracker: new HealthTransitionTracker(),
@@ -155,9 +155,9 @@ describe('events and metrics services', () => {
 
   it('updates alert thresholds through the validated logging config path', async () => {
     const { plugin } = createPluginCatalogWithLogging();
-    plugin.getRuntimeState.mockReturnValue({
+    plugin.getRuntimeState.mockReturnValue(createMockLoggingRuntimeState({
       deliveryHealth: createDeliveryHealth('degraded'),
-    });
+    }));
     const service = createMetricsService({
       logging: plugin,
       metricsTracker: new HealthTransitionTracker(),

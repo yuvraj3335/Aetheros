@@ -111,7 +111,7 @@ describe('logging OTLP delivery manager', () => {
       flushPromise: Promise<boolean> | null;
       close(options?: { flushTimeoutMs?: number }): Promise<void>;
     };
-    let resolveFlush: ((value: boolean) => void) | null = null;
+    let resolveFlush!: (value: boolean) => void;
 
     const event = createEvent({ requestId: 'pending-shutdown', correlationId: 'pending-shutdown' });
     sink.queue = [{
@@ -128,7 +128,7 @@ describe('logging OTLP delivery manager', () => {
     const persistSpy = vi.spyOn(sink as object as { persistOrDrop: (entries: unknown[], reason: string) => Promise<void> }, 'persistOrDrop').mockResolvedValue(undefined);
 
     await sink.close({ flushTimeoutMs: 10 });
-    resolveFlush?.(false);
+    resolveFlush(false);
 
     expect(persistSpy).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ bytes: 128 })]),
