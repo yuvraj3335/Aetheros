@@ -396,6 +396,9 @@ describe('React operator UI pages', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-04-12T12:00:00.000Z'));
 
+    const fixtures = createOperatorUiFixtures();
+    fixtures.hubAvailable = true;
+    installOperatorUiMocks(fixtures);
     renderOperatorUiAt('/ui/fleet');
 
     await screen.findByRole('heading', { name: 'Fleet overview' });
@@ -2827,6 +2830,107 @@ describe('React operator UI pages', () => {
 
     expect(await screen.findByRole('button', { name: 'Logging config applied.' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled();
+  });
+
+  it('shows a hub push action on the configuration route and fans editor JSON out through the hub endpoint', async () => {
+    const fixtures = createOperatorUiFixtures();
+    fixtures.hubAvailable = true;
+
+    let pushRequestBody: Record<string, unknown> | null = null;
+    installOperatorUiMocks(fixtures, (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/config' && method === 'GET') {
+        return jsonResponse({
+          message: 'Fleet hub mode does not expose a single sidecar config snapshot.',
+        });
+      }
+
+      if (requestUrl.pathname === '/plugins/logging' && method === 'GET') {
+        return apiErrorResponse('hub has no local logging plugin', 404);
+      }
+
+      if (requestUrl.pathname === '/plugins/logging/config/history' && method === 'GET') {
+        return apiErrorResponse('hub has no local config history', 404);
+      }
+
+      if (requestUrl.pathname === '/hub/push-config' && method === 'POST') {
+        pushRequestBody = typeof init?.body === 'string'
+          ? JSON.parse(init.body) as Record<string, unknown>
+          : null;
+
+        return jsonResponse({
+          ok: true,
+          summary: {
+            total: 2,
+            succeeded: 1,
+            failed: 1,
+          },
+          results: [
+            {
+              instanceId: 'instance-use1',
+              instanceName: 'Edge us-east-1',
+              url: 'https://hub-use1.example.internal:9090',
+              status: 'ok',
+              revisionId: 'logging-cfg-9',
+            },
+            {
+              instanceId: 'instance-west-2',
+              instanceName: '',
+              url: 'https://hub-west-2.example.internal:9090',
+              status: 'error',
+              revisionId: null,
+              error: 'Connection refused',
+            },
+          ],
+        });
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    expect(await screen.findByText(/Fleet hub mode is active/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Push to all' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Apply config' })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Change summary'), {
+      target: {
+        value: 'Promote the new fleet routing draft',
+      },
+    });
+    fireEvent.change(screen.getByLabelText('Logging config JSON'), {
+      target: {
+        value: JSON.stringify({
+          preset: 'service',
+          level: 'warn',
+          outputs: {
+            http: [],
+          },
+        }, null, 2),
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Push to all' }));
+
+    await waitFor(() => {
+      expect(pushRequestBody).toEqual({
+        format: 'json',
+        content: JSON.stringify({
+          preset: 'service',
+          level: 'warn',
+          outputs: {
+            http: [],
+          },
+        }, null, 2),
+        actor: 'operator-ui',
+        changeSummary: 'Promote the new fleet routing draft',
+      });
+    });
+
+    expect(await screen.findByRole('button', { name: 'Pushed logging config to 1 of 2 registered instances.' })).toBeInTheDocument();
+    expect(screen.getByText(/fleet push reached 1 of 2 registered instances/i)).toBeInTheDocument();
+    expect(screen.getByText(/Connection refused/i)).toBeInTheDocument();
   });
 
   it('rehydrates the configuration editor from the persisted apply result instead of leaving a stale draft visible', async () => {

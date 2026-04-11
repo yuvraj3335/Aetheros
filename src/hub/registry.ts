@@ -83,6 +83,15 @@ export class HubInstanceRegistry {
     return this.instances.size;
   }
 
+  updateConfigVersion(instanceId: string, configVersion: string | null): void {
+    const record = this.instances.get(instanceId);
+    if (!record) {
+      return;
+    }
+
+    record.configVersion = configVersion;
+  }
+
   private prune(now: Date): void {
     for (const [instanceId, record] of this.instances.entries()) {
       if (isExpired(record, now)) {

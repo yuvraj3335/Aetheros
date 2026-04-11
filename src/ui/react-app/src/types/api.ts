@@ -239,6 +239,14 @@ export type HubInstancesResponse = Shared.HubInstancesResponse;
 
 export type HubInstanceHealthResponse = Shared.HubInstanceHealthResponse;
 
+export type HubConfigPushRequest = Shared.HubConfigPushRequest;
+
+export type HubConfigPushSummary = Shared.HubConfigPushSummary;
+
+export type HubConfigPushResult = Shared.HubConfigPushResult;
+
+export type HubConfigPushResponse = Shared.HubConfigPushResponse;
+
 export type ClearEventsResponse = Shared.EventsClearResponse;
 
 export type SimulateRequest = Shared.EventsSimulateRequest;

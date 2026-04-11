@@ -789,6 +789,7 @@ const BASE_FIXTURE_RESPONSES = {
   adminKeys: {
     keys: clone(BASE_ADMIN_KEYS),
   },
+  hubAvailable: false,
   hubInstances: {
     instances: [
       {
@@ -1854,7 +1855,46 @@ export function installOperatorUiMocks(
       return jsonResponse(fixtures.adminKeys);
     }
     if (requestUrl.pathname === '/hub/instances' && method === 'GET') {
+      if (!fixtures.hubAvailable) {
+        return new Response(JSON.stringify({ error: 'hub unavailable' }), {
+          status: 404,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
       return jsonResponse(fixtures.hubInstances);
+    }
+    if (requestUrl.pathname === '/hub/push-config' && method === 'POST') {
+      if (!fixtures.hubAvailable) {
+        return new Response(JSON.stringify({ error: 'hub unavailable' }), {
+          status: 404,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      const revisionId = `fleet-push-${fixtures.hubInstances.instances.length || 1}`;
+      fixtures.hubInstances.instances.forEach((instance) => {
+        instance.configVersion = revisionId;
+      });
+
+      return jsonResponse({
+        ok: true,
+        summary: {
+          total: fixtures.hubInstances.instances.length,
+          succeeded: fixtures.hubInstances.instances.length,
+          failed: 0,
+        },
+        results: fixtures.hubInstances.instances.map((instance) => ({
+          instanceId: instance.instanceId,
+          instanceName: instance.instanceName,
+          url: instance.adminUrl,
+          status: 'ok',
+          revisionId,
+        })),
+      });
     }
     if (requestUrl.pathname === '/admin/keys' && method === 'POST') {
       const body = typeof init?.body === 'string'

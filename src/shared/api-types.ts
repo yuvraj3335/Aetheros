@@ -73,6 +73,10 @@ export type GeneratedContractAssertions = [
   AssertTrue<IsAssignable<Generated['HubInstanceSummary'], HubInstanceSummary>>,
   AssertTrue<IsAssignable<Generated['HubInstancesResponse'], HubInstancesResponse>>,
   AssertTrue<IsAssignable<Generated['HubInstanceHealthResponse'], HubInstanceHealthResponse>>,
+  AssertTrue<IsAssignable<Generated['HubConfigPushRequest'], HubConfigPushRequest>>,
+  AssertTrue<IsAssignable<Generated['HubConfigPushSummary'], HubConfigPushSummary>>,
+  AssertTrue<IsAssignable<Generated['HubConfigPushResult'], HubConfigPushResult>>,
+  AssertTrue<IsAssignable<Generated['HubConfigPushResponse'], HubConfigPushResponse>>,
   AssertTrue<IsAssignable<Generated['HealthTransition'], HealthTransition>>,
   AssertTrue<IsAssignable<Generated['MetricsJsonResponse'], DeliveryMetricsSnapshot>>,
   AssertTrue<IsAssignable<Generated['LoggingChannelSamplingResponse'], ChannelSamplingSnapshot>>,
@@ -145,6 +149,36 @@ export interface HubInstancesResponse {
 export interface HubInstanceHealthResponse {
   instance: Omit<HubInstanceSummary, 'health'>;
   health: HubInstanceHealthSummary;
+}
+
+export type HubConfigPushFormat = 'yaml' | 'json';
+
+export interface HubConfigPushRequest {
+  format: HubConfigPushFormat;
+  content: string;
+  actor?: string;
+  changeSummary?: string;
+}
+
+export interface HubConfigPushSummary {
+  total: number;
+  succeeded: number;
+  failed: number;
+}
+
+export interface HubConfigPushResult {
+  instanceId: string;
+  instanceName: string;
+  url: string;
+  status: 'ok' | 'error';
+  revisionId: string | null;
+  error?: string;
+}
+
+export interface HubConfigPushResponse {
+  ok: true;
+  summary: HubConfigPushSummary;
+  results: HubConfigPushResult[];
 }
 
 export interface ConfigUnavailableResponse {

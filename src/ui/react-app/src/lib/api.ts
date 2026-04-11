@@ -29,6 +29,8 @@ import type {
   ConfigValidationResponse,
   ConfigResponse,
   HealthResponse,
+  HubConfigPushRequest,
+  HubConfigPushResponse,
   HubInstancesResponse,
   LoggingPluginDetail,
   MetricsAlertMuteRequest,
@@ -542,6 +544,13 @@ export const api = {
 
   getHubInstances(requestInit?: RequestInit): Promise<HubInstancesResponse> {
     return requestJson<HubInstancesResponse>('/hub/instances', requestInit);
+  },
+
+  pushHubConfig(payload: HubConfigPushRequest): Promise<HubConfigPushResponse> {
+    return requestJson<HubConfigPushResponse>('/hub/push-config', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   createAdminKey(payload: AdminKeyCreateRequest): Promise<AdminKeyCreateResponse> {

@@ -104,6 +104,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+  /hub/push-config:
+    post:
+      operationId: pushHubConfig
+      tags: [Hub]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HubConfigPushRequest'
+      responses:
+        '200':
+          description: Fleet config push results for each currently registered instance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HubConfigPushResponse'
+        '400':
+          description: Invalid fleet config payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Fleet config push failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /audit:
     get:
       operationId: getAuditEntries
@@ -2035,6 +2064,68 @@ components:
         health:
           $ref: '#/components/schemas/HubInstanceHealthSummary'
       required: [instance, health]
+      additionalProperties: false
+    HubConfigPushFormat:
+      type: string
+      enum: [yaml, json]
+    HubConfigPushRequest:
+      type: object
+      properties:
+        format:
+          $ref: '#/components/schemas/HubConfigPushFormat'
+        content:
+          type: string
+        actor:
+          type: string
+        changeSummary:
+          type: string
+      required: [format, content]
+      additionalProperties: false
+    HubConfigPushSummary:
+      type: object
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        succeeded:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+      required: [total, succeeded, failed]
+      additionalProperties: false
+    HubConfigPushResult:
+      type: object
+      properties:
+        instanceId:
+          type: string
+        instanceName:
+          type: string
+        url:
+          type: string
+        status:
+          type: string
+          enum: [ok, error]
+        revisionId:
+          $ref: '#/components/schemas/NullableString'
+        error:
+          type: string
+      required: [instanceId, instanceName, url, status, revisionId]
+      additionalProperties: false
+    HubConfigPushResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        summary:
+          $ref: '#/components/schemas/HubConfigPushSummary'
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/HubConfigPushResult'
+      required: [ok, summary, results]
       additionalProperties: false
     ServerConfig:
       type: object

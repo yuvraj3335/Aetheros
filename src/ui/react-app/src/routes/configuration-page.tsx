@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import {
   useEffect,
   type JSX,
@@ -16,7 +17,7 @@ import {
   useUpdateGlobalConfigMutation,
 } from '../hooks/use-operator-data.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
-import { api } from '../lib/api.js';
+import { ApiError, api, hubInstancesQueryOptions } from '../lib/api.js';
 import { buildConfigValidationLineAnnotations } from '../lib/config-validation-annotations.js';
 import { downloadTextFile, parseJsonText } from '../lib/logging-config.js';
 import { cn, formatBytes, formatMs, formatNumber, formatRelativeTime, formatTime } from '../lib/format.js';
@@ -34,6 +35,7 @@ import type {
   ConfigHistoryDiffResponse,
   ConfigHistoryRevisionResponse,
   ConfigImportResponse,
+  HubConfigPushResponse,
   ConfigValidationResponse,
 } from '../types/api.js';
 import {
@@ -503,6 +505,11 @@ export function ConfigurationPage(): JSX.Element {
   const rollbackMutation = useRollbackLoggingConfigMutation();
   const { pushToast } = useOperatorUiState();
   const importSourceInputId = useId();
+  const hubProbeQuery = useQuery({
+    ...hubInstancesQueryOptions(),
+    retry: false,
+    refetchInterval: false,
+  });
 
   const [configTab, setConfigTab] = useState<'editor' | 'history' | 'import-export' | 'rules'>('editor');
   const [configText, setConfigText] = useState('');
@@ -530,6 +537,8 @@ export function ConfigurationPage(): JSX.Element {
   const [validationResult, setValidationResult] = useState<ConfigValidationResponse | null>(null);
   const [validationBusy, setValidationBusy] = useState(false);
   const [validationReviewOpen, setValidationReviewOpen] = useState(false);
+  const [fleetPushBusy, setFleetPushBusy] = useState(false);
+  const [fleetPushResult, setFleetPushResult] = useState<HubConfigPushResponse | null>(null);
 
   const configSnapshot = useMemo(() => {
     const config = configQuery.data;
@@ -558,9 +567,16 @@ export function ConfigurationPage(): JSX.Element {
     ? pendingImportReview.response.warnings
     : [];
   const exportWarnings = Array.isArray(exportPreview?.warnings) ? exportPreview.warnings : [];
-  const editorIsDirty = savedConfigText !== '' && configText !== savedConfigText;
+  const editorIsDirty = configText !== '' && configText !== savedConfigText;
   const proxyTimeoutIsDirty = savedProxyTimeoutText !== '' && proxyTimeoutText !== savedProxyTimeoutText;
   const otelExportSupported = hasOtelExportableOutputs(configLoaded as LoggingConfig | null | undefined);
+  const hubModeDetected = hubProbeQuery.status === 'success';
+  const hubRegisteredInstances = hubProbeQuery.data?.instances ?? [];
+  const hubRegisteredInstanceCount = hubRegisteredInstances.length;
+  const hubProbeError = hubProbeQuery.error;
+  const hubDetectionFailed = hubProbeQuery.isError
+    && !(hubProbeError instanceof ApiError && hubProbeError.status === 404);
+  const failedFleetPushResults = fleetPushResult?.results.filter((result) => result.status === 'error') ?? [];
 
   useEffect(() => {
     if (!configLoaded) {
@@ -644,8 +660,8 @@ export function ConfigurationPage(): JSX.Element {
     }
   }, [validationResult]);
 
-  const configLoading = pluginQuery.isLoading && !configLoaded;
-  const configUnavailable = pluginQuery.isError && !configLoaded;
+  const configLoading = pluginQuery.isLoading && !configLoaded && !hubModeDetected;
+  const configUnavailable = pluginQuery.isError && !configLoaded && !hubModeDetected;
   const globalConfigLoading = configQuery.isLoading && !configQuery.data;
   const globalConfigRequestFailed = configQuery.isError && !configQuery.data;
   const historyLoading = historyQuery.isLoading && !historyQuery.data;
@@ -669,6 +685,12 @@ export function ConfigurationPage(): JSX.Element {
     setImportFormat((current) => inferImportFormat(file.name, current));
     setImportPreview(null);
     setPendingImportReview(null);
+  };
+
+  const updateConfigEditor = (value: string) => {
+    setConfigText(value);
+    setValidationResult(null);
+    setFleetPushResult(null);
   };
 
   const applyConfig = async () => {
@@ -744,6 +766,51 @@ export function ConfigurationPage(): JSX.Element {
     }
   };
 
+  const pushConfigToFleet = async () => {
+    const parsed = parseConfigEditorDocument(configText);
+    if (!parsed.ok) {
+      pushToast(parsed.error, 'error');
+      return;
+    }
+
+    setFleetPushBusy(true);
+    setFleetPushResult(null);
+
+    try {
+      const response = await api.pushHubConfig({
+        format: 'json',
+        content: serializeLoggingConfig(parsed.value as LoggingConfig),
+        actor: 'operator-ui',
+        changeSummary: changeSummary.trim() || 'Pushed logging config from the fleet hub',
+      });
+
+      setFleetPushResult(response);
+
+      if (response.summary.failed === 0) {
+        const nextConfigText = serializeLoggingConfig(parsed.value as LoggingConfig);
+        setSavedConfigText(nextConfigText);
+        setConfigText(nextConfigText);
+        setChangeSummary('');
+        pushToast(
+          response.summary.total === 1
+            ? 'Pushed logging config to 1 registered instance.'
+            : `Pushed logging config to ${response.summary.total} registered instances.`,
+          'success',
+        );
+        return;
+      }
+
+      pushToast(
+        `Pushed logging config to ${response.summary.succeeded} of ${response.summary.total} registered instances.`,
+        'warning',
+      );
+    } catch (error) {
+      pushToast(getRequestErrorMessage(error, 'Failed to push config to the fleet hub'), 'error');
+    } finally {
+      setFleetPushBusy(false);
+    }
+  };
+
   const translateImportConfig = async () => {
     if (!importSourceText.trim()) {
       pushToast('Paste a config or drop a file before translating.', 'error');
@@ -789,9 +856,8 @@ export function ConfigurationPage(): JSX.Element {
       return;
     }
 
-    setConfigText(serializeLoggingConfig(importPreview.config as LoggingConfig));
+    updateConfigEditor(serializeLoggingConfig(importPreview.config as LoggingConfig));
     setChangeSummary((current) => current.trim() || `Imported ${importFormat.toUpperCase()} config from the Configuration page`);
-    setValidationResult(null);
     pushToast('Imported config loaded into the editor. Review it, then apply when ready.', 'success');
   };
 
@@ -857,13 +923,15 @@ export function ConfigurationPage(): JSX.Element {
   };
 
   const resetConfigEditor = () => {
-    if (!configLoaded) {
-      return;
-    }
-
     setConfigText(savedConfigText);
     setValidationResult(null);
-    pushToast('Editor reset to the last saved logging config.', 'info');
+    setFleetPushResult(null);
+    pushToast(
+      savedConfigText
+        ? 'Editor reset to the last saved logging config.'
+        : 'Editor cleared.',
+      'info',
+    );
   };
 
   const applyProxyTimeout = async () => {
@@ -927,7 +995,9 @@ export function ConfigurationPage(): JSX.Element {
         : 'Needs fixes'
       : editorIsDirty
         ? 'Unsaved changes'
-        : configLoaded
+        : hubModeDetected
+          ? 'Ready for fleet push'
+          : configLoaded
           ? 'Synced to saved config'
           : 'Loading live config';
 
@@ -986,9 +1056,42 @@ export function ConfigurationPage(): JSX.Element {
           {configLoading ? (
             <Notice tone="info">Loading the current logging config from the admin API.</Notice>
           ) : null}
+          {hubModeDetected ? (
+            <Notice tone="info">
+              Fleet hub mode is active. Paste or import logging config JSON here, then push it to the registered instances instead of applying it locally.
+            </Notice>
+          ) : null}
+          {hubModeDetected && hubRegisteredInstanceCount === 0 ? (
+            <Notice tone="warning">
+              This hub has no registered instances yet, so fleet push is disabled until the first sidecar heartbeat arrives.
+            </Notice>
+          ) : null}
+          {hubDetectionFailed ? (
+            <Notice tone="warning">
+              Aetheros could not verify fleet hub mode from <code className={MONO_TEXT_CLASS}>/hub/instances</code>. Local configuration actions are still available.
+            </Notice>
+          ) : null}
           {editorIsDirty && configTab === 'editor' ? (
             <Notice tone="warning">
               The editor contains unsaved changes. Apply them or reset to the last saved config before relying on exports or history details from this page.
+            </Notice>
+          ) : null}
+          {configTab === 'editor' && fleetPushResult ? (
+            <Notice tone={fleetPushResult.summary.failed > 0 ? 'warning' : 'info'}>
+              {fleetPushResult.summary.failed > 0
+                ? `Fleet push reached ${fleetPushResult.summary.succeeded} of ${fleetPushResult.summary.total} registered instances. Review the failed targets below before retrying.`
+                : fleetPushResult.summary.total === 1
+                  ? 'Fleet push reached the only registered instance successfully.'
+                  : `Fleet push reached all ${fleetPushResult.summary.total} registered instances successfully.`}
+              {failedFleetPushResults.length > 0 ? (
+                <ul className={COMPACT_LIST_CLASS}>
+                  {failedFleetPushResults.map((result) => (
+                    <li key={`${result.instanceId}-${result.url}`}>
+                      <code className={MONO_TEXT_CLASS}>{result.url}</code>: {result.error ?? 'Push failed'}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </Notice>
           ) : null}
           {configTab === 'history' && historyLoading ? (
@@ -1042,6 +1145,11 @@ export function ConfigurationPage(): JSX.Element {
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[var(--border-subtle)] pb-4">
                 <Badge tone={validationTone}>{validationStatus}</Badge>
                 <span className="text-[0.8rem] text-[var(--text-muted)]">Revision: {currentRevisionId ?? 'none'}</span>
+                {hubModeDetected ? (
+                  <span className="text-[0.8rem] text-[var(--text-muted)]">
+                    Registered instances: {formatNumber(hubRegisteredInstanceCount)}
+                  </span>
+                ) : null}
                 {changeSummary.trim() && (
                   <span className="text-[0.8rem] text-[var(--text-muted)]">{changeSummary}</span>
                 )}
@@ -1149,8 +1257,7 @@ export function ConfigurationPage(): JSX.Element {
                   rows={22}
                   value={configText}
                   onChange={(event) => {
-                    setConfigText(event.currentTarget.value);
-                    setValidationResult(null);
+                    updateConfigEditor(event.currentTarget.value);
                   }}
                 />
               </Field>
@@ -1216,13 +1323,26 @@ export function ConfigurationPage(): JSX.Element {
 
               {/* Sticky action bar */}
               <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg)] py-4">
-                <Button busy={applyMutation.isPending} disabled={configTextValidationError != null} tone="primary" onClick={applyConfig}>
-                  Apply config
-                </Button>
-                <Button busy={validationBusy} disabled={configTextValidationError != null} onClick={() => void validateConfig()}>
-                  Validate
-                </Button>
-                <Button disabled={!editorIsDirty || !configLoaded} onClick={resetConfigEditor}>
+                {hubModeDetected ? (
+                  <Button
+                    busy={fleetPushBusy}
+                    disabled={configTextValidationError != null || hubRegisteredInstanceCount === 0}
+                    tone="primary"
+                    onClick={() => void pushConfigToFleet()}
+                  >
+                    Push to all
+                  </Button>
+                ) : (
+                  <>
+                    <Button busy={applyMutation.isPending} disabled={configTextValidationError != null} tone="primary" onClick={applyConfig}>
+                      Apply config
+                    </Button>
+                    <Button busy={validationBusy} disabled={configTextValidationError != null} onClick={() => void validateConfig()}>
+                      Validate
+                    </Button>
+                  </>
+                )}
+                <Button disabled={!editorIsDirty} onClick={resetConfigEditor}>
                   Reset
                 </Button>
               </div>

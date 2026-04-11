@@ -9,12 +9,16 @@ import {
   registerOperatorUiStatic,
 } from '../admin/ui-static.js';
 import { apiRequest, ensureApiSuccess } from '../cli/api-client.js';
+import { importLoggingConfig } from '../config/interop.js';
 import type { AdminHubHeartbeatPayload } from '../shared/api-types.js';
 import type {
   ApiErrorResponse,
   CapabilitiesResponse,
   ConfigGetResponse,
   HealthResponse,
+  HubConfigPushRequest,
+  HubConfigPushResponse,
+  HubConfigPushResult,
   HubInstanceHealthResponse,
   HubInstanceHealthSummary,
   HubInstanceSummary,
@@ -28,6 +32,12 @@ const DEFAULT_HUB_HOST = '127.0.0.1';
 const DEFAULT_HUB_PORT = 9191;
 const HUB_CONFIG_UNAVAILABLE_MESSAGE =
   'Fleet hub mode does not expose a single sidecar config snapshot.';
+const DEFAULT_HUB_PUSH_ACTOR = 'operator-ui';
+const DEFAULT_HUB_PUSH_CHANGE_SUMMARY = 'Pushed logging config from the fleet hub';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 function isHealthResponse(value: unknown): value is HealthResponse {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -79,6 +89,55 @@ async function probeInstanceHealth(
   } catch (error) {
     return buildUnavailableHealth(error);
   }
+}
+
+function resolveHubPushRequest(body: unknown): HubConfigPushRequest {
+  if (!isRecord(body)) {
+    throw new Error('Request body must be a JSON object');
+  }
+
+  const format = typeof body.format === 'string' ? body.format.trim().toLowerCase() : '';
+  if (format !== 'yaml' && format !== 'json') {
+    throw new Error('format must be either "yaml" or "json"');
+  }
+
+  const content = typeof body.content === 'string' ? body.content : '';
+  if (!content.trim()) {
+    throw new Error('content must be a non-empty string');
+  }
+
+  return {
+    format,
+    content,
+    ...(typeof body.actor === 'string' && body.actor.trim().length > 0
+      ? { actor: body.actor.trim() }
+      : {}),
+    ...(typeof body.changeSummary === 'string' && body.changeSummary.trim().length > 0
+      ? { changeSummary: body.changeSummary.trim() }
+      : {}),
+  };
+}
+
+function resolvePushedConfigVersion(data: unknown): string | null {
+  if (!isRecord(data)) {
+    return null;
+  }
+
+  const revision = data.revision;
+  if (isRecord(revision) && typeof revision.id === 'string' && revision.id.trim().length > 0) {
+    return revision.id;
+  }
+
+  const configHistory = data.configHistory;
+  if (
+    isRecord(configHistory)
+    && typeof configHistory.currentRevisionId === 'string'
+    && configHistory.currentRevisionId.trim().length > 0
+  ) {
+    return configHistory.currentRevisionId;
+  }
+
+  return null;
 }
 
 export interface HubServerOptions {
@@ -191,6 +250,82 @@ export class HubServer {
       return reply.send({
         instance,
         health: await probeInstanceHealth(instance),
+      });
+    });
+
+    this.app.post<{
+      Body: HubConfigPushRequest;
+      Reply: HubConfigPushResponse | ApiErrorResponse;
+    }>('/hub/push-config', {
+      schema: getAdminRouteSchema('pushHubConfig'),
+    }, async (request, reply) => {
+      let hubPushRequest: HubConfigPushRequest;
+      try {
+        hubPushRequest = resolveHubPushRequest(request.body);
+      } catch (error) {
+        return reply.code(400).send({
+          error: getErrorMessage(error),
+        });
+      }
+
+      let importedConfig: ReturnType<typeof importLoggingConfig>;
+      try {
+        importedConfig = importLoggingConfig(
+          hubPushRequest.format,
+          hubPushRequest.content,
+        );
+      } catch (error) {
+        return reply.code(400).send({
+          error: `Failed to resolve fleet config payload: ${getErrorMessage(error)}`,
+        });
+      }
+
+      const instances = this.registry.list();
+      const results = await Promise.all(instances.map(async (instance) => {
+        try {
+          const response = await apiRequest('/plugins/logging/config/history/apply', 'POST', {
+            actor: hubPushRequest.actor ?? DEFAULT_HUB_PUSH_ACTOR,
+            changeSummary: hubPushRequest.changeSummary ?? DEFAULT_HUB_PUSH_CHANGE_SUMMARY,
+            config: importedConfig.config as Record<string, unknown>,
+          }, {
+            baseUrl: instance.adminUrl,
+          });
+          ensureApiSuccess(response, `Failed to push config to ${instance.adminUrl}`);
+
+          const revisionId = resolvePushedConfigVersion(response.data);
+          if (revisionId) {
+            this.registry.updateConfigVersion(instance.instanceId, revisionId);
+          }
+
+          return {
+            instanceId: instance.instanceId,
+            instanceName: instance.instanceName,
+            url: instance.adminUrl,
+            status: 'ok',
+            revisionId,
+          } satisfies HubConfigPushResult;
+        } catch (error) {
+          return {
+            instanceId: instance.instanceId,
+            instanceName: instance.instanceName,
+            url: instance.adminUrl,
+            status: 'error',
+            revisionId: null,
+            error: getErrorMessage(error),
+          } satisfies HubConfigPushResult;
+        }
+      }));
+
+      const succeeded = results.filter((result) => result.status === 'ok').length;
+
+      return reply.send({
+        ok: true,
+        summary: {
+          total: results.length,
+          succeeded,
+          failed: results.length - succeeded,
+        },
+        results,
       });
     });
 

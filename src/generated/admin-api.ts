@@ -70,6 +70,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hub/push-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pushHubConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -917,6 +933,34 @@ export interface components {
                 configVersion: components["schemas"]["NullableString"];
             };
             health: components["schemas"]["HubInstanceHealthSummary"];
+        };
+        /** @enum {string} */
+        HubConfigPushFormat: "yaml" | "json";
+        HubConfigPushRequest: {
+            format: components["schemas"]["HubConfigPushFormat"];
+            content: string;
+            actor?: string;
+            changeSummary?: string;
+        };
+        HubConfigPushSummary: {
+            total: number;
+            succeeded: number;
+            failed: number;
+        };
+        HubConfigPushResult: {
+            instanceId: string;
+            instanceName: string;
+            url: string;
+            /** @enum {string} */
+            status: "ok" | "error";
+            revisionId: components["schemas"]["NullableString"];
+            error?: string;
+        };
+        HubConfigPushResponse: {
+            /** @constant */
+            ok: true;
+            summary: components["schemas"]["HubConfigPushSummary"];
+            results: components["schemas"]["HubConfigPushResult"][];
         };
         ServerConfig: {
             port: number;
@@ -2048,6 +2092,48 @@ export interface operations {
                 };
             };
             /** @description Hub instance health lookup failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    pushHubConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HubConfigPushRequest"];
+            };
+        };
+        responses: {
+            /** @description Fleet config push results for each currently registered instance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubConfigPushResponse"];
+                };
+            };
+            /** @description Invalid fleet config payload. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Fleet config push failure. */
             default: {
                 headers: {
                     [name: string]: unknown;

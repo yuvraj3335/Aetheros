@@ -159,6 +159,7 @@ describe('admin OpenAPI integration', () => {
         '/hub/register': expect.any(Object),
         '/hub/instances': expect.any(Object),
         '/hub/instances/{id}/health': expect.any(Object),
+        '/hub/push-config': expect.any(Object),
         '/audit': expect.any(Object),
         '/config/validate': expect.any(Object),
         '/config/import': expect.any(Object),

@@ -263,4 +263,150 @@ describe('hub server', () => {
       },
     });
   });
+
+  it('pushes logging config to registered instances and returns a per-instance result summary', async () => {
+    const logger = pino({ level: 'silent' });
+    const registry = await createRegistry();
+
+    hub = new HubServer({
+      host: '127.0.0.1',
+      port: 0,
+      logger,
+    });
+    await hub.start();
+
+    const hubPort = hub.address?.port;
+    expect(hubPort).toBeTypeOf('number');
+
+    admin = new AdminServer({
+      host: '127.0.0.1',
+      port: 0,
+      logger,
+      registry,
+      config: {
+        ...createBaseConfig(),
+        admin: {
+          port: 0,
+          enabled: true,
+          hub: {
+            url: `http://127.0.0.1:${hubPort}/hub`,
+            heartbeatIntervalMs: 50,
+          },
+        },
+      },
+    });
+    await admin.start();
+
+    let liveInstance: {
+      instanceId: string;
+      adminUrl: string;
+      configVersion: string | null;
+    } | null = null;
+    await waitForCondition(async () => {
+      const response = await hub!.fastify.inject({
+        method: 'GET',
+        url: '/hub/instances',
+      });
+      const body = response.json() as {
+        instances?: Array<{
+          instanceId: string;
+          adminUrl: string;
+          configVersion: string | null;
+        }>;
+      };
+      liveInstance = body.instances?.[0] ?? null;
+      return liveInstance != null;
+    });
+    expect(liveInstance).not.toBeNull();
+
+    const unusedPort = await reserveUnusedPort();
+    await hub.fastify.inject({
+      method: 'POST',
+      url: '/hub/register',
+      headers: {
+        'content-type': 'application/json',
+      },
+      payload: {
+        instanceId: 'offline-instance',
+        adminUrl: `http://127.0.0.1:${unusedPort}`,
+        version: '1.0.0',
+        startedAt: '2026-04-12T10:00:00.000Z',
+        heartbeatIntervalMs: 1000,
+      },
+    });
+
+    const pushResponse = await hub.fastify.inject({
+      method: 'POST',
+      url: '/hub/push-config',
+      headers: {
+        'content-type': 'application/json',
+      },
+      payload: {
+        format: 'json',
+        content: JSON.stringify({
+          preset: 'service',
+          level: 'warn',
+          outputs: {
+            http: [],
+          },
+        }, null, 2),
+        actor: 'operator-ui',
+        changeSummary: 'Promote warn-level fleet draft',
+      },
+    });
+    expect(pushResponse.statusCode).toBe(200);
+    const pushBody = pushResponse.json() as {
+      summary: {
+        total: number;
+        succeeded: number;
+        failed: number;
+      };
+      results: Array<{
+        instanceId: string;
+        url: string;
+        status: 'ok' | 'error';
+        revisionId: string | null;
+        error?: string;
+      }>;
+    };
+
+    expect(pushBody.summary).toEqual({
+      total: 2,
+      succeeded: 1,
+      failed: 1,
+    });
+
+    const successfulResult = pushBody.results.find((result) => result.instanceId === liveInstance!.instanceId);
+    const failedResult = pushBody.results.find((result) => result.instanceId === 'offline-instance');
+
+    expect(successfulResult).toMatchObject({
+      url: liveInstance!.adminUrl,
+      status: 'ok',
+      revisionId: expect.any(String),
+    });
+    expect(failedResult).toMatchObject({
+      url: `http://127.0.0.1:${unusedPort}`,
+      status: 'error',
+      revisionId: null,
+      error: expect.stringContaining('Failed to connect to admin API'),
+    });
+
+    expect(registry.getConfig('logging')).toMatchObject({
+      preset: 'service',
+      level: 'warn',
+    });
+
+    const refreshedList = await hub.fastify.inject({
+      method: 'GET',
+      url: '/hub/instances',
+    });
+    const refreshedBody = refreshedList.json() as {
+      instances: Array<{
+        instanceId: string;
+        configVersion: string | null;
+      }>;
+    };
+    expect(refreshedBody.instances.find((instance) => instance.instanceId === liveInstance!.instanceId)?.configVersion)
+      .toBe(successfulResult?.revisionId ?? null);
+  });
 });
