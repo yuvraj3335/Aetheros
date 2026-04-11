@@ -129,6 +129,17 @@ interface BufferedCapturedEvent extends CapturedEvent {
   simulation?: InspectorSimulationRequestSnapshot;
 }
 
+function normalizeBufferSize(bufferSize: number | undefined): number {
+  const resolvedBufferSize = typeof bufferSize === 'number' && Number.isFinite(bufferSize)
+    ? bufferSize
+    : DEFAULT_BUFFER_SIZE;
+
+  return Math.max(
+    MIN_BUFFER_SIZE,
+    Math.min(MAX_BUFFER_SIZE, Math.floor(resolvedBufferSize)),
+  );
+}
+
 export class EventRingBuffer {
   private buffer: (BufferedCapturedEvent | null)[];
   private writeIndex = 0;
@@ -138,10 +149,7 @@ export class EventRingBuffer {
   private readonly size: number;
 
   constructor(bufferSize?: number) {
-    this.size = Math.max(
-      MIN_BUFFER_SIZE,
-      Math.min(MAX_BUFFER_SIZE, bufferSize ?? DEFAULT_BUFFER_SIZE),
-    );
+    this.size = normalizeBufferSize(bufferSize);
     this.buffer = new Array(this.size).fill(null);
   }
 
@@ -331,10 +339,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 export function resolveInspectorConfig(config?: InspectorConfig): { enabled: boolean; bufferSize: number } {
   return {
     enabled: config?.enabled !== false,
-    bufferSize: Math.max(
-      MIN_BUFFER_SIZE,
-      Math.min(MAX_BUFFER_SIZE, config?.bufferSize ?? DEFAULT_BUFFER_SIZE),
-    ),
+    bufferSize: normalizeBufferSize(config?.bufferSize),
   };
 }
 

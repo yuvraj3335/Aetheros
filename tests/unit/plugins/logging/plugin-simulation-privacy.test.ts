@@ -223,6 +223,106 @@ describe('logging plugin simulation and privacy preview', () => {
     await plugin.onDestroy?.();
   });
 
+  it('inspector-simulate keeps sample error previews aligned with live error events', async () => {
+    const plugin = createLoggingPlugin();
+    await plugin.onInit?.({
+      preset: 'service',
+      outputs: {
+        stdout: { enabled: false },
+      },
+    });
+
+    const result = await plugin.controlRuntime?.('inspector-simulate', {
+      source: {
+        type: 'sample',
+        sample: {
+          eventType: 'http.error',
+          channel: 'http',
+          request: {
+            method: 'POST',
+            path: '/orders',
+            query: { page: '1' },
+            headers: {
+              authorization: 'Bearer secret-token',
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ password: 'super-secret' }),
+          },
+          response: {
+            statusCode: 200,
+            headers: {
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ ok: false }),
+          },
+          error: {
+            message: 'downstream failed',
+            stack: 'Error: downstream failed',
+          },
+        },
+      },
+    }) as RuntimeState;
+
+    expect(result.ok).toBe(true);
+    expect(result.canonicalEvent.outcome).toBe('failure');
+    expect(result.canonicalEvent.query).toBeUndefined();
+    expect(result.canonicalEvent.requestHeaders).toBeUndefined();
+    expect(result.canonicalEvent.requestBody).toBeUndefined();
+    expect(result.canonicalEvent.responseHeaders).toBeUndefined();
+    expect(result.canonicalEvent.responseBody).toBeUndefined();
+    expect(result.canonicalEvent.error).toEqual(expect.objectContaining({
+      message: 'downstream failed',
+    }));
+    expect(result.canonicalEvent.timing).toBeDefined();
+
+    await plugin.onDestroy?.();
+  });
+
+  it('inspector-simulate keeps sample response previews aligned with live response events', async () => {
+    const plugin = createLoggingPlugin();
+    await plugin.onInit?.({
+      preset: 'service',
+      outputs: {
+        stdout: { enabled: false },
+      },
+    });
+
+    const result = await plugin.controlRuntime?.('inspector-simulate', {
+      source: {
+        type: 'sample',
+        sample: {
+          eventType: 'http.response',
+          channel: 'http',
+          request: {
+            method: 'POST',
+            path: '/orders',
+            headers: {
+              authorization: 'Bearer secret-token',
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ password: 'super-secret' }),
+          },
+          response: {
+            statusCode: 200,
+            headers: {
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ ok: true }),
+          },
+        },
+      },
+    }) as RuntimeState;
+
+    expect(result.ok).toBe(true);
+    expect(result.canonicalEvent.requestHeaders).toBeUndefined();
+    expect(result.canonicalEvent.requestBody).toBeUndefined();
+    expect(result.canonicalEvent.statusCode).toBe(200);
+    expect(result.canonicalEvent.durationMs).toBeGreaterThan(0);
+    expect(result.canonicalEvent.query).toBeUndefined();
+
+    await plugin.onDestroy?.();
+  });
+
   it('privacy-preview returns safe before/after output for reusable privacy profiles', async () => {
     const plugin = createLoggingPlugin();
     await plugin.onInit?.({
@@ -295,6 +395,34 @@ describe('logging plugin simulation and privacy preview', () => {
         type: 'redacted',
       }),
     ]));
+
+    await plugin.onDestroy?.();
+  });
+
+  it('keeps inspector capture available when request state contains cycles', async () => {
+    const plugin = createLoggingPlugin();
+    await plugin.onInit?.({ preset: 'service', inspector: { enabled: true, bufferSize: 50 } });
+
+    const { ctx } = createMockContext({ method: 'GET', path: '/cycles', url: '/cycles' });
+    const cyclic: Record<string, unknown> = { label: 'root' };
+    cyclic.self = cyclic;
+    ctx.state.set('cyclic', cyclic);
+
+    await plugin.onRequest?.(ctx);
+    await plugin.onResponse?.(ctx);
+
+    const recent = await plugin.controlRuntime?.('inspector-query', { limit: 5 }) as RuntimeState;
+    expect(recent.events.length).toBeGreaterThan(0);
+
+    const responseEvent = recent.events.find((entry: RuntimeState) => entry.eventType === 'http.response') ?? recent.events[0];
+    const simulated = await plugin.controlRuntime?.('inspector-simulate', {
+      source: {
+        type: 'recent',
+        seq: responseEvent.seq,
+      },
+    }) as RuntimeState;
+
+    expect(simulated.ok).toBe(true);
 
     await plugin.onDestroy?.();
   });

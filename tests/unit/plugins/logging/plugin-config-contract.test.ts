@@ -172,6 +172,41 @@ describe('logging plugin config contract', () => {
     })).toThrow('Legacy logging field "includeHeaders"');
   });
 
+  it('rejects non-finite sampling and body-capture numeric values', () => {
+    expect(() => validateLoggingConfig({
+      sampling: {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        successRate: Number.NaN as any,
+      },
+    })).toThrow('sampling.successRate must be between 0 and 1');
+
+    expect(() => validateLoggingConfig({
+      capture: {
+        body: {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          maxSize: Number.NaN as any,
+        },
+      },
+    })).toThrow('capture.body.maxSize must be an integer >= 0');
+  });
+
+  it('rejects invalid inspector buffer sizes with a config error instead of crashing runtime init', async () => {
+    expect(() => validateLoggingConfig({
+      inspector: {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        bufferSize: 12.5 as any,
+      },
+    })).toThrow('inspector.bufferSize must be an integer >= 1');
+
+    const plugin = createLoggingPlugin();
+    await expect(plugin.onInit?.({
+      inspector: {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        bufferSize: 12.5 as any,
+      },
+    })).rejects.toThrow('inspector.bufferSize must be an integer >= 1');
+  });
+
   it('detects request body buffering from the new capture config', () => {
     expect(shouldBufferRequestBody({})).toBe(false);
     expect(shouldBufferRequestBody({

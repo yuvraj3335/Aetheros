@@ -384,4 +384,20 @@ describe('resolveInspectorConfig', () => {
     const cfg = resolveInspectorConfig({ bufferSize: 500 });
     expect(cfg.bufferSize).toBe(500);
   });
+
+  it('rounds down fractional buffer sizes before clamping', () => {
+    const cfg = resolveInspectorConfig({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      bufferSize: 12.5 as any,
+    });
+    expect(cfg.bufferSize).toBe(12);
+  });
+
+  it('falls back to the default buffer size when the input is non-finite', () => {
+    const cfg = resolveInspectorConfig({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      bufferSize: Number.NaN as any,
+    });
+    expect(cfg.bufferSize).toBe(200);
+  });
 });

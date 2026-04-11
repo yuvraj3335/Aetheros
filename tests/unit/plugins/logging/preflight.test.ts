@@ -3,6 +3,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import {
+  registerLoggingSink,
+  unregisterLoggingSink,
+} from '../../../../src/plugins/logging.plugin.js';
 import { runLoggingPreflight } from '../../../../src/plugins/logging/preflight.js';
 
 function createTempDir(): string {
@@ -198,6 +202,7 @@ describe('logging preflight', () => {
     expect(result.categories.connectivity.status).toBe('skip');
     expect(result.summary.failed).toBeGreaterThanOrEqual(3);
     expect(result.summary.connectivityChecksRun).toBe(0);
+    expect(result.summary.connectivityChecksSkipped).toBe(1);
     expect(result.categories.reusable.checks).toEqual(expect.arrayContaining([
       expect.objectContaining({ summary: expect.stringContaining('need attention') }),
     ]));
@@ -210,5 +215,81 @@ describe('logging preflight', () => {
         summary: expect.stringContaining('need attention'),
       }),
     ]));
+  });
+
+  it('counts connectivity-disabled destinations as skipped probes', async () => {
+    const result = await runLoggingPreflight({
+      storedConfig: {},
+      request: {
+        includeConnectivity: false,
+        config: {
+          outputs: {
+            stdout: { enabled: false },
+            http: [
+              {
+                id: 'primary-http',
+                url: 'https://logs.example.com/intake',
+              },
+            ],
+            otlp: [
+              {
+                id: 'primary-otlp',
+                url: 'https://collector.example.com/v1/logs',
+                protocol: 'http/json',
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    expect(result.summary.connectivityChecksRun).toBe(0);
+    expect(result.summary.connectivityChecksSkipped).toBe(2);
+    expect(result.categories.connectivity.checks).toEqual([
+      expect.objectContaining({
+        id: 'connectivity-disabled',
+        status: 'skip',
+      }),
+    ]);
+  });
+
+  it('does not count unsupported sink preflight skips as executed connectivity probes', async () => {
+    registerLoggingSink({
+      type: 'noop-previewless',
+      validate: () => {},
+      create: () => {
+        throw new Error('unreachable in preflight');
+      },
+    });
+
+    try {
+      const result = await runLoggingPreflight({
+        storedConfig: {},
+        request: {
+          config: {
+            outputs: {
+              stdout: { enabled: false },
+              sinks: [
+                {
+                  id: 'custom-sink',
+                  type: 'noop-previewless',
+                },
+              ],
+            },
+          },
+        },
+      });
+
+      expect(result.summary.connectivityChecksRun).toBe(0);
+      expect(result.summary.connectivityChecksSkipped).toBe(1);
+      expect(result.categories.connectivity.checks).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          id: 'connectivity-default-sink-custom-sink',
+          status: 'skip',
+        }),
+      ]));
+    } finally {
+      unregisterLoggingSink('noop-previewless');
+    }
   });
 });

@@ -198,21 +198,7 @@ export async function runLoggingPreflight(input: {
   categories.secrets.push(...collectSecretChecks(policy));
   categories.spillover.push(...await collectSpilloverChecks(policy));
 
-  const connectivity = includeConnectivity
-    ? await collectConnectivityChecks(policy, maxConnectivityChecks)
-    : {
-      checks: [
-        skippedCheck(
-          'connectivity-disabled',
-          'Destination connectivity',
-          'Connectivity diagnostics were skipped for this preflight run.',
-          { kind: 'destination' },
-          ['Re-run the preflight with connectivity enabled when you want to test remote endpoints.'],
-        ),
-      ],
-      checksRun: 0,
-      checksSkipped: 0,
-    };
+  const connectivity = await collectConnectivityChecks(policy, maxConnectivityChecks, includeConnectivity);
   categories.connectivity.push(...connectivity.checks);
 
   return finalizePreflightResult({
@@ -477,6 +463,7 @@ async function collectChannelSpilloverChecks(
 async function collectConnectivityChecks(
   policy: RuntimePolicy,
   maxConnectivityChecks: number,
+  includeConnectivity: boolean,
 ): Promise<{
   checks: LoggingPreflightCheck[];
   checksRun: number;
@@ -500,11 +487,28 @@ async function collectConnectivityChecks(
     return { checks, checksRun: 0, checksSkipped: 0 };
   }
 
+  if (!includeConnectivity) {
+    checks.push(skippedCheck(
+      'connectivity-disabled',
+      'Destination connectivity',
+      'Connectivity diagnostics were skipped for this preflight run.',
+      { kind: 'destination' },
+      ['Re-run the preflight with connectivity enabled when you want to test remote endpoints.'],
+    ));
+    return {
+      checks,
+      checksRun: 0,
+      checksSkipped: connectivityTargets.length,
+    };
+  }
+
   let checksRun = 0;
   let checksSkipped = 0;
+  let limitSkipped = 0;
   for (const target of connectivityTargets) {
     if (checksRun >= maxConnectivityChecks) {
       checksSkipped += 1;
+      limitSkipped += 1;
       continue;
     }
 
@@ -523,19 +527,26 @@ async function collectConnectivityChecks(
         },
         target.secretPosture.remediation,
       ));
+      checksSkipped += 1;
+      continue;
+    }
+
+    const check = await target.run();
+    checks.push(check);
+    if (check.status === 'skip') {
+      checksSkipped += 1;
       continue;
     }
 
     checksRun += 1;
-    checks.push(await target.run());
   }
 
-  if (checksSkipped > 0) {
+  if (limitSkipped > 0) {
     checks.push({
       id: 'connectivity-limit',
       status: 'warn',
       label: 'Connectivity limit reached',
-      summary: `Skipped ${checksSkipped} destination probe${checksSkipped === 1 ? '' : 's'} after reaching the safety limit of ${maxConnectivityChecks}.`,
+      summary: `Skipped ${limitSkipped} destination probe${limitSkipped === 1 ? '' : 's'} after reaching the safety limit of ${maxConnectivityChecks}.`,
       details: [
         'Preflight connectivity checks are intentionally bounded so the operator UI cannot fan out unbounded outbound probes.',
       ],

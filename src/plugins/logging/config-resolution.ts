@@ -315,7 +315,7 @@ function assertValidRate(value: number | undefined, label: string): void {
     return;
   }
 
-  if (value < 0 || value > 1) {
+  if (!Number.isFinite(value) || value < 0 || value > 1) {
     throw new Error(`${label} must be between 0 and 1`);
   }
 }
@@ -337,6 +337,26 @@ function assertStrictPositiveNumber(value: number | undefined, label: string): v
 
   if (!Number.isFinite(value) || value < 1) {
     throw new Error(`${label} must be >= 1`);
+  }
+}
+
+function assertNonNegativeInteger(value: number | undefined, label: string): void {
+  if (value === undefined) {
+    return;
+  }
+
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
+    throw new Error(`${label} must be an integer >= 0`);
+  }
+}
+
+function assertStrictPositiveInteger(value: number | undefined, label: string): void {
+  if (value === undefined) {
+    return;
+  }
+
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 1) {
+    throw new Error(`${label} must be an integer >= 1`);
   }
 }
 
@@ -688,9 +708,7 @@ function validateSharedConfig(config: SharedLoggingConfigShape, prefix = ''): vo
   assertValidRate(config.sampling?.errorRate, `${prefix}sampling.errorRate`);
   assertValidRate(config.sampling?.slowRequests?.rate, `${prefix}sampling.slowRequests.rate`);
 
-  if (config.capture?.body?.maxSize !== undefined && config.capture.body.maxSize < 0) {
-    throw new Error(`${prefix}capture.body.maxSize must be >= 0`);
-  }
+  assertNonNegativeInteger(config.capture?.body?.maxSize, `${prefix}capture.body.maxSize`);
 
   assertStrictPositiveNumber(resolvedDelivery?.queue?.maxItems, `${prefix}delivery.queue.maxItems`);
   assertStrictPositiveNumber(resolvedDelivery?.queue?.maxBytes, `${prefix}delivery.queue.maxBytes`);
@@ -816,6 +834,7 @@ function validateAuditConfig(config: LoggingConfig): void {
 export function validateLoggingConfig(config: LoggingConfig): void {
   assertNoLegacyFields(config);
   validateSharedConfig(config);
+  assertStrictPositiveInteger(config.inspector?.bufferSize, 'inspector.bufferSize');
   validateAuditConfig(config);
 }
 

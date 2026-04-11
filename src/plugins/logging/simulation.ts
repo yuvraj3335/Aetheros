@@ -102,19 +102,43 @@ function buildSimulationStateSnapshot(
   return snapshot;
 }
 
-function sanitizeSimulationValue(value: unknown, masker: Masker | null): unknown {
+function sanitizeSimulationValue(
+  value: unknown,
+  masker: Masker | null,
+  activeStack = new WeakSet<object>(),
+): unknown {
   if (Buffer.isBuffer(value)) {
     const text = truncateStringToBytes(value.toString('utf-8'), SIMULATOR_SAMPLE_TEXT_MAX_BYTES);
     return masker ? masker.mask(text) : text;
   }
 
   if (Array.isArray(value)) {
-    return value.map((entry) => sanitizeSimulationValue(entry, masker));
+    if (activeStack.has(value)) {
+      return '[Circular]';
+    }
+
+    activeStack.add(value);
+    try {
+      return value.map((entry) => sanitizeSimulationValue(entry, masker, activeStack));
+    } finally {
+      activeStack.delete(value);
+    }
   }
 
   if (isPlainObject(value)) {
-    const cloned = cloneValue(value);
-    return masker ? masker.maskObject(cloned as Record<string, unknown>) : cloned;
+    if (activeStack.has(value)) {
+      return '[Circular]';
+    }
+
+    activeStack.add(value);
+    try {
+      const cloned = Object.fromEntries(
+        Object.entries(value).map(([key, entry]) => [key, sanitizeSimulationValue(entry, null, activeStack)]),
+      );
+      return masker ? masker.maskObject(cloned as Record<string, unknown>) : cloned;
+    } finally {
+      activeStack.delete(value);
+    }
   }
 
   if (typeof value === 'string') {
@@ -245,13 +269,17 @@ function buildPreviewEventFromSnapshot(
     delete event.enrichments;
   }
 
-  const query = applyPrivacy
-    ? redactQueryParams(requestQuery, policy.redaction.queryParams)
-    : (Object.keys(requestQuery).length > 0 ? requestQuery : undefined);
-  if (query) {
-    event.query = privacyMasker ? privacyMasker.maskObject(query) : query;
-  } else {
-    delete event.query;
+  stripPreviewEventToRuntimeShape(event);
+
+  if (event.eventType !== 'http.error') {
+    const query = applyPrivacy
+      ? redactQueryParams(requestQuery, policy.redaction.queryParams)
+      : (Object.keys(requestQuery).length > 0 ? requestQuery : undefined);
+    if (query) {
+      event.query = privacyMasker ? privacyMasker.maskObject(query) : query;
+    } else {
+      delete event.query;
+    }
   }
 
   if (event.eventType === 'http.request') {
@@ -330,6 +358,34 @@ function buildPreviewEventFromSnapshot(
   }
 
   return event;
+}
+
+function stripPreviewEventToRuntimeShape(event: CanonicalLogEvent): void {
+  switch (event.eventType) {
+    case 'http.request':
+      delete event.statusCode;
+      delete event.durationMs;
+      delete event.responseHeaders;
+      delete event.responseBody;
+      delete event.error;
+      delete event.timing;
+      delete event.slow;
+      break;
+    case 'http.response':
+      delete event.requestHeaders;
+      delete event.requestBody;
+      delete event.error;
+      delete event.timing;
+      break;
+    case 'http.error':
+      delete event.query;
+      delete event.requestHeaders;
+      delete event.requestBody;
+      delete event.responseHeaders;
+      delete event.responseBody;
+      delete event.slow;
+      break;
+  }
 }
 
 function assertSimulationTextLimit(value: string | undefined, label: string): string | undefined {
@@ -490,6 +546,8 @@ function normalizeSimulationSample(
   const outcome = sample.outcome
     ?? (eventType === 'http.request'
       ? 'received'
+      : eventType === 'http.error'
+        ? 'failure'
       : (statusCode ?? 200) >= 400
         ? 'failure'
         : 'success');
@@ -538,15 +596,21 @@ function normalizeSimulationSample(
     durationMs: eventType === 'http.request'
       ? undefined
       : sample.timing?.totalDurationMs ?? sample.timing?.proxyDurationMs ?? 12.5,
-    query: requestUrlInfo.query,
-    requestHeaders: Object.keys(requestHeaders).length > 0 ? requestHeaders : undefined,
-    responseHeaders: eventType === 'http.request' || Object.keys(responseHeaders).length === 0
+    query: eventType === 'http.error'
       ? undefined
-      : responseHeaders,
-    requestBody: assertSimulationTextLimit(sample.request?.body, 'sample.request.body'),
-    responseBody: eventType === 'http.request'
-      ? undefined
-      : assertSimulationTextLimit(sample.response?.body, 'sample.response.body'),
+      : requestUrlInfo.query,
+    requestHeaders: eventType === 'http.request' && Object.keys(requestHeaders).length > 0
+      ? requestHeaders
+      : undefined,
+    responseHeaders: eventType === 'http.response' && Object.keys(responseHeaders).length > 0
+      ? responseHeaders
+      : undefined,
+    requestBody: eventType === 'http.request'
+      ? assertSimulationTextLimit(sample.request?.body, 'sample.request.body')
+      : undefined,
+    responseBody: eventType === 'http.response'
+      ? assertSimulationTextLimit(sample.response?.body, 'sample.response.body')
+      : undefined,
     service: resolveServiceMetadata(policy.service),
     staticFields: { ...policy.staticFields },
     error: eventType === 'http.error'

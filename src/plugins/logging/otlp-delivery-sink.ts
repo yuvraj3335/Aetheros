@@ -677,7 +677,11 @@ export class OtlpDeliverySink {
       const flushResult = await this.sendBatchWithRetry(batch, replayBatch !== null, generation);
       if (replayBatch) {
         if (flushResult === 'delivered') {
-          await this.spillover.ackBatch(replayBatch.spilloverBatch);
+          const acknowledged = await this.spillover.ackBatch(replayBatch.spilloverBatch);
+          if (!acknowledged) {
+            this.spillover.endReplay(0);
+            return false;
+          }
           this.spillover.endReplay(replayBatch.entries.length);
         } else {
           this.spillover.endReplay(0);

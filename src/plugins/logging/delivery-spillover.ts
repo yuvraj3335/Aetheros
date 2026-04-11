@@ -278,22 +278,27 @@ export class DeliverySpilloverStore<TPayload> {
     }
   }
 
-  async ackBatch(batch: DeliverySpilloverBatch<TPayload>): Promise<void> {
+  async ackBatch(batch: DeliverySpilloverBatch<TPayload>): Promise<boolean> {
     if (!this.config.enabled || batch.items.length === 0) {
-      return;
+      return true;
     }
 
-    await this.withLock(async () => {
+    return await this.withLock(async () => {
+      let allDeleted = true;
+
       for (const item of batch.items) {
         const file = this.trackedFiles.find((candidate) => candidate.path === item.handle);
         const deleted = await this.deleteAckedFile(item.handle);
-        if (file) {
+        if (deleted && file) {
           this.removeTrackedFile(file.path, false);
         }
         if (!deleted) {
+          allDeleted = false;
           this.recordError(`Failed to remove acknowledged spillover file ${path.basename(item.handle)} after ${ACK_BATCH_DELETE_ATTEMPTS} attempts`);
         }
       }
+
+      return allDeleted;
     });
   }
 
@@ -304,23 +309,25 @@ export class DeliverySpilloverStore<TPayload> {
 
     return this.withLock(async () => {
       const tracked = [...this.trackedFiles];
-      const purgedItems = tracked.length;
-      const purgedBytes = tracked.reduce((total, item) => total + item.bytes, 0);
+      let purgedItems = 0;
+      let purgedBytes = 0;
+      let hadFailures = false;
 
       for (const item of tracked) {
         try {
           await fs.promises.rm(item.path, { force: true });
+          purgedItems += 1;
+          purgedBytes += item.bytes;
+          this.removeTrackedFile(item.path, true);
         } catch (error) {
+          hadFailures = true;
           this.recordError(error instanceof Error ? error.message : String(error));
         }
       }
 
-      this.trackedFiles.length = 0;
-      this.storedItems = 0;
-      this.storedBytes = 0;
-      this.purgedEvents += purgedItems;
-      this.lastPurgeAt = new Date().toISOString();
-      this.lastError = undefined;
+      if (!hadFailures && purgedItems > 0) {
+        this.lastError = undefined;
+      }
 
       return { purgedItems, purgedBytes };
     });

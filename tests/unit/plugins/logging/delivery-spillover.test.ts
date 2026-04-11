@@ -23,6 +23,7 @@ afterEach(() => {
 describe('delivery spillover store', () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('tracks retention, scope, and backlog age metadata', async () => {
@@ -182,6 +183,97 @@ describe('delivery spillover store', () => {
     expect(store.getRuntimeState()).toEqual(expect.objectContaining({
       storedItems: 0,
       storedBytes: 0,
+    }));
+  });
+
+  it('keeps acknowledged spillover files tracked when disk deletion never succeeds', async () => {
+    const spilloverPath = createTempDir();
+    tempDirs.push(spilloverPath);
+
+    const store = new DeliverySpilloverStore(
+      {
+        enabled: true,
+        path: spilloverPath,
+        maxItems: 5,
+        maxBytes: 50_000,
+        purgeOnStartup: false,
+      },
+      {
+        channel: 'default',
+        transport: 'http',
+        destinationId: 'remote-main',
+      },
+    );
+
+    await store.storeMany([{ data: { id: 'acked' }, bytes: 32 }], 'ack-failure');
+    const batch = await store.loadBatch(10, 50_000);
+    expect(batch.items).toHaveLength(1);
+
+    const rmSpy = vi.spyOn(fs.promises, 'rm').mockRejectedValue(new Error('EPERM: cannot remove spillover file'));
+
+    await expect(store.ackBatch(batch)).resolves.toBe(false);
+
+    expect(rmSpy).toHaveBeenCalledTimes(3);
+    expect(store.getRuntimeState()).toEqual(expect.objectContaining({
+      storedItems: 1,
+      storedBytes: expect.any(Number),
+      lastError: expect.stringContaining('Failed to remove acknowledged spillover file'),
+    }));
+
+    const reloaded = await store.loadBatch(10, 50_000);
+    expect(reloaded.items).toHaveLength(1);
+  });
+
+  it('only clears spillover files that purge actually removed', async () => {
+    const spilloverPath = createTempDir();
+    tempDirs.push(spilloverPath);
+
+    const store = new DeliverySpilloverStore(
+      {
+        enabled: true,
+        path: spilloverPath,
+        maxItems: 5,
+        maxBytes: 50_000,
+        purgeOnStartup: false,
+      },
+      {
+        channel: 'default',
+        transport: 'http',
+        destinationId: 'remote-main',
+      },
+    );
+
+    await store.storeMany([
+      { data: { id: 'first' }, bytes: 32 },
+      { data: { id: 'second' }, bytes: 32 },
+    ], 'purge-partial');
+
+    const batch = await store.loadBatch(10, 50_000);
+    expect(batch.items).toHaveLength(2);
+    const runtimeBeforePurge = store.getRuntimeState();
+
+    const failingPath = batch.items[0]!.handle;
+    const originalRm = fs.promises.rm.bind(fs.promises);
+    const rmSpy = vi.spyOn(fs.promises, 'rm').mockImplementation(async (target, options) => {
+      if (String(target) === failingPath) {
+        throw new Error('EBUSY: spillover file is locked');
+      }
+
+      return await originalRm(target, options);
+    });
+
+    const purgeResult = await store.purge();
+    const runtimeAfterPurge = store.getRuntimeState();
+
+    expect(purgeResult).toEqual({
+      purgedItems: 1,
+      purgedBytes: runtimeBeforePurge.storedBytes - runtimeAfterPurge.storedBytes,
+    });
+
+    expect(rmSpy).toHaveBeenCalledTimes(2);
+    expect(runtimeAfterPurge).toEqual(expect.objectContaining({
+      storedItems: 1,
+      storedBytes: expect.any(Number),
     }));
   });
 });
