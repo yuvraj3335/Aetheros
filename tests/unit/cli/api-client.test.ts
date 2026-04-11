@@ -145,6 +145,29 @@ describe('CLI api-client helpers', () => {
       );
     });
 
+    it('allows callers to override the admin base URL per request', async () => {
+      process.env.AETHEROS_ADMIN_URL = 'http://127.0.0.1:9090';
+      mockTransport(httpsRequestMock, {
+        statusCode: 200,
+        body: JSON.stringify({ ok: true }),
+      });
+
+      await apiRequest('/health', 'GET', undefined, {
+        baseUrl: 'https://fleet.example.com:9443/admin',
+      });
+
+      expect(httpsRequestMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hostname: 'fleet.example.com',
+          port: '9443',
+          path: '/admin/health',
+          method: 'GET',
+        }),
+        expect.any(Function),
+      );
+      expect(httpRequestMock).not.toHaveBeenCalled();
+    });
+
     it('should send JSON payloads with content headers', async () => {
       process.env.AETHEROS_ADMIN_URL = 'http://127.0.0.1:9090';
       mockTransport(httpRequestMock, {

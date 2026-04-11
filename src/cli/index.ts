@@ -5,6 +5,7 @@ import { registerConfigCommand } from './commands/config.js';
 import { registerPluginsCommand } from './commands/plugins.js';
 import { registerRootStartAction, registerStartCommand } from './commands/start.js';
 import { registerStatusCommand } from './commands/status.js';
+import { registerFleetCommand } from './fleet.js';
 
 const program = new Command();
 
@@ -18,5 +19,6 @@ registerStartCommand(program);
 registerStatusCommand(program);
 registerPluginsCommand(program);
 registerConfigCommand(program);
+registerFleetCommand(program);
 
 program.parse();

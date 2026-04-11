@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-12
 > **Current Phase:** P135 — Enterprise: Fleet Management
-> **Current Task:** P135-T1 — Fleet CLI commands
-> **Overall Status:** 36 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P135-T2 — Instance heartbeat registration
+> **Overall Status:** 35 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -32,12 +32,12 @@
 | P132 | Enterprise: SSO / identity provider integration | 0 |
 | P133 | Enterprise: durable audit trail | 0 |
 | P134 | Enterprise: API key lifecycle management | 0 |
-| P135 | Enterprise: fleet management | 4 |
+| P135 | Enterprise: fleet management | 3 |
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 10 |
-| Total | Active roadmap | 36 |
+| Total | Active roadmap | 35 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P135-T1 Fleet CLI commands | done | 2026-04-12 | 2026-04-12 | `src/cli/{api-client,fleet,index}.ts`, `tests/unit/cli/{api-client,fleet-command}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/cli/api-client.test.ts tests/unit/cli/fleet-command.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a top-level `aetheros fleet` command set with `apply` and `status` subcommands, reused the existing admin API client with per-request base-URL overrides, fanned out config/health requests across newline-delimited targets without aborting on single-target failures, and rendered per-instance result tables before returning a non-zero exit on partial failure. |
 | P134-T5 API Keys management UI | done | 2026-04-12 | 2026-04-12 | `src/ui/react-app/src/{types/api.ts,lib/{api,learn-content,query-keys}.ts,navigation-model.ts,route-manifest.tsx,routes/admin-keys-page.tsx}`, `tests/unit/ui-react/{operator-ui-pages,operator-ui-shell,test-helpers}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm test` | Added the `/ui/admin/keys` operator page with a status-aware key inventory, typed create/rotate/revoke admin-key mutations, one-time plaintext reveal/copy dialogs for create and rotate responses, and shell/learn/test-harness wiring for the new lifecycle-management surface. |
 | P134-T4 Key rotation endpoint | done | 2026-04-11 | 2026-04-11 | `src/admin/{auth,bootstrap,context,key-store,routes/keys,services/keys}.ts`, `src/config/{loader,schema,validator}.ts`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/{generated/admin-api.ts,shared/api-types.ts}`, `tests/unit/{admin/{admin-api.keys,key-store,openapi}.test.ts,admin/services/keys.service.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/key-store.test.ts tests/unit/admin/services/keys.service.test.ts tests/unit/admin/admin-api.keys.test.ts tests/unit/admin/openapi.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts`; `npm run openapi:validate`; `npm run lint`; `npm run build`; `npm test` | Added `POST /admin/keys/{id}/rotate` with config-backed grace-period overlap (default 24h), persisted both the expiring prior secret and the newly issued replacement key, enforced `manage:keys` auth on the new route, and rejected bootstrap-managed `admin.auth.apiKeys` records from API-driven rotation so sync cannot silently undo the change. |
 | P134-T3 Key expiry + scope enforcement at auth time | done | 2026-04-11 | 2026-04-11 | `src/admin/{auth,key-store}.ts`, `tests/unit/admin/{admin-api.auth,admin-api.keys,key-store}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/key-store.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/admin-api.keys.test.ts`; `npm run lint`; `npm run build`; `npm test` | Enforced store-backed API-key `expiresAt`/`revokedAt` checks during auth, returned `WWW-Authenticate: API-Key error="expired"` for expired matches, applied `write:*` plus operation-scoped mutation authorization while preserving dedicated `manage:keys` handling, and persisted `lastUsedAt` on every successful API-key authentication. |
@@ -234,7 +235,6 @@ CLI-first fleet coordination, then optional hub server. P135-T3 depends on P135-
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P135-T1 Fleet CLI commands | pending | — | New `src/cli/fleet.ts`; `aetheros fleet apply` + `fleet status`; newline-delimited targets file; per-instance status table; partial failure does not abort |
 | P135-T2 Instance heartbeat registration | pending | P135-T1 | `admin.hub.url` config; POST heartbeat `{ instanceId, adminUrl, version, startedAt }` to hub on startup and every `heartbeatIntervalMs`; failure is warning-only |
 | P135-T3 Hub server + fleet overview UI | pending | P135-T2 | New `src/hub/` module; `GET /hub/instances` + `GET /hub/instances/{id}/health`; `aetheros hub start` CLI; Fleet Overview page in operator UI |
 | P135-T4 Fleet-wide config push | pending | P135-T3 | Hub `POST /hub/push-config` fans out to all instances; per-instance result summary; "Push to All" button in Configuration page when hub detected |

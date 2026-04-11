@@ -8,6 +8,10 @@ export interface ApiResponse {
   data: unknown;
 }
 
+export interface ApiRequestOptions {
+  baseUrl?: string;
+}
+
 export function getAdminUrl(): string {
   return process.env.AETHEROS_ADMIN_URL ?? DEFAULT_ADMIN_URL;
 }
@@ -46,8 +50,11 @@ export async function apiRequest(
   path: string,
   method = 'GET',
   body?: Record<string, unknown>,
+  options: ApiRequestOptions = {},
 ): Promise<ApiResponse> {
-  const baseUrl = getAdminUrl();
+  const baseUrl = typeof options.baseUrl === 'string' && options.baseUrl.trim().length > 0
+    ? options.baseUrl.trim()
+    : getAdminUrl();
   const url = resolveAdminRequestUrl(path, baseUrl);
 
   return new Promise((resolve, reject) => {
