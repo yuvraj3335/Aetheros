@@ -188,6 +188,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+  /admin/keys/{id}/rotate:
+    post:
+      operationId: rotateAdminKey
+      tags: [Keys]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '201':
+          description: Rotated admin API key metadata plus the newly issued plaintext secret value returned once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminKeyCreateResponse'
+        '400':
+          description: Invalid admin key rotation request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for admin key management.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: The credential must be admin-scoped or include the `manage:keys` scope.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: Admin API key not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: The selected admin API key is not eligible for API-driven rotation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Admin key rotation failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /config:
     get:
       operationId: getConfig
@@ -1963,6 +2021,10 @@ components:
           type: string
           minLength: 1
           description: Path to the persisted admin API key store JSON file.
+        rotationGracePeriodMs:
+          type: integer
+          minimum: 0
+          description: How long the previous secret remains valid after rotating a managed admin API key.
       additionalProperties: false
     AdminOidcConfig:
       type: object

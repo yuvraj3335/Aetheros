@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P134-T4
+> **Updated:** 2026-04-11 · **Active task:** P134-T5
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -69,6 +69,7 @@
 <!-- Changed 2026-04-11: completed P128-T7 by clearing the final repo-wide type drift across residual React JSX, admin/logging helper, CLI/core, and plugin-test surfaces, closing the zero-drift quality gate, and advancing the active task to P129-T1. -->
 <!-- Changed 2026-04-11: completed P129-T1 by restoring documented OIDC read-auth semantics, failing closed on unresolved API-key material, fixing delegated admin CORS PATCH preflights, extending server-tracked OIDC sessions across short idle expiry within session max-age, and advancing the active task to P129-T2. -->
 <!-- Changed 2026-04-11: completed P134-T3 by enforcing managed-key expiry checks plus expired-key WWW-Authenticate headers, applying write:* and operation-scoped API-key auth for mutating control-plane routes while preserving dedicated manage:keys handling, persisting lastUsedAt on successful auth, and advancing the active task to P134-T4. -->
+<!-- Changed 2026-04-11: completed P134-T4 by adding POST /admin/keys/{id}/rotate with config-backed grace-period overlap, store/service/auth wiring, OpenAPI/config contract updates, and bootstrap-key rotation guards; advanced the active task to P134-T5. -->
 
 ---
 

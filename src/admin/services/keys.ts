@@ -1,17 +1,23 @@
-import type { AdminAuthRole } from '../../config/schema.js';
+import {
+  DEFAULT_ADMIN_KEY_ROTATION_GRACE_PERIOD_MS,
+  type AdminAuthRole,
+} from '../../config/schema.js';
 import type {
   AdminKeyCreateRequest,
   AdminKeyCreateResponse,
+  AdminKeyRotateResponse,
   AdminKeyRevokeResponse,
   AdminKeysListResponse,
   AdminKeyResponse,
 } from '../../shared/api-types.js';
 import type { KeysServiceContext } from '../context.js';
+import { isBootstrapAdminKeyId } from '../key-store.js';
 import { AdminServiceError } from './errors.js';
 
 export interface KeysService {
   listKeys(): AdminKeysListResponse;
   createKey(request: AdminKeyCreateRequest): AdminKeyCreateResponse;
+  rotateKey(id: string): AdminKeyRotateResponse;
   revokeKey(id: string): AdminKeyRevokeResponse;
 }
 
@@ -34,6 +40,40 @@ export function createKeysService(ctx: KeysServiceContext): KeysService {
       return {
         key: toAdminKeyResponse(created.record),
         plaintextKey: created.plaintextKey,
+      };
+    },
+
+    rotateKey(id: string): AdminKeyRotateResponse {
+      const existingKey = ctx.keyStore.getKey(id);
+      if (!existingKey) {
+        throw new AdminServiceError(404, `Admin API key "${id}" not found`);
+      }
+
+      if (isBootstrapAdminKeyId(existingKey.id)) {
+        throw new AdminServiceError(
+          409,
+          `Admin API key "${existingKey.name}" is managed by admin.auth.apiKeys and must be rotated in config`,
+        );
+      }
+
+      if (existingKey.revokedAt) {
+        throw new AdminServiceError(400, `Admin API key "${existingKey.name}" has already been revoked`);
+      }
+
+      if (existingKey.expiresAt && Date.parse(existingKey.expiresAt) <= Date.now()) {
+        throw new AdminServiceError(400, `Admin API key "${existingKey.name}" has already expired`);
+      }
+
+      const rotated = ctx.keyStore.rotateKey(id, {
+        gracePeriodMs: resolveRotationGracePeriodMs(ctx.rotationGracePeriodMs),
+      });
+      if (!rotated) {
+        throw new AdminServiceError(404, `Admin API key "${id}" not found`);
+      }
+
+      return {
+        key: toAdminKeyResponse(rotated.record),
+        plaintextKey: rotated.plaintextKey,
       };
     },
 
@@ -101,6 +141,14 @@ function resolveAdminKeyScopes(value: readonly string[] | undefined): string[] {
   }
 
   return Array.from(new Set(scopes));
+}
+
+function resolveRotationGracePeriodMs(value: number | undefined): number {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0) {
+    return value;
+  }
+
+  return DEFAULT_ADMIN_KEY_ROTATION_GRACE_PERIOD_MS;
 }
 
 function resolveOptionalIsoTimestamp(value: string | undefined, field: string): string | undefined {

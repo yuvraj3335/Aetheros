@@ -259,6 +259,10 @@ describe('admin OpenAPI integration', () => {
                 type: 'string',
                 minLength: 1,
               }),
+              rotationGracePeriodMs: expect.objectContaining({
+                type: 'integer',
+                minimum: 0,
+              }),
             }),
           },
           AdminAuditConfig: {
@@ -554,6 +558,25 @@ describe('admin OpenAPI integration', () => {
                 },
               }),
               '404': expect.any(Object),
+            }),
+          }),
+        },
+        '/admin/keys/{id}/rotate': {
+          post: expect.objectContaining({
+            security: [
+              { AdminApiKeyBearerAuth: [] },
+              { AdminApiKeyHeaderAuth: [] },
+              { AdminMutualTlsAuth: [] },
+            ],
+            responses: expect.objectContaining({
+              '201': expect.objectContaining({
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/AdminKeyCreateResponse' },
+                  },
+                },
+              }),
+              '409': expect.any(Object),
             }),
           }),
         },

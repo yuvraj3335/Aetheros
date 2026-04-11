@@ -63,6 +63,7 @@ export function createAdminBootstrap(
       },
       keys: {
         keyStore,
+        rotationGracePeriodMs: options.config?.admin.keys?.rotationGracePeriodMs,
       },
       health: {
         plugins,

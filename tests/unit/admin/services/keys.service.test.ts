@@ -65,6 +65,57 @@ describe('keys service', () => {
     }
   });
 
+  it('rotates managed keys with the configured grace period and rejects bootstrap-managed keys', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-keys-service-rotate-'));
+    const storePath = path.join(tempDir, 'admin-keys.json');
+    const rotationTime = new Date('2026-04-11T10:10:00.000Z');
+
+    try {
+      const keyStore = createAdminKeyStore({
+        storePath,
+        now: () => rotationTime,
+      });
+      const service = createKeysService({
+        keyStore,
+        rotationGracePeriodMs: 30_000,
+      });
+
+      const created = service.createKey({
+        name: 'deploy-bot',
+        role: 'viewer',
+        scopes: ['manage:keys'],
+      });
+      const rotated = service.rotateKey(created.key.id);
+
+      expect(rotated).toMatchObject({
+        key: {
+          name: 'deploy-bot',
+          role: 'viewer',
+          scopes: ['manage:keys'],
+          createdAt: '2026-04-11T10:10:00.000Z',
+        },
+      });
+      expect(keyStore.getKey(created.key.id)).toMatchObject({
+        expiresAt: '2026-04-11T10:10:30.000Z',
+      });
+
+      keyStore.syncBootstrapKeys([
+        {
+          name: 'ops-primary',
+          secret: 'bootstrap-secret-value',
+          role: 'admin',
+        },
+      ]);
+
+      const [bootstrapKey] = keyStore.listKeys().filter((record) => record.id.startsWith('bootstrap:'));
+      expect(() => service.rotateKey(bootstrapKey!.id)).toThrow(
+        'Admin API key "ops-primary" is managed by admin.auth.apiKeys and must be rotated in config',
+      );
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it('rejects duplicate key names', () => {
     const keyStore = createAdminKeyStore();
     const service = createKeysService({ keyStore });

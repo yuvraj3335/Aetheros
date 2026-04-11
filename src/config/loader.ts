@@ -673,12 +673,16 @@ function normalizeAdminKeysConfig(rawKeys: unknown): AdminKeysConfig | undefined
   }
 
   const storePath = typeof rawKeys.storePath === 'string' ? rawKeys.storePath.trim() : '';
-  if (!storePath) {
+  const rotationGracePeriodMs = Number.isInteger(rawKeys.rotationGracePeriodMs)
+    ? rawKeys.rotationGracePeriodMs as number
+    : undefined;
+  if (!storePath && rotationGracePeriodMs === undefined) {
     return undefined;
   }
 
   return {
-    storePath,
+    ...(storePath ? { storePath } : {}),
+    ...(rotationGracePeriodMs !== undefined ? { rotationGracePeriodMs } : {}),
   };
 }
 
@@ -691,7 +695,7 @@ function shouldOmitEmptyAdminKeysConfig(rawKeys: unknown): boolean {
     return false;
   }
 
-  return rawKeys.storePath === undefined;
+  return rawKeys.storePath === undefined && rawKeys.rotationGracePeriodMs === undefined;
 }
 
 function normalizeAdminAuditConfig(rawAudit: unknown): AdminAuditConfig | undefined {

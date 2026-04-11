@@ -28,6 +28,7 @@ export interface PluginServiceContext {
 
 export interface KeysServiceContext {
   keyStore: AdminKeyStore;
+  rotationGracePeriodMs?: number;
 }
 
 export interface ConfigHistoryServiceContext {

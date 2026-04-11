@@ -545,7 +545,7 @@ export interface RuleDeleteResponse {
 export type EventsRecentQuery = NonNullable<operations['getRecentEvents']['parameters']['query']>;
 export type EventsAggregateQuery = NonNullable<operations['getAggregateEvents']['parameters']['query']>;
 export type AuditEntriesQuery = NonNullable<operations['getAuditEntries']['parameters']['query']>;
-export type AdminKeyIdParams = operations['revokeAdminKey']['parameters']['path'];
+export type AdminKeyIdParams = operations['rotateAdminKey']['parameters']['path'];
 export type AdminKeyCreateRequest =
   NonNullable<operations['createAdminKey']['requestBody']>['content']['application/json'];
 
@@ -590,6 +590,8 @@ export interface AuditEntriesResponse {
 export type AdminKeyResponse = Generated['AdminKeyResponse'];
 export type AdminKeysListResponse = Generated['AdminKeysListResponse'];
 export type AdminKeyCreateResponse = Generated['AdminKeyCreateResponse'];
+export type AdminKeyRotateResponse =
+  operations['rotateAdminKey']['responses']['201']['content']['application/json'];
 export type AdminKeyRevokeResponse = Generated['AdminKeyRevokeResponse'];
 
 export type EventsSimulateRequest = LoggingSimulationPayload;

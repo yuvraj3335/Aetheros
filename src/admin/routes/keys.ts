@@ -3,6 +3,7 @@ import type {
   AdminKeyCreateRequest,
   AdminKeyCreateResponse,
   AdminKeyIdParams,
+  AdminKeyRotateResponse,
   AdminKeyRevokeResponse,
   AdminKeysListResponse,
   ApiErrorResponse,
@@ -59,8 +60,8 @@ export function registerKeyRoutes(
         await auditLog.recordMutation({
           actor: auditContext.actor,
           action: resolveAdminAuditAction(request, created.key.id),
-          before: getAdminKeyAuditSnapshot(beforeKeys, null),
-          after: getAdminKeyAuditSnapshot(afterKeys, created.key),
+          before: getAdminKeyAuditSnapshot(beforeKeys, { key: null }),
+          after: getAdminKeyAuditSnapshot(afterKeys, { key: created.key }),
           sourceIp: auditContext.sourceIp,
           requestId: auditContext.requestId,
           operationId: auditContext.operationId,
@@ -71,6 +72,43 @@ export function registerKeyRoutes(
       return reply.status(201).send(created);
     } catch (error) {
       return sendServiceError(reply, error, { action: 'create admin API key' });
+    }
+  });
+
+  app.post<{
+    Params: AdminKeyIdParams;
+    Reply: AdminKeyRotateResponse | ApiErrorResponse;
+  }>('/admin/keys/:id/rotate', {
+    schema: getAdminRouteSchema('rotateAdminKey'),
+  }, async (request, reply) => {
+    try {
+      const beforeKeys = auditLog?.enabled
+        ? keysService.listKeys()
+        : { keys: [] };
+      const rotated = keysService.rotateKey(request.params.id);
+      if (auditLog?.enabled) {
+        const afterKeys = keysService.listKeys();
+        const auditContext = buildAdminMutationAuditContext(request);
+        await auditLog.recordMutation({
+          actor: auditContext.actor,
+          action: resolveAdminAuditAction(request, request.params.id),
+          before: getAdminKeyAuditSnapshot(beforeKeys, {
+            key: beforeKeys.keys.find((key) => key.id === request.params.id) ?? null,
+          }),
+          after: getAdminKeyAuditSnapshot(afterKeys, {
+            key: rotated.key,
+            rotatedKey: afterKeys.keys.find((key) => key.id === request.params.id) ?? null,
+          }),
+          sourceIp: auditContext.sourceIp,
+          requestId: auditContext.requestId,
+          operationId: auditContext.operationId,
+          route: auditContext.route,
+          method: auditContext.method,
+        });
+      }
+      return reply.status(201).send(rotated);
+    } catch (error) {
+      return sendServiceError(reply, error, { action: 'rotate admin API key' });
     }
   });
 
@@ -93,9 +131,11 @@ export function registerKeyRoutes(
           action: resolveAdminAuditAction(request, request.params.id),
           before: getAdminKeyAuditSnapshot(
             beforeKeys,
-            beforeKeys.keys.find((key) => key.id === request.params.id) ?? null,
+            {
+              key: beforeKeys.keys.find((key) => key.id === request.params.id) ?? null,
+            },
           ),
-          after: getAdminKeyAuditSnapshot(afterKeys, revoked.key),
+          after: getAdminKeyAuditSnapshot(afterKeys, { key: revoked.key }),
           sourceIp: auditContext.sourceIp,
           requestId: auditContext.requestId,
           operationId: auditContext.operationId,
@@ -112,13 +152,18 @@ export function registerKeyRoutes(
 
 function getAdminKeyAuditSnapshot(
   response: AdminKeysListResponse,
-  key: AdminKeysListResponse['keys'][number] | null,
+  options: {
+    key: AdminKeysListResponse['keys'][number] | null;
+    rotatedKey?: AdminKeysListResponse['keys'][number] | null;
+  },
 ): {
   key: AdminKeysListResponse['keys'][number] | null;
+  rotatedKey?: AdminKeysListResponse['keys'][number] | null;
   totalKeys: number;
 } {
   return {
-    key,
+    key: options.key,
+    ...(options.rotatedKey ? { rotatedKey: options.rotatedKey } : {}),
     totalKeys: response.keys.length,
   };
 }

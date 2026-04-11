@@ -357,12 +357,14 @@ admin:
 admin:
   keys:
     storePath: './state/admin-keys.json'
+    rotationGracePeriodMs: 60000
 `.trimStart());
 
     const config = loadConfig(configPath);
 
     expect(config.admin.keys).toEqual({
       storePath: path.join(tempDir, 'state', 'admin-keys.json'),
+      rotationGracePeriodMs: 60000,
     });
 
     fs.rmSync(tempDir, { recursive: true, force: true });
@@ -538,6 +540,24 @@ admin:
       port: 9090,
       host: '127.0.0.1',
       enabled: true,
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('keeps admin key rotation grace settings even when no store path is configured', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-key-rotation-'));
+    const configPath = path.join(tempDir, 'aetheros-admin-key-rotation.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  keys:
+    rotationGracePeriodMs: 120000
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin.keys).toEqual({
+      rotationGracePeriodMs: 120000,
     });
 
     fs.rmSync(tempDir, { recursive: true, force: true });

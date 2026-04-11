@@ -549,6 +549,7 @@ describe('validateConfig', () => {
       admin: {
         keys: {
           storePath: '/var/lib/aetheros/admin-keys.json',
+          rotationGracePeriodMs: 60000,
         },
       },
     });
@@ -572,6 +573,26 @@ describe('validateConfig', () => {
       expect.arrayContaining([
         expect.objectContaining({
           path: '/admin/keys/storePath',
+        }),
+      ]),
+    );
+  });
+
+  it('rejects negative admin key rotation grace periods', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        keys: {
+          rotationGracePeriodMs: -1,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/keys/rotationGracePeriodMs',
         }),
       ]),
     );

@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createAdminKeyStore, hashAdminApiKey } from '../../../src/admin/key-store.js';
+import {
+  createAdminKeyStore,
+  hashAdminApiKey,
+  isBootstrapAdminKeyId,
+} from '../../../src/admin/key-store.js';
 import { AdminServer } from '../../../src/admin/server.js';
 import type { AetherosConfig } from '../../../src/config/schema.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
@@ -182,6 +186,59 @@ describe('admin key store', () => {
     }
   });
 
+  it('rotates managed keys by expiring the old record and persisting a new replacement record', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-key-store-rotate-'));
+    const storePath = path.join(tempDir, 'admin-keys.json');
+    const rotationTime = new Date('2026-04-11T12:00:00.000Z');
+
+    try {
+      const store = createAdminKeyStore({
+        storePath,
+        now: () => rotationTime,
+      });
+
+      const created = store.createKey({
+        name: 'deploy-bot',
+        role: 'viewer',
+        scopes: ['manage:keys'],
+      });
+      const rotated = store.rotateKey(created.record.id, {
+        gracePeriodMs: 60_000,
+      });
+
+      expect(rotated).toMatchObject({
+        record: {
+          name: 'deploy-bot',
+          role: 'viewer',
+          scopes: ['manage:keys'],
+          createdAt: '2026-04-11T12:00:00.000Z',
+          lastUsedAt: null,
+        },
+        rotatedRecord: {
+          id: created.record.id,
+          expiresAt: '2026-04-11T12:01:00.000Z',
+        },
+      });
+      expect(rotated?.record.id).not.toBe(created.record.id);
+      expect(fs.readFileSync(storePath, 'utf8')).not.toContain(rotated?.plaintextKey ?? '');
+
+      const reloaded = createAdminKeyStore({ storePath });
+      expect(reloaded.listKeys()).toHaveLength(2);
+      expect(reloaded.listKeys()).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          id: created.record.id,
+          expiresAt: '2026-04-11T12:01:00.000Z',
+        }),
+        expect.objectContaining({
+          id: rotated?.record.id,
+          name: 'deploy-bot',
+        }),
+      ]));
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it('auto-registers configured admin auth keys when the admin server boots', async () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-key-bootstrap-'));
     const storePath = path.join(tempDir, 'admin-keys.json');
@@ -221,5 +278,18 @@ describe('admin key store', () => {
       await admin.stop().catch(() => undefined);
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+
+  it('tags bootstrap-managed records with a stable bootstrap id prefix', () => {
+    const store = createAdminKeyStore();
+    const [record] = store.syncBootstrapKeys([
+      {
+        name: 'ops-primary',
+        secret: 'super-secret-admin-key',
+        role: 'admin',
+      },
+    ]);
+
+    expect(isBootstrapAdminKeyId(record.id)).toBe(true);
   });
 });

@@ -905,6 +905,7 @@ function validateAdminKeysConfig(config: unknown): ValidationError[] {
       enabled?: unknown;
       keys?: {
         storePath?: unknown;
+        rotationGracePeriodMs?: unknown;
       };
     };
   }).admin;
@@ -924,6 +925,15 @@ function validateAdminKeysConfig(config: unknown): ValidationError[] {
       path: '/admin/keys/storePath',
       message: 'must be a non-empty string',
     });
+  }
+
+  if (keysConfig.rotationGracePeriodMs !== undefined) {
+    if (!Number.isInteger(keysConfig.rotationGracePeriodMs) || (keysConfig.rotationGracePeriodMs as number) < 0) {
+      errors.push({
+        path: '/admin/keys/rotationGracePeriodMs',
+        message: 'must be an integer greater than or equal to 0',
+      });
+    }
   }
 
   return errors;

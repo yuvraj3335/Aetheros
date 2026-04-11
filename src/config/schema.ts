@@ -5,6 +5,7 @@ export const MAX_NETWORK_PORT = 65_535;
 export const MAX_PROXY_TIMEOUT_MS = 2_147_483_647;
 export const MAX_CONFIG_BODY_LIMIT_BYTES = 128 * 1024 * 1024;
 export const MIN_ADMIN_API_KEY_LENGTH = 16;
+export const DEFAULT_ADMIN_KEY_ROTATION_GRACE_PERIOD_MS = 24 * 60 * 60 * 1000;
 
 export interface ServerConfig {
   port: number;
@@ -56,6 +57,7 @@ export interface AdminAuthConfig {
 
 export interface AdminKeysConfig {
   storePath?: string;
+  rotationGracePeriodMs?: number;
 }
 
 export interface AdminOidcConfig {

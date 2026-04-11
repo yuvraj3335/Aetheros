@@ -36,6 +36,13 @@ export interface AdminKeyStore {
   };
   markKeyUsed(id: string): AdminKeyRecord | null;
   revokeKey(id: string): AdminKeyRecord | null;
+  rotateKey(id: string, input: {
+    gracePeriodMs: number;
+  }): {
+    plaintextKey: string;
+    record: AdminKeyRecord;
+    rotatedRecord: AdminKeyRecord;
+  } | null;
   syncBootstrapKeys(keys: readonly AdminBootstrapKeyRegistration[]): AdminKeyRecord[];
 }
 
@@ -45,6 +52,7 @@ interface PersistedAdminKeyStore {
 }
 
 const ADMIN_KEY_STORE_VERSION = 1;
+const BOOTSTRAP_KEY_ID_PREFIX = 'bootstrap:';
 
 export function createAdminKeyStore(options: {
   storePath?: string;
@@ -139,6 +147,39 @@ export function createAdminKeyStore(options: {
 
       return cloneAdminKeyRecord(existingRecord);
     },
+    rotateKey(id, input) {
+      const existingRecord = records.find((candidate) => candidate.id === id);
+      if (!existingRecord) {
+        return null;
+      }
+
+      const rotationTime = now();
+      const gracePeriodMs = Number.isInteger(input.gracePeriodMs) && input.gracePeriodMs >= 0
+        ? input.gracePeriodMs
+        : 0;
+      const plaintextKey = generateAdminApiKeySecret();
+
+      existingRecord.expiresAt = new Date(rotationTime.getTime() + gracePeriodMs).toISOString();
+
+      const replacementRecord: AdminKeyRecord = {
+        id: randomUUID(),
+        name: existingRecord.name,
+        keyHash: hashAdminApiKey(plaintextKey),
+        role: existingRecord.role,
+        scopes: [...existingRecord.scopes],
+        createdAt: rotationTime.toISOString(),
+        lastUsedAt: null,
+      };
+
+      records.push(replacementRecord);
+      persist();
+
+      return {
+        plaintextKey,
+        record: cloneAdminKeyRecord(replacementRecord),
+        rotatedRecord: cloneAdminKeyRecord(existingRecord),
+      };
+    },
     syncBootstrapKeys(keys: readonly AdminBootstrapKeyRegistration[]): AdminKeyRecord[] {
       let changed = false;
       const syncedRecords: AdminKeyRecord[] = [];
@@ -196,7 +237,11 @@ function generateAdminApiKeySecret(): string {
 
 function buildBootstrapKeyId(name: string): string {
   const digest = createHash('sha256').update(name).digest('hex');
-  return `bootstrap:${digest.slice(0, 24)}`;
+  return `${BOOTSTRAP_KEY_ID_PREFIX}${digest.slice(0, 24)}`;
+}
+
+export function isBootstrapAdminKeyId(id: string): boolean {
+  return id.startsWith(BOOTSTRAP_KEY_ID_PREFIX);
 }
 
 function normalizeStorePath(storePath: string | undefined): string | null {

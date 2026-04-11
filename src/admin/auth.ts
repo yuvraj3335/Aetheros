@@ -135,6 +135,7 @@ const DEFAULT_ADMIN_AUTH_FAILURE_RATE_LIMIT = {
 const ADMIN_OIDC_CLOCK_TOLERANCE_SECONDS = 30;
 const MUTATING_OPERATION_IDS = new Set([
   'createAdminKey',
+  'rotateAdminKey',
   'revokeAdminKey',
   'updateConfig',
   'applyRecipe',
@@ -160,6 +161,7 @@ const AUTHENTICATED_OPERATION_IDS = new Set([
 const ADMIN_KEY_MANAGEMENT_OPERATION_IDS = new Set([
   'getAdminKeys',
   'createAdminKey',
+  'rotateAdminKey',
   'revokeAdminKey',
 ]);
 const oidcJwksCache = new Map<string, oauth.JWKSCacheInput>();
