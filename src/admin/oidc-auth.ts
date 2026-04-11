@@ -41,6 +41,7 @@ interface AdminOidcSessionClaims {
   iat: number;
   exp: number;
   jti: string;
+  serverId: string;
   sub: string;
   role: AdminAuthRole;
   issuerUrl: string;
@@ -65,6 +66,7 @@ export interface AdminOidcJwtVerificationMetadata {
 
 interface StoredAdminOidcSession {
   sessionId: string;
+  serverId: string;
   subject: string;
   role: AdminAuthRole;
   issuerUrl: string;
@@ -79,6 +81,7 @@ interface StoredAdminOidcSession {
 interface RegisterAdminOidcRoutesOptions {
   getAdminConfig: () => AdminConfig | undefined;
   logger?: Logger;
+  sessionNamespace: string;
 }
 
 const oidcDiscoveryCache = new Map<string, Promise<oidc.Configuration>>();
@@ -87,8 +90,24 @@ const oidcSessionRefreshes = new Map<string, Promise<StoredAdminOidcSession | nu
 
 export function resetAdminOidcStateForTests(): void {
   oidcDiscoveryCache.clear();
-  oidcSessionStore.clear();
-  oidcSessionRefreshes.clear();
+  clearAdminOidcSessions();
+}
+
+export function clearAdminOidcSessions(options: {
+  sessionNamespace?: string;
+} = {}): void {
+  if (!options.sessionNamespace) {
+    oidcSessionStore.clear();
+    oidcSessionRefreshes.clear();
+    return;
+  }
+
+  for (const [sessionId, session] of oidcSessionStore.entries()) {
+    if (session.serverId === options.sessionNamespace) {
+      oidcSessionStore.delete(sessionId);
+      oidcSessionRefreshes.delete(sessionId);
+    }
+  }
 }
 
 export function registerAdminOidcRoutes(
@@ -208,6 +227,7 @@ export function registerAdminOidcRoutes(
         tokenResponse,
         claims as Record<string, unknown> & { sub: string },
         oidcConfig,
+        options.sessionNamespace,
       );
       storeAdminOidcSession(session);
 
@@ -326,6 +346,7 @@ export async function readAdminOidcSessionIdentity(
   options: {
     allowRefresh?: boolean;
     logger?: Pick<Logger, 'warn'>;
+    sessionNamespace?: string;
   } = {},
 ): Promise<AdminOidcSessionIdentity | null> {
   const oidcConfig = adminConfig?.oidc;
@@ -339,6 +360,11 @@ export async function readAdminOidcSessionIdentity(
     return null;
   }
 
+  if (typeof options.sessionNamespace === 'string' && claims.serverId !== options.sessionNamespace) {
+    appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_SESSION_COOKIE_NAME, oidcConfig));
+    return null;
+  }
+
   let session = oidcSessionStore.get(claims.jti);
   if (!session) {
     appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_SESSION_COOKIE_NAME, oidcConfig));
@@ -346,7 +372,8 @@ export async function readAdminOidcSessionIdentity(
   }
 
   if (
-    session.issuerUrl !== oidcConfig.issuerUrl
+    session.serverId !== claims.serverId
+    || session.issuerUrl !== oidcConfig.issuerUrl
     || session.clientId !== oidcConfig.clientId
     || session.subject !== claims.sub
   ) {
@@ -425,6 +452,10 @@ function readAdminOidcSessionClaims(
     return null;
   }
 
+  if (typeof claims.serverId !== 'string' || claims.serverId.length === 0) {
+    return null;
+  }
+
   if (claims.role !== 'admin' && claims.role !== 'viewer') {
     return null;
   }
@@ -457,6 +488,7 @@ function createStoredAdminOidcSession(
   tokenResponse: Awaited<ReturnType<typeof oidc.authorizationCodeGrant>>,
   claims: Record<string, unknown> & { sub: string },
   oidcConfig: AdminOidcConfig,
+  sessionNamespace: string,
 ): StoredAdminOidcSession {
   const issuedAt = getUnixTimestampSeconds();
   const sessionExpiresAt = issuedAt + resolveAdminOidcSessionMaxAgeSeconds(oidcConfig);
@@ -467,6 +499,7 @@ function createStoredAdminOidcSession(
 
   return {
     sessionId: randomUUID(),
+    serverId: sessionNamespace,
     subject: claims.sub,
     role: resolveAdminOidcRole(claims, oidcConfig),
     issuerUrl: oidcConfig.issuerUrl,
@@ -493,7 +526,10 @@ function revokeAdminOidcSession(sessionId: string): void {
 
 function pruneExpiredAdminOidcSessions(now = getUnixTimestampSeconds()): void {
   for (const [sessionId, session] of oidcSessionStore.entries()) {
-    if (session.sessionExpiresAt <= now || session.accessTokenExpiresAt <= now) {
+    if (
+      session.sessionExpiresAt <= now
+      || (session.accessTokenExpiresAt <= now && !session.refreshToken)
+    ) {
       oidcSessionStore.delete(sessionId);
       oidcSessionRefreshes.delete(sessionId);
     }
@@ -525,8 +561,9 @@ function buildAdminOidcSessionClaims(
     iss: ADMIN_OIDC_SESSION_ISSUER,
     version: ADMIN_OIDC_SESSION_VERSION,
     iat: issuedAt,
-    exp: Math.min(session.accessTokenExpiresAt, session.sessionExpiresAt),
+    exp: session.sessionExpiresAt,
     jti: session.sessionId,
+    serverId: session.serverId,
     sub: session.subject,
     role: session.role,
     issuerUrl: session.issuerUrl,

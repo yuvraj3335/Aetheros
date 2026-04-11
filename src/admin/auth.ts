@@ -164,6 +164,7 @@ export function registerAdminSecurity(
   options: {
     getAdminConfig: () => AdminConfig | undefined;
     getAdminKeyStore?: () => AdminKeyStore | undefined;
+    getAdminOidcSessionNamespace?: () => string;
     logger?: Logger;
   },
 ): void {
@@ -208,7 +209,14 @@ export function registerAdminSecurity(
     }
 
     const requesterIp = getRequesterIp(request);
-    const authAttempt = await authenticateAdminRequest(request, reply, security, adminConfig, options.logger);
+    const authAttempt = await authenticateAdminRequest(
+      request,
+      reply,
+      security,
+      adminConfig,
+      options.getAdminOidcSessionNamespace?.(),
+      options.logger,
+    );
     if (authAttempt.identity) {
       if (rateLimit.authFailures.enabled) {
         authFailureRateLimiter.reset(requesterIp);
@@ -348,10 +356,11 @@ function resolveAdminSecurityState(
   keyStore: AdminKeyStore | undefined,
 ): ResolvedAdminSecurityState {
   const authConfig = adminConfig?.auth;
+  const configuredApiKeys = getConfiguredAdminApiKeys(authConfig);
   const resolvedApiKeys = resolveAvailableAdminApiKeys(authConfig, keyStore);
 
   return {
-    enabled: resolvedApiKeys.length > 0 || !!authConfig?.mtls || isAdminOidcConfigured(adminConfig),
+    enabled: configuredApiKeys.length > 0 || resolvedApiKeys.length > 0 || !!authConfig?.mtls || isAdminOidcConfigured(adminConfig),
     requireAuthForReads: authConfig?.requireAuthForReads === true,
     apiKeys: resolvedApiKeys,
     hasMtls: !!authConfig?.mtls,
@@ -450,6 +459,10 @@ function shouldRequireAuthentication(
   request: FastifyRequest,
   security: ResolvedAdminSecurityState,
 ): boolean {
+  if (request.method === 'OPTIONS') {
+    return false;
+  }
+
   if (isAdminOidcPublicPath(getRequestPath(request))) {
     return false;
   }
@@ -458,15 +471,11 @@ function shouldRequireAuthentication(
     return false;
   }
 
-  if (security.hasOidc && request.method !== 'OPTIONS') {
-    return true;
-  }
-
   if (isAuthenticatedOperation(request)) {
     return true;
   }
 
-  return security.requireAuthForReads && request.method !== 'OPTIONS';
+  return security.requireAuthForReads;
 }
 
 function shouldApplyAdminRateLimit(request: FastifyRequest): boolean {
@@ -508,6 +517,7 @@ async function authenticateAdminRequest(
   reply: FastifyReply,
   security: ResolvedAdminSecurityState,
   adminConfig: AdminConfig | undefined,
+  oidcSessionNamespace: string | undefined,
   logger?: Logger,
 ): Promise<AdminAuthenticationAttempt> {
   const authorizationBearer = extractAuthorizationBearerToken(request);
@@ -547,6 +557,7 @@ async function authenticateAdminRequest(
   if (security.hasOidc) {
     const oidcIdentity = await readAdminOidcSessionIdentity(request, reply, adminConfig, {
       logger,
+      sessionNamespace: oidcSessionNamespace,
     });
     if (oidcIdentity) {
       return {
@@ -672,8 +683,9 @@ async function authenticateOidcBearerToken(
         jwks_uri: verificationMetadata.jwksUri,
       },
       validationRequest,
-      // Until P132-T3 introduces dedicated claim mapping, the configured OIDC
-      // client is the only stable audience identifier available for admin tokens.
+      // The configured OIDC client remains the stable audience identifier for
+      // admin access tokens even though role mapping now comes from claim-path
+      // resolution handled separately in resolveAdminOidcRole.
       oidcConfig.clientId,
       {
         [oauth.allowInsecureRequests]: (

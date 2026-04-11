@@ -360,6 +360,56 @@ describe('Admin API auth', () => {
     expect(harness.proxyUpdateSpy).toHaveBeenCalledWith({ timeout: 5000 });
   });
 
+  it('fails closed on mutating routes when configured API key material cannot be resolved', async () => {
+    const envName = 'AETHEROS_MISSING_ADMIN_KEY_UNDER_TEST';
+    const previousValue = process.env[envName];
+    delete process.env[envName];
+
+    try {
+      harness.config.admin.auth = {
+        apiKeys: [
+          {
+            name: 'ops-missing-env',
+            valueEnv: envName,
+          },
+        ],
+      };
+      await harness.restartAdmin();
+      harness.adminAuditLogger.warn.mockClear();
+
+      const unauthenticated = await harness.admin.fastify.inject({
+        method: 'PUT',
+        url: '/config',
+        payload: {
+          proxy: {
+            timeout: 5000,
+          },
+        },
+      });
+
+      expect(unauthenticated.statusCode).toBe(401);
+      expect(unauthenticated.json()).toEqual({
+        error: 'Admin API authentication required via API key',
+      });
+      expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
+      expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          auditEvent: 'admin.auth.failure',
+          attemptedMethod: 'api-key',
+          reason: 'missing-api-key',
+          operationId: 'updateConfig',
+        }),
+        'Admin authentication failed',
+      );
+    } finally {
+      if (previousValue === undefined) {
+        delete process.env[envName];
+      } else {
+        process.env[envName] = previousValue;
+      }
+    }
+  });
+
   it('requires authentication for recipe apply when admin API keys are configured', async () => {
     await restartWithApiKey();
 
@@ -703,6 +753,45 @@ service:
     );
   });
 
+  it('keeps public read routes public while still protecting mutations when OIDC is configured without read auth', async () => {
+    oidcIssuer = await createOidcJwtIssuerHarness();
+    await restartWithOidcBearer();
+    harness.adminAuditLogger.warn.mockClear();
+
+    const readRes = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/health',
+    });
+    expect(readRes.statusCode).toBe(200);
+    expect(readRes.json()).toMatchObject({
+      status: 'ok',
+    });
+
+    const mutationRes = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+    expect(mutationRes.statusCode).toBe(401);
+    expect(mutationRes.json()).toEqual({
+      error: 'Admin API authentication required via Bearer token or OIDC session',
+    });
+    expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
+    expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.failure',
+        attemptedMethod: 'api-key-or-oidc',
+        reason: 'missing-oidc-session',
+        operationId: 'updateConfig',
+      }),
+      'Admin authentication failed',
+    );
+  });
+
   it('can require authentication for read routes', async () => {
     await restartWithApiKey({ requireAuthForReads: true });
 
@@ -994,6 +1083,22 @@ service:
       },
     });
     expect(authenticated.statusCode).toBe(200);
+  });
+
+  it('allows PATCH CORS preflight requests for metric alert threshold updates', async () => {
+    const res = await harness.admin.fastify.inject({
+      method: 'OPTIONS',
+      url: '/metrics/alerts/runtime-error/threshold',
+      headers: {
+        host: 'admin.aetheros.test',
+        origin: 'http://admin.aetheros.test',
+        'access-control-request-method': 'PATCH',
+      },
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(res.headers['access-control-allow-origin']).toBe('http://admin.aetheros.test');
+    expect(res.headers['access-control-allow-methods']).toContain('PATCH');
   });
 
   it('returns 429 when the global admin request rate limit is exceeded', async () => {

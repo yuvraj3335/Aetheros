@@ -23,6 +23,7 @@ export function registerAdminRoutes(
   options: {
     auditLog?: AdminAuditLog;
     getAdminConfig?: () => AdminConfig | undefined;
+    getAdminOidcSessionNamespace?: () => string;
   } = {},
 ): void {
   registerAdminControlPlaneRoutes(app, services, options);
@@ -76,16 +77,19 @@ export function registerAdminOperatorSurfaceRoutes(
   lifecycleTracker: AdminLifecycleTracker,
   options: {
     getAdminConfig?: () => AdminConfig | undefined;
+    getAdminOidcSessionNamespace?: () => string;
   } = {},
 ): void {
   if (options.getAdminConfig) {
     registerAdminOidcRoutes(app, {
       getAdminConfig: options.getAdminConfig,
+      sessionNamespace: options.getAdminOidcSessionNamespace?.() ?? 'admin-oidc',
     });
   }
 
   registerUiRoutes(app, services.ui, {
     getAdminConfig: options.getAdminConfig,
+    getAdminOidcSessionNamespace: options.getAdminOidcSessionNamespace,
   });
   registerSseRoutes(app, services.sse, {
     getAdminConfig: options.getAdminConfig,

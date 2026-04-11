@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P129-T1
+> **Updated:** 2026-04-11 · **Active task:** P129-T2
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -67,6 +67,7 @@
 <!-- Changed 2026-04-11: completed P128-T6 by aligning the ui-react test harness to the current shared/generated contracts, clearing the remaining rules/template/helper test-file type drift, proxying `/audit` through the Vite harness, and advancing the active task to P128-T7. -->
 <!-- Changed 2026-04-11: completed P134-T2 by adding persistent `/admin/keys` CRUD with one-time plaintext returns, `manage:keys`-or-admin authorization, immediate revoke enforcement through shared key-store-backed auth lookups, and aligned OpenAPI/shared/generated contracts; advanced the active task to P134-T3. -->
 <!-- Changed 2026-04-11: completed P128-T7 by clearing the final repo-wide type drift across residual React JSX, admin/logging helper, CLI/core, and plugin-test surfaces, closing the zero-drift quality gate, and advancing the active task to P129-T1. -->
+<!-- Changed 2026-04-11: completed P129-T1 by restoring documented OIDC read-auth semantics, failing closed on unresolved API-key material, fixing delegated admin CORS PATCH preflights, extending server-tracked OIDC sessions across short idle expiry within session max-age, and advancing the active task to P129-T2. -->
 
 ---
 

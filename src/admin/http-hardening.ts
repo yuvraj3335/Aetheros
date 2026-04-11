@@ -38,18 +38,25 @@ export function registerAdminHttpHardening(
     tlsEnabled: boolean;
   },
 ): void {
+  const allowedHeaders = [...DEFAULT_ADMIN_ALLOWED_HEADERS];
+  const exposedHeaders = [...DEFAULT_ADMIN_EXPOSED_HEADERS];
+  const methods = ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'PUT'];
+
   app.register(cors, {
-    allowedHeaders: [...DEFAULT_ADMIN_ALLOWED_HEADERS],
-    exposedHeaders: [...DEFAULT_ADMIN_EXPOSED_HEADERS],
+    allowedHeaders,
+    exposedHeaders,
     hook: 'onRequest',
     hideOptionsRoute: true,
     logLevel: 'silent',
-    methods: ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT'],
+    methods,
     strictPreflight: true,
     delegator: (request, callback) => {
       const origin = resolveAllowedCorsOrigin(request, options.getAdminConfig());
 
       callback(null, {
+        allowedHeaders,
+        exposedHeaders,
+        methods,
         origin: origin ?? false,
       });
     },

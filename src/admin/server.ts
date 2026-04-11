@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import { createAdminAuditLog } from './audit-log.js';
 import { resolveConfiguredAdminApiKeyRegistrations } from './auth.js';
 import { AdminLifecycleTracker } from './lifecycle.js';
 import { createAdminKeyStore, type AdminKeyStore } from './key-store.js';
+import { clearAdminOidcSessions } from './oidc-auth.js';
 import { createAdminApp } from './app.js';
 import { createAdminBootstrap, type AdminBootstrapOptions } from './bootstrap.js';
 import { registerAdminRoutes } from './routes/index.js';
@@ -23,6 +25,7 @@ export class AdminServer {
   private readonly tlsEnabled: boolean;
   private readonly lifecycleTracker = new AdminLifecycleTracker();
   private readonly keyStoreInstance: AdminKeyStore;
+  private readonly oidcSessionNamespace = randomUUID();
   private stopPromise: Promise<void> | null = null;
 
   constructor(options: AdminServerOptions) {
@@ -38,6 +41,7 @@ export class AdminServer {
     const appRuntime = createAdminApp({
       getAdminConfig: () => this.options.config?.admin,
       getAdminKeyStore: () => this.keyStoreInstance,
+      getAdminOidcSessionNamespace: () => this.oidcSessionNamespace,
       logger: this.options.logger,
       lifecycleTracker: this.lifecycleTracker,
     });
@@ -50,6 +54,7 @@ export class AdminServer {
     registerAdminRoutes(this.app, bootstrap.services, this.lifecycleTracker, {
       auditLog,
       getAdminConfig: () => this.options.config?.admin,
+      getAdminOidcSessionNamespace: () => this.oidcSessionNamespace,
     });
   }
 
@@ -98,6 +103,9 @@ export class AdminServer {
       lifecycleTracker: this.lifecycleTracker,
       logger: this.options.logger,
       timeoutMs,
+    });
+    clearAdminOidcSessions({
+      sessionNamespace: this.oidcSessionNamespace,
     });
   }
 }

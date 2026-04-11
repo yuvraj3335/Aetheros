@@ -11,6 +11,7 @@ import { registerOperatorUiStatic } from './ui-static.js';
 export interface CreateAdminAppOptions {
   getAdminConfig: () => AdminConfig | undefined;
   getAdminKeyStore?: () => AdminKeyStore | undefined;
+  getAdminOidcSessionNamespace?: () => string;
   logger?: Logger;
   lifecycleTracker: AdminLifecycleTracker;
 }
@@ -44,6 +45,7 @@ export function createAdminApp(options: CreateAdminAppOptions): AdminAppRuntime 
   registerAdminSecurity(app, {
     getAdminConfig: options.getAdminConfig,
     getAdminKeyStore: options.getAdminKeyStore,
+    getAdminOidcSessionNamespace: options.getAdminOidcSessionNamespace,
     logger: options.logger,
   });
   registerAdminOpenApi(app);

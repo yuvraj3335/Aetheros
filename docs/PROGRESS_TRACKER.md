@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P129 — Backend and platform bug-bounty audit and remediation
-> **Current Task:** P129-T1 — Admin auth/control-plane boundary audit + cleanup
-> **Overall Status:** 40 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P129-T2 — Admin routes/services/SSE/config-history audit + cleanup
+> **Overall Status:** 39 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -36,8 +36,8 @@
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
-| P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 40 |
+| P129 | Backend and platform bug-bounty audit and remediation | 10 |
+| Total | Active roadmap | 39 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P129-T1 Admin auth/control-plane boundary audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/admin/{app,auth,http-hardening,oidc-auth,routes/{index,ui},server}.ts`, `tests/unit/admin/{admin-api.auth,oidc-auth}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/auth.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/admin-bootstrap.test.ts tests/integration/admin-api.test.ts`; `npx vitest run tests/unit/admin/oidc-auth.test.ts`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the admin auth/control-plane slice by restoring documented OIDC read-auth semantics, failing closed when configured API-key material cannot be resolved, fixing delegated CORS preflight method reflection for the PATCH alert-threshold route, extending server-tracked OIDC sessions to refresh after access-token expiry within the session max-age window, and isolating per-server OIDC session state across in-process restarts. |
 | P128-T7 Residual backend/test cleanup + final zero-drift sweep | done | 2026-04-11 | 2026-04-11 | `src/{cli/commands/start,config/schema,plugins/logging/{channel-runtime,http-delivery}}.ts`, `src/ui/react-app/src/{components/{authoring,confirmation-dialog,logo},components/ui/{badge,button,card,dialog,input,label,popover,select,separator,sheet,table,tabs,tooltip},hooks/use-operator-data,routes/audit-page}.tsx`, `tests/{integration/logging-remote.test.ts,unit/{admin/{admin-api.rules,admin-bootstrap,audit-log,oidc-auth,sse-route}.test.ts,admin/services/{config-history.service,events-metrics.service,helpers,keys.service,sse.service}.test.ts,cli/start-command.test.ts,core/proxy.test.ts,plugins/logging/{http-delivery,otlp-delivery,plugin-hooks,plugin-lifecycle}.test.ts}}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm test` | Completed the required `Bug review` + `BUG FIX followup` for the final `P128` sweep by clearing the remaining repo-wide type drift across shared React JSX annotations, admin/logging helper contracts, CLI/core/plugin test fixtures, and close-only runtime typing while keeping the full lint/build/test gate green. |
 | P134-T2 GET/POST/DELETE /admin/keys CRUD | done | 2026-04-11 | 2026-04-11 | `src/admin/{app,auth,bootstrap,context,key-store,server,routes/{index,keys},services/{index,keys}}.ts`, `openapi/admin-api.yaml`, `src/{generated/admin-api.ts,shared/api-types.ts}`, `tests/unit/admin/{admin-api.keys,key-store,openapi}.test.ts`, `tests/unit/admin/services/keys.service.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/auth.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/key-store.test.ts tests/unit/admin/services/keys.service.test.ts tests/unit/admin/admin-api.keys.test.ts tests/unit/admin/openapi.test.ts`; `npm run openapi:validate`; `npm run lint`; `npm run build`; `npm test` | Added persistent `/admin/keys` CRUD that returns plaintext only on create, keeps list and audit payloads sanitized, authorizes the endpoints with `manage:keys` scope or admin role, and consults the shared key store during auth so revoked managed keys lose access immediately. |
 | P128-T6 UI React test harness + fixture alignment | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{components/page-templates.tsx,hooks/use-operator-data.ts,lib/format.ts,routes/{rules-page.tsx,rules-workspace.tsx}}`, `tests/unit/ui-react/{api-types,page-templates,shared-ui-helpers,vite-config}.test.{ts,tsx}`, `vite.config.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react`; `npm run lint`; `npx tsc --noEmit` (225-line redirected repo-wide baseline; no remaining diagnostics in `tests/unit/ui-react` or the touched rules/page-template helper files); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the UI React harness slice by realigning the shared/generated alias assertions, making the page-template and rules workspace/test helpers React 19-safe under root typecheck, discriminating safe mutation responses without weakening public types, teaching the shared time formatter to accept numeric rule-stat timestamps, and proxying `/audit` through the Vite test harness. |
@@ -258,7 +259,6 @@ Every `P129` slice requires both a `Bug review` pass and a `BUG FIX followup` pa
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P129-T1 Admin auth/control-plane boundary audit + cleanup | pending | P128-T7 | `src/admin/auth.ts` (700 LOC), `rate-limit.ts`, `http-hardening.ts`, `context.ts`, `server.ts`, `bootstrap.ts`; also covers new OIDC middleware (P132) and key expiry/scope enforcement added to auth.ts (P134-T3) |
 | P129-T2 Admin routes/services/SSE/config-history audit + cleanup | pending | P129-T1 | `src/admin/routes/*`, `src/admin/services/*`, `config-history.ts`, `lifecycle.ts`, `shutdown.ts`, `openapi.ts`; also covers new audit log routes (P133-T1/T2), API key CRUD routes (P134-T2/T4), and alert mute/threshold endpoints (P130-T6) |
 | P129-T3 Core proxy/runtime pipeline audit + cleanup | pending | P129-T2 | `src/core/server.ts` (519), `proxy.ts`, `body-handling.ts`, `context.ts`, `pipeline.ts`, `policy-resolution.ts` — hot request path, error path, and shutdown cleanup |
 | P129-T4 Config loader/validator/schema/env audit + cleanup | pending | P129-T3 | `src/config/loader.ts` (717), `validator.ts` (674), diagnostics helpers, schema boundary — coercion/validation/runtime cleanup |
