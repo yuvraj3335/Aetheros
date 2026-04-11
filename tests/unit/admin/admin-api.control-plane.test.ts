@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { load } from 'js-yaml';
+import { MAX_PROXY_TIMEOUT_MS } from '../../../src/config/schema.js';
 import {
   createGeneratedTlsAssets,
   type GeneratedTlsAssets,
@@ -443,6 +444,24 @@ describe('Admin API control plane', () => {
     expect(res.statusCode).toBe(200);
     expect(harness.proxyUpdateSpy).toHaveBeenCalledWith({ timeout: 5000 });
     expect(harness.config.proxy.timeout).toBe(5000);
+  });
+
+  it('rejects proxy timeouts above the supported runtime range through /config', async () => {
+    const res = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      payload: {
+        proxy: {
+          timeout: MAX_PROXY_TIMEOUT_MS + 1,
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      error: `Request body field "proxy.timeout" must be <= ${MAX_PROXY_TIMEOUT_MS}`,
+    });
+    expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
   });
 
   it('returns structured diagnostics through /config/validate', async () => {

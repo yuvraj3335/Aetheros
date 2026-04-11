@@ -1313,6 +1313,8 @@ components:
       properties:
         port:
           type: integer
+          minimum: 0
+          maximum: 65535
         host:
           type: string
         trustProxy:
@@ -1321,6 +1323,8 @@ components:
           type: boolean
         maxRequestBodyBytes:
           type: integer
+          minimum: 1
+          maximum: 134217728
         maxRules:
           type: integer
           description: Optional bootstrap-only cap on the total number of configured rules. Defaults to 500 when omitted.
@@ -1333,6 +1337,8 @@ components:
           type: string
         timeout:
           type: integer
+          minimum: 0
+          maximum: 2147483647
         changeOrigin:
           type: boolean
         xfwd:
@@ -1347,6 +1353,8 @@ components:
       properties:
         port:
           type: integer
+          minimum: 0
+          maximum: 65535
         host:
           type: string
         enabled:
@@ -1442,6 +1450,7 @@ components:
         bodyLimitBytes:
           type: integer
           minimum: 1
+          maximum: 134217728
         sse:
           $ref: '#/components/schemas/AdminSseConfig'
         cors:
@@ -1609,6 +1618,8 @@ components:
           properties:
             timeout:
               type: integer
+              minimum: 0
+              maximum: 2147483647
           additionalProperties: false
       additionalProperties: false
     ConfigUpdateResponse:

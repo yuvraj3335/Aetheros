@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P109 — Config validation and input safety hardening
-> **Current Task:** P109-T1 — Numeric range + API key format checks
-> **Overall Status:** 49 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P109-T2 — CLI TLS verification + URL validation
+> **Overall Status:** 48 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -26,12 +26,12 @@
 | P98 | API error standardization + syntax highlighting | 2 |
 | P107 | Observability metrics and monitoring foundation | 2 |
 | P108 | Deployment manifest and build hardening | 2 |
-| P109 | Config validation and input safety hardening | 2 |
+| P109 | Config validation and input safety hardening | 1 |
 | P126 | Actual bugs and integration gaps | 5 |
 | P127 | UI/Backend runtime type safety | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 49 |
+| Total | Active roadmap | 48 |
 
 ---
 
@@ -39,6 +39,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P109-T1 Numeric range + API key format checks | done | 2026-04-11 | 2026-04-11 | `src/{config/{schema,validator},admin/services/config}.ts`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `tests/unit/{config/validator,core/server-config,admin/{admin-api.control-plane,openapi,services/config.service}}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/config/validator.test.ts tests/unit/core/server-config.test.ts tests/unit/admin/services/config.service.test.ts tests/unit/admin/admin-api.control-plane.test.ts tests/unit/admin/openapi.test.ts`; `npm test` | Added shared bounds for proxy timeouts and bootstrap/admin body limits, rejected `NaN`/`Infinity` env overrides on the real startup path via validation, enforced 16-character minimum admin API keys across inline/env/file-backed secrets, and aligned `/config` runtime timeout updates plus the documented OpenAPI/config contract with the new limits. |
 | P87-T3 Config path traversal + CRLF injection | done | 2026-04-11 | 2026-04-11 | `src/{config/{loader,interop/fluentbit},core/proxy,cli/commands/start}.ts`, `tests/unit/{config/{loader,interop},core/proxy,cli/start-command}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/config/loader.test.ts tests/unit/config/interop.test.ts tests/unit/core/proxy.test.ts tests/unit/cli/start-command.test.ts`; `npm test` | Resolved bootstrap admin secret file refs against the config file directory and rejected `..` escapes, dropped Fluent Bit TLS host-file references during import with explicit operator warnings, rejected CRLF-tainted `Host` headers before proxy forwarding, and normalized CLI startup config paths to absolute filesystem paths so config-bound secret resolution stays stable. |
 | P87-T2 XFF IP validation + log poisoning prevention | done | 2026-04-11 | 2026-04-11 | `src/core/{context,proxy}.ts`, `tests/{unit/core/context.test.ts,integration/plugins.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/core/context.test.ts tests/integration/plugins.test.ts`; `npm test` | Limited `server.trustProxy` to the first syntactically valid `X-Forwarded-For` hop, fell back malformed forwarded client IPs to the socket remote address so rule matching/runtime logs keep a safe `clientIp`, rewrote malformed inbound `x-forwarded-for` headers before proxying downstream, and documented the reverse-proxy trust model so operators only enable `trustProxy` behind infrastructure that strips and rebuilds forwarded headers. |
 | P87-T1 Block SSRF in proxy + transport URLs | done | 2026-04-11 | 2026-04-11 | `src/{core/{proxy,server},config/{schema,loader,validator,interop/{shared,fluentbit,otel}},plugins/logging/{delivery-utils,http-delivery-vendors,otlp-delivery,preflight,simulation,sinks,transport-security,transports},admin/services/config,shared/api-types,utils/target-url-validation}.ts`, `config/schema/{config,plugins/logging}.schema.json`, `openapi/admin-api.yaml`, `src/generated/admin-api.ts`, `tests/{unit/{core/proxy,plugins/logging/{http-delivery,otlp-delivery,preflight},config/{validator,interop},admin/{openapi,services/config.service},ui-react/operator-ui-pages}.test.ts{x},integration/{admin-api,logging-remote}.test.ts,fixtures/operator-ui-browser-harness.ts,e2e/operator-ui.spec.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/core/proxy.test.ts tests/unit/plugins/logging/http-delivery.test.ts tests/unit/plugins/logging/otlp-delivery.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/services/config.service.test.ts`; `npx vitest run tests/unit/plugins/logging/preflight.test.ts tests/integration/admin-api.test.ts tests/integration/logging-remote.test.ts tests/unit/config/interop.test.ts tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm test` | Added a shared internal-target URL validator for proxy overrides plus HTTP/OTLP delivery endpoints, blocked loopback/private/metadata literal targets by default while preserving explicit `allowInternalTargets` opt-ins, carried that opt-in through config/OpenAPI/admin snapshots/import translators, and updated the local browser/integration harnesses plus guided setup payload generation so intentional loopback test and bootstrap flows stay explicit and passing. |
@@ -145,7 +146,6 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P109-T1 Numeric range + API key format checks | pending | — | Port/timeout/body-limit ranges unchecked; NaN from env vars; no key min-length |
 | P109-T2 CLI TLS verification + URL validation | pending | P109-T1 | `api-client.ts` trusts all certs; no `--target`/`--admin-url` format validation |
 
 ### P126 — Actual Bugs and Integration Gaps

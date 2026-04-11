@@ -14,6 +14,7 @@ import type {
 import type { ConfigExportFormat, ConfigImportFormat } from '../../config/interop.js';
 import { exportLoggingConfig, importLoggingConfig } from '../../config/interop.js';
 import { getConfigDiagnostics, type ConfigValidationScope } from '../../config/diagnostics.js';
+import { MAX_PROXY_TIMEOUT_MS } from '../../config/schema.js';
 import { sanitizeLoggingConfigView } from '../../plugins/logging/config-resolution.js';
 import type { LoggingConfig } from '../../plugins/logging/types.js';
 import { getErrorMessage } from '../../utils/errors.js';
@@ -95,8 +96,15 @@ export function resolveRuntimeConfigUpdate(body: unknown): RuntimeConfigUpdate {
   }
 
   const timeout = (proxyUpdate as Record<string, unknown>).timeout;
-  if (!Number.isInteger(timeout) || (timeout as number) < 0) {
-    throw new AdminServiceError(400, 'proxy.timeout must be an integer >= 0');
+  if (
+    !Number.isInteger(timeout)
+    || (timeout as number) < 0
+    || (timeout as number) > MAX_PROXY_TIMEOUT_MS
+  ) {
+    throw new AdminServiceError(
+      400,
+      `proxy.timeout must be an integer between 0 and ${MAX_PROXY_TIMEOUT_MS}`,
+    );
   }
 
   return {

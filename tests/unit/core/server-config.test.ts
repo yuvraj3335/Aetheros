@@ -13,6 +13,8 @@ describe('AetherosServer config bootstrap', () => {
     delete process.env.AETHEROS_TARGET;
     delete process.env.AETHEROS_PRESET;
     delete process.env.AETHEROS_SCHEMA_PROFILE;
+    delete process.env.AETHEROS_SERVER_PORT;
+    delete process.env.AETHEROS_PROXY_TIMEOUT;
     for (const tempPath of tempPaths.splice(0)) {
       fs.rmSync(tempPath, { recursive: true, force: true });
     }
@@ -76,6 +78,16 @@ rules:
         },
       },
     });
+  });
+
+  it('rejects NaN and Infinity env overrides during startup validation', () => {
+    process.env.AETHEROS_TARGET = 'http://backend:8080';
+    process.env.AETHEROS_SERVER_PORT = 'NaN';
+    process.env.AETHEROS_PROXY_TIMEOUT = 'Infinity';
+
+    expect(() => AetherosServer.fromConfigObject(loadConfig())).toThrow('Invalid configuration');
+    expect(() => AetherosServer.fromConfigObject(loadConfig())).toThrow('/server/port');
+    expect(() => AetherosServer.fromConfigObject(loadConfig())).toThrow('/proxy/timeout');
   });
 
   it('returns aligned rule snapshots across rule engine swaps', () => {

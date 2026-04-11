@@ -18,7 +18,7 @@ import { resolveConfiguredSecretMaterial } from '../plugins/logging/transport-se
 import { compilePathMatcher } from '../rules/matchers.js';
 import { parseValidatedTargetUrl, TargetUrlValidationError } from '../utils/target-url-validation.js';
 import ipaddr from 'ipaddr.js';
-import { DEFAULT_MAX_RULES } from './schema.js';
+import { DEFAULT_MAX_RULES, MIN_ADMIN_API_KEY_LENGTH } from './schema.js';
 import type { AdminMtlsConfig } from './schema.js';
 
 export interface ValidationError {
@@ -135,6 +135,9 @@ function validateRuleCount(rules: unknown, maxRules: number): ValidationError[] 
 
 interface ValidatedSecretSelection {
   configured: boolean;
+  ready: boolean;
+  source?: 'inline' | 'env' | 'file';
+  value?: string;
 }
 
 function validateSecretSelection(
@@ -151,6 +154,17 @@ function validateSecretSelection(
     const resolved = resolveConfiguredSecretMaterial(selection, label, field, true);
     return {
       configured: resolved.configured,
+      ready: resolved.ready,
+      ...(resolved.source === 'inline' || resolved.source?.startsWith('env:') || resolved.source?.startsWith('file:')
+        ? {
+          source: resolved.source === 'inline'
+            ? 'inline'
+            : resolved.source.startsWith('env:')
+              ? 'env'
+              : 'file',
+        }
+        : {}),
+      ...(typeof resolved.value === 'string' ? { value: resolved.value } : {}),
     };
   }
 
@@ -163,9 +177,43 @@ function validateSecretSelection(
     throw new Error(`${label}, ${label}Env, and ${label}File are mutually exclusive`);
   }
 
+  if (inlineConfigured) {
+    return {
+      configured: true,
+      ready: true,
+      source: 'inline',
+      value: selection.inline,
+    };
+  }
+
   return {
     configured: configuredCount === 1,
+    ready: !envConfigured && !fileConfigured,
+    ...(envConfigured ? { source: 'env' as const } : {}),
+    ...(fileConfigured ? { source: 'file' as const } : {}),
   };
+}
+
+function validateAdminApiKeyLength(
+  apiKey: ValidatedSecretSelection,
+  path: string,
+): ValidationError[] {
+  if (!apiKey.configured || !apiKey.ready || typeof apiKey.value !== 'string') {
+    return [];
+  }
+
+  if (apiKey.source === 'inline') {
+    return [];
+  }
+
+  if (apiKey.value.length >= MIN_ADMIN_API_KEY_LENGTH) {
+    return [];
+  }
+
+  return [{
+    path,
+    message: `must resolve to an API key that is at least ${MIN_ADMIN_API_KEY_LENGTH} characters long`,
+  }];
 }
 
 export function validateConfig(config: unknown, options: ValidationOptions = {}): ValidationResult {
@@ -603,6 +651,8 @@ function validateAdminAuthConfig(config: unknown, options: ValidationOptions = {
           path: basePath,
           message: 'must configure exactly one of value, valueEnv, or valueFile',
         });
+      } else {
+        errors.push(...validateAdminApiKeyLength(selection, `${basePath}/value`));
       }
     } catch (error) {
       errors.push({

@@ -7,6 +7,7 @@ import {
   resolveConfigImportRequest,
   resolveRuntimeConfigUpdate,
 } from '../../../../src/admin/services/config.js';
+import { MAX_PROXY_TIMEOUT_MS } from '../../../../src/config/schema.js';
 import { createBaseConfig, createMockPluginCatalog, createPluginCatalogWithLogging } from './helpers.js';
 
 describe('config service', () => {
@@ -111,6 +112,11 @@ describe('config service', () => {
   it('shares the runtime config path rule with the CLI helper', () => {
     const body = buildRuntimeConfigUpdateRequest('proxy.timeout', '5000');
     expect(resolveRuntimeConfigUpdate(body)).toEqual({ timeout: 5000 });
+    expect(() => resolveRuntimeConfigUpdate({
+      proxy: {
+        timeout: MAX_PROXY_TIMEOUT_MS + 1,
+      },
+    })).toThrow(`proxy.timeout must be an integer between 0 and ${MAX_PROXY_TIMEOUT_MS}`);
     expect(() => buildRuntimeConfigUpdateRequest('plugins.logging.level', 'debug')).toThrow(
       'Only proxy.timeout can be updated at runtime',
     );

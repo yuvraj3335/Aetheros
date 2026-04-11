@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   resetValidator,
   validateConfig,
@@ -6,6 +9,11 @@ import {
   validateRules,
 } from '../../../src/config/validator.js';
 import { getConfigDiagnostics } from '../../../src/config/diagnostics.js';
+import {
+  MAX_CONFIG_BODY_LIMIT_BYTES,
+  MAX_PROXY_TIMEOUT_MS,
+  MIN_ADMIN_API_KEY_LENGTH,
+} from '../../../src/config/schema.js';
 import {
   registerLoggingVendorProfile,
   resetLoggingVendorProfileRegistry,
@@ -265,6 +273,48 @@ describe('validateConfig', () => {
     );
   });
 
+  it('rejects proxy timeouts above the supported timer range', () => {
+    const result = validateConfig({
+      proxy: {
+        target: 'http://localhost:8080',
+        timeout: MAX_PROXY_TIMEOUT_MS + 1,
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: '/proxy/timeout' }),
+      ]),
+    );
+  });
+
+  it('rejects body limits above the in-memory safety cap', () => {
+    const result = validateConfig({
+      server: {
+        port: 3000,
+        host: '0.0.0.0',
+        trustProxy: false,
+        bufferRequestBody: false,
+        maxRequestBodyBytes: MAX_CONFIG_BODY_LIMIT_BYTES + 1,
+      },
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        http: {
+          bodyLimitBytes: MAX_CONFIG_BODY_LIMIT_BYTES + 1,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: '/server/maxRequestBodyBytes' }),
+        expect.objectContaining({ path: '/admin/http/bodyLimitBytes' }),
+      ]),
+    );
+  });
+
   it('rejects configs with more than the default 500 rules', () => {
     const result = validateConfig({
       proxy: { target: 'http://localhost:8080' },
@@ -335,8 +385,8 @@ describe('validateConfig', () => {
       admin: {
         auth: {
           apiKeys: [
-            { name: 'ops-primary', value: 'one' },
-            { name: 'ops-primary', value: 'two' },
+            { name: 'ops-primary', value: 'top-secret-admin-key' },
+            { name: 'ops-primary', value: 'another-secret-key' },
           ],
         },
       },
@@ -351,6 +401,77 @@ describe('validateConfig', () => {
         }),
       ]),
     );
+  });
+
+  it('rejects inline admin API keys shorter than the minimum length', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        auth: {
+          apiKeys: [
+            {
+              name: 'ops-primary',
+              value: 'short-api-key',
+            },
+          ],
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/auth/apiKeys/0/value',
+          message: expect.stringContaining(String(MIN_ADMIN_API_KEY_LENGTH)),
+        }),
+      ]),
+    );
+  });
+
+  it('rejects env-backed and file-backed admin API keys shorter than the minimum length', () => {
+    process.env.AETHEROS_SHORT_ADMIN_KEY = 'too-short';
+
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-short-admin-key-'));
+    const keyPath = path.join(tempDir, 'admin-api.key');
+    fs.writeFileSync(keyPath, 'too-short-file');
+
+    try {
+      const result = validateConfig({
+        proxy: { target: 'http://localhost:8080' },
+        admin: {
+          auth: {
+            apiKeys: [
+              {
+                name: 'env-backed',
+                valueEnv: 'AETHEROS_SHORT_ADMIN_KEY',
+              },
+              {
+                name: 'file-backed',
+                valueFile: keyPath,
+              },
+            ],
+          },
+        },
+      });
+
+      expect(result.valid).toBe(false);
+      expect(result.errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            path: '/admin/auth/apiKeys/0/value',
+            message: expect.stringContaining(String(MIN_ADMIN_API_KEY_LENGTH)),
+          }),
+          expect.objectContaining({
+            path: '/admin/auth/apiKeys/1/value',
+            message: expect.stringContaining(String(MIN_ADMIN_API_KEY_LENGTH)),
+          }),
+        ]),
+      );
+    } finally {
+      delete process.env.AETHEROS_SHORT_ADMIN_KEY;
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 
   it('rejects invalid admin API key roles', () => {

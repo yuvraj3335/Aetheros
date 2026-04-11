@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminServer } from '../../../src/admin/server.js';
-import type { AetherosConfig } from '../../../src/config/schema.js';
+import {
+  MAX_CONFIG_BODY_LIMIT_BYTES,
+  MAX_NETWORK_PORT,
+  MAX_PROXY_TIMEOUT_MS,
+  type AetherosConfig,
+} from '../../../src/config/schema.js';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
 
@@ -177,6 +182,16 @@ describe('admin OpenAPI integration', () => {
         schemas: {
           ServerConfig: {
             properties: expect.objectContaining({
+              port: expect.objectContaining({
+                type: 'integer',
+                minimum: 0,
+                maximum: MAX_NETWORK_PORT,
+              }),
+              maxRequestBodyBytes: expect.objectContaining({
+                type: 'integer',
+                minimum: 1,
+                maximum: MAX_CONFIG_BODY_LIMIT_BYTES,
+              }),
               maxRules: expect.objectContaining({
                 type: 'integer',
                 description: expect.stringContaining('Defaults to 500'),
@@ -185,6 +200,11 @@ describe('admin OpenAPI integration', () => {
           },
           ProxyConfig: {
             properties: expect.objectContaining({
+              timeout: expect.objectContaining({
+                type: 'integer',
+                minimum: 0,
+                maximum: MAX_PROXY_TIMEOUT_MS,
+              }),
               allowInternalTargets: expect.objectContaining({
                 type: 'boolean',
                 description: expect.stringContaining('request-scoped proxy target overrides'),
@@ -202,6 +222,11 @@ describe('admin OpenAPI integration', () => {
           },
           AdminConfig: {
             properties: expect.objectContaining({
+              port: expect.objectContaining({
+                type: 'integer',
+                minimum: 0,
+                maximum: MAX_NETWORK_PORT,
+              }),
               host: expect.objectContaining({
                 type: 'string',
               }),
@@ -221,6 +246,7 @@ describe('admin OpenAPI integration', () => {
               bodyLimitBytes: expect.objectContaining({
                 type: 'integer',
                 minimum: 1,
+                maximum: MAX_CONFIG_BODY_LIMIT_BYTES,
               }),
               sse: expect.objectContaining({
                 $ref: '#/components/schemas/AdminSseConfig',

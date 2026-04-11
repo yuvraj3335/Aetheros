@@ -1,5 +1,10 @@
 import type { OutputRoutingConfig, TransportTlsConfig } from '../plugins/logging/transports.js';
 
+export const MAX_NETWORK_PORT = 65_535;
+export const MAX_PROXY_TIMEOUT_MS = 2_147_483_647;
+export const MAX_CONFIG_BODY_LIMIT_BYTES = 128 * 1024 * 1024;
+export const MIN_ADMIN_API_KEY_LENGTH = 16;
+
 export interface ServerConfig {
   port: number;
   host: string;

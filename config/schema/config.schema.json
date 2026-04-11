@@ -11,7 +11,7 @@
         "host": { "type": "string", "default": "0.0.0.0" },
         "trustProxy": { "type": "boolean", "default": false },
         "bufferRequestBody": { "type": "boolean", "default": false },
-        "maxRequestBodyBytes": { "type": "integer", "minimum": 1, "default": 1048576 },
+        "maxRequestBodyBytes": { "type": "integer", "minimum": 1, "maximum": 134217728, "default": 1048576 },
         "maxRules": { "type": "integer", "minimum": 1, "default": 500 }
       },
       "additionalProperties": false
@@ -21,7 +21,7 @@
       "required": ["target"],
       "properties": {
         "target": { "type": "string" },
-        "timeout": { "type": "integer", "minimum": 0, "default": 30000 },
+        "timeout": { "type": "integer", "minimum": 0, "maximum": 2147483647, "default": 30000 },
         "changeOrigin": { "type": "boolean", "default": true },
         "xfwd": { "type": "boolean", "default": true },
         "allowInternalTargets": { "type": "boolean", "default": false }
@@ -45,7 +45,7 @@
                 "properties": {
                   "name": { "type": "string" },
                   "role": { "type": "string", "enum": ["admin", "viewer"], "default": "admin" },
-                  "value": { "type": "string" },
+                  "value": { "type": "string", "minLength": 16 },
                   "valueEnv": { "type": "string" },
                   "valueFile": { "type": "string" }
                 },
@@ -82,7 +82,7 @@
         "http": {
           "type": "object",
           "properties": {
-            "bodyLimitBytes": { "type": "integer", "minimum": 1 },
+            "bodyLimitBytes": { "type": "integer", "minimum": 1, "maximum": 134217728 },
             "sse": {
               "type": "object",
               "properties": {
