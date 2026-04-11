@@ -1067,6 +1067,110 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
+  /metrics/alerts/{id}/mute:
+    post:
+      operationId: muteMetricAlert
+      tags: [Metrics]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Active metric alert identifier.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetricsAlertMuteRequest'
+      responses:
+        '200':
+          description: Alert posture after applying the temporary mute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricsAlertsResponse'
+        '400':
+          description: Invalid mute request payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Metric alert mute failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /metrics/alerts/{id}/threshold:
+    patch:
+      operationId: updateMetricAlertThreshold
+      tags: [Metrics]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Active metric alert identifier.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MetricsAlertThresholdUpdateRequest'
+      responses:
+        '200':
+          description: Alert posture after updating the threshold.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricsAlertsResponse'
+        '400':
+          description: Invalid threshold update payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: Viewer-scoped credentials cannot perform mutating admin operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Metric alert threshold update failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /capabilities:
     get:
       operationId: getCapabilities
@@ -3278,6 +3382,22 @@ components:
                 $ref: '#/components/schemas/AlertRecommendation'
           required: [recommendations]
           additionalProperties: false
+    MetricsAlertMuteRequest:
+      type: object
+      properties:
+        durationMs:
+          type: integer
+          minimum: 1
+      required: [durationMs]
+      additionalProperties: false
+    MetricsAlertThresholdUpdateRequest:
+      type: object
+      properties:
+        value:
+          type: number
+          minimum: 0
+      required: [value]
+      additionalProperties: false
     CapabilityHelp:
       type: object
       properties:

@@ -2,6 +2,7 @@ import type { AetherosConfig, RuleConfig } from '../config/schema.js';
 import type { ILoggingPluginRuntime, IPluginCatalog } from './interfaces/plugins.js';
 import type { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
 import type { RuleMatchStats } from '../rules/engine.js';
+import type { MutationQueue } from './services/mutation-queue.js';
 
 export interface RuleSnapshot {
   rules: RuleConfig[];
@@ -17,6 +18,7 @@ export interface HealthServiceContext {
 export interface PluginServiceContext {
   plugins: IPluginCatalog;
   config?: AetherosConfig;
+  mutationQueue?: MutationQueue;
 }
 
 export interface ConfigHistoryServiceContext {
@@ -50,6 +52,7 @@ export interface MetricsServiceContext {
   logging: ILoggingPluginRuntime | null;
   metricsTracker: HealthTransitionTracker;
   getUptime: () => number;
+  mutationQueue?: MutationQueue;
 }
 
 export type UiServiceContext = Record<string, never>;

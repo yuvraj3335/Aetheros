@@ -16,6 +16,7 @@ import { createConfigService, type ConfigService } from './config.js';
 import { createEventsService, type EventsService } from './events.js';
 import { createHealthService, type HealthService } from './health.js';
 import { createMetricsService, type MetricsService } from './metrics.js';
+import { createMutationQueue } from './mutation-queue.js';
 import { createPluginService, type PluginService } from './plugins.js';
 import { createRecipesService, type RecipesService } from './recipes.js';
 import { createRulesService, type RulesService } from './rules.js';
@@ -47,12 +48,19 @@ export interface AdminServiceContexts {
 }
 
 export function createAdminServices(contexts: AdminServiceContexts): AdminServices {
+  const mutationQueue = createMutationQueue();
   const configHistory = createConfigHistoryService(contexts.configHistory);
   const health = createHealthService(contexts.health);
   const config = createConfigService(contexts.config);
   const events = createEventsService(contexts.events);
-  const metrics = createMetricsService(contexts.metrics);
-  const plugins = createPluginService(contexts.plugins, configHistory);
+  const metrics = createMetricsService({
+    ...contexts.metrics,
+    mutationQueue,
+  });
+  const plugins = createPluginService({
+    ...contexts.plugins,
+    mutationQueue,
+  }, configHistory);
   const recipes = createRecipesService(plugins);
   const rules = createRulesService(contexts.rules);
   const ui = createUiService();

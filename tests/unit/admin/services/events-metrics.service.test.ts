@@ -4,6 +4,83 @@ import { createEventsService } from '../../../../src/admin/services/events.js';
 import { createMetricsService } from '../../../../src/admin/services/metrics.js';
 import { createPluginCatalogWithLogging } from './helpers.js';
 
+function createDeliveryHealth(health: 'healthy' | 'degraded') {
+  return {
+    overallHealth: health,
+    pressure: 'nominal',
+    channels: {
+      default: {
+        enabled: true,
+        totalDestinations: 1,
+        activeDestinations: 1,
+        pausedDestinations: 0,
+        retryingDestinations: 0,
+        degradedDestinations: health === 'degraded' ? 1 : 0,
+        saturatedDestinations: 0,
+        totalQueueSize: 0,
+        totalQueuedBytes: 0,
+        totalSpooledItems: 0,
+        totalSpooledBytes: 0,
+        acceptedEvents: 0,
+        sentEvents: 0,
+        droppedEvents: 0,
+        filteredEvents: 0,
+        maxQueueUtilizationPct: 0,
+        transports: {
+          http: {
+            configured: true,
+            destinations: [
+              {
+                id: 'primary-http',
+                transport: 'http',
+                health,
+                pressure: 'nominal',
+                acceptedEvents: 0,
+                sentEvents: 0,
+                droppedEvents: 0,
+                filteredEvents: 0,
+                queueSize: 0,
+                queuedBytes: 0,
+                queueUtilizationPct: 0,
+                consecutiveFailures: 0,
+                spilloverEnabled: false,
+                spooledItems: 0,
+                spooledBytes: 0,
+                spilloverUtilizationPct: 0,
+              },
+            ],
+          },
+          otlp: { configured: false, destinations: [] },
+          sinks: { configured: false, destinations: [] },
+        },
+      },
+      audit: {
+        enabled: false,
+        totalDestinations: 0,
+        activeDestinations: 0,
+        pausedDestinations: 0,
+        retryingDestinations: 0,
+        degradedDestinations: 0,
+        saturatedDestinations: 0,
+        totalQueueSize: 0,
+        totalQueuedBytes: 0,
+        totalSpooledItems: 0,
+        totalSpooledBytes: 0,
+        acceptedEvents: 0,
+        sentEvents: 0,
+        droppedEvents: 0,
+        filteredEvents: 0,
+        maxQueueUtilizationPct: 0,
+        transports: {
+          http: { configured: false, destinations: [] },
+          otlp: { configured: false, destinations: [] },
+          sinks: { configured: false, destinations: [] },
+        },
+      },
+    },
+  };
+}
+
 describe('events and metrics services', () => {
   it('clamps recent-event query parameters before calling the logging runtime', async () => {
     const { plugin } = createPluginCatalogWithLogging();
@@ -56,6 +133,56 @@ describe('events and metrics services', () => {
         status: 'healthy',
       }),
     });
+  });
+
+  it('mutes active metric alerts without mutating logging config', () => {
+    const { plugin } = createPluginCatalogWithLogging();
+    plugin.getRuntimeState.mockReturnValue({
+      deliveryHealth: createDeliveryHealth('degraded'),
+    });
+    const service = createMetricsService({
+      logging: plugin,
+      metricsTracker: new HealthTransitionTracker(),
+      getUptime: () => 1234,
+    });
+
+    const muted = service.muteAlert('default-degraded-destinations', 60_000);
+
+    expect(muted.summary.activeAlerts).toBe(0);
+    expect(muted.alerts).toEqual([]);
+    expect(plugin.updateConfig).not.toHaveBeenCalled();
+  });
+
+  it('updates alert thresholds through the validated logging config path', async () => {
+    const { plugin } = createPluginCatalogWithLogging();
+    plugin.getRuntimeState.mockReturnValue({
+      deliveryHealth: createDeliveryHealth('degraded'),
+    });
+    const service = createMetricsService({
+      logging: plugin,
+      metricsTracker: new HealthTransitionTracker(),
+      getUptime: () => 1234,
+    });
+
+    const updated = await service.updateAlertThreshold('default-degraded-destinations', 2, 'ops-primary');
+
+    expect(plugin.updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        delivery: expect.objectContaining({
+          thresholds: expect.objectContaining({
+            degradedDestinations: expect.objectContaining({
+              warning: 2,
+            }),
+          }),
+        }),
+      }),
+      expect.objectContaining({
+        actor: 'ops-primary',
+        source: 'admin-api',
+      }),
+    );
+    expect(updated.summary.activeAlerts).toBe(0);
+    expect(updated.policy.channels.default.degradedDestinations.warning).toBe(2);
   });
 
   it('rejects invalid recent-event runtime payloads instead of trusting casted shapes', async () => {

@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Badge,
@@ -7,17 +8,27 @@ import {
   DataTable,
   DisclosureSection,
   EmptyState,
+  StackedField,
   HealthBadge,
   KeyValueList,
   MetricCard,
   MetricGrid,
   PageHeader,
   PressureBadge,
+  TextInput,
   ThresholdBadge,
 } from '../components/ui.js';
-import { alertsQueryOptions, metricsQueryOptions, metricsTransitionsQueryOptions } from '../lib/api.js';
-import { formatNumber, formatPercent, formatTime } from '../lib/format.js';
-import type { MetricsJsonResponse, MetricsTransitionsResponse } from '../types/api.js';
+import {
+  alertsQueryOptions,
+  metricsQueryOptions,
+  metricsTransitionsQueryOptions,
+  muteMetricAlertSafe,
+  OPERATOR_QUERY_KEYS,
+  updateMetricAlertThresholdSafe,
+} from '../lib/api.js';
+import { formatMs, formatNumber, formatPercent, formatTime } from '../lib/format.js';
+import type { MetricsAlertsResponse, MetricsJsonResponse, MetricsTransitionsResponse } from '../types/api.js';
+import { useToast } from '../lib/toast-context.js';
 import {
   BODY_TEXT_CLASS,
   INLINE_BADGE_LIST_CLASS,
@@ -44,6 +55,14 @@ import {
   TABLE_SUBTLE_CLASS,
   TIMESTAMP_TEXT_CLASS,
 } from '../lib/ui-classnames.js';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog.js';
 
 interface DestinationMetricRow {
   key: string;
@@ -55,7 +74,61 @@ interface DestinationMetricRow {
   metrics: Record<string, number>;
 }
 
+type AlertRow = MetricsAlertsResponse['alerts'][number];
+
+type AlertActionResponse = Awaited<ReturnType<typeof muteMetricAlertSafe>>;
+
+function getAlertActionError(response: AlertActionResponse, fallback: string): string {
+  return response.body && 'error' in response.body
+    ? response.body.error
+    : fallback;
+}
+
+function formatAlertValue(value: number, unit: AlertRow['unit']): string {
+  if (unit === 'pct') {
+    return formatPercent(value);
+  }
+
+  if (unit === 'ms') {
+    return formatMs(value);
+  }
+
+  return formatNumber(value);
+}
+
+function getAlertMetricLabel(metric: AlertRow['metric']): string {
+  switch (metric) {
+    case 'queueDepthPct':
+      return 'Queue depth';
+    case 'spilloverDepthPct':
+      return 'Spillover depth';
+    case 'consecutiveFailures':
+      return 'Consecutive failures';
+    case 'dropRatePct':
+      return 'Drop rate';
+    case 'replayLagMs':
+      return 'Replay lag';
+    case 'degradedDestinations':
+      return 'Degraded destinations';
+    default:
+      return metric;
+  }
+}
+
+function buildAlertMeta(row: AlertRow): string[] {
+  return [
+    row.channel === 'default' ? 'Primary channel' : 'Audit channel',
+    row.transport ? row.transport.toUpperCase() : null,
+    row.destinationId ? `Destination ${row.destinationId}` : null,
+    row.sinkId ? `Sink ${row.sinkId}` : null,
+  ].filter((item): item is string => Boolean(item));
+}
+
 export function MetricsPage(): JSX.Element {
+  const queryClient = useQueryClient();
+  const { pushToast } = useToast();
+  const [thresholdDialogAlert, setThresholdDialogAlert] = useState<AlertRow | null>(null);
+  const [thresholdDraft, setThresholdDraft] = useState('');
   const metricsQuery = useQuery(metricsQueryOptions());
   const alertsQuery = useQuery(alertsQueryOptions());
   const transitionsSince = metricsQuery.data?.recentTransitions.at(-1)?.timestamp;
@@ -63,12 +136,23 @@ export function MetricsPage(): JSX.Element {
     ...metricsTransitionsQueryOptions(transitionsSince),
     enabled: metricsQuery.isSuccess,
   });
+  const muteMutation = useMutation({
+    mutationFn: async (variables: { id: string; durationMs: number }) => (
+      muteMetricAlertSafe(variables.id, { durationMs: variables.durationMs })
+    ),
+  });
+  const thresholdMutation = useMutation({
+    mutationFn: async (variables: { id: string; value: number }) => (
+      updateMetricAlertThresholdSafe(variables.id, { value: variables.value })
+    ),
+  });
   const metrics = metricsQuery.data;
   const alerts = alertsQuery.data;
   const metricsUnavailable = metricsQuery.failureCount > 0 && !metrics;
   const metricsLoading = !metricsUnavailable && metricsQuery.isPending && !metrics;
   const alertsUnavailable = alertsQuery.failureCount > 0 && !alerts;
   const alertsLoading = !alertsUnavailable && alertsQuery.isPending && !alerts;
+  const activeAlertRows = alerts?.alerts ?? [];
   const destinationRows = metrics ? buildDestinationMetricRows(metrics) : [];
   const totalSent = metrics ? readMetricTotal(metrics, 'aetheros_delivery_channel_sent_events_total') : 0;
   const totalDropped = metrics ? readMetricTotal(metrics, 'aetheros_delivery_channel_dropped_events_total') : 0;
@@ -79,82 +163,153 @@ export function MetricsPage(): JSX.Element {
     metrics?.recentTransitions,
     transitionsQuery.data?.transitions,
   ).slice().reverse().slice(0, 20);
+  const parsedThresholdDraft = Number.parseFloat(thresholdDraft);
+  const thresholdDraftValid = thresholdDraft.trim().length > 0
+    && Number.isFinite(parsedThresholdDraft)
+    && parsedThresholdDraft >= 0;
+
+  const syncAlertsQuery = (nextAlerts: MetricsAlertsResponse): void => {
+    queryClient.setQueryData(OPERATOR_QUERY_KEYS.alerts, nextAlerts);
+  };
+
+  const invalidateThresholdDependencies = async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.config }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.plugin }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.configHistory }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.pluginConfigHistory('logging') }),
+    ]);
+  };
+
+  const openThresholdDialog = (alert: AlertRow): void => {
+    setThresholdDialogAlert(alert);
+    setThresholdDraft(String(alert.threshold));
+  };
+
+  const closeThresholdDialog = (): void => {
+    if (thresholdMutation.isPending) {
+      return;
+    }
+
+    setThresholdDialogAlert(null);
+    setThresholdDraft('');
+  };
+
+  const handleMuteAlert = async (alert: AlertRow): Promise<void> => {
+    const response = await muteMutation.mutateAsync({
+      id: alert.id,
+      durationMs: 60 * 60 * 1000,
+    });
+
+    if (!response.ok) {
+      pushToast(getAlertActionError(response, `Failed to mute ${alert.label}.`), 'error');
+      return;
+    }
+
+    syncAlertsQuery(response.body);
+    pushToast(`Muted ${alert.label} for 1 hour.`, 'success');
+  };
+
+  const handleThresholdSave = async (): Promise<void> => {
+    if (!thresholdDialogAlert || !thresholdDraftValid) {
+      return;
+    }
+
+    const response = await thresholdMutation.mutateAsync({
+      id: thresholdDialogAlert.id,
+      value: parsedThresholdDraft,
+    });
+
+    if (!response.ok) {
+      pushToast(
+        getAlertActionError(response, `Failed to update the threshold for ${thresholdDialogAlert.label}.`),
+        'error',
+      );
+      return;
+    }
+
+    syncAlertsQuery(response.body);
+    await invalidateThresholdDependencies();
+    pushToast(`Updated the threshold for ${thresholdDialogAlert.label}.`, 'success');
+    closeThresholdDialog();
+  };
 
   return (
-    <OperationsPageTemplate
-      className={RUNTIME_PAGE_CLASS}
-      header={(
-        <PageHeader
-          title="Metrics"
-          subtitle="Live telemetry, scrape posture, and delivery alert changes."
-        />
-      )}
-      lead={metrics ? (
-        <MetricGrid className={RUNTIME_METRIC_STRIP_CLASS}>
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Overall Health"
-            value={(
-              <div className="flex flex-wrap items-center gap-2">
-                <HealthBadge health={metrics.overallHealth} />
-                <PressureBadge pressure={metrics.overallPressure} />
-              </div>
-            )}
-            detail="Admin metrics and the runtime delivery health tracker are currently aligned"
+    <>
+      <OperationsPageTemplate
+        className={RUNTIME_PAGE_CLASS}
+        header={(
+          <PageHeader
+            title="Metrics"
+            subtitle="Live telemetry, scrape posture, and delivery alert changes."
           />
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Threshold Posture"
-            value={alerts
-              ? <ThresholdBadge status={alerts.summary.status} />
-              : <Badge tone="warning">Unavailable</Badge>}
-            detail={alerts
-              ? `${formatNumber(alerts.summary.activeAlerts)} active alert(s) in the current posture`
-              : 'Alert posture unavailable'}
+        )}
+        lead={metrics ? (
+          <MetricGrid className={RUNTIME_METRIC_STRIP_CLASS}>
+            <MetricCard
+              className={RUNTIME_METRIC_STRIP_CARD_CLASS}
+              label="Overall Health"
+              value={(
+                <div className="flex flex-wrap items-center gap-2">
+                  <HealthBadge health={metrics.overallHealth} />
+                  <PressureBadge pressure={metrics.overallPressure} />
+                </div>
+              )}
+              detail="Admin metrics and the runtime delivery health tracker are currently aligned"
+            />
+            <MetricCard
+              className={RUNTIME_METRIC_STRIP_CARD_CLASS}
+              label="Threshold Posture"
+              value={alerts
+                ? <ThresholdBadge status={alerts.summary.status} />
+                : <Badge tone="warning">Unavailable</Badge>}
+              detail={alerts
+                ? `${formatNumber(alerts.summary.activeAlerts)} active alert(s) in the current posture`
+                : 'Alert posture unavailable'}
+            />
+            <MetricCard
+              className={RUNTIME_METRIC_STRIP_CARD_CLASS}
+              label="Sent"
+              value={formatNumber(totalSent)}
+              detail="Channel-level delivery counter total"
+            />
+            <MetricCard
+              className={RUNTIME_METRIC_STRIP_CARD_CLASS}
+              label="Dropped"
+              value={formatNumber(totalDropped)}
+              detail="Events shed under the current pressure posture"
+            />
+            <MetricCard
+              className={RUNTIME_METRIC_STRIP_CARD_CLASS}
+              label="Queue Depth"
+              value={formatNumber(totalQueue)}
+              detail={`${formatNumber(totalSpill)} spillover item(s) also staged`}
+            />
+            <MetricCard
+              className={RUNTIME_METRIC_STRIP_CARD_CLASS}
+              label="Needs Attention"
+              value={formatNumber(troubledDestinations)}
+              detail={`${formatNumber(recentTransitions.length)} recent transition(s) in view`}
+            />
+          </MetricGrid>
+        ) : undefined}
+        workspace={!metrics ? (
+          <EmptyState
+            actions={metricsUnavailable ? <Button onClick={() => void metricsQuery.refetch()}>Retry loading metrics</Button> : undefined}
+            title={metricsLoading ? 'Loading delivery metrics.' : 'Metrics unavailable.'}
+            message={metricsLoading
+              ? 'Aetheros is loading delivery telemetry and threshold posture for the current runtime.'
+              : 'Aetheros could not load delivery telemetry. Check the admin API and retry.'}
+            tone={metricsLoading ? 'loading' : 'error'}
           />
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Sent"
-            value={formatNumber(totalSent)}
-            detail="Channel-level delivery counter total"
-          />
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Dropped"
-            value={formatNumber(totalDropped)}
-            detail="Events shed under the current pressure posture"
-          />
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Queue Depth"
-            value={formatNumber(totalQueue)}
-            detail={`${formatNumber(totalSpill)} spillover item(s) also staged`}
-          />
-          <MetricCard
-            className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-            label="Needs Attention"
-            value={formatNumber(troubledDestinations)}
-            detail={`${formatNumber(recentTransitions.length)} recent transition(s) in view`}
-          />
-        </MetricGrid>
-      ) : undefined}
-      workspace={!metrics ? (
-        <EmptyState
-          actions={metricsUnavailable ? <Button onClick={() => void metricsQuery.refetch()}>Retry loading metrics</Button> : undefined}
-          title={metricsLoading ? 'Loading delivery metrics.' : 'Metrics unavailable.'}
-          message={metricsLoading
-            ? 'Aetheros is loading delivery telemetry and threshold posture for the current runtime.'
-            : 'Aetheros could not load delivery telemetry. Check the admin API and retry.'}
-          tone={metricsLoading ? 'loading' : 'error'}
-        />
-      ) : (
-        <Card
-          title="Telemetry workspace"
-          subtitle="Per-destination telemetry stays primary while alert guidance and scrape posture compress into one narrower utility rail."
-          className={RUNTIME_WORKSPACE_CARD_CLASS}
-        >
-          <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(13rem,15rem)]">
-            <section className={SURFACE_PANEL_CLASS}>
+        ) : (
+          <Card
+            title="Telemetry workspace"
+            subtitle="Per-destination telemetry stays primary while alert guidance and scrape posture compress into one narrower utility rail."
+            className={RUNTIME_WORKSPACE_CARD_CLASS}
+          >
+            <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(13rem,15rem)]">
+              <section className={SURFACE_PANEL_CLASS}>
               <div className={SURFACE_SECTION_HEAD_CLASS}>
                 <div className={SURFACE_COPY_CLASS}>
                   <h3 className={SECTION_TITLE_CLASS}>Per-Destination Telemetry</h3>
@@ -263,6 +418,110 @@ export function MetricsPage(): JSX.Element {
                   <EmptyState title="No recent transitions" message="Destinations have not changed health state recently." />
                 )}
               </section>
+
+              <section className={SURFACE_SECTION_CLASS}>
+                <div className={SURFACE_SECTION_HEAD_CLASS}>
+                  <div className={SURFACE_COPY_CLASS}>
+                    <h4 className={SECTION_TITLE_CLASS}>Active alerts</h4>
+                    <p className={BODY_TEXT_CLASS}>Mute noisy alerts for an hour or raise the exact threshold that generated the current breach.</p>
+                  </div>
+                  <Badge tone={activeAlertRows.length > 0 ? 'warning' : 'default'}>
+                    {formatNumber(activeAlertRows.length)} active
+                  </Badge>
+                </div>
+                {alertsLoading ? (
+                  <EmptyState
+                    title="Loading active alerts"
+                    message="Aetheros is loading alert rows and threshold actions for the current posture."
+                    tone="loading"
+                  />
+                ) : alerts ? (
+                  activeAlertRows.length > 0 ? (
+                    <DataTable
+                      className={RUNTIME_TABLE_INLINE_CLASS}
+                      columns={[
+                        {
+                          key: 'alert',
+                          header: 'Alert',
+                          render: (row) => (
+                            <div className={KEY_VALUE_STACK_CLASS}>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <ThresholdBadge status={row.severity} />
+                                <span className={TABLE_PRIMARY_CLASS}>{row.label}</span>
+                              </div>
+                              <div className={META_CLUSTER_CLASS}>
+                                {buildAlertMeta(row).map((item) => (
+                                  <span key={`${row.id}-${item}`} className={META_CLUSTER_ITEM_CLASS}>
+                                    <span className={TABLE_SUBTLE_CLASS}>{item}</span>
+                                  </span>
+                                ))}
+                              </div>
+                              <p className={BODY_TEXT_CLASS}>{row.message}</p>
+                            </div>
+                          ),
+                        },
+                        {
+                          key: 'metric',
+                          header: 'Metric',
+                          render: (row) => (
+                            <div className={KEY_VALUE_STACK_CLASS}>
+                              <span className={TABLE_PRIMARY_CLASS}>{getAlertMetricLabel(row.metric)}</span>
+                              <span className={TABLE_SUBTLE_CLASS}>{formatAlertValue(row.current, row.unit)} current</span>
+                            </div>
+                          ),
+                        },
+                        {
+                          key: 'threshold',
+                          header: 'Threshold',
+                          render: (row) => (
+                            <div className={KEY_VALUE_STACK_CLASS}>
+                              <span className={TABLE_PRIMARY_CLASS}>{formatAlertValue(row.threshold, row.unit)}</span>
+                              <span className={TABLE_SUBTLE_CLASS}>{row.guidance}</span>
+                            </div>
+                          ),
+                        },
+                        {
+                          key: 'actions',
+                          header: 'Actions',
+                          render: (row) => (
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                busy={muteMutation.isPending && muteMutation.variables?.id === row.id}
+                                size="xs"
+                                tone="ghost"
+                                onClick={() => void handleMuteAlert(row)}
+                              >
+                                Mute for 1h
+                              </Button>
+                              <Button
+                                busy={thresholdMutation.isPending && thresholdMutation.variables?.id === row.id}
+                                size="xs"
+                                tone="outline"
+                                onClick={() => openThresholdDialog(row)}
+                              >
+                                Adjust threshold
+                              </Button>
+                            </div>
+                          ),
+                        },
+                      ]}
+                      rows={activeAlertRows}
+                      getRowKey={(row) => row.id}
+                    />
+                  ) : (
+                    <EmptyState
+                      title="No active alerts"
+                      message="Current delivery thresholds are healthy or the remaining noisy alerts are temporarily muted."
+                    />
+                  )
+                ) : (
+                  <EmptyState
+                    title="Alert actions unavailable"
+                    message="Reload the alert posture before muting alerts or adjusting thresholds."
+                    tone="error"
+                  />
+                )}
+              </section>
             </section>
 
             <aside className={SUPPORT_RAIL_CLASS}>
@@ -367,11 +626,61 @@ export function MetricsPage(): JSX.Element {
                   </div>
                 </div>
               </section>
-            </aside>
-          </div>
-        </Card>
-      )}
-    />
+              </aside>
+            </div>
+          </Card>
+        )}
+      />
+
+      <Dialog open={thresholdDialogAlert !== null} onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          closeThresholdDialog();
+        }
+      }}
+      >
+        <DialogContent showCloseButton={!thresholdMutation.isPending}>
+          <DialogHeader>
+            <DialogTitle>Adjust threshold</DialogTitle>
+            <DialogDescription>
+              {thresholdDialogAlert
+                ? `Update the ${thresholdDialogAlert.severity} ${getAlertMetricLabel(thresholdDialogAlert.metric).toLowerCase()} threshold for ${thresholdDialogAlert.label}.`
+                : 'Update the selected metric alert threshold.'}
+            </DialogDescription>
+          </DialogHeader>
+          {thresholdDialogAlert ? (
+            <div className="grid gap-4">
+              <StackedField
+                label="Threshold value"
+                hint={`Current threshold: ${formatAlertValue(thresholdDialogAlert.threshold, thresholdDialogAlert.unit)}.`}
+              >
+                <TextInput
+                  autoFocus
+                  inputMode="decimal"
+                  onChange={(event) => setThresholdDraft(event.currentTarget.value)}
+                  value={thresholdDraft}
+                />
+              </StackedField>
+              <p className={BODY_TEXT_CLASS}>
+                Current value: {formatAlertValue(thresholdDialogAlert.current, thresholdDialogAlert.unit)}.
+              </p>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button disabled={thresholdMutation.isPending} tone="ghost" onClick={closeThresholdDialog}>
+              Cancel
+            </Button>
+            <Button
+              busy={thresholdMutation.isPending}
+              disabled={!thresholdDraftValid}
+              tone="primary"
+              onClick={() => void handleThresholdSave()}
+            >
+              Save threshold
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

@@ -110,6 +110,87 @@ function setDeliveryManagersPaused(
   });
 }
 
+function syncAlertFixtureSummary(
+  fixtures: ReturnType<typeof createOperatorUiFixtures>,
+): void {
+  const defaultAlerts = fixtures.alerts.channels.default.alerts;
+  const auditAlerts = fixtures.alerts.channels.audit.alerts;
+  const allAlerts = [...defaultAlerts, ...auditAlerts];
+  const warningAlerts = allAlerts.filter((alert) => alert.severity === 'warning').length;
+  const criticalAlerts = allAlerts.filter((alert) => alert.severity === 'critical').length;
+  const status = criticalAlerts > 0
+    ? 'critical'
+    : warningAlerts > 0
+      ? 'warning'
+      : 'healthy';
+  const defaultStatus = defaultAlerts.some((alert) => alert.severity === 'critical')
+    ? 'critical'
+    : defaultAlerts.some((alert) => alert.severity === 'warning')
+      ? 'warning'
+      : 'healthy';
+  const auditStatus = auditAlerts.some((alert) => alert.severity === 'critical')
+    ? 'critical'
+    : auditAlerts.some((alert) => alert.severity === 'warning')
+      ? 'warning'
+      : 'healthy';
+
+  fixtures.alerts.channels.default = {
+    ...fixtures.alerts.channels.default,
+    activeAlerts: defaultAlerts.length,
+    warningAlerts: defaultAlerts.filter((alert) => alert.severity === 'warning').length,
+    criticalAlerts: defaultAlerts.filter((alert) => alert.severity === 'critical').length,
+    status: defaultStatus,
+    guidance: defaultAlerts.length > 0 ? [defaultAlerts[0].guidance] : ['No delivery thresholds are currently breached in this channel.'],
+  };
+  fixtures.alerts.channels.audit = {
+    ...fixtures.alerts.channels.audit,
+    activeAlerts: auditAlerts.length,
+    warningAlerts: auditAlerts.filter((alert) => alert.severity === 'warning').length,
+    criticalAlerts: auditAlerts.filter((alert) => alert.severity === 'critical').length,
+    status: auditStatus,
+    guidance: auditAlerts.length > 0 ? [auditAlerts[0].guidance] : [],
+  };
+  fixtures.alerts.alerts = allAlerts;
+  fixtures.alerts.summary = {
+    ...fixtures.alerts.summary,
+    activeAlerts: allAlerts.length,
+    warningAlerts,
+    criticalAlerts,
+    status,
+    guidance: allAlerts.length > 0
+      ? ['Review queue depth before enabling more outputs.']
+      : ['No delivery thresholds are currently breached.'],
+  };
+}
+
+function muteFixtureAlert(
+  fixtures: ReturnType<typeof createOperatorUiFixtures>,
+  alertId: string,
+): void {
+  fixtures.alerts.channels.default.alerts = fixtures.alerts.channels.default.alerts.filter((alert) => alert.id !== alertId);
+  fixtures.alerts.channels.audit.alerts = fixtures.alerts.channels.audit.alerts.filter((alert) => alert.id !== alertId);
+  syncAlertFixtureSummary(fixtures);
+}
+
+function updateFixtureAlertThreshold(
+  fixtures: ReturnType<typeof createOperatorUiFixtures>,
+  alertId: string,
+  value: number,
+): void {
+  fixtures.alerts.channels.default.alerts = fixtures.alerts.channels.default.alerts.map((alert) => (
+    alert.id === alertId
+      ? { ...alert, threshold: value }
+      : alert
+  ));
+  fixtures.alerts.channels.audit.alerts = fixtures.alerts.channels.audit.alerts.map((alert) => (
+    alert.id === alertId
+      ? { ...alert, threshold: value }
+      : alert
+  ));
+  fixtures.alerts.policy.channels.default.queueDepthPct.warning = value;
+  syncAlertFixtureSummary(fixtures);
+}
+
 describe('React operator UI pages', () => {
   beforeEach(() => {
     installOperatorUiMocks();
@@ -1362,6 +1443,71 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Queue depth warning')).toBeInTheDocument();
     expect(document.querySelector('[data-slot="table-container"]')).not.toBeNull();
     expect(screen.getAllByText('GET /metrics').length).toBeGreaterThan(0);
+  });
+
+  it('mutes active metric alerts from the metrics route', async () => {
+    const fixtures = createOperatorUiFixtures();
+    const muteBodies: Array<Record<string, unknown>> = [];
+
+    installOperatorUiMocks(fixtures, (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/metrics/alerts/default-http-primary-http-queue-depth/mute' && method === 'POST') {
+        if (typeof init?.body === 'string') {
+          muteBodies.push(JSON.parse(init.body) as Record<string, unknown>);
+        }
+        muteFixtureAlert(fixtures, 'default-http-primary-http-queue-depth');
+        return jsonResponse(fixtures.alerts);
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/metrics');
+
+    await screen.findByRole('heading', { name: 'Metrics' });
+    expect(await screen.findByText('Default HTTP primary-http')).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Mute for 1h' })[0]);
+
+    await waitFor(() => {
+      expect(muteBodies).toContainEqual({ durationMs: 3600000 });
+      expect(screen.queryByText('Default HTTP primary-http')).not.toBeInTheDocument();
+      expect(screen.getByText('1 active')).toBeInTheDocument();
+    });
+  });
+
+  it('adjusts active metric alert thresholds from the metrics route', async () => {
+    const fixtures = createOperatorUiFixtures();
+    const thresholdBodies: Array<Record<string, unknown>> = [];
+
+    installOperatorUiMocks(fixtures, (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/metrics/alerts/default-http-primary-http-queue-depth/threshold' && method === 'PATCH') {
+        if (typeof init?.body === 'string') {
+          thresholdBodies.push(JSON.parse(init.body) as Record<string, unknown>);
+        }
+        updateFixtureAlertThreshold(fixtures, 'default-http-primary-http-queue-depth', 80);
+        return jsonResponse(fixtures.alerts);
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/metrics');
+
+    await screen.findByRole('heading', { name: 'Metrics' });
+    await screen.findByText('Default HTTP primary-http');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Adjust threshold' })[0]);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Adjust threshold' });
+    fireEvent.change(within(dialog).getByLabelText('Threshold value'), {
+      target: { value: '80' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save threshold' }));
+
+    await waitFor(() => {
+      expect(thresholdBodies).toContainEqual({ value: 80 });
+      expect(screen.queryByRole('dialog', { name: 'Adjust threshold' })).not.toBeInTheDocument();
+    });
+    expect(screen.getAllByText('80.0%').length).toBeGreaterThan(0);
   });
 
   it('hydrates recent transitions from the dedicated endpoint using the latest snapshot timestamp as since', async () => {

@@ -143,6 +143,15 @@ const LOGGING_CONFIG = {
   },
 };
 
+const DEFAULT_ALERT_THRESHOLDS = {
+  queueDepthPct: { warning: 75, critical: 90 },
+  spilloverDepthPct: { warning: 60, critical: 85 },
+  consecutiveFailures: { warning: 3, critical: 6 },
+  dropRatePct: { warning: 1, critical: 5, minEvents: 50 },
+  replayLagMs: { warning: 300000, critical: 900000 },
+  degradedDestinations: { warning: 1, critical: 2 },
+};
+
 const BASE_FIXTURE_RESPONSES = {
   health: {
     status: 'ok',
@@ -470,13 +479,102 @@ const BASE_FIXTURE_RESPONSES = {
     ],
   },
   alerts: {
+    policy: {
+      channels: {
+        default: clone(DEFAULT_ALERT_THRESHOLDS),
+        audit: clone(DEFAULT_ALERT_THRESHOLDS),
+      },
+      auditOverridesConfigured: false,
+    },
     summary: {
+      observed: true,
       status: 'warning',
       activeAlerts: 2,
+      warningAlerts: 2,
+      criticalAlerts: 0,
       noisy: false,
       noisyTransitions: 0,
       guidance: ['Review queue depth before enabling more outputs.'],
     },
+    channels: {
+      default: {
+        observed: true,
+        status: 'warning',
+        activeAlerts: 2,
+        warningAlerts: 2,
+        criticalAlerts: 0,
+        guidance: ['Review queue depth before enabling more outputs.'],
+        alerts: [
+          {
+            id: 'default-http-primary-http-queue-depth',
+            metric: 'queueDepthPct',
+            severity: 'warning',
+            scope: 'destination',
+            channel: 'default',
+            transport: 'http',
+            destinationId: 'primary-http',
+            label: 'Default HTTP primary-http',
+            unit: 'pct',
+            current: 82.5,
+            threshold: 75,
+            message: 'Default HTTP primary-http queue depth is 82.5% of capacity, breaching the configured warning threshold.',
+            guidance: 'Queue pressure is above the configured posture. Check downstream latency, flush cadence, and queue sizing before requests start shedding logs.',
+          },
+          {
+            id: 'default-degraded-destinations',
+            metric: 'degradedDestinations',
+            severity: 'warning',
+            scope: 'channel',
+            channel: 'default',
+            label: 'Default degraded destinations',
+            unit: 'count',
+            current: 1,
+            threshold: 1,
+            message: 'Default has 1 degraded destination, breaching the configured warning threshold.',
+            guidance: 'One or more destinations are degraded. Use the delivery test action or preflight checks to confirm endpoint reachability, credentials, and TLS posture before traffic piles up.',
+          },
+        ],
+      },
+      audit: {
+        observed: false,
+        status: 'healthy',
+        activeAlerts: 0,
+        warningAlerts: 0,
+        criticalAlerts: 0,
+        guidance: [],
+        alerts: [],
+      },
+    },
+    alerts: [
+      {
+        id: 'default-http-primary-http-queue-depth',
+        metric: 'queueDepthPct',
+        severity: 'warning',
+        scope: 'destination',
+        channel: 'default',
+        transport: 'http',
+        destinationId: 'primary-http',
+        label: 'Default HTTP primary-http',
+        unit: 'pct',
+        current: 82.5,
+        threshold: 75,
+        message: 'Default HTTP primary-http queue depth is 82.5% of capacity, breaching the configured warning threshold.',
+        guidance: 'Queue pressure is above the configured posture. Check downstream latency, flush cadence, and queue sizing before requests start shedding logs.',
+      },
+      {
+        id: 'default-degraded-destinations',
+        metric: 'degradedDestinations',
+        severity: 'warning',
+        scope: 'channel',
+        channel: 'default',
+        label: 'Default degraded destinations',
+        unit: 'count',
+        current: 1,
+        threshold: 1,
+        message: 'Default has 1 degraded destination, breaching the configured warning threshold.',
+        guidance: 'One or more destinations are degraded. Use the delivery test action or preflight checks to confirm endpoint reachability, credentials, and TLS posture before traffic piles up.',
+      },
+    ],
     recommendations: [
       {
         name: 'Queue depth warning',
@@ -882,12 +980,34 @@ export function createFirstRunOperatorUiFixtures(): FixtureResponses {
   fixtures.metricsTransitions.transitions = [];
 
   fixtures.alerts.summary = {
+    observed: false,
     status: 'healthy',
     activeAlerts: 0,
+    warningAlerts: 0,
+    criticalAlerts: 0,
     noisy: false,
     noisyTransitions: 0,
     guidance: ['Aetheros is running locally and waiting for you to choose a remote destination.'],
   };
+  fixtures.alerts.channels.default = {
+    observed: false,
+    status: 'healthy',
+    activeAlerts: 0,
+    warningAlerts: 0,
+    criticalAlerts: 0,
+    guidance: [],
+    alerts: [],
+  };
+  fixtures.alerts.channels.audit = {
+    observed: false,
+    status: 'healthy',
+    activeAlerts: 0,
+    warningAlerts: 0,
+    criticalAlerts: 0,
+    guidance: [],
+    alerts: [],
+  };
+  fixtures.alerts.alerts = [];
   fixtures.alerts.recommendations = [];
 
   return fixtures;

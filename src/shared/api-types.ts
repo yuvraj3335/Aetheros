@@ -568,6 +568,9 @@ export type EventsPrivacyPreviewResponse = ReturnType<typeof runLoggingPrivacyPr
 export type MetricsPrometheusResponse = string;
 export type MetricsJsonResponse = DeliveryMetricsSnapshot;
 export type MetricsTransitionsQuery = NonNullable<operations['getMetricTransitions']['parameters']['query']>;
+export type MetricsAlertMuteRequest = NonNullable<operations['muteMetricAlert']['requestBody']>['content']['application/json'];
+export type MetricsAlertThresholdUpdateRequest =
+  NonNullable<operations['updateMetricAlertThreshold']['requestBody']>['content']['application/json'];
 
 export interface MetricsTransitionsResponse {
   transitions: HealthTransition[];

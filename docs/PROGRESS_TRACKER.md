@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P130 — Backend–UI integration completeness
-> **Current Task:** P130-T6 — Alert suppression actions
-> **Overall Status:** 67 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P130-T7 — Capability toggles
+> **Overall Status:** 66 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -27,7 +27,7 @@
 | P107 | Observability metrics and monitoring foundation | 2 |
 | P108 | Deployment manifest and build hardening | 2 |
 | P109 | Config validation and input safety hardening | 1 |
-| P130 | Backend–UI integration completeness | 2 |
+| P130 | Backend–UI integration completeness | 1 |
 | P131 | DX & UX hardening (functional) | 4 |
 | P132 | Enterprise: SSO / identity provider integration | 4 |
 | P133 | Enterprise: durable audit trail | 4 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 67 |
+| Total | Active roadmap | 66 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P130-T6 Alert suppression actions | done | 2026-04-11 | 2026-04-11 | `src/admin/{auth,context,routes/metrics,services/{index,metrics,plugins}}.ts`, `openapi/admin-api.yaml`, `src/{generated/admin-api.ts,shared/api-types.ts}`, `src/ui/react-app/src/{lib/api,routes/metrics-page,types/api}.ts{x}`, `tests/unit/{admin/{admin-api.metrics,openapi,services/events-metrics.service}.test.ts,ui-react/{operator-ui-auth,operator-ui-pages,test-helpers}.test.tsx}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/admin-api.metrics.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/services/events-metrics.service.test.ts tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-auth.test.tsx`; `npm run openapi:validate`; `npm test` | Added metrics-alert mute and threshold admin endpoints over the existing delivery-threshold evaluation path, shared the admin mutation queue with the logging config updater so threshold edits serialize with other plugin mutations, wired inline Metrics-page mute/adjust-threshold actions with auth-aware cache refreshes, and locked the flow with backend route/service/OpenAPI plus UI/auth regressions. |
 | P130-T5 Delivery runtime action controls | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/routes/delivery-page.tsx`, `tests/unit/ui-react/{operator-ui-pages,operator-ui-auth}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-auth.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Reworked the Delivery page header to expose status-aware Pause all, Resume, and Drain now controls over the existing secured logging runtime action path, limited each bulk action to eligible managers based on live runtime posture, refreshed the shared delivery/runtime queries after successful actions, and added focused UI/auth regressions that prove a 401 opens the admin-auth recovery flow before a successful retry. |
 | P130-T4 Config export dropdown | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/routes/configuration-page.tsx`, `tests/{unit/ui-react/operator-ui-pages.test.tsx,e2e/operator-ui.spec.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`; `npx playwright test tests/e2e/operator-ui.spec.ts`; `npm run lint`; `npm run build`; `npm test` | Added a Configuration-page header export control that requests `GET /config/export/{format}` for OTel/native YAML/JSON downloads using the backend-provided filenames and MIME types, limited export-preview polling to the Import / Export workspace instead of every page load, removed the stale client-only YAML shortcut so exports follow one backend-backed path, and hardened the shared Playwright route loader against intermittent blank-page navigation during the history rollback flow. |
 | P130-T3 Aggregate Events tab | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{lib/api.ts,routes/events-page.tsx}`, `tests/unit/ui-react/{test-helpers,operator-ui-pages}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Added a Trends tab on the Events page backed by `GET /events/aggregate`, summarized grouped paths/methods/status outcomes alongside latency facts, refreshed the aggregate view after buffer clears, and covered the new flow with focused UI regressions plus the required repo validation sweep. |
@@ -169,7 +170,6 @@ Wire existing backend endpoints that have no UI surface. T1–T5 require no back
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P130-T6 Alert suppression actions | pending | P130-T5 | `GET /metrics/alerts` read-only in UI; need `POST /metrics/alerts/{id}/mute` and `PATCH /metrics/alerts/{id}/threshold` backend + wire UI |
 | P130-T7 Capability toggles | pending | — | Capabilities page shows read-only catalog; check if `PUT /capabilities/{name}` or config equivalent exists; make toggleable where supported |
 
 ### P131 — DX & UX Hardening (Functional)

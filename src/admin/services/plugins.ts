@@ -44,7 +44,7 @@ export function createPluginService(
   ctx: PluginServiceContext,
   configHistory: ConfigHistoryService,
 ): PluginService {
-  const mutationQueue = createMutationQueue();
+  const mutationQueue = ctx.mutationQueue ?? createMutationQueue();
 
   function ensurePlugin(name: string) {
     const plugin = ctx.plugins.get(name);

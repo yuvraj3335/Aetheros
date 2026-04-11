@@ -530,6 +530,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics/alerts/{id}/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["muteMetricAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/metrics/alerts/{id}/threshold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateMetricAlertThreshold"];
+        trace?: never;
+    };
     "/capabilities": {
         parameters: {
             query?: never;
@@ -1434,6 +1466,12 @@ export interface components {
         };
         MetricsAlertsResponse: components["schemas"]["DeliveryThresholdEvaluation"] & {
             recommendations: components["schemas"]["AlertRecommendation"][];
+        };
+        MetricsAlertMuteRequest: {
+            durationMs: number;
+        };
+        MetricsAlertThresholdUpdateRequest: {
+            value: number;
         };
         CapabilityHelp: {
             whyItMatters: string;
@@ -3056,6 +3094,132 @@ export interface operations {
                 };
             };
             /** @description Metrics alert lookup failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    muteMetricAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Active metric alert identifier. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricsAlertMuteRequest"];
+            };
+        };
+        responses: {
+            /** @description Alert posture after applying the temporary mute. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricsAlertsResponse"];
+                };
+            };
+            /** @description Invalid mute request payload. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Metric alert mute failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    updateMetricAlertThreshold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Active metric alert identifier. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricsAlertThresholdUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Alert posture after updating the threshold. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricsAlertsResponse"];
+                };
+            };
+            /** @description Invalid threshold update payload. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Authentication required for mutating admin operations. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Viewer-scoped credentials cannot perform mutating admin operations. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Metric alert threshold update failure. */
             default: {
                 headers: {
                     [name: string]: unknown;

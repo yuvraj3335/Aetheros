@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type {
   ApiErrorResponse,
+  MetricsAlertMuteRequest,
+  MetricsAlertThresholdUpdateRequest,
   MetricsAlertsResponse,
   MetricsJsonResponse,
   MetricsPrometheusResponse,
@@ -54,6 +56,38 @@ export function registerMetricsRoutes(app: FastifyInstance, metricsService: Metr
       return reply.send(metricsService.getAlerts());
     } catch (error) {
       return sendServiceError(reply, error, { action: 'fetch metric alerts' });
+    }
+  });
+
+  app.post<{
+    Params: { id: string };
+    Body: MetricsAlertMuteRequest;
+    Reply: MetricsAlertsResponse | ApiErrorResponse;
+  }>('/metrics/alerts/:id/mute', {
+    schema: getAdminRouteSchema('muteMetricAlert'),
+  }, async (request, reply) => {
+    try {
+      return reply.send(metricsService.muteAlert(request.params.id, request.body.durationMs));
+    } catch (error) {
+      return sendServiceError(reply, error, { action: 'mute metric alert' });
+    }
+  });
+
+  app.patch<{
+    Params: { id: string };
+    Body: MetricsAlertThresholdUpdateRequest;
+    Reply: MetricsAlertsResponse | ApiErrorResponse;
+  }>('/metrics/alerts/:id/threshold', {
+    schema: getAdminRouteSchema('updateMetricAlertThreshold'),
+  }, async (request, reply) => {
+    try {
+      return reply.send(await metricsService.updateAlertThreshold(
+        request.params.id,
+        request.body.value,
+        request.adminAuth?.actor,
+      ));
+    } catch (error) {
+      return sendServiceError(reply, error, { action: 'update metric alert threshold' });
     }
   });
 }

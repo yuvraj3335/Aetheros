@@ -22,6 +22,8 @@ import type {
   ConfigResponse,
   HealthResponse,
   LoggingPluginDetail,
+  MetricsAlertMuteRequest,
+  MetricsAlertThresholdUpdateRequest,
   MetricsAlertsResponse,
   MetricsJsonResponse,
   MetricsTransitionsQuery,
@@ -126,6 +128,10 @@ function buildQueryString(params: Record<string, string | number | null | undefi
 
 function buildPluginPath(name: string, suffix = ''): string {
   return `/plugins/${encodeURIComponent(name)}${suffix}`;
+}
+
+function buildMetricAlertPath(id: string, suffix = ''): string {
+  return `/metrics/alerts/${encodeURIComponent(id)}${suffix}`;
 }
 
 function buildRequestHeaders(init?: RequestInit): Headers {
@@ -296,6 +302,23 @@ export const api = {
 
   getMetricsAlerts(): Promise<MetricsAlertsResponse> {
     return requestJson<MetricsAlertsResponse>('/metrics/alerts');
+  },
+
+  muteMetricAlert(id: string, payload: MetricsAlertMuteRequest): Promise<MetricsAlertsResponse> {
+    return requestJson<MetricsAlertsResponse>(buildMetricAlertPath(id, '/mute'), {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateMetricAlertThreshold(
+    id: string,
+    payload: MetricsAlertThresholdUpdateRequest,
+  ): Promise<MetricsAlertsResponse> {
+    return requestJson<MetricsAlertsResponse>(buildMetricAlertPath(id, '/threshold'), {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
   },
 
   getMetricsTransitions(params: MetricsTransitionsQuery = {}): Promise<MetricsTransitionsResponse> {
@@ -597,6 +620,32 @@ export async function runRuntimeAction(
       },
     },
   );
+}
+
+export async function muteMetricAlertSafe(
+  id: string,
+  payload: MetricsAlertMuteRequest,
+): Promise<SafeResponse<MetricsAlertsResponse>> {
+  return safeRequestJson<MetricsAlertsResponse>(buildMetricAlertPath(id, '/mute'), {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    headers: {
+      'content-type': 'application/json',
+    },
+  });
+}
+
+export async function updateMetricAlertThresholdSafe(
+  id: string,
+  payload: MetricsAlertThresholdUpdateRequest,
+): Promise<SafeResponse<MetricsAlertsResponse>> {
+  return safeRequestJson<MetricsAlertsResponse>(buildMetricAlertPath(id, '/threshold'), {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+    headers: {
+      'content-type': 'application/json',
+    },
+  });
 }
 
 export async function clearRecentEvents(): Promise<SafeResponse<ClearEventsResponse>> {

@@ -74,6 +74,22 @@ function setDeliveryManagersPaused(
   });
 }
 
+function muteFixtureAlert(
+  fixtures: ReturnType<typeof createOperatorUiFixtures>,
+  alertId: string,
+): void {
+  fixtures.alerts.channels.default.alerts = fixtures.alerts.channels.default.alerts.filter((alert) => alert.id !== alertId);
+  fixtures.alerts.alerts = fixtures.alerts.channels.default.alerts;
+  fixtures.alerts.channels.default.activeAlerts = fixtures.alerts.channels.default.alerts.length;
+  fixtures.alerts.channels.default.warningAlerts = fixtures.alerts.channels.default.alerts.filter((alert) => alert.severity === 'warning').length;
+  fixtures.alerts.channels.default.criticalAlerts = fixtures.alerts.channels.default.alerts.filter((alert) => alert.severity === 'critical').length;
+  fixtures.alerts.channels.default.status = fixtures.alerts.channels.default.activeAlerts > 0 ? 'warning' : 'healthy';
+  fixtures.alerts.summary.activeAlerts = fixtures.alerts.alerts.length;
+  fixtures.alerts.summary.warningAlerts = fixtures.alerts.alerts.filter((alert) => alert.severity === 'warning').length;
+  fixtures.alerts.summary.criticalAlerts = fixtures.alerts.alerts.filter((alert) => alert.severity === 'critical').length;
+  fixtures.alerts.summary.status = fixtures.alerts.summary.activeAlerts > 0 ? 'warning' : 'healthy';
+}
+
 describe('React operator UI admin auth', () => {
   beforeEach(() => {
     installOperatorUiMocks();
@@ -270,6 +286,56 @@ describe('React operator UI admin auth', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();
       expect(screen.getByRole('button', { name: 'Pause all' })).toBeDisabled();
+    });
+  });
+
+  it('requires auth before muting metric alerts and succeeds after a valid key is saved', async () => {
+    const fixtures = createOperatorUiFixtures();
+    let authenticatedMuteRequests = 0;
+
+    installOperatorUiMocks(fixtures, (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/metrics/alerts/default-http-primary-http-queue-depth/mute' && method === 'POST') {
+        const authFailure = requireBrowserAdminKey(init, 'browser-admin-key');
+        if (authFailure) {
+          return authFailure;
+        }
+
+        authenticatedMuteRequests += 1;
+        muteFixtureAlert(fixtures, 'default-http-primary-http-queue-depth');
+        return jsonResponse(fixtures.alerts);
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/metrics');
+    await screen.findByRole('heading', { name: 'Metrics' });
+    const alertRowLabel = await screen.findByText('Default HTTP primary-http');
+    const alertRow = alertRowLabel.closest('tr');
+    expect(alertRow).not.toBeNull();
+
+    fireEvent.click(within(alertRow as HTMLElement).getByRole('button', { name: 'Mute for 1h' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Authentication required' });
+    expect(within(dialog).getByText('Admin API authentication required via API key')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Admin API key'), {
+      target: { value: 'browser-admin-key' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(ADMIN_API_KEY_STORAGE_KEY)).toBe('browser-admin-key');
+    });
+
+    const refreshedAlertRowLabel = await screen.findByText('Default HTTP primary-http');
+    const refreshedAlertRow = refreshedAlertRowLabel.closest('tr');
+    expect(refreshedAlertRow).not.toBeNull();
+
+    fireEvent.click(within(refreshedAlertRow as HTMLElement).getByRole('button', { name: 'Mute for 1h' }));
+
+    await waitFor(() => {
+      expect(authenticatedMuteRequests).toBe(1);
     });
   });
 });

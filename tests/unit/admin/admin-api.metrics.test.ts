@@ -32,6 +32,7 @@ function createDeliveryHealth(health: 'healthy' | 'degraded') {
             destinations: [
               {
                 id: 'primary-http',
+                transport: 'http',
                 health,
                 pressure: 'nominal',
                 acceptedEvents: 0,
@@ -167,6 +168,79 @@ describe('Admin API metrics', () => {
     expect(body).toHaveProperty('summary.status');
     expect(body).toHaveProperty('summary.guidance');
     expect(Array.isArray(body.alerts)).toBe(true);
+  });
+
+  it('mutes an active metric alert for one hour via POST /metrics/alerts/:id/mute', async () => {
+    vi.mocked(harness.plugin.getRuntimeState!).mockReturnValue({
+      deliveryHealth: createDeliveryHealth('degraded'),
+    });
+
+    const muted = await harness.admin.fastify.inject({
+      method: 'POST',
+      url: '/metrics/alerts/default-degraded-destinations/mute',
+      payload: {
+        durationMs: 60 * 60 * 1000,
+      },
+    });
+
+    expect(muted.statusCode).toBe(200);
+    expect(muted.json()).toMatchObject({
+      summary: expect.objectContaining({
+        activeAlerts: 0,
+        status: 'healthy',
+      }),
+      alerts: [],
+    });
+
+    const followUp = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics/alerts' });
+    expect(followUp.statusCode).toBe(200);
+    expect(followUp.json()).toMatchObject({
+      summary: expect.objectContaining({
+        activeAlerts: 0,
+      }),
+      alerts: [],
+    });
+  });
+
+  it('updates an active metric alert threshold via PATCH /metrics/alerts/:id/threshold', async () => {
+    vi.mocked(harness.plugin.getRuntimeState!).mockReturnValue({
+      deliveryHealth: createDeliveryHealth('degraded'),
+    });
+
+    const updated = await harness.admin.fastify.inject({
+      method: 'PATCH',
+      url: '/metrics/alerts/default-degraded-destinations/threshold',
+      payload: {
+        value: 2,
+      },
+    });
+
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json()).toMatchObject({
+      policy: {
+        channels: {
+          default: {
+            degradedDestinations: {
+              warning: 2,
+              critical: 2,
+            },
+          },
+        },
+      },
+      summary: expect.objectContaining({
+        activeAlerts: 0,
+      }),
+      alerts: [],
+    });
+    expect(harness.registry.getConfig('logging')).toMatchObject({
+      delivery: {
+        thresholds: {
+          degradedDestinations: {
+            warning: 2,
+          },
+        },
+      },
+    });
   });
 
   it('returns Prometheus metrics with delivery data when plugin has runtime state', async () => {

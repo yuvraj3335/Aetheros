@@ -115,6 +115,8 @@ const MUTATING_OPERATION_IDS = new Set([
   'updateRule',
   'deleteRule',
   'clearRecentEvents',
+  'muteMetricAlert',
+  'updateMetricAlertThreshold',
 ]);
 const AUTHENTICATED_OPERATION_IDS = new Set([
   ...MUTATING_OPERATION_IDS,

@@ -153,6 +153,12 @@ export type MetricsTransitionsResponse =
 export type MetricsTransitionsQuery =
   NonNullable<operations['getMetricTransitions']['parameters']['query']>;
 
+export type MetricsAlertMuteRequest =
+  operations['muteMetricAlert']['requestBody']['content']['application/json'];
+
+export type MetricsAlertThresholdUpdateRequest =
+  operations['updateMetricAlertThreshold']['requestBody']['content']['application/json'];
+
 export type PluginConfigHistoryListResponse =
   operations['listPluginConfigHistory']['responses']['200']['content']['application/json'];
 

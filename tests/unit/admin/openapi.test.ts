@@ -159,6 +159,8 @@ describe('admin OpenAPI integration', () => {
         '/config/validate': expect.any(Object),
         '/config/import': expect.any(Object),
         '/config/export/{format}': expect.any(Object),
+        '/metrics/alerts/{id}/mute': expect.any(Object),
+        '/metrics/alerts/{id}/threshold': expect.any(Object),
         '/recipes': expect.any(Object),
         '/recipes/apply': expect.any(Object),
         '/plugins/{name}': expect.any(Object),
@@ -344,6 +346,32 @@ describe('admin OpenAPI integration', () => {
             }),
           }),
         },
+        '/metrics/alerts/{id}/mute': {
+          post: expect.objectContaining({
+            security: [
+              { AdminApiKeyBearerAuth: [] },
+              { AdminApiKeyHeaderAuth: [] },
+              { AdminMutualTlsAuth: [] },
+            ],
+            responses: expect.objectContaining({
+              '401': expect.any(Object),
+              '403': expect.any(Object),
+            }),
+          }),
+        },
+        '/metrics/alerts/{id}/threshold': {
+          patch: expect.objectContaining({
+            security: [
+              { AdminApiKeyBearerAuth: [] },
+              { AdminApiKeyHeaderAuth: [] },
+              { AdminMutualTlsAuth: [] },
+            ],
+            responses: expect.objectContaining({
+              '401': expect.any(Object),
+              '403': expect.any(Object),
+            }),
+          }),
+        },
       },
     });
   });
@@ -442,6 +470,20 @@ describe('admin OpenAPI integration', () => {
         },
         '/metrics/alerts': {
           get: {
+            responses: expect.objectContaining({
+              default: expect.any(Object),
+            }),
+          },
+        },
+        '/metrics/alerts/{id}/mute': {
+          post: {
+            responses: expect.objectContaining({
+              default: expect.any(Object),
+            }),
+          },
+        },
+        '/metrics/alerts/{id}/threshold': {
+          patch: {
             responses: expect.objectContaining({
               default: expect.any(Object),
             }),
