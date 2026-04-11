@@ -3,6 +3,8 @@ import http from 'node:http';
 import pino from 'pino';
 import { AetherosServer } from '../../src/core/server.js';
 import { createTestBackend, TestBackend } from '../fixtures/test-backend.js';
+import { PluginRegistry } from '../../src/plugins/registry.js';
+import type { Plugin } from '../../src/plugins/plugin.interface.js';
 
 function httpRequest(
   url: string,
@@ -113,6 +115,114 @@ describe('AetherosServer integration', () => {
     expect(body.body).toBe('{"key":"value"}');
   });
 
+  it('stops the pipeline and skips proxying when a plugin responds directly through raw.res', async () => {
+    let backendHits = 0;
+    const countingBackend = http.createServer((_req, res) => {
+      backendHits += 1;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+    });
+    await new Promise<void>((resolve) => countingBackend.listen(0, '127.0.0.1', () => resolve()));
+    const backendAddress = countingBackend.address();
+    if (!backendAddress || typeof backendAddress === 'string') {
+      throw new Error('Failed to start counting backend');
+    }
+
+    const registry = new PluginRegistry();
+    const directResponder: Plugin = {
+      metadata: { name: 'direct-responder', version: '1.0.0', priority: 10 },
+      async onRequest(ctx) {
+        ctx.raw.res.writeHead(401, { 'content-type': 'application/json' });
+        ctx.raw.res.end(JSON.stringify({ error: 'Denied' }));
+      },
+    };
+    registry.register(directResponder);
+
+    const directResponseServer = new AetherosServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: `http://127.0.0.1:${backendAddress.port}` },
+      logger: pino({ level: 'silent' }),
+      registry,
+    });
+    await directResponseServer.start();
+
+    try {
+      const res = await httpRequest(`http://127.0.0.1:${directResponseServer.address!.port}/anything`);
+
+      expect(res.statusCode).toBe(401);
+      expect(JSON.parse(res.body)).toEqual({ error: 'Denied' });
+      expect(backendHits).toBe(0);
+    } finally {
+      await directResponseServer.stop();
+      await new Promise<void>((resolve, reject) => {
+        countingBackend.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  });
+
+  it('reframes buffered request bodies when plugins rewrite them before proxying', async () => {
+    const registry = new PluginRegistry();
+    const rewritePlugin: Plugin = {
+      metadata: { name: 'body-rewriter', version: '1.0.0', priority: 10 },
+      async onRequest(ctx) {
+        ctx.request.body = Buffer.from('rewritten');
+      },
+    };
+    registry.register(rewritePlugin);
+
+    const rewriteServer = new AetherosServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url, timeout: 200 },
+      logger: pino({ level: 'silent' }),
+      registry,
+      bufferRequestBody: true,
+    });
+    await rewriteServer.start();
+    const rewriteUrl = `http://127.0.0.1:${rewriteServer.address!.port}`;
+
+    const res = await httpRequest(rewriteUrl + '/echo', 'POST', '{"original":"payload"}');
+
+    await rewriteServer.stop();
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.body).toBe('rewritten');
+    expect(body.headers['content-length']).toBe(String(Buffer.byteLength('rewritten')));
+  });
+
+  it('drops stale content-length headers when plugins clear a buffered request body', async () => {
+    const registry = new PluginRegistry();
+    const stripBodyPlugin: Plugin = {
+      metadata: { name: 'body-stripper', version: '1.0.0', priority: 10 },
+      async onRequest(ctx) {
+        ctx.request.body = null;
+      },
+    };
+    registry.register(stripBodyPlugin);
+
+    const rewriteServer = new AetherosServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url, timeout: 200 },
+      logger: pino({ level: 'silent' }),
+      registry,
+      bufferRequestBody: true,
+    });
+    await rewriteServer.start();
+    const rewriteUrl = `http://127.0.0.1:${rewriteServer.address!.port}`;
+
+    const res = await httpRequest(rewriteUrl + '/echo', 'POST', '{"original":"payload"}');
+
+    await rewriteServer.stop();
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.body).toBeNull();
+    expect(body.headers['content-length']).toBe('0');
+  });
+
   it('returns 413 when buffered request bodies exceed the configured limit without a Content-Length header', async () => {
     const limitedServer = new AetherosServer({
       port: 0,
@@ -213,6 +323,37 @@ describe('AetherosServer integration', () => {
     expect(res.statusCode).toBe(502);
     const body = JSON.parse(res.body);
     expect(body.error).toBe('Bad Gateway');
+  });
+
+  it('lets onError hooks replace the default upstream failure response', async () => {
+    const registry = new PluginRegistry();
+    const errorResponder: Plugin = {
+      metadata: { name: 'error-responder', version: '1.0.0', priority: 10 },
+      async onError(ctx) {
+        ctx.response.statusCode = 418;
+        ctx.response.headers['content-type'] = 'application/json';
+        ctx.response.headers['x-plugin-error'] = 'handled';
+        ctx.response.body = Buffer.from(JSON.stringify({ error: 'plugin-handled' }));
+      },
+    };
+    registry.register(errorResponder);
+
+    const badServer = new AetherosServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: 'http://127.0.0.1:1' },
+      logger: pino({ level: 'silent' }),
+      registry,
+    });
+    await badServer.start();
+    const badUrl = `http://127.0.0.1:${badServer.address!.port}`;
+
+    const res = await httpRequest(`${badUrl}/anything`);
+    await badServer.stop();
+
+    expect(res.statusCode).toBe(418);
+    expect(res.headers['x-plugin-error']).toBe('handled');
+    expect(JSON.parse(res.body)).toEqual({ error: 'plugin-handled' });
   });
 
   it('should handle PUT and DELETE methods', async () => {

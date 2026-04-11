@@ -169,6 +169,18 @@ function setUpstreamReachabilityState(ctx: PlugContext, reachable: boolean): voi
   ctx.state.set(PROXY_UPSTREAM_REACHABILITY_STATE_KEY, reachable);
 }
 
+function normalizeBufferedRequestHeaders(
+  headers: Record<string, string | string[]>,
+  body: Buffer | null,
+): void {
+  if (body === null) {
+    delete headers['content-length'];
+    return;
+  }
+
+  headers['content-length'] = String(body.length);
+}
+
 export class ProxyManager {
   private defaultTarget: URL;
   private timeout: number;
@@ -203,6 +215,11 @@ export class ProxyManager {
       const maxCaptureBytes = options.maxCaptureBytes;
 
       const headers = stripHopByHopHeaders(req.headers);
+      const usesBufferedRequestBody = ctx.request.body !== null || req.readableEnded;
+      if (usesBufferedRequestBody) {
+        normalizeBufferedRequestHeaders(headers, ctx.request.body);
+      }
+
       headers['x-request-id'] = ctx.request.id;
 
       if (this.xfwd && !getTrustedForwardedClientIp(headers['x-forwarded-for'])) {

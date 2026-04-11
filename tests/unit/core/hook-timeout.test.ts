@@ -208,6 +208,40 @@ describe('Plugin hook timeout enforcement', () => {
     expect(ctx.raw.res.end).not.toHaveBeenCalled();
   });
 
+  it('fences late request mutations after timeout so upstream inputs stay stable', async () => {
+    const pipeline = new PluginPipeline(20);
+    const ctx = makeCtx();
+    ctx.request.body = Buffer.from('hello');
+    ctx.request.query = { keep: '1' };
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const plugins: Plugin[] = [
+      {
+        metadata: { name: 'late-request-writer', version: '1.0.0', priority: 50 },
+        onRequest: async (hookCtx) => {
+          await blocked;
+          hookCtx.request.body = Buffer.from('late');
+          hookCtx.request.headers['x-late'] = '1';
+          hookCtx.request.query.keep = 'changed';
+        },
+      },
+    ];
+
+    await pipeline.runOnRequest(ctx, plugins);
+
+    release();
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
+
+    expect(ctx.request.body?.toString()).toBe('hello');
+    expect(ctx.request.headers['x-late']).toBeUndefined();
+    expect(ctx.request.query).toEqual({ keep: '1' });
+  });
+
   it('should not timeout fast plugins', async () => {
     const pipeline = new PluginPipeline(1000);
     const ctx = makeCtx();

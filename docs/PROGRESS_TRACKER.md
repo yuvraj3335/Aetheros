@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-12
 > **Current Phase:** P129 — Backend and platform bug-bounty audit and remediation
-> **Current Task:** P129-T3 — Core proxy/runtime pipeline audit + cleanup
-> **Overall Status:** 33 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P129-T4 — Config loader/validator/schema/env audit + cleanup
+> **Overall Status:** 32 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -36,8 +36,8 @@
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
-| P129 | Backend and platform bug-bounty audit and remediation | 9 |
-| Total | Active roadmap | 33 |
+| P129 | Backend and platform bug-bounty audit and remediation | 8 |
+| Total | Active roadmap | 32 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P129-T3 Core proxy/runtime pipeline audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/core/{pipeline,proxy,server}.ts`, `tests/{unit/core/hook-timeout,integration/server}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/core/*.test.ts tests/integration/proxy.test.ts tests/integration/server.test.ts tests/integration/rules-pipeline.test.ts tests/integration/graceful-shutdown.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the core proxy/runtime slice by reframing buffered request-body rewrites so plugin body mutations stop triggering upstream 502s, treating direct `raw.res` short-circuits as terminal so they no longer leak proxy hops, honoring hook-authored `onError` status/body responses, and extending the timeout fence to cover mutable request state after a hook has already timed out. |
 | P129-T2 Admin routes/services/SSE/config-history audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/admin/{context,routes/plugins,services/{config,events,index,rules}}.ts`, `tests/unit/admin/{admin-api.control-plane,admin-api.events,admin-api.rules}.test.ts`, `tests/unit/admin/services/{config,rules}.service.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/admin-api.control-plane.test.ts tests/unit/admin/admin-api.events.test.ts tests/unit/admin/admin-api.metrics.test.ts tests/unit/admin/admin-api.rules.test.ts tests/unit/admin/sse-route.test.ts tests/unit/admin/services/*.test.ts tests/integration/admin-shutdown.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the admin routes/services/SSE slice by restoring raw `/config/export` payloads, treating plugin preflight as non-mutating so it no longer writes audit entries, serializing rule writes behind the shared admin mutation queue so delivery validation sees the latest logging config, and rejecting contradictory recent/aggregate event status filters before they hit the logging runtime. |
 | P135-T2 Instance heartbeat registration | done | 2026-04-12 | 2026-04-12 | `src/admin/{hub-heartbeat,server}.ts`, `src/config/{loader,schema,validator}.ts`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/generated/admin-api.ts`, `tests/{integration/admin-heartbeat.test.ts,unit/{config/{loader,validator}.test.ts,admin/{admin-api.auth,openapi}.test.ts,cli/fleet-command.test.ts}}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/admin-api.auth.test.ts tests/integration/admin-heartbeat.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm test` | Added the `admin.hub` bootstrap contract plus a background admin-server heartbeat client that emits `{ instanceId, adminUrl, version, startedAt }` to `{hub.url}/register` on startup and every configured interval, keeps failures warning-only, tears down cleanly on shutdown, and exposes the new hub settings through the config/OpenAPI surfaces. |
 | P135-T1 Fleet CLI commands | done | 2026-04-12 | 2026-04-12 | `src/cli/{api-client,fleet,index}.ts`, `tests/unit/cli/{api-client,fleet-command}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/cli/api-client.test.ts tests/unit/cli/fleet-command.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a top-level `aetheros fleet` command set with `apply` and `status` subcommands, reused the existing admin API client with per-request base-URL overrides, fanned out config/health requests across newline-delimited targets without aborting on single-target failures, and rendered per-instance result tables before returning a non-zero exit on partial failure. |
@@ -264,7 +265,6 @@ Every `P129` slice requires both a `Bug review` pass and a `BUG FIX followup` pa
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P129-T2 Admin routes/services/SSE/config-history audit + cleanup | done | P129-T1 | Completed the required `Bug review` + `BUG FIX followup`; restored raw config exports, re-shared the admin mutation queue across plugin/rule writes, and rejected contradictory event status ranges before runtime queries. |
-| P129-T3 Core proxy/runtime pipeline audit + cleanup | pending | P129-T2 | `src/core/server.ts` (519), `proxy.ts`, `body-handling.ts`, `context.ts`, `pipeline.ts`, `policy-resolution.ts` — hot request path, error path, and shutdown cleanup |
 | P129-T4 Config loader/validator/schema/env audit + cleanup | pending | P129-T3 | `src/config/loader.ts` (717), `validator.ts` (674), diagnostics helpers, schema boundary — coercion/validation/runtime cleanup |
 | P129-T5 Config interop/translation audit + cleanup | pending | P129-T4 | `src/config/interop/otel.ts` (850), `fluentbit.ts` (663), native/shared helpers — partner translation drift and duplicate logic |
 | P129-T6 Rules engine/policy resolution audit + cleanup | pending | P129-T5 | `src/rules/engine.ts`, `src/rules/matchers.ts`, `src/core/policy-resolution.ts` — matching correctness, hidden coupling, dead branches |

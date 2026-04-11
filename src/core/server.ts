@@ -397,6 +397,12 @@ export class AetherosServer {
       );
 
       if (!res.headersSent) {
+        const hasCustomErrorResponse = ctx.response.body !== null || ctx.response.statusCode !== 502;
+        if (hasCustomErrorResponse) {
+          this.sendResponse(ctx);
+          return;
+        }
+
         const errorHeaders = stripHopByHopHeaders({ ...ctx.response.headers });
         // Remove body-framing headers that belonged to the proxied response —
         // the error body has its own size and is not compressed.

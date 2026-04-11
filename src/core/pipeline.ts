@@ -18,6 +18,39 @@ const MUTATING_RESPONSE_METHODS = new Set([
   'writeHead',
 ]);
 
+function hasDirectResponseState(ctx: PlugContext): boolean {
+  return ctx.raw.res.headersSent || ctx.raw.res.writableEnded || ctx.raw.res.destroyed;
+}
+
+function createGuardedRecord<T extends object>(
+  target: T,
+  isActive: () => boolean,
+): T {
+  return new Proxy(target, {
+    set(recordTarget, property, value) {
+      if (!isActive()) {
+        return true;
+      }
+
+      return Reflect.set(recordTarget, property, value, recordTarget);
+    },
+    deleteProperty(recordTarget, property) {
+      if (!isActive()) {
+        return true;
+      }
+
+      return Reflect.deleteProperty(recordTarget, property);
+    },
+    defineProperty(recordTarget, property, descriptor) {
+      if (!isActive()) {
+        return true;
+      }
+
+      return Reflect.defineProperty(recordTarget, property, descriptor);
+    },
+  });
+}
+
 function createGuardedState(
   state: PlugContext['state'],
   isActive: () => boolean,
@@ -56,20 +89,34 @@ function createGuardedHeaders(
   headers: PlugContext['response']['headers'],
   isActive: () => boolean,
 ): PlugContext['response']['headers'] {
-  return new Proxy(headers, {
+  return createGuardedRecord(headers, isActive);
+}
+
+function createGuardedRequest(
+  request: PlugContext['request'],
+  isActive: () => boolean,
+): PlugContext['request'] {
+  const guardedHeaders = createGuardedRecord(request.headers, isActive);
+  const guardedQuery = createGuardedRecord(request.query, isActive);
+
+  return new Proxy(request, {
+    get(target, property) {
+      if (property === 'headers') {
+        return guardedHeaders;
+      }
+
+      if (property === 'query') {
+        return guardedQuery;
+      }
+
+      return Reflect.get(target, property, target);
+    },
     set(target, property, value) {
       if (!isActive()) {
         return true;
       }
 
-      return Reflect.set(target, property, value);
-    },
-    deleteProperty(target, property) {
-      if (!isActive()) {
-        return true;
-      }
-
-      return Reflect.deleteProperty(target, property);
+      return Reflect.set(target, property, value, target);
     },
     defineProperty(target, property, descriptor) {
       if (!isActive()) {
@@ -78,7 +125,7 @@ function createGuardedHeaders(
 
       return Reflect.defineProperty(target, property, descriptor);
     },
-  });
+  }) as PlugContext['request'];
 }
 
 function createGuardedResponse(
@@ -156,6 +203,7 @@ function createGuardedRawResponse(
 function createGuardedContext(ctx: PlugContext): { ctx: PlugContext; deactivate: () => void } {
   let active = true;
   const isActive = () => active;
+  const guardedRequest = createGuardedRequest(ctx.request, isActive);
   const guardedState = createGuardedState(ctx.state, isActive);
   const guardedResponse = createGuardedResponse(ctx.response, isActive);
   const guardedRaw = new Proxy(ctx.raw, {
@@ -179,6 +227,10 @@ function createGuardedContext(ctx: PlugContext): { ctx: PlugContext; deactivate:
   return {
     ctx: new Proxy(ctx, {
       get(target, property) {
+        if (property === 'request') {
+          return guardedRequest;
+        }
+
         if (property === 'state') {
           return guardedState;
         }
@@ -273,7 +325,11 @@ export class PluginPipeline {
 
   async runOnRequest(ctx: PlugContext, plugins: Plugin[]): Promise<void> {
     for (const plugin of plugins) {
-      if (ctx.response.sent) break;
+      if (ctx.response.sent || hasDirectResponseState(ctx)) {
+        ctx.response.sent = true;
+        ctx.skipProxy = true;
+        break;
+      }
 
       if (plugin.onRequest) {
         const start = process.hrtime.bigint();
@@ -295,6 +351,12 @@ export class PluginPipeline {
           `${plugin.metadata.name}:onRequest`,
           duration,
         );
+      }
+
+      if (hasDirectResponseState(ctx)) {
+        ctx.response.sent = true;
+        ctx.skipProxy = true;
+        break;
       }
     }
   }
