@@ -4,6 +4,7 @@ import type { AdminAuditLog } from '../audit-log.js';
 import type { AdminLifecycleTracker } from '../lifecycle.js';
 import { registerAdminOidcRoutes } from '../oidc-auth.js';
 import type { AdminServices } from '../services/index.js';
+import { registerAuditRoutes } from './audit.js';
 import { registerConfigRoutes } from './config.js';
 import { registerEventRoutes } from './events.js';
 import { registerHealthRoutes } from './health.js';
@@ -34,6 +35,7 @@ export function registerAdminControlPlaneRoutes(
     auditLog?: AdminAuditLog;
   } = {},
 ): void {
+  registerAuditRoutes(app, services.audit);
   registerHealthRoutes(app, services.health);
   registerMetricsRoutes(app, services.metrics, {
     auditLog: options.auditLog,

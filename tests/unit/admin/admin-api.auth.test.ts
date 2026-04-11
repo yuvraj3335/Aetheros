@@ -1,7 +1,11 @@
 import { createSign, generateKeyPairSync, type KeyObject } from 'node:crypto';
+import fs from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { signAdminAuditEntry } from '../../../src/admin/audit-log.js';
 import {
   createGeneratedTlsAssets,
   type GeneratedTlsAssets,
@@ -202,11 +206,13 @@ describe('Admin API auth', () => {
   let harness: AdminApiHarness;
   let tlsAssets: GeneratedTlsAssets | null;
   let oidcIssuer: OidcJwtIssuerHarness | null;
+  let auditTempDir: string | null;
 
   beforeEach(async () => {
     harness = await createAdminApiHarness();
     tlsAssets = null;
     oidcIssuer = null;
+    auditTempDir = null;
   });
 
   afterEach(async () => {
@@ -215,8 +221,12 @@ describe('Admin API auth', () => {
     if (oidcIssuer) {
       await oidcIssuer.close();
     }
+    if (auditTempDir) {
+      fs.rmSync(auditTempDir, { recursive: true, force: true });
+    }
     tlsAssets = null;
     oidcIssuer = null;
+    auditTempDir = null;
   });
 
   function bearerHeaders(token: string): Record<string, string> {
@@ -773,6 +783,62 @@ service:
         statusCode: 403,
       }),
       'Admin API mutating operation completed',
+    );
+  });
+
+  it('allows viewer-scoped keys to read GET /audit when read auth is required', async () => {
+    auditTempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-audit-auth-'));
+    const auditFilePath = path.join(auditTempDir, 'admin-audit.log');
+    harness.config.admin.auditHmacSecret = 'audit-secret';
+    harness.config.admin.audit = {
+      filePath: auditFilePath,
+    };
+    fs.writeFileSync(auditFilePath, `${JSON.stringify(signAdminAuditEntry({
+      timestamp: '2026-04-11T10:00:00.000Z',
+      actor: 'ops-primary',
+      action: 'updateConfig',
+      before: { proxy: { timeout: 30000 } },
+      after: { proxy: { timeout: 5000 } },
+      sourceIp: '203.0.113.44',
+    }, 'audit-secret'))}\n`, 'utf8');
+
+    await restartWithApiKey({
+      requireAuthForReads: true,
+      role: 'viewer',
+    });
+    harness.adminAuditLogger.info.mockClear();
+
+    const res = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/audit',
+      headers: bearerHeaders('top-secret-admin-key'),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      entries: [
+        expect.objectContaining({
+          actor: 'ops-primary',
+          action: 'updateConfig',
+          sourceIp: '203.0.113.44',
+        }),
+      ],
+      page: {
+        limit: 100,
+        returned: 1,
+        totalMatched: 1,
+        hasMore: false,
+        nextUntil: null,
+      },
+    });
+    expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.success',
+        actor: 'ops-primary',
+        authRole: 'viewer',
+        operationId: 'getAuditEntries',
+      }),
+      'Admin authentication succeeded',
     );
   });
 

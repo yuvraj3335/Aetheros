@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAuditEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config": {
         parameters: {
             query?: never;
@@ -691,6 +707,27 @@ export interface components {
         NullableString: string | null;
         ApiErrorResponse: {
             error: string;
+        };
+        AuditEntryResponse: {
+            timestamp: string;
+            actor: string;
+            action: string;
+            before: components["schemas"]["FreeformObject"] | null;
+            after: components["schemas"]["FreeformObject"] | null;
+            sourceIp: string;
+            hmac: string;
+        };
+        AuditEntriesPage: {
+            limit: number;
+            returned: number;
+            totalMatched: number;
+            hasMore: boolean;
+            /** @description Exclusive upper-bound timestamp to request the next older page window. */
+            nextUntil: components["schemas"]["NullableString"];
+        };
+        AuditEntriesResponse: {
+            entries: components["schemas"]["AuditEntryResponse"][];
+            page: components["schemas"]["AuditEntriesPage"];
         };
         HealthResponse: {
             /** @constant */
@@ -1639,6 +1676,14 @@ export interface components {
         RuleIdParam: string;
         ConfigHistoryFromParam: string;
         ConfigHistoryToParam: string;
+        AuditActorQuery: string;
+        /** @description Exact action match, or a base operation prefix for detail-scoped entries such as `muteMetricAlert:{id}`. */
+        AuditActionQuery: string;
+        /** @description Inclusive ISO 8601 lower-bound timestamp filter. */
+        AuditSinceQuery: string;
+        /** @description Exclusive ISO 8601 upper-bound timestamp filter. Use `page.nextUntil` from a previous response to page older entries. */
+        AuditUntilQuery: string;
+        AuditLimitQuery: string;
         EventsChannelQuery: string;
         EventsEventTypeQuery: string;
         EventsLevelQuery: string;
@@ -1678,6 +1723,53 @@ export interface operations {
                 };
             };
             /** @description Health lookup failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getAuditEntries: {
+        parameters: {
+            query?: {
+                actor?: components["parameters"]["AuditActorQuery"];
+                /** @description Exact action match, or a base operation prefix for detail-scoped entries such as `muteMetricAlert:{id}`. */
+                action?: components["parameters"]["AuditActionQuery"];
+                /** @description Inclusive ISO 8601 lower-bound timestamp filter. */
+                since?: components["parameters"]["AuditSinceQuery"];
+                /** @description Exclusive ISO 8601 upper-bound timestamp filter. Use `page.nextUntil` from a previous response to page older entries. */
+                until?: components["parameters"]["AuditUntilQuery"];
+                limit?: components["parameters"]["AuditLimitQuery"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Durable admin mutation audit history, newest entry first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntriesResponse"];
+                };
+            };
+            /** @description Invalid audit query. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Audit history lookup failure. */
             default: {
                 headers: {
                     [name: string]: unknown;

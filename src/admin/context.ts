@@ -9,6 +9,10 @@ export interface RuleSnapshot {
   stats: RuleMatchStats[];
 }
 
+export interface AuditServiceContext {
+  adminConfig?: AetherosConfig['admin'];
+}
+
 export interface HealthServiceContext {
   plugins: IPluginCatalog;
   getUptime: () => number;

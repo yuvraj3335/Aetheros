@@ -486,7 +486,7 @@ function getPluginRuntimeAuditSnapshot(
   name: string,
 ): {
   plugin: string;
-  runtime: AnyPluginDetailResponse['runtime'];
+  runtime: AnyPluginDetailResponse['runtime'] | null;
 } {
   const detail = pluginService.getPluginDetail(name);
 

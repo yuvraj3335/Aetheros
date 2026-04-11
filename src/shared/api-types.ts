@@ -86,6 +86,7 @@ export type GeneratedContractAssertions = [
   AssertTrue<IsAssignable<ConfigImportRequest, Generated['ConfigImportRequest']>>,
   AssertTrue<IsAssignable<ConfigImportResponse, Generated['ConfigImportResponse']>>,
   AssertTrue<IsAssignable<ConfigExportResponse, Generated['ConfigExportResponse']>>,
+  AssertTrue<IsAssignable<AuditEntriesResponse, Generated['AuditEntriesResponse']>>,
 ];
 
 export interface ApiErrorResponse {
@@ -542,6 +543,7 @@ export interface RuleDeleteResponse {
 
 export type EventsRecentQuery = NonNullable<operations['getRecentEvents']['parameters']['query']>;
 export type EventsAggregateQuery = NonNullable<operations['getAggregateEvents']['parameters']['query']>;
+export type AuditEntriesQuery = NonNullable<operations['getAuditEntries']['parameters']['query']>;
 
 export interface EventsRecentResponse {
   ok: true;
@@ -558,6 +560,27 @@ export interface EventsAggregateResponse {
 export interface EventsClearResponse {
   ok: true;
   stats: EventBufferStats;
+}
+
+export interface AuditEntryResponse {
+  timestamp: string;
+  actor: string;
+  action: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  sourceIp: string;
+  hmac: string;
+}
+
+export interface AuditEntriesResponse {
+  entries: AuditEntryResponse[];
+  page: {
+    limit: number;
+    returned: number;
+    totalMatched: number;
+    hasMore: boolean;
+    nextUntil: string | null;
+  };
 }
 
 export type EventsSimulateRequest = LoggingSimulationPayload;

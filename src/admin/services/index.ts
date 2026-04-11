@@ -1,4 +1,5 @@
 import type {
+  AuditServiceContext,
   ConfigHistoryServiceContext,
   ConfigServiceContext,
   EventsServiceContext,
@@ -8,6 +9,7 @@ import type {
   RulesServiceContext,
   UiServiceContext,
 } from '../context.js';
+import { createAuditService, type AuditService } from './audit.js';
 import {
   createConfigHistoryService,
   type ConfigHistoryService,
@@ -24,6 +26,7 @@ import { createSseService, type SseService } from './sse.js';
 import { createUiService, type UiService } from './ui.js';
 
 export interface AdminServices {
+  audit: AuditService;
   health: HealthService;
   config: ConfigService;
   configHistory: ConfigHistoryService;
@@ -37,6 +40,7 @@ export interface AdminServices {
 }
 
 export interface AdminServiceContexts {
+  audit: AuditServiceContext;
   health: HealthServiceContext;
   config: ConfigServiceContext;
   configHistory: ConfigHistoryServiceContext;
@@ -49,6 +53,7 @@ export interface AdminServiceContexts {
 
 export function createAdminServices(contexts: AdminServiceContexts): AdminServices {
   const mutationQueue = createMutationQueue();
+  const audit = createAuditService(contexts.audit);
   const configHistory = createConfigHistoryService(contexts.configHistory);
   const health = createHealthService(contexts.health);
   const config = createConfigService(contexts.config);
@@ -66,6 +71,7 @@ export function createAdminServices(contexts: AdminServiceContexts): AdminServic
   const ui = createUiService();
 
   return {
+    audit,
     health,
     config,
     configHistory,

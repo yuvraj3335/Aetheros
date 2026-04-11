@@ -55,6 +55,9 @@ export function createAdminBootstrap(
   return {
     plugins,
     services: createAdminServices({
+      audit: {
+        adminConfig: options.config?.admin,
+      },
       health: {
         plugins,
         getUptime,

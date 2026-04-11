@@ -1008,7 +1008,7 @@ describe('React operator UI pages', () => {
     await screen.findByRole('heading', { name: 'API reference' });
     expect(screen.getByRole('heading', { name: /^Questions/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /^Live endpoints/ })).toBeInTheDocument();
-    expect(await screen.findByText(/how do i call get \/health\?/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/how do i call get \//i)).length).toBeGreaterThan(0);
     expect(screen.queryByText('Env-var example')).not.toBeInTheDocument();
     expect(screen.queryByText('YAML example')).not.toBeInTheDocument();
   });

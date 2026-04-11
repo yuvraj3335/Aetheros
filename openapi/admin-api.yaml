@@ -8,6 +8,7 @@ servers:
   - url: /
 tags:
   - name: Health
+  - name: Audit
   - name: Config
   - name: Recipes
   - name: Plugins
@@ -30,6 +31,35 @@ paths:
                 $ref: '#/components/schemas/HealthResponse'
         default:
           description: Health lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /audit:
+    get:
+      operationId: getAuditEntries
+      tags: [Audit]
+      parameters:
+        - $ref: '#/components/parameters/AuditActorQuery'
+        - $ref: '#/components/parameters/AuditActionQuery'
+        - $ref: '#/components/parameters/AuditSinceQuery'
+        - $ref: '#/components/parameters/AuditUntilQuery'
+        - $ref: '#/components/parameters/AuditLimitQuery'
+      responses:
+        '200':
+          description: Durable admin mutation audit history, newest entry first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntriesResponse'
+        '400':
+          description: Invalid audit query.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Audit history lookup failure.
           content:
             application/json:
               schema:
@@ -1325,6 +1355,40 @@ components:
       schema:
         type: string
         minLength: 1
+    AuditActorQuery:
+      name: actor
+      in: query
+      required: false
+      schema:
+        type: string
+    AuditActionQuery:
+      name: action
+      in: query
+      required: false
+      description: Exact action match, or a base operation prefix for detail-scoped entries such as `muteMetricAlert:{id}`.
+      schema:
+        type: string
+    AuditSinceQuery:
+      name: since
+      in: query
+      required: false
+      description: Inclusive ISO 8601 lower-bound timestamp filter.
+      schema:
+        type: string
+    AuditUntilQuery:
+      name: until
+      in: query
+      required: false
+      description: Exclusive ISO 8601 upper-bound timestamp filter. Use `page.nextUntil` from a previous response to page older entries.
+      schema:
+        type: string
+    AuditLimitQuery:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: string
+        pattern: '^[0-9]+$'
     EventsChannelQuery:
       name: channel
       in: query
@@ -1444,6 +1508,56 @@ components:
         error:
           type: string
       required: [error]
+      additionalProperties: false
+    AuditEntryResponse:
+      type: object
+      properties:
+        timestamp:
+          type: string
+        actor:
+          type: string
+        action:
+          type: string
+        before:
+          oneOf:
+            - $ref: '#/components/schemas/FreeformObject'
+            - type: 'null'
+        after:
+          oneOf:
+            - $ref: '#/components/schemas/FreeformObject'
+            - type: 'null'
+        sourceIp:
+          type: string
+        hmac:
+          type: string
+      required: [timestamp, actor, action, before, after, sourceIp, hmac]
+      additionalProperties: false
+    AuditEntriesPage:
+      type: object
+      properties:
+        limit:
+          type: integer
+        returned:
+          type: integer
+        totalMatched:
+          type: integer
+        hasMore:
+          type: boolean
+        nextUntil:
+          $ref: '#/components/schemas/NullableString'
+          description: Exclusive upper-bound timestamp to request the next older page window.
+      required: [limit, returned, totalMatched, hasMore, nextUntil]
+      additionalProperties: false
+    AuditEntriesResponse:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntryResponse'
+        page:
+          $ref: '#/components/schemas/AuditEntriesPage'
+      required: [entries, page]
       additionalProperties: false
     HealthResponse:
       type: object

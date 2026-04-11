@@ -156,6 +156,7 @@ describe('admin OpenAPI integration', () => {
       openapi: '3.1.0',
       paths: expect.objectContaining({
         '/health': expect.any(Object),
+        '/audit': expect.any(Object),
         '/config/validate': expect.any(Object),
         '/config/import': expect.any(Object),
         '/config/export/{format}': expect.any(Object),
@@ -493,6 +494,13 @@ describe('admin OpenAPI integration', () => {
             }),
           },
         },
+        '/audit': {
+          get: {
+            responses: expect.objectContaining({
+              default: expect.any(Object),
+            }),
+          },
+        },
         '/config': {
           get: {
             responses: expect.objectContaining({
@@ -580,6 +588,54 @@ describe('admin OpenAPI integration', () => {
           get: {
             responses: expect.objectContaining({
               '503': expect.any(Object),
+            }),
+          },
+        },
+      },
+    });
+  });
+
+  it('documents audit history filters and pagination metadata', async () => {
+    const res = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      paths: {
+        '/audit': {
+          get: {
+            parameters: expect.arrayContaining([
+              expect.objectContaining({ $ref: '#/components/parameters/AuditActorQuery' }),
+              expect.objectContaining({ $ref: '#/components/parameters/AuditActionQuery' }),
+              expect.objectContaining({ $ref: '#/components/parameters/AuditSinceQuery' }),
+              expect.objectContaining({ $ref: '#/components/parameters/AuditUntilQuery' }),
+              expect.objectContaining({ $ref: '#/components/parameters/AuditLimitQuery' }),
+            ]),
+            responses: expect.objectContaining({
+              '200': expect.objectContaining({
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/AuditEntriesResponse' },
+                  },
+                },
+              }),
+            }),
+          },
+        },
+      },
+      components: {
+        schemas: {
+          AuditEntriesResponse: {
+            properties: expect.objectContaining({
+              entries: expect.any(Object),
+              page: { $ref: '#/components/schemas/AuditEntriesPage' },
+            }),
+          },
+          AuditEntriesPage: {
+            properties: expect.objectContaining({
+              nextUntil: {
+                $ref: '#/components/schemas/NullableString',
+                description: expect.stringContaining('next older page'),
+              },
             }),
           },
         },
