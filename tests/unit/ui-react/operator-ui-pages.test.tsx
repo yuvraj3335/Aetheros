@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createFirstRunOperatorUiFixtures,
   createFirstRunNoTrafficOperatorUiFixtures,
@@ -1585,6 +1585,82 @@ describe('React operator UI pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Load into editor' }));
     fireEvent.click(screen.getByRole('button', { name: 'Editor' }));
     expect((screen.getByLabelText('Logging config JSON') as HTMLTextAreaElement).value).toContain('imported-fluentbit');
+  });
+
+  it('downloads backend config exports from the configuration header', async () => {
+    const exportRequests: string[] = [];
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => {
+      if (requestUrl.pathname.startsWith('/config/export/') && method === 'GET') {
+        exportRequests.push(requestUrl.pathname);
+      }
+
+      return null;
+    });
+
+    const clickedAnchors: HTMLAnchorElement[] = [];
+    const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:aetheros-config-export');
+    const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click(this: HTMLAnchorElement) {
+      clickedAnchors.push(this);
+    });
+
+    try {
+      renderOperatorUiAt('/ui/configuration');
+
+      await screen.findByRole('heading', { name: 'Advanced config' });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled());
+
+      const cases = [
+        {
+          optionLabel: 'OTel Collector YAML',
+          path: '/config/export/otel',
+          fileName: 'aetheros-otel-exporters.yaml',
+          mediaType: 'text/yaml;charset=utf-8',
+          contentNeedle: 'exporters:',
+        },
+        {
+          optionLabel: 'Aetheros YAML',
+          path: '/config/export/yaml',
+          fileName: 'aetheros-logging-config.yaml',
+          mediaType: 'text/yaml;charset=utf-8',
+          contentNeedle: 'preset:',
+        },
+        {
+          optionLabel: 'Aetheros JSON',
+          path: '/config/export/json',
+          fileName: 'aetheros-logging-config.json',
+          mediaType: 'application/json;charset=utf-8',
+          contentNeedle: '"preset":',
+        },
+      ] as const;
+
+      for (const [index, exportCase] of cases.entries()) {
+        if (index > 0) {
+          await chooseComboboxOption('Quick export format', exportCase.optionLabel);
+        }
+
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled());
+        fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+
+        await waitFor(() => expect(exportRequests.at(-1)).toBe(exportCase.path));
+        await waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(index + 1));
+
+        const blob = createObjectUrl.mock.calls.at(-1)?.[0];
+        expect(blob).toBeInstanceOf(Blob);
+        expect((blob as Blob).type).toBe(exportCase.mediaType);
+        expect(await (blob as Blob).text()).toContain(exportCase.contentNeedle);
+
+        const anchor = clickedAnchors.at(-1);
+        expect(anchor?.download).toBe(exportCase.fileName);
+        expect(anchor?.href).toBe('blob:aetheros-config-export');
+      }
+
+      expect(revokeObjectUrl).toHaveBeenCalledTimes(cases.length);
+    } finally {
+      clickSpy.mockRestore();
+      revokeObjectUrl.mockRestore();
+      createObjectUrl.mockRestore();
+    }
   });
 
   it('does not request unsupported OTel export previews when the current config has no exportable outputs', async () => {

@@ -11,7 +11,7 @@ import {
 } from '../hooks/use-operator-data.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { api } from '../lib/api.js';
-import { cloneLoggingConfig, downloadLoggingConfig, downloadTextFile, parseJsonText } from '../lib/logging-config.js';
+import { downloadTextFile, parseJsonText } from '../lib/logging-config.js';
 import { cn, formatBytes, formatMs, formatNumber, formatRelativeTime, formatTime } from '../lib/format.js';
 import { useConfigHistoryQuery } from '../hooks/use-operator-data.js';
 import {
@@ -387,6 +387,7 @@ export function ConfigurationPage(): JSX.Element {
   const [exportFormat, setExportFormat] = useState<ConfigExportResponse['format']>('otel');
   const [exportPreview, setExportPreview] = useState<ConfigExportResponse | null>(null);
   const [exportBusy, setExportBusy] = useState(false);
+  const [headerExportBusy, setHeaderExportBusy] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [selectedRevisionId, setSelectedRevisionId] = useState('');
   const [historyPayload, setHistoryPayload] = useState<Record<string, unknown> | null>(null);
@@ -451,6 +452,10 @@ export function ConfigurationPage(): JSX.Element {
     let cancelled = false;
 
     async function loadExportPreview() {
+      if (configTab !== 'import-export') {
+        return;
+      }
+
       if (!currentConfigTextFromQuery) {
         setExportPreview(null);
         setExportError(null);
@@ -492,7 +497,7 @@ export function ConfigurationPage(): JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [currentConfigTextFromQuery, currentRevisionId, exportFormat, otelExportSupported, pushToast]);
+  }, [configTab, currentConfigTextFromQuery, currentRevisionId, exportFormat, otelExportSupported, pushToast]);
 
   useEffect(() => {
     if (validationResult) {
@@ -729,6 +734,27 @@ export function ConfigurationPage(): JSX.Element {
     pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to update proxy timeout', 'error');
   };
 
+  const downloadSelectedExport = async () => {
+    if (!configLoaded) {
+      pushToast('Wait for the current logging config to load before exporting.', 'error');
+      return;
+    }
+
+    setHeaderExportBusy(true);
+    try {
+      const response = await api.exportConfig(exportFormat);
+      setExportPreview(response);
+      setExportError(null);
+      downloadTextFile(response.content, response.fileName, response.mediaType);
+    } catch (error) {
+      const message = getRequestErrorMessage(error, 'Failed to export config');
+      setExportError(message);
+      pushToast(message, 'error');
+    } finally {
+      setHeaderExportBusy(false);
+    }
+  };
+
   const submitRule = async () => {
     if (ruleUpdateRequiresId) {
       pushToast('Enter a Rule ID or start from Edit before updating a rule.', 'error');
@@ -784,6 +810,29 @@ export function ConfigurationPage(): JSX.Element {
         <PageHeader
           title="Advanced config"
           subtitle="Edit config, manage rules, and review history."
+          actions={(
+            <div className="flex flex-wrap items-center gap-2">
+              <SelectInput
+                aria-label="Quick export format"
+                className="min-w-[13rem]"
+                value={exportFormat}
+                onChange={(event) => setExportFormat(event.currentTarget.value as ConfigExportResponse['format'])}
+              >
+                {EXPORT_FORMAT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </SelectInput>
+              <Button
+                busy={headerExportBusy}
+                disabled={!configLoaded}
+                onClick={() => void downloadSelectedExport()}
+              >
+                Export
+              </Button>
+            </div>
+          )}
         />
       )}
       notices={(
@@ -1044,12 +1093,6 @@ export function ConfigurationPage(): JSX.Element {
                 </Button>
                 <Button disabled={!editorIsDirty || !configLoaded} onClick={resetConfigEditor}>
                   Reset
-                </Button>
-                <Button
-                  disabled={!configLoaded}
-                  onClick={() => configLoaded ? downloadLoggingConfig(cloneLoggingConfig(configLoaded), 'aetheros-config.yaml') : undefined}
-                >
-                  Export YAML
                 </Button>
               </div>
             </div>

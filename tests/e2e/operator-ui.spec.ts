@@ -3,7 +3,24 @@ import type { OperatorUiBrowserHarness } from '../fixtures/operator-ui-browser-h
 import { startOperatorUiBrowserHarness } from '../fixtures/operator-ui-browser-harness.js';
 
 async function goToUiRoute(page: Page, app: OperatorUiBrowserHarness, route = ''): Promise<void> {
-  await page.goto(`${app.uiBaseUrl}${route}`);
+  const url = `${app.uiBaseUrl}${route}`;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('[data-slot="app-shell"]')).toBeVisible({ timeout: 5000 });
+      return;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 2) {
+        break;
+      }
+      await page.waitForTimeout(250);
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error(`Failed to load operator UI route ${url}`);
 }
 
 async function saveAdminKey(page: Page, app: OperatorUiBrowserHarness): Promise<void> {
