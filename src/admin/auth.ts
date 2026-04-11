@@ -60,7 +60,7 @@ type AdminAuthFailureReason =
   | 'missing-client-certificate-cn'
   | 'untrusted-client-certificate';
 
-interface ResolvedAdminApiKey {
+export interface ResolvedAdminApiKey {
   name: string;
   role: AdminAuthRole;
   secret: string;
@@ -329,17 +329,21 @@ export function sanitizeAdminAuthConfig(authConfig: AdminAuthConfig): AdminAuthC
 
 function resolveAdminSecurityState(adminConfig: AdminConfig | undefined): ResolvedAdminSecurityState {
   const authConfig = adminConfig?.auth;
-  const configuredKeys = getConfiguredAdminApiKeys(authConfig);
+  const resolvedApiKeys = resolveConfiguredAdminApiKeys(authConfig);
 
   return {
-    enabled: configuredKeys.length > 0 || !!authConfig?.mtls || isAdminOidcConfigured(adminConfig),
+    enabled: resolvedApiKeys.length > 0 || !!authConfig?.mtls || isAdminOidcConfigured(adminConfig),
     requireAuthForReads: authConfig?.requireAuthForReads === true,
-    apiKeys: configuredKeys
-      .map((apiKey, index) => resolveAdminApiKey(apiKey, index))
-      .filter((apiKey): apiKey is ResolvedAdminApiKey => apiKey !== null),
+    apiKeys: resolvedApiKeys,
     hasMtls: !!authConfig?.mtls,
     hasOidc: isAdminOidcConfigured(adminConfig),
   };
+}
+
+export function resolveConfiguredAdminApiKeys(authConfig: AdminAuthConfig | undefined): ResolvedAdminApiKey[] {
+  return getConfiguredAdminApiKeys(authConfig)
+    .map((apiKey, index) => resolveAdminApiKey(apiKey, index))
+    .filter((apiKey): apiKey is ResolvedAdminApiKey => apiKey !== null);
 }
 
 function getConfiguredAdminApiKeys(authConfig: AdminAuthConfig | undefined): AdminApiKeyConfig[] {

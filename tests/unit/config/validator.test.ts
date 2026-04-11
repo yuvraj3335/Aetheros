@@ -543,6 +543,40 @@ describe('validateConfig', () => {
     expect(result.errors).toEqual([]);
   });
 
+  it('accepts admin key-store config', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        keys: {
+          storePath: '/var/lib/aetheros/admin-keys.json',
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('rejects empty admin key-store paths', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        keys: {
+          storePath: '',
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/keys/storePath',
+        }),
+      ]),
+    );
+  });
+
   it('rejects admin audit config when the HMAC secret is missing', () => {
     const result = validateConfig({
       proxy: { target: 'http://localhost:8080' },

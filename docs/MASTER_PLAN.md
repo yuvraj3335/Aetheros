@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P134-T1
+> **Updated:** 2026-04-11 · **Active task:** P134-T2
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -57,6 +57,7 @@
 <!-- Changed 2026-04-11: completed P133-T2 by adding a viewer-readable file-backed /audit history endpoint with integrity-checked actor/action/time filters plus bounded pagination, and advancing the active task to P133-T3. -->
 <!-- Changed 2026-04-11: completed P133-T3 by adding non-blocking admin audit SIEM forwarding with webhook JSONL batching, RFC 5424 syslog delivery, and config redaction/validation coverage; advanced the active task to P133-T4. -->
 <!-- Changed 2026-04-11: completed P133-T4 by adding the /ui/audit operator route with typed audit-history query helpers, exact actor/date filters, expandable before/after payload review, and shell/learn wiring; advanced the active task to P134-T1. -->
+<!-- Changed 2026-04-11: completed P134-T1 by adding the persistent admin key-store scaffold, wiring the new admin.keys.storePath bootstrap contract through config/OpenAPI, auto-registering existing bootstrap API keys on admin-server startup, and advancing the active task to P134-T2. -->
 
 ---
 

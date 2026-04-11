@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P134 — Enterprise: API key lifecycle management
-> **Current Task:** P134-T1 — Key schema + persistent store
-> **Overall Status:** 50 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P134-T2 — GET/POST/DELETE /admin/keys CRUD
+> **Overall Status:** 49 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -31,13 +31,13 @@
 | P131 | DX & UX hardening (functional) | 0 |
 | P132 | Enterprise: SSO / identity provider integration | 0 |
 | P133 | Enterprise: durable audit trail | 0 |
-| P134 | Enterprise: API key lifecycle management | 5 |
+| P134 | Enterprise: API key lifecycle management | 4 |
 | P135 | Enterprise: fleet management | 4 |
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 50 |
+| Total | Active roadmap | 49 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P134-T1 Key schema + persistent store | done | 2026-04-11 | 2026-04-11 | `src/admin/{auth,key-store,server}.ts`, `src/config/{schema,loader,validator}.ts`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/generated/admin-api.ts`, `tests/unit/{admin/{key-store,openapi}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/key-store.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a persistent admin key store with hashed records and atomic JSON writes, surfaced the new `admin.keys.storePath` bootstrap config through the schema/OpenAPI contract, and auto-registered existing bootstrap API keys into permanent `['*']` scoped store entries on admin-server startup without changing live auth behavior yet. |
 | P133-T4 Audit Log UI page | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{types/api.ts,lib/{api.ts,learn-content.ts,query-keys.ts},navigation-model.ts,route-manifest.tsx,routes/audit-page.tsx}`, `tests/unit/ui-react/{operator-ui-pages.test.tsx,operator-ui-shell.test.tsx,test-helpers.tsx}`, `docs/{MASTER_PLAN.md,PROGRESS_TRACKER.md,UI_BACKEND_ARCHITECTURE.md,COMPLETED_TASKS.md}` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Added the `/ui/audit` operator route with typed `GET /audit` query helpers, exact actor plus date-window filters, expandable before/after payload inspection, and shell/learn/test-harness wiring for the durable audit trail surface. |
 | P133-T3 SIEM forwarding | done | 2026-04-11 | 2026-04-11 | `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/{admin/{audit-log,auth}.ts,config/{loader,schema,validator}.ts,generated/admin-api.ts}`, `tests/unit/{admin/{audit-log,admin-api.auth,openapi}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run openapi:generate`; `npx vitest run tests/unit/admin/audit-log.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added background SIEM fan-out for signed admin audit entries via webhook JSONL batching or RFC 5424 syslog over UDP/TCP, kept delivery failures non-blocking for the originating mutation, and aligned config schema/OpenAPI/redaction coverage for the new `admin.audit.siem` surface. |
 | P133-T2 GET /audit endpoint | done | 2026-04-11 | 2026-04-11 | `openapi/admin-api.yaml`, `src/admin/{audit-log,bootstrap,context,routes/{audit,index,plugins},services/{audit,index}}.ts`, `src/{generated/admin-api.ts,shared/api-types.ts}`, `tests/unit/{admin/{audit-log,admin-api.audit,admin-api.auth,openapi}.test.ts,ui-react/operator-ui-pages.test.tsx}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run openapi:generate`; `npx vitest run tests/unit/admin/audit-log.test.ts tests/unit/admin/admin-api.audit.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a viewer-readable `GET /audit` control-plane route backed by a new audit service that reads current and rotated file-backed audit logs, verifies HMAC integrity before returning entries, supports actor/action/time filters with bounded newest-first pagination, and keeps the Learn/OpenAPI contract surfaces aligned with the new endpoint. |
@@ -208,7 +209,7 @@ Expiry, scopes, rotation, revocation. Backward-compatible: existing config-file 
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P134-T1 Key schema + persistent store | pending | — | New `src/admin/key-store.ts`; schema `{ id, name, keyHash, role, scopes[], expiresAt?, createdAt, lastUsedAt, revokedAt? }`; persisted to configurable JSON file |
+| P134-T1 Key schema + persistent store | done | — | Added `src/admin/key-store.ts`, wired `admin.keys.storePath` through config/OpenAPI, and auto-registered resolved bootstrap API keys into hashed persistent entries during admin-server startup |
 | P134-T2 GET/POST/DELETE /admin/keys CRUD | pending | P134-T1 | Create returns plaintext once; list never exposes plaintext; delete = immediate revoke; `manage:keys` scope required; update OpenAPI |
 | P134-T3 Key expiry + scope enforcement at auth time | pending | P134-T2 | Check `expiresAt`/`revokedAt` in `src/admin/auth.ts`; 401 with `WWW-Authenticate: API-Key error="expired"`; scope-based route guard; update `lastUsedAt` on auth |
 | P134-T4 Key rotation endpoint | pending | P134-T3 | `POST /admin/keys/{id}/rotate`; old key gets grace-period expiry (default 24h); new plaintext returned once; update OpenAPI |

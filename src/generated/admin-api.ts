@@ -760,6 +760,7 @@ export interface components {
             enabled: boolean;
             auditHmacSecret?: string;
             auth?: components["schemas"]["AdminAuthConfig"];
+            keys?: components["schemas"]["AdminKeysConfig"];
             audit?: components["schemas"]["AdminAuditConfig"];
             oidc?: components["schemas"]["AdminOidcConfig"];
             http?: components["schemas"]["AdminHttpConfig"];
@@ -815,6 +816,10 @@ export interface components {
             apiKeys?: components["schemas"]["AdminApiKeyConfig"][];
             requireAuthForReads?: boolean;
             mtls?: components["schemas"]["AdminMtlsConfig"];
+        };
+        AdminKeysConfig: {
+            /** @description Path to the persisted admin API key store JSON file. */
+            storePath?: string;
         };
         AdminOidcConfig: {
             issuerUrl: string;

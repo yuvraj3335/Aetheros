@@ -350,6 +350,24 @@ admin:
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it('normalizes the admin key store path relative to the config file directory', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-key-store-'));
+    const configPath = path.join(tempDir, 'aetheros-admin-keys.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  keys:
+    storePath: './state/admin-keys.json'
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin.keys).toEqual({
+      storePath: path.join(tempDir, 'state', 'admin-keys.json'),
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('rejects admin API key file references that escape the config directory', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-auth-traversal-'));
     const configPath = path.join(tempDir, 'aetheros-auth-traversal.yaml');
@@ -493,6 +511,25 @@ admin:
 admin:
   oidc:
     scopes: []
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin).toEqual({
+      port: 9090,
+      host: '127.0.0.1',
+      enabled: true,
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('omits empty admin key-store blocks after normalization', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-key-store-empty-'));
+    const configPath = path.join(tempDir, 'aetheros-admin-keys-empty.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  keys: {}
 `.trimStart());
 
     const config = loadConfig(configPath);

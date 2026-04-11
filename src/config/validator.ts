@@ -300,6 +300,11 @@ export function validateConfig(config: unknown, options: ValidationOptions = {})
     return { valid: false, errors: adminAuthErrors };
   }
 
+  const adminKeysErrors = validateAdminKeysConfig(config);
+  if (adminKeysErrors.length > 0) {
+    return { valid: false, errors: adminKeysErrors };
+  }
+
   const adminAuditErrors = validateAdminAuditConfig(config);
   if (adminAuditErrors.length > 0) {
     return { valid: false, errors: adminAuditErrors };
@@ -885,6 +890,40 @@ function validateAdminAuditSiemConfig(rawSiem: unknown): ValidationError[] {
         message: 'must be a string',
       });
     }
+  }
+
+  return errors;
+}
+
+function validateAdminKeysConfig(config: unknown): ValidationError[] {
+  if (!config || typeof config !== 'object') {
+    return [];
+  }
+
+  const adminConfig = (config as {
+    admin?: {
+      enabled?: unknown;
+      keys?: {
+        storePath?: unknown;
+      };
+    };
+  }).admin;
+
+  if (adminConfig?.enabled === false) {
+    return [];
+  }
+
+  const keysConfig = adminConfig?.keys;
+  if (!keysConfig || typeof keysConfig !== 'object' || Array.isArray(keysConfig)) {
+    return [];
+  }
+
+  const errors: ValidationError[] = [];
+  if (keysConfig.storePath !== undefined && !isNonEmptyString(keysConfig.storePath)) {
+    errors.push({
+      path: '/admin/keys/storePath',
+      message: 'must be a non-empty string',
+    });
   }
 
   return errors;

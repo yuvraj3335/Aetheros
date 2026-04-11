@@ -1629,6 +1629,8 @@ components:
           type: string
         auth:
           $ref: '#/components/schemas/AdminAuthConfig'
+        keys:
+          $ref: '#/components/schemas/AdminKeysConfig'
         audit:
           $ref: '#/components/schemas/AdminAuditConfig'
         oidc:
@@ -1753,6 +1755,14 @@ components:
           type: boolean
         mtls:
           $ref: '#/components/schemas/AdminMtlsConfig'
+      additionalProperties: false
+    AdminKeysConfig:
+      type: object
+      properties:
+        storePath:
+          type: string
+          minLength: 1
+          description: Path to the persisted admin API key store JSON file.
       additionalProperties: false
     AdminOidcConfig:
       type: object

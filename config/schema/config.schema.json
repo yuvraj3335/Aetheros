@@ -80,6 +80,13 @@
           },
           "additionalProperties": false
         },
+        "keys": {
+          "type": "object",
+          "properties": {
+            "storePath": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        },
         "audit": {
           "type": "object",
           "properties": {

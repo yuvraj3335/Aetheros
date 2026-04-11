@@ -13,6 +13,7 @@ import type {
   AdminCorsConfig,
   AdminGlobalRateLimitConfig,
   AdminHttpConfig,
+  AdminKeysConfig,
   AdminMtlsConfig,
   AdminOidcConfig,
   AdminSseConfig,
@@ -118,6 +119,11 @@ function normalizeBootstrapSecretFileReferences(
   const audit = admin.audit;
   if (isPlainObject(audit) && typeof audit.filePath === 'string') {
     audit.filePath = resolveConfigRelativeFilePath(configFilePath, audit.filePath);
+  }
+
+  const keys = admin.keys;
+  if (isPlainObject(keys) && typeof keys.storePath === 'string') {
+    keys.storePath = resolveConfigRelativeFilePath(configFilePath, keys.storePath);
   }
 
   const auth = admin.auth;
@@ -571,6 +577,7 @@ function normalizePlugins(rawPlugins: unknown): PluginsConfig {
 function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): AdminConfig {
   const adminRecord = isPlainObject(rawAdmin) ? rawAdmin : {};
   const auth = normalizeAdminAuthConfig(adminRecord.auth, env);
+  const keys = normalizeAdminKeysConfig(adminRecord.keys);
   const audit = normalizeAdminAuditConfig(adminRecord.audit);
   const oidc = normalizeAdminOidcConfig(adminRecord.oidc);
   const http = normalizeAdminHttpConfig(adminRecord.http);
@@ -593,6 +600,12 @@ function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): A
     normalizedAdmin.auth = auth;
   } else if (shouldOmitEmptyAdminAuthConfig(adminRecord.auth)) {
     delete normalizedAdmin.auth;
+  }
+
+  if (keys) {
+    normalizedAdmin.keys = keys;
+  } else if (shouldOmitEmptyAdminKeysConfig(adminRecord.keys)) {
+    delete normalizedAdmin.keys;
   }
 
   if (audit) {
@@ -652,6 +665,33 @@ function shouldOmitEmptyAdminAuthConfig(rawAuth: unknown): boolean {
   return (apiKeys === undefined || (Array.isArray(apiKeys) && apiKeys.length === 0))
     && rawAuth.requireAuthForReads !== true
     && rawAuth.mtls === undefined;
+}
+
+function normalizeAdminKeysConfig(rawKeys: unknown): AdminKeysConfig | undefined {
+  if (!isPlainObject(rawKeys)) {
+    return undefined;
+  }
+
+  const storePath = typeof rawKeys.storePath === 'string' ? rawKeys.storePath.trim() : '';
+  if (!storePath) {
+    return undefined;
+  }
+
+  return {
+    storePath,
+  };
+}
+
+function shouldOmitEmptyAdminKeysConfig(rawKeys: unknown): boolean {
+  if (rawKeys === undefined) {
+    return true;
+  }
+
+  if (!isPlainObject(rawKeys)) {
+    return false;
+  }
+
+  return rawKeys.storePath === undefined;
 }
 
 function normalizeAdminAuditConfig(rawAudit: unknown): AdminAuditConfig | undefined {

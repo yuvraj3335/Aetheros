@@ -27,6 +27,7 @@ export interface AdminConfig {
   host?: string;
   enabled: boolean;
   auth?: AdminAuthConfig;
+  keys?: AdminKeysConfig;
   auditHmacSecret?: string;
   audit?: AdminAuditConfig;
   oidc?: AdminOidcConfig;
@@ -50,6 +51,10 @@ export interface AdminAuthConfig {
   apiKeys?: AdminApiKeyConfig[];
   requireAuthForReads?: boolean;
   mtls?: AdminMtlsConfig;
+}
+
+export interface AdminKeysConfig {
+  storePath?: string;
 }
 
 export interface AdminOidcConfig {

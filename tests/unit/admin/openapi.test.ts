@@ -236,6 +236,9 @@ describe('admin OpenAPI integration', () => {
               auth: expect.objectContaining({
                 $ref: '#/components/schemas/AdminAuthConfig',
               }),
+              keys: expect.objectContaining({
+                $ref: '#/components/schemas/AdminKeysConfig',
+              }),
               audit: expect.objectContaining({
                 $ref: '#/components/schemas/AdminAuditConfig',
               }),
@@ -247,6 +250,14 @@ describe('admin OpenAPI integration', () => {
               }),
               rateLimit: expect.objectContaining({
                 $ref: '#/components/schemas/AdminRateLimitConfig',
+              }),
+            }),
+          },
+          AdminKeysConfig: {
+            properties: expect.objectContaining({
+              storePath: expect.objectContaining({
+                type: 'string',
+                minLength: 1,
               }),
             }),
           },

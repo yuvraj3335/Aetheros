@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import { createAdminAuditLog } from './audit-log.js';
+import { resolveConfiguredAdminApiKeys } from './auth.js';
 import { AdminLifecycleTracker } from './lifecycle.js';
+import { createAdminKeyStore, type AdminKeyStore } from './key-store.js';
 import { createAdminApp } from './app.js';
 import { createAdminBootstrap, type AdminBootstrapOptions } from './bootstrap.js';
 import { registerAdminRoutes } from './routes/index.js';
@@ -11,6 +13,7 @@ export interface AdminServerOptions extends AdminBootstrapOptions {
   port?: number;
   host?: string;
   logger?: Logger;
+  keyStore?: AdminKeyStore;
 }
 
 export class AdminServer {
@@ -19,10 +22,15 @@ export class AdminServer {
   private readonly startTime = Date.now();
   private readonly tlsEnabled: boolean;
   private readonly lifecycleTracker = new AdminLifecycleTracker();
+  private readonly keyStoreInstance: AdminKeyStore;
   private stopPromise: Promise<void> | null = null;
 
   constructor(options: AdminServerOptions) {
     this.options = options;
+    this.keyStoreInstance = options.keyStore ?? createAdminKeyStore({
+      storePath: options.config?.admin.keys?.storePath,
+    });
+    this.keyStoreInstance.syncBootstrapKeys(resolveConfiguredAdminApiKeys(options.config?.admin.auth));
     const bootstrap = createAdminBootstrap(options, this.startTime);
     const appRuntime = createAdminApp({
       getAdminConfig: () => this.options.config?.admin,
@@ -74,6 +82,10 @@ export class AdminServer {
 
   get protocol(): 'http' | 'https' {
     return this.tlsEnabled ? 'https' : 'http';
+  }
+
+  get keyStore(): AdminKeyStore {
+    return this.keyStoreInstance;
   }
 
   private async stopWithTimeout(timeoutMs: number): Promise<void> {
