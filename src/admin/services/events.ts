@@ -92,6 +92,15 @@ export function createEventsService(ctx: EventsServiceContext): EventsService {
     const statusMax = parseOptionalIntegerParam(query.statusMax, 'statusMax', { min: 0 });
     if (statusMax.error) return { error: statusMax.error };
     if (statusMax.value !== undefined) payload.statusMax = statusMax.value;
+    if (
+      statusMin.value !== undefined
+      && statusMax.value !== undefined
+      && statusMin.value > statusMax.value
+    ) {
+      return {
+        error: 'Query parameter "statusMin" must be less than or equal to "statusMax"',
+      };
+    }
 
     const since = parseOptionalIntegerParam(query.since, 'since', { min: 0 });
     if (since.error) return { error: since.error };

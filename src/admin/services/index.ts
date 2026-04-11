@@ -72,7 +72,10 @@ export function createAdminServices(contexts: AdminServiceContexts): AdminServic
     mutationQueue,
   }, configHistory);
   const recipes = createRecipesService(plugins);
-  const rules = createRulesService(contexts.rules);
+  const rules = createRulesService({
+    ...contexts.rules,
+    mutationQueue,
+  });
   const ui = createUiService();
 
   return {

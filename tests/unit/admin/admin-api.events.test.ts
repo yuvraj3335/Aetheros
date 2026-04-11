@@ -71,6 +71,29 @@ describe('Admin API events routes', () => {
     expect(harness.plugin.controlRuntime).not.toHaveBeenCalled();
   });
 
+  it('rejects impossible status ranges before querying the logging runtime', async () => {
+    const recentRes = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/events/recent?statusMin=500&statusMax=200',
+    });
+
+    expect(recentRes.statusCode).toBe(400);
+    expect(recentRes.json()).toEqual({
+      error: 'Query parameter "statusMin" must be less than or equal to "statusMax"',
+    });
+
+    const aggregateRes = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/events/aggregate?statusMin=500&statusMax=200',
+    });
+
+    expect(aggregateRes.statusCode).toBe(400);
+    expect(aggregateRes.json()).toEqual({
+      error: 'Query parameter "statusMin" must be less than or equal to "statusMax"',
+    });
+    expect(harness.plugin.controlRuntime).not.toHaveBeenCalled();
+  });
+
   it('GET /events/recent clamps large limits to 1000 before hitting the logging runtime', async () => {
     (harness.plugin.controlRuntime as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,

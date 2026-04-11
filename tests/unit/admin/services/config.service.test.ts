@@ -219,6 +219,100 @@ service:
     });
   });
 
+  it('exports the raw logging config instead of the redacted public view', async () => {
+    const { plugins, plugin } = createPluginCatalogWithLogging();
+    await plugin.updateConfig({
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            id: 'secure-http',
+            url: 'https://logs.example.com/intake',
+            auth: {
+              type: 'bearer',
+              token: 'super-secret-token',
+            },
+          },
+        ],
+      },
+    });
+    plugin.getPublicConfig = vi.fn(() => ({
+      outputs: {
+        http: [
+          {
+            auth: {
+              token: '[REDACTED]',
+            },
+          },
+        ],
+      },
+    }));
+
+    const service = createConfigService({
+      plugins,
+      config: createBaseConfig(),
+      getRules: () => [],
+      proxyConfigUpdater: vi.fn(),
+    });
+
+    const exported = service.exportConfig('json');
+    const parsed = JSON.parse(exported.content) as {
+      outputs: {
+        http: Array<{
+          auth: {
+            token: string;
+          };
+        }>;
+      };
+    };
+
+    expect(parsed.outputs.http[0]?.auth.token).toBe('super-secret-token');
+    expect(exported.content).not.toContain('[REDACTED]');
+  });
+
+  it('exports the stored logging config when the runtime plugin is unavailable', () => {
+    const config = createBaseConfig();
+    config.plugins.logging = {
+      enabled: true,
+      priority: 90,
+      config: {
+        preset: 'service',
+        outputs: {
+          http: [
+            {
+              id: 'secure-http',
+              url: 'https://logs.example.com/intake',
+              auth: {
+                type: 'bearer',
+                token: 'super-secret-token',
+              },
+            },
+          ],
+        },
+      },
+    };
+
+    const service = createConfigService({
+      plugins: createMockPluginCatalog([]),
+      config,
+      getRules: () => [],
+      proxyConfigUpdater: vi.fn(),
+    });
+
+    const exported = service.exportConfig('json');
+    const parsed = JSON.parse(exported.content) as {
+      outputs: {
+        http: Array<{
+          auth: {
+            token: string;
+          };
+        }>;
+      };
+    };
+
+    expect(parsed.outputs.http[0]?.auth.token).toBe('super-secret-token');
+  });
+
   it('returns structured validation diagnostics for logging drafts', () => {
     const { plugins } = createPluginCatalogWithLogging();
     const service = createConfigService({

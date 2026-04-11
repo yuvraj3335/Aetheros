@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createConfigHistoryService } from '../../../../src/admin/services/config-history.js';
+import { createMutationQueue } from '../../../../src/admin/services/mutation-queue.js';
+import { createPluginService } from '../../../../src/admin/services/plugins.js';
+import type { LoggingConfig } from '../../../../src/plugins/logging/types.js';
 import { createRulesService } from '../../../../src/admin/services/rules.js';
 import type { EventsRecentResponse } from '../../../../src/shared/api-types.js';
 import { createBaseConfig, createPluginCatalogWithLogging } from './helpers.js';
@@ -262,5 +266,97 @@ describe('rules service', () => {
     expect(localRules).toHaveLength(expectedPaths.length);
     expect(localRules.map((rule) => rule.match)).toEqual(expectedPaths.map((path) => ({ path })));
     expect(ruleEngineUpdater).toHaveBeenCalledTimes(expectedPaths.length);
+  });
+
+  it('serializes rule writes behind shared plugin config mutations so validation uses the latest logging config', async () => {
+    const { plugins, plugin } = createPluginCatalogWithLogging();
+    const config = createBaseConfig();
+    const sharedMutationQueue = createMutationQueue();
+    const initialConfig: LoggingConfig = {
+      preset: 'service',
+      outputs: {
+        stdout: { enabled: false },
+        http: [
+          { id: 'default-http', url: 'https://logs.example.com/default' },
+        ],
+      },
+    };
+    await plugin.updateConfig(initialConfig);
+    config.plugins.logging!.config = initialConfig;
+
+    const configHistory = createConfigHistoryService({ plugins });
+    const pluginService = createPluginService({
+      plugins,
+      config,
+      mutationQueue: sharedMutationQueue,
+    }, configHistory);
+
+    let localRules = [...config.rules];
+    const rulesService = createRulesService({
+      plugins,
+      logging: plugin,
+      config,
+      mutationQueue: sharedMutationQueue,
+      getRules: () => localRules,
+      setRules: (rules) => {
+        localRules = [...rules];
+      },
+      ruleEngineUpdater: vi.fn(async (rules) => {
+        localRules = [...rules];
+      }),
+      getRuleStats: () => [],
+    });
+
+    const baseUpdateConfig = plugin.updateConfig;
+    let releaseFirstMutation!: () => void;
+    let firstMutationStarted!: () => void;
+    const firstMutationStartedPromise = new Promise<void>((resolve) => {
+      firstMutationStarted = resolve;
+    });
+    const firstMutationBlocked = new Promise<void>((resolve) => {
+      releaseFirstMutation = resolve;
+    });
+    let updateCallCount = 0;
+
+    plugin.updateConfig = vi.fn(async (nextConfig, metadata) => {
+      updateCallCount += 1;
+      if (updateCallCount === 1) {
+        firstMutationStarted();
+        await firstMutationBlocked;
+      }
+
+      return baseUpdateConfig(nextConfig, metadata);
+    });
+
+    const pluginUpdate = pluginService.updatePluginConfig('logging', {
+      preset: 'service',
+    });
+    await firstMutationStartedPromise;
+
+    const concurrentRuleCreate = rulesService.createRule({
+      plugin: 'logging',
+      match: { path: '/orders/**' },
+      delivery: {
+        outputs: [
+          { transport: 'http', destinationId: 'default-http' },
+        ],
+      },
+      enabled: true,
+    });
+
+    releaseFirstMutation();
+
+    await expect(concurrentRuleCreate).rejects.toMatchObject({
+      statusCode: 400,
+      message: expect.stringContaining('default-http'),
+    });
+    await expect(pluginUpdate).resolves.toMatchObject({
+      ok: true,
+      config: {
+        preset: 'service',
+      },
+    });
+    expect(localRules).toEqual([]);
+    expect(config.plugins.logging?.config).toEqual({ preset: 'service' });
   });
 });

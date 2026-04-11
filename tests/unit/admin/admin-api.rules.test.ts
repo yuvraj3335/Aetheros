@@ -123,6 +123,79 @@ describe('Admin API rules routes', () => {
     expect(harness.updatedRules.map((rule) => rule.match.path)).toEqual(expectedPaths);
   });
 
+  it('waits for concurrent plugin config writes before validating new rule delivery targets', async () => {
+    const deliveryConfig: LoggingConfig = {
+      preset: 'service',
+      outputs: {
+        stdout: { enabled: false },
+        http: [
+          { id: 'default-http', url: 'https://logs.example.com/default' },
+        ],
+      },
+    };
+    await harness.registry.updateConfig('logging', deliveryConfig);
+    harness.config.plugins.logging!.config = deliveryConfig;
+
+    const updateConfig = harness.registry.updateConfig.bind(harness.registry);
+    let releaseFirstUpdate!: () => void;
+    let firstUpdateStarted!: () => void;
+    const firstUpdateStartedPromise = new Promise<void>((resolve) => {
+      firstUpdateStarted = resolve;
+    });
+    const firstUpdateBlocked = new Promise<void>((resolve) => {
+      releaseFirstUpdate = resolve;
+    });
+    let updateCount = 0;
+
+    vi.spyOn(harness.registry, 'updateConfig').mockImplementation(async (name, nextConfig, metadata) => {
+      updateCount += 1;
+      if (updateCount === 1) {
+        firstUpdateStarted();
+        await firstUpdateBlocked;
+      }
+
+      return updateConfig(name, nextConfig, metadata);
+    });
+
+    const removeOutputPromise = harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/plugins/logging/config',
+      payload: { preset: 'service' },
+    });
+    await firstUpdateStartedPromise;
+
+    const createRulePromise = harness.admin.fastify.inject({
+      method: 'POST',
+      url: '/rules',
+      payload: {
+        plugin: 'logging',
+        match: { path: '/orders/**' },
+        delivery: {
+          outputs: [
+            { transport: 'http', destinationId: 'default-http' },
+          ],
+        },
+      },
+    });
+
+    releaseFirstUpdate();
+
+    const removeOutputResponse = await removeOutputPromise;
+    const createRuleResponse = await createRulePromise;
+
+    expect(removeOutputResponse.statusCode).toBe(200);
+    expect(removeOutputResponse.json()).toMatchObject({
+      ok: true,
+      config: { preset: 'service' },
+    });
+    expect(createRuleResponse.statusCode).toBe(400);
+    expect(createRuleResponse.json()).toEqual({
+      error: expect.stringContaining('default-http'),
+    });
+    expect(harness.updatedRules).toEqual([]);
+    expect(harness.config.plugins.logging?.config).toEqual({ preset: 'service' });
+  });
+
   it('rejects POST /rules when server.maxRules is reached', async () => {
     harness.config.server.maxRules = 1;
     await harness.restartAdmin();

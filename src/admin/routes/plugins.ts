@@ -199,30 +199,10 @@ export function registerPluginRoutes(
       }
 
       try {
-        const beforeConfig = auditLog?.enabled
-          ? getPluginConfigAuditSnapshot(services.plugins, request.params.name)
-          : null;
         const result = await services.plugins.runPreflight(
           request.params.name,
           body as Record<string, unknown> | undefined,
         );
-        if (auditLog?.enabled) {
-          const auditContext = buildAdminMutationAuditContext(request);
-          await auditLog.recordMutation({
-            actor: auditContext.actor,
-            action: resolveAdminAuditAction(request, request.params.name),
-            before: beforeConfig,
-            after: {
-              plugin: request.params.name,
-              result,
-            },
-            sourceIp: auditContext.sourceIp,
-            requestId: auditContext.requestId,
-            operationId: auditContext.operationId,
-            route: auditContext.route,
-            method: auditContext.method,
-          });
-        }
         return reply.send(result);
       } catch (error) {
         return sendServiceError(reply, error);

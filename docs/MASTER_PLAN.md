@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P135-T3
+> **Updated:** 2026-04-12 · **Active task:** P129-T3
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -73,6 +73,7 @@
 <!-- Changed 2026-04-12: completed P134-T5 by adding the /ui/admin/keys operator route with status-aware key inventory, create/revoke/rotate actions, one-time plaintext reveal modals, and advancing the active task to P135-T1. -->
 <!-- Changed 2026-04-12: completed P135-T1 by adding fleet apply/status CLI commands with newline-delimited target fan-out, per-instance result tables, and partial-failure continuation; advanced the active task to P135-T2. -->
 <!-- Changed 2026-04-12: completed P135-T2 by adding the admin.hub heartbeat contract plus startup/interval fleet-hub registration with warning-only failures and clean shutdown teardown; advanced the active task to P135-T3. -->
+<!-- Changed 2026-04-12: completed P129-T2 by restoring raw config exports, serializing rule writes behind the shared admin mutation queue, rejecting contradictory recent/aggregate event status filters, and advancing the active task to P129-T3. -->
 
 ---
 

@@ -182,13 +182,18 @@ export function createConfigService(ctx: ConfigServiceContext): ConfigService {
     return config;
   }
 
-  function getLoggingConfigView(): LoggingConfig {
+  function getLoggingConfigForExport(): LoggingConfig {
     const plugin = ctx.plugins.get('logging');
-    if (!plugin) {
-      throw new AdminServiceError(404, 'Logging plugin not found');
+    if (plugin) {
+      return structuredClone(plugin.getConfig()) as LoggingConfig;
     }
 
-    return sanitizePluginConfigView(plugin, plugin.getConfig()) as LoggingConfig;
+    const storedConfig = ctx.config?.plugins.logging?.config;
+    if (storedConfig && typeof storedConfig === 'object' && !Array.isArray(storedConfig)) {
+      return structuredClone(storedConfig) as LoggingConfig;
+    }
+
+    throw new AdminServiceError(404, 'Logging plugin not found');
   }
 
   function buildPluginConfigView(): ConfigSnapshotResponse['plugins'] {
@@ -279,8 +284,11 @@ export function createConfigService(ctx: ConfigServiceContext): ConfigService {
 
     exportConfig(format: ConfigExportFormat): ConfigExportResponse {
       try {
-        return exportLoggingConfig(format, getLoggingConfigView());
+        return exportLoggingConfig(format, getLoggingConfigForExport());
       } catch (error) {
+        if (error instanceof AdminServiceError) {
+          throw error;
+        }
         throw new AdminServiceError(400, `Failed to export config: ${getErrorMessage(error)}`);
       }
     },

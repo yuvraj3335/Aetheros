@@ -40,6 +40,7 @@ export interface RulesServiceContext {
   logging: ILoggingPluginRuntime | null;
   config?: AetherosConfig;
   maxRules?: number;
+  mutationQueue?: MutationQueue;
   getRules: () => RuleConfig[];
   getRuleSnapshot?: () => RuleSnapshot;
   setRules: (rules: RuleConfig[]) => void;

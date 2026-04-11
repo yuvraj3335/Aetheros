@@ -30,7 +30,7 @@ export interface RulesService {
 }
 
 export function createRulesService(ctx: RulesServiceContext): RulesService {
-  const mutationQueue = createMutationQueue();
+  const mutationQueue = ctx.mutationQueue ?? createMutationQueue();
 
   function ensureRuleUpdatesEnabled(): NonNullable<RulesServiceContext['ruleEngineUpdater']> {
     if (!ctx.ruleEngineUpdater) {

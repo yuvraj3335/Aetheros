@@ -177,6 +177,61 @@ describe('Admin API control plane', () => {
     });
   });
 
+  it('exports the raw logging config even when the public plugin view is redacted', async () => {
+    await harness.registry.updateConfig('logging', {
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            id: 'secure-http',
+            url: 'https://logs.example.com/intake',
+            auth: {
+              type: 'bearer',
+              token: 'super-secret-token',
+            },
+          },
+        ],
+      },
+    });
+    harness.plugin.getPublicConfig = vi.fn(() => ({
+      outputs: {
+        http: [
+          {
+            auth: {
+              token: '[REDACTED]',
+            },
+          },
+        ],
+      },
+    }));
+
+    const configRes = await harness.admin.fastify.inject({ method: 'GET', url: '/config' });
+    expect(configRes.statusCode).toBe(200);
+    expect(configRes.json().plugins.logging.config.outputs.http[0].auth.token).toBe('[REDACTED]');
+
+    const exportRes = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/config/export/json',
+    });
+
+    expect(exportRes.statusCode).toBe(200);
+    const exported = exportRes.json() as {
+      content: string;
+    };
+    const parsed = JSON.parse(exported.content) as {
+      outputs: {
+        http: Array<{
+          auth: {
+            token: string;
+          };
+        }>;
+      };
+    };
+
+    expect(parsed.outputs.http[0]?.auth.token).toBe('super-secret-token');
+    expect(exported.content).not.toContain('[REDACTED]');
+  });
+
   it('executes runtime actions for the logging plugin', async () => {
     const res = await harness.admin.fastify.inject({
       method: 'POST',
@@ -272,6 +327,29 @@ describe('Admin API control plane', () => {
       sourceIp: '203.0.113.42',
     });
     expect(verifyAdminAuditEntryHmac(entry, 'audit-secret')).toBe(true);
+  });
+
+  it('does not write an audit-log entry for non-mutating plugin preflight checks', async () => {
+    auditDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-audit-preflight-'));
+    const auditFilePath = path.join(auditDir, 'admin-audit.log');
+    harness.config.admin.auditHmacSecret = 'audit-secret';
+    harness.config.admin.audit = {
+      filePath: auditFilePath,
+      maxSizeBytes: 4096,
+    };
+    await harness.restartAdmin();
+
+    const res = await harness.admin.fastify.inject({
+      method: 'POST',
+      url: '/plugins/logging/preflight',
+      payload: {
+        config: { preset: 'service' },
+        includeConnectivity: true,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(fs.existsSync(auditFilePath)).toBe(false);
   });
 
   it('lists built-in recipes and applies them through /recipes/apply', async () => {
