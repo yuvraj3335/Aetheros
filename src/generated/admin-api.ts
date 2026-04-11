@@ -610,6 +610,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["startAdminOidcLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["completeAdminOidcLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sse": {
         parameters: {
             query?: never;
@@ -674,6 +706,7 @@ export interface components {
             host?: string;
             enabled: boolean;
             auth?: components["schemas"]["AdminAuthConfig"];
+            oidc?: components["schemas"]["AdminOidcConfig"];
             http?: components["schemas"]["AdminHttpConfig"];
             rateLimit?: components["schemas"]["AdminRateLimitConfig"];
         };
@@ -706,6 +739,13 @@ export interface components {
             apiKeys?: components["schemas"]["AdminApiKeyConfig"][];
             requireAuthForReads?: boolean;
             mtls?: components["schemas"]["AdminMtlsConfig"];
+        };
+        AdminOidcConfig: {
+            issuerUrl: string;
+            clientId: string;
+            clientSecret: string;
+            redirectUri: string;
+            scopes?: string[];
         };
         AdminCorsConfig: {
             allowedOrigins?: string[];
@@ -1583,6 +1623,7 @@ export interface components {
         EventsLimitQuery: string;
         EventsTopPathsQuery: string;
         MetricsSinceQuery: string;
+        OidcReturnToQuery: string;
     };
     requestBodies: never;
     headers: never;
@@ -3322,6 +3363,62 @@ export interface operations {
                 };
                 content: {
                     "text/html": components["schemas"]["OperatorUiHtmlResponse"];
+                };
+            };
+        };
+    };
+    startAdminOidcLogin: {
+        parameters: {
+            query?: {
+                returnTo?: components["parameters"]["OidcReturnToQuery"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirects the browser to the configured OpenID Connect provider. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OIDC login initialization failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    completeAdminOidcLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exchanges the authorization code and redirects back to the operator UI. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OIDC callback validation or token exchange failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
         };

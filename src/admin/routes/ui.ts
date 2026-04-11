@@ -1,22 +1,39 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type {
   ApiErrorResponse,
   CapabilitiesResponse,
   OperatorUiHtmlResponse,
 } from '../../shared/api-types.js';
+import type { AdminConfig } from '../../config/schema.js';
 import { matchesIfNoneMatch } from '../http-cache.js';
+import {
+  buildAdminOidcLoginHref,
+  isAdminOidcConfigured,
+  readAdminOidcSessionIdentity,
+} from '../oidc-auth.js';
 import { getAdminRouteSchema } from '../openapi.js';
 import type { UiService } from '../services/ui.js';
 import { getOperatorUiUnavailableHtml, hasBuiltOperatorUi } from '../ui-static.js';
 import { sendServiceError } from './service-errors.js';
 
-export function registerUiRoutes(app: FastifyInstance, uiService: UiService): void {
-  function sendOperatorUi(reply: FastifyReply): FastifyReply {
+export function registerUiRoutes(
+  app: FastifyInstance,
+  uiService: UiService,
+  options: {
+    getAdminConfig?: () => AdminConfig | undefined;
+  } = {},
+): void {
+  function sendOperatorUi(request: FastifyRequest, reply: FastifyReply): FastifyReply {
     if (!hasBuiltOperatorUi()) {
       return reply
         .code(503)
         .type('text/html; charset=utf-8')
         .send(getOperatorUiUnavailableHtml());
+    }
+
+    const adminConfig = options.getAdminConfig?.();
+    if (isAdminOidcConfigured(adminConfig) && !readAdminOidcSessionIdentity(request, adminConfig)) {
+      return reply.redirect(buildAdminOidcLoginHref(request.url), 302);
     }
 
     return reply.type('text/html; charset=utf-8').sendFile('index.html');
@@ -40,11 +57,11 @@ export function registerUiRoutes(app: FastifyInstance, uiService: UiService): vo
 
   app.get<{ Reply: OperatorUiHtmlResponse }>('/ui', {
     schema: getAdminRouteSchema('getOperatorUiHtml'),
-  }, async (_request, reply) => sendOperatorUi(reply));
+  }, async (request, reply) => sendOperatorUi(request, reply));
 
   app.get<{ Reply: OperatorUiHtmlResponse }>('/ui-legacy', {
     schema: getAdminRouteSchema('getLegacyOperatorUiHtml'),
-  }, async (_request, reply) => sendOperatorUi(reply));
+  }, async (request, reply) => sendOperatorUi(request, reply));
 
   app.get('/ui/*', async (request, reply) => {
     const pathOnly = request.url.split('?')[0] ?? '/ui';
@@ -54,8 +71,8 @@ export function registerUiRoutes(app: FastifyInstance, uiService: UiService): vo
       return reply.sendFile(requestedPath);
     }
 
-    return sendOperatorUi(reply);
+    return sendOperatorUi(request, reply);
   });
 
-  app.get('/ui-legacy/*', async (_request, reply) => sendOperatorUi(reply));
+  app.get('/ui-legacy/*', async (request, reply) => sendOperatorUi(request, reply));
 }

@@ -1228,6 +1228,34 @@ paths:
             text/html:
               schema:
                 $ref: '#/components/schemas/OperatorUiHtmlResponse'
+  /admin/login:
+    get:
+      operationId: startAdminOidcLogin
+      tags: [Auth]
+      parameters:
+        - $ref: '#/components/parameters/OidcReturnToQuery'
+      responses:
+        '302':
+          description: Redirects the browser to the configured OpenID Connect provider.
+        default:
+          description: OIDC login initialization failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /admin/oidc/callback:
+    get:
+      operationId: completeAdminOidcLogin
+      tags: [Auth]
+      responses:
+        '302':
+          description: Exchanges the authorization code and redirects back to the operator UI.
+        default:
+          description: OIDC callback validation or token exchange failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
   /sse:
     get:
       operationId: getOperatorUiSse
@@ -1367,6 +1395,12 @@ components:
       required: false
       schema:
         type: string
+    OidcReturnToQuery:
+      name: returnTo
+      in: query
+      required: false
+      schema:
+        type: string
   schemas:
     FreeformObject:
       type: object
@@ -1472,6 +1506,8 @@ components:
           type: boolean
         auth:
           $ref: '#/components/schemas/AdminAuthConfig'
+        oidc:
+          $ref: '#/components/schemas/AdminOidcConfig'
         http:
           $ref: '#/components/schemas/AdminHttpConfig'
         rateLimit:
@@ -1538,6 +1574,28 @@ components:
           type: boolean
         mtls:
           $ref: '#/components/schemas/AdminMtlsConfig'
+      additionalProperties: false
+    AdminOidcConfig:
+      type: object
+      properties:
+        issuerUrl:
+          type: string
+          minLength: 1
+        clientId:
+          type: string
+          minLength: 1
+        clientSecret:
+          type: string
+          minLength: 1
+        redirectUri:
+          type: string
+          minLength: 1
+        scopes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required: [issuerUrl, clientId, clientSecret, redirectUri]
       additionalProperties: false
     AdminCorsConfig:
       type: object

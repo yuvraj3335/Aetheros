@@ -311,6 +311,35 @@ admin:
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it('normalizes admin OIDC bootstrap config', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-oidc-'));
+    const configPath = path.join(tempDir, 'aetheros-oidc.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  oidc:
+    issuerUrl: ' https://idp.example.com '
+    clientId: 'operator-ui'
+    clientSecret: 'oidc-client-secret'
+    redirectUri: 'https://admin.example.com/admin/oidc/callback'
+    scopes:
+      - 'openid'
+      - ' profile '
+      - 'email'
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin.oidc).toEqual({
+      issuerUrl: 'https://idp.example.com',
+      clientId: 'operator-ui',
+      clientSecret: 'oidc-client-secret',
+      redirectUri: 'https://admin.example.com/admin/oidc/callback',
+      scopes: ['openid', 'profile', 'email'],
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('rejects admin API key file references that escape the config directory', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-auth-traversal-'));
     const configPath = path.join(tempDir, 'aetheros-auth-traversal.yaml');
@@ -447,6 +476,26 @@ admin:
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it('omits empty admin OIDC blocks after normalization', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-oidc-empty-'));
+    const configPath = path.join(tempDir, 'aetheros-oidc-empty.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  oidc:
+    scopes: []
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin).toEqual({
+      port: 9090,
+      host: '127.0.0.1',
+      enabled: true,
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('omits empty admin HTTP blocks after normalization', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-http-empty-'));
     const configPath = path.join(tempDir, 'aetheros-http-empty.yaml');
@@ -486,6 +535,28 @@ admin:
 
     expect(config.admin.auth).toEqual({
       apiKeys: 'invalid',
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('preserves non-empty invalid admin OIDC config so validation can reject it later', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-invalid-oidc-'));
+    const configPath = path.join(tempDir, 'aetheros-invalid-oidc.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  oidc:
+    issuerUrl: 42
+`.trimStart());
+
+    const config = loadConfig(configPath) as unknown as {
+      admin: {
+        oidc?: unknown;
+      };
+    };
+
+    expect(config.admin.oidc).toEqual({
+      issuerUrl: 42,
     });
 
     fs.rmSync(tempDir, { recursive: true, force: true });

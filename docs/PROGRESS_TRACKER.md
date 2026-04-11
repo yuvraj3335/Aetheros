@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P132 — Enterprise: SSO / identity provider integration
-> **Current Task:** P132-T1 — OIDC provider middleware
-> **Overall Status:** 58 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P132-T2 — JWT Bearer verification for admin API
+> **Overall Status:** 57 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -29,7 +29,7 @@
 | P109 | Config validation and input safety hardening | 1 |
 | P130 | Backend–UI integration completeness | 0 |
 | P131 | DX & UX hardening (functional) | 0 |
-| P132 | Enterprise: SSO / identity provider integration | 4 |
+| P132 | Enterprise: SSO / identity provider integration | 3 |
 | P133 | Enterprise: durable audit trail | 4 |
 | P134 | Enterprise: API key lifecycle management | 5 |
 | P135 | Enterprise: fleet management | 4 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 58 |
+| Total | Active roadmap | 57 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P132-T1 OIDC provider middleware | done | 2026-04-11 | 2026-04-11 | `package{,-lock}.json`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/admin/{auth,oidc-auth,routes/{index,ui}}.ts`, `src/config/{loader,schema,validator}.ts`, `src/generated/admin-api.ts`, `src/ui/react-app/src/lib/learn-api.ts`, `tests/unit/{admin/{admin-api.auth,admin-api.ui-shell,oidc-auth,openapi}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/admin-api.ui-shell.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/oidc-auth.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added OIDC discovery plus authorization-code-with-PKCE login/callback routes, signed short-lived browser session cookies, validated/redacted the new `admin.oidc` config block, redirected `/ui` requests through OIDC login when configured, and filtered auth-only OpenAPI routes out of the Learn page’s generated endpoint prompts. |
 | P131-T4 Rules dedicated navigation route | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{navigation-model.ts,route-manifest.tsx,lib/{learn-content,setup-progress}.ts,routes/{capabilities-page,configuration-page,rules-page,rules-workspace}.tsx}`, `tests/unit/ui-react/{operator-ui-pages,operator-ui-shell}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/setup-progress.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a first-class `/ui/rules` sidebar destination in the new Build nav group, extracted the existing rules CRUD/test workspace so both the dedicated route and the Configuration tab reuse the same admin `/rules` flow, and updated route-specific help/setup/capability links so rule-focused guidance lands on the dedicated page before the full validation sweep. |
 | P131-T3 Config import diff preview | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/routes/configuration-page.tsx`, `tests/unit/ui-react/operator-ui-pages.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Added a Configuration-page import review dialog that compares each translated import draft against the current live logging config with the shared diff builder before the preview is accepted into the workspace, kept the later editor/apply flow unchanged, and locked cancel-versus-confirm behavior with focused route regressions before the full validation sweep. |
 | P131-T2 Processing page live preview | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/lib/api.ts`, `src/ui/react-app/src/routes/processing-page.tsx`, `tests/unit/ui-react/{operator-ui-app,operator-ui-pages,test-helpers}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-app.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Replaced the manual Processing-page privacy-preview button flow with a 300 ms debounce-driven live preview over the existing `/events/privacy-preview` endpoint, cancelled superseded requests before stale results could land, surfaced local parse/request failures inline instead of toast-spamming during typing, and added focused regressions for the route plus the shared abort-vs-timeout fetch helper before the full validation sweep. |
@@ -181,7 +182,7 @@ OIDC authorization-code flow for admin UI login and JWT Bearer support for the a
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P132-T1 OIDC provider middleware | pending | — | New `src/admin/oidc-auth.ts`; configurable `admin.oidc` block; authorization-code + PKCE flow; signed session cookie |
+| P132-T1 OIDC provider middleware | done | — | Added `src/admin/oidc-auth.ts`, the validated/redacted `admin.oidc` config block, authorization-code + PKCE login/callback flow, and signed browser session cookies for `/ui` access |
 | P132-T2 JWT Bearer verification for admin API | pending | P132-T1 | Accept `Authorization: Bearer` alongside `X-API-Key`; verify against OIDC JWKS; 401 on expired/invalid |
 | P132-T3 Group-to-role claim mapping | pending | P132-T2 | Configurable claim path → admin/viewer mapping; falls back to viewer |
 | P132-T4 Session management | pending | P132-T3 | Access token refresh before expiry; logout invalidation; configurable session max-age |

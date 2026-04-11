@@ -11,6 +11,7 @@ import type {
   AdminGlobalRateLimitConfig,
   AdminHttpConfig,
   AdminMtlsConfig,
+  AdminOidcConfig,
   AdminSseConfig,
   AdminRateLimitConfig,
   AetherosConfig,
@@ -520,6 +521,7 @@ function normalizePlugins(rawPlugins: unknown): PluginsConfig {
 function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): AdminConfig {
   const adminRecord = isPlainObject(rawAdmin) ? rawAdmin : {};
   const auth = normalizeAdminAuthConfig(adminRecord.auth, env);
+  const oidc = normalizeAdminOidcConfig(adminRecord.oidc);
   const http = normalizeAdminHttpConfig(adminRecord.http);
   const rateLimit = normalizeAdminRateLimitConfig(adminRecord.rateLimit);
   const normalizedAdmin: AdminConfig = {
@@ -531,6 +533,12 @@ function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): A
     normalizedAdmin.auth = auth;
   } else if (shouldOmitEmptyAdminAuthConfig(adminRecord.auth)) {
     delete normalizedAdmin.auth;
+  }
+
+  if (oidc) {
+    normalizedAdmin.oidc = oidc;
+  } else if (shouldOmitEmptyAdminOidcConfig(adminRecord.oidc)) {
+    delete normalizedAdmin.oidc;
   }
 
   if (http) {
@@ -566,6 +574,10 @@ function normalizeAdminAuthConfig(rawAuth: unknown, env: Record<string, string>)
 }
 
 function shouldOmitEmptyAdminAuthConfig(rawAuth: unknown): boolean {
+  if (rawAuth === undefined) {
+    return true;
+  }
+
   if (!isPlainObject(rawAuth)) {
     return false;
   }
@@ -574,6 +586,53 @@ function shouldOmitEmptyAdminAuthConfig(rawAuth: unknown): boolean {
   return (apiKeys === undefined || (Array.isArray(apiKeys) && apiKeys.length === 0))
     && rawAuth.requireAuthForReads !== true
     && rawAuth.mtls === undefined;
+}
+
+function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined {
+  if (!isPlainObject(rawOidc)) {
+    return undefined;
+  }
+
+  const issuerUrl = typeof rawOidc.issuerUrl === 'string' ? rawOidc.issuerUrl.trim() : '';
+  const clientId = typeof rawOidc.clientId === 'string' ? rawOidc.clientId.trim() : '';
+  const clientSecret = typeof rawOidc.clientSecret === 'string' ? rawOidc.clientSecret : '';
+  const redirectUri = typeof rawOidc.redirectUri === 'string' ? rawOidc.redirectUri.trim() : '';
+  const scopes = Array.isArray(rawOidc.scopes)
+    ? rawOidc.scopes
+      .filter((scope): scope is string => typeof scope === 'string')
+      .map((scope) => scope.trim())
+      .filter((scope) => scope.length > 0)
+    : [];
+
+  if (!issuerUrl && !clientId && !clientSecret && !redirectUri && scopes.length === 0) {
+    return undefined;
+  }
+
+  return {
+    ...(issuerUrl ? { issuerUrl } : {}),
+    ...(clientId ? { clientId } : {}),
+    ...(clientSecret ? { clientSecret } : {}),
+    ...(redirectUri ? { redirectUri } : {}),
+    ...(scopes.length > 0 ? { scopes } : {}),
+  } as AdminOidcConfig;
+}
+
+function shouldOmitEmptyAdminOidcConfig(rawOidc: unknown): boolean {
+  if (rawOidc === undefined) {
+    return true;
+  }
+
+  if (!isPlainObject(rawOidc)) {
+    return false;
+  }
+
+  const scopes = rawOidc.scopes;
+
+  return rawOidc.issuerUrl === undefined
+    && rawOidc.clientId === undefined
+    && rawOidc.clientSecret === undefined
+    && rawOidc.redirectUri === undefined
+    && (scopes === undefined || (Array.isArray(scopes) && scopes.length === 0));
 }
 
 function normalizeAdminHttpConfig(rawHttp: unknown): AdminHttpConfig | undefined {

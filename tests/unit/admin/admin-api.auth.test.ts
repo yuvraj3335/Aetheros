@@ -575,9 +575,20 @@ service:
         caFile: tlsAssets.caCertPath,
       },
     };
+    harness.config.admin.oidc = {
+      issuerUrl: 'https://idp.example.com',
+      clientId: 'operator-ui',
+      clientSecret: 'oidc-client-secret',
+      redirectUri: 'https://admin.example.com/admin/oidc/callback',
+      scopes: ['openid', 'profile', 'email'],
+    };
     await harness.restartAdmin();
 
-    const res = await harness.admin.fastify.inject({ method: 'GET', url: '/config' });
+    const res = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/config',
+      headers: bearerHeaders('super-secret-admin-key'),
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().admin.auth).toEqual({
@@ -593,6 +604,13 @@ service:
         keyFile: tlsAssets.serverKeyPath,
         caFile: tlsAssets.caCertPath,
       },
+    });
+    expect(res.json().admin.oidc).toEqual({
+      issuerUrl: 'https://idp.example.com',
+      clientId: 'operator-ui',
+      clientSecret: '[REDACTED]',
+      redirectUri: 'https://admin.example.com/admin/oidc/callback',
+      scopes: ['openid', 'profile', 'email'],
     });
   });
 

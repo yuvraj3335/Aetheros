@@ -65,4 +65,20 @@ describe('Admin API UI shell', () => {
     expect(res.body).toContain('id="root"');
     expect(res.body).toContain('Aetheros Operator UI');
   });
+
+  it('redirects the operator UI entrypoint into the OIDC login flow when browser SSO is configured', async () => {
+    harness.config.admin.oidc = {
+      issuerUrl: 'https://idp.example.com',
+      clientId: 'operator-ui',
+      clientSecret: 'oidc-client-secret',
+      redirectUri: 'https://admin.example.com/admin/oidc/callback',
+      scopes: ['openid', 'profile', 'email'],
+    };
+    await harness.restartAdmin();
+
+    const res = await harness.admin.fastify.inject({ method: 'GET', url: '/ui/dashboard?tab=delivery' });
+
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe('/admin/login?returnTo=%2Fui%2Fdashboard%3Ftab%3Ddelivery');
+  });
 });

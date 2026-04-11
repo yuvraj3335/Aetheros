@@ -270,6 +270,11 @@ export function validateConfig(config: unknown, options: ValidationOptions = {})
     return { valid: false, errors: adminAuthErrors };
   }
 
+  const adminOidcErrors = validateAdminOidcConfig(config);
+  if (adminOidcErrors.length > 0) {
+    return { valid: false, errors: adminOidcErrors };
+  }
+
   const adminHttpErrors = validateAdminHttpConfig(config);
   if (adminHttpErrors.length > 0) {
     return { valid: false, errors: adminHttpErrors };
@@ -584,6 +589,7 @@ function validateAdminAuthConfig(config: unknown, options: ValidationOptions = {
         requireAuthForReads?: unknown;
         mtls?: unknown;
       };
+      oidc?: unknown;
     };
   }).admin;
 
@@ -664,15 +670,117 @@ function validateAdminAuthConfig(config: unknown, options: ValidationOptions = {
 
   const hasApiKeys = apiKeys.length > 0;
   const hasMtls = authRecord.mtls !== undefined;
+  const hasOidc = adminConfig?.oidc !== undefined;
   if (hasMtls) {
     errors.push(...validateAdminMtlsConfig(authRecord.mtls as AdminMtlsConfig, '/admin/auth/mtls', options));
   }
 
-  if (authRecord.requireAuthForReads === true && !hasApiKeys && !hasMtls) {
+  if (authRecord.requireAuthForReads === true && !hasApiKeys && !hasMtls && !hasOidc) {
     errors.push({
       path: '/admin/auth/requireAuthForReads',
       message: 'cannot be enabled unless admin authentication is configured',
     });
+  }
+
+  return errors;
+}
+
+function validateAdminOidcConfig(config: unknown): ValidationError[] {
+  if (!config || typeof config !== 'object') {
+    return [];
+  }
+
+  const adminConfig = (config as {
+    admin?: {
+      enabled?: unknown;
+      oidc?: unknown;
+    };
+  }).admin;
+
+  if (adminConfig?.enabled === false) {
+    return [];
+  }
+
+  if (!adminConfig?.oidc || typeof adminConfig.oidc !== 'object' || Array.isArray(adminConfig.oidc)) {
+    return [];
+  }
+
+  const oidcConfig = adminConfig.oidc as {
+    issuerUrl?: unknown;
+    clientId?: unknown;
+    clientSecret?: unknown;
+    redirectUri?: unknown;
+    scopes?: unknown;
+  };
+  const errors: ValidationError[] = [];
+
+  if (!isNonEmptyString(oidcConfig.issuerUrl)) {
+    errors.push({
+      path: '/admin/oidc/issuerUrl',
+      message: 'must be a non-empty string',
+    });
+  } else if (!isValidAdminOidcUrl(oidcConfig.issuerUrl, false)) {
+    errors.push({
+      path: '/admin/oidc/issuerUrl',
+      message: 'must be an absolute http:// or https:// URL',
+    });
+  }
+
+  if (!isNonEmptyString(oidcConfig.clientId)) {
+    errors.push({
+      path: '/admin/oidc/clientId',
+      message: 'must be a non-empty string',
+    });
+  }
+
+  if (!isNonEmptyString(oidcConfig.clientSecret)) {
+    errors.push({
+      path: '/admin/oidc/clientSecret',
+      message: 'must be a non-empty string',
+    });
+  }
+
+  if (!isNonEmptyString(oidcConfig.redirectUri)) {
+    errors.push({
+      path: '/admin/oidc/redirectUri',
+      message: 'must be a non-empty string',
+    });
+  } else if (!isValidAdminOidcUrl(oidcConfig.redirectUri, true)) {
+    errors.push({
+      path: '/admin/oidc/redirectUri',
+      message: 'must be an absolute http:// or https:// URL',
+    });
+  }
+
+  const scopes = oidcConfig.scopes;
+  if (scopes !== undefined) {
+    if (!Array.isArray(scopes)) {
+      errors.push({
+        path: '/admin/oidc/scopes',
+        message: 'must be an array of non-empty strings',
+      });
+    } else {
+      const normalizedScopes = scopes
+        .filter((scope): scope is string => typeof scope === 'string')
+        .map((scope) => scope.trim())
+        .filter((scope) => scope.length > 0);
+
+      scopes.forEach((scope, index) => {
+        if (typeof scope !== 'string' || scope.trim().length === 0) {
+          errors.push({
+            path: `/admin/oidc/scopes/${index}`,
+            message: 'must be a non-empty string',
+          });
+        }
+      });
+
+      if (normalizedScopes.length > 0 && !normalizedScopes.some((scope) => scope === 'openid')) {
+        errors.push({
+          path: '/admin/oidc/scopes',
+          message: 'must include "openid"',
+        });
+      }
+    }
   }
 
   return errors;
@@ -768,6 +876,27 @@ function validateAdminHttpConfig(config: unknown): ValidationError[] {
   }
 
   return errors;
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isValidAdminOidcUrl(value: string, allowPath: boolean): boolean {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false;
+    }
+
+    if (!allowPath && parsed.pathname !== '/') {
+      return false;
+    }
+
+    return parsed.search.length === 0 && parsed.hash.length === 0;
+  } catch {
+    return false;
+  }
 }
 
 function isValidAdminCorsOrigin(origin: string): boolean {

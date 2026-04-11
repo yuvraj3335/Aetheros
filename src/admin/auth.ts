@@ -17,6 +17,12 @@ import {
   resolveConfiguredSecretMaterial,
   sanitizeTransportTlsConfig,
 } from '../plugins/logging/transport-security.js';
+import {
+  isAdminOidcConfigured,
+  isAdminOidcPublicPath,
+  readAdminOidcSessionIdentity,
+  sanitizeAdminOidcConfig,
+} from './oidc-auth.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
 
 declare module 'fastify' {
@@ -27,16 +33,23 @@ declare module 'fastify' {
 
 export interface AdminRequestAuthIdentity {
   actor: string;
-  method: 'api-key' | 'mtls';
+  method: 'api-key' | 'mtls' | 'oidc-session';
   role: AdminAuthRole;
   keyName?: string;
   certificateCn?: string;
 }
 
-type AdminAuthAttemptMethod = 'api-key' | 'mtls' | 'api-key-or-mtls';
+type AdminAuthAttemptMethod =
+  | 'api-key'
+  | 'mtls'
+  | 'oidc-session'
+  | 'api-key-or-oidc'
+  | 'api-key-or-mtls'
+  | 'api-key-or-mtls-or-oidc';
 type AdminAuthFailureReason =
   | 'invalid-api-key'
   | 'missing-api-key'
+  | 'missing-oidc-session'
   | 'missing-api-key-or-client-certificate'
   | 'missing-client-certificate'
   | 'missing-client-certificate-cn'
@@ -54,6 +67,7 @@ interface ResolvedAdminSecurityState {
   requireAuthForReads: boolean;
   apiKeys: ResolvedAdminApiKey[];
   hasMtls: boolean;
+  hasOidc: boolean;
 }
 
 interface ResolvedAdminGlobalRateLimit {
@@ -139,7 +153,7 @@ export function registerAdminSecurity(
     request.adminAuth = null;
 
     const adminConfig = options.getAdminConfig();
-    const security = resolveAdminSecurityState(adminConfig?.auth);
+    const security = resolveAdminSecurityState(adminConfig);
     const rateLimit = resolveAdminRateLimitState(adminConfig?.rateLimit);
 
     if (rateLimit.global.enabled && shouldApplyAdminRateLimit(request)) {
@@ -171,7 +185,7 @@ export function registerAdminSecurity(
     }
 
     const requesterIp = getRequesterIp(request);
-    const authAttempt = authenticateAdminRequest(request, security);
+    const authAttempt = authenticateAdminRequest(request, security, adminConfig);
     if (authAttempt.identity) {
       if (rateLimit.authFailures.enabled) {
         authFailureRateLimiter.reset(requesterIp);
@@ -266,6 +280,7 @@ export function sanitizeAdminConfigView(adminConfig: AdminConfig): AdminConfig {
   return {
     ...adminConfig,
     ...(adminConfig.auth ? { auth: sanitizeAdminAuthConfig(adminConfig.auth) } : {}),
+    ...(adminConfig.oidc ? { oidc: sanitizeAdminOidcConfig(adminConfig.oidc) } : {}),
   };
 }
 
@@ -285,16 +300,18 @@ export function sanitizeAdminAuthConfig(authConfig: AdminAuthConfig): AdminAuthC
   };
 }
 
-function resolveAdminSecurityState(authConfig: AdminAuthConfig | undefined): ResolvedAdminSecurityState {
+function resolveAdminSecurityState(adminConfig: AdminConfig | undefined): ResolvedAdminSecurityState {
+  const authConfig = adminConfig?.auth;
   const configuredKeys = getConfiguredAdminApiKeys(authConfig);
 
   return {
-    enabled: configuredKeys.length > 0 || !!authConfig?.mtls,
+    enabled: configuredKeys.length > 0 || !!authConfig?.mtls || isAdminOidcConfigured(adminConfig),
     requireAuthForReads: authConfig?.requireAuthForReads === true,
     apiKeys: configuredKeys
       .map((apiKey, index) => resolveAdminApiKey(apiKey, index))
       .filter((apiKey): apiKey is ResolvedAdminApiKey => apiKey !== null),
     hasMtls: !!authConfig?.mtls,
+    hasOidc: isAdminOidcConfigured(adminConfig),
   };
 }
 
@@ -359,6 +376,18 @@ function shouldRequireAuthentication(
   request: FastifyRequest,
   security: ResolvedAdminSecurityState,
 ): boolean {
+  if (isAdminOidcPublicPath(getRequestPath(request))) {
+    return false;
+  }
+
+  if (security.hasOidc && isOperatorUiRequest(request)) {
+    return false;
+  }
+
+  if (security.hasOidc && request.method !== 'OPTIONS') {
+    return true;
+  }
+
   if (isAuthenticatedOperation(request)) {
     return true;
   }
@@ -399,6 +428,7 @@ function getOperationId(request: FastifyRequest): string | undefined {
 function authenticateAdminRequest(
   request: FastifyRequest,
   security: ResolvedAdminSecurityState,
+  adminConfig: AdminConfig | undefined,
 ): AdminAuthenticationAttempt {
   const providedApiKey = extractProvidedApiKey(request);
   if (providedApiKey) {
@@ -416,6 +446,20 @@ function authenticateAdminRequest(
     }
   }
 
+  if (security.hasOidc) {
+    const oidcIdentity = readAdminOidcSessionIdentity(request, adminConfig);
+    if (oidcIdentity) {
+      return {
+        identity: {
+          actor: oidcIdentity.actor,
+          method: 'oidc-session',
+          role: oidcIdentity.role,
+        },
+        attemptedMethod: 'oidc-session',
+      };
+    }
+  }
+
   if (security.hasMtls) {
     const mtlsIdentity = extractMtlsIdentity(request);
     if (mtlsIdentity) {
@@ -426,7 +470,10 @@ function authenticateAdminRequest(
     }
 
     if (!providedApiKey) {
-      const mtlsFailure = resolveMtlsFailure(request, security.apiKeys.length > 0);
+      const mtlsFailure = resolveMtlsFailure(request, {
+        apiKeyFallbackAvailable: security.apiKeys.length > 0,
+        oidcFallbackAvailable: security.hasOidc,
+      });
       return {
         identity: null,
         attemptedMethod: mtlsFailure.attemptedMethod,
@@ -438,8 +485,14 @@ function authenticateAdminRequest(
 
   return {
     identity: null,
-    attemptedMethod: 'api-key',
-    failureReason: providedApiKey ? 'invalid-api-key' : 'missing-api-key',
+    attemptedMethod: security.hasOidc
+      ? (security.hasMtls ? 'api-key-or-mtls-or-oidc' : 'api-key-or-oidc')
+      : 'api-key',
+    failureReason: providedApiKey
+      ? 'invalid-api-key'
+      : security.hasOidc
+        ? 'missing-oidc-session'
+        : 'missing-api-key',
   };
 }
 
@@ -490,7 +543,10 @@ function resolveAdminAuthRole(role: string | undefined): AdminAuthRole | null {
 
 function resolveMtlsFailure(
   request: FastifyRequest,
-  apiKeyFallbackAvailable: boolean,
+  options: {
+    apiKeyFallbackAvailable: boolean;
+    oidcFallbackAvailable: boolean;
+  },
 ): {
   attemptedMethod: AdminAuthAttemptMethod;
   reason: AdminAuthFailureReason;
@@ -498,9 +554,9 @@ function resolveMtlsFailure(
 } {
   const socket = request.raw.socket as tls.TLSSocket;
   if (typeof socket.getPeerCertificate !== 'function') {
-    return apiKeyFallbackAvailable
+    return options.apiKeyFallbackAvailable || options.oidcFallbackAvailable
       ? {
-        attemptedMethod: 'api-key-or-mtls',
+        attemptedMethod: options.oidcFallbackAvailable ? 'api-key-or-mtls-or-oidc' : 'api-key-or-mtls',
         reason: 'missing-api-key-or-client-certificate',
       }
       : {
@@ -514,9 +570,9 @@ function resolveMtlsFailure(
   const hasPresentedCertificate = Object.keys(peerCertificate ?? {}).length > 0;
 
   if (!hasPresentedCertificate) {
-    return apiKeyFallbackAvailable
+    return options.apiKeyFallbackAvailable || options.oidcFallbackAvailable
       ? {
-        attemptedMethod: 'api-key-or-mtls',
+        attemptedMethod: options.oidcFallbackAvailable ? 'api-key-or-mtls-or-oidc' : 'api-key-or-mtls',
         reason: 'missing-api-key-or-client-certificate',
       }
       : {
@@ -606,6 +662,22 @@ function getSingleHeaderValue(value: string | string[] | undefined): string | un
 }
 
 function buildAuthFailureMessage(security: ResolvedAdminSecurityState): string {
+  if (security.hasOidc && security.apiKeys.length === 0 && !security.hasMtls) {
+    return 'Admin API authentication required via OIDC session';
+  }
+
+  if (security.hasOidc && security.apiKeys.length > 0 && security.hasMtls) {
+    return 'Admin API authentication required via API key, OIDC session, or trusted client certificate';
+  }
+
+  if (security.hasOidc && security.hasMtls) {
+    return 'Admin API authentication required via OIDC session or trusted client certificate';
+  }
+
+  if (security.hasOidc && security.apiKeys.length > 0) {
+    return 'Admin API authentication required via API key or OIDC session';
+  }
+
   if (security.apiKeys.length > 0 && security.hasMtls) {
     return 'Admin API authentication required via API key or trusted client certificate';
   }
@@ -651,6 +723,19 @@ function buildAdminAuthAuditContext(
     route: request.routeOptions.url,
     operationId: getOperationId(request),
   };
+}
+
+function getRequestPath(request: FastifyRequest): string {
+  const pathOnly = request.url.split('?')[0];
+  return pathOnly && pathOnly.length > 0 ? pathOnly : '/';
+}
+
+function isOperatorUiRequest(request: FastifyRequest): boolean {
+  const path = getRequestPath(request);
+  return path === '/ui'
+    || path === '/ui-legacy'
+    || path.startsWith('/ui/')
+    || path.startsWith('/ui-legacy/');
 }
 
 function resolveAdminGlobalRateLimit(

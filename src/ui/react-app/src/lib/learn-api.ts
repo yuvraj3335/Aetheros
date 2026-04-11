@@ -24,7 +24,7 @@ export function buildLearnApiOperations(document: OpenApiDocument | null | undef
     const resolvedPathItem = pathItem as OpenApiPathItem;
     HTTP_METHOD_ORDER.forEach((method) => {
       const rawOperation = getOperationForMethod(resolvedPathItem, method);
-      if (!rawOperation?.operationId) {
+      if (!rawOperation?.operationId || rawOperation.tags?.includes('Auth')) {
         return;
       }
 

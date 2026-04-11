@@ -27,6 +27,7 @@ export interface AdminConfig {
   host?: string;
   enabled: boolean;
   auth?: AdminAuthConfig;
+  oidc?: AdminOidcConfig;
   http?: AdminHttpConfig;
   rateLimit?: AdminRateLimitConfig;
 }
@@ -47,6 +48,14 @@ export interface AdminAuthConfig {
   apiKeys?: AdminApiKeyConfig[];
   requireAuthForReads?: boolean;
   mtls?: AdminMtlsConfig;
+}
+
+export interface AdminOidcConfig {
+  issuerUrl: string;
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  scopes?: string[];
 }
 
 export interface AdminCorsConfig {

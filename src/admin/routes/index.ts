@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { AdminConfig } from '../../config/schema.js';
 import type { AdminLifecycleTracker } from '../lifecycle.js';
+import { registerAdminOidcRoutes } from '../oidc-auth.js';
 import type { AdminServices } from '../services/index.js';
 import { registerConfigRoutes } from './config.js';
 import { registerEventRoutes } from './events.js';
@@ -48,7 +49,15 @@ export function registerAdminOperatorSurfaceRoutes(
     getAdminConfig?: () => AdminConfig | undefined;
   } = {},
 ): void {
-  registerUiRoutes(app, services.ui);
+  if (options.getAdminConfig) {
+    registerAdminOidcRoutes(app, {
+      getAdminConfig: options.getAdminConfig,
+    });
+  }
+
+  registerUiRoutes(app, services.ui, {
+    getAdminConfig: options.getAdminConfig,
+  });
   registerSseRoutes(app, services.sse, {
     getAdminConfig: options.getAdminConfig,
     registerLongLivedConnection: (close) => lifecycleTracker.registerLongLivedConnection(close),

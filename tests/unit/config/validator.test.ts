@@ -517,6 +517,58 @@ describe('validateConfig', () => {
     );
   });
 
+  it('allows read-auth policy when OIDC is configured', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        auth: {
+          requireAuthForReads: true,
+        },
+        oidc: {
+          issuerUrl: 'https://idp.example.com',
+          clientId: 'operator-ui',
+          clientSecret: 'oidc-client-secret',
+          redirectUri: 'https://admin.example.com/admin/oidc/callback',
+          scopes: ['openid', 'profile', 'email'],
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('rejects invalid admin OIDC config', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        oidc: {
+          issuerUrl: 'not-a-url',
+          clientId: 'operator-ui',
+          clientSecret: 'oidc-client-secret',
+          redirectUri: 'javascript:alert(1)',
+          scopes: ['profile'],
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/oidc/issuerUrl',
+        }),
+        expect.objectContaining({
+          path: '/admin/oidc/redirectUri',
+        }),
+        expect.objectContaining({
+          path: '/admin/oidc/scopes',
+          message: expect.stringContaining('"openid"'),
+        }),
+      ]),
+    );
+  });
+
   it('ignores admin auth secret validation when the admin server is disabled', () => {
     delete process.env.MISSING_ADMIN_KEY;
 

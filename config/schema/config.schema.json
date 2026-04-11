@@ -79,6 +79,21 @@
           },
           "additionalProperties": false
         },
+        "oidc": {
+          "type": "object",
+          "required": ["issuerUrl", "clientId", "clientSecret", "redirectUri"],
+          "properties": {
+            "issuerUrl": { "type": "string", "minLength": 1 },
+            "clientId": { "type": "string", "minLength": 1 },
+            "clientSecret": { "type": "string", "minLength": 1 },
+            "redirectUri": { "type": "string", "minLength": 1 },
+            "scopes": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            }
+          },
+          "additionalProperties": false
+        },
         "http": {
           "type": "object",
           "properties": {

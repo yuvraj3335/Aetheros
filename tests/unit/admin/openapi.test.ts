@@ -235,6 +235,9 @@ describe('admin OpenAPI integration', () => {
               auth: expect.objectContaining({
                 $ref: '#/components/schemas/AdminAuthConfig',
               }),
+              oidc: expect.objectContaining({
+                $ref: '#/components/schemas/AdminOidcConfig',
+              }),
               http: expect.objectContaining({
                 $ref: '#/components/schemas/AdminHttpConfig',
               }),
@@ -242,6 +245,30 @@ describe('admin OpenAPI integration', () => {
                 $ref: '#/components/schemas/AdminRateLimitConfig',
               }),
             }),
+          },
+          AdminOidcConfig: {
+            properties: expect.objectContaining({
+              issuerUrl: expect.objectContaining({
+                type: 'string',
+                minLength: 1,
+              }),
+              clientId: expect.objectContaining({
+                type: 'string',
+                minLength: 1,
+              }),
+              clientSecret: expect.objectContaining({
+                type: 'string',
+                minLength: 1,
+              }),
+              redirectUri: expect.objectContaining({
+                type: 'string',
+                minLength: 1,
+              }),
+              scopes: expect.objectContaining({
+                type: 'array',
+              }),
+            }),
+            required: ['issuerUrl', 'clientId', 'clientSecret', 'redirectUri'],
           },
           AdminHttpConfig: {
             properties: expect.objectContaining({
@@ -317,6 +344,25 @@ describe('admin OpenAPI integration', () => {
             ],
             responses: expect.objectContaining({
               '401': expect.any(Object),
+            }),
+          }),
+        },
+        '/admin/login': {
+          get: expect.objectContaining({
+            parameters: expect.arrayContaining([
+              expect.objectContaining({
+                $ref: '#/components/parameters/OidcReturnToQuery',
+              }),
+            ]),
+            responses: expect.objectContaining({
+              '302': expect.any(Object),
+            }),
+          }),
+        },
+        '/admin/oidc/callback': {
+          get: expect.objectContaining({
+            responses: expect.objectContaining({
+              '302': expect.any(Object),
             }),
           }),
         },
