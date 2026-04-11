@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import type {
   EventsRecentResponse,
   LoggingPluginDetailResponse,
+  LoggingPluginRuntimeState,
   MetricsJsonResponse,
   OperatorUiSseEventMap,
 } from '../../../../shared/api-types.js';
@@ -14,12 +15,137 @@ import { useOperatorUiState } from './ui-state.js';
 const MAX_SSE_RECONNECT_ATTEMPTS = 20;
 export const MAX_SSE_BUFFER = 1_048_576;
 
+type OperatorUiSseEvent = {
+  [TEvent in keyof OperatorUiSseEventMap]: {
+    eventName: TEvent;
+    payload: OperatorUiSseEventMap[TEvent];
+  };
+}[keyof OperatorUiSseEventMap];
+
+const EMPTY_THRESHOLD_RANGE = {
+  warning: 0,
+  critical: 0,
+} as const;
+
+const EMPTY_DROP_RATE_THRESHOLD = {
+  warning: 0,
+  critical: 0,
+  minEvents: 0,
+} as const;
+
+const EMPTY_DELIVERY_THRESHOLD_POLICY = {
+  queueDepthPct: { ...EMPTY_THRESHOLD_RANGE },
+  spilloverDepthPct: { ...EMPTY_THRESHOLD_RANGE },
+  consecutiveFailures: { ...EMPTY_THRESHOLD_RANGE },
+  dropRatePct: { ...EMPTY_DROP_RATE_THRESHOLD },
+  replayLagMs: { ...EMPTY_THRESHOLD_RANGE },
+  degradedDestinations: { ...EMPTY_THRESHOLD_RANGE },
+} as const;
+
+const EMPTY_DELIVERY_THRESHOLDS: LoggingPluginRuntimeState['deliveryThresholds'] = {
+  policy: {
+    channels: {
+      default: { ...EMPTY_DELIVERY_THRESHOLD_POLICY },
+      audit: { ...EMPTY_DELIVERY_THRESHOLD_POLICY },
+    },
+    auditOverridesConfigured: false,
+  },
+  summary: {
+    observed: false,
+    status: 'healthy',
+    activeAlerts: 0,
+    warningAlerts: 0,
+    criticalAlerts: 0,
+    noisy: false,
+    noisyTransitions: 0,
+    guidance: [],
+  },
+  channels: {
+    default: {
+      observed: false,
+      status: 'healthy',
+      activeAlerts: 0,
+      warningAlerts: 0,
+      criticalAlerts: 0,
+      guidance: [],
+      alerts: [],
+    },
+    audit: {
+      observed: false,
+      status: 'healthy',
+      activeAlerts: 0,
+      warningAlerts: 0,
+      criticalAlerts: 0,
+      guidance: [],
+      alerts: [],
+    },
+  },
+  alerts: [],
+};
+
+const EMPTY_SIMULATOR_STATE: LoggingPluginRuntimeState['simulator'] = {
+  supportedSources: [],
+  supportedTargets: [],
+  supportedTransports: [],
+  sinkTemplatePreview: {
+    supportedTypes: [],
+  },
+  limits: {
+    maxTextBytes: 0,
+    maxPreviewBytes: 0,
+    maxStateEntries: 0,
+    maxHeaderEntries: 0,
+  },
+};
+
+const EMPTY_CONFIG_HISTORY: LoggingPluginDetailResponse['configHistory'] = {
+  currentRevisionId: null,
+  totalRevisions: 0,
+  lastUpdatedAt: null,
+  maxRevisions: 0,
+};
+
+function createSeededPluginDetail(
+  incoming: OperatorUiSseEventMap['delivery-health']['plugin'],
+): LoggingPluginDetailResponse {
+  return {
+    name: 'logging',
+    version: '',
+    description: '',
+    priority: 0,
+    enabled: incoming.enabled,
+    config: {},
+    configHistory: EMPTY_CONFIG_HISTORY,
+    runtime: {
+      processorRegistry: {
+        builtIn: [],
+        custom: [],
+      },
+      sinkRegistry: {
+        builtIn: [],
+        custom: [],
+      },
+      vendorProfileRegistry: {
+        builtIn: [],
+        custom: [],
+      },
+      secretReferenceHealth: {},
+      deliveryHealth: incoming.runtime.deliveryHealth,
+      deliveryThresholds: EMPTY_DELIVERY_THRESHOLDS,
+      spilloverOperations: incoming.runtime.spilloverOperations,
+      channels: incoming.runtime.channels,
+      simulator: EMPTY_SIMULATOR_STATE,
+      inspector: incoming.runtime.inspector,
+    },
+  };
+}
+
 function mergePluginPayload(
   current: LoggingPluginDetailResponse | undefined,
   incoming: OperatorUiSseEventMap['delivery-health']['plugin'],
 ): LoggingPluginDetailResponse | undefined {
   if (!current) {
-    return incoming;
+    return createSeededPluginDetail(incoming);
   }
 
   return {
@@ -164,7 +290,7 @@ function collectSpilloverDropNotifications(
 
 function parseAuthenticatedSseBlock(
   rawBlock: string,
-  onEvent: (eventName: keyof OperatorUiSseEventMap, payload: OperatorUiSseEventMap[keyof OperatorUiSseEventMap]) => void,
+  onEvent: (event: OperatorUiSseEvent) => void,
   onRetryMs: (retryMs: number) => void,
 ): void {
   const lines = rawBlock
@@ -205,9 +331,13 @@ function parseAuthenticatedSseBlock(
 
   try {
     const payload = JSON.parse(dataLines.join('\n')) as OperatorUiSseEventMap[keyof OperatorUiSseEventMap];
-    onEvent(eventName, payload);
-    if (eventName === 'ready' && typeof payload === 'object' && payload && 'retryMs' in payload) {
-      const retryMs = Number((payload as { retryMs?: unknown }).retryMs);
+    const event = {
+      eventName,
+      payload,
+    } as OperatorUiSseEvent;
+    onEvent(event);
+    if (event.eventName === 'ready') {
+      const retryMs = Number(event.payload.retryMs);
       if (Number.isFinite(retryMs) && retryMs > 0) {
         onRetryMs(retryMs);
       }
@@ -219,21 +349,21 @@ function parseAuthenticatedSseBlock(
 
 function connectAuthenticatedSse(options: {
   apiKey: string;
-  onEvent: (eventName: keyof OperatorUiSseEventMap, payload: OperatorUiSseEventMap[keyof OperatorUiSseEventMap]) => void;
+  onEvent: (event: OperatorUiSseEvent) => void;
   onOpen: () => void;
   onError: () => void;
   onReconnectLimit: () => void;
   onUnsupported: () => void;
 }): () => void {
   let closed = false;
-  let reconnectTimer: ReturnType<typeof window.setTimeout> | null = null;
+  let reconnectTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   let retryMs = 1000;
   let abortController: AbortController | null = null;
   let reconnectAttempts = 0;
 
   const clearReconnectTimer = () => {
     if (reconnectTimer !== null) {
-      window.clearTimeout(reconnectTimer);
+      globalThis.clearTimeout(reconnectTimer);
       reconnectTimer = null;
     }
   };
@@ -250,7 +380,7 @@ function connectAuthenticatedSse(options: {
 
     reconnectAttempts += 1;
     clearReconnectTimer();
-    reconnectTimer = window.setTimeout(() => {
+    reconnectTimer = globalThis.setTimeout(() => {
       void open();
     }, retryMs);
   };
@@ -341,19 +471,18 @@ export function OperatorSseBridge(): null {
   const shouldResyncOnReconnect = useRef(false);
 
   const handleSseEvent = useEffectEvent((
-    eventName: keyof OperatorUiSseEventMap,
-    payload: OperatorUiSseEventMap[keyof OperatorUiSseEventMap],
+    event: OperatorUiSseEvent,
   ) => {
     setLiveUpdatesStatus('live');
 
-    switch (eventName) {
+    switch (event.eventName) {
       case 'health': {
-        queryClient.setQueryData(OPERATOR_QUERY_KEYS.health, payload.health);
+        queryClient.setQueryData(OPERATOR_QUERY_KEYS.health, event.payload.health);
         break;
       }
       case 'delivery-health': {
         const current = queryClient.getQueryData<LoggingPluginDetailResponse | undefined>(OPERATOR_QUERY_KEYS.plugin);
-        const next = mergePluginPayload(current, payload.plugin);
+        const next = mergePluginPayload(current, event.payload.plugin);
         queryClient.setQueryData(OPERATOR_QUERY_KEYS.plugin, next);
         collectSpilloverDropNotifications(current, next).forEach((message) => {
           pushToast(message, 'error');
@@ -361,13 +490,13 @@ export function OperatorSseBridge(): null {
         break;
       }
       case 'metrics-snapshot': {
-        queryClient.setQueryData(OPERATOR_QUERY_KEYS.metricsJson, payload.metrics);
-        queryClient.setQueryData(OPERATOR_QUERY_KEYS.alerts, payload.alerts);
+        queryClient.setQueryData(OPERATOR_QUERY_KEYS.metricsJson, event.payload.metrics);
+        queryClient.setQueryData(OPERATOR_QUERY_KEYS.alerts, event.payload.alerts);
         break;
       }
       case 'rules-stats': {
-        if (payload.rules != null) {
-          queryClient.setQueryData(OPERATOR_QUERY_KEYS.rules, payload.rules);
+        if (event.payload.rules != null) {
+          queryClient.setQueryData(OPERATOR_QUERY_KEYS.rules, event.payload.rules);
         }
         break;
       }
@@ -379,7 +508,7 @@ export function OperatorSseBridge(): null {
           const queryKey = query.queryKey as readonly unknown[];
           queryClient.setQueryData<EventsRecentResponse | undefined>(
             queryKey,
-            (current) => mergeRecentEvents(current, payload, getRecentEventsLimit(queryKey)),
+            (current) => mergeRecentEvents(current, event.payload, getRecentEventsLimit(queryKey)),
           );
         });
         break;
@@ -387,7 +516,7 @@ export function OperatorSseBridge(): null {
       case 'health-transitions': {
         queryClient.setQueryData<MetricsJsonResponse | undefined>(
           OPERATOR_QUERY_KEYS.metricsJson,
-          (current) => mergeTransitions(current, payload.transitions),
+          (current) => mergeTransitions(current, event.payload.transitions),
         );
         break;
       }
@@ -479,7 +608,10 @@ export function OperatorSseBridge(): null {
       const listener = (event: MessageEvent) => {
         try {
           const payload = JSON.parse(event.data) as OperatorUiSseEventMap[TEvent];
-          handleSseEvent(eventName, payload);
+          handleSseEvent({
+            eventName,
+            payload,
+          } as OperatorUiSseEvent);
         } catch {
           // Ignore malformed payloads and keep the bridge alive.
         }

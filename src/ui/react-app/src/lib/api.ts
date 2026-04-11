@@ -17,6 +17,7 @@ import type {
   ConfigExportResponse,
   ConfigImportRequest,
   ConfigImportResponse,
+  ConfigSnapshotResponse,
   ConfigUpdateRequest,
   ConfigUpdateResponse,
   ConfigValidateRequest,
@@ -289,12 +290,20 @@ async function safeRequestJson<TResponse>(path: string, init?: RequestInit): Pro
   }
 }
 
-export function asConfigSnapshot(config: ConfigResponse | null | undefined): ConfigResponse | null {
+export function readApiErrorMessage(body: unknown): string | null {
+  if (!body || typeof body !== 'object' || !('error' in body)) {
+    return null;
+  }
+
+  return typeof body.error === 'string' ? body.error : null;
+}
+
+export function asConfigSnapshot(config: ConfigResponse | null | undefined): ConfigSnapshotResponse | null {
   if (!config || typeof config !== 'object') {
     return null;
   }
   if ('plugins' in config) {
-    return config;
+    return config as ConfigSnapshotResponse;
   }
   return null;
 }
@@ -733,7 +742,7 @@ export function auditEntriesQueryOptions(
 
 export async function runRuntimeAction(
   action: string,
-  payload?: Record<string, unknown>,
+  payload?: RuntimeActionRequest,
 ): Promise<SafeResponse<RuntimeActionResponse>> {
   return safeRequestJson<RuntimeActionResponse>(
     `/plugins/logging/runtime/actions/${encodeURIComponent(action)}`,

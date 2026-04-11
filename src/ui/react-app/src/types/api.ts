@@ -1,61 +1,49 @@
-import type { components, operations } from '../../../../generated/admin-api.js';
+import type { operations } from '../../../../generated/admin-api.js';
+import type * as Shared from '../../../../shared/api-types.js';
 
-export type ApiErrorResponse =
-  operations['getHealth']['responses']['default']['content']['application/json'];
+export type ApiErrorResponse = Shared.ApiErrorResponse;
 
 type RequestJsonBody<TOperation extends keyof operations> =
   NonNullable<operations[TOperation]['requestBody']>['content']['application/json'];
 
-type OptionalRequestJsonBody<TOperation extends keyof operations> =
-  RequestJsonBody<TOperation> | undefined;
+export type HealthResponse = Shared.HealthResponse;
 
-export type HealthResponse =
-  operations['getHealth']['responses']['200']['content']['application/json'];
+export type ConfigSnapshotResponse = Shared.ConfigSnapshotResponse;
 
-export type ConfigResponse =
-  operations['getConfig']['responses']['200']['content']['application/json'];
+export type ConfigResponse = Shared.ConfigResponse;
 
-export type ConfigImportRequest =
-  operations['importConfig']['requestBody']['content']['application/json'];
+export type ConfigImportRequest = Shared.ConfigImportRequest;
 
-export type ConfigImportResponse =
-  operations['importConfig']['responses']['200']['content']['application/json'];
+export type ConfigImportResponse = Shared.ConfigImportResponse;
 
-export type ConfigUpdateRequest =
-  operations['updateConfig']['requestBody']['content']['application/json'];
+export type ConfigUpdateRequest = Shared.ConfigUpdateRequest;
 
-export type ConfigUpdateResponse =
-  operations['updateConfig']['responses']['200']['content']['application/json'];
+export type ConfigUpdateResponse = Shared.ConfigUpdateResponse;
 
-export type ConfigValidateRequest =
-  operations['validateConfigDraft']['requestBody']['content']['application/json'];
+export type ConfigValidateRequest = Shared.ConfigValidateRequest;
 
-export type ConfigValidationResponse =
-  operations['validateConfigDraft']['responses']['200']['content']['application/json'];
+export type ConfigValidationResponse = Shared.ConfigValidationResponse;
 
-export type ConfigExportResponse =
-  operations['exportConfig']['responses']['200']['content']['application/json'];
+export type ConfigExportResponse = Shared.ConfigExportResponse;
 
-export type RecipesResponse =
-  operations['listRecipes']['responses']['200']['content']['application/json'];
+export type RecipesResponse = Shared.RecipesListResponse;
 
-export type PluginsListResponse =
-  operations['listPlugins']['responses']['200']['content']['application/json'];
+export type PluginsListResponse = Shared.PluginsListResponse;
 
 export type PluginListItem =
-  PluginsListResponse[number];
+  Shared.PluginListItemResponse;
 
-export type PluginDetail =
-  components['schemas']['AnyPluginDetailResponse'];
+export type PluginDetail = Shared.AnyPluginDetailResponse;
 
-export type LoggingPluginDetail =
-  components['schemas']['LoggingPluginDetailResponse'];
+export type LoggingPluginDetail = Shared.LoggingPluginDetailResponse;
 
-export type RulesResponse =
-  operations['listRules']['responses']['200']['content']['application/json'];
+export type RulesResponse = Shared.RulesListResponse;
 
-export type CapabilitiesResponse =
-  operations['getCapabilities']['responses']['200']['content']['application/json'];
+export type CapabilitiesResponse = Shared.CapabilitiesResponse;
+
+export type LoggingConfig = Shared.LoggingConfig;
+
+export type CapturedEvent = Shared.CapturedEvent;
 
 export interface OpenApiReference {
   $ref: string;
@@ -141,86 +129,64 @@ export interface OpenApiDocument {
   };
 }
 
-export type MetricsJsonResponse =
-  operations['getMetricsJson']['responses']['200']['content']['application/json'];
+export type MetricsJsonResponse = Shared.MetricsJsonResponse;
 
-export type MetricsAlertsResponse =
-  operations['getMetricAlerts']['responses']['200']['content']['application/json'];
+export type MetricsAlertsResponse = Shared.MetricsAlertsResponse;
 
-export type MetricsTransitionsResponse =
-  operations['getMetricTransitions']['responses']['200']['content']['application/json'];
+export type MetricsTransitionsResponse = Shared.MetricsTransitionsResponse;
 
-export type MetricsTransitionsQuery =
-  NonNullable<operations['getMetricTransitions']['parameters']['query']>;
+export type MetricsTransitionsQuery = Shared.MetricsTransitionsQuery;
 
-export type MetricsAlertMuteRequest =
-  operations['muteMetricAlert']['requestBody']['content']['application/json'];
+export type MetricsAlertMuteRequest = Shared.MetricsAlertMuteRequest;
 
-export type MetricsAlertThresholdUpdateRequest =
-  operations['updateMetricAlertThreshold']['requestBody']['content']['application/json'];
+export type MetricsAlertThresholdUpdateRequest = Shared.MetricsAlertThresholdUpdateRequest;
 
-export type PluginConfigHistoryListResponse =
-  operations['listPluginConfigHistory']['responses']['200']['content']['application/json'];
+export type PluginConfigHistoryListResponse = Shared.PluginConfigHistoryListResponse;
 
 export type ConfigHistoryListResponse =
   PluginConfigHistoryListResponse;
 
-export type PluginConfigHistoryDiffResponse =
-  operations['diffPluginConfigHistory']['responses']['200']['content']['application/json'];
+export type PluginConfigHistoryDiffResponse = Shared.PluginConfigHistoryDiffResponse;
 
 export type ConfigHistoryDiffResponse =
   PluginConfigHistoryDiffResponse;
 
-export type PluginConfigHistoryRevisionResponse =
-  operations['getPluginConfigHistoryRevision']['responses']['200']['content']['application/json'];
+export type PluginConfigHistoryRevisionResponse = Shared.PluginConfigHistoryRevisionResponse;
 
 export type ConfigHistoryRevisionResponse =
   PluginConfigHistoryRevisionResponse;
 
-export type RuntimeActionRequest =
-  OptionalRequestJsonBody<'runPluginRuntimeAction'>;
+export type RuntimeActionRequest = Shared.PluginRuntimeActionRequest | undefined;
 
-export type RuntimeActionResponse =
-  operations['runPluginRuntimeAction']['responses']['200']['content']['application/json'];
+export type RuntimeActionResponse = Shared.LoggingRuntimeActionResponse;
 
-export type PreflightRequest =
-  OptionalRequestJsonBody<'runPluginPreflight'>;
+export type PreflightRequest = Shared.PluginPreflightRequest | undefined;
 
-export type PreflightResponse =
-  operations['runPluginPreflight']['responses']['200']['content']['application/json'];
+export type PreflightResponse = Shared.PluginPreflightResponse;
 
-export type PluginConfigApplyRequest =
-  RequestJsonBody<'applyPluginConfigHistory'>;
+export type PluginConfigApplyRequest = Shared.PluginConfigHistoryApplyRequest;
 
 export type ApplyConfigRequest =
   PluginConfigApplyRequest;
 
-export type PluginConfigApplyResponse =
-  operations['applyPluginConfigHistory']['responses']['200']['content']['application/json'];
+export type PluginConfigApplyResponse = Shared.PluginConfigMutationResponse;
 
 export type ApplyConfigResponse =
   PluginConfigApplyResponse;
 
-export type RecipeApplyRequest =
-  RequestJsonBody<'applyRecipe'>;
+export type RecipeApplyRequest = Shared.RecipeApplyRequest;
 
-export type RecipeApplyResponse =
-  operations['applyRecipe']['responses']['200']['content']['application/json'];
+export type RecipeApplyResponse = Shared.RecipeApplyResponse;
 
-export type RollbackConfigRequest =
-  OptionalRequestJsonBody<'rollbackPluginConfigHistory'>;
+export type RollbackConfigRequest = Shared.PluginConfigRollbackRequest | undefined;
 
-export type RollbackConfigResponse =
-  operations['rollbackPluginConfigHistory']['responses']['200']['content']['application/json'];
+export type RollbackConfigResponse = Shared.PluginConfigRollbackResponse;
 
-export type UpdatePluginConfigRequest =
-  RequestJsonBody<'updatePluginConfig'>;
+export type UpdatePluginConfigRequest = Shared.PluginConfigUpdateRequest;
 
-export type UpdatePluginConfigResponse =
-  operations['updatePluginConfig']['responses']['200']['content']['application/json'];
+export type UpdatePluginConfigResponse = Shared.PluginConfigMutationResponse;
 
-export type PluginToggleResponse =
-  operations['enablePlugin']['responses']['200']['content']['application/json'];
+export type PluginToggleResponse = Shared.PluginToggleResponse;
 
 export type RuleCreateRequest =
   RequestJsonBody<'createRule'>;
@@ -237,41 +203,28 @@ export type RuleUpdateResponse =
 export type RuleDeleteResponse =
   operations['deleteRule']['responses']['200']['content']['application/json'];
 
-export type RuleTestRequest =
-  RequestJsonBody<'testRule'>;
+export type RuleTestRequest = Shared.RuleTestRequest;
 
-export type RuleTestResponse =
-  operations['testRule']['responses']['200']['content']['application/json'];
+export type RuleTestResponse = Shared.RuleTestResponse;
 
-export type RecentEventsQuery =
-  NonNullable<operations['getRecentEvents']['parameters']['query']>;
+export type RecentEventsQuery = Shared.EventsRecentQuery;
 
-export type RecentEventsResponse =
-  operations['getRecentEvents']['responses']['200']['content']['application/json'];
+export type RecentEventsResponse = Shared.EventsRecentResponse;
 
-export type AggregateEventsQuery =
-  NonNullable<operations['getAggregateEvents']['parameters']['query']>;
+export type AggregateEventsQuery = Shared.EventsAggregateQuery;
 
-export type AggregateEventsResponse =
-  operations['getAggregateEvents']['responses']['200']['content']['application/json'];
+export type AggregateEventsResponse = Shared.EventsAggregateResponse;
 
-export type AuditEntriesQuery =
-  NonNullable<operations['getAuditEntries']['parameters']['query']>;
+export type AuditEntriesQuery = Shared.AuditEntriesQuery;
 
-export type AuditEntriesResponse =
-  operations['getAuditEntries']['responses']['200']['content']['application/json'];
+export type AuditEntriesResponse = Shared.AuditEntriesResponse;
 
-export type ClearEventsResponse =
-  operations['clearRecentEvents']['responses']['200']['content']['application/json'];
+export type ClearEventsResponse = Shared.EventsClearResponse;
 
-export type SimulateRequest =
-  RequestJsonBody<'simulateEvent'>;
+export type SimulateRequest = Shared.EventsSimulateRequest;
 
-export type SimulateResponse =
-  operations['simulateEvent']['responses']['200']['content']['application/json'];
+export type SimulateResponse = Shared.EventsSimulateResponse;
 
-export type PrivacyPreviewRequest =
-  RequestJsonBody<'previewPrivacy'>;
+export type PrivacyPreviewRequest = Shared.EventsPrivacyPreviewRequest;
 
-export type PrivacyPreviewResponse =
-  operations['previewPrivacy']['responses']['200']['content']['application/json'];
+export type PrivacyPreviewResponse = Shared.EventsPrivacyPreviewResponse;

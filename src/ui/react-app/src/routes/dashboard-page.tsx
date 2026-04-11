@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -26,6 +26,7 @@ import {
 } from '../hooks/use-operator-data.js';
 import { asConfigSnapshot, recentEventsQueryOptions } from '../lib/api.js';
 import { cn, formatNumber, formatRelativeTime, formatUptimeMs, safeJsonStringify } from '../lib/format.js';
+import { countRemoteDestinations } from '../lib/runtime.js';
 import { buildSetupProgress } from '../lib/setup-progress.js';
 import {
   PANEL_LINK_CLASS,
@@ -148,20 +149,6 @@ const WELCOME_PATH_CARD_CLASS =
   'grid gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-3 py-2.5 text-inherit no-underline text-[0.875rem] transition-colors hover:border-[var(--border)] hover:bg-[var(--surface-hover)] hover:text-[var(--accent-deep)]';
 const QUICK_LINK_GRID_CLASS = 'grid gap-0';
 
-function countDestinations(runtime: NonNullable<ReturnType<typeof useLoggingPluginQuery>['data']>['runtime'] | undefined): number {
-  if (!runtime?.channels) {
-    return 0;
-  }
-
-  return (['default', 'audit'] as const).reduce((total, channelName) => {
-    const channel = runtime.channels[channelName];
-    return total
-      + (channel?.remote?.http?.destinations?.length ?? 0)
-      + (channel?.remote?.otlp?.destinations?.length ?? 0)
-      + (channel?.remote?.sinks?.reduce((count, sink) => count + (sink.destinations?.length ?? 0), 0) ?? 0);
-  }, 0);
-}
-
 function isDefaultLocalOnlyConfig(config: LoggingConfig | undefined): boolean {
   if (!config) {
     return false;
@@ -199,6 +186,29 @@ function countCapabilities(
   return categories?.reduce((total, category) => total + category.capabilities.length, 0) ?? 0;
 }
 
+function getChannelConfigSummary(
+  channelName: 'default' | 'audit',
+  config: LoggingConfig | undefined,
+): {
+  preset: string;
+  schemaProfile: string;
+  level: string;
+} {
+  if (channelName === 'audit') {
+    return {
+      preset: config?.audit?.preset ?? config?.preset ?? 'service',
+      schemaProfile: config?.audit?.schemaProfile ?? config?.schemaProfile ?? 'aetheros',
+      level: config?.audit?.level ?? config?.level ?? 'info',
+    };
+  }
+
+  return {
+    preset: config?.preset ?? 'service',
+    schemaProfile: config?.schemaProfile ?? 'aetheros',
+    level: config?.level ?? 'info',
+  };
+}
+
 // ── Bottom status strip item ──────────────────────────────────────────────────
 function StatusItem({
   label,
@@ -210,7 +220,7 @@ function StatusItem({
   value: string;
   detail?: string;
   tone?: 'default' | 'success' | 'warning' | 'error';
-}): JSX.Element {
+}): ReactElement {
   return (
     <div className={STATUS_ITEM_CLASS}>
       <p className={STATUS_LABEL_CLASS}>{label}</p>
@@ -227,7 +237,7 @@ function StatusItem({
   );
 }
 
-export function DashboardPage(): JSX.Element {
+export function DashboardPage(): ReactElement {
   const healthQuery = useHealthQuery();
   const configQuery = useConfigQuery();
   const pluginQuery = useLoggingPluginQuery();
@@ -242,7 +252,7 @@ export function DashboardPage(): JSX.Element {
   const config = pluginQuery.data?.config;
   const runtime = pluginQuery.data?.runtime;
   const alertsSummary = alertsQuery.data?.summary;
-  const remoteDestinations = countDestinations(runtime);
+  const remoteDestinations = countRemoteDestinations(runtime);
   const recentEvents = recentEventsQuery.data?.events ?? [];
   const latestEvent = recentEvents[0];
   const latestReachabilityEvent = useMemo(() => getLatestReachabilityEvent(recentEvents), [recentEvents]);
@@ -488,6 +498,7 @@ export function DashboardPage(): JSX.Element {
               <div className={LIST_STACK_CLASS}>
                 {(['default', 'audit'] as const).map((channelName) => {
                   const channel = runtime.channels[channelName];
+                  const channelConfigSummary = getChannelConfigSummary(channelName, config);
                   if (!channel) {
                     return null;
                   }
@@ -496,7 +507,7 @@ export function DashboardPage(): JSX.Element {
                       <div>
                         <strong className="text-[0.88rem]">{channelName === 'default' ? 'Default channel' : 'Audit channel'}</strong>
                         <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">
-                          {channel.preset} preset · {channel.schemaProfile} schema · {channel.level} level
+                          {channelConfigSummary.preset} preset · {channelConfigSummary.schemaProfile} schema · {channelConfigSummary.level} level
                         </p>
                       </div>
                       <div className={LIST_ROW_TAGS_CLASS}>

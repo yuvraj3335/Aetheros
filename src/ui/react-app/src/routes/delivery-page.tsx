@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { ConfirmationDialog } from '../components/confirmation-dialog.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
-import { OPERATOR_QUERY_KEYS, runRuntimeAction } from '../lib/api.js';
+import { OPERATOR_QUERY_KEYS, readApiErrorMessage, runRuntimeAction } from '../lib/api.js';
 import { formatBytes, formatNumber, formatPercent } from '../lib/format.js';
 import { collectDestinationRecords, type DestinationRecord } from '../lib/runtime.js';
+import type { RuntimeActionRequest } from '../types/api.js';
 import {
   BODY_TEXT_CLASS,
   BUTTON_ROW_CLASS,
@@ -44,12 +45,11 @@ import {
   PressureBadge,
 } from '../components/ui.js';
 
-interface ActionTarget {
+type DeliveryRuntimeAction = 'pause' | 'resume' | 'flush' | 'replay' | 'test';
+
+type ActionTarget = NonNullable<RuntimeActionRequest> & {
   channel: 'default' | 'audit';
-  transport?: 'http' | 'otlp';
-  destinationId?: string;
-  sinkId?: string;
-}
+};
 
 interface DeliveryRow {
   id: string;
@@ -86,9 +86,7 @@ interface DeliveryManagerTarget {
 type ActionResponse = Awaited<ReturnType<typeof runRuntimeAction>>;
 
 function getActionError(response: ActionResponse, fallback: string): string {
-  return response.body && 'error' in response.body
-    ? response.body.error
-    : fallback;
+  return readApiErrorMessage(response.body) ?? fallback;
 }
 
 function buildActionTarget(record: DestinationRecord): ActionTarget {
@@ -224,7 +222,7 @@ function getChannelTargets(
   ];
 }
 
-export function DeliveryPage(): JSX.Element {
+export function DeliveryPage(): ReactElement {
   const queryClient = useQueryClient();
   const pluginQuery = useLoggingPluginQuery();
   const { pushToast } = useToast();
@@ -289,11 +287,11 @@ export function DeliveryPage(): JSX.Element {
   };
 
   const handleAction = async (
-    action: 'pause' | 'resume' | 'flush',
+    action: DeliveryRuntimeAction,
     targets: ActionTarget[],
     scopeLabel: string,
-    actionLabel = action,
-  ) => {
+    actionLabel: string = action,
+  ): Promise<void> => {
     if (targets.length === 0) {
       pushToast(`No delivery managers are ready to ${actionLabel}.`, 'warning');
       return;
@@ -302,7 +300,7 @@ export function DeliveryPage(): JSX.Element {
     setPendingAction(action);
     try {
       const responses = await Promise.all(
-        targets.map((target) => runRuntimeAction(action, target as Record<string, unknown>)),
+        targets.map((target) => runRuntimeAction(action, target)),
       );
       const failures = responses.filter((response) => !response.ok);
 

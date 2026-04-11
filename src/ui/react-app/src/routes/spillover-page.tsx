@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { ConfirmationDialog } from '../components/confirmation-dialog.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { useLoggingPluginQuery } from '../hooks/use-operator-data.js';
-import { runRuntimeAction } from '../lib/api.js';
+import { readApiErrorMessage, runRuntimeAction } from '../lib/api.js';
 import { formatBytes, formatNumber, formatPercent } from '../lib/format.js';
 import { collectDestinationRecords, type DestinationRecord } from '../lib/runtime.js';
 import { useToast } from '../lib/toast-context.js';
+import type { RuntimeActionRequest } from '../types/api.js';
 import {
   Badge,
   Button,
@@ -62,12 +63,9 @@ interface SpilloverDestinationRow {
   };
 }
 
-interface SpilloverActionTarget {
+type SpilloverActionTarget = NonNullable<RuntimeActionRequest> & {
   channel: 'default' | 'audit';
-  transport?: 'http' | 'otlp';
-  sinkId?: string;
-  destinationId?: string;
-}
+};
 
 interface SpilloverTableRow extends SpilloverDestinationRow {
   key: string;
@@ -110,9 +108,7 @@ function collectSpilloverDestinations(operations: SpilloverOperations | undefine
 }
 
 function getActionError(response: ActionResponse, fallback: string): string {
-  return response.body && 'error' in response.body
-    ? response.body.error
-    : fallback;
+  return readApiErrorMessage(response.body) ?? fallback;
 }
 
 function buildDestinationActionTarget(row: SpilloverDestinationRow): SpilloverActionTarget | null {
@@ -234,7 +230,7 @@ function buildSpilloverTableRow(
   };
 }
 
-export function SpilloverPage(): JSX.Element {
+export function SpilloverPage(): ReactElement {
   const pluginQuery = useLoggingPluginQuery();
   const { pushToast } = useToast();
   const [pendingAction, setPendingAction] = useState<string | null>(null);

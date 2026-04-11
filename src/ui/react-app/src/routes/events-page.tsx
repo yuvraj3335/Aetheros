@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useDeferredValue, useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState, useTransition, type ReactElement, type ReactNode } from 'react';
 import type { CapturedEvent } from '../../../../shared/api-types.js';
 import { ConfirmationDialog } from '../components/confirmation-dialog.js';
 import {
@@ -60,7 +60,7 @@ const TRENDS_TOP_PATHS = '8';
 
 // ─── Page ──────────────────────────────────────────────────────────────────
 
-export function EventsPage(): JSX.Element {
+export function EventsPage(): ReactElement {
   const queryClient = useQueryClient();
   const { eventFilters, setEventFilters, resetEventFilters, pushToast } = useOperatorUiState();
   const [selectedEventSeq, setSelectedEventSeq] = useState<number | null>(null);
@@ -594,7 +594,7 @@ function LiveStatChip({
   label: string;
   value: string;
   tone?: 'error' | 'accent';
-}): JSX.Element {
+}): ReactElement {
   return (
     <span className="inline-flex items-baseline gap-1.5">
       <span className="text-[0.75rem] text-[var(--text-muted)]">{label}</span>
@@ -636,7 +636,7 @@ function EventsFilterToolbar({
   onToggleFilters(): void;
   resetEventFilters(): void;
   setEventFilters(update: Partial<EventFilterState>): void;
-}): JSX.Element {
+}): ReactElement {
   return (
     <div className="grid gap-3">
       <div className="flex items-center gap-3">
@@ -737,7 +737,7 @@ function EventsFilterToolbar({
   );
 }
 
-function CompactFilterField({ label, children }: { label: string; children: ReactNode }): JSX.Element {
+function CompactFilterField({ label, children }: { label: string; children: ReactNode }): ReactElement {
   return (
     <div className="grid gap-1">
       <label className="text-[0.75rem] font-medium text-[var(--text-muted)]">{label}</label>
@@ -756,7 +756,7 @@ function EventListEmpty({
   title: string;
   message: string;
   action?: ReactNode;
-}): JSX.Element {
+}): ReactElement {
   return (
     <div className="flex flex-col items-center justify-center rounded-[var(--radius-md)] border border-dashed border-[var(--border-subtle)] py-12 text-center">
       {icon === 'loading' && (
@@ -783,7 +783,7 @@ function PayloadInspector({
   event: CapturedEvent | null;
   position: number;
   total: number;
-}): JSX.Element {
+}): ReactElement {
   const [activeTab, setActiveTab] = useState<'payload' | 'meta'>('payload');
 
   if (!event) {
@@ -903,7 +903,7 @@ function EventTrendsWorkspace({
   stats?: AggregateEventsResponse['stats'];
   summary?: AggregateEventsResponse['summary'];
   unavailable: boolean;
-}): JSX.Element {
+}): ReactElement {
   if (loading) {
     return (
       <EmptyState
@@ -1042,7 +1042,7 @@ function EventTrendsWorkspace({
   );
 }
 
-function RailSection({ title, children }: { title: string; children: ReactNode }): JSX.Element {
+function RailSection({ title, children }: { title: string; children: ReactNode }): ReactElement {
   return (
     <div className="grid gap-2">
       <p className="m-0 text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">{title}</p>
@@ -1051,7 +1051,7 @@ function RailSection({ title, children }: { title: string; children: ReactNode }
   );
 }
 
-function BucketList({ items, emptyMessage }: { items: EventSummaryBucket[]; emptyMessage: string }): JSX.Element {
+function BucketList({ items, emptyMessage }: { items: EventSummaryBucket[]; emptyMessage: string }): ReactElement {
   if (items.length === 0) {
     return <p className="text-[0.8rem] text-[var(--text-muted)]">{emptyMessage}</p>;
   }

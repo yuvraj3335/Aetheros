@@ -9,7 +9,7 @@ import {
   resetOperatorUiTestState,
 } from './test-helpers.js';
 
-async function expectGuardrails(container: HTMLElement, selectors: string[]): Promise<void> {
+async function expectGuardrails(container: HTMLElement, selectors: readonly string[]): Promise<void> {
   await waitFor(() => {
     selectors.forEach((selector) => {
       expect(container.querySelector(selector), `Expected layout hook "${selector}" to be present`).not.toBeNull();

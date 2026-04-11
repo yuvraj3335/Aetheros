@@ -427,13 +427,13 @@ describe('React operator UI pages', () => {
 
   it('enables file outputs from the capability catalog once a file path is configured', async () => {
     const fixtures = createOperatorUiFixtures();
-    fixtures.config.plugins.logging.config.outputs.file = {
+    (fixtures.config.plugins.logging.config.outputs ??= {}).file = {
       enabled: false,
       path: './logs/application.log',
       frequency: 'daily',
       maxFiles: 7,
     };
-    fixtures.plugin.config.outputs.file = {
+    (fixtures.plugin.config.outputs ??= {}).file = {
       enabled: false,
       path: './logs/application.log',
       frequency: 'daily',
@@ -981,13 +981,13 @@ describe('React operator UI pages', () => {
 
   it('disables inherited file output in the setup preview when file logging is turned off', async () => {
     const fixtures = createOperatorUiFixtures();
-    fixtures.config.plugins.logging.config.outputs.file = {
+    (fixtures.config.plugins.logging.config.outputs ??= {}).file = {
       enabled: true,
       path: './logs/inherited.log',
       frequency: 'hourly',
       maxFiles: 7,
     };
-    fixtures.plugin.config.outputs.file = {
+    (fixtures.plugin.config.outputs ??= {}).file = {
       enabled: true,
       path: './logs/inherited.log',
       frequency: 'hourly',

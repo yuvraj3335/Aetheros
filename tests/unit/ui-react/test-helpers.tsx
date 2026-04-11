@@ -8,6 +8,11 @@ import { load } from 'js-yaml';
 import { vi } from 'vitest';
 import { getBuiltInConfigRecipe, listBuiltInConfigRecipes } from '../../../src/admin/recipes/library.js';
 import { getConfigDiagnostics } from '../../../src/config/diagnostics.js';
+import type {
+  LoggingConfig,
+  MetricsAlertsResponse,
+  PluginConfigHistoryListResponse,
+} from '../../../src/shared/api-types.js';
 import { getCapabilityCatalog } from '../../../src/ui/capabilities.js';
 import { OperatorUiApp } from '../../../src/ui/react-app/src/app.js';
 import { resetAdminAuthStateForTests } from '../../../src/ui/react-app/src/lib/admin-auth.js';
@@ -31,11 +36,63 @@ function clone<TValue>(value: TValue): TValue {
   return JSON.parse(JSON.stringify(value)) as TValue;
 }
 
+type DeepWiden<TValue> =
+  TValue extends string ? string
+    : TValue extends number ? number
+      : TValue extends boolean ? boolean
+        : TValue extends Array<infer TItem> ? Array<DeepWiden<TItem>>
+          : TValue extends ReadonlyArray<infer TItem> ? Array<DeepWiden<TItem>>
+            : TValue extends object ? { -readonly [TKey in keyof TValue]: DeepWiden<TValue[TKey]> }
+              : TValue;
+
+interface FixtureRule {
+  id: string;
+  plugin: string;
+  enabled: boolean;
+  match: Record<string, unknown>;
+  config: Record<string, unknown>;
+  delivery: Record<string, unknown>;
+  stats: {
+    totalMatches: number;
+    lastMatchAt: string | number | null;
+  };
+  deliverySummary: {
+    outputs: Array<{
+      destinationId: string;
+    }>;
+  };
+}
+
+interface FixtureBufferStats {
+  enabled: boolean;
+  bufferSize: number;
+  currentCount: number;
+  totalCaptured: number;
+  oldestSeq: number | null;
+  newestSeq: number | null;
+}
+
 const OPEN_API_DOCUMENT = load(
   readFileSync(path.resolve(process.cwd(), 'openapi/admin-api.yaml'), 'utf8'),
 ) as Record<string, unknown>;
 
-const LOGGING_CONFIG = {
+interface SpilloverDestinationFixture {
+  id?: string;
+  destinationId?: string;
+  channel?: 'default' | 'audit';
+  transport?: 'http' | 'otlp' | 'sinks';
+  sinkId?: string;
+  spilloverEnabled?: boolean;
+  spilloverItems?: number;
+  spilloverBytes?: number;
+  status?: string;
+  actions?: {
+    canReplay?: boolean;
+    canPurge?: boolean;
+  };
+}
+
+const LOGGING_CONFIG: LoggingConfig = {
   preset: 'service',
   level: 'info',
   schemaProfile: 'aetheros',
@@ -80,8 +137,10 @@ const LOGGING_CONFIG = {
     },
     sinks: {
       'buffered-http': {
-        retry: {
-          maxAttempts: 5,
+        config: {
+          retry: {
+            maxAttempts: 5,
+          },
         },
       },
     },
@@ -143,6 +202,27 @@ const LOGGING_CONFIG = {
   },
 };
 
+const BASE_SPILLOVER_DESTINATIONS: SpilloverDestinationFixture[] = [
+  {
+    channel: 'default',
+    transport: 'http',
+    destinationId: 'primary-http',
+    spilloverEnabled: true,
+    spilloverItems: 8,
+    spilloverBytes: 2048,
+    status: 'backlogged',
+  },
+  {
+    channel: 'audit',
+    transport: 'otlp',
+    destinationId: 'primary-otlp',
+    spilloverEnabled: false,
+    spilloverItems: 0,
+    spilloverBytes: 0,
+    status: 'healthy',
+  },
+];
+
 const DEFAULT_ALERT_THRESHOLDS = {
   queueDepthPct: { warning: 75, critical: 90 },
   spilloverDepthPct: { warning: 60, critical: 85 },
@@ -152,17 +232,102 @@ const DEFAULT_ALERT_THRESHOLDS = {
   degradedDestinations: { warning: 1, critical: 2 },
 };
 
+const BASE_ACTIVE_ALERTS: MetricsAlertsResponse['alerts'] = [
+  {
+    id: 'default-http-primary-http-queue-depth',
+    metric: 'queueDepthPct',
+    severity: 'warning',
+    scope: 'destination',
+    channel: 'default',
+    transport: 'http',
+    destinationId: 'primary-http',
+    label: 'Default HTTP primary-http',
+    unit: 'pct',
+    current: 82.5,
+    threshold: 75,
+    message: 'Default HTTP primary-http queue depth is 82.5% of capacity, breaching the configured warning threshold.',
+    guidance: 'Queue pressure is above the configured posture. Check downstream latency, flush cadence, and queue sizing before requests start shedding logs.',
+  },
+  {
+    id: 'default-degraded-destinations',
+    metric: 'degradedDestinations',
+    severity: 'warning',
+    scope: 'channel',
+    channel: 'default',
+    label: 'Default degraded destinations',
+    unit: 'count',
+    current: 1,
+    threshold: 1,
+    message: 'Default has 1 degraded destination, breaching the configured warning threshold.',
+    guidance: 'One or more destinations are degraded. Use the delivery test action or preflight checks to confirm endpoint reachability, credentials, and TLS posture before traffic piles up.',
+  },
+];
+
+const BASE_CONFIG_HISTORY_REVISIONS: PluginConfigHistoryListResponse['revisions'] = [
+  {
+    id: 'logging-cfg-3',
+    sequence: 3,
+    createdAt: '2026-03-29T10:30:00.000Z',
+    source: 'operator-ui',
+    actor: 'operator-ui',
+    changeSummary: 'Adjusted outputs',
+    baseRevisionId: 'logging-cfg-2',
+    rollbackTargetId: null,
+    isCurrent: true,
+    diffSummary: { total: 2, added: 1, removed: 0, changed: 1 },
+    samplePaths: ['outputs.http[0]'],
+  },
+  {
+    id: 'logging-cfg-2',
+    sequence: 2,
+    createdAt: '2026-03-29T09:30:00.000Z',
+    source: 'operator-ui',
+    actor: 'operator-ui',
+    changeSummary: 'Enabled spillover',
+    baseRevisionId: 'logging-cfg-1',
+    rollbackTargetId: null,
+    isCurrent: false,
+    diffSummary: { total: 1, added: 1, removed: 0, changed: 0 },
+    samplePaths: ['delivery.spillover'],
+  },
+];
+
+const BASE_RULES: FixtureRule[] = [
+  {
+    id: 'rule-checkout',
+    plugin: 'logging',
+    enabled: true,
+    match: {
+      path: '/checkout',
+      methods: ['POST'],
+    },
+    config: {
+      level: 'warn',
+    },
+    delivery: {
+      outputs: ['primary-http'],
+    },
+    stats: {
+      totalMatches: 14,
+      lastMatchAt: '2026-03-29T10:20:00.000Z',
+    },
+    deliverySummary: {
+      outputs: [{ destinationId: 'primary-http' }],
+    },
+  },
+];
+
 const BASE_FIXTURE_RESPONSES = {
   health: {
     status: 'ok',
     uptime: 1200,
     plugins: 1,
-    upstreamReachable: true,
+    upstreamReachable: true as boolean | null,
   },
   config: {
     server: { port: 3000, host: '127.0.0.1', trustProxy: false, bufferRequestBody: false, maxRequestBodyBytes: 1048576 },
     proxy: { target: 'http://127.0.0.1:8080', timeout: 30000, changeOrigin: true, xfwd: true },
-    admin: { port: 9090, enabled: true },
+    admin: { port: 9090, enabled: true, http: {}, rateLimit: {} },
     plugins: {
       logging: {
         enabled: true,
@@ -170,7 +335,7 @@ const BASE_FIXTURE_RESPONSES = {
         config: LOGGING_CONFIG,
       },
     },
-    rules: [],
+    rules: [] as FixtureRule[],
   },
   plugin: {
     name: 'logging',
@@ -208,7 +373,7 @@ const BASE_FIXTURE_RESPONSES = {
         totalCaptured: 18,
         oldestSeq: 101,
         newestSeq: 103,
-      },
+      } as FixtureBufferStats,
       spilloverOperations: {
         summary: {
           status: 'warning',
@@ -218,26 +383,7 @@ const BASE_FIXTURE_RESPONSES = {
           totalSpooledBytes: 2048,
           guidance: ['Replay buffered traffic once downstream delivery recovers.'],
         },
-        destinations: [
-          {
-            channel: 'default',
-            transport: 'http',
-            destinationId: 'primary-http',
-            spilloverEnabled: true,
-            spilloverItems: 8,
-            spilloverBytes: 2048,
-            status: 'backlogged',
-          },
-          {
-            channel: 'audit',
-            transport: 'otlp',
-            destinationId: 'primary-otlp',
-            spilloverEnabled: false,
-            spilloverItems: 0,
-            spilloverBytes: 0,
-            status: 'healthy',
-          },
-        ],
+        destinations: clone(BASE_SPILLOVER_DESTINATIONS),
       },
       channels: {
         default: {
@@ -408,30 +554,7 @@ const BASE_FIXTURE_RESPONSES = {
       },
     },
   },
-  rules: [
-    {
-      id: 'rule-checkout',
-      plugin: 'logging',
-      enabled: true,
-      match: {
-        path: '/checkout',
-        methods: ['POST'],
-      },
-      config: {
-        level: 'warn',
-      },
-      delivery: {
-        outputs: ['primary-http'],
-      },
-      stats: {
-        totalMatches: 14,
-        lastMatchAt: '2026-03-29T10:20:00.000Z',
-      },
-      deliverySummary: {
-        outputs: [{ destinationId: 'primary-http' }],
-      },
-    },
-  ],
+  rules: clone(BASE_RULES),
   capabilities: getCapabilityCatalog(),
   recipes: {
     recipes: listBuiltInConfigRecipes(),
@@ -504,36 +627,7 @@ const BASE_FIXTURE_RESPONSES = {
         warningAlerts: 2,
         criticalAlerts: 0,
         guidance: ['Review queue depth before enabling more outputs.'],
-        alerts: [
-          {
-            id: 'default-http-primary-http-queue-depth',
-            metric: 'queueDepthPct',
-            severity: 'warning',
-            scope: 'destination',
-            channel: 'default',
-            transport: 'http',
-            destinationId: 'primary-http',
-            label: 'Default HTTP primary-http',
-            unit: 'pct',
-            current: 82.5,
-            threshold: 75,
-            message: 'Default HTTP primary-http queue depth is 82.5% of capacity, breaching the configured warning threshold.',
-            guidance: 'Queue pressure is above the configured posture. Check downstream latency, flush cadence, and queue sizing before requests start shedding logs.',
-          },
-          {
-            id: 'default-degraded-destinations',
-            metric: 'degradedDestinations',
-            severity: 'warning',
-            scope: 'channel',
-            channel: 'default',
-            label: 'Default degraded destinations',
-            unit: 'count',
-            current: 1,
-            threshold: 1,
-            message: 'Default has 1 degraded destination, breaching the configured warning threshold.',
-            guidance: 'One or more destinations are degraded. Use the delivery test action or preflight checks to confirm endpoint reachability, credentials, and TLS posture before traffic piles up.',
-          },
-        ],
+        alerts: clone(BASE_ACTIVE_ALERTS),
       },
       audit: {
         observed: false,
@@ -541,40 +635,11 @@ const BASE_FIXTURE_RESPONSES = {
         activeAlerts: 0,
         warningAlerts: 0,
         criticalAlerts: 0,
-        guidance: [],
-        alerts: [],
+        guidance: [] as string[],
+        alerts: [] as MetricsAlertsResponse['alerts'],
       },
     },
-    alerts: [
-      {
-        id: 'default-http-primary-http-queue-depth',
-        metric: 'queueDepthPct',
-        severity: 'warning',
-        scope: 'destination',
-        channel: 'default',
-        transport: 'http',
-        destinationId: 'primary-http',
-        label: 'Default HTTP primary-http',
-        unit: 'pct',
-        current: 82.5,
-        threshold: 75,
-        message: 'Default HTTP primary-http queue depth is 82.5% of capacity, breaching the configured warning threshold.',
-        guidance: 'Queue pressure is above the configured posture. Check downstream latency, flush cadence, and queue sizing before requests start shedding logs.',
-      },
-      {
-        id: 'default-degraded-destinations',
-        metric: 'degradedDestinations',
-        severity: 'warning',
-        scope: 'channel',
-        channel: 'default',
-        label: 'Default degraded destinations',
-        unit: 'count',
-        current: 1,
-        threshold: 1,
-        message: 'Default has 1 degraded destination, breaching the configured warning threshold.',
-        guidance: 'One or more destinations are degraded. Use the delivery test action or preflight checks to confirm endpoint reachability, credentials, and TLS posture before traffic piles up.',
-      },
-    ],
+    alerts: clone(BASE_ACTIVE_ALERTS),
     recommendations: [
       {
         name: 'Queue depth warning',
@@ -588,34 +653,7 @@ const BASE_FIXTURE_RESPONSES = {
     currentRevisionId: 'logging-cfg-3',
     totalRevisions: 3,
     maxRevisions: 25,
-    revisions: [
-      {
-        id: 'logging-cfg-3',
-        sequence: 3,
-        createdAt: '2026-03-29T10:30:00.000Z',
-        source: 'operator-ui',
-        actor: 'operator-ui',
-        changeSummary: 'Adjusted outputs',
-        baseRevisionId: 'logging-cfg-2',
-        rollbackTargetId: null,
-        isCurrent: true,
-        diffSummary: { total: 2, added: 1, removed: 0, changed: 1 },
-        samplePaths: ['outputs.http[0]'],
-      },
-      {
-        id: 'logging-cfg-2',
-        sequence: 2,
-        createdAt: '2026-03-29T09:30:00.000Z',
-        source: 'operator-ui',
-        actor: 'operator-ui',
-        changeSummary: 'Enabled spillover',
-        baseRevisionId: 'logging-cfg-1',
-        rollbackTargetId: null,
-        isCurrent: false,
-        diffSummary: { total: 1, added: 1, removed: 0, changed: 0 },
-        samplePaths: ['delivery.spillover'],
-      },
-    ],
+    revisions: clone(BASE_CONFIG_HISTORY_REVISIONS),
   },
   recentEvents: {
     ok: true,
@@ -664,7 +702,7 @@ const BASE_FIXTURE_RESPONSES = {
       totalCaptured: 18,
       oldestSeq: 101,
       newestSeq: 103,
-    },
+    } as FixtureBufferStats,
   },
   auditEntries: {
     entries: [
@@ -706,7 +744,7 @@ const BASE_FIXTURE_RESPONSES = {
   },
 };
 
-type FixtureResponses = typeof BASE_FIXTURE_RESPONSES;
+type FixtureResponses = DeepWiden<typeof BASE_FIXTURE_RESPONSES>;
 type MockFetchOverride = (
   requestUrl: URL,
   method: string,
@@ -1013,14 +1051,16 @@ export function createOperatorUiFixtures(): FixtureResponses {
 
 export function createFirstRunOperatorUiFixtures(): FixtureResponses {
   const fixtures = createOperatorUiFixtures();
+  const configOutputs = (fixtures.config.plugins.logging.config.outputs ??= {});
+  const pluginOutputs = (fixtures.plugin.config.outputs ??= {});
 
-  fixtures.config.plugins.logging.config.outputs.http = [];
-  fixtures.config.plugins.logging.config.outputs.otlp = [];
-  fixtures.config.plugins.logging.config.outputs.sinks = [];
+  configOutputs.http = [];
+  configOutputs.otlp = [];
+  configOutputs.sinks = [];
 
-  fixtures.plugin.config.outputs.http = [];
-  fixtures.plugin.config.outputs.otlp = [];
-  fixtures.plugin.config.outputs.sinks = [];
+  pluginOutputs.http = [];
+  pluginOutputs.otlp = [];
+  pluginOutputs.sinks = [];
 
   fixtures.plugin.runtime.deliveryHealth = {
     overallHealth: 'unconfigured',
@@ -1122,7 +1162,7 @@ export function createFirstRunNoTrafficOperatorUiFixtures(): FixtureResponses {
 
 function appendConfigHistoryRevision(
   fixtures: FixtureResponses,
-  nextConfig: typeof BASE_FIXTURE_RESPONSES.plugin.config,
+  nextConfig: LoggingConfig,
   options: {
     actor?: string;
     changeSummary?: string;
@@ -1580,10 +1620,10 @@ export function installOperatorUiMocks(
         ? JSON.parse(init.body) as {
             actor?: string;
             changeSummary?: string;
-            config?: typeof fixtures.plugin.config;
+            config?: LoggingConfig;
           }
         : {};
-      const nextConfig = clone((body.config ?? fixtures.plugin.config) as typeof fixtures.plugin.config);
+      const nextConfig = clone((body.config ?? fixtures.plugin.config) as LoggingConfig);
       const revision = appendConfigHistoryRevision(fixtures, nextConfig, {
         actor: body.actor,
         changeSummary: body.changeSummary,
@@ -1630,7 +1670,7 @@ export function installOperatorUiMocks(
       const body = typeof init?.body === 'string'
         ? JSON.parse(init.body) as { actor?: string; changeSummary?: string }
         : {};
-      const revision = appendConfigHistoryRevision(fixtures, fixtures.plugin.config, {
+      const revision = appendConfigHistoryRevision(fixtures, fixtures.plugin.config as LoggingConfig, {
         actor: body.actor,
         changeSummary: body.changeSummary ?? `Rolled back to ${revisionId}`,
         source: 'rollback',
@@ -1955,5 +1995,11 @@ function normalizeSimulationTarget(target: {
     return null;
   }
 
-  return target;
+  return {
+    kind: target.kind,
+    transport: target.transport,
+    ...(target.id ? { id: target.id } : {}),
+    ...(target.name ? { name: target.name } : {}),
+    ...(target.sinkType ? { sinkType: target.sinkType } : {}),
+  };
 }

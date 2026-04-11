@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Badge,
@@ -24,6 +24,7 @@ import {
   metricsTransitionsQueryOptions,
   muteMetricAlertSafe,
   OPERATOR_QUERY_KEYS,
+  readApiErrorMessage,
   updateMetricAlertThresholdSafe,
 } from '../lib/api.js';
 import { formatMs, formatNumber, formatPercent, formatTime } from '../lib/format.js';
@@ -79,9 +80,7 @@ type AlertRow = MetricsAlertsResponse['alerts'][number];
 type AlertActionResponse = Awaited<ReturnType<typeof muteMetricAlertSafe>>;
 
 function getAlertActionError(response: AlertActionResponse, fallback: string): string {
-  return response.body && 'error' in response.body
-    ? response.body.error
-    : fallback;
+  return readApiErrorMessage(response.body) ?? fallback;
 }
 
 function formatAlertValue(value: number, unit: AlertRow['unit']): string {
@@ -124,7 +123,7 @@ function buildAlertMeta(row: AlertRow): string[] {
   ].filter((item): item is string => Boolean(item));
 }
 
-export function MetricsPage(): JSX.Element {
+export function MetricsPage(): ReactElement {
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const [thresholdDialogAlert, setThresholdDialogAlert] = useState<AlertRow | null>(null);
@@ -212,7 +211,13 @@ export function MetricsPage(): JSX.Element {
       return;
     }
 
-    syncAlertsQuery(response.body);
+    const nextAlerts = response.body;
+    if (!nextAlerts || 'error' in nextAlerts) {
+      pushToast(`Failed to mute ${alert.label}.`, 'error');
+      return;
+    }
+
+    syncAlertsQuery(nextAlerts);
     pushToast(`Muted ${alert.label} for 1 hour.`, 'success');
   };
 
@@ -234,7 +239,13 @@ export function MetricsPage(): JSX.Element {
       return;
     }
 
-    syncAlertsQuery(response.body);
+    const nextAlerts = response.body;
+    if (!nextAlerts || 'error' in nextAlerts) {
+      pushToast(`Failed to update the threshold for ${thresholdDialogAlert.label}.`, 'error');
+      return;
+    }
+
+    syncAlertsQuery(nextAlerts);
     await invalidateThresholdDependencies();
     pushToast(`Updated the threshold for ${thresholdDialogAlert.label}.`, 'success');
     closeThresholdDialog();
@@ -690,14 +701,14 @@ export function MetricsPage(): JSX.Element {
   );
 }
 
-function readMetricTotal(metrics: NonNullable<ReturnType<typeof metricsQueryOptions>['queryFn'] extends () => infer T ? Awaited<T> : never>, name: string): number {
+function readMetricTotal(metrics: MetricsJsonResponse, name: string): number {
   const metricSeries = Array.isArray(metrics.metrics) ? metrics.metrics : [];
   return metricSeries
     .filter((metric) => metric.name === name)
     .reduce((sum, metric) => sum + metric.value, 0);
 }
 
-function buildDestinationMetricRows(metrics: NonNullable<ReturnType<typeof metricsQueryOptions>['queryFn'] extends () => infer T ? Awaited<T> : never>): DestinationMetricRow[] {
+function buildDestinationMetricRows(metrics: MetricsJsonResponse): DestinationMetricRow[] {
   const rows = new Map<string, DestinationMetricRow>();
   const metricSeries = Array.isArray(metrics.metrics) ? metrics.metrics : [];
 
@@ -712,7 +723,7 @@ function buildDestinationMetricRows(metrics: NonNullable<ReturnType<typeof metri
       channel: metric.labels.channel ?? 'default',
       transport: metric.labels.transport ?? 'http',
       destinationId: metric.labels.destination,
-      metrics: {},
+      metrics: {} as Record<string, number>,
     };
 
     if (metric.name === 'aetheros_delivery_health' && metric.value === 1 && metric.labels.state) {
