@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveNpmCommand } from './cli-command.ts';
 
 type AuditMetadata = {
   vulnerabilities?: {
@@ -22,7 +23,7 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const defaultOutputPath = path.join(rootDir, 'reports', 'npm-audit.json');
 const configuredOutputPath = process.env.AETHEROS_NPM_AUDIT_REPORT_PATH;
 const outputPath = configuredOutputPath ? path.resolve(rootDir, configuredOutputPath) : defaultOutputPath;
-const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const npmCommand = resolveNpmCommand();
 
 const auditResult = spawnSync(npmCommand, ['audit', '--json'], {
   cwd: rootDir,

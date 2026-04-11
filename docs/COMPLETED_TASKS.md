@@ -101,7 +101,7 @@
 
 | Phase | What shipped | Completed |
 |-------|-------------|-----------|
-| P129 | Closed the backend/platform bug-bounty wave by auditing admin, core, config, delivery, CLI, contract, deploy, integration, and packaging surfaces end to end, including the final fix that restores the runtime OpenAPI spec in published npm and Docker artifacts so packaged installs can still build admin schemas and serve `/api-docs` | 2026-04-12 |
+| P129 | Closed the backend/platform bug-bounty wave by auditing admin, core, config, delivery, CLI, contract, deploy, integration, and packaging surfaces end to end, including the final fixes that restore the runtime OpenAPI spec in published npm and Docker artifacts, replace the brittle OpenAPI diff step with a repo-native 3.1-aware breaking-change check, harden the OpenAPI/supply-chain scripts for cross-platform execution, and keep packaged installs able to build admin schemas and serve `/api-docs` | 2026-04-12 |
 
 ## Backend–UI Integration Completeness (P130)
 

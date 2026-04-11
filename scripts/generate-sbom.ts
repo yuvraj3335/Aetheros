@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveNpmCommand } from './cli-command.ts';
 
 type PackageJson = {
   name: string;
@@ -45,7 +46,7 @@ const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as Package
 const defaultOutputPath = path.join(rootDir, 'sbom', 'aetheros.cyclonedx.json');
 const configuredOutputPath = process.env.AETHEROS_SBOM_OUTPUT_PATH;
 const outputPath = configuredOutputPath ? path.resolve(rootDir, configuredOutputPath) : defaultOutputPath;
-const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const npmCommand = resolveNpmCommand();
 
 const sbomResult = spawnSync(
   npmCommand,

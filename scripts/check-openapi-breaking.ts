@@ -3,6 +3,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  collectOpenApiBreakingChanges,
+  loadOpenApiDocument,
+} from '../src/utils/openapi-breaking-check.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const currentSpecPath = path.join(rootDir, 'openapi', 'admin-api.yaml');
@@ -49,10 +53,22 @@ try {
     writeFileSync(baseSpecPath, baseSpec, 'utf8');
   }
 
-  execFileSync('npx', ['openapi-diff', baseSpecPath, currentSpecPath], {
-    cwd: rootDir,
-    stdio: 'inherit',
-  });
+  const [baseDocument, currentDocument] = await Promise.all([
+    loadOpenApiDocument(baseSpecPath),
+    loadOpenApiDocument(currentSpecPath),
+  ]);
+  const breakingChanges = collectOpenApiBreakingChanges(baseDocument, currentDocument);
+
+  if (breakingChanges.length === 0) {
+    console.log('No breaking OpenAPI changes detected.');
+    process.exit(0);
+  }
+
+  console.error('Breaking OpenAPI changes detected:');
+  for (const change of breakingChanges) {
+    console.error(`- ${change.location}: ${change.problem}`);
+  }
+  process.exit(1);
 } finally {
   if (cleanupDir) {
     rmSync(cleanupDir, { recursive: true, force: true });

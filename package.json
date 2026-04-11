@@ -56,7 +56,7 @@
   },
   "scripts": {
     "audit:report": "tsx scripts/run-npm-audit-report.ts",
-    "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });\"",
+    "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });\"",
     "openapi:generate": "openapi-typescript openapi/admin-api.yaml -o src/generated/admin-api.ts",
     "openapi:validate": "tsx scripts/validate-openapi.ts",
     "openapi:check-breaking": "tsx scripts/check-openapi-breaking.ts",
@@ -73,7 +73,7 @@
     "test:e2e": "npm run test:prepare && playwright test",
     "test:e2e:headed": "npm run test:prepare && playwright test --headed",
     "test": "npm run test:prepare && vitest run && playwright test",
-    "lint": "eslint src/ tests/"
+    "lint": "eslint src/ tests/ scripts/"
   },
   "keywords": [],
   "license": "ISC",

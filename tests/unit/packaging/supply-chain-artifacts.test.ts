@@ -75,6 +75,9 @@ describe('supply-chain packaging', () => {
   it('runs validation plus supply-chain reporting in CI', () => {
     const workflow = fs.readFileSync(workflowPath, 'utf8');
 
+    expect(workflow).toContain('fetch-depth: 0');
+    expect(workflow).toContain('npm run openapi:validate');
+    expect(workflow).toContain('npm run openapi:check-breaking');
     expect(workflow).toContain('npm run lint');
     expect(workflow).toContain('npm run build');
     expect(workflow).toContain('npm test');

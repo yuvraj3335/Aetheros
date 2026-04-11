@@ -3,12 +3,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveNpxCommand } from './cli-command.ts';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const specPath = path.join(rootDir, 'openapi', 'admin-api.yaml');
 const generatedTypesPath = path.join(rootDir, 'src', 'generated', 'admin-api.ts');
 const tempDir = mkdtempSync(path.join(tmpdir(), 'aetheros-openapi-drift-'));
 const tempSpecPath = path.join(tempDir, 'admin-api.schema-drift.yaml');
+const npxCommand = resolveNpxCommand();
 
 const originalGeneratedTypes = readFileSync(generatedTypesPath, 'utf8');
 const originalSpec = readFileSync(specPath, 'utf8');
@@ -34,13 +36,13 @@ writeFileSync(tempSpecPath, originalSpec.replace(driftNeedle, driftReplacement),
 let compileFailedAsExpected = false;
 
 try {
-  execFileSync('npx', ['openapi-typescript', tempSpecPath, '-o', generatedTypesPath], {
+  execFileSync(npxCommand, ['openapi-typescript', tempSpecPath, '-o', generatedTypesPath], {
     cwd: rootDir,
     stdio: 'inherit',
   });
 
   try {
-    execFileSync('npx', ['tsc', '-p', 'tsconfig.json', '--noEmit'], {
+    execFileSync(npxCommand, ['tsc', '-p', 'tsconfig.json', '--noEmit'], {
       cwd: rootDir,
       stdio: 'pipe',
       encoding: 'utf8',

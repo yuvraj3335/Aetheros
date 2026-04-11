@@ -13,6 +13,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -25,6 +27,12 @@ jobs:
 
       - name: Install Playwright browser dependencies
         run: npx playwright install --with-deps chromium
+
+      - name: Validate OpenAPI
+        run: npm run openapi:validate
+
+      - name: Check OpenAPI breaking changes
+        run: npm run openapi:check-breaking
 
       - name: Lint
         run: npm run lint
