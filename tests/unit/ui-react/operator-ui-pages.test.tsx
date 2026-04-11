@@ -999,6 +999,67 @@ describe('React operator UI pages', () => {
     expect((selectedPayloadPanel as HTMLElement).querySelector('pre code')).not.toBeNull();
   });
 
+  it('loads grouped event trends from the aggregate endpoint when the trends tab is opened', async () => {
+    let aggregateRequests = 0;
+
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => {
+      if (requestUrl.pathname === '/events/aggregate' && method === 'GET') {
+        aggregateRequests += 1;
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/events');
+
+    await screen.findByRole('heading', { name: 'Live events' });
+    expect(aggregateRequests).toBe(0);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Trends' }));
+
+    await waitFor(() => {
+      expect(aggregateRequests).toBeGreaterThan(0);
+    });
+
+    const trendsPanel = await screen.findByRole('tabpanel');
+    expect(within(trendsPanel).getByText('/checkout')).toBeInTheDocument();
+    expect(within(trendsPanel).getByText('POST')).toBeInTheDocument();
+    expect(within(trendsPanel).getByText('5xx')).toBeInTheDocument();
+  });
+
+  it('shows a retryable unavailable state when event trends cannot load', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/events/aggregate' && method === 'GET'
+        ? apiErrorResponse('aggregate events unavailable')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/events');
+
+    await screen.findByRole('heading', { name: 'Live events' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Trends' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Trend summary unavailable' }, { timeout: ASYNC_RETRY_TIMEOUT_MS }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
+  it('refreshes the trends summary after clearing the buffered events', async () => {
+    renderOperatorUiAt('/ui/events');
+
+    await screen.findByRole('heading', { name: 'Live events' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Trends' }));
+
+    const trendsPanel = await screen.findByRole('tabpanel');
+    expect(await within(trendsPanel).findByText('/checkout')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear buffer' }));
+
+    expect(await screen.findByRole('button', { name: 'Recent events cleared' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No trend data yet' })).toBeInTheDocument();
+  });
+
   it('renders the payload simulator route', async () => {
     renderOperatorUiAt('/ui/simulator');
     await screen.findByRole('heading', { name: 'Payload simulator' });

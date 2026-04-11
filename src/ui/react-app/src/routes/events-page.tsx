@@ -5,13 +5,23 @@ import {
   Badge,
   Button,
   ConfigViewer,
+  DataTable,
+  EmptyState,
+  KeyFacts,
   PageHeader,
   SelectInput,
+  type TableColumn,
   TextInput,
 } from '../components/ui.js';
-import { clearRecentEvents, OPERATOR_QUERY_KEYS, recentEventsQueryOptions } from '../lib/api.js';
+import {
+  aggregateEventsQueryOptions,
+  clearRecentEvents,
+  OPERATOR_QUERY_KEYS,
+  recentEventsQueryOptions,
+} from '../lib/api.js';
 import { cn, formatMs, formatNumber, formatTime, safeJsonStringify } from '../lib/format.js';
-import { useOperatorUiState } from '../lib/ui-state.js';
+import type { AggregateEventsQuery, AggregateEventsResponse } from '../types/api.js';
+import { useOperatorUiState, type EventFilterState } from '../lib/ui-state.js';
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -41,6 +51,10 @@ interface SafeMutationResponse<TBody> {
   body: TBody | { error?: string } | null;
 }
 
+type EventsPageView = 'buffer' | 'trends';
+
+const TRENDS_TOP_PATHS = '8';
+
 // ─── Page ──────────────────────────────────────────────────────────────────
 
 export function EventsPage(): JSX.Element {
@@ -50,6 +64,7 @@ export function EventsPage(): JSX.Element {
   const [paused, setPaused] = useState(false);
   const [pausedSnapshot, setPausedSnapshot] = useState<CapturedEvent[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [activeView, setActiveView] = useState<EventsPageView>('buffer');
   const [isPending, startTransition] = useTransition();
   const search = useDeferredValue(eventFilters.search);
   const recentEventsQuery = useQuery(recentEventsQueryOptions());
@@ -64,7 +79,7 @@ export function EventsPage(): JSX.Element {
       pushToast('Recent events cleared', 'success');
       setSelectedEventSeq(null);
       setPausedSnapshot([]);
-      await queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.recentEvents });
+      await queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.eventsRoot });
     },
     onError: (error) => {
       pushToast(error instanceof Error ? error.message : 'Failed to clear recent events', 'error');
@@ -73,7 +88,6 @@ export function EventsPage(): JSX.Element {
 
   const recentEventsLoading = recentEventsQuery.isPending && !recentEventsQuery.data;
   const recentEventsUnavailable = recentEventsQuery.isError && !recentEventsQuery.data;
-  const sourceEvents = paused ? pausedSnapshot : (recentEventsQuery.data?.events ?? []);
 
   const activeFilters = useMemo(() => ({
     channel: eventFilters.channel,
@@ -88,6 +102,20 @@ export function EventsPage(): JSX.Element {
     eventFilters.method, eventFilters.path, eventFilters.statusMin, eventFilters.statusMax,
   ]);
 
+  const aggregateQueryParams = useMemo<AggregateEventsQuery>(() => ({
+    ...activeFilters,
+    search,
+    topPaths: TRENDS_TOP_PATHS,
+  }), [activeFilters, search]);
+
+  const aggregateEventsQuery = useQuery({
+    ...aggregateEventsQueryOptions(aggregateQueryParams),
+    enabled: activeView === 'trends',
+  });
+
+  const aggregateEventsLoading = aggregateEventsQuery.isPending && !aggregateEventsQuery.data;
+  const aggregateEventsUnavailable = aggregateEventsQuery.isError && !aggregateEventsQuery.data;
+  const sourceEvents = paused ? pausedSnapshot : (recentEventsQuery.data?.events ?? []);
   const filteredEvents = useMemo(
     () => sourceEvents.filter((e) => matchesFilter(e, { ...activeFilters, search })),
     [activeFilters, search, sourceEvents],
@@ -143,11 +171,10 @@ export function EventsPage(): JSX.Element {
 
   return (
     <div className="grid min-h-0 w-full min-w-0 gap-0" data-slot="events-page">
-
       <PageHeader
         title="Live events"
         subtitle="Inspect recent captured traffic and verify shaping, routing, and redaction."
-        actions={(
+        actions={activeView === 'buffer' ? (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -184,320 +211,305 @@ export function EventsPage(): JSX.Element {
               Clear buffer
             </Button>
           </div>
+        ) : (
+          <Button
+            busy={clearMutation.isPending}
+            tone="outline"
+            onClick={() => clearMutation.mutate()}
+          >
+            Clear buffer
+          </Button>
         )}
       />
+      <div className="grid gap-0">
+        <div className="border-b border-[var(--border-subtle)] py-3" aria-label="Events views" role="tablist">
+          {[
+            { value: 'buffer', label: 'Buffer' },
+            { value: 'trends', label: 'Trends' },
+          ].map((tab) => {
+            const isActive = activeView === tab.value;
 
-      {/* ── Notice strip ───────────────────────────────────────────────── */}
-      {paused && (
-        <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] bg-[hsl(34_82%_38%_/_0.05)] px-0 py-3 text-sm text-[var(--text-soft)]">
-          <span className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--warning,hsl(34_82%_38%))]" />
-          Paused — reviewing {formatNumber(pausedSnapshot.length)} frozen event(s).
-          <button
-            type="button"
-            className="font-medium text-[var(--text)] underline-offset-2 hover:underline"
-            onClick={() => { setPaused(false); setPausedSnapshot([]); }}
-          >
-            Resume
-          </button>
+            return (
+              <button
+                key={tab.value}
+                aria-controls={`events-view-${tab.value}`}
+                aria-selected={isActive}
+                className={cn(
+                  'mr-4 border-0 border-b-2 border-transparent bg-transparent px-0 pb-2 pt-0 text-[0.84rem] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text)]',
+                  isActive && 'border-[var(--accent)] text-[var(--text)]',
+                )}
+                id={`events-tab-${tab.value}`}
+                role="tab"
+                type="button"
+                onClick={() => setActiveView(tab.value as EventsPageView)}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
-      )}
-      {recentEventsUnavailable && !paused && (
-        <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] bg-[hsl(5_63%_46%_/_0.05)] px-0 py-3 text-sm text-[var(--text-soft)]">
-          <span className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--error,hsl(5_63%_46%))]" />
-          Could not reach the event buffer.
-          <button
-            type="button"
-            className="font-medium text-[var(--text)] underline-offset-2 hover:underline"
-            onClick={() => void recentEventsQuery.refetch()}
+
+        {activeView === 'buffer' ? (
+          <div
+            aria-labelledby="events-tab-buffer"
+            className="mt-0"
+            id="events-view-buffer"
+            role="tabpanel"
           >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {/* ── Compact live-state bar ──────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[var(--border-subtle)] py-3 text-[0.8rem] text-[var(--text-muted)]">
-        <LiveStatChip label="Buffered" value={formatNumber(bufferCount)} />
-        <LiveStatChip label="Matched" value={formatNumber(summary.totalMatches)} />
-        <LiveStatChip
-          label="Failures"
-          value={formatNumber(failureMatches)}
-          tone={failureMatches > 0 ? 'error' : undefined}
-        />
-        <LiveStatChip label="Paths" value={formatNumber(uniquePathCount)} />
-        {activeFilterCount > 0 && (
-          <LiveStatChip
-            label="Filters"
-            value={String(activeFilterCount)}
-            tone="accent"
-          />
-        )}
-        {topFailureClass && (
-          <span className="ml-auto text-[0.78rem] text-[var(--text-muted)]">
-            Top failure: <strong className="font-medium text-[var(--text-soft)]">{topFailureClass.key}</strong>
-          </span>
-        )}
-      </div>
-
-      {/* ── Main workspace ─────────────────────────────────────────────── */}
-      <div className="grid items-start gap-0 pt-5 min-[1101px]:grid-cols-[minmax(0,1fr)_260px]">
-
-        {/* ── Left: search + event list + payload ────────────────────── */}
-        <div className="grid min-w-0 gap-0 min-[1101px]:pr-8">
-
-          {/* Search + filter toolbar */}
-          <div className="grid gap-3">
-            <div className="flex items-center gap-3">
-              <div className="relative min-w-0 flex-1">
-                <svg
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 size-[14px] -translate-y-1/2 text-[var(--text-muted)]"
-                  fill="none" stroke="currentColor" strokeWidth={1.8}
-                  viewBox="0 0 24 24"
-                >
-                  <circle cx={11} cy={11} r={8} />
-                  <path d="m21 21-4.35-4.35" strokeLinecap="round" />
-                </svg>
-                <input
-                  aria-label="Search events"
-                  className={cn(
-                    'h-9 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-field)] pl-8 pr-3 text-sm text-[var(--text-soft)] placeholder:text-[var(--text-placeholder)]',
-                    'transition-[border-color,background-color] focus-visible:border-[var(--accent)] focus-visible:bg-[var(--bg-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]',
-                    isPending && 'opacity-60',
-                  )}
-                  placeholder="Search paths, status, payload…"
-                  type="search"
-                  value={eventFilters.search}
-                  onChange={(e) => {
-                    const value = e.currentTarget.value;
-                    startTransition(() => setEventFilters({ search: value }));
-                  }}
-                />
-              </div>
+          {paused && (
+            <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] bg-[hsl(34_82%_38%_/_0.05)] px-0 py-3 text-sm text-[var(--text-soft)]">
+              <span className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--warning,hsl(34_82%_38%))]" />
+              Paused — reviewing {formatNumber(pausedSnapshot.length)} frozen event(s).
               <button
                 type="button"
-                className={cn(
-                  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 text-[0.82rem] font-medium transition-colors',
-                  filtersOpen || activeFilterCount > 0
-                    ? 'border-[var(--accent-border)] bg-[hsl(204_66%_47%_/_0.06)] text-[var(--accent-deep)]'
-                    : 'border-[var(--border)] bg-transparent text-[var(--text-soft)] hover:border-[var(--border-strong)] hover:text-[var(--text)]',
-                )}
-                onClick={() => setFiltersOpen((v) => !v)}
+                className="font-medium text-[var(--text)] underline-offset-2 hover:underline"
+                onClick={() => { setPaused(false); setPausedSnapshot([]); }}
               >
-                <svg aria-hidden="true" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-                  <path d="M3 6h18M7 12h10M11 18h2" strokeLinecap="round" />
-                </svg>
-                Filters
-                {activeFilterCount > 0 && (
-                  <span className="inline-flex size-4 items-center justify-center rounded-full bg-[var(--accent-deep)] text-[0.68rem] font-semibold text-white">
-                    {activeFilterCount}
-                  </span>
-                )}
+                Resume
               </button>
-              {activeFilterCount > 0 && (
-                <button
-                  type="button"
-                  className="text-[0.8rem] text-[var(--text-muted)] underline-offset-2 hover:text-[var(--text-soft)] hover:underline"
-                  onClick={resetEventFilters}
-                >
-                  Reset
-                </button>
-              )}
             </div>
+          )}
+          {recentEventsUnavailable && !paused && (
+            <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] bg-[hsl(5_63%_46%_/_0.05)] px-0 py-3 text-sm text-[var(--text-soft)]">
+              <span className="inline-block size-1.5 shrink-0 rounded-full bg-[var(--error,hsl(5_63%_46%))]" />
+              Could not reach the event buffer.
+              <button
+                type="button"
+                className="font-medium text-[var(--text)] underline-offset-2 hover:underline"
+                onClick={() => void recentEventsQuery.refetch()}
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
-            {/* Advanced filters panel */}
-            {filtersOpen && (
-              <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-soft,var(--bg-panel))] p-4">
-                <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
-                  <CompactFilterField label="Channel">
-                    <SelectInput disabled={channelOptions.length === 0} value={eventFilters.channel} onChange={(e) => setEventFilters({ channel: e.currentTarget.value })}>
-                      <option value="">All channels</option>
-                      {channelOptions.map((v) => <option key={v} value={v}>{v}</option>)}
-                    </SelectInput>
-                  </CompactFilterField>
-                  <CompactFilterField label="Event type">
-                    <SelectInput disabled={eventTypeOptions.length === 0} value={eventFilters.eventType} onChange={(e) => setEventFilters({ eventType: e.currentTarget.value })}>
-                      <option value="">All types</option>
-                      {eventTypeOptions.map((v) => <option key={v} value={v}>{v}</option>)}
-                    </SelectInput>
-                  </CompactFilterField>
-                  <CompactFilterField label="Level">
-                    <SelectInput disabled={levelOptions.length === 0} value={eventFilters.level} onChange={(e) => setEventFilters({ level: e.currentTarget.value })}>
-                      <option value="">All levels</option>
-                      {levelOptions.map((v) => <option key={v} value={v}>{v}</option>)}
-                    </SelectInput>
-                  </CompactFilterField>
-                  <CompactFilterField label="Method">
-                    <SelectInput disabled={methods.length === 0} value={eventFilters.method} onChange={(e) => setEventFilters({ method: e.currentTarget.value })}>
-                      <option value="">All methods</option>
-                      {methods.map((v) => <option key={v} value={v}>{v}</option>)}
-                    </SelectInput>
-                  </CompactFilterField>
-                  <CompactFilterField label="Path contains">
-                    <TextInput value={eventFilters.path} onChange={(e) => setEventFilters({ path: e.currentTarget.value })} />
-                  </CompactFilterField>
-                  <CompactFilterField label="Min status">
-                    <TextInput inputMode="numeric" placeholder="400" value={eventFilters.statusMin} onChange={(e) => setEventFilters({ statusMin: e.currentTarget.value })} />
-                  </CompactFilterField>
-                  <CompactFilterField label="Max status">
-                    <TextInput inputMode="numeric" placeholder="599" value={eventFilters.statusMax} onChange={(e) => setEventFilters({ statusMax: e.currentTarget.value })} />
-                  </CompactFilterField>
-                </div>
-              </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[var(--border-subtle)] py-3 text-[0.8rem] text-[var(--text-muted)]">
+            <LiveStatChip label="Buffered" value={formatNumber(bufferCount)} />
+            <LiveStatChip label="Matched" value={formatNumber(summary.totalMatches)} />
+            <LiveStatChip
+              label="Failures"
+              value={formatNumber(failureMatches)}
+              tone={failureMatches > 0 ? 'error' : undefined}
+            />
+            <LiveStatChip label="Paths" value={formatNumber(uniquePathCount)} />
+            {activeFilterCount > 0 && (
+              <LiveStatChip
+                label="Filters"
+                value={String(activeFilterCount)}
+                tone="accent"
+              />
+            )}
+            {topFailureClass && (
+              <span className="ml-auto text-[0.78rem] text-[var(--text-muted)]">
+                Top failure: <strong className="font-medium text-[var(--text-soft)]">{topFailureClass.key}</strong>
+              </span>
             )}
           </div>
 
-          {/* Event list */}
-          <div className="mt-4">
-            <div className="mb-2 flex items-baseline justify-between">
-              <span className="text-[0.78rem] font-medium uppercase tracking-[0.07em] text-[var(--text-muted)]">
-                Events
-              </span>
-              <span className="text-[0.78rem] text-[var(--text-muted)]">
-                {filteredEvents.length === 0 ? 'None' : `${formatNumber(filteredEvents.length)} result${filteredEvents.length === 1 ? '' : 's'}`}
-              </span>
+          <div className="grid items-start gap-0 pt-5 min-[1101px]:grid-cols-[minmax(0,1fr)_260px]">
+            <div className="grid min-w-0 gap-0 min-[1101px]:pr-8">
+              <EventsFilterToolbar
+                activeFilterCount={activeFilterCount}
+                channelOptions={channelOptions}
+                eventFilters={eventFilters}
+                eventTypeOptions={eventTypeOptions}
+                filtersOpen={filtersOpen}
+                isPending={isPending}
+                levelOptions={levelOptions}
+                methods={methods}
+                onSearchChange={(value) => {
+                  startTransition(() => setEventFilters({ search: value }));
+                }}
+                onToggleFilters={() => setFiltersOpen((value) => !value)}
+                resetEventFilters={resetEventFilters}
+                setEventFilters={setEventFilters}
+              />
+
+              <div className="mt-4">
+                <div className="mb-2 flex items-baseline justify-between">
+                  <span className="text-[0.78rem] font-medium uppercase tracking-[0.07em] text-[var(--text-muted)]">
+                    Events
+                  </span>
+                  <span className="text-[0.78rem] text-[var(--text-muted)]">
+                    {filteredEvents.length === 0 ? 'None' : `${formatNumber(filteredEvents.length)} result${filteredEvents.length === 1 ? '' : 's'}`}
+                  </span>
+                </div>
+
+                {recentEventsLoading ? (
+                  <EventListEmpty icon="loading" title="Loading events" message="Connecting to the live buffer…" />
+                ) : recentEventsUnavailable ? (
+                  <EventListEmpty
+                    icon="error"
+                    title="Buffer unavailable"
+                    message="Could not load recent events."
+                    action={<button type="button" className="mt-3 text-sm font-medium text-[var(--accent-deep)] underline-offset-2 hover:underline" onClick={() => void recentEventsQuery.refetch()}>Retry</button>}
+                  />
+                ) : filteredEvents.length === 0 ? (
+                  <EventListEmpty
+                    icon="empty"
+                    title={activeFilterCount > 0 ? 'No matching events' : 'No events yet'}
+                    message={activeFilterCount > 0 ? 'Try relaxing your filters or search.' : 'Traffic will appear here once requests flow through Aetheros.'}
+                    action={activeFilterCount > 0 ? (
+                      <button type="button" className="mt-3 text-sm font-medium text-[var(--accent-deep)] underline-offset-2 hover:underline" onClick={resetEventFilters}>Clear filters</button>
+                    ) : null}
+                  />
+                ) : (
+                  <div className="divide-y divide-[var(--border-subtle)]" role="list">
+                    {filteredEvents.map((entry) => {
+                      const isSelected = selectedEvent?.seq === entry.seq;
+                      const tone = getEventTone(entry);
+                      return (
+                        <button
+                          key={entry.seq}
+                          aria-label={`Inspect event #${entry.seq} ${entry.method} ${entry.path}`}
+                          aria-pressed={isSelected}
+                          className={cn(
+                            'group flex w-full min-w-0 items-stretch gap-0 py-0 text-left transition-colors',
+                            isSelected
+                              ? 'bg-[hsl(204_66%_47%_/_0.05)]'
+                              : 'hover:bg-[var(--surface-hover)]',
+                          )}
+                          role="listitem"
+                          type="button"
+                          onClick={() => setSelectedEventSeq(entry.seq)}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'mr-3 w-[3px] shrink-0 self-stretch rounded-r-sm',
+                              isSelected
+                                ? 'bg-[var(--accent,hsl(204_66%_47%))]'
+                                : tone === 'error'
+                                  ? 'bg-[var(--error,hsl(5_63%_46%))] opacity-40 group-hover:opacity-70'
+                                  : tone === 'warning'
+                                    ? 'bg-[var(--warning,hsl(34_82%_38%))] opacity-40 group-hover:opacity-70'
+                                    : 'bg-transparent',
+                            )}
+                          />
+                          <div className="flex min-w-0 flex-1 flex-col gap-1 py-2.5 pr-3">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className={cn(
+                                'shrink-0 rounded-[3px] px-1.5 py-0.5 font-mono text-[0.7rem] font-semibold uppercase tracking-[0.04em]',
+                                getMethodStyle(entry.method),
+                              )}>
+                                {entry.method}
+                              </span>
+                              <span className="min-w-0 flex-1 truncate text-[0.88rem] font-medium tracking-[-0.01em] text-[var(--text)]">
+                                {entry.path}
+                              </span>
+                              {entry.statusCode != null && (
+                                <span className={cn(
+                                  'shrink-0 text-[0.8rem] font-semibold tabular-nums',
+                                  tone === 'error' ? 'text-[var(--error,hsl(5_63%_46%))]'
+                                    : tone === 'warning' ? 'text-[var(--warning,hsl(34_82%_38%))]'
+                                    : 'text-[var(--text-muted)]',
+                                )}>
+                                  {entry.statusCode}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-3 text-[0.75rem] text-[var(--text-muted)]">
+                              <span className="font-mono">{formatTime(entry.capturedAt)}</span>
+                              {entry.durationMs != null && (
+                                <span>{formatMs(entry.durationMs)}</span>
+                              )}
+                              <span>{entry.channel}</span>
+                              <span>{entry.eventType}</span>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-6 border-t border-[var(--border-subtle)] pt-6">
+                <PayloadInspector
+                  event={selectedEvent}
+                  position={selectedEventPosition}
+                  total={filteredEvents.length}
+                />
+              </div>
             </div>
 
-            {recentEventsLoading ? (
-              <EventListEmpty icon="loading" title="Loading events" message="Connecting to the live buffer…" />
-            ) : recentEventsUnavailable ? (
-              <EventListEmpty
-                icon="error"
-                title="Buffer unavailable"
-                message="Could not load recent events."
-                action={<button type="button" className="mt-3 text-sm font-medium text-[var(--accent-deep)] underline-offset-2 hover:underline" onClick={() => void recentEventsQuery.refetch()}>Retry</button>}
-              />
-            ) : filteredEvents.length === 0 ? (
-              <EventListEmpty
-                icon="empty"
-                title={activeFilterCount > 0 ? 'No matching events' : 'No events yet'}
-                message={activeFilterCount > 0 ? 'Try relaxing your filters or search.' : 'Traffic will appear here once requests flow through Aetheros.'}
-                action={activeFilterCount > 0 ? (
-                  <button type="button" className="mt-3 text-sm font-medium text-[var(--accent-deep)] underline-offset-2 hover:underline" onClick={resetEventFilters}>Clear filters</button>
-                ) : null}
-              />
-            ) : (
-              <div className="divide-y divide-[var(--border-subtle)]" role="list">
-                {filteredEvents.map((entry) => {
-                  const isSelected = selectedEvent?.seq === entry.seq;
-                  const tone = getEventTone(entry);
-                  return (
-                    <button
-                      key={entry.seq}
-                      aria-label={`Inspect event #${entry.seq} ${entry.method} ${entry.path}`}
-                      aria-pressed={isSelected}
-                      className={cn(
-                        'group flex w-full min-w-0 items-stretch gap-0 py-0 text-left transition-colors',
-                        isSelected
-                          ? 'bg-[hsl(204_66%_47%_/_0.05)]'
-                          : 'hover:bg-[var(--surface-hover)]',
-                      )}
-                      role="listitem"
-                      type="button"
-                      onClick={() => setSelectedEventSeq(entry.seq)}
-                    >
-                      {/* left accent bar */}
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'mr-3 w-[3px] shrink-0 self-stretch rounded-r-sm',
-                          isSelected
-                            ? 'bg-[var(--accent,hsl(204_66%_47%))]'
-                            : tone === 'error'
-                              ? 'bg-[var(--error,hsl(5_63%_46%))] opacity-40 group-hover:opacity-70'
-                              : tone === 'warning'
-                                ? 'bg-[var(--warning,hsl(34_82%_38%))] opacity-40 group-hover:opacity-70'
-                                : 'bg-transparent',
-                        )}
-                      />
-                      <div className="flex min-w-0 flex-1 flex-col gap-1 py-2.5 pr-3">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className={cn(
-                            'shrink-0 rounded-[3px] px-1.5 py-0.5 font-mono text-[0.7rem] font-semibold uppercase tracking-[0.04em]',
-                            getMethodStyle(entry.method),
-                          )}>
-                            {entry.method}
-                          </span>
-                          <span className="min-w-0 flex-1 truncate text-[0.88rem] font-medium tracking-[-0.01em] text-[var(--text)]">
-                            {entry.path}
-                          </span>
-                          {entry.statusCode != null && (
-                            <span className={cn(
-                              'shrink-0 text-[0.8rem] font-semibold tabular-nums',
-                              tone === 'error' ? 'text-[var(--error,hsl(5_63%_46%))]'
-                                : tone === 'warning' ? 'text-[var(--warning,hsl(34_82%_38%))]'
-                                : 'text-[var(--text-muted)]',
-                            )}>
-                              {entry.statusCode}
-                            </span>
-                          )}
-                        </div>
+            <aside className="grid content-start gap-5 border-t border-[var(--border-subtle)] pt-5 min-[1101px]:border-l min-[1101px]:border-t-0 min-[1101px]:pl-6 min-[1101px]:pt-0">
+              <RailSection title="Failure classes">
+                <BucketList
+                  items={summary.statusClasses.filter((e) => e.key !== 'n/a').slice(0, 5)}
+                  emptyMessage="No failures in current slice."
+                />
+              </RailSection>
+
+              <RailSection title="Channels">
+                <BucketList items={summary.channels.slice(0, 5)} emptyMessage="No matched channels." />
+              </RailSection>
+
+              <RailSection title="Event types">
+                <BucketList items={summary.eventTypes.slice(0, 5)} emptyMessage="No matched event types." />
+              </RailSection>
+
+              <RailSection title="Top paths">
+                {summary.topPaths.length ? (
+                  <div className="grid gap-3">
+                    {summary.topPaths.slice(0, 5).map((entry) => (
+                      <div key={entry.path} className="grid gap-1 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0">
+                        <span className="block truncate font-mono text-[0.78rem] text-[var(--text-soft)]" title={entry.path}>
+                          {entry.path}
+                        </span>
                         <div className="flex items-center gap-3 text-[0.75rem] text-[var(--text-muted)]">
-                          <span className="font-mono">{formatTime(entry.capturedAt)}</span>
-                          {entry.durationMs != null && (
-                            <span>{formatMs(entry.durationMs)}</span>
+                          <span>{formatNumber(entry.count)} req</span>
+                          {entry.errorCount > 0 && (
+                            <span className="text-[var(--error,hsl(5_63%_46%))]">{formatNumber(entry.errorCount)} err</span>
                           )}
-                          <span>{entry.channel}</span>
-                          <span>{entry.eventType}</span>
+                          {entry.maxMs != null && <span>{formatMs(entry.maxMs)} max</span>}
                         </div>
                       </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Payload inspector */}
-          <div className="mt-6 border-t border-[var(--border-subtle)] pt-6">
-            <PayloadInspector
-              event={selectedEvent}
-              position={selectedEventPosition}
-              total={filteredEvents.length}
-            />
-          </div>
-        </div>
-
-        {/* ── Right rail: signal slices ───────────────────────────────── */}
-        <aside className="grid content-start gap-5 border-t border-[var(--border-subtle)] pt-5 min-[1101px]:border-l min-[1101px]:border-t-0 min-[1101px]:pl-6 min-[1101px]:pt-0">
-          <RailSection title="Failure classes">
-            <BucketList
-              items={summary.statusClasses.filter((e) => e.key !== 'n/a').slice(0, 5)}
-              emptyMessage="No failures in current slice."
-            />
-          </RailSection>
-
-          <RailSection title="Channels">
-            <BucketList items={summary.channels.slice(0, 5)} emptyMessage="No matched channels." />
-          </RailSection>
-
-          <RailSection title="Event types">
-            <BucketList items={summary.eventTypes.slice(0, 5)} emptyMessage="No matched event types." />
-          </RailSection>
-
-          <RailSection title="Top paths">
-            {summary.topPaths.length ? (
-              <div className="grid gap-3">
-                {summary.topPaths.slice(0, 5).map((entry) => (
-                  <div key={entry.path} className="grid gap-1 border-t border-[var(--border-subtle)] pt-3 first:border-t-0 first:pt-0">
-                    <span className="block truncate font-mono text-[0.78rem] text-[var(--text-soft)]" title={entry.path}>
-                      {entry.path}
-                    </span>
-                    <div className="flex items-center gap-3 text-[0.75rem] text-[var(--text-muted)]">
-                      <span>{formatNumber(entry.count)} req</span>
-                      {entry.errorCount > 0 && (
-                        <span className="text-[var(--error,hsl(5_63%_46%))]">{formatNumber(entry.errorCount)} err</span>
-                      )}
-                      {entry.maxMs != null && <span>{formatMs(entry.maxMs)} max</span>}
-                    </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-[0.8rem] text-[var(--text-muted)]">No matched paths yet.</p>
-            )}
-          </RailSection>
-        </aside>
+                ) : (
+                  <p className="text-[0.8rem] text-[var(--text-muted)]">No matched paths yet.</p>
+                )}
+              </RailSection>
+            </aside>
+          </div>
+          </div>
+        ) : (
+          <div
+            aria-labelledby="events-tab-trends"
+            className="mt-0"
+            id="events-view-trends"
+            role="tabpanel"
+          >
+          <div className="grid gap-0 pt-5">
+            <EventsFilterToolbar
+              activeFilterCount={activeFilterCount}
+              channelOptions={channelOptions}
+              eventFilters={eventFilters}
+              eventTypeOptions={eventTypeOptions}
+              filtersOpen={filtersOpen}
+              isPending={isPending}
+              levelOptions={levelOptions}
+              methods={methods}
+              onSearchChange={(value) => {
+                startTransition(() => setEventFilters({ search: value }));
+              }}
+              onToggleFilters={() => setFiltersOpen((value) => !value)}
+              resetEventFilters={resetEventFilters}
+              setEventFilters={setEventFilters}
+            />
+
+            <EventTrendsWorkspace
+              activeFilterCount={activeFilterCount}
+              loading={aggregateEventsLoading}
+              onRetry={() => void aggregateEventsQuery.refetch()}
+              stats={aggregateEventsQuery.data?.stats}
+              summary={aggregateEventsQuery.data?.summary}
+              unavailable={aggregateEventsUnavailable}
+            />
+          </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -526,6 +538,133 @@ function LiveStatChip({
         {value}
       </span>
     </span>
+  );
+}
+
+function EventsFilterToolbar({
+  activeFilterCount,
+  channelOptions,
+  eventFilters,
+  eventTypeOptions,
+  filtersOpen,
+  isPending,
+  levelOptions,
+  methods,
+  onSearchChange,
+  onToggleFilters,
+  resetEventFilters,
+  setEventFilters,
+}: {
+  activeFilterCount: number;
+  channelOptions: string[];
+  eventFilters: EventFilterState;
+  eventTypeOptions: string[];
+  filtersOpen: boolean;
+  isPending: boolean;
+  levelOptions: string[];
+  methods: string[];
+  onSearchChange(value: string): void;
+  onToggleFilters(): void;
+  resetEventFilters(): void;
+  setEventFilters(update: Partial<EventFilterState>): void;
+}): JSX.Element {
+  return (
+    <div className="grid gap-3">
+      <div className="flex items-center gap-3">
+        <div className="relative min-w-0 flex-1">
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 size-[14px] -translate-y-1/2 text-[var(--text-muted)]"
+            fill="none" stroke="currentColor" strokeWidth={1.8}
+            viewBox="0 0 24 24"
+          >
+            <circle cx={11} cy={11} r={8} />
+            <path d="m21 21-4.35-4.35" strokeLinecap="round" />
+          </svg>
+          <input
+            aria-label="Search events"
+            className={cn(
+              'h-9 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-field)] pl-8 pr-3 text-sm text-[var(--text-soft)] placeholder:text-[var(--text-placeholder)]',
+              'transition-[border-color,background-color] focus-visible:border-[var(--accent)] focus-visible:bg-[var(--bg-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]',
+              isPending && 'opacity-60',
+            )}
+            placeholder="Search paths, status, payload…"
+            type="search"
+            value={eventFilters.search}
+            onChange={(event) => onSearchChange(event.currentTarget.value)}
+          />
+        </div>
+        <button
+          type="button"
+          className={cn(
+            'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 text-[0.82rem] font-medium transition-colors',
+            filtersOpen || activeFilterCount > 0
+              ? 'border-[var(--accent-border)] bg-[hsl(204_66%_47%_/_0.06)] text-[var(--accent-deep)]'
+              : 'border-[var(--border)] bg-transparent text-[var(--text-soft)] hover:border-[var(--border-strong)] hover:text-[var(--text)]',
+          )}
+          onClick={onToggleFilters}
+        >
+          <svg aria-hidden="true" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+            <path d="M3 6h18M7 12h10M11 18h2" strokeLinecap="round" />
+          </svg>
+          Filters
+          {activeFilterCount > 0 && (
+            <span className="inline-flex size-4 items-center justify-center rounded-full bg-[var(--accent-deep)] text-[0.68rem] font-semibold text-white">
+              {activeFilterCount}
+            </span>
+          )}
+        </button>
+        {activeFilterCount > 0 && (
+          <button
+            type="button"
+            className="text-[0.8rem] text-[var(--text-muted)] underline-offset-2 hover:text-[var(--text-soft)] hover:underline"
+            onClick={resetEventFilters}
+          >
+            Reset
+          </button>
+        )}
+      </div>
+
+      {filtersOpen && (
+        <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-soft,var(--bg-panel))] p-4">
+          <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
+            <CompactFilterField label="Channel">
+              <SelectInput disabled={channelOptions.length === 0} value={eventFilters.channel} onChange={(e) => setEventFilters({ channel: e.currentTarget.value })}>
+                <option value="">All channels</option>
+                {channelOptions.map((v) => <option key={v} value={v}>{v}</option>)}
+              </SelectInput>
+            </CompactFilterField>
+            <CompactFilterField label="Event type">
+              <SelectInput disabled={eventTypeOptions.length === 0} value={eventFilters.eventType} onChange={(e) => setEventFilters({ eventType: e.currentTarget.value })}>
+                <option value="">All types</option>
+                {eventTypeOptions.map((v) => <option key={v} value={v}>{v}</option>)}
+              </SelectInput>
+            </CompactFilterField>
+            <CompactFilterField label="Level">
+              <SelectInput disabled={levelOptions.length === 0} value={eventFilters.level} onChange={(e) => setEventFilters({ level: e.currentTarget.value })}>
+                <option value="">All levels</option>
+                {levelOptions.map((v) => <option key={v} value={v}>{v}</option>)}
+              </SelectInput>
+            </CompactFilterField>
+            <CompactFilterField label="Method">
+              <SelectInput disabled={methods.length === 0} value={eventFilters.method} onChange={(e) => setEventFilters({ method: e.currentTarget.value })}>
+                <option value="">All methods</option>
+                {methods.map((v) => <option key={v} value={v}>{v}</option>)}
+              </SelectInput>
+            </CompactFilterField>
+            <CompactFilterField label="Path contains">
+              <TextInput value={eventFilters.path} onChange={(e) => setEventFilters({ path: e.currentTarget.value })} />
+            </CompactFilterField>
+            <CompactFilterField label="Min status">
+              <TextInput inputMode="numeric" placeholder="400" value={eventFilters.statusMin} onChange={(e) => setEventFilters({ statusMin: e.currentTarget.value })} />
+            </CompactFilterField>
+            <CompactFilterField label="Max status">
+              <TextInput inputMode="numeric" placeholder="599" value={eventFilters.statusMax} onChange={(e) => setEventFilters({ statusMax: e.currentTarget.value })} />
+            </CompactFilterField>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -678,6 +817,159 @@ function PayloadInspector({
         </div>
       )}
     </div>
+  );
+}
+
+function EventTrendsWorkspace({
+  activeFilterCount,
+  loading,
+  onRetry,
+  stats,
+  summary,
+  unavailable,
+}: {
+  activeFilterCount: number;
+  loading: boolean;
+  onRetry: () => void;
+  stats?: AggregateEventsResponse['stats'];
+  summary?: AggregateEventsResponse['summary'];
+  unavailable: boolean;
+}): JSX.Element {
+  if (loading) {
+    return (
+      <EmptyState
+        className="border-t border-[var(--border-subtle)] pt-6"
+        message="Aggregating buffered events for the current filters."
+        title="Loading trends"
+        tone="loading"
+      />
+    );
+  }
+
+  if (unavailable) {
+    return (
+      <EmptyState
+        actions={<Button tone="outline" onClick={onRetry}>Retry</Button>}
+        className="border-t border-[var(--border-subtle)] pt-6"
+        message="Could not load grouped event counts for the current filters."
+        title="Trend summary unavailable"
+        tone="error"
+      />
+    );
+  }
+
+  if (!summary || summary.totalMatches === 0) {
+    return (
+      <EmptyState
+        className="border-t border-[var(--border-subtle)] pt-6"
+        message={activeFilterCount > 0
+          ? 'Try relaxing your filters or search to rebuild the grouped summary.'
+          : 'Traffic will appear here once requests flow through Aetheros.'}
+        title={activeFilterCount > 0 ? 'No matching trends' : 'No trend data yet'}
+      />
+    );
+  }
+
+  const pathColumns: TableColumn<AggregateEventsResponse['summary']['topPaths'][number]>[] = [
+    {
+      key: 'path',
+      header: 'Path',
+      render: (row) => (
+        <span className="block truncate font-mono text-[0.8rem] text-[var(--text-soft)]" title={row.path}>
+          {row.path}
+        </span>
+      ),
+    },
+    {
+      key: 'count',
+      header: 'Events',
+      render: (row) => formatNumber(row.count),
+    },
+    {
+      key: 'errors',
+      header: 'Failures',
+      render: (row) => (
+        <span className={cn(row.errorCount > 0 && 'text-[var(--error,hsl(5_63%_46%))]')}>
+          {formatNumber(row.errorCount)}
+        </span>
+      ),
+    },
+    {
+      key: 'latency',
+      header: 'Latency',
+      render: (row) => (
+        <div className="grid gap-0.5 text-[0.76rem]">
+          <span className="text-[var(--text-soft)]">
+            {formatNullableDuration(row.avgMs)} avg
+          </span>
+          <span className="text-[var(--text-muted)]">
+            {formatNullableDuration(row.p95Ms)} p95 · {formatNullableDuration(row.maxMs)} max
+          </span>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[var(--border-subtle)] py-3 text-[0.8rem] text-[var(--text-muted)]">
+        <LiveStatChip label="Matched" value={formatNumber(summary.totalMatches)} />
+        <LiveStatChip label="Buffered" value={formatNumber(stats?.currentCount ?? 0)} />
+        <LiveStatChip label="Avg" value={formatNullableDuration(summary.duration.avgMs)} />
+        <LiveStatChip label="P95" value={formatNullableDuration(summary.duration.p95Ms)} />
+        <LiveStatChip label="Max" value={formatNullableDuration(summary.duration.maxMs)} />
+        {activeFilterCount > 0 && (
+          <LiveStatChip
+            label="Filters"
+            value={String(activeFilterCount)}
+            tone="accent"
+          />
+        )}
+      </div>
+
+      <div className="grid items-start gap-0 pt-5 min-[1101px]:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="grid min-w-0 gap-4 min-[1101px]:pr-8">
+          <div className="mb-2 flex items-baseline justify-between">
+            <span className="text-[0.78rem] font-medium uppercase tracking-[0.07em] text-[var(--text-muted)]">
+              Top paths
+            </span>
+            <span className="text-[0.78rem] text-[var(--text-muted)]">
+              {formatNumber(summary.topPaths.length)} grouped path{summary.topPaths.length === 1 ? '' : 's'}
+            </span>
+          </div>
+
+          <DataTable
+            columns={pathColumns}
+            emptyMessage="No grouped paths match the current filters."
+            getRowKey={(row) => row.path}
+            rows={summary.topPaths}
+          />
+        </div>
+
+        <aside className="grid content-start gap-5 border-t border-[var(--border-subtle)] pt-5 min-[1101px]:border-l min-[1101px]:border-t-0 min-[1101px]:pl-6 min-[1101px]:pt-0">
+          <RailSection title="Methods">
+            <BucketList items={summary.methods.slice(0, 5)} emptyMessage="No matched methods." />
+          </RailSection>
+
+          <RailSection title="Status classes">
+            <BucketList
+              items={summary.statusClasses.filter((entry) => entry.key !== 'n/a').slice(0, 5)}
+              emptyMessage="No matched status classes."
+            />
+          </RailSection>
+
+          <RailSection title="Latency">
+            <KeyFacts
+              facts={[
+                { label: 'Average latency', value: formatNullableDuration(summary.duration.avgMs) },
+                { label: 'P95 latency', value: formatNullableDuration(summary.duration.p95Ms) },
+                { label: 'Max latency', value: formatNullableDuration(summary.duration.maxMs) },
+              ]}
+            />
+          </RailSection>
+        </aside>
+      </div>
+    </>
   );
 }
 
@@ -835,4 +1127,8 @@ function getSafeResponseError(response: SafeMutationResponse<unknown>, fallback:
     return body.error;
   }
   return fallback;
+}
+
+function formatNullableDuration(value: number | null): string {
+  return value == null ? '—' : formatMs(value);
 }

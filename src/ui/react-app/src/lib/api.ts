@@ -91,6 +91,7 @@ type OperatorQueryOptions<TData, TQueryKey extends readonly unknown[]> = UseQuer
 type PluginDetailQueryKey = ReturnType<typeof OPERATOR_QUERY_KEYS.pluginByName>;
 type PluginConfigHistoryQueryKey = ReturnType<typeof OPERATOR_QUERY_KEYS.pluginConfigHistory>;
 type RecentEventsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.recentEvents, number];
+type AggregateEventsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.aggregateEvents, string];
 type MetricsTransitionsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.metricsTransitions, string];
 
 export class ApiError extends Error {
@@ -564,6 +565,19 @@ export function recentEventsQueryOptions(limit = 120): OperatorQueryOptions<Rece
   return {
     queryKey: [...OPERATOR_QUERY_KEYS.recentEvents, limit] as const,
     queryFn: () => api.getRecentEvents({ limit: String(limit) }),
+    refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function aggregateEventsQueryOptions(
+  params: AggregateEventsQuery = {},
+): OperatorQueryOptions<AggregateEventsResponse, AggregateEventsQueryKey> {
+  const queryString = buildQueryString(params);
+
+  return {
+    queryKey: [...OPERATOR_QUERY_KEYS.aggregateEvents, queryString || 'all'] as const,
+    queryFn: () => api.getAggregateEvents(params),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };

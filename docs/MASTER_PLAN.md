@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P130-T3
+> **Updated:** 2026-04-11 · **Active task:** P130-T4
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -36,6 +36,7 @@
 <!-- Changed 2026-04-11: completed P126-T6 by tracking nullable upstream reachability in the core proxy runtime, surfacing it through GET /health and the dashboard’s fresh-start state, and advanced the active task to P130-T1. -->
 <!-- Changed 2026-04-11: completed P130-T1 by adding the generic /ui/plugins management route, reusing the generic plugin/config-history endpoints in the React API layer, and advancing the active task to P130-T2. -->
 <!-- Changed 2026-04-11: completed P130-T2 by wiring the shared React API layer to PUT /config, adding a distinct Configuration-page global settings section with live proxy.timeout updates plus bootstrap-backed admin setting context, and advancing the active task to P130-T3. -->
+<!-- Changed 2026-04-11: completed P130-T3 by wiring the Events page Trends tab to GET /events/aggregate with grouped path/method/status summaries plus focused route regressions, and advancing the active task to P130-T4. -->
 
 ---
 

@@ -577,6 +577,220 @@ type MockFetchOverride = (
   init?: RequestInit,
 ) => Response | Promise<Response> | null | undefined;
 
+function buildAggregateEventsResponse(fixtures: FixtureResponses, requestUrl: URL) {
+  const topPaths = Number.parseInt(requestUrl.searchParams.get('topPaths') ?? '5', 10);
+  const matchedEvents = fixtures.recentEvents.events.filter((event) => matchesAggregateEvent(event, requestUrl));
+
+  return {
+    ok: true,
+    summary: summarizeAggregateEvents(matchedEvents, Number.isFinite(topPaths) ? topPaths : 5),
+    stats: clone(fixtures.recentEvents.stats),
+  };
+}
+
+function matchesAggregateEvent(
+  event: FixtureResponses['recentEvents']['events'][number],
+  requestUrl: URL,
+): boolean {
+  const channel = requestUrl.searchParams.get('channel');
+  if (channel && event.channel !== channel) {
+    return false;
+  }
+
+  const eventType = requestUrl.searchParams.get('eventType');
+  if (eventType && event.eventType !== eventType) {
+    return false;
+  }
+
+  const level = requestUrl.searchParams.get('level');
+  if (level && event.level !== level) {
+    return false;
+  }
+
+  const method = requestUrl.searchParams.get('method');
+  if (method && event.method.toUpperCase() !== method.toUpperCase()) {
+    return false;
+  }
+
+  const pathValue = requestUrl.searchParams.get('path');
+  if (pathValue && !event.path.includes(pathValue)) {
+    return false;
+  }
+
+  const search = requestUrl.searchParams.get('search');
+  if (search && !matchesAggregateSearch(event, search)) {
+    return false;
+  }
+
+  const statusMin = Number.parseInt(requestUrl.searchParams.get('statusMin') ?? '', 10);
+  if (Number.isFinite(statusMin) && (event.statusCode == null || event.statusCode < statusMin)) {
+    return false;
+  }
+
+  const statusMax = Number.parseInt(requestUrl.searchParams.get('statusMax') ?? '', 10);
+  if (Number.isFinite(statusMax) && (event.statusCode == null || event.statusCode > statusMax)) {
+    return false;
+  }
+
+  const since = Number.parseInt(requestUrl.searchParams.get('since') ?? '', 10);
+  if (Number.isFinite(since) && event.seq <= since) {
+    return false;
+  }
+
+  return true;
+}
+
+function matchesAggregateSearch(
+  event: FixtureResponses['recentEvents']['events'][number],
+  search: string,
+): boolean {
+  const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) {
+    return true;
+  }
+
+  const haystack = [
+    event.channel,
+    event.eventType,
+    event.level,
+    event.method,
+    event.path,
+    event.statusCode == null ? '' : String(event.statusCode),
+    event.durationMs == null ? '' : String(event.durationMs),
+    safeAggregateStringify(event.event),
+  ].join(' ').toLowerCase();
+
+  return tokens.every((token) => haystack.includes(token));
+}
+
+function safeAggregateStringify(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? '';
+  } catch {
+    return String(value ?? '');
+  }
+}
+
+function summarizeAggregateEvents(
+  events: FixtureResponses['recentEvents']['events'],
+  topPathsLimit: number,
+) {
+  const channels = new Map<string, number>();
+  const eventTypes = new Map<string, number>();
+  const levels = new Map<string, number>();
+  const methods = new Map<string, number>();
+  const statusClasses = new Map<string, number>();
+  const outcomes = new Map<string, number>();
+  const pathStats = new Map<string, { count: number; errorCount: number; durations: number[] }>();
+  const durations: number[] = [];
+
+  for (const event of events) {
+    incrementAggregateBucket(channels, event.channel);
+    incrementAggregateBucket(eventTypes, event.eventType);
+    incrementAggregateBucket(levels, event.level);
+    incrementAggregateBucket(methods, event.method.toUpperCase());
+    incrementAggregateBucket(statusClasses, getAggregateStatusClass(event));
+    incrementAggregateBucket(outcomes, getAggregateOutcome(event));
+
+    if (event.durationMs != null) {
+      durations.push(event.durationMs);
+    }
+
+    const currentPath = pathStats.get(event.path) ?? { count: 0, errorCount: 0, durations: [] };
+    currentPath.count += 1;
+    if (isAggregateFailure(event)) {
+      currentPath.errorCount += 1;
+    }
+    if (event.durationMs != null) {
+      currentPath.durations.push(event.durationMs);
+    }
+    pathStats.set(event.path, currentPath);
+  }
+
+  const normalizedTopPathsLimit = Math.max(1, Math.min(20, Math.floor(topPathsLimit)));
+
+  return {
+    totalMatches: events.length,
+    channels: sortAggregateBuckets(channels),
+    eventTypes: sortAggregateBuckets(eventTypes),
+    levels: sortAggregateBuckets(levels),
+    methods: sortAggregateBuckets(methods),
+    statusClasses: sortAggregateBuckets(statusClasses),
+    outcomes: sortAggregateBuckets(outcomes),
+    topPaths: Array.from(pathStats.entries())
+      .map(([path, stats]) => ({
+        path,
+        count: stats.count,
+        errorCount: stats.errorCount,
+        ...summarizeAggregateDurations(stats.durations),
+      }))
+      .sort((left, right) => (
+        right.count - left.count
+        || right.errorCount - left.errorCount
+        || (right.maxMs ?? 0) - (left.maxMs ?? 0)
+        || left.path.localeCompare(right.path)
+      ))
+      .slice(0, normalizedTopPathsLimit),
+    duration: summarizeAggregateDurations(durations),
+  };
+}
+
+function incrementAggregateBucket(map: Map<string, number>, key: string): void {
+  map.set(key, (map.get(key) ?? 0) + 1);
+}
+
+function sortAggregateBuckets(map: Map<string, number>) {
+  return Array.from(map.entries())
+    .map(([key, count]) => ({ key, count }))
+    .sort((left, right) => right.count - left.count || left.key.localeCompare(right.key));
+}
+
+function summarizeAggregateDurations(values: number[]) {
+  if (values.length === 0) {
+    return { avgMs: null, p95Ms: null, maxMs: null };
+  }
+
+  const sorted = [...values].sort((left, right) => left - right);
+  const avg = sorted.reduce((sum, value) => sum + value, 0) / sorted.length;
+  const p95Index = Math.max(0, Math.ceil(sorted.length * 0.95) - 1);
+
+  return {
+    avgMs: roundAggregateMetric(avg),
+    p95Ms: roundAggregateMetric(sorted[p95Index]),
+    maxMs: roundAggregateMetric(sorted[sorted.length - 1]),
+  };
+}
+
+function roundAggregateMetric(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function getAggregateStatusClass(event: FixtureResponses['recentEvents']['events'][number]): string {
+  if (event.statusCode == null) {
+    return 'n/a';
+  }
+
+  return `${Math.floor(event.statusCode / 100)}xx`;
+}
+
+function getAggregateOutcome(event: FixtureResponses['recentEvents']['events'][number]): string {
+  if (event.eventType === 'http.request') {
+    return 'received';
+  }
+
+  if (event.statusCode != null) {
+    return event.statusCode >= 400 ? 'failure' : 'success';
+  }
+
+  return isAggregateFailure(event) ? 'failure' : 'other';
+}
+
+function isAggregateFailure(event: FixtureResponses['recentEvents']['events'][number]): boolean {
+  return event.eventType === 'http.error'
+    || event.level === 'error'
+    || (event.statusCode != null && event.statusCode >= 400);
+}
+
 export class MockEventSource {
   static instances: MockEventSource[] = [];
 
@@ -1245,6 +1459,23 @@ export function installOperatorUiMocks(
     }
     if (requestUrl.pathname === '/events/recent' && method === 'GET') {
       return jsonResponse(fixtures.recentEvents);
+    }
+    if (requestUrl.pathname === '/events/aggregate' && method === 'GET') {
+      return jsonResponse(buildAggregateEventsResponse(fixtures, requestUrl));
+    }
+    if (requestUrl.pathname === '/events' && method === 'DELETE') {
+      fixtures.recentEvents.events = [];
+      fixtures.recentEvents.stats = {
+        ...fixtures.recentEvents.stats,
+        currentCount: 0,
+        oldestSeq: null,
+        newestSeq: null,
+      };
+
+      return jsonResponse({
+        ok: true,
+        stats: clone(fixtures.recentEvents.stats),
+      });
     }
     if (requestUrl.pathname === '/events/simulate' && method === 'POST') {
       const body = typeof init?.body === 'string'
