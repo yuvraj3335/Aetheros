@@ -1,6 +1,6 @@
 import http from 'node:http';
 import https from 'node:https';
-import type { PlugContext } from './context.js';
+import { getTrustedForwardedClientIp, type PlugContext } from './context.js';
 import {
   INTERNAL_TARGET_DESCRIPTION,
   parseValidatedTargetUrl,
@@ -183,7 +183,7 @@ export class ProxyManager {
       const headers = stripHopByHopHeaders(req.headers);
       headers['x-request-id'] = ctx.request.id;
 
-      if (this.xfwd && !headers['x-forwarded-for']) {
+      if (this.xfwd && !getTrustedForwardedClientIp(headers['x-forwarded-for'])) {
         headers['x-forwarded-for'] = ctx.request.clientIp;
       }
 

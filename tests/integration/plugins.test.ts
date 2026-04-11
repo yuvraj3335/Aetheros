@@ -365,6 +365,42 @@ describe('Plugin pipeline integration', () => {
     expect(res.headers['x-client-ip']).toBe('203.0.113.9');
   });
 
+  it('should fall back to the socket IP and rewrite malformed X-Forwarded-For when trustProxy is enabled', async () => {
+    const registry = new PluginRegistry();
+
+    const ipReporter: Plugin = {
+      metadata: { name: 'ip-reporter', version: '1.0.0', priority: 20 },
+      async onResponse(ctx) {
+        ctx.response.headers['x-client-ip'] = ctx.request.clientIp;
+      },
+    };
+    registry.register(ipReporter);
+
+    const server = new AetherosServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+      trustProxy: true,
+    });
+    await server.start();
+    const url = `http://127.0.0.1:${server.address!.port}`;
+
+    const res = await httpRequest(`${url}/echo`, 'GET', undefined, {
+      'x-forwarded-for': 'not-an-ip, 198.51.100.1',
+    });
+    await server.stop();
+
+    const echoed = JSON.parse(res.body) as { headers?: Record<string, string | string[]> };
+    const forwardedFor = echoed.headers?.['x-forwarded-for'];
+    const forwardedValue = Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor;
+
+    expect(res.headers['x-client-ip']).toBeTypeOf('string');
+    expect(res.headers['x-client-ip']).not.toBe('not-an-ip');
+    expect(forwardedValue).toBe(res.headers['x-client-ip']);
+  });
+
   it('should call plugin onInit hooks during server startup', async () => {
     const registry = new PluginRegistry();
     let initCalls = 0;

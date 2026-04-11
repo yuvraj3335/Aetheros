@@ -82,6 +82,14 @@ describe('createContext', () => {
     expect(ctx.request.clientIp).toBe('10.0.0.1');
   });
 
+  it('should accept an IPv6 X-Forwarded-For hop when trustProxy is enabled', () => {
+    const req = createMockReq({ headers: { 'x-forwarded-for': '2001:db8::10, 198.51.100.1' } });
+    const res = createMockRes(req);
+    const ctx = createContext(req, res, { targetUrl: 'http://localhost:8080', trustProxy: true });
+
+    expect(ctx.request.clientIp).toBe('2001:db8::10');
+  });
+
   it('should skip empty X-Forwarded-For header entries when trustProxy is enabled', () => {
     const req = createMockReq();
     req.headers['x-forwarded-for'] = [' ', '10.0.0.1, 172.16.0.1'];
@@ -93,6 +101,14 @@ describe('createContext', () => {
 
   it('should fall back to remoteAddress when trustProxy is enabled but the first X-Forwarded-For hop is empty', () => {
     const req = createMockReq({ headers: { 'x-forwarded-for': ' , 10.0.0.1' } });
+    const res = createMockRes(req);
+    const ctx = createContext(req, res, { targetUrl: 'http://localhost:8080', trustProxy: true });
+
+    expect(ctx.request.clientIp).toBe('192.168.1.100');
+  });
+
+  it('should fall back to remoteAddress when trustProxy is enabled but the first X-Forwarded-For hop is not an IP', () => {
+    const req = createMockReq({ headers: { 'x-forwarded-for': 'not-an-ip, 10.0.0.1' } });
     const res = createMockRes(req);
     const ctx = createContext(req, res, { targetUrl: 'http://localhost:8080', trustProxy: true });
 

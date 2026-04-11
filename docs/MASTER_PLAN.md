@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P87-T2
+> **Updated:** 2026-04-11 · **Active task:** P87-T3
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -27,6 +27,7 @@
 <!-- Changed 2026-04-11: completed P86-T4 by evaluating slow 5xx responses against the stronger of slow/error sampling, adding a configurable 5s shutdown-only delivery flush timeout without regressing hot-reload teardown latency, and advancing the active task to P86-T5. -->
 <!-- Changed 2026-04-11: completed P86-T5 by replacing the spillover mutex with a timeout-aware lock, retrying acknowledged spillover deletes, coordinating HTTP sink flushes around generation-aware state transitions, and bounding inspector recent-event queries/counters; advanced the active task to P87-T1. -->
 <!-- Changed 2026-04-11: completed P87-T1 by blocking loopback/private/metadata literal targets across proxy overrides and HTTP/OTLP delivery URLs, threading explicit allowInternalTargets opt-ins through config/import/admin/UI flows, and advancing the active task to P87-T2. -->
+<!-- Changed 2026-04-11: completed P87-T2 by accepting only syntactically valid first-hop X-Forwarded-For client IPs, falling back malformed trustProxy input to the socket remote address, rewriting malformed forwarded headers before proxying, and documenting the trustProxy reverse-proxy threat model; advanced the active task to P87-T3. -->
 
 ---
 

@@ -2,6 +2,7 @@ import { IncomingMessage, ServerResponse, IncomingHttpHeaders } from 'node:http'
 import { URL } from 'node:url';
 import { v4 as uuidv4 } from 'uuid';
 import pino, { Logger } from 'pino';
+import ipaddr from 'ipaddr.js';
 
 export interface PlugRequest {
   id: string;
@@ -70,12 +71,30 @@ function getFirstNonEmptyHeaderValue(value: string | string[] | undefined): stri
   return null;
 }
 
+function getSocketClientIp(req: IncomingMessage): string {
+  const remoteAddress = typeof req.socket.remoteAddress === 'string'
+    ? req.socket.remoteAddress.trim()
+    : '';
+
+  return remoteAddress.length > 0 ? remoteAddress : '127.0.0.1';
+}
+
+export function getTrustedForwardedClientIp(value: string | string[] | undefined): string | null {
+  const firstForwardedHeader = getFirstNonEmptyHeaderValue(value);
+  const candidate = firstForwardedHeader?.split(',')[0]?.trim();
+
+  if (!candidate || !ipaddr.isValid(candidate)) {
+    return null;
+  }
+
+  return candidate;
+}
+
 function getClientIp(req: IncomingMessage, trustProxy = false): string {
-  const remoteAddress = req.socket.remoteAddress ?? '127.0.0.1';
+  const remoteAddress = getSocketClientIp(req);
   if (trustProxy) {
-    const firstForwardedHeader = getFirstNonEmptyHeaderValue(req.headers['x-forwarded-for']);
-    const candidate = firstForwardedHeader?.split(',')[0]?.trim();
-    if (candidate && candidate.length > 0) {
+    const candidate = getTrustedForwardedClientIp(req.headers['x-forwarded-for']);
+    if (candidate) {
       return candidate;
     }
   }
