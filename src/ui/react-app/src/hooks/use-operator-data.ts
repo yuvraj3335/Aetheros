@@ -14,6 +14,7 @@ import {
   openApiQueryOptions,
   OPERATOR_QUERY_KEYS,
   pluginQueryOptions,
+  pluginsQueryOptions,
   recipesQueryOptions,
   rollbackLoggingConfig,
   rulesQueryOptions,
@@ -51,6 +52,10 @@ export function useRecipesQuery() {
 
 export function useOpenApiQuery() {
   return useQuery(openApiQueryOptions());
+}
+
+export function usePluginsQuery() {
+  return useQuery(pluginsQueryOptions());
 }
 
 export function useLoggingPluginQuery() {

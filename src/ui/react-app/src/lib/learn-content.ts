@@ -267,6 +267,11 @@ export const PAGE_LEARN_CONTEXTS: Record<string, PageLearnContextSpec> = {
     apiOperationId: 'validateConfigDraft',
     questions: ['How do I edit the logging config and validate it safely?'],
   },
+  '/plugins': {
+    tutorialId: 'datadog',
+    apiOperationId: 'listPlugins',
+    questions: ['How do I inspect installed plugins and manage plugin config history?'],
+  },
   '/learn': {
     tutorialId: 'local-dev',
     apiOperationId: 'getCapabilities',

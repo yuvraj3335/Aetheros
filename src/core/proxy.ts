@@ -104,14 +104,15 @@ function parseTargetUrl(
 
     switch (error.code) {
       case 'invalid-url':
-        throw new Error('Invalid proxy target URL');
+        throw new Error('Invalid proxy target URL', { cause: error });
       case 'unsupported-protocol':
-        throw new Error(`Unsupported proxy target protocol: ${error.details.protocol}`);
+        throw new Error(`Unsupported proxy target protocol: ${error.details.protocol}`, { cause: error });
       case 'credentials-not-allowed':
-        throw new Error('Proxy target URL must not include username/password credentials');
+        throw new Error('Proxy target URL must not include username/password credentials', { cause: error });
       case 'internal-target':
         throw new Error(
           `Proxy target URL must not target ${INTERNAL_TARGET_DESCRIPTION} unless proxy.allowInternalTargets is true`,
+          { cause: error },
         );
     }
 

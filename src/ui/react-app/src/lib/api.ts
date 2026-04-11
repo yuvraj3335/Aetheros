@@ -25,7 +25,12 @@ import type {
   MetricsTransitionsQuery,
   MetricsTransitionsResponse,
   OpenApiDocument,
+  PluginConfigApplyRequest,
+  PluginConfigApplyResponse,
+  PluginConfigHistoryListResponse,
   PluginToggleResponse,
+  PluginDetail,
+  PluginsListResponse,
   PreflightRequest,
   PreflightResponse,
   PrivacyPreviewRequest,
@@ -59,13 +64,16 @@ export const OPERATOR_QUERY_KEYS = {
   config: queryKeys.config,
   recipes: queryKeys.recipes,
   openApi: queryKeys.openApi,
+  plugins: queryKeys.plugins,
   plugin: queryKeys.plugin,
+  pluginByName: queryKeys.pluginByName,
   rules: queryKeys.rules,
   capabilities: queryKeys.capabilities,
   metricsJson: queryKeys.metrics,
   alerts: queryKeys.alerts,
   metricsTransitions: queryKeys.metricsTransitions,
   configHistory: queryKeys.configHistory,
+  pluginConfigHistory: queryKeys.pluginConfigHistory,
   recentEvents: queryKeys.recentEvents,
   aggregateEvents: queryKeys.aggregateEvents,
   eventsRoot: queryKeys.eventsRoot,
@@ -78,6 +86,8 @@ type OperatorQueryOptions<TData, TQueryKey extends readonly unknown[]> = UseQuer
   TQueryKey
 >;
 
+type PluginDetailQueryKey = ReturnType<typeof OPERATOR_QUERY_KEYS.pluginByName>;
+type PluginConfigHistoryQueryKey = ReturnType<typeof OPERATOR_QUERY_KEYS.pluginConfigHistory>;
 type RecentEventsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.recentEvents, number];
 type MetricsTransitionsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.metricsTransitions, string];
 
@@ -109,6 +119,10 @@ function buildQueryString(params: Record<string, string | number | null | undefi
   });
   const query = searchParams.toString();
   return query ? `?${query}` : '';
+}
+
+function buildPluginPath(name: string, suffix = ''): string {
+  return `/plugins/${encodeURIComponent(name)}${suffix}`;
 }
 
 function buildRequestHeaders(init?: RequestInit): Headers {
@@ -226,20 +240,36 @@ export const api = {
     return requestJson<OpenApiDocument>('/api-docs/json');
   },
 
+  getPlugins(): Promise<PluginsListResponse> {
+    return requestJson<PluginsListResponse>('/plugins');
+  },
+
+  getPlugin(name: string): Promise<PluginDetail> {
+    return requestJson<PluginDetail>(buildPluginPath(name));
+  },
+
   getLoggingPlugin(): Promise<LoggingPluginDetail> {
-    return requestJson<LoggingPluginDetail>('/plugins/logging');
+    return api.getPlugin('logging') as Promise<LoggingPluginDetail>;
+  },
+
+  enablePlugin(name: string): Promise<PluginToggleResponse> {
+    return requestJson<PluginToggleResponse>(buildPluginPath(name, '/enable'), {
+      method: 'POST',
+    });
+  },
+
+  disablePlugin(name: string): Promise<PluginToggleResponse> {
+    return requestJson<PluginToggleResponse>(buildPluginPath(name, '/disable'), {
+      method: 'POST',
+    });
   },
 
   enableLoggingPlugin(): Promise<PluginToggleResponse> {
-    return requestJson<PluginToggleResponse>('/plugins/logging/enable', {
-      method: 'POST',
-    });
+    return api.enablePlugin('logging');
   },
 
   disableLoggingPlugin(): Promise<PluginToggleResponse> {
-    return requestJson<PluginToggleResponse>('/plugins/logging/disable', {
-      method: 'POST',
-    });
+    return api.disablePlugin('logging');
   },
 
   getRules(): Promise<RulesResponse> {
@@ -262,27 +292,43 @@ export const api = {
     return requestJson<MetricsTransitionsResponse>(`/metrics/transitions${buildQueryString(params)}`);
   },
 
+  getPluginConfigHistory(name: string): Promise<PluginConfigHistoryListResponse> {
+    return requestJson<PluginConfigHistoryListResponse>(buildPluginPath(name, '/config/history'));
+  },
+
   getConfigHistory(): Promise<ConfigHistoryListResponse> {
-    return requestJson<ConfigHistoryListResponse>('/plugins/logging/config/history');
+    return api.getPluginConfigHistory('logging');
+  },
+
+  getPluginConfigRevision(name: string, revisionId: string): Promise<ConfigHistoryRevisionResponse> {
+    return requestJson<ConfigHistoryRevisionResponse>(
+      buildPluginPath(name, `/config/history/${encodeURIComponent(revisionId)}`),
+    );
   },
 
   getConfigRevision(revisionId: string): Promise<ConfigHistoryRevisionResponse> {
-    return requestJson<ConfigHistoryRevisionResponse>(
-      `/plugins/logging/config/history/${encodeURIComponent(revisionId)}`,
+    return api.getPluginConfigRevision('logging', revisionId);
+  },
+
+  getPluginConfigDiff(name: string, from: string, to: string): Promise<ConfigHistoryDiffResponse> {
+    return requestJson<ConfigHistoryDiffResponse>(
+      `${buildPluginPath(name, '/config/history/diff')}${buildQueryString({ from, to })}`,
     );
   },
 
   getConfigDiff(from: string, to: string): Promise<ConfigHistoryDiffResponse> {
-    return requestJson<ConfigHistoryDiffResponse>(
-      `/plugins/logging/config/history/diff${buildQueryString({ from, to })}`,
-    );
+    return api.getPluginConfigDiff('logging', from, to);
   },
 
-  applyConfig(payload: ApplyConfigRequest): Promise<ApplyConfigResponse> {
-    return requestJson<ApplyConfigResponse>('/plugins/logging/config/history/apply', {
+  applyPluginConfig(name: string, payload: PluginConfigApplyRequest): Promise<PluginConfigApplyResponse> {
+    return requestJson<PluginConfigApplyResponse>(buildPluginPath(name, '/config/history/apply'), {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  applyConfig(payload: ApplyConfigRequest): Promise<ApplyConfigResponse> {
+    return api.applyPluginConfig('logging', payload);
   },
 
   applyRecipe(payload: RecipeApplyRequest): Promise<RecipeApplyResponse> {
@@ -402,6 +448,24 @@ export function recipesQueryOptions(): OperatorQueryOptions<RecipesResponse, typ
   };
 }
 
+export function pluginsQueryOptions(): OperatorQueryOptions<PluginsListResponse, typeof OPERATOR_QUERY_KEYS.plugins> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.plugins,
+    queryFn: api.getPlugins,
+    refetchInterval: SLOW_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function pluginDetailQueryOptions(name: string): OperatorQueryOptions<PluginDetail, PluginDetailQueryKey> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.pluginByName(name),
+    queryFn: () => api.getPlugin(name),
+    refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
 export function pluginQueryOptions(): OperatorQueryOptions<LoggingPluginDetail, typeof OPERATOR_QUERY_KEYS.plugin> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.plugin,
@@ -476,6 +540,17 @@ export function configHistoryQueryOptions(): OperatorQueryOptions<ConfigHistoryL
   };
 }
 
+export function pluginConfigHistoryQueryOptions(
+  name: string,
+): OperatorQueryOptions<PluginConfigHistoryListResponse, PluginConfigHistoryQueryKey> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.pluginConfigHistory(name),
+    queryFn: () => api.getPluginConfigHistory(name),
+    refetchInterval: SLOW_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
 export function recentEventsQueryOptions(limit = 120): OperatorQueryOptions<RecentEventsResponse, RecentEventsQueryKey> {
   return {
     queryKey: [...OPERATOR_QUERY_KEYS.recentEvents, limit] as const,
@@ -507,16 +582,23 @@ export async function clearRecentEvents(): Promise<SafeResponse<ClearEventsRespo
   });
 }
 
-export async function applyLoggingConfigSafe(
-  payload: ApplyConfigRequest,
-): Promise<SafeResponse<ApplyConfigResponse>> {
-  return safeRequestJson<ApplyConfigResponse>('/plugins/logging/config/history/apply', {
+export async function applyPluginConfigSafe(
+  name: string,
+  payload: PluginConfigApplyRequest,
+): Promise<SafeResponse<PluginConfigApplyResponse>> {
+  return safeRequestJson<PluginConfigApplyResponse>(buildPluginPath(name, '/config/history/apply'), {
     method: 'POST',
     body: JSON.stringify(payload),
     headers: {
       'content-type': 'application/json',
     },
   });
+}
+
+export async function applyLoggingConfigSafe(
+  payload: ApplyConfigRequest,
+): Promise<SafeResponse<ApplyConfigResponse>> {
+  return applyPluginConfigSafe('logging', payload);
 }
 
 export async function applyLoggingConfig(payload: ApplyConfigRequest): Promise<ApplyConfigResponse> {
@@ -542,10 +624,14 @@ export async function rollbackLoggingConfig(
   return api.rollbackConfig(revisionId, payload);
 }
 
-export async function setLoggingPluginEnabled(enabled: boolean): Promise<PluginToggleResponse> {
+export async function setPluginEnabled(name: string, enabled: boolean): Promise<PluginToggleResponse> {
   return enabled
-    ? api.enableLoggingPlugin()
-    : api.disableLoggingPlugin();
+    ? api.enablePlugin(name)
+    : api.disablePlugin(name);
+}
+
+export async function setLoggingPluginEnabled(enabled: boolean): Promise<PluginToggleResponse> {
+  return setPluginEnabled('logging', enabled);
 }
 
 export async function runPreflight(payload?: PreflightRequest): Promise<PreflightResponse> {
@@ -585,9 +671,24 @@ export async function getConfigHistoryRevision(
   return api.getConfigRevision(revisionId);
 }
 
+export async function getPluginConfigHistoryRevision(
+  name: string,
+  revisionId: string,
+): Promise<ConfigHistoryRevisionResponse> {
+  return api.getPluginConfigRevision(name, revisionId);
+}
+
 export async function getConfigHistoryDiff(
   from: string,
   to: string,
 ): Promise<ConfigHistoryDiffResponse> {
   return api.getConfigDiff(from, to);
+}
+
+export async function getPluginConfigHistoryDiff(
+  name: string,
+  from: string,
+  to: string,
+): Promise<ConfigHistoryDiffResponse> {
+  return api.getPluginConfigDiff(name, from, to);
 }

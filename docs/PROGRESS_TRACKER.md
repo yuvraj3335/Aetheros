@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P130 — Backend–UI integration completeness
-> **Current Task:** P130-T1 — Generic Plugin Management page
-> **Overall Status:** 72 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P130-T2 — Global config section in Configuration page
+> **Overall Status:** 71 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -27,7 +27,7 @@
 | P107 | Observability metrics and monitoring foundation | 2 |
 | P108 | Deployment manifest and build hardening | 2 |
 | P109 | Config validation and input safety hardening | 1 |
-| P130 | Backend–UI integration completeness | 7 |
+| P130 | Backend–UI integration completeness | 6 |
 | P131 | DX & UX hardening (functional) | 4 |
 | P132 | Enterprise: SSO / identity provider integration | 4 |
 | P133 | Enterprise: durable audit trail | 4 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 72 |
+| Total | Active roadmap | 71 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P130-T1 Generic Plugin Management page | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{types/api,lib/{api,query-keys,learn-content},hooks/use-operator-data,route-manifest,navigation-model}.ts{x}`, `src/ui/react-app/src/routes/plugins-page.tsx`, `tests/unit/ui-react/{test-helpers,operator-query-options,operator-ui-pages,operator-ui-shell,operator-ui-auth}.test.ts{x}`, `src/{core/proxy,plugins/logging/delivery-utils}.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-query-options.test.ts tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-auth.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Added a new `/ui/plugins` management route backed by the existing generic plugin admin endpoints, replaced the React API layer’s hardcoded logging-detail fetch path with reusable generic plugin/config-history helpers, wired auth-aware enable/disable plus generic JSON config apply/history preview flows, and fixed two pre-existing `preserve-caught-error` lint blockers in `proxy.ts` and `delivery-utils.ts` so the required repo-wide validation could pass cleanly. |
 | P126-T6 Add upstream reachability to HealthResponse | done | 2026-04-11 | 2026-04-11 | `src/{core/{proxy,server},utils/target-url-validation}.ts`, `src/admin/{bootstrap,context,services/health}.ts`, `src/cli/commands/start.ts`, `src/shared/api-types.ts`, `openapi/admin-api.yaml`, `src/generated/admin-api.ts`, `src/ui/react-app/src/routes/dashboard-page.tsx`, `tests/{integration/admin-api.test.ts,fixtures/operator-ui-browser-harness.ts,unit/{admin/{admin-api.control-plane,admin-bootstrap,openapi,services/sse.service}.test.ts,shared/api-types.test.ts,ui-react/{operator-ui-pages,operator-ui-shell,test-helpers}.test.ts{x}}}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/admin-api.control-plane.test.ts tests/unit/admin/admin-bootstrap.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/services/sse.service.test.ts tests/unit/shared/api-types.test.ts`; `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npx vitest run tests/integration/admin-api.test.ts`; `npm run build`; `npm test` | Tracked nullable upstream reachability on the core proxy runtime, exposed it through the admin health service/OpenAPI/generated contracts, switched the dashboard’s no-traffic guidance to the backend truth source so fresh starts stay `null` until real proxy traffic arrives, and fixed the `ipaddr.process(...)` narrowing plus upstream-agent option typing needed for build validation to pass cleanly. |
 | P126-T5 Wire `/metrics/transitions` endpoint | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/lib/{api,sse-bridge}.ts`, `src/ui/react-app/src/routes/metrics-page.tsx`, `tests/unit/ui-react/{test-helpers,operator-ui-pages}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm test` | Wired the metrics route to the dedicated `/metrics/transitions` query with an incremental `since` cursor seeded from the latest snapshot transition, merged endpoint-backed transitions with the live metrics snapshot so the table stays current without duplicate rows, and invalidated the transitions query alongside the other live metrics surfaces after SSE reconnects. |
 | P126-T4 Enable/disable plugin toggle | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{types/api,lib/api,hooks/use-operator-data}.ts`, `src/ui/react-app/src/shell.tsx`, `tests/unit/ui-react/{test-helpers,operator-ui-shell,operator-ui-auth}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/operator-ui-auth.test.tsx`; `npm test` | Wired the existing logging-plugin enable/disable admin endpoints into the shared React API layer, added a topbar toggle that reflects the live plugin-enabled state and reuses the admin-auth prompt flow, and locked the behavior with shell/auth regressions that prove the control refetches the plugin snapshot and recovers cleanly after a 401 once a valid key is saved. |
@@ -164,7 +165,6 @@ Wire existing backend endpoints that have no UI surface. T1–T5 require no back
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P130-T1 Generic Plugin Management page | pending | — | `GET /plugins` unused; `api.ts` hardcodes `getLoggingPlugin()` everywhere; need generic `getPlugin(name)` + `/plugins` route listing all installed plugins with enable/disable/config |
 | P130-T2 Global config section in Configuration page | pending | — | `PUT /config` in `src/admin/routes/config.ts:75` never called from UI; wire global timeout/CORS/rate-limit fields |
 | P130-T3 Aggregate Events tab | pending | — | `GET /events/aggregate` exists and works; Events page only uses `GET /events/recent` |
 | P130-T4 Config export dropdown | pending | — | `GET /config/export/{format}` (yaml/json/otel) exists; no export button in UI |

@@ -21,6 +21,15 @@ function apiErrorResponse(message: string, status = 503): Response {
   });
 }
 
+function jsonResponse(value: unknown, status = 200): Response {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: {
+      'content-type': 'application/json',
+    },
+  });
+}
+
 const ASYNC_RETRY_TIMEOUT_MS = 4_000;
 const SETUP_DRAFT_HEADING = /Build a safe logging draft|Review the partner path before applying/i;
 
@@ -185,6 +194,189 @@ describe('React operator UI pages', () => {
     const activeCategoryLink = within(categoryNavigator).getAllByRole('listitem').find((link) => link.getAttribute('aria-current') === 'location');
     expect(activeCategoryLink).not.toBeUndefined();
     expect(activeCategoryLink).toHaveAttribute('href', '/ui/capabilities#category-local-outputs');
+  });
+
+  it('renders the plugin management route with detail and history links for the selected plugin', async () => {
+    renderOperatorUiAt('/ui/plugins');
+
+    await screen.findByRole('heading', { name: 'Plugins' });
+    await screen.findByRole('link', { name: 'View details' });
+    expect(screen.getByRole('heading', { name: 'Installed plugins' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View details' })).toHaveAttribute('href', '/ui/plugins?plugin=logging#plugin-detail');
+    expect(screen.getByRole('link', { name: 'View history' })).toHaveAttribute('href', '/ui/plugins?plugin=logging#plugin-history');
+    expect((screen.getByLabelText('Plugin config JSON') as HTMLTextAreaElement).value).toContain('"preset": "service"');
+    expect(screen.getAllByText('Structured delivery runtime').length).toBeGreaterThan(0);
+  });
+
+  it('uses the generic plugin endpoints for non-logging plugin detail, history, and config apply flows', async () => {
+    let detailRequested = false;
+    let historyRequested = false;
+    let applyRequestBody: Record<string, unknown> | null = null;
+
+    const metricsPlugin = {
+      name: 'metrics-helper',
+      version: '0.4.0',
+      description: 'Metrics enrichment plugin',
+      priority: 40,
+      enabled: false,
+      config: {
+        sampleRate: 0.5,
+        labels: {
+          team: 'ops',
+        },
+      },
+      runtime: {
+        workers: 2,
+        mode: 'standby',
+      },
+      configHistory: {
+        currentRevisionId: 'metrics-helper-cfg-2',
+        totalRevisions: 2,
+        lastUpdatedAt: '2026-03-29T10:40:00.000Z',
+        maxRevisions: 10,
+      },
+    };
+    const metricsHistory = {
+      currentRevisionId: 'metrics-helper-cfg-2',
+      totalRevisions: 2,
+      maxRevisions: 10,
+      revisions: [
+        {
+          id: 'metrics-helper-cfg-2',
+          sequence: 2,
+          createdAt: '2026-03-29T10:40:00.000Z',
+          source: 'operator-ui',
+          actor: 'operator-ui',
+          changeSummary: 'Adjusted sample rate',
+          baseRevisionId: 'metrics-helper-cfg-1',
+          rollbackTargetId: null,
+          isCurrent: true,
+          diffSummary: { total: 1, added: 0, removed: 0, changed: 1 },
+          samplePaths: ['sampleRate'],
+        },
+      ],
+    };
+
+    installOperatorUiMocks(undefined, (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/plugins' && method === 'GET') {
+        return jsonResponse([
+          {
+            name: 'metrics-helper',
+            version: metricsPlugin.version,
+            description: metricsPlugin.description,
+            priority: metricsPlugin.priority,
+            enabled: metricsPlugin.enabled,
+          },
+          {
+            name: 'logging',
+            version: '1.2.3',
+            description: 'Structured delivery runtime',
+            priority: 90,
+            enabled: true,
+          },
+        ]);
+      }
+
+      if (requestUrl.pathname === '/plugins/metrics-helper' && method === 'GET') {
+        detailRequested = true;
+        return jsonResponse(metricsPlugin);
+      }
+
+      if (requestUrl.pathname === '/plugins/metrics-helper/config/history' && method === 'GET') {
+        historyRequested = true;
+        return jsonResponse(metricsHistory);
+      }
+
+      if (requestUrl.pathname === '/plugins/metrics-helper/config/history/apply' && method === 'POST') {
+        applyRequestBody = typeof init?.body === 'string'
+          ? JSON.parse(init.body) as Record<string, unknown>
+          : null;
+        metricsPlugin.config = (applyRequestBody?.config as typeof metricsPlugin.config) ?? metricsPlugin.config;
+        metricsPlugin.configHistory = {
+          ...metricsPlugin.configHistory,
+          currentRevisionId: 'metrics-helper-cfg-3',
+          totalRevisions: 3,
+          lastUpdatedAt: '2026-03-29T11:05:00.000Z',
+        };
+        metricsHistory.currentRevisionId = 'metrics-helper-cfg-3';
+        metricsHistory.totalRevisions = 3;
+        metricsHistory.revisions.unshift({
+          id: 'metrics-helper-cfg-3',
+          sequence: 3,
+          createdAt: '2026-03-29T11:05:00.000Z',
+          source: 'operator-ui',
+          actor: 'operator-ui',
+          changeSummary: String(applyRequestBody?.changeSummary ?? 'Updated metrics helper config'),
+          baseRevisionId: 'metrics-helper-cfg-2',
+          rollbackTargetId: null,
+          isCurrent: true,
+          diffSummary: { total: 1, added: 0, removed: 0, changed: 1 },
+          samplePaths: ['sampleRate'],
+        });
+        metricsHistory.revisions[1].isCurrent = false;
+
+        return jsonResponse({
+          ok: true,
+          name: metricsPlugin.name,
+          config: metricsPlugin.config,
+          revision: {
+            id: 'metrics-helper-cfg-3',
+            sequence: 3,
+            createdAt: '2026-03-29T11:05:00.000Z',
+            source: 'operator-ui',
+            actor: 'operator-ui',
+            changeSummary: applyRequestBody?.changeSummary ?? 'Updated metrics helper config',
+            baseRevisionId: 'metrics-helper-cfg-2',
+            rollbackTargetId: null,
+            isCurrent: true,
+            diffSummary: { total: 1, added: 0, removed: 0, changed: 1 },
+            samplePaths: ['sampleRate'],
+          },
+          configHistory: metricsPlugin.configHistory,
+        });
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/plugins?plugin=metrics-helper');
+
+    await screen.findByRole('heading', { name: 'Plugins' });
+    await waitFor(() => {
+      expect(detailRequested).toBe(true);
+      expect(historyRequested).toBe(true);
+    });
+
+    expect(screen.getByRole('heading', { name: 'metrics-helper' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Plugin config JSON'), {
+      target: {
+        value: JSON.stringify({
+          sampleRate: 1,
+          labels: {
+            team: 'ops',
+          },
+        }, null, 2),
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply config' }));
+
+    await waitFor(() => {
+      expect(applyRequestBody).toMatchObject({
+        actor: 'operator-ui',
+        changeSummary: 'Updated metrics-helper config from the Plugins page',
+        config: {
+          sampleRate: 1,
+          labels: {
+            team: 'ops',
+          },
+        },
+      });
+    });
+    await waitFor(() => {
+      expect((screen.getByLabelText('Plugin config JSON') as HTMLTextAreaElement).value).toContain('"sampleRate": 1');
+      expect(screen.getAllByText('metrics-helper-cfg-3').length).toBeGreaterThan(0);
+    });
   });
 
   it('shows a retryable unavailable state on the capabilities route when the catalog request fails', async () => {

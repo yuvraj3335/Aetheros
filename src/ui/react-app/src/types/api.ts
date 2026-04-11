@@ -33,6 +33,15 @@ export type ConfigExportResponse =
 export type RecipesResponse =
   operations['listRecipes']['responses']['200']['content']['application/json'];
 
+export type PluginsListResponse =
+  operations['listPlugins']['responses']['200']['content']['application/json'];
+
+export type PluginListItem =
+  PluginsListResponse[number];
+
+export type PluginDetail =
+  components['schemas']['AnyPluginDetailResponse'];
+
 export type LoggingPluginDetail =
   components['schemas']['LoggingPluginDetailResponse'];
 
@@ -138,14 +147,23 @@ export type MetricsTransitionsResponse =
 export type MetricsTransitionsQuery =
   NonNullable<operations['getMetricTransitions']['parameters']['query']>;
 
-export type ConfigHistoryListResponse =
+export type PluginConfigHistoryListResponse =
   operations['listPluginConfigHistory']['responses']['200']['content']['application/json'];
 
-export type ConfigHistoryDiffResponse =
+export type ConfigHistoryListResponse =
+  PluginConfigHistoryListResponse;
+
+export type PluginConfigHistoryDiffResponse =
   operations['diffPluginConfigHistory']['responses']['200']['content']['application/json'];
 
-export type ConfigHistoryRevisionResponse =
+export type ConfigHistoryDiffResponse =
+  PluginConfigHistoryDiffResponse;
+
+export type PluginConfigHistoryRevisionResponse =
   operations['getPluginConfigHistoryRevision']['responses']['200']['content']['application/json'];
+
+export type ConfigHistoryRevisionResponse =
+  PluginConfigHistoryRevisionResponse;
 
 export type RuntimeActionRequest =
   OptionalRequestJsonBody<'runPluginRuntimeAction'>;
@@ -159,11 +177,17 @@ export type PreflightRequest =
 export type PreflightResponse =
   operations['runPluginPreflight']['responses']['200']['content']['application/json'];
 
-export type ApplyConfigRequest =
+export type PluginConfigApplyRequest =
   RequestJsonBody<'applyPluginConfigHistory'>;
 
-export type ApplyConfigResponse =
+export type ApplyConfigRequest =
+  PluginConfigApplyRequest;
+
+export type PluginConfigApplyResponse =
   operations['applyPluginConfigHistory']['responses']['200']['content']['application/json'];
+
+export type ApplyConfigResponse =
+  PluginConfigApplyResponse;
 
 export type RecipeApplyRequest =
   RequestJsonBody<'applyRecipe'>;

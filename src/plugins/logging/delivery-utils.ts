@@ -75,11 +75,11 @@ export function parseValidatedHttpUrl(
 
     switch (error.code) {
       case 'invalid-url':
-        throw new Error(`${label} must be a valid absolute http(s) URL`);
+        throw new Error(`${label} must be a valid absolute http(s) URL`, { cause: error });
       case 'unsupported-protocol':
-        throw new Error(`${label} must use http:// or https://`);
+        throw new Error(`${label} must use http:// or https://`, { cause: error });
       case 'credentials-not-allowed':
-        throw new Error(`${label} must not include username/password credentials in the URL`);
+        throw new Error(`${label} must not include username/password credentials in the URL`, { cause: error });
       case 'internal-target': {
         const allowInternalTargetsLabel = resolveAllowInternalTargetsLabel(
           label,
@@ -87,6 +87,7 @@ export function parseValidatedHttpUrl(
         );
         throw new Error(
           `${label} must not target ${INTERNAL_TARGET_DESCRIPTION} unless ${allowInternalTargetsLabel} is true`,
+          { cause: error },
         );
       }
     }

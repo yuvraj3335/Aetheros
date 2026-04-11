@@ -8,6 +8,7 @@ import { EventsPage } from './routes/events-page.js';
 import { LearnPage } from './routes/learn-page.js';
 import { MetricsPage } from './routes/metrics-page.js';
 import { OutputsPage } from './routes/outputs-page.js';
+import { PluginsPage } from './routes/plugins-page.js';
 import { ProcessingPage } from './routes/processing-page.js';
 import { RecipesPage } from './routes/recipes-page.js';
 import { ReusePage } from './routes/reuse-page.js';
@@ -40,6 +41,7 @@ const ROUTE_ELEMENTS: Record<OperatorRouteDefinition['path'], JSX.Element> = {
   '/reuse': <ReusePage />,
   '/processing': <ProcessingPage />,
   '/configuration': <ConfigurationPage />,
+  '/plugins': <PluginsPage />,
 };
 
 export const OPERATOR_ROUTE_DEFINITIONS: OperatorRouteDefinition[] = OPERATOR_NAV_ITEMS.map((route) => ({

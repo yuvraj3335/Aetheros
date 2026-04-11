@@ -749,6 +749,38 @@ function syncRulesFixture(fixtures: FixtureResponses): void {
   fixtures.config.rules = clone(fixtures.rules);
 }
 
+function buildPluginList(fixtures: FixtureResponses) {
+  const seen = new Set<string>();
+  const plugins = [];
+
+  if (fixtures.plugin?.name) {
+    seen.add(fixtures.plugin.name);
+    plugins.push({
+      name: fixtures.plugin.name,
+      version: fixtures.plugin.version,
+      description: fixtures.plugin.description,
+      priority: fixtures.plugin.priority,
+      enabled: fixtures.plugin.enabled,
+    });
+  }
+
+  Object.entries(fixtures.config.plugins ?? {}).forEach(([name, entry]) => {
+    if (seen.has(name)) {
+      return;
+    }
+
+    plugins.push({
+      name,
+      version: '1.0.0',
+      description: `${name} plugin`,
+      priority: entry.priority ?? 0,
+      enabled: entry.enabled !== false,
+    });
+  });
+
+  return plugins;
+}
+
 export function installOperatorUiMocks(
   fixtures: FixtureResponses = createOperatorUiFixtures(),
   overrideResponse?: MockFetchOverride,
@@ -860,6 +892,9 @@ export function installOperatorUiMocks(
     }
     if (requestUrl.pathname === '/api-docs/json' && method === 'GET') {
       return jsonResponse(fixtures.openApi);
+    }
+    if (requestUrl.pathname === '/plugins' && method === 'GET') {
+      return jsonResponse(buildPluginList(fixtures));
     }
     if (requestUrl.pathname === '/plugins/logging' && method === 'GET') {
       return jsonResponse(fixtures.plugin);

@@ -151,4 +151,36 @@ describe('React operator UI admin auth', () => {
       expect(screen.getByRole('button', { name: 'Enable logging' })).toBeInTheDocument();
     });
   });
+
+  it('requires auth before toggling a plugin from the plugin management route and succeeds after a valid key is saved', async () => {
+    installOperatorUiMocks(undefined, (requestUrl, method, init) => (
+      requestUrl.pathname === '/plugins/logging/disable' && method === 'POST'
+        ? requireBrowserAdminKey(init, 'browser-admin-key')
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/plugins?plugin=logging');
+    await screen.findByRole('heading', { name: 'Plugins' });
+    await screen.findByRole('button', { name: 'Disable logging plugin' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disable logging plugin' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Authentication required' });
+    expect(within(dialog).getByText('Admin API authentication required via API key')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Admin API key'), {
+      target: { value: 'browser-admin-key' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(ADMIN_API_KEY_STORAGE_KEY)).toBe('browser-admin-key');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disable logging plugin' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Enable logging plugin' })).toBeInTheDocument();
+    });
+  });
 });

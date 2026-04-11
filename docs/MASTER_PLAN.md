@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P130-T1
+> **Updated:** 2026-04-11 · **Active task:** P130-T2
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -34,6 +34,7 @@
 <!-- Changed 2026-04-11: completed P126-T4 by wiring the logging plugin enable/disable admin mutations into the shared React API layer and shell with auth-aware refetch-backed UI regressions; advanced the active task to P126-T5. -->
 <!-- Changed 2026-04-11: completed P126-T5 by wiring the metrics page to the dedicated /metrics/transitions query with an incremental since cursor, merging endpoint-backed transitions with live snapshot/SSE state, and advanced the active task to P126-T6. -->
 <!-- Changed 2026-04-11: completed P126-T6 by tracking nullable upstream reachability in the core proxy runtime, surfacing it through GET /health and the dashboard’s fresh-start state, and advanced the active task to P130-T1. -->
+<!-- Changed 2026-04-11: completed P130-T1 by adding the generic /ui/plugins management route, reusing the generic plugin/config-history endpoints in the React API layer, and advancing the active task to P130-T2. -->
 
 ---
 

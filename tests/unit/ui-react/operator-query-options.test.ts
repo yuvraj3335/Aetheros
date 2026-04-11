@@ -9,7 +9,9 @@ import {
   metricsQueryOptions,
   openApiQueryOptions,
   OPERATOR_QUERY_KEYS,
+  pluginDetailQueryOptions,
   pluginQueryOptions,
+  pluginsQueryOptions,
   recentEventsQueryOptions,
   recipesQueryOptions,
   rulesQueryOptions,
@@ -19,10 +21,12 @@ import type {
   ConfigHistoryListResponse,
   ConfigResponse,
   HealthResponse,
+  PluginDetail,
   LoggingPluginDetail,
   MetricsAlertsResponse,
   MetricsJsonResponse,
   OpenApiDocument,
+  PluginsListResponse,
   RecentEventsResponse,
   RecipesResponse,
   RulesResponse,
@@ -36,6 +40,7 @@ type OperatorQueryOptions<TData, TQueryKey extends readonly unknown[]> = UseQuer
 >;
 
 type RecentEventsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.recentEvents, number];
+type PluginDetailQueryKey = ReturnType<typeof OPERATOR_QUERY_KEYS.pluginByName>;
 
 describe('operator query option helpers', () => {
   it('returns React Query observer options for every shared operator query helper', () => {
@@ -47,6 +52,12 @@ describe('operator query option helpers', () => {
     >();
     expectTypeOf<ReturnType<typeof recipesQueryOptions>>().toEqualTypeOf<
       OperatorQueryOptions<RecipesResponse, typeof OPERATOR_QUERY_KEYS.recipes>
+    >();
+    expectTypeOf<ReturnType<typeof pluginsQueryOptions>>().toEqualTypeOf<
+      OperatorQueryOptions<PluginsListResponse, typeof OPERATOR_QUERY_KEYS.plugins>
+    >();
+    expectTypeOf<ReturnType<typeof pluginDetailQueryOptions>>().toEqualTypeOf<
+      OperatorQueryOptions<PluginDetail, PluginDetailQueryKey>
     >();
     expectTypeOf<ReturnType<typeof pluginQueryOptions>>().toEqualTypeOf<
       OperatorQueryOptions<LoggingPluginDetail, typeof OPERATOR_QUERY_KEYS.plugin>
@@ -78,6 +89,7 @@ describe('operator query option helpers', () => {
     expect(healthQueryOptions().refetchInterval).toBe(15_000);
     expect(configQueryOptions().refetchInterval).toBe(15_000);
     expect(recipesQueryOptions().refetchInterval).toBe(60_000);
+    expect(pluginsQueryOptions().refetchInterval).toBe(60_000);
     expect(recentEventsQueryOptions(40).queryKey).toEqual([
       ...OPERATOR_QUERY_KEYS.recentEvents,
       40,
