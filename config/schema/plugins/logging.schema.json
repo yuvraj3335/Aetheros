@@ -139,6 +139,7 @@
         },
         "auth": { "$ref": "#/definitions/transportAuth" },
         "tls": { "$ref": "#/definitions/transportTls" },
+        "allowInternalTargets": { "type": "boolean", "default": false },
         "profileConfig": {
           "type": "object"
         },
@@ -187,6 +188,7 @@
         },
         "auth": { "$ref": "#/definitions/transportAuth" },
         "tls": { "$ref": "#/definitions/transportTls" },
+        "allowInternalTargets": { "type": "boolean", "default": false },
         "profileConfig": {
           "type": "object"
         },
@@ -232,6 +234,7 @@
         },
         "auth": { "$ref": "#/definitions/transportAuth" },
         "tls": { "$ref": "#/definitions/transportTls" },
+        "allowInternalTargets": { "type": "boolean", "default": false },
         "timeoutMs": { "type": "integer", "minimum": 0, "default": 5000 },
         "compression": {
           "type": "string",
@@ -266,6 +269,7 @@
         },
         "auth": { "$ref": "#/definitions/transportAuth" },
         "tls": { "$ref": "#/definitions/transportTls" },
+        "allowInternalTargets": { "type": "boolean", "default": false },
         "timeoutMs": { "type": "integer", "minimum": 0, "default": 5000 },
         "compression": {
           "type": "string",

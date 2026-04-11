@@ -1,4 +1,27 @@
 import type { CompressionFormat } from './transports.js';
+import {
+  INTERNAL_TARGET_DESCRIPTION,
+  parseValidatedTargetUrl,
+  TargetUrlValidationError,
+} from '../../utils/target-url-validation.js';
+
+export interface HttpUrlValidationOptions {
+  allowInternalTargets?: boolean;
+  allowInternalTargetsLabel?: string;
+}
+
+function resolveAllowInternalTargetsLabel(
+  label: string,
+  allowInternalTargetsLabel: string | undefined,
+): string {
+  if (allowInternalTargetsLabel) {
+    return allowInternalTargetsLabel;
+  }
+
+  return label.endsWith('.url')
+    ? `${label.slice(0, -'.url'.length)}.allowInternalTargets`
+    : 'allowInternalTargets';
+}
 
 export function assertValidCompression(value: CompressionFormat | undefined, label: string): void {
   if (value === undefined) {
@@ -36,19 +59,46 @@ export function truncate(value: string, maxLength: number): string {
   return `${value.slice(0, maxLength)}...`;
 }
 
-export function assertValidHttpUrl(value: string, label: string): void {
-  let parsed: URL;
+export function parseValidatedHttpUrl(
+  value: string,
+  label: string,
+  options: HttpUrlValidationOptions = {},
+): URL {
   try {
-    parsed = new URL(value);
-  } catch {
-    throw new Error(`${label} must be a valid absolute http(s) URL`);
-  }
+    return parseValidatedTargetUrl(value, {
+      allowInternalTargets: options.allowInternalTargets,
+    });
+  } catch (error) {
+    if (!(error instanceof TargetUrlValidationError)) {
+      throw error;
+    }
 
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error(`${label} must use http:// or https://`);
-  }
+    switch (error.code) {
+      case 'invalid-url':
+        throw new Error(`${label} must be a valid absolute http(s) URL`);
+      case 'unsupported-protocol':
+        throw new Error(`${label} must use http:// or https://`);
+      case 'credentials-not-allowed':
+        throw new Error(`${label} must not include username/password credentials in the URL`);
+      case 'internal-target': {
+        const allowInternalTargetsLabel = resolveAllowInternalTargetsLabel(
+          label,
+          options.allowInternalTargetsLabel,
+        );
+        throw new Error(
+          `${label} must not target ${INTERNAL_TARGET_DESCRIPTION} unless ${allowInternalTargetsLabel} is true`,
+        );
+      }
+    }
 
-  if (parsed.username || parsed.password) {
-    throw new Error(`${label} must not include username/password credentials in the URL`);
+    throw error;
   }
+}
+
+export function assertValidHttpUrl(
+  value: string,
+  label: string,
+  options: HttpUrlValidationOptions = {},
+): void {
+  parseValidatedHttpUrl(value, label, options);
 }

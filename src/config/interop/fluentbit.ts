@@ -11,6 +11,7 @@ import {
   isPlainObject,
   normalizeId,
   parseYamlDocument,
+  preserveInternalTargetAllowance,
   readBooleanish,
   readSecretReference,
   type RecommendedSchemaProfile,
@@ -212,25 +213,25 @@ function translateFluentBitOutput(
   switch (pluginName) {
     case 'datadog':
       return {
-        http: translateFluentBitDatadog(block, outputId, warnings),
+        http: preserveInternalTargetAllowance(translateFluentBitDatadog(block, outputId, warnings)),
         recommendedSchema: 'ecs',
       };
     case 'es':
     case 'elasticsearch':
       return {
-        http: translateFluentBitElastic(block, outputId, warnings),
+        http: preserveInternalTargetAllowance(translateFluentBitElastic(block, outputId, warnings)),
       };
     case 'loki':
       return {
-        http: translateFluentBitLoki(block, outputId, warnings),
+        http: preserveInternalTargetAllowance(translateFluentBitLoki(block, outputId, warnings)),
       };
     case 'splunk':
       return {
-        http: translateFluentBitSplunk(block, outputId, warnings),
+        http: preserveInternalTargetAllowance(translateFluentBitSplunk(block, outputId, warnings)),
       };
     case 'http':
       return {
-        http: translateFluentBitHttp(block, outputId, warnings),
+        http: preserveInternalTargetAllowance(translateFluentBitHttp(block, outputId, warnings)),
       };
     default:
       warnings.push(`Skipped Fluent Bit output "${pluginName}" because Aetheros only imports Datadog, Elasticsearch, Loki, Splunk, and generic HTTP outputs.`);

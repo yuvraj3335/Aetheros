@@ -233,7 +233,10 @@ function resolveOtlpOutput(config: OtlpOutputConfig, index: number): ResolvedOtl
     throw new Error(`logging.outputs.otlp[${index}] requires "url"`);
   }
 
-  assertValidHttpUrl(config.url, `logging.outputs.otlp[${index}].url`);
+  assertValidHttpUrl(config.url, `logging.outputs.otlp[${index}].url`, {
+    allowInternalTargets: config.allowInternalTargets,
+    allowInternalTargetsLabel: `logging.outputs.otlp[${index}].allowInternalTargets`,
+  });
   assertValidOtlpProtocol(config.protocol, `logging.outputs.otlp[${index}].protocol`);
   assertValidCompression(config.compression, `logging.outputs.otlp[${index}].compression`);
   assertValidTimeout(config.timeoutMs, `logging.outputs.otlp[${index}].timeoutMs`);
@@ -243,7 +246,9 @@ function resolveOtlpOutput(config: OtlpOutputConfig, index: number): ResolvedOtl
     config.auth,
     `logging.outputs.otlp[${index}]`,
   );
-  const resolvedTls = prepareTransportTls(config.url, config.tls, `logging.outputs.otlp[${index}]`);
+  const resolvedTls = prepareTransportTls(config.url, config.tls, `logging.outputs.otlp[${index}]`, {
+    allowInternalTargets: config.allowInternalTargets,
+  });
   const secretPosture = combineSecretComponentPostures(
     resolvedTransport.posture,
     resolvedTls?.posture,

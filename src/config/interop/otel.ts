@@ -17,6 +17,7 @@ import {
   normalizeCompression,
   normalizeId,
   parseYamlDocument,
+  preserveInternalTargetAllowance,
   readSecretReference,
   readStringRecord,
   readTrimmedString,
@@ -156,30 +157,30 @@ function translateOtelExporter(
   switch (type) {
     case 'otlp_http':
       return {
-        otlp: translateOtelHttpExporter(outputId, config, warnings),
+        otlp: preserveInternalTargetAllowance(translateOtelHttpExporter(outputId, config, warnings)),
         recommendedSchema: 'otel-flat',
       };
     case 'otlp':
       return {
-        otlp: translateLegacyOtelExporter(outputId, config, warnings),
+        otlp: preserveInternalTargetAllowance(translateLegacyOtelExporter(outputId, config, warnings)),
         recommendedSchema: 'otel-flat',
       };
     case 'datadog':
       return {
-        http: translateOtelDatadogExporter(outputId, config, warnings),
+        http: preserveInternalTargetAllowance(translateOtelDatadogExporter(outputId, config, warnings)),
         recommendedSchema: 'ecs',
       };
     case 'splunk_hec':
       return {
-        http: translateOtelSplunkExporter(outputId, config, warnings),
+        http: preserveInternalTargetAllowance(translateOtelSplunkExporter(outputId, config, warnings)),
       };
     case 'elasticsearch':
       return {
-        http: translateOtelElasticExporter(outputId, config, warnings),
+        http: preserveInternalTargetAllowance(translateOtelElasticExporter(outputId, config, warnings)),
       };
     case 'loki':
       return {
-        http: translateOtelLokiExporter(outputId, config, warnings),
+        http: preserveInternalTargetAllowance(translateOtelLokiExporter(outputId, config, warnings)),
       };
     default:
       warnings.push(`Skipped exporter "${exporterRef}" because Aetheros only imports OTLP/HTTP, Datadog, Splunk HEC, Elasticsearch, and Loki log exporters.`);

@@ -156,6 +156,13 @@ function createTempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-logging-remote-'));
 }
 
+function allowInternalTarget(url: string): { url: string; allowInternalTargets: true } {
+  return {
+    url,
+    allowInternalTargets: true,
+  };
+}
+
 describe('remote logging delivery integration', () => {
   let backend: TestBackend;
   const logger = pino({ level: 'silent' });
@@ -179,7 +186,7 @@ describe('remote logging delivery integration', () => {
         http: [
           {
             id: 'remote-main',
-            url: `${intake.url}/ingest`,
+            ...allowInternalTarget(`${intake.url}/ingest`),
           },
         ],
       },
@@ -250,11 +257,11 @@ describe('remote logging delivery integration', () => {
         http: [
           {
             id: 'default-http',
-            url: `${defaultIntake.url}/default`,
+            ...allowInternalTarget(`${defaultIntake.url}/default`),
           },
           {
             id: 'route-http',
-            url: `${selectedIntake.url}/selected`,
+            ...allowInternalTarget(`${selectedIntake.url}/selected`),
           },
         ],
       },
@@ -262,7 +269,7 @@ describe('remote logging delivery integration', () => {
         outputs: {
           http: {
             'route-template': {
-              url: `${templateIntake.url}/template`,
+              ...allowInternalTarget(`${templateIntake.url}/template`),
             },
           },
         },
@@ -368,7 +375,7 @@ describe('remote logging delivery integration', () => {
         outputs: {
           http: {
             sharedHttp: {
-              url: `${intake.url}/templated`,
+              ...allowInternalTarget(`${intake.url}/templated`),
               headers: {
                 'x-template-header': 'template',
               },
@@ -471,7 +478,7 @@ describe('remote logging delivery integration', () => {
         outputs: {
           http: {
             secureShared: {
-              url: `${intake.url}/ingest`,
+              ...allowInternalTarget(`${intake.url}/ingest`),
               tls: {
                 certFile: tlsAssets.clientCertPath,
                 keyFile: tlsAssets.clientKeyPath,
@@ -570,7 +577,7 @@ describe('remote logging delivery integration', () => {
         outputs: {
           otlp: {
             secureCollector: {
-              url: `${intake.url}/v1/logs`,
+              ...allowInternalTarget(`${intake.url}/v1/logs`),
               tls: {
                 serverName: 'localhost',
               },
@@ -651,7 +658,7 @@ describe('remote logging delivery integration', () => {
           {
             id: 'datadog-main',
             profile: 'datadog',
-            url: `${intake.url}/api/v2/logs`,
+            ...allowInternalTarget(`${intake.url}/api/v2/logs`),
             datadog: {
               apiKey: 'dd-test-key',
               source: 'aetheros',
@@ -727,7 +734,7 @@ describe('remote logging delivery integration', () => {
           {
             id: 'splunk-main',
             profile: 'splunk-hec',
-            url: `${intake.url}/services/collector/event`,
+            ...allowInternalTarget(`${intake.url}/services/collector/event`),
             auth: {
               type: 'header',
               header: 'authorization',
@@ -823,7 +830,7 @@ describe('remote logging delivery integration', () => {
           {
             id: 'elastic-main',
             profile: 'elastic',
-            url: `${intake.url}/_bulk`,
+            ...allowInternalTarget(`${intake.url}/_bulk`),
             profileConfig: {
               dataStream: {
                 dataset: 'aetheros.http',
@@ -951,7 +958,7 @@ describe('remote logging delivery integration', () => {
             type: 'buffered-http',
             profile: 'loki',
             config: {
-              url: `${intake.url}/loki/api/v1/push`,
+              ...allowInternalTarget(`${intake.url}/loki/api/v1/push`),
               profileConfig: {
                 tenantId: 'team-platform',
                 lineFormat: 'message',
@@ -1093,7 +1100,7 @@ describe('remote logging delivery integration', () => {
         http: [
           {
             id: 'remote-degraded',
-            url: `${intake.url}/ingest`,
+            ...allowInternalTarget(`${intake.url}/ingest`),
           },
         ],
       },
@@ -1184,7 +1191,7 @@ describe('remote logging delivery integration', () => {
         http: [
           {
             id: 'processor-http',
-            url: `${intake.url}/ingest`,
+            ...allowInternalTarget(`${intake.url}/ingest`),
           },
         ],
       },
@@ -1309,7 +1316,7 @@ describe('remote logging delivery integration', () => {
           {
             id: 'datadog-http',
             profile: 'datadog',
-            url: `${datadogIntake.url}/api/v2/logs`,
+            ...allowInternalTarget(`${datadogIntake.url}/api/v2/logs`),
             routing: {
               channels: ['http'],
               events: ['http.response'],
@@ -1322,7 +1329,7 @@ describe('remote logging delivery integration', () => {
           },
           {
             id: 'audit-http',
-            url: `${auditHttpIntake.url}/ingest`,
+            ...allowInternalTarget(`${auditHttpIntake.url}/ingest`),
             routing: {
               channels: ['audit'],
               events: ['http.response'],
@@ -1332,7 +1339,7 @@ describe('remote logging delivery integration', () => {
         otlp: [
           {
             id: 'audit-collector',
-            url: `${otlpIntake.url}/v1/logs`,
+            ...allowInternalTarget(`${otlpIntake.url}/v1/logs`),
             routing: {
               channels: ['audit'],
               events: ['http.response'],
@@ -1482,7 +1489,7 @@ describe('remote logging delivery integration', () => {
         http: [
           {
             id: 'remote-main',
-            url: `${intake.url}/ingest`,
+            ...allowInternalTarget(`${intake.url}/ingest`),
           },
         ],
       },
@@ -1672,7 +1679,7 @@ describe('remote logging delivery integration', () => {
         http: [
           {
             id: 'remote-main',
-            url: `${intake.url}/ingest`,
+            ...allowInternalTarget(`${intake.url}/ingest`),
           },
         ],
       },
@@ -1836,7 +1843,7 @@ describe('remote logging delivery integration', () => {
             type: 'buffered-http',
             profile: 'splunk-hec-custom',
             config: {
-              url: `${intake.url}/services/collector/event`,
+              ...allowInternalTarget(`${intake.url}/services/collector/event`),
               profileConfig: {
                 source: 'orders-api',
               },
@@ -2030,7 +2037,7 @@ describe('remote logging delivery integration', () => {
           otlp: [
             {
               id: 'audit-collector',
-              url: `${intake.url}/v1/logs`,
+              ...allowInternalTarget(`${intake.url}/v1/logs`),
               resourceAttributes: {
                 'log.stream': 'audit',
               },

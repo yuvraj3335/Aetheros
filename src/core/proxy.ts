@@ -1,12 +1,18 @@
 import http from 'node:http';
 import https from 'node:https';
 import type { PlugContext } from './context.js';
+import {
+  INTERNAL_TARGET_DESCRIPTION,
+  parseValidatedTargetUrl,
+  TargetUrlValidationError,
+} from '../utils/target-url-validation.js';
 
 export interface ProxyOptions {
   target: string;
   timeout?: number;
   changeOrigin?: boolean;
   xfwd?: boolean;
+  allowInternalTargets?: boolean;
 }
 
 export interface ProxyForwardOptions {
@@ -74,24 +80,36 @@ export function stripHopByHopHeaders(
   return sanitized;
 }
 
-function parseTargetUrl(target: string): URL {
-  let parsed: URL;
-
+function parseTargetUrl(
+  target: string,
+  options: {
+    allowInternalTargets?: boolean;
+  } = {},
+): URL {
   try {
-    parsed = new URL(target);
-  } catch {
-    throw new Error('Invalid proxy target URL');
-  }
+    return parseValidatedTargetUrl(target, {
+      allowInternalTargets: options.allowInternalTargets,
+    });
+  } catch (error) {
+    if (!(error instanceof TargetUrlValidationError)) {
+      throw error;
+    }
 
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error(`Unsupported proxy target protocol: ${parsed.protocol}`);
-  }
+    switch (error.code) {
+      case 'invalid-url':
+        throw new Error('Invalid proxy target URL');
+      case 'unsupported-protocol':
+        throw new Error(`Unsupported proxy target protocol: ${error.details.protocol}`);
+      case 'credentials-not-allowed':
+        throw new Error('Proxy target URL must not include username/password credentials');
+      case 'internal-target':
+        throw new Error(
+          `Proxy target URL must not target ${INTERNAL_TARGET_DESCRIPTION} unless proxy.allowInternalTargets is true`,
+        );
+    }
 
-  if (parsed.username || parsed.password) {
-    throw new Error('Proxy target URL must not include username/password credentials');
+    throw error;
   }
-
-  return parsed;
 }
 
 function buildProxyPath(target: URL, requestUrl: string | undefined): string {
@@ -134,14 +152,19 @@ export class ProxyManager {
   private timeout: number;
   private changeOrigin: boolean;
   private xfwd: boolean;
+  private allowInternalTargets: boolean;
   private httpAgent: http.Agent;
   private httpsAgent: https.Agent;
 
   constructor(options: ProxyOptions) {
-    this.defaultTarget = parseTargetUrl(options.target);
+    // Fixed upstreams are often the colocated service Aetheros fronts, so we
+    // keep bootstrap targets compatible and apply the SSRF guard to
+    // request-scoped target overrides instead.
+    this.defaultTarget = parseTargetUrl(options.target, { allowInternalTargets: true });
     this.timeout = options.timeout ?? 30000;
     this.changeOrigin = options.changeOrigin ?? true;
     this.xfwd = options.xfwd ?? true;
+    this.allowInternalTargets = options.allowInternalTargets ?? false;
     this.httpAgent = new http.Agent(UPSTREAM_AGENT_OPTIONS);
     this.httpsAgent = new https.Agent(UPSTREAM_AGENT_OPTIONS);
   }
@@ -149,7 +172,9 @@ export class ProxyManager {
   forward(ctx: PlugContext, options: ProxyForwardOptions = {}): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       const { req, res } = ctx.raw;
-      const parsed = ctx.targetUrl ? parseTargetUrl(ctx.targetUrl) : this.defaultTarget;
+      const parsed = ctx.targetUrl
+        ? parseTargetUrl(ctx.targetUrl, { allowInternalTargets: this.allowInternalTargets })
+        : this.defaultTarget;
       const streamResponse = options.streamResponse ?? false;
       const captureResponseBody = options.captureResponseBody ?? !streamResponse;
       const bufferResponseBody = captureResponseBody || !streamResponse;
@@ -447,7 +472,7 @@ export class ProxyManager {
 
   updateOptions(options: Partial<ProxyOptions>): void {
     if (options.target !== undefined) {
-      this.defaultTarget = parseTargetUrl(options.target);
+      this.defaultTarget = parseTargetUrl(options.target, { allowInternalTargets: true });
     }
     if (options.timeout !== undefined) {
       this.timeout = options.timeout;
@@ -457,6 +482,9 @@ export class ProxyManager {
     }
     if (options.xfwd !== undefined) {
       this.xfwd = options.xfwd;
+    }
+    if (options.allowInternalTargets !== undefined) {
+      this.allowInternalTargets = options.allowInternalTargets;
     }
   }
 

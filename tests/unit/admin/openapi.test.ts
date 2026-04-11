@@ -183,6 +183,14 @@ describe('admin OpenAPI integration', () => {
               }),
             }),
           },
+          ProxyConfig: {
+            properties: expect.objectContaining({
+              allowInternalTargets: expect.objectContaining({
+                type: 'boolean',
+                description: expect.stringContaining('request-scoped proxy target overrides'),
+              }),
+            }),
+          },
           AdminApiKeyConfig: {
             properties: expect.objectContaining({
               role: expect.objectContaining({

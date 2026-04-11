@@ -19,6 +19,7 @@ import {
   DEFAULT_AETHEROS_SERVICE_VERSION,
   isPlainObject,
 } from './shared.js';
+import { assertValidHttpUrl } from './delivery-utils.js';
 import type {
   CompressionFormat,
   DeliveryConfig,
@@ -98,6 +99,7 @@ export interface BufferedHttpLoggingSinkOptions {
   profile?: string;
   routing?: OutputRoutingConfig;
   url: string;
+  allowInternalTargets?: boolean;
   format?: HttpOutputFormat;
   headers?: Record<string, string>;
   auth?: TransportAuthConfig;
@@ -125,6 +127,7 @@ const BUILTIN_SINK_DEFINITIONS = new Map<string, LoggingSinkDefinition>([
         profile,
         routing: cloneOutputRouting(sink.routing),
         url: config.url,
+        allowInternalTargets: config.allowInternalTargets,
         format: config.format,
         headers: config.headers,
         auth: config.auth,
@@ -143,6 +146,7 @@ const BUILTIN_SINK_DEFINITIONS = new Map<string, LoggingSinkDefinition>([
         profile: sink.profile ?? 'generic',
         routing: sink.routing,
         url: config.url,
+        allowInternalTargets: config.allowInternalTargets,
         format: config.format,
         headers: config.headers,
         auth: config.auth,
@@ -307,6 +311,7 @@ export function createBufferedHttpLoggingSink(
       profile,
       routing,
       url: options.url,
+      allowInternalTargets: options.allowInternalTargets,
       format: options.format,
       headers: options.headers,
       auth: options.auth,
@@ -370,6 +375,7 @@ function createRoutedSinkInstance(
 
 interface ParsedBufferedHttpSinkConfig {
   url: string;
+  allowInternalTargets?: boolean;
   format?: HttpOutputFormat;
   headers?: Record<string, string>;
   auth?: TransportAuthConfig;
@@ -389,7 +395,15 @@ function parseBufferedHttpSinkConfig(
     throw new Error(`${label}.config.url must be a non-empty string`);
   }
 
-  assertValidHttpUrl(url, `${label}.config.url`);
+  const allowInternalTargets = config.allowInternalTargets;
+  if (allowInternalTargets !== undefined && typeof allowInternalTargets !== 'boolean') {
+    throw new Error(`${label}.config.allowInternalTargets must be a boolean when provided`);
+  }
+
+  assertValidHttpUrl(url, `${label}.config.url`, {
+    allowInternalTargets: allowInternalTargets === true,
+    allowInternalTargetsLabel: `${label}.config.allowInternalTargets`,
+  });
 
   const format = config.format;
   if (format !== undefined && format !== 'json' && format !== 'json-array' && format !== 'ndjson') {
@@ -424,6 +438,7 @@ function parseBufferedHttpSinkConfig(
 
   return {
     url,
+    allowInternalTargets: allowInternalTargets === true ? true : undefined,
     format: format as HttpOutputFormat | undefined,
     headers: isStringRecord(config.headers) ? { ...config.headers } : undefined,
     auth: isPlainObject(config.auth) ? { ...config.auth } as unknown as TransportAuthConfig : undefined,
@@ -456,17 +471,4 @@ function createBufferedHttpDiagnosticEvent(id: string, profile: string): Record<
 
 function isStringRecord(value: unknown): value is Record<string, string> {
   return isPlainObject(value) && Object.values(value).every((entry) => typeof entry === 'string');
-}
-
-function assertValidHttpUrl(value: string, label: string): void {
-  let parsed: URL;
-  try {
-    parsed = new URL(value);
-  } catch {
-    throw new Error(`${label} must be a valid absolute http(s) URL`);
-  }
-
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error(`${label} must use http:// or https://`);
-  }
 }

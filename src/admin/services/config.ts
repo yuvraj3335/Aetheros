@@ -227,6 +227,7 @@ export function createConfigService(ctx: ConfigServiceContext): ConfigService {
           timeout: ctx.config.proxy.timeout,
           changeOrigin: ctx.config.proxy.changeOrigin,
           xfwd: ctx.config.proxy.xfwd,
+          allowInternalTargets: ctx.config.proxy.allowInternalTargets === true,
         },
         admin: sanitizeAdminConfigView(ctx.config.admin),
         plugins: buildPluginConfigView(),

@@ -205,6 +205,46 @@ describe('validateConfig', () => {
     );
   });
 
+  it('rejects internal logging transport URLs unless allowInternalTargets is enabled', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            id: 'internal-http',
+            url: 'http://127.0.0.1:8088/intake',
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/config',
+          message: expect.stringContaining('logging.outputs.http[0].allowInternalTargets is true'),
+        }),
+      ]),
+    );
+  });
+
+  it('accepts internal logging transport URLs when allowInternalTargets is enabled', () => {
+    const result = validatePluginConfig('logging', {
+      outputs: {
+        http: [
+          {
+            id: 'internal-http',
+            url: 'http://127.0.0.1:8088/intake',
+            allowInternalTargets: true,
+          },
+        ],
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
   it('rejects non-positive maxRequestBodyBytes values', () => {
     const result = validateConfig({
       server: {

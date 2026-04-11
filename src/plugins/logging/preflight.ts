@@ -99,6 +99,7 @@ export interface LoggingPreflightRequest {
 
 interface BufferedHttpSinkConfigShape {
   url?: string;
+  allowInternalTargets?: boolean;
   format?: HttpOutputFormat;
   headers?: Record<string, string>;
   auth?: TransportAuthConfig;
@@ -1111,6 +1112,7 @@ function resolveBufferedHttpSinkOutput(sink: ResolvedLoggingSinkConfig): Resolve
     profile: sink.profile ?? 'generic',
     routing: sink.routing as OutputRoutingConfig,
     url: config.url,
+    allowInternalTargets: config.allowInternalTargets,
     format: config.format,
     headers: config.headers,
     auth: config.auth,
@@ -1124,6 +1126,7 @@ function resolveBufferedHttpSinkOutput(sink: ResolvedLoggingSinkConfig): Resolve
 function readBufferedHttpSinkConfig(config: Record<string, unknown>): BufferedHttpSinkConfigShape {
   return {
     url: typeof config.url === 'string' && config.url.trim().length > 0 ? config.url : undefined,
+    allowInternalTargets: typeof config.allowInternalTargets === 'boolean' ? config.allowInternalTargets : undefined,
     format: isHttpOutputFormat(config.format) ? config.format : undefined,
     headers: isStringRecord(config.headers) ? { ...config.headers } : undefined,
     auth: isPlainObject(config.auth) ? cloneValue(config.auth) as unknown as TransportAuthConfig : undefined,

@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P87 — SSRF and input validation hardening
-> **Current Task:** P87-T1 — Block SSRF in proxy + transport URLs
-> **Overall Status:** 52 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P87-T2 — XFF IP validation + log poisoning prevention
+> **Overall Status:** 51 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -17,7 +17,7 @@
 | P84 | Test coverage expansion for enterprise scenarios | 3 |
 | P85 | Core proxy and admin concurrency/safety hardening | 0 |
 | P86 | Logging delivery reliability and safety hardening | 0 |
-| P87 | SSRF and input validation hardening | 3 |
+| P87 | SSRF and input validation hardening | 2 |
 | P88 | React UI robustness and error resilience | 4 |
 | P94 | Dependency security patching | 1 |
 | P95 | Code quality and maintainability hardening | 3 |
@@ -31,7 +31,7 @@
 | P127 | UI/Backend runtime type safety | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 52 |
+| Total | Active roadmap | 51 |
 
 ---
 
@@ -39,6 +39,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P87-T1 Block SSRF in proxy + transport URLs | done | 2026-04-11 | 2026-04-11 | `src/{core/{proxy,server},config/{schema,loader,validator,interop/{shared,fluentbit,otel}},plugins/logging/{delivery-utils,http-delivery-vendors,otlp-delivery,preflight,simulation,sinks,transport-security,transports},admin/services/config,shared/api-types,utils/target-url-validation}.ts`, `config/schema/{config,plugins/logging}.schema.json`, `openapi/admin-api.yaml`, `src/generated/admin-api.ts`, `tests/{unit/{core/proxy,plugins/logging/{http-delivery,otlp-delivery,preflight},config/{validator,interop},admin/{openapi,services/config.service},ui-react/operator-ui-pages}.test.ts{x},integration/{admin-api,logging-remote}.test.ts,fixtures/operator-ui-browser-harness.ts,e2e/operator-ui.spec.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/core/proxy.test.ts tests/unit/plugins/logging/http-delivery.test.ts tests/unit/plugins/logging/otlp-delivery.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/services/config.service.test.ts`; `npx vitest run tests/unit/plugins/logging/preflight.test.ts tests/integration/admin-api.test.ts tests/integration/logging-remote.test.ts tests/unit/config/interop.test.ts tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm test` | Added a shared internal-target URL validator for proxy overrides plus HTTP/OTLP delivery endpoints, blocked loopback/private/metadata literal targets by default while preserving explicit `allowInternalTargets` opt-ins, carried that opt-in through config/OpenAPI/admin snapshots/import translators, and updated the local browser/integration harnesses plus guided setup payload generation so intentional loopback test and bootstrap flows stay explicit and passing. |
 | P86-T5 Spillover lock timeout + HTTP sink atomicity + inspector bounds | done | 2026-04-11 | 2026-04-11 | `src/{admin/services/events,plugins/logging/{delivery-spillover,event-inspector,http-delivery-sink}}.ts`, `tests/unit/{admin/{admin-api.events,services/events-metrics.service}.test.ts,plugins/logging/{delivery-spillover,event-inspector,http-delivery}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/plugins/logging/delivery-spillover.test.ts tests/unit/plugins/logging/event-inspector.test.ts tests/unit/plugins/logging/http-delivery.test.ts tests/unit/admin/admin-api.events.test.ts tests/unit/admin/services/events-metrics.service.test.ts`; `npm test` | Replaced the spillover promise-chain mutex with a 30s timeout-aware lock, retried acknowledged spillover deletes before clearing tracked backlog, coordinated HTTP flushes around generation-aware state transitions so paused sinks stop retrying without losing batches, and raised the inspector/admin recent-event ceiling to a bounded 1000 results while rebasing long-lived sequence counters before they can overflow safe integers. |
 | P86-T4 Sampling correctness + shutdown flush | done | 2026-04-11 | 2026-04-11 | `src/plugins/logging/{sampling,transports,http-delivery,http-delivery-sink,otlp-delivery,otlp-delivery-sink,channel-runtime,plugin-lifecycle,config-resolution,runtime-state}.ts`, `src/shared/api-types.ts`, `config/{default.yaml,schema/plugins/logging.schema.json}`, `tests/unit/{config/validator,plugins/logging/{plugin-sampling-inspector,http-delivery,otlp-delivery,plugin-config-contract,plugin-delivery-runtime,plugin-lifecycle}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/plugins/logging/plugin-sampling-inspector.test.ts tests/unit/plugins/logging/http-delivery.test.ts tests/unit/plugins/logging/otlp-delivery.test.ts tests/unit/plugins/logging/plugin-config-contract.test.ts tests/unit/plugins/logging/plugin-delivery-runtime.test.ts tests/unit/plugins/logging/plugin-lifecycle.test.ts tests/unit/config/validator.test.ts`; `npm test` | Promoted slow 5xx responses to the stronger of slow/error sampling without losing error-severity emission, added a configurable `delivery.shutdownFlushTimeoutMs` runtime/config surface with a 5s default, and applied that longer timeout only during true plugin teardown so shutdown drains more gracefully without slowing hot-reload cleanup. |
 | P86-T3 Credential sanitization + ReDoS hardening | done | 2026-04-11 | 2026-04-11 | `src/plugins/logging/{transport-auth,http-delivery-vendors,http-delivery,http-delivery-sink,otlp-delivery,otlp-delivery-sink,masking,otlp-serialization}.ts`, `tests/unit/plugins/logging/{transport-auth,http-delivery,otlp-delivery,masking-safety,otlp-serialization}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/plugins/logging/transport-auth.test.ts tests/unit/plugins/logging/http-delivery.test.ts tests/unit/plugins/logging/otlp-delivery.test.ts tests/unit/plugins/logging/masking.test.ts tests/unit/plugins/logging/masking-safety.test.ts tests/unit/plugins/logging/otlp-serialization.test.ts`; `npm test` | Redacted transport-auth secrets both when auth config resolution fails and when downstream HTTP/OTLP diagnostics or retries echo auth headers back, validated builtin masking regexes against `safe-regex2` with a safer phone matcher, and capped OTLP `AnyValue` recursion at 32 levels so deep payloads degrade predictably instead of walking unbounded structures. |
@@ -84,7 +85,6 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P87-T1 Block SSRF in proxy + transport URLs | pending | — | `proxy.ts:139`, `transport-security.ts:179-184` — protocol-only validation; can reach 169.254.169.254 |
 | P87-T2 XFF IP validation + log poisoning prevention | pending | P87-T1 | `context.ts:73-82` — arbitrary string accepted as clientIp |
 | P87-T3 Config path traversal + CRLF injection | pending | P87-T2 | `loader.ts:482,520` — `valueFile` path traversal; `proxy.ts:153` — CRLF in host header |
 

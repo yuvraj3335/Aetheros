@@ -177,7 +177,6 @@ describe('ProxyManager', () => {
       backendPort,
       '/nested/path?x=1',
       {},
-      `http://127.0.0.1:${backendPort}/base`,
     );
     cleanup();
 
@@ -193,9 +192,56 @@ describe('ProxyManager', () => {
     );
   });
 
+  it('rejects request-scoped internal target overrides by default', async () => {
+    const { server: backend, port: backendPort } = await startTestBackend((_req, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({ target: `http://127.0.0.1:${backendPort}` });
+    proxies.push(proxy);
+
+    const { error, cleanup } = await createProxyRequest(
+      proxy,
+      backendPort,
+      '/blocked-override',
+      {},
+      `http://127.0.0.1:${backendPort}`,
+    );
+    cleanup();
+
+    expect(error?.message).toContain('proxy.allowInternalTargets is true');
+  });
+
+  it('allows request-scoped internal target overrides when opted in', async () => {
+    const { server: backend, port: backendPort } = await startTestBackend((_req, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({
+      target: 'http://example.com',
+      allowInternalTargets: true,
+    });
+    proxies.push(proxy);
+
+    const { ctx, cleanup } = await createProxyRequest(
+      proxy,
+      backendPort,
+      '/allowed-override',
+      {},
+      `http://127.0.0.1:${backendPort}`,
+    );
+    cleanup();
+
+    expect(ctx.response.statusCode).toBe(200);
+  });
+
   it('should merge target and request query parameters when building the upstream path', () => {
     const path = buildProxyPath(
-      parseTargetUrl('http://127.0.0.1:8080/base?fixed=1'),
+      parseTargetUrl('http://127.0.0.1:8080/base?fixed=1', { allowInternalTargets: true }),
       '/nested/path?x=2&x=3',
     );
 
@@ -274,7 +320,7 @@ describe('ProxyManager', () => {
         streamResponse: true,
         captureResponseBody: false,
       },
-      `http://127.0.0.1:${backendPort}`,
+      undefined,
       (frontResponse) => {
         const originalWrite = frontResponse.write.bind(frontResponse);
         let firstWriteAt = 0;
@@ -322,11 +368,11 @@ describe('ProxyManager', () => {
     backendPort: number,
     path: string,
     clientHeaders: Record<string, string> = {},
-    targetUrl = `http://127.0.0.1:${backendPort}`,
+    targetUrl?: string,
   ): Promise<{ ctx: ReturnType<typeof createContext>; error?: Error; cleanup: () => void }> {
     return new Promise((resolve) => {
       const frontServer = http.createServer(async (req, res) => {
-        const ctx = createContext(req, res, { targetUrl });
+        const ctx = createContext(req, res, targetUrl ? { targetUrl } : {});
         try {
           await proxy.forward(ctx);
           resolve({ ctx, cleanup: () => frontServer.close() });
@@ -356,11 +402,11 @@ describe('ProxyManager', () => {
     path: string,
     method: string,
     body: string,
-    targetUrl = `http://127.0.0.1:${backendPort}`,
+    targetUrl?: string,
   ): Promise<{ ctx: ReturnType<typeof createContext>; cleanup: () => void }> {
     return new Promise((resolve) => {
       const frontServer = http.createServer(async (req, res) => {
-        const ctx = createContext(req, res, { targetUrl });
+        const ctx = createContext(req, res, targetUrl ? { targetUrl } : {});
         try {
           await proxy.forward(ctx);
           resolve({ ctx, cleanup: () => frontServer.close() });
@@ -394,7 +440,7 @@ describe('ProxyManager', () => {
     backendPort: number,
     path: string,
     options: { streamResponse: true; captureResponseBody: boolean; maxCaptureBytes?: number },
-    targetUrl = `http://127.0.0.1:${backendPort}`,
+    targetUrl: string | undefined = undefined,
     decorateResponse?: (res: http.ServerResponse) => void,
   ): Promise<{ ctx: ReturnType<typeof createContext>; clientBody: string; cleanup: () => void }> {
     return new Promise((resolve) => {
@@ -402,7 +448,7 @@ describe('ProxyManager', () => {
 
       const frontServer = http.createServer(async (req, res) => {
         decorateResponse?.(res);
-        const ctx = createContext(req, res, { targetUrl });
+        const ctx = createContext(req, res, targetUrl ? { targetUrl } : {});
         currentContext = ctx;
 
         try {
@@ -446,13 +492,13 @@ describe('ProxyManager', () => {
     backendPort: number,
     path: string,
     options: { streamResponse: false; captureResponseBody: false },
-    targetUrl = `http://127.0.0.1:${backendPort}`,
+    targetUrl?: string,
   ): Promise<{ ctx: ReturnType<typeof createContext>; clientBody: string; cleanup: () => void }> {
     return new Promise((resolve) => {
       let currentContext: ReturnType<typeof createContext> | null = null;
 
       const frontServer = http.createServer(async (req, res) => {
-        const ctx = createContext(req, res, { targetUrl });
+        const ctx = createContext(req, res, targetUrl ? { targetUrl } : {});
         currentContext = ctx;
 
         try {

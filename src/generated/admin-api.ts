@@ -631,6 +631,8 @@ export interface components {
             timeout: number;
             changeOrigin: boolean;
             xfwd: boolean;
+            /** @description When true, request-scoped proxy target overrides may point at localhost or private/link-local IPs. Fixed bootstrap proxy targets remain supported for sidecar deployments. */
+            allowInternalTargets?: boolean;
         };
         AdminConfig: {
             port: number;

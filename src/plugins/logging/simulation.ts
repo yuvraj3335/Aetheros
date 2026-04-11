@@ -772,6 +772,7 @@ function resolveBufferedSinkAsHttpOutput(
     template: sinkConfig.template,
     routing: cloneOutputRoutingConfig(sinkConfig.routing),
     url: typeof config.url === 'string' && config.url.trim().length > 0 ? config.url : SIMULATOR_PREVIEW_HTTP_URL,
+    allowInternalTargets: typeof config.allowInternalTargets === 'boolean' ? config.allowInternalTargets : undefined,
     format: config.format as HttpOutputFormat | undefined,
     headers: isStringRecord(config.headers) ? { ...config.headers } : undefined,
     auth: isPlainObject(config.auth) ? cloneValue(config.auth) as unknown as TransportAuthConfig : undefined,

@@ -150,6 +150,7 @@ function withRemoteHttpOutput(config: LoggingConfig, intakeUrl: string): Logging
     id: 'browser-e2e-http',
     enabled: true,
     url: intakeUrl,
+    allowInternalTargets: true,
     profile: 'generic',
   });
   return nextConfig;

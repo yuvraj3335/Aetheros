@@ -1337,6 +1337,9 @@ components:
           type: boolean
         xfwd:
           type: boolean
+        allowInternalTargets:
+          type: boolean
+          description: When true, request-scoped proxy target overrides may point at localhost or private/link-local IPs. Fixed bootstrap proxy targets remain supported for sidecar deployments.
       required: [target, timeout, changeOrigin, xfwd]
       additionalProperties: false
     AdminConfig:

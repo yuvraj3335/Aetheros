@@ -14,6 +14,7 @@ export interface ProxyConfig {
   timeout: number;
   changeOrigin: boolean;
   xfwd: boolean;
+  allowInternalTargets?: boolean;
 }
 
 export interface AdminConfig {
@@ -137,6 +138,7 @@ export const DEFAULT_PROXY: Omit<ProxyConfig, 'target'> = {
   timeout: 30000,
   changeOrigin: true,
   xfwd: true,
+  allowInternalTargets: false,
 };
 
 export const DEFAULT_ADMIN: AdminConfig = {

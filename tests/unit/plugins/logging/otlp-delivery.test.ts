@@ -174,6 +174,27 @@ describe('logging OTLP delivery manager', () => {
     ])).toThrow('logging.outputs.otlp[0].url must not include username/password credentials in the URL');
   });
 
+  it('rejects internal OTLP delivery URLs by default', () => {
+    expect(() => resolveOtlpOutputs([
+      {
+        url: 'http://127.0.0.1:4318/v1/logs',
+      },
+    ])).toThrow('logging.outputs.otlp[0].allowInternalTargets is true');
+  });
+
+  it('allows internal OTLP delivery URLs when opted in', () => {
+    const outputs = resolveOtlpOutputs([
+      {
+        url: 'http://127.0.0.1:4318/v1/logs',
+        allowInternalTargets: true,
+      },
+    ]);
+
+    expect(outputs[0]).toEqual(expect.objectContaining({
+      url: 'http://127.0.0.1:4318/v1/logs',
+    }));
+  });
+
   it('resolves OTLP auth headers from env-backed bearer tokens', () => {
     process.env.OTLP_BEARER_TOKEN = 'otel-secret';
 

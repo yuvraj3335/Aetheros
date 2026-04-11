@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Agent } from 'undici';
 import type { TransportTlsConfig } from './transports.js';
 import type { SecretComponentPostureRuntimeState } from './secret-posture.js';
+import { parseValidatedHttpUrl } from './delivery-utils.js';
 import { collectSettledErrors } from './shared.js';
 
 const REDACTED_SECRET = '[REDACTED]';
@@ -95,6 +96,7 @@ export function prepareTransportTls(
   label: string,
   options: {
     strict?: boolean;
+    allowInternalTargets?: boolean;
   } = {},
 ): PreparedTransportTls | undefined {
   if (!config) {
@@ -177,12 +179,10 @@ export function prepareTransportTls(
     return undefined;
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    throw new Error(`${label}.url must be a valid absolute http(s) URL before TLS options can be resolved`);
-  }
+  const parsed = parseValidatedHttpUrl(url, `${label}.url`, {
+    allowInternalTargets: options.allowInternalTargets,
+    allowInternalTargetsLabel: `${label}.allowInternalTargets`,
+  });
 
   if (parsed.protocol !== 'https:') {
     throw new Error(`${label}.tls requires an https:// destination`);

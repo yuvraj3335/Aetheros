@@ -174,6 +174,13 @@ async function createLogIntake(status = 202) {
   };
 }
 
+function allowInternalTarget(url: string): { url: string; allowInternalTargets: true } {
+  return {
+    url,
+    allowInternalTargets: true,
+  };
+}
+
 describe('admin API integration', () => {
   const logger = pino({ level: 'silent' });
   let backend: TestBackend;
@@ -331,7 +338,7 @@ describe('admin API integration', () => {
           http: [
             {
               id: 'spillover-http',
-              url: `${backend.url}/logs`,
+              ...allowInternalTarget(`${backend.url}/logs`),
             },
           ],
         },
@@ -442,7 +449,7 @@ describe('admin API integration', () => {
           http: [
             {
               id: 'preflight-http',
-              url: `${intake.url}/http`,
+              ...allowInternalTarget(`${intake.url}/http`),
             },
           ],
         },
@@ -480,7 +487,7 @@ describe('admin API integration', () => {
           http: [
             {
               id: 'preflight-broken-http',
-              url: closedUrl,
+              ...allowInternalTarget(closedUrl),
             },
           ],
         },
@@ -1538,7 +1545,7 @@ describe('admin API integration', () => {
         otlp: [
           {
             id: 'wizard-otlp',
-            url: 'http://127.0.0.1:4318/v1/logs',
+            ...allowInternalTarget('http://127.0.0.1:4318/v1/logs'),
             protocol: 'http/json',
             compression: 'gzip',
             resourceAttributes: {
@@ -1577,6 +1584,7 @@ describe('admin API integration', () => {
         expect.objectContaining({
           id: 'wizard-otlp',
           url: 'http://127.0.0.1:4318/v1/logs',
+          allowInternalTargets: true,
           protocol: 'http/json',
           compression: 'gzip',
           scopeName: 'aetheros.logging',

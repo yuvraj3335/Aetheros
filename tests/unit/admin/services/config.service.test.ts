@@ -24,6 +24,9 @@ describe('config service', () => {
     });
 
     expect(service.getConfig()).toMatchObject({
+      proxy: {
+        allowInternalTargets: false,
+      },
       plugins: {
         logging: {
           config: {

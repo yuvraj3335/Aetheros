@@ -23,7 +23,8 @@
         "target": { "type": "string" },
         "timeout": { "type": "integer", "minimum": 0, "default": 30000 },
         "changeOrigin": { "type": "boolean", "default": true },
-        "xfwd": { "type": "boolean", "default": true }
+        "xfwd": { "type": "boolean", "default": true },
+        "allowInternalTargets": { "type": "boolean", "default": false }
       },
       "additionalProperties": false
     },

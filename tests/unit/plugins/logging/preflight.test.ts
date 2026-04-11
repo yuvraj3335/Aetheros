@@ -44,6 +44,13 @@ async function createHttpIntake(status = 202) {
   };
 }
 
+function allowInternalTarget(url: string): { url: string; allowInternalTargets: true } {
+  return {
+    url,
+    allowInternalTargets: true,
+  };
+}
+
 afterEach(() => {
   delete process.env.MISSING_PREFLIGHT_TOKEN;
 });
@@ -63,7 +70,7 @@ describe('logging preflight', () => {
             http: [
               {
                 id: 'primary-http',
-                url: `${intake.url}/http`,
+                ...allowInternalTarget(`${intake.url}/http`),
                 auth: {
                   type: 'header',
                   header: 'x-api-key',
@@ -74,7 +81,7 @@ describe('logging preflight', () => {
             otlp: [
               {
                 id: 'primary-otlp',
-                url: `${intake.url}/otlp`,
+                ...allowInternalTarget(`${intake.url}/otlp`),
                 protocol: 'http/json',
               },
             ],
@@ -83,7 +90,7 @@ describe('logging preflight', () => {
                 id: 'buffered-main',
                 type: 'buffered-http',
                 config: {
-                  url: `${intake.url}/sink`,
+                  ...allowInternalTarget(`${intake.url}/sink`),
                 },
               },
             ],
@@ -163,7 +170,7 @@ describe('logging preflight', () => {
             http: [
               {
                 id: 'broken-http',
-                url: closedUrl,
+                ...allowInternalTarget(closedUrl),
               },
             ],
           },

@@ -16,6 +16,7 @@ import {
 import { validateRuleDeliveryIntent } from '../plugins/logging/rule-delivery-intent.js';
 import { resolveConfiguredSecretMaterial } from '../plugins/logging/transport-security.js';
 import { compilePathMatcher } from '../rules/matchers.js';
+import { parseValidatedTargetUrl, TargetUrlValidationError } from '../utils/target-url-validation.js';
 import ipaddr from 'ipaddr.js';
 import { DEFAULT_MAX_RULES } from './schema.js';
 import type { AdminMtlsConfig } from './schema.js';
@@ -79,15 +80,23 @@ function validateProxyTarget(target: unknown): ValidationError[] {
     return [];
   }
 
-  let parsed: URL;
   try {
-    parsed = new URL(target);
-  } catch {
-    return [{ path: '/proxy/target', message: 'must be a valid absolute URL' }];
-  }
+    parseValidatedTargetUrl(target, { allowInternalTargets: true });
+  } catch (error) {
+    if (!(error instanceof TargetUrlValidationError)) {
+      throw error;
+    }
 
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return [{ path: '/proxy/target', message: 'must use http:// or https://' }];
+    switch (error.code) {
+      case 'invalid-url':
+        return [{ path: '/proxy/target', message: 'must be a valid absolute URL' }];
+      case 'unsupported-protocol':
+        return [{ path: '/proxy/target', message: 'must use http:// or https://' }];
+      case 'credentials-not-allowed':
+        return [{ path: '/proxy/target', message: 'must not include username/password credentials in the URL' }];
+      case 'internal-target':
+        return [];
+    }
   }
 
   return [];

@@ -288,6 +288,43 @@ describe('React operator UI pages', () => {
     expect(screen.getByRole('link', { name: 'Open Live events' })).toHaveAttribute('href', '/ui/events');
   });
 
+  it('adds the internal-target opt-in when guided setup applies a loopback destination URL', async () => {
+    const fixtures = createFirstRunOperatorUiFixtures();
+    let appliedConfig: Record<string, unknown> | null = null;
+
+    installOperatorUiMocks(fixtures, (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/plugins/logging/config/history/apply' && method === 'POST') {
+        appliedConfig = typeof init?.body === 'string'
+          ? (JSON.parse(init.body) as { config?: Record<string, unknown> }).config ?? null
+          : null;
+      }
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/setup?welcome=datadog');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
+    fireEvent.change(screen.getByLabelText('Destination URL'), {
+      target: { value: 'http://127.0.0.1:4318/v1/logs' },
+    });
+
+    goToSetupReview();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply setup' }));
+
+    expect(await screen.findByRole('button', { name: 'Guided setup applied successfully' })).toBeInTheDocument();
+    expect(appliedConfig).toMatchObject({
+      outputs: {
+        http: [
+          expect.objectContaining({
+            url: 'http://127.0.0.1:4318/v1/logs',
+            allowInternalTargets: true,
+          }),
+        ],
+      },
+    });
+  });
+
   it('blocks the setup wizard until the current config is available', async () => {
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/config' && method === 'GET'

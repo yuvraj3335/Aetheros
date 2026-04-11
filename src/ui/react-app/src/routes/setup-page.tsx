@@ -3,6 +3,7 @@ import { dump as toYaml } from 'js-yaml';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { ConfigResponse, LoggingConfig } from '../../../../shared/api-types.js';
+import { isInternalTargetHost } from '../../../../utils/target-url-validation.js';
 import { AuthoringSection } from '../components/authoring.js';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
 import {
@@ -1687,6 +1688,9 @@ function buildDestinationFromDraft(draft: SetupDraft): Record<string, unknown> |
   }
   if (draft.destinationUrl) {
     base.url = draft.destinationUrl;
+    if (shouldAllowInternalTarget(draft.destinationUrl)) {
+      base.allowInternalTargets = true;
+    }
   }
   if (draft.destinationProfile) {
     if (draft.destinationType === 'sinks') {
@@ -1707,6 +1711,14 @@ function buildDestinationFromDraft(draft: SetupDraft): Record<string, unknown> |
   }
 
   return base;
+}
+
+function shouldAllowInternalTarget(url: string): boolean {
+  try {
+    return isInternalTargetHost(new URL(url).hostname);
+  } catch {
+    return false;
+  }
 }
 
 function buildAuth(draft: SetupDraft): Record<string, unknown> | null {

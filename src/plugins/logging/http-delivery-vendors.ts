@@ -235,11 +235,14 @@ function resolveBaseHttpOutput(
   format: HttpOutputFormat,
   authConfig: HttpOutputConfig['auth'],
 ): Omit<ResolvedHttpOutputConfig, 'id' | 'profile' | 'profileConfig' | 'datadog'> {
-  assertValidHttpUrl(url, `logging.outputs.http[${index}].url`);
   assertValidHttpFormat(format, `logging.outputs.http[${index}].format`);
   assertValidCompression(config.compression, `logging.outputs.http[${index}].compression`);
   assertValidTimeout(config.timeoutMs, `logging.outputs.http[${index}].timeoutMs`);
 
+  assertValidHttpUrl(url, `logging.outputs.http[${index}].url`, {
+    allowInternalTargets: config.allowInternalTargets,
+    allowInternalTargetsLabel: `logging.outputs.http[${index}].allowInternalTargets`,
+  });
   const authRequired = profile === 'datadog'
     || (profile === 'splunk-hec' && !hasAuthorizationHeader(config.headers));
   const resolvedTransport = prepareTransportAuthHeaders(
@@ -248,7 +251,9 @@ function resolveBaseHttpOutput(
     `logging.outputs.http[${index}]`,
     { required: authRequired },
   );
-  const resolvedTls = prepareTransportTls(url, config.tls, `logging.outputs.http[${index}]`);
+  const resolvedTls = prepareTransportTls(url, config.tls, `logging.outputs.http[${index}]`, {
+    allowInternalTargets: config.allowInternalTargets,
+  });
   const secretPosture = combineSecretComponentPostures(
     resolvedTransport.posture,
     resolvedTls?.posture,

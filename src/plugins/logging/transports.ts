@@ -118,6 +118,7 @@ export interface HttpOutputConfig {
   headers?: Record<string, string>;
   auth?: TransportAuthConfig;
   tls?: TransportTlsConfig;
+  allowInternalTargets?: boolean;
   profileConfig?: Record<string, unknown>;
   timeoutMs?: number;
   compression?: CompressionFormat;
@@ -136,6 +137,7 @@ export interface OtlpOutputConfig {
   headers?: Record<string, string>;
   auth?: TransportAuthConfig;
   tls?: TransportTlsConfig;
+  allowInternalTargets?: boolean;
   timeoutMs?: number;
   compression?: CompressionFormat;
   resourceAttributes?: Record<string, TelemetryValue>;

@@ -217,6 +217,30 @@ describe('logging HTTP delivery manager', () => {
     ])).toThrow('logging.outputs.http[0].url must not include username/password credentials in the URL');
   });
 
+  it('rejects internal HTTP delivery URLs by default', () => {
+    expect(() => resolveHttpOutputs([
+      {
+        id: 'generic-main',
+        url: 'http://127.0.0.1:8088/intake',
+      },
+    ])).toThrow('logging.outputs.http[0].allowInternalTargets is true');
+  });
+
+  it('allows internal HTTP delivery URLs when opted in', () => {
+    const outputs = resolveHttpOutputs([
+      {
+        id: 'generic-main',
+        url: 'http://127.0.0.1:8088/intake',
+        allowInternalTargets: true,
+      },
+    ]);
+
+    expect(outputs[0]).toEqual(expect.objectContaining({
+      id: 'generic-main',
+      url: 'http://127.0.0.1:8088/intake',
+    }));
+  });
+
   it('resolves reusable auth headers and exposes auth runtime metadata', () => {
     process.env.HEADER_TOKEN = 'header-secret';
 

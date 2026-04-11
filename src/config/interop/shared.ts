@@ -1,9 +1,11 @@
 import { load } from 'js-yaml';
 import type {
   HttpOutputConfig,
+  OtlpOutputConfig,
   TransportAuthConfig,
   TransportTlsConfig,
 } from '../../plugins/logging/transports.js';
+import { isInternalTargetHost } from '../../utils/target-url-validation.js';
 
 export type RecommendedSchemaProfile = 'ecs' | 'otel-flat';
 export type SecretReference = { env?: string; inline?: string };
@@ -212,6 +214,28 @@ export function ensurePathSuffix(url: string, pathSuffix: string): string {
   } catch {
     return url.endsWith(pathSuffix) ? url : `${url.replace(/\/$/, '')}${pathSuffix}`;
   }
+}
+
+export function preserveInternalTargetAllowance<
+  TOutput extends HttpOutputConfig | OtlpOutputConfig,
+>(output: TOutput): TOutput {
+  if (!output.url || output.allowInternalTargets === true) {
+    return output;
+  }
+
+  try {
+    const parsed = new URL(output.url);
+    if (isInternalTargetHost(parsed.hostname)) {
+      return {
+        ...output,
+        allowInternalTargets: true,
+      };
+    }
+  } catch {
+    return output;
+  }
+
+  return output;
 }
 
 export function mapOtelTlsConfig(tls: unknown): TransportTlsConfig | undefined {

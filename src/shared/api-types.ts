@@ -103,7 +103,9 @@ export interface ConfigUnavailableResponse {
 
 export interface ConfigSnapshotResponse {
   server: AetherosConfig['server'];
-  proxy: Pick<AetherosConfig['proxy'], 'target' | 'timeout' | 'changeOrigin' | 'xfwd'>;
+  proxy: Pick<AetherosConfig['proxy'], 'target' | 'timeout' | 'changeOrigin' | 'xfwd'> & {
+    allowInternalTargets?: boolean;
+  };
   admin: AetherosConfig['admin'];
   plugins: Record<string, PluginEntry>;
   rules: RuleConfig[];

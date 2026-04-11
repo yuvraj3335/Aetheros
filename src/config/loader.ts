@@ -26,7 +26,7 @@ import {
 
 const ALLOWED_ENV_OVERRIDES = {
   server: new Set(['port', 'host', 'trustProxy', 'bufferRequestBody', 'maxRequestBodyBytes', 'maxRules']),
-  proxy: new Set(['target', 'timeout', 'changeOrigin', 'xfwd']),
+  proxy: new Set(['target', 'timeout', 'changeOrigin', 'xfwd', 'allowInternalTargets']),
   admin: new Set(['port', 'host', 'enabled']),
 } as const;
 const ENV_BOOTSTRAP_WARNING_CODE = 'AETHEROS_ENV_BOOTSTRAP';

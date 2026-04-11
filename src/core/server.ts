@@ -230,6 +230,7 @@ export class AetherosServer {
         timeout: overrides.proxy?.timeout ?? config.proxy.timeout,
         changeOrigin: overrides.proxy?.changeOrigin ?? config.proxy.changeOrigin,
         xfwd: overrides.proxy?.xfwd ?? config.proxy.xfwd,
+        allowInternalTargets: overrides.proxy?.allowInternalTargets ?? config.proxy.allowInternalTargets ?? false,
       },
       logger,
       registry,
