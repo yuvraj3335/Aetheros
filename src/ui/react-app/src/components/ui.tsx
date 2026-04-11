@@ -103,6 +103,12 @@ const CODE_BLOCK_CLASS =
 const TEXT_AREA_CLASS =
   'w-full min-w-0 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-field)] px-4 py-2 text-[var(--text-soft)] caret-[var(--accent)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] placeholder:text-[var(--text-placeholder)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent)] focus-visible:bg-[var(--bg-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none aria-invalid:border-[var(--error)] aria-invalid:ring-2 aria-invalid:ring-[var(--error-border)]';
 
+type FieldControlProps = {
+  id?: string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean | 'true' | 'false';
+};
+
 function normalizeBadgeTone(tone: BadgeTone): Exclude<BadgeTone, 'default' | 'danger'> {
   if (tone === 'default') {
     return 'muted';
@@ -647,9 +653,7 @@ export function Field({
     ],
     error != null,
   );
-  const controlId = isValidElement(control) && 'id' in control.props
-    ? (control.props as Record<string, unknown>).id as string | undefined
-    : undefined;
+  const controlId = getFieldControlId(control);
 
   return (
     <div className={FIELD_CLASS}>
@@ -697,9 +701,7 @@ export function StackedField({
     ],
     error != null,
   );
-  const controlId = isValidElement(control) && 'id' in (control.props as Record<string, unknown>)
-    ? (control.props as Record<string, unknown>).id as string | undefined
-    : undefined;
+  const controlId = getFieldControlId(control);
 
   return (
     <div className="grid gap-1.5">
@@ -1215,24 +1217,30 @@ function withFieldMetadata(
   describedByIds: Array<string | undefined>,
   invalid = false,
 ): ReactNode {
-  if (!isValidElement(children)) {
+  const control = asFieldControlElement(children);
+
+  if (control == null) {
     return children;
   }
 
-  const childProps = children.props as {
-    id?: string;
-    'aria-describedby'?: string;
-    'aria-invalid'?: boolean | 'true' | 'false';
-  };
+  const childProps = control.props;
   const describedBy = [childProps['aria-describedby'], ...describedByIds].filter(Boolean).join(' ') || undefined;
   const ariaInvalid = invalid || childProps['aria-invalid'] === true || childProps['aria-invalid'] === 'true';
-  const control = children as React.ReactElement<Record<string, unknown>>;
 
   return cloneElement(control, {
     id: childProps.id ?? generatedId,
     ...(describedBy ? { 'aria-describedby': describedBy } : {}),
     ...(ariaInvalid ? { 'aria-invalid': true } : {}),
   });
+}
+
+function asFieldControlElement(node: ReactNode): React.ReactElement<FieldControlProps> | null {
+  return isValidElement<FieldControlProps>(node) ? node : null;
+}
+
+function getFieldControlId(node: ReactNode): string | undefined {
+  const control = asFieldControlElement(node);
+  return typeof control?.props.id === 'string' ? control.props.id : undefined;
 }
 
 function formatKeyFactValue(

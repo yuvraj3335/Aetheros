@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-11
-> **Current Phase:** P134 — Enterprise: API key lifecycle management
-> **Current Task:** P134-T2 — GET/POST/DELETE /admin/keys CRUD
-> **Overall Status:** 49 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P127 — UI/Backend runtime type safety (remaining)
+> **Current Task:** P127-T6 — Fix implicit any on output param in runtime.ts
+> **Overall Status:** 48 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -34,10 +34,10 @@
 | P134 | Enterprise: API key lifecycle management | 4 |
 | P135 | Enterprise: fleet management | 4 |
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
-| P127 | UI/Backend runtime type safety (remaining) | 2 |
+| P127 | UI/Backend runtime type safety (remaining) | 1 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 49 |
+| Total | Active roadmap | 48 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P127-T5 Fix control.props unknown type in ui.tsx | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/components/ui.tsx`, `tests/unit/ui-react/shared-ui-components.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/shared-ui-components.test.tsx`; `npx tsc --noEmit` (cleared the shared `ui.tsx` `TS18046` `control.props` failure while the documented `JSX` namespace and later-slice UI backlog remain); `npm run build` | Replaced the shared field helper’s unsafe `control.props` access with typed React-element narrowing, preserved generated and explicit control IDs through cloned form controls, and added a regression that proves both `Field` and `StackedField` keep their labels wired correctly. |
 | P134-T1 Key schema + persistent store | done | 2026-04-11 | 2026-04-11 | `src/admin/{auth,key-store,server}.ts`, `src/config/{schema,loader,validator}.ts`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/generated/admin-api.ts`, `tests/unit/{admin/{key-store,openapi}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/key-store.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a persistent admin key store with hashed records and atomic JSON writes, surfaced the new `admin.keys.storePath` bootstrap config through the schema/OpenAPI contract, and auto-registered existing bootstrap API keys into permanent `['*']` scoped store entries on admin-server startup without changing live auth behavior yet. |
 | P133-T4 Audit Log UI page | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{types/api.ts,lib/{api.ts,learn-content.ts,query-keys.ts},navigation-model.ts,route-manifest.tsx,routes/audit-page.tsx}`, `tests/unit/ui-react/{operator-ui-pages.test.tsx,operator-ui-shell.test.tsx,test-helpers.tsx}`, `docs/{MASTER_PLAN.md,PROGRESS_TRACKER.md,UI_BACKEND_ARCHITECTURE.md,COMPLETED_TASKS.md}` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Added the `/ui/audit` operator route with typed `GET /audit` query helpers, exact actor plus date-window filters, expandable before/after payload inspection, and shell/learn/test-harness wiring for the durable audit trail surface. |
 | P133-T3 SIEM forwarding | done | 2026-04-11 | 2026-04-11 | `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/{admin/{audit-log,auth}.ts,config/{loader,schema,validator}.ts,generated/admin-api.ts}`, `tests/unit/{admin/{audit-log,admin-api.auth,openapi}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run openapi:generate`; `npx vitest run tests/unit/admin/audit-log.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added background SIEM fan-out for signed admin audit entries via webhook JSONL batching or RFC 5424 syslog over UDP/TCP, kept delivery failures non-blocking for the originating mutation, and aligned config schema/OpenAPI/redaction coverage for the new `admin.audit.siem` surface. |
@@ -236,7 +237,6 @@ CLI-first fleet coordination, then optional hub server. P135-T3 depends on P135-
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P127-T5 Fix control.props unknown type in ui.tsx | pending | P127-T4 | `ui.tsx:631` — `control.props` is `unknown` (TS18046); add type assertion or proper discriminated-union narrowing |
 | P127-T6 Fix implicit any on output param in runtime.ts | pending | P127-T5 | `runtime.ts:193,199,205` — `output` parameter has implicit `any` type; annotate with correct union type from plugin interface |
 
 ### P128 — Slice-by-Slice Quality Audit and Remediation

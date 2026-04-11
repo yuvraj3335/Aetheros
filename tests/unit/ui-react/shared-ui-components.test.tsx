@@ -20,6 +20,8 @@ import {
   HealthBadge,
   PageHeader,
   SelectInput,
+  StackedField,
+  TextArea,
   TextInput,
   ToastViewport,
 } from '../../../src/ui/react-app/src/components/ui.js';
@@ -251,6 +253,30 @@ describe('shared UI components', () => {
     const input = screen.getByRole('textbox', { name: 'Headers JSON' });
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Rule headers JSON: Expected property name.')).toBeInTheDocument();
+  });
+
+  it('keeps generated and explicit control ids wired to field labels', () => {
+    render(
+      <>
+        <Field label="Destination URL">
+          <TextInput />
+        </Field>
+        <StackedField label="Logging config JSON">
+          <TextArea defaultValue="{}" id="logging-config-json" />
+        </StackedField>
+      </>,
+    );
+
+    const generatedInput = screen.getByRole('textbox', { name: 'Destination URL' });
+    const generatedLabel = screen.getByText('Destination URL', { selector: 'label' });
+    const configTextArea = screen.getByRole('textbox', { name: 'Logging config JSON' });
+    const configLabel = screen.getByText('Logging config JSON', { selector: 'label' });
+
+    expect(generatedInput).toHaveAttribute('id');
+    expect(generatedInput.getAttribute('id')).not.toBe('');
+    expect(generatedLabel).toHaveAttribute('for', generatedInput.getAttribute('id'));
+    expect(configTextArea).toHaveAttribute('id', 'logging-config-json');
+    expect(configLabel).toHaveAttribute('for', 'logging-config-json');
   });
 
   it('marks busy buttons with the shared loading affordance hooks', () => {
