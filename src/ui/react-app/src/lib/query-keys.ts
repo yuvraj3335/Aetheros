@@ -19,5 +19,6 @@ export const queryKeys = {
   pluginConfigRevision: (name: string, revisionId: string) => ['plugins', name, 'config-history', revisionId] as const,
   recentEvents: ['events', 'recent'] as const,
   aggregateEvents: ['events', 'aggregate'] as const,
+  auditEntries: ['audit', 'entries'] as const,
   eventsRoot: ['events'] as const,
 } as const;

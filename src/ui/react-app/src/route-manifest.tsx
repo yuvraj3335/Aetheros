@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { CapabilitiesPage } from './routes/capabilities-page.js';
+import { AuditPage } from './routes/audit-page.js';
 import { ChannelsPage } from './routes/channels-page.js';
 import { ConfigurationPage } from './routes/configuration-page.js';
 import { DashboardPage } from './routes/dashboard-page.js';
@@ -29,6 +30,7 @@ export interface OperatorRouteDefinition {
 const ROUTE_ELEMENTS: Record<OperatorRouteDefinition['path'], JSX.Element> = {
   '/': <DashboardPage />,
   '/capabilities': <CapabilitiesPage />,
+  '/audit': <AuditPage />,
   '/setup': <SetupPage />,
   '/recipes': <RecipesPage />,
   '/learn': <LearnPage />,

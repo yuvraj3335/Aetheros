@@ -3,6 +3,8 @@ import type {
   AggregateEventsQuery,
   AggregateEventsResponse,
   ApiErrorResponse,
+  AuditEntriesQuery,
+  AuditEntriesResponse,
   ApplyConfigRequest,
   ApplyConfigResponse,
   RecipeApplyRequest,
@@ -81,6 +83,7 @@ export const OPERATOR_QUERY_KEYS = {
   pluginConfigHistory: queryKeys.pluginConfigHistory,
   recentEvents: queryKeys.recentEvents,
   aggregateEvents: queryKeys.aggregateEvents,
+  auditEntries: queryKeys.auditEntries,
   eventsRoot: queryKeys.eventsRoot,
 } as const;
 
@@ -95,6 +98,7 @@ type PluginDetailQueryKey = ReturnType<typeof OPERATOR_QUERY_KEYS.pluginByName>;
 type PluginConfigHistoryQueryKey = ReturnType<typeof OPERATOR_QUERY_KEYS.pluginConfigHistory>;
 type RecentEventsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.recentEvents, number];
 type AggregateEventsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.aggregateEvents, string];
+type AuditEntriesQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.auditEntries, string];
 type MetricsTransitionsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.metricsTransitions, string];
 
 export class ApiError extends Error {
@@ -503,6 +507,10 @@ export const api = {
     return requestJson<AggregateEventsResponse>(`/events/aggregate${buildQueryString(params)}`, requestInit);
   },
 
+  getAuditEntries(params: AuditEntriesQuery = {}, requestInit?: RequestInit): Promise<AuditEntriesResponse> {
+    return requestJson<AuditEntriesResponse>(`/audit${buildQueryString(params)}`, requestInit);
+  },
+
   clearEvents(): Promise<ClearEventsResponse> {
     return requestJson<ClearEventsResponse>('/events', {
       method: 'DELETE',
@@ -706,6 +714,19 @@ export function aggregateEventsQueryOptions(
     queryKey: [...OPERATOR_QUERY_KEYS.aggregateEvents, queryString || 'all'] as const,
     queryFn: ({ signal }: QueryFunctionContext<AggregateEventsQueryKey>) => api.getAggregateEvents(params, { signal }),
     refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function auditEntriesQueryOptions(
+  params: AuditEntriesQuery = {},
+): OperatorQueryOptions<AuditEntriesResponse, AuditEntriesQueryKey> {
+  const queryString = buildQueryString(params);
+
+  return {
+    queryKey: [...OPERATOR_QUERY_KEYS.auditEntries, queryString || 'all'] as const,
+    queryFn: ({ signal }: QueryFunctionContext<AuditEntriesQueryKey>) => api.getAuditEntries(params, { signal }),
+    refetchInterval: SLOW_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
 }

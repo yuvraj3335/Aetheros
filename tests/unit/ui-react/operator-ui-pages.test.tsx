@@ -77,6 +77,17 @@ function openDashboardContext(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Open supporting context' }));
 }
 
+function toLocalDateTimeInput(value: string): string {
+  const date = new Date(value);
+  const pad = (input: number): string => String(input).padStart(2, '0');
+
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+  ].join('-') + `T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function goToSetupReview(): void {
   fireEvent.click(screen.getByRole('button', { name: /Step 7 of 7: Review/i }));
 }
@@ -889,6 +900,59 @@ describe('React operator UI pages', () => {
           .filter((link) => link.getAttribute('href') === '/ui/capabilities#capability-file-outputs'),
       ).toHaveLength(0);
       expect(helpButton).toHaveFocus();
+    });
+  });
+
+  it('renders the audit history table with expandable before and after payloads', async () => {
+    renderOperatorUiAt('/ui/audit');
+
+    await screen.findByRole('heading', { name: 'Audit log' });
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'Timestamp' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Actor' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Action' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Source IP' })).toBeInTheDocument();
+    expect(within(table).getByText('updateConfig')).toBeInTheDocument();
+    expect(within(table).getByText('applyRecipe:compliance-audit')).toBeInTheDocument();
+
+    fireEvent.click(within(table).getAllByRole('button', { name: 'Show change' })[0]);
+
+    expect(await screen.findByText('Entry HMAC')).toBeInTheDocument();
+    expect(screen.getByText('Before')).toBeInTheDocument();
+    expect(screen.getByText('After')).toBeInTheDocument();
+    expect(screen.getByText(/"timeout": 30000/)).toBeInTheDocument();
+    expect(screen.getByText(/"timeout": 5000/)).toBeInTheDocument();
+  });
+
+  it('filters the audit history by actor and date window', async () => {
+    renderOperatorUiAt('/ui/audit');
+
+    await screen.findByRole('heading', { name: 'Audit log' });
+    await screen.findByText('updateConfig');
+    fireEvent.change(screen.getByLabelText('Actor'), {
+      target: { value: 'ops-secondary' },
+    });
+    fireEvent.change(screen.getByLabelText('Since'), {
+      target: { value: toLocalDateTimeInput('2026-04-11T09:50:00.000Z') },
+    });
+    fireEvent.change(screen.getByLabelText('Until'), {
+      target: { value: toLocalDateTimeInput('2026-04-11T10:00:00.000Z') },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('applyRecipe:compliance-audit')).toBeInTheDocument();
+      expect(screen.queryByText('updateConfig')).not.toBeInTheDocument();
+      expect(screen.queryByText('muteMetricAlert:queue-depth')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Showing 1 of 1 matched entries.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('updateConfig')).toBeInTheDocument();
+      expect(screen.getByText('muteMetricAlert:queue-depth')).toBeInTheDocument();
+      expect(screen.getByText('ops-secondary')).toBeInTheDocument();
     });
   });
 

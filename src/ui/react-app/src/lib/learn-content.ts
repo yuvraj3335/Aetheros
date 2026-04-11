@@ -277,6 +277,11 @@ export const PAGE_LEARN_CONTEXTS: Record<string, PageLearnContextSpec> = {
     apiOperationId: 'listPlugins',
     questions: ['How do I inspect installed plugins and manage plugin config history?'],
   },
+  '/audit': {
+    tutorialId: 'compliance-audit',
+    apiOperationId: 'getAuditEntries',
+    questions: ['How do I review the durable admin audit trail?'],
+  },
   '/learn': {
     tutorialId: 'local-dev',
     apiOperationId: 'getCapabilities',

@@ -34,11 +34,12 @@ describe('React operator UI shell', () => {
     expect(screen.getByText('Build')).toBeInTheDocument();
     expect(screen.getByText('Ship')).toBeInTheDocument();
     expect(screen.getByText('Reference')).toBeInTheDocument();
-    expect(within(primaryNav).getAllByRole('link')).toHaveLength(11);
+    expect(within(primaryNav).getAllByRole('link')).toHaveLength(12);
     expect(within(primaryNav).getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
     expect(within(primaryNav).getByRole('link', { name: 'Starter recipes' })).toBeInTheDocument();
     expect(within(primaryNav).getByRole('link', { name: 'Rules' })).toBeInTheDocument();
     expect(within(primaryNav).getByRole('link', { name: 'Plugins' })).toBeInTheDocument();
+    expect(within(primaryNav).getByRole('link', { name: 'Audit log' })).toBeInTheDocument();
     expect(within(primaryNav).getByRole('link', { name: 'Guides & API' })).toBeInTheDocument();
     expect(within(primaryNav).queryByRole('link', { name: 'Channel policy' })).not.toBeInTheDocument();
     expect(within(primaryNav).queryByRole('link', { name: 'Metrics' })).not.toBeInTheDocument();
@@ -198,6 +199,7 @@ describe('React operator UI shell', () => {
   it.each([
     ['/ui/', 'Overview', 'overview'],
     ['/ui/events', 'Live events', 'operations'],
+    ['/ui/audit', 'Audit log', 'discovery'],
     ['/ui/plugins', 'Plugins', 'discovery'],
     ['/ui/recipes', 'Recipes', 'discovery'],
     ['/ui/rules', 'Rules', 'operations'],
@@ -217,6 +219,7 @@ describe('React operator UI shell', () => {
     { pathname: '/ui/setup', heading: 'Setup', selector: '[data-slot="page-template-authoring"]', attributes: { 'data-has-lead': 'true', 'data-has-rail': 'false', 'data-has-sections': 'false' } },
     { pathname: '/ui/configuration', heading: 'Advanced config', selector: '[data-slot="page-template-operations"]', attributes: { 'data-has-lead': 'false', 'data-has-summary': 'false' } },
     { pathname: '/ui/capabilities', heading: 'Capabilities', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'true', 'data-has-rail': 'false' } },
+    { pathname: '/ui/audit', heading: 'Audit log', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'true', 'data-has-rail': 'true' } },
     { pathname: '/ui/plugins', heading: 'Plugins', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'true' } },
     { pathname: '/ui/recipes', heading: 'Recipes', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'false' } },
     { pathname: '/ui/learn', heading: 'API reference', selector: '[data-slot="page-template-discovery"]', attributes: { 'data-has-lead': 'false', 'data-has-rail': 'false' } },
@@ -237,6 +240,7 @@ describe('React operator UI shell', () => {
   it.each([
     { pathname: '/ui/', primaryLabel: 'Dashboard' },
     { pathname: '/ui/capabilities', primaryLabel: 'Catalog' },
+    { pathname: '/ui/audit', primaryLabel: 'Audit log' },
     { pathname: '/ui/plugins', primaryLabel: 'Plugins' },
     { pathname: '/ui/setup', primaryLabel: 'Setup' },
     { pathname: '/ui/recipes', primaryLabel: 'Starter recipes' },

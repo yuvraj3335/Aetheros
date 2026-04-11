@@ -666,6 +666,44 @@ const BASE_FIXTURE_RESPONSES = {
       newestSeq: 103,
     },
   },
+  auditEntries: {
+    entries: [
+      {
+        timestamp: '2026-04-11T10:12:00.000Z',
+        actor: 'ops-primary',
+        action: 'updateConfig',
+        before: { proxy: { timeout: 30000 } },
+        after: { proxy: { timeout: 5000 } },
+        sourceIp: '203.0.113.10',
+        hmac: 'audit-hmac-1',
+      },
+      {
+        timestamp: '2026-04-11T10:10:00.000Z',
+        actor: 'ops-primary',
+        action: 'muteMetricAlert:queue-depth',
+        before: { muted: false },
+        after: { muted: true },
+        sourceIp: '203.0.113.11',
+        hmac: 'audit-hmac-2',
+      },
+      {
+        timestamp: '2026-04-11T09:55:00.000Z',
+        actor: 'ops-secondary',
+        action: 'applyRecipe:compliance-audit',
+        before: { recipes: [] },
+        after: { recipes: ['compliance-audit'] },
+        sourceIp: '203.0.113.12',
+        hmac: 'audit-hmac-3',
+      },
+    ],
+    page: {
+      limit: 100,
+      returned: 3,
+      totalMatched: 3,
+      hasMore: false,
+      nextUntil: null,
+    },
+  },
 };
 
 type FixtureResponses = typeof BASE_FIXTURE_RESPONSES;
@@ -683,6 +721,52 @@ function buildAggregateEventsResponse(fixtures: FixtureResponses, requestUrl: UR
     ok: true,
     summary: summarizeAggregateEvents(matchedEvents, Number.isFinite(topPaths) ? topPaths : 5),
     stats: clone(fixtures.recentEvents.stats),
+  };
+}
+
+function buildAuditEntriesResponse(fixtures: FixtureResponses, requestUrl: URL) {
+  const actor = requestUrl.searchParams.get('actor');
+  const action = requestUrl.searchParams.get('action');
+  const since = requestUrl.searchParams.get('since');
+  const until = requestUrl.searchParams.get('until');
+  const limit = Number.parseInt(requestUrl.searchParams.get('limit') ?? `${fixtures.auditEntries.page.limit}`, 10);
+  const resolvedLimit = Number.isSafeInteger(limit) && limit > 0 ? limit : fixtures.auditEntries.page.limit;
+  const sinceMs = since ? Date.parse(since) : undefined;
+  const untilMs = until ? Date.parse(until) : undefined;
+  const matchingEntries = fixtures.auditEntries.entries.filter((entry) => {
+    const timestampMs = Date.parse(entry.timestamp);
+
+    if (actor && entry.actor !== actor) {
+      return false;
+    }
+
+    if (action && !entry.action.startsWith(action)) {
+      return false;
+    }
+
+    if (sinceMs !== undefined && !Number.isNaN(sinceMs) && timestampMs < sinceMs) {
+      return false;
+    }
+
+    if (untilMs !== undefined && !Number.isNaN(untilMs) && timestampMs >= untilMs) {
+      return false;
+    }
+
+    return true;
+  }).sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));
+  const entries = matchingEntries.slice(0, resolvedLimit);
+
+  return {
+    entries,
+    page: {
+      limit: resolvedLimit,
+      returned: entries.length,
+      totalMatched: matchingEntries.length,
+      hasMore: matchingEntries.length > resolvedLimit,
+      nextUntil: matchingEntries.length > resolvedLimit && entries.length > 0
+        ? entries.at(-1)?.timestamp ?? null
+        : null,
+    },
   };
 }
 
@@ -1590,6 +1674,9 @@ export function installOperatorUiMocks(
     }
     if (requestUrl.pathname === '/events/aggregate' && method === 'GET') {
       return jsonResponse(buildAggregateEventsResponse(fixtures, requestUrl));
+    }
+    if (requestUrl.pathname === '/audit' && method === 'GET') {
+      return jsonResponse(buildAuditEntriesResponse(fixtures, requestUrl));
     }
     if (requestUrl.pathname === '/events' && method === 'DELETE') {
       fixtures.recentEvents.events = [];

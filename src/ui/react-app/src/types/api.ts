@@ -255,6 +255,12 @@ export type AggregateEventsQuery =
 export type AggregateEventsResponse =
   operations['getAggregateEvents']['responses']['200']['content']['application/json'];
 
+export type AuditEntriesQuery =
+  NonNullable<operations['getAuditEntries']['parameters']['query']>;
+
+export type AuditEntriesResponse =
+  operations['getAuditEntries']['responses']['200']['content']['application/json'];
+
 export type ClearEventsResponse =
   operations['clearRecentEvents']['responses']['200']['content']['application/json'];
 
