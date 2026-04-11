@@ -99,7 +99,7 @@ const SETUP_MILESTONES: SetupMilestoneDefinition[] = [
   {
     id: 'rules',
     label: 'Rules',
-    route: '/configuration',
+    route: '/rules',
     capabilityId: 'rule-overrides',
     fallbackSummary: 'Use rules to tune logging on noisy routes, hot paths, and audit-sensitive traffic.',
     incompleteMessage: 'Add a first rule so route-specific logging behavior is visible and intentional.',

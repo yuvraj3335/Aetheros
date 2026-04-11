@@ -2686,6 +2686,16 @@ describe('React operator UI pages', () => {
     expect(screen.getByRole('button', { name: 'Update rule' })).toBeDisabled();
   });
 
+  it('renders rules as a standalone route instead of hiding them behind the configuration tabs', async () => {
+    renderOperatorUiAt('/ui/rules');
+
+    await screen.findByRole('heading', { name: 'Rules' });
+
+    expect(screen.queryByRole('heading', { name: 'Advanced config' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Create rule' }).length).toBeGreaterThan(0);
+    expect(await screen.findByText('rule-checkout')).toBeInTheDocument();
+  });
+
   it('shows inline validation for invalid rule JSON and confirms before deleting rules', async () => {
     const deletedRuleIds: string[] = [];
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => {

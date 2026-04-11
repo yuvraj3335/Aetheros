@@ -91,6 +91,12 @@
 |-------|-------------|-----------|
 | P130 | Generic plugin management, configuration global settings, aggregate events tab, config export downloads, delivery runtime action controls, alert suppression actions, and backend-backed capability toggles with explicit read-only fallbacks | 2026-04-11 |
 
+## DX & UX Hardening (P131)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P131 | Config editor line-level validation highlights, 300 ms live privacy previews, import diff confirmation, and a first-class `/ui/rules` sidebar route backed by the shared rules workspace | 2026-04-11 |
+
 ## Enterprise UI Recovery — Round 2 (P80, P89–P93, P99–P106, P110–P119, P120–P124)
 
 All UI redesign, layout, typography, component migration, and design-system phases (P80, P89–P93, P99–P106, P110–P119, P120–P124) are complete as of **2026-04-05**. The UI uses React + Vite + shadcn/ui + Tailwind CSS v4, served by Fastify from compiled static assets. The operator UI passed the final Recovery II certification sweep under `output/playwright/p119-t2/`. The user has since performed additional manual aesthetic polish beyond what was implemented by agents.

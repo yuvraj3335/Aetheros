@@ -108,6 +108,15 @@ export const OPERATOR_NAV_ITEMS: OperatorNavItemDefinition[] = [
     contextualNav: 'configuration-workspace',
   },
   {
+    path: '/rules',
+    navLabel: 'Rules',
+    group: 'build',
+    purpose: 'Tune route-specific logging behavior',
+    template: 'operations',
+    primary: true,
+    contextualNav: 'configuration-workspace',
+  },
+  {
     path: '/configuration',
     navLabel: 'Advanced config',
     group: 'build',

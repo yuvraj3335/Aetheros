@@ -262,6 +262,11 @@ export const PAGE_LEARN_CONTEXTS: Record<string, PageLearnContextSpec> = {
     apiOperationId: 'previewPrivacy',
     questions: ['How do I preview redaction and masking changes?'],
   },
+  '/rules': {
+    tutorialId: 'compliance-audit',
+    apiOperationId: 'listRules',
+    questions: ['How do I create and test route-specific logging rules?'],
+  },
   '/configuration': {
     tutorialId: 'compliance-audit',
     apiOperationId: 'validateConfigDraft',

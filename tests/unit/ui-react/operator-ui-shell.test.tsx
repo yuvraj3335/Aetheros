@@ -31,11 +31,13 @@ describe('React operator UI shell', () => {
 
     expect(screen.getAllByText('Start Here')[0]).toBeInTheDocument();
     expect(screen.getByText('Inspect')).toBeInTheDocument();
+    expect(screen.getByText('Build')).toBeInTheDocument();
     expect(screen.getByText('Ship')).toBeInTheDocument();
     expect(screen.getByText('Reference')).toBeInTheDocument();
-    expect(within(primaryNav).getAllByRole('link')).toHaveLength(10);
+    expect(within(primaryNav).getAllByRole('link')).toHaveLength(11);
     expect(within(primaryNav).getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
     expect(within(primaryNav).getByRole('link', { name: 'Starter recipes' })).toBeInTheDocument();
+    expect(within(primaryNav).getByRole('link', { name: 'Rules' })).toBeInTheDocument();
     expect(within(primaryNav).getByRole('link', { name: 'Plugins' })).toBeInTheDocument();
     expect(within(primaryNav).getByRole('link', { name: 'Guides & API' })).toBeInTheDocument();
     expect(within(primaryNav).queryByRole('link', { name: 'Channel policy' })).not.toBeInTheDocument();
@@ -176,6 +178,7 @@ describe('React operator UI shell', () => {
     expect(within(contextualNav).getByRole('link', { name: 'Destinations' })).toHaveAttribute('href', '/ui/outputs');
     expect(within(contextualNav).getByRole('link', { name: 'Shared templates' })).toHaveAttribute('href', '/ui/reuse');
     expect(within(contextualNav).getByRole('link', { name: 'Processing' })).toHaveAttribute('href', '/ui/processing');
+    expect(within(contextualNav).getByRole('link', { name: 'Rules' })).toHaveAttribute('href', '/ui/rules');
     expect(within(contextualNav).getByRole('link', { name: 'Advanced config' })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -197,6 +200,7 @@ describe('React operator UI shell', () => {
     ['/ui/events', 'Live events', 'operations'],
     ['/ui/plugins', 'Plugins', 'discovery'],
     ['/ui/recipes', 'Recipes', 'discovery'],
+    ['/ui/rules', 'Rules', 'operations'],
     ['/ui/setup', 'Setup', 'authoring'],
     ['/ui/configuration', 'Advanced config', 'review'],
   ])('exposes the active route template on the shared shell for %s', async (pathname, heading, template) => {
@@ -246,6 +250,7 @@ describe('React operator UI shell', () => {
     { pathname: '/ui/metrics', primaryLabel: 'Delivery', contextualLabel: 'Metrics', contextualNavLabel: 'Delivery workspace navigation' },
     { pathname: '/ui/reuse', primaryLabel: 'Destinations', contextualLabel: 'Shared templates', contextualNavLabel: 'Configuration workspace navigation' },
     { pathname: '/ui/processing', primaryLabel: 'Destinations', contextualLabel: 'Processing', contextualNavLabel: 'Configuration workspace navigation' },
+    { pathname: '/ui/rules', primaryLabel: 'Rules', contextualLabel: 'Rules', contextualNavLabel: 'Configuration workspace navigation' },
     { pathname: '/ui/configuration', primaryLabel: 'Destinations', contextualLabel: 'Advanced config', contextualNavLabel: 'Configuration workspace navigation' },
   ])('marks %s as the active navigation destination', async ({ pathname, primaryLabel, contextualLabel, contextualNavLabel }) => {
     renderOperatorUiAt(pathname);

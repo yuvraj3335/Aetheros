@@ -55,9 +55,9 @@ const CATEGORY_WORKFLOW_HINTS: Record<string, CategoryWorkflowHint> = {
     summary: 'Partner paths are easiest to compare through scenario-backed recipes before committing to one workflow.',
   },
   routing: {
-    primaryPath: '/configuration',
-    primaryLabel: `Open ${getOperatorRouteLabel('/configuration')}`,
-    summary: 'Rules, routing, and outcome-specific delivery all converge in the advanced config surface.',
+    primaryPath: '/rules',
+    primaryLabel: `Open ${getOperatorRouteLabel('/rules')}`,
+    summary: 'The dedicated Rules route owns route-specific logging behavior, match testing, and delivery overrides.',
   },
   security: {
     primaryPath: '/configuration',

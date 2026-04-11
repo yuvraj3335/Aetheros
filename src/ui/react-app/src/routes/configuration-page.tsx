@@ -8,14 +8,11 @@ import {
 } from 'react';
 import { buildConfigDiff } from '../../../../plugins/config-history.js';
 import type { LoggingConfig } from '../../../../shared/api-types.js';
-import { useConfigQuery, useDeleteRuleMutation, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
+import { useConfigQuery, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
 import {
   useApplyLoggingConfigMutation,
-  useCreateRuleMutation,
   useRollbackLoggingConfigMutation,
-  useTestRuleMutation,
   useUpdateGlobalConfigMutation,
-  useUpdateRuleMutation,
 } from '../hooks/use-operator-data.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { api } from '../lib/api.js';
@@ -36,7 +33,6 @@ import type {
   ConfigHistoryRevisionResponse,
   ConfigImportResponse,
   ConfigValidationResponse,
-  RuleTestResponse,
 } from '../types/api.js';
 import {
   Badge,
@@ -53,6 +49,7 @@ import {
   TextInput,
 } from '../components/ui.js';
 import { ConfirmationDialog } from '../components/confirmation-dialog.js';
+import { RulesWorkspace } from './rules-workspace.js';
 import {
   Dialog,
   DialogContent,
@@ -62,36 +59,12 @@ import {
   DialogTitle,
 } from '../components/ui/dialog.js';
 
-interface RuleDraft {
-  mode: 'create' | 'update';
-  id: string;
-  enabled: boolean;
-  path: string;
-  methods: string;
-  clientIp: string;
-  headersJson: string;
-  configJson: string;
-  deliveryJson: string;
-}
-
 interface PendingImportReview {
   response: ConfigImportResponse;
   diff: ReturnType<typeof buildConfigDiff>;
   baselineAvailable: boolean;
   baselineLabel: string;
 }
-
-const DEFAULT_RULE_DRAFT: RuleDraft = {
-  mode: 'create',
-  id: '',
-  enabled: true,
-  path: '',
-  methods: '',
-  clientIp: '',
-  headersJson: '',
-  configJson: '',
-  deliveryJson: '',
-};
 
 const IMPORT_FORMAT_OPTIONS: Array<{ value: ConfigImportResponse['format']; label: string; hint: string }> = [
   { value: 'otel', label: 'OTel Collector', hint: 'Collector YAML with exporters and logs pipelines.' },
@@ -181,12 +154,6 @@ function isConfigHistoryDiffPayload(
     && Array.isArray(payload.entries);
 }
 
-function isRuleTestPayload(
-  payload: Record<string, unknown>,
-): payload is RuleTestResponse {
-  return Array.isArray(payload.matchedEvents) && typeof payload.totalTested === 'number';
-}
-
 function describeHistoryPayload(payload: Record<string, unknown>): HistoryPayloadSummary {
   if (isConfigHistoryRevisionPayload(payload)) {
     const { revision } = payload;
@@ -226,25 +193,6 @@ function describeHistoryPayload(payload: Record<string, unknown>): HistoryPayloa
       changedPaths: payload.entries.slice(0, 4).map((entry) => entry.path),
       rawTitle: 'Raw diff payload',
       rawSummary: 'Open the full diff payload when you need the complete before/after JSON and entry list.',
-    };
-  }
-
-  if (isRuleTestPayload(payload)) {
-    return {
-      eyebrow: 'Rule test summary',
-      title: 'Previewed rule match results',
-      summary: 'Inspect the tested event count and output matches before opening the full raw rule-test payload.',
-      detail: payload.deliverySummary
-        ? `Delivery posture: ${payload.deliverySummary.outputs.length} matched output${payload.deliverySummary.outputs.length === 1 ? '' : 's'} in the simulated route.`
-        : 'No delivery summary was returned for this payload.',
-      facts: [
-        { label: 'Events tested', value: String(payload.totalTested) },
-        { label: 'Matched events', value: String(payload.matchedEvents.length) },
-        { label: 'Output matches', value: String(payload.outputMatches?.length ?? 0) },
-      ],
-      changedPaths: [],
-      rawTitle: 'Raw rule test payload',
-      rawSummary: 'Open the full payload only when you need the complete matched-event record.',
     };
   }
 
@@ -364,37 +312,6 @@ function hasOtelExportableOutputs(config: LoggingConfig | null | undefined): boo
     output.enabled !== false
       && OTEL_EXPORTABLE_HTTP_PROFILES.has((output.profile ?? 'generic').toLowerCase())
   ));
-}
-
-function buildRulePayload(draft: RuleDraft) {
-  const headers = parseJsonText<Record<string, string>>(draft.headersJson, 'Rule headers JSON');
-  if (!headers.ok) {
-    return { error: headers.error };
-  }
-  const config = parseJsonText<Record<string, unknown>>(draft.configJson, 'Rule config JSON');
-  if (!config.ok) {
-    return { error: config.error };
-  }
-  const delivery = parseJsonText<Record<string, unknown>>(draft.deliveryJson, 'Rule delivery JSON');
-  if (!delivery.ok) {
-    return { error: delivery.error };
-  }
-
-  return {
-    payload: {
-      id: draft.id || undefined,
-      enabled: draft.enabled,
-      plugin: 'logging',
-      match: {
-        path: draft.path || undefined,
-        methods: draft.methods.split(',').map((entry) => entry.trim()).filter(Boolean),
-        clientIp: draft.clientIp || undefined,
-        headers: headers.value,
-      },
-      config: config.value,
-      delivery: delivery.value,
-    },
-  };
 }
 
 function getProxyTimeoutValidationError(value: string): string | undefined {
@@ -532,10 +449,6 @@ export function ConfigurationPage(): JSX.Element {
   const applyMutation = useApplyLoggingConfigMutation();
   const updateGlobalConfigMutation = useUpdateGlobalConfigMutation();
   const rollbackMutation = useRollbackLoggingConfigMutation();
-  const createRuleMutation = useCreateRuleMutation();
-  const updateRuleMutation = useUpdateRuleMutation();
-  const deleteRuleMutation = useDeleteRuleMutation();
-  const testRuleMutation = useTestRuleMutation();
   const { pushToast } = useOperatorUiState();
   const importSourceInputId = useId();
 
@@ -562,9 +475,6 @@ export function ConfigurationPage(): JSX.Element {
   const [proxyTimeoutText, setProxyTimeoutText] = useState('');
   const [savedProxyTimeoutText, setSavedProxyTimeoutText] = useState('');
   const [rollbackConfirmOpen, setRollbackConfirmOpen] = useState(false);
-  const [ruleDraft, setRuleDraft] = useState<RuleDraft>(DEFAULT_RULE_DRAFT);
-  const [ruleDeleteTarget, setRuleDeleteTarget] = useState<string | null>(null);
-  const [ruleTestId, setRuleTestId] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<ConfigValidationResponse | null>(null);
   const [validationBusy, setValidationBusy] = useState(false);
   const [validationReviewOpen, setValidationReviewOpen] = useState(false);
@@ -686,11 +596,8 @@ export function ConfigurationPage(): JSX.Element {
   const configUnavailable = pluginQuery.isError && !configLoaded;
   const globalConfigLoading = configQuery.isLoading && !configQuery.data;
   const globalConfigRequestFailed = configQuery.isError && !configQuery.data;
-  const rulesLoading = rulesQuery.isLoading && !rulesQuery.data;
-  const rulesUnavailable = rulesQuery.isError && !rulesQuery.data;
   const historyLoading = historyQuery.isLoading && !historyQuery.data;
   const historyUnavailable = historyQuery.isError && !historyQuery.data;
-  const ruleUpdateRequiresId = ruleDraft.mode === 'update' && !ruleDraft.id.trim();
   const proxyTimeoutValidationError = configSnapshot ? getProxyTimeoutValidationError(proxyTimeoutText) : undefined;
   const configTextValidation = useMemo(
     () => parseJsonText<Record<string, unknown>>(configText, 'Logging config JSON'),
@@ -704,26 +611,7 @@ export function ConfigurationPage(): JSX.Element {
     })),
     [configText, validationResult?.diagnostics],
   );
-  const ruleHeadersValidation = useMemo(
-    () => parseJsonText<Record<string, string>>(ruleDraft.headersJson, 'Rule headers JSON'),
-    [ruleDraft.headersJson],
-  );
-  const ruleConfigValidation = useMemo(
-    () => parseJsonText<Record<string, unknown>>(ruleDraft.configJson, 'Rule config JSON'),
-    [ruleDraft.configJson],
-  );
-  const ruleDeliveryValidation = useMemo(
-    () => parseJsonText<Record<string, unknown>>(ruleDraft.deliveryJson, 'Rule delivery JSON'),
-    [ruleDraft.deliveryJson],
-  );
-  const ruleDraftHasErrors = ruleUpdateRequiresId
-    || !ruleHeadersValidation.ok
-    || !ruleConfigValidation.ok
-    || !ruleDeliveryValidation.ok;
   const validationReviewExpanded = validationReviewOpen || Boolean(validationResult);
-  const setRuleDraftValue = <Key extends keyof RuleDraft>(key: Key, value: RuleDraft[Key]) => {
-    setRuleDraft((current) => ({ ...current, [key]: value }));
-  };
 
   const loadImportFile = async (file: File) => {
     const nextText = await file.text();
@@ -919,16 +807,6 @@ export function ConfigurationPage(): JSX.Element {
     }
   };
 
-  const deleteRuleById = async (id: string): Promise<void> => {
-    const response = await deleteRuleMutation.mutateAsync(id);
-    if (response.ok) {
-      pushToast('Rule deleted.', 'success');
-      return;
-    }
-
-    pushToast(response.body && 'error' in response.body ? response.body.error : 'Delete failed', 'error');
-  };
-
   const resetConfigEditor = () => {
     if (!configLoaded) {
       return;
@@ -986,30 +864,6 @@ export function ConfigurationPage(): JSX.Element {
       pushToast(message, 'error');
     } finally {
       setHeaderExportBusy(false);
-    }
-  };
-
-  const submitRule = async () => {
-    if (ruleDraftHasErrors) {
-      pushToast('Fix the inline rule validation errors before saving.', 'error');
-      return;
-    }
-
-    const built = buildRulePayload(ruleDraft);
-    if ('error' in built) {
-      pushToast(built.error ?? 'Invalid rule payload', 'error');
-      return;
-    }
-
-    const response = ruleDraft.mode === 'create'
-      ? await createRuleMutation.mutateAsync(built.payload)
-      : await updateRuleMutation.mutateAsync({ id: ruleDraft.id, body: built.payload });
-
-    if (response.ok) {
-      pushToast(`Rule ${ruleDraft.mode === 'create' ? 'created' : 'updated'}.`, 'success');
-      setRuleDraft(DEFAULT_RULE_DRAFT);
-    } else {
-      pushToast(response.body && 'error' in response.body ? response.body.error : 'Rule update failed', 'error');
     }
   };
 
@@ -1096,17 +950,6 @@ export function ConfigurationPage(): JSX.Element {
               Aetheros could not load config history. Check the admin API and retry before previewing diffs or rolling back.
               <div className={BUTTON_ROW_CLASS}>
                 <Button onClick={() => void historyQuery.refetch()}>Retry loading history</Button>
-              </div>
-            </Notice>
-          ) : null}
-          {configTab === 'rules' && rulesLoading ? (
-            <Notice tone="info">Loading the current rule list.</Notice>
-          ) : null}
-          {configTab === 'rules' && rulesUnavailable ? (
-            <Notice tone="danger">
-              Aetheros could not load the current rules. Check the admin API and retry before making edits from this page.
-              <div className={BUTTON_ROW_CLASS}>
-                <Button onClick={() => void rulesQuery.refetch()}>Retry loading rules</Button>
               </div>
             </Notice>
           ) : null}
@@ -1609,227 +1452,7 @@ export function ConfigurationPage(): JSX.Element {
 
           {/* Rules tab */}
           {configTab === 'rules' && (
-            <div className="mt-5 grid gap-4">
-              {/* Toolbar */}
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">
-                  Rules {(rulesQuery.data?.length ?? 0) > 0 ? `· ${rulesQuery.data?.length}` : ''}
-                </p>
-                <Button tone="primary" onClick={() => setRuleDraft({ ...DEFAULT_RULE_DRAFT, mode: 'create' })}>
-                  Create rule
-                </Button>
-              </div>
-
-              {/* Rules table */}
-              {!rulesUnavailable && (
-                <DataTable
-                  columns={[
-                    { key: 'id', header: 'Rule', render: (row) => row.id ?? '(generated)' },
-                    {
-                      key: 'enabled',
-                      header: 'Enabled',
-                      render: (row) => (
-                        <Badge tone={row.enabled === false ? 'warning' : 'success'}>
-                          {row.enabled === false ? 'disabled' : 'enabled'}
-                        </Badge>
-                      ),
-                    },
-                    { key: 'match', header: 'Match', render: (row) => JSON.stringify(row.match) },
-                    { key: 'matches', header: 'Matches', render: (row) => row.stats?.totalMatches ?? 0 },
-                    {
-                      key: 'last',
-                      header: 'Last match',
-                      render: (row) => row.stats?.lastMatchAt ? formatRelativeTime(row.stats.lastMatchAt) : 'Never',
-                    },
-                    {
-                      key: 'actions',
-                      header: 'Actions',
-                      render: (row) => {
-                        const nextRuleTestId = row.id ?? '(generated)';
-                        const testingRule = testRuleMutation.isPending && ruleTestId === nextRuleTestId;
-
-                        return (
-                          <div className={BUTTON_ROW_CLASS}>
-                            <Button
-                              onClick={() => setRuleDraft({
-                                mode: 'update',
-                                id: row.id ?? '',
-                                enabled: row.enabled !== false,
-                                path: Array.isArray(row.match?.path) ? row.match.path.join(',') : String(row.match?.path ?? ''),
-                                methods: row.match?.methods?.join(',') ?? '',
-                                clientIp: Array.isArray(row.match?.clientIp) ? row.match.clientIp.join(',') : String(row.match?.clientIp ?? ''),
-                                headersJson: JSON.stringify(row.match?.headers ?? {}, null, 2),
-                                configJson: JSON.stringify(row.config ?? {}, null, 2),
-                                deliveryJson: JSON.stringify(row.delivery ?? {}, null, 2),
-                              })}
-                            >
-                              Edit
-                            </Button>
-                            <Button
-                              disabled={testRuleMutation.isPending}
-                              onClick={async () => {
-                                setRuleTestId(nextRuleTestId);
-                                setHistoryError(null);
-                                const response = await testRuleMutation.mutateAsync({
-                                  id: row.id,
-                                  match: row.match,
-                                  config: row.config,
-                                  delivery: row.delivery,
-                                  enabled: row.enabled,
-                                });
-                                if (response.ok) {
-                                  setHistoryPayload(response.body as unknown as Record<string, unknown>);
-                                } else {
-                                  setHistoryPayload(null);
-                                  pushToast(response.body && 'error' in response.body ? response.body.error : 'Rule test failed', 'error');
-                                }
-                                setRuleTestId(null);
-                              }}
-                            >
-                              {testingRule ? 'Testing...' : 'Test'}
-                            </Button>
-                            <Button
-                              tone="danger"
-                              onClick={() => row.id && setRuleDeleteTarget(row.id)}
-                            >
-                              Delete
-                            </Button>
-                          </div>
-                        );
-                      },
-                    },
-                  ]}
-                  rows={rulesQuery.data ?? []}
-                  getRowKey={(row, index) => row.id ?? `rule-${index}`}
-                  emptyMessage="No rules configured."
-                />
-              )}
-
-              {/* Rule draft form */}
-              <div className="mt-2 border-t border-[var(--border-subtle)] pt-5">
-                <p className="mb-3 text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">
-                  {ruleDraft.mode === 'update' ? `Editing rule ${ruleDraft.id || '...'}` : 'New rule'}
-                </p>
-                <div className="grid gap-3 min-[960px]:grid-cols-2">
-                  {/* Left: basic match fields */}
-                  <div className="grid gap-3">
-                    <Field label="Mode">
-                      <SelectInput
-                        value={ruleDraft.mode}
-                        onChange={(event) => setRuleDraftValue('mode', event.currentTarget.value as 'create' | 'update')}
-                      >
-                        <option value="create">Create</option>
-                        <option value="update">Update</option>
-                      </SelectInput>
-                    </Field>
-                    <Field
-                      error={ruleUpdateRequiresId ? 'Update mode needs a Rule ID.' : undefined}
-                      label="Rule ID"
-                      hint={
-                        ruleDraft.mode === 'update'
-                          ? 'Use Edit from the table or enter the exact rule ID you want to update.'
-                          : 'Optional. Leave blank to let Aetheros generate an ID for a new rule.'
-                      }
-                    >
-                      <TextInput
-                        aria-invalid={ruleUpdateRequiresId ? true : undefined}
-                        value={ruleDraft.id}
-                        onChange={(event) => setRuleDraftValue('id', event.currentTarget.value)}
-                      />
-                    </Field>
-                    <Field label="Enabled">
-                      <SelectInput
-                        value={ruleDraft.enabled ? 'true' : 'false'}
-                        onChange={(event) => setRuleDraftValue('enabled', event.currentTarget.value === 'true')}
-                      >
-                        <option value="true">enabled</option>
-                        <option value="false">disabled</option>
-                      </SelectInput>
-                    </Field>
-                    <Field label="Path">
-                      <TextInput
-                        value={ruleDraft.path}
-                        onChange={(event) => setRuleDraftValue('path', event.currentTarget.value)}
-                        placeholder="/checkout"
-                      />
-                    </Field>
-                    <Field label="Methods">
-                      <TextInput
-                        value={ruleDraft.methods}
-                        onChange={(event) => setRuleDraftValue('methods', event.currentTarget.value)}
-                        placeholder="GET, POST"
-                      />
-                    </Field>
-                    <Field label="Client IP">
-                      <TextInput
-                        value={ruleDraft.clientIp}
-                        onChange={(event) => setRuleDraftValue('clientIp', event.currentTarget.value)}
-                        placeholder="10.0.0.0/24"
-                      />
-                    </Field>
-                  </div>
-                  {/* Right: JSON overrides */}
-                  <div className="grid content-start gap-3">
-                    <Field error={ruleHeadersValidation.ok ? undefined : ruleHeadersValidation.error} label="Headers JSON">
-                      <TextArea
-                        aria-invalid={ruleHeadersValidation.ok ? undefined : true}
-                        className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
-                        rows={4}
-                        value={ruleDraft.headersJson}
-                        onChange={(event) => setRuleDraftValue('headersJson', event.currentTarget.value)}
-                      />
-                    </Field>
-                    <Field error={ruleConfigValidation.ok ? undefined : ruleConfigValidation.error} label="Config override JSON">
-                      <TextArea
-                        aria-invalid={ruleConfigValidation.ok ? undefined : true}
-                        className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
-                        rows={4}
-                        value={ruleDraft.configJson}
-                        onChange={(event) => setRuleDraftValue('configJson', event.currentTarget.value)}
-                      />
-                    </Field>
-                    <Field error={ruleDeliveryValidation.ok ? undefined : ruleDeliveryValidation.error} label="Delivery JSON">
-                      <TextArea
-                        aria-invalid={ruleDeliveryValidation.ok ? undefined : true}
-                        className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
-                        rows={4}
-                        value={ruleDraft.deliveryJson}
-                        onChange={(event) => setRuleDraftValue('deliveryJson', event.currentTarget.value)}
-                      />
-                    </Field>
-                  </div>
-                </div>
-
-                <div className="mt-3 flex gap-2">
-                  <Button
-                    busy={createRuleMutation.isPending || updateRuleMutation.isPending}
-                    tone="primary"
-                    disabled={ruleDraftHasErrors}
-                    onClick={submitRule}
-                  >
-                    {ruleDraft.mode === 'create' ? 'Create rule' : 'Update rule'}
-                  </Button>
-                  <Button tone="ghost" onClick={() => setRuleDraft(DEFAULT_RULE_DRAFT)}>
-                    Reset draft
-                  </Button>
-                </div>
-              </div>
-
-              {/* Rule test result */}
-              {historyPayload && historyPayloadSummary && isRuleTestPayload(historyPayload) && (
-                <div className="mt-4 grid gap-3 border-t border-[var(--border-subtle)] pt-4">
-                  <p className="text-[0.68rem] font-semibold uppercase tracking-[0.09em] text-[var(--text-muted)]">
-                    Test result
-                  </p>
-                  <KeyValueList entries={historyPayloadSummary.facts} />
-                  <ConfigViewer
-                    title={historyPayloadSummary.rawTitle}
-                    meta="JSON"
-                    value={JSON.stringify(historyPayload, null, 2)}
-                  />
-                </div>
-              )}
-            </div>
+            <RulesWorkspace className="mt-5" />
           )}
         </div>
       )}
@@ -1955,29 +1578,6 @@ export function ConfigurationPage(): JSX.Element {
           void rollbackSelectedRevision();
         }}
         onOpenChange={setRollbackConfirmOpen}
-      />
-      <ConfirmationDialog
-        confirmLabel="Delete rule"
-        confirmTone="danger"
-        description={ruleDeleteTarget
-          ? `Delete rule ${ruleDeleteTarget} from the live rule set. This removes it immediately from future request matching.`
-          : 'Delete the selected rule from the live rule set.'}
-        open={ruleDeleteTarget !== null}
-        title="Delete this rule?"
-        onConfirm={() => {
-          if (!ruleDeleteTarget) {
-            return;
-          }
-
-          const nextRuleId = ruleDeleteTarget;
-          setRuleDeleteTarget(null);
-          void deleteRuleById(nextRuleId);
-        }}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) {
-            setRuleDeleteTarget(null);
-          }
-        }}
       />
     </>
   );

@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-11
-> **Current Phase:** P131 — DX & UX hardening (functional)
-> **Current Task:** P131-T4 — Rules dedicated navigation route
-> **Overall Status:** 59 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P132 — Enterprise: SSO / identity provider integration
+> **Current Task:** P132-T1 — OIDC provider middleware
+> **Overall Status:** 58 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -28,7 +28,7 @@
 | P108 | Deployment manifest and build hardening | 2 |
 | P109 | Config validation and input safety hardening | 1 |
 | P130 | Backend–UI integration completeness | 0 |
-| P131 | DX & UX hardening (functional) | 1 |
+| P131 | DX & UX hardening (functional) | 0 |
 | P132 | Enterprise: SSO / identity provider integration | 4 |
 | P133 | Enterprise: durable audit trail | 4 |
 | P134 | Enterprise: API key lifecycle management | 5 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 59 |
+| Total | Active roadmap | 58 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P131-T4 Rules dedicated navigation route | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{navigation-model.ts,route-manifest.tsx,lib/{learn-content,setup-progress}.ts,routes/{capabilities-page,configuration-page,rules-page,rules-workspace}.tsx}`, `tests/unit/ui-react/{operator-ui-pages,operator-ui-shell}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/setup-progress.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a first-class `/ui/rules` sidebar destination in the new Build nav group, extracted the existing rules CRUD/test workspace so both the dedicated route and the Configuration tab reuse the same admin `/rules` flow, and updated route-specific help/setup/capability links so rule-focused guidance lands on the dedicated page before the full validation sweep. |
 | P131-T3 Config import diff preview | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/routes/configuration-page.tsx`, `tests/unit/ui-react/operator-ui-pages.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Added a Configuration-page import review dialog that compares each translated import draft against the current live logging config with the shared diff builder before the preview is accepted into the workspace, kept the later editor/apply flow unchanged, and locked cancel-versus-confirm behavior with focused route regressions before the full validation sweep. |
 | P131-T2 Processing page live preview | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/lib/api.ts`, `src/ui/react-app/src/routes/processing-page.tsx`, `tests/unit/ui-react/{operator-ui-app,operator-ui-pages,test-helpers}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-app.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Replaced the manual Processing-page privacy-preview button flow with a 300 ms debounce-driven live preview over the existing `/events/privacy-preview` endpoint, cancelled superseded requests before stale results could land, surfaced local parse/request failures inline instead of toast-spamming during typing, and added focused regressions for the route plus the shared abort-vs-timeout fetch helper before the full validation sweep. |
 | P131-T1 Config editor inline validation highlights | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{lib/config-validation-annotations.ts,routes/configuration-page.tsx}`, `tests/unit/ui-react/{config-validation-annotations.test.ts,operator-ui-pages.test.tsx}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/config-validation-annotations.test.ts tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Added a bounded JSON-pointer line mapper for `/config/validate` diagnostics, rendered red per-line gutter annotations beside the Configuration page JSON editor so backend field-path errors point back to the authored line, kept toast feedback supplemental to the inline review panel, and locked both the mapping helper and route behavior with focused regressions before the full lint/build/test sweep. |
@@ -172,7 +173,7 @@ Functional behavior fixes only — no styling, no skeletons, no CSS mobile polis
 | P131-T1 Config editor inline validation highlights | done | — | `POST /config/validate` now maps backend field paths onto Configuration-page JSON editor line numbers and renders red gutter annotations beside each erroring line; see Completed Work Log for validation details |
 | P131-T2 Processing page live preview | done | — | `processing-page.tsx` now auto-refreshes privacy preview 300 ms after sample/recent input changes, cancels superseded requests with `AbortController`, and updates the before/after panel without a manual preview button |
 | P131-T3 Config import diff preview | done | — | `configuration-page.tsx` now gates translated import previews behind a diff-review modal so the draft only lands in the workspace after an explicit confirm |
-| P131-T4 Rules dedicated navigation route | pending | — | Rules CRUD is inside Configuration tab; verify `/rules` route existence; add to sidebar nav as first-class entry |
+| P131-T4 Rules dedicated navigation route | done | — | Rules now live on `/ui/rules` as a first-class Build-group sidebar route while the Configuration workspace keeps the same shared rules CRUD/test surface for continuity |
 
 ### P132 — Enterprise: SSO / Identity Provider Integration
 
