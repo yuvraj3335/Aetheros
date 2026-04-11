@@ -392,6 +392,38 @@ describe('React operator UI pages', () => {
     expect(screen.getByText(/Guided setup keeps the five-minute promise/i)).toBeInTheDocument();
   });
 
+  it('renders the fleet overview route with instance health, config versions, and uptime details', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-04-12T12:00:00.000Z'));
+
+    renderOperatorUiAt('/ui/fleet');
+
+    await screen.findByRole('heading', { name: 'Fleet overview' });
+    const table = await screen.findByRole('table');
+
+    expect(within(table).getByRole('columnheader', { name: 'Instance' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Admin URL' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Health' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Config version' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Uptime' })).toBeInTheDocument();
+
+    const healthyRow = getTableRowByText('Edge us-east-1');
+    const fallbackNameRow = getTableRowByText('hub-west-2.example.internal:9090');
+
+    expect(within(healthyRow).getByText('instance-use1 · v1.5.0')).toBeInTheDocument();
+    expect(within(healthyRow).getByText('https://hub-use1.example.internal:9090')).toBeInTheDocument();
+    expect(within(healthyRow).getByText('Healthy')).toBeInTheDocument();
+    expect(within(healthyRow).getByText('cfg-2026-04-12-01')).toBeInTheDocument();
+    expect(within(healthyRow).getByText('3h 12m')).toBeInTheDocument();
+
+    expect(within(fallbackNameRow).getByText('instance-west-2 · v1.4.8')).toBeInTheDocument();
+    expect(within(fallbackNameRow).getByText('https://hub-west-2.example.internal:9090')).toBeInTheDocument();
+    expect(within(fallbackNameRow).getByText('Unavailable')).toBeInTheDocument();
+    expect(within(fallbackNameRow).getByText('Connection refused')).toBeInTheDocument();
+    expect(within(fallbackNameRow).getByText('Not reported')).toBeInTheDocument();
+    expect(within(fallbackNameRow).getByText('2h 0m')).toBeInTheDocument();
+  });
+
   it('keeps capability hash links mapped to the owning selected category', async () => {
     renderOperatorUiAt('/ui/capabilities#capability-file-outputs');
 

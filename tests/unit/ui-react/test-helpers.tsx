@@ -789,6 +789,49 @@ const BASE_FIXTURE_RESPONSES = {
   adminKeys: {
     keys: clone(BASE_ADMIN_KEYS),
   },
+  hubInstances: {
+    instances: [
+      {
+        instanceId: 'instance-use1',
+        instanceName: 'Edge us-east-1',
+        adminUrl: 'https://hub-use1.example.internal:9090',
+        version: '1.5.0',
+        startedAt: '2026-04-12T08:48:00.000Z',
+        lastHeartbeatAt: '2026-04-12T11:59:00.000Z',
+        heartbeatIntervalMs: 5000,
+        expiresAt: '2026-04-12T12:05:00.000Z',
+        configVersion: 'cfg-2026-04-12-01',
+        health: {
+          ok: true,
+          status: 'ok',
+          uptime: 11520000,
+          plugins: 1,
+          upstreamReachable: true,
+          checkedAt: '2026-04-12T11:59:30.000Z',
+        },
+      },
+      {
+        instanceId: 'instance-west-2',
+        instanceName: '',
+        adminUrl: 'https://hub-west-2.example.internal:9090',
+        version: '1.4.8',
+        startedAt: '2026-04-12T10:00:00.000Z',
+        lastHeartbeatAt: '2026-04-12T11:58:00.000Z',
+        heartbeatIntervalMs: 5000,
+        expiresAt: '2026-04-12T12:03:00.000Z',
+        configVersion: null,
+        health: {
+          ok: false,
+          status: 'unavailable',
+          uptime: null,
+          plugins: null,
+          upstreamReachable: null,
+          checkedAt: '2026-04-12T11:59:10.000Z',
+          error: 'Connection refused',
+        },
+      },
+    ],
+  },
 };
 
 type FixtureResponses = DeepWiden<typeof BASE_FIXTURE_RESPONSES>;
@@ -1809,6 +1852,9 @@ export function installOperatorUiMocks(
     }
     if (requestUrl.pathname === '/admin/keys' && method === 'GET') {
       return jsonResponse(fixtures.adminKeys);
+    }
+    if (requestUrl.pathname === '/hub/instances' && method === 'GET') {
+      return jsonResponse(fixtures.hubInstances);
     }
     if (requestUrl.pathname === '/admin/keys' && method === 'POST') {
       const body = typeof init?.body === 'string'

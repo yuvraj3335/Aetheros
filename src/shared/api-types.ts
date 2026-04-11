@@ -68,6 +68,11 @@ type IsAssignable<Left, Right> = [Left] extends [Right] ? true : false;
 
 export type GeneratedContractAssertions = [
   AssertTrue<IsAssignable<Generated['HealthResponse'], HealthResponse>>,
+  AssertTrue<IsAssignable<Generated['AdminHubHeartbeatPayload'], AdminHubHeartbeatPayload>>,
+  AssertTrue<IsAssignable<Generated['HubInstanceHealthSummary'], HubInstanceHealthSummary>>,
+  AssertTrue<IsAssignable<Generated['HubInstanceSummary'], HubInstanceSummary>>,
+  AssertTrue<IsAssignable<Generated['HubInstancesResponse'], HubInstancesResponse>>,
+  AssertTrue<IsAssignable<Generated['HubInstanceHealthResponse'], HubInstanceHealthResponse>>,
   AssertTrue<IsAssignable<Generated['HealthTransition'], HealthTransition>>,
   AssertTrue<IsAssignable<Generated['MetricsJsonResponse'], DeliveryMetricsSnapshot>>,
   AssertTrue<IsAssignable<Generated['LoggingChannelSamplingResponse'], ChannelSamplingSnapshot>>,
@@ -99,6 +104,47 @@ export interface HealthResponse {
   uptime: number;
   plugins: number;
   upstreamReachable: boolean | null;
+}
+
+export interface AdminHubHeartbeatPayload {
+  instanceId: string;
+  adminUrl: string;
+  version: string;
+  startedAt: string;
+  heartbeatIntervalMs: number;
+  configVersion?: string;
+}
+
+export interface HubInstanceHealthSummary {
+  ok: boolean;
+  status: HealthResponse['status'] | 'unavailable';
+  uptime: number | null;
+  plugins: number | null;
+  upstreamReachable: boolean | null;
+  checkedAt: string;
+  error?: string;
+}
+
+export interface HubInstanceSummary {
+  instanceId: string;
+  instanceName: string;
+  adminUrl: string;
+  version: string;
+  startedAt: string;
+  lastHeartbeatAt: string;
+  heartbeatIntervalMs: number;
+  expiresAt: string;
+  configVersion: string | null;
+  health: HubInstanceHealthSummary;
+}
+
+export interface HubInstancesResponse {
+  instances: HubInstanceSummary[];
+}
+
+export interface HubInstanceHealthResponse {
+  instance: Omit<HubInstanceSummary, 'health'>;
+  health: HubInstanceHealthSummary;
 }
 
 export interface ConfigUnavailableResponse {

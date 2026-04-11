@@ -127,6 +127,7 @@ export const OPERATOR_NAV_ITEMS: OperatorNavItemDefinition[] = [
     contextualNav: 'configuration-workspace',
   },
   { path: '/capabilities', navLabel: 'Catalog', group: 'reference', purpose: 'Browse Aetheros capabilities', template: 'discovery', primary: true },
+  { path: '/fleet', navLabel: 'Fleet', group: 'reference', purpose: 'Review registered hub instances', template: 'discovery', primary: true },
   { path: '/plugins', navLabel: 'Plugins', group: 'reference', purpose: 'Manage installed plugins', template: 'discovery', primary: true },
   { path: '/audit', navLabel: 'Audit log', group: 'reference', purpose: 'Review durable admin mutation history', template: 'discovery', primary: true },
   { path: '/admin/keys', navLabel: 'API keys', group: 'reference', purpose: 'Create and rotate scoped admin credentials', template: 'discovery', primary: true },

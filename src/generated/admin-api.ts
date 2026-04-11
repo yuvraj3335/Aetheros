@@ -20,6 +20,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hub/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["registerHubInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hub/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listHubInstances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hub/instances/{id}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["HubInstanceIdParam"];
+            };
+            cookie?: never;
+        };
+        get: operations["getHubInstanceHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -818,6 +868,55 @@ export interface components {
             plugins: number;
             /** @description Whether the most recent proxied upstream attempt reached an upstream response; null before any proxied traffic has been observed. */
             upstreamReachable: components["schemas"]["NullableBoolean"];
+        };
+        AdminHubHeartbeatPayload: {
+            instanceId: string;
+            adminUrl: string;
+            version: string;
+            startedAt: string;
+            /** @description Heartbeat cadence in milliseconds advertised by the registering instance. */
+            heartbeatIntervalMs: number;
+            /** @description Current logging config revision identifier, when available. */
+            configVersion?: string;
+        };
+        HubInstanceHealthSummary: {
+            ok: boolean;
+            /** @enum {string} */
+            status: "ok" | "unavailable";
+            uptime: components["schemas"]["NullableNumber"];
+            plugins: components["schemas"]["NullableInteger"];
+            upstreamReachable: components["schemas"]["NullableBoolean"];
+            checkedAt: string;
+            error?: string;
+        };
+        HubInstanceSummary: {
+            instanceId: string;
+            instanceName: string;
+            adminUrl: string;
+            version: string;
+            startedAt: string;
+            lastHeartbeatAt: string;
+            heartbeatIntervalMs: number;
+            expiresAt: string;
+            configVersion: components["schemas"]["NullableString"];
+            health: components["schemas"]["HubInstanceHealthSummary"];
+        };
+        HubInstancesResponse: {
+            instances: components["schemas"]["HubInstanceSummary"][];
+        };
+        HubInstanceHealthResponse: {
+            instance: {
+                instanceId: string;
+                instanceName: string;
+                adminUrl: string;
+                version: string;
+                startedAt: string;
+                lastHeartbeatAt: string;
+                heartbeatIntervalMs: number;
+                expiresAt: string;
+                configVersion: components["schemas"]["NullableString"];
+            };
+            health: components["schemas"]["HubInstanceHealthSummary"];
         };
         ServerConfig: {
             port: number;
@@ -1812,6 +1911,7 @@ export interface components {
         EventsLimitQuery: string;
         EventsTopPathsQuery: string;
         MetricsSinceQuery: string;
+        HubInstanceIdParam: string;
         OidcReturnToQuery: string;
     };
     requestBodies: never;
@@ -1839,6 +1939,115 @@ export interface operations {
                 };
             };
             /** @description Health lookup failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    registerHubInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminHubHeartbeatPayload"];
+            };
+        };
+        responses: {
+            /** @description Heartbeat accepted and the registered instance state refreshed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid hub heartbeat payload. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Hub heartbeat registration failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    listHubInstances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active hub registrations enriched with the latest proxied health summary for each instance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubInstancesResponse"];
+                };
+            };
+            /** @description Hub instance list failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getHubInstanceHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["HubInstanceIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proxied health summary for a single registered instance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubInstanceHealthResponse"];
+                };
+            };
+            /** @description Hub instance not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Hub instance health lookup failure. */
             default: {
                 headers: {
                     [name: string]: unknown;

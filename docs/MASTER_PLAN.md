@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P129-T4
+> **Updated:** 2026-04-12 · **Active task:** P135-T4
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -75,6 +75,7 @@
 <!-- Changed 2026-04-12: completed P135-T2 by adding the admin.hub heartbeat contract plus startup/interval fleet-hub registration with warning-only failures and clean shutdown teardown; advanced the active task to P135-T3. -->
 <!-- Changed 2026-04-12: completed P129-T2 by restoring raw config exports, serializing rule writes behind the shared admin mutation queue, rejecting contradictory recent/aggregate event status filters, and advancing the active task to P129-T3. -->
 <!-- Changed 2026-04-12: completed P129-T3 by reframing buffered request-body rewrites, honoring direct raw response short-circuits plus hook-authored onError responses, and extending timeout fencing to mutable request state; advanced the active task to P129-T4. -->
+<!-- Changed 2026-04-12: completed P135-T3 by adding the fleet hub server, hub-backed operator fleet overview, live per-instance health probing, and the `aetheros hub start` CLI; advanced the active task to P135-T4. -->
 
 ---
 

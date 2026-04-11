@@ -3,22 +3,16 @@ import {
   DEFAULT_ADMIN_HUB_HEARTBEAT_INTERVAL_MS,
   type AdminHubConfig,
 } from '../config/schema.js';
+import type { AdminHubHeartbeatPayload } from '../shared/api-types.js';
 import { getErrorMessage } from '../utils/errors.js';
 
 const HUB_HEARTBEAT_TIMEOUT_MS = 5_000;
 const LOCAL_ADMIN_HOSTS = new Set(['', '0.0.0.0', '::', '127.0.0.1', '::1', 'localhost']);
 
-export interface AdminHubHeartbeatPayload {
-  instanceId: string;
-  adminUrl: string;
-  version: string;
-  startedAt: string;
-}
-
 export interface CreateAdminHubHeartbeatOptions {
   hub: AdminHubConfig;
   logger?: Logger;
-  payload: AdminHubHeartbeatPayload;
+  getPayload: () => AdminHubHeartbeatPayload;
 }
 
 export interface AdminHubHeartbeatHandle {
@@ -146,15 +140,16 @@ export function createAdminHubHeartbeat(
       return;
     }
 
+    const payload = options.getPayload();
     const controller = new AbortController();
     inFlightController = controller;
-    const request = postAdminHubHeartbeat(registerUrl, options.payload, controller)
+    const request = postAdminHubHeartbeat(registerUrl, payload, controller)
       .catch((error) => {
         if (stopped && controller.signal.aborted) {
           return;
         }
 
-        logHeartbeatWarning(options.logger, registerUrl, options.payload, error);
+        logHeartbeatWarning(options.logger, registerUrl, payload, error);
       })
       .finally(() => {
         if (inFlight === request) {

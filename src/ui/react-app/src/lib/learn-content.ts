@@ -207,6 +207,11 @@ export const PAGE_LEARN_CONTEXTS: Record<string, PageLearnContextSpec> = {
     apiOperationId: 'getCapabilities',
     questions: ['How do I browse what Aetheros can do?'],
   },
+  '/fleet': {
+    tutorialId: 'local-dev',
+    apiOperationId: 'listHubInstances',
+    questions: ['How do I inspect registered fleet instances?'],
+  },
   '/setup': {
     tutorialId: 'local-dev',
     apiOperationId: 'runPluginPreflight',

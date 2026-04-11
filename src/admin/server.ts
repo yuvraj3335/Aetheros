@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
+import { DEFAULT_ADMIN_HUB_HEARTBEAT_INTERVAL_MS } from '../config/schema.js';
 import { createAdminAuditLog } from './audit-log.js';
 import { resolveConfiguredAdminApiKeyRegistrations } from './auth.js';
 import { AdminLifecycleTracker } from './lifecycle.js';
@@ -34,6 +35,7 @@ export class AdminServer {
   private readonly keyStoreInstance: AdminKeyStore;
   private readonly instanceId = randomUUID();
   private readonly oidcSessionNamespace = randomUUID();
+  private readonly resolveHubConfigVersion: () => string | null;
   private stopPromise: Promise<void> | null = null;
   private hubHeartbeat: AdminHubHeartbeatHandle | null = null;
 
@@ -47,6 +49,13 @@ export class AdminServer {
       ...options,
       keyStore: this.keyStoreInstance,
     }, this.startTime);
+    this.resolveHubConfigVersion = () => {
+      try {
+        return bootstrap.services.configHistory.getSummary('logging').currentRevisionId;
+      } catch {
+        return null;
+      }
+    };
     const appRuntime = createAdminApp({
       getAdminConfig: () => this.options.config?.admin,
       getAdminKeyStore: () => this.keyStoreInstance,
@@ -143,11 +152,17 @@ export class AdminServer {
     this.hubHeartbeat = createAdminHubHeartbeat({
       hub: hubConfig,
       logger: this.options.logger,
-      payload: {
-        instanceId: this.instanceId,
-        adminUrl,
-        version: AETHEROS_VERSION,
-        startedAt: new Date(this.startTime).toISOString(),
+      getPayload: () => {
+        const configVersion = this.resolveHubConfigVersion();
+
+        return {
+          instanceId: this.instanceId,
+          adminUrl,
+          version: AETHEROS_VERSION,
+          startedAt: new Date(this.startTime).toISOString(),
+          heartbeatIntervalMs: hubConfig.heartbeatIntervalMs ?? DEFAULT_ADMIN_HUB_HEARTBEAT_INTERVAL_MS,
+          ...(configVersion ? { configVersion } : {}),
+        };
       },
     });
     this.hubHeartbeat.start();

@@ -231,6 +231,14 @@ export type AdminKeyRotateResponse = Shared.AdminKeyRotateResponse;
 
 export type AdminKeyRevokeResponse = Shared.AdminKeyRevokeResponse;
 
+export type HubInstanceHealthSummary = Shared.HubInstanceHealthSummary;
+
+export type HubInstanceSummary = Shared.HubInstanceSummary;
+
+export type HubInstancesResponse = Shared.HubInstancesResponse;
+
+export type HubInstanceHealthResponse = Shared.HubInstanceHealthResponse;
+
 export type ClearEventsResponse = Shared.EventsClearResponse;
 
 export type SimulateRequest = Shared.EventsSimulateRequest;

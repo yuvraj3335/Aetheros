@@ -156,6 +156,9 @@ describe('admin OpenAPI integration', () => {
       openapi: '3.1.0',
       paths: expect.objectContaining({
         '/health': expect.any(Object),
+        '/hub/register': expect.any(Object),
+        '/hub/instances': expect.any(Object),
+        '/hub/instances/{id}/health': expect.any(Object),
         '/audit': expect.any(Object),
         '/config/validate': expect.any(Object),
         '/config/import': expect.any(Object),
@@ -278,6 +281,16 @@ describe('admin OpenAPI integration', () => {
                 type: 'integer',
                 minimum: 1,
                 default: 30000,
+              }),
+            }),
+          },
+          AdminHubHeartbeatPayload: {
+            required: ['instanceId', 'adminUrl', 'version', 'startedAt', 'heartbeatIntervalMs'],
+          },
+          HubInstancesResponse: {
+            properties: expect.objectContaining({
+              instances: expect.objectContaining({
+                type: 'array',
               }),
             }),
           },

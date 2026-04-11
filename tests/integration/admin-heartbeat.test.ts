@@ -167,12 +167,14 @@ describe('admin hub heartbeat registration', () => {
     const firstHeartbeat = requests[0]?.payload as Record<string, unknown>;
     const secondHeartbeat = requests[1]?.payload as Record<string, unknown>;
 
-    expect(firstHeartbeat).toEqual({
+    expect(firstHeartbeat).toMatchObject({
       instanceId: expect.any(String),
       adminUrl: `http://localhost:${adminPort}`,
       version: '1.0.0',
       startedAt: expect.any(String),
+      heartbeatIntervalMs: 50,
     });
+    expect(firstHeartbeat.configVersion === undefined || typeof firstHeartbeat.configVersion === 'string').toBe(true);
     expect(secondHeartbeat).toEqual(firstHeartbeat);
 
     await admin.stop();
@@ -219,6 +221,7 @@ describe('admin hub heartbeat registration', () => {
       expect.objectContaining({
         adminUrl: `http://localhost:${admin.address?.port}`,
         hubUrl: `http://127.0.0.1:${unusedPort}/register`,
+        instanceId: expect.any(String),
       }),
       'Admin hub heartbeat failed',
     );

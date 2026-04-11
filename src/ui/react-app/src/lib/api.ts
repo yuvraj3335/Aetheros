@@ -29,6 +29,7 @@ import type {
   ConfigValidationResponse,
   ConfigResponse,
   HealthResponse,
+  HubInstancesResponse,
   LoggingPluginDetail,
   MetricsAlertMuteRequest,
   MetricsAlertThresholdUpdateRequest,
@@ -91,6 +92,7 @@ export const OPERATOR_QUERY_KEYS = {
   aggregateEvents: queryKeys.aggregateEvents,
   auditEntries: queryKeys.auditEntries,
   adminKeys: queryKeys.adminKeys,
+  hubInstances: queryKeys.hubInstances,
   eventsRoot: queryKeys.eventsRoot,
 } as const;
 
@@ -108,6 +110,7 @@ type AggregateEventsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.aggregate
 type AuditEntriesQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.auditEntries, string];
 type MetricsTransitionsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.metricsTransitions, string];
 type AdminKeysQueryKey = typeof OPERATOR_QUERY_KEYS.adminKeys;
+type HubInstancesQueryKey = typeof OPERATOR_QUERY_KEYS.hubInstances;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -537,6 +540,10 @@ export const api = {
     return requestJson<AdminKeysListResponse>(buildAdminKeyPath(), requestInit);
   },
 
+  getHubInstances(requestInit?: RequestInit): Promise<HubInstancesResponse> {
+    return requestJson<HubInstancesResponse>('/hub/instances', requestInit);
+  },
+
   createAdminKey(payload: AdminKeyCreateRequest): Promise<AdminKeyCreateResponse> {
     return requestJson<AdminKeyCreateResponse>(buildAdminKeyPath(), {
       method: 'POST',
@@ -781,6 +788,15 @@ export function adminKeysQueryOptions(): OperatorQueryOptions<AdminKeysListRespo
     queryKey: OPERATOR_QUERY_KEYS.adminKeys,
     queryFn: ({ signal }: QueryFunctionContext<AdminKeysQueryKey>) => api.getAdminKeys({ signal }),
     refetchInterval: SLOW_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function hubInstancesQueryOptions(): OperatorQueryOptions<HubInstancesResponse, HubInstancesQueryKey> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.hubInstances,
+    queryFn: ({ signal }: QueryFunctionContext<HubInstancesQueryKey>) => api.getHubInstances({ signal }),
+    refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
 }

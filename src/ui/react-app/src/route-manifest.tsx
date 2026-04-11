@@ -7,6 +7,7 @@ import { ConfigurationPage } from './routes/configuration-page.js';
 import { DashboardPage } from './routes/dashboard-page.js';
 import { DeliveryPage } from './routes/delivery-page.js';
 import { EventsPage } from './routes/events-page.js';
+import { FleetPage } from './routes/fleet-page.js';
 import { LearnPage } from './routes/learn-page.js';
 import { MetricsPage } from './routes/metrics-page.js';
 import { OutputsPage } from './routes/outputs-page.js';
@@ -47,6 +48,7 @@ const ROUTE_ELEMENTS: Record<OperatorRouteDefinition['path'], JSX.Element> = {
   '/processing': <ProcessingPage />,
   '/rules': <RulesPage />,
   '/configuration': <ConfigurationPage />,
+  '/fleet': <FleetPage />,
   '/plugins': <PluginsPage />,
 };
 

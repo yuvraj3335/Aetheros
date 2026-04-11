@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-12
-> **Current Phase:** P129 — Backend and platform bug-bounty audit and remediation
-> **Current Task:** P129-T4 — Config loader/validator/schema/env audit + cleanup
-> **Overall Status:** 32 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P135 — Enterprise: fleet management
+> **Current Task:** P135-T4 — Fleet-wide config push
+> **Overall Status:** 31 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -32,12 +32,12 @@
 | P132 | Enterprise: SSO / identity provider integration | 0 |
 | P133 | Enterprise: durable audit trail | 0 |
 | P134 | Enterprise: API key lifecycle management | 0 |
-| P135 | Enterprise: fleet management | 2 |
+| P135 | Enterprise: fleet management | 1 |
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 8 |
-| Total | Active roadmap | 32 |
+| Total | Active roadmap | 31 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P135-T3 Hub server + fleet overview UI | done | 2026-04-12 | 2026-04-12 | `src/{admin/{hub-heartbeat,server}.ts,cli/{hub,index}.ts,hub/{index,registry,server}.ts,shared/api-types.ts,generated/admin-api.ts,ui/react-app/src/{lib/{api,learn-content,query-keys}.ts,navigation-model.ts,route-manifest.tsx,routes/fleet-page.tsx,types/api.ts}}`, `openapi/admin-api.yaml`, `tests/{integration/{admin-heartbeat,hub-server}.test.ts,unit/{admin/openapi,cli/hub-command}.test.ts,ui-react/{operator-ui-pages,operator-ui-shell,test-helpers}.test.tsx}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/integration/admin-heartbeat.test.ts tests/integration/hub-server.test.ts tests/unit/cli/hub-command.test.ts tests/unit/admin/openapi.test.ts tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm test` | Added the in-memory fleet hub server with `/hub/register`, `/hub/instances`, and `/hub/instances/{id}/health`, expired instances after `2 × heartbeatIntervalMs`, taught the admin heartbeat to report interval plus config revision, added `aetheros hub start`, and shipped the `/ui/fleet` operator page with live health/config/uptime summaries wired through the shared React API layer. |
 | P129-T3 Core proxy/runtime pipeline audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/core/{pipeline,proxy,server}.ts`, `tests/{unit/core/hook-timeout,integration/server}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/core/*.test.ts tests/integration/proxy.test.ts tests/integration/server.test.ts tests/integration/rules-pipeline.test.ts tests/integration/graceful-shutdown.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the core proxy/runtime slice by reframing buffered request-body rewrites so plugin body mutations stop triggering upstream 502s, treating direct `raw.res` short-circuits as terminal so they no longer leak proxy hops, honoring hook-authored `onError` status/body responses, and extending the timeout fence to cover mutable request state after a hook has already timed out. |
 | P129-T2 Admin routes/services/SSE/config-history audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/admin/{context,routes/plugins,services/{config,events,index,rules}}.ts`, `tests/unit/admin/{admin-api.control-plane,admin-api.events,admin-api.rules}.test.ts`, `tests/unit/admin/services/{config,rules}.service.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/admin-api.control-plane.test.ts tests/unit/admin/admin-api.events.test.ts tests/unit/admin/admin-api.metrics.test.ts tests/unit/admin/admin-api.rules.test.ts tests/unit/admin/sse-route.test.ts tests/unit/admin/services/*.test.ts tests/integration/admin-shutdown.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the admin routes/services/SSE slice by restoring raw `/config/export` payloads, treating plugin preflight as non-mutating so it no longer writes audit entries, serializing rule writes behind the shared admin mutation queue so delivery validation sees the latest logging config, and rejecting contradictory recent/aggregate event status filters before they hit the logging runtime. |
 | P135-T2 Instance heartbeat registration | done | 2026-04-12 | 2026-04-12 | `src/admin/{hub-heartbeat,server}.ts`, `src/config/{loader,schema,validator}.ts`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/generated/admin-api.ts`, `tests/{integration/admin-heartbeat.test.ts,unit/{config/{loader,validator}.test.ts,admin/{admin-api.auth,openapi}.test.ts,cli/fleet-command.test.ts}}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/admin-api.auth.test.ts tests/integration/admin-heartbeat.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm test` | Added the `admin.hub` bootstrap contract plus a background admin-server heartbeat client that emits `{ instanceId, adminUrl, version, startedAt }` to `{hub.url}/register` on startup and every configured interval, keeps failures warning-only, tears down cleanly on shutdown, and exposes the new hub settings through the config/OpenAPI surfaces. |
@@ -238,7 +239,7 @@ CLI-first fleet coordination, then optional hub server. P135-T3 depends on P135-
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P135-T3 Hub server + fleet overview UI | pending | P135-T2 | New `src/hub/` module; `GET /hub/instances` + `GET /hub/instances/{id}/health`; `aetheros hub start` CLI; Fleet Overview page in operator UI |
+| P135-T3 Hub server + fleet overview UI | done | P135-T2 | Added `src/hub/` with instance registration/expiry plus live health probes, `aetheros hub start`, and the `/ui/fleet` operator overview for admin URL, health, config version, and uptime visibility |
 | P135-T4 Fleet-wide config push | pending | P135-T3 | Hub `POST /hub/push-config` fans out to all instances; per-instance result summary; "Push to All" button in Configuration page when hub detected |
 
 ### P126 — Actual Bugs and Integration Gaps

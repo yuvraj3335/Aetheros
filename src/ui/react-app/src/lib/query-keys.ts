@@ -21,5 +21,6 @@ export const queryKeys = {
   aggregateEvents: ['events', 'aggregate'] as const,
   auditEntries: ['audit', 'entries'] as const,
   adminKeys: ['admin', 'keys'] as const,
+  hubInstances: ['hub', 'instances'] as const,
   eventsRoot: ['events'] as const,
 } as const;

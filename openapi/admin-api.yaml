@@ -8,6 +8,7 @@ servers:
   - url: /
 tags:
   - name: Health
+  - name: Hub
   - name: Audit
   - name: Keys
   - name: Config
@@ -32,6 +33,73 @@ paths:
                 $ref: '#/components/schemas/HealthResponse'
         default:
           description: Health lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /hub/register:
+    post:
+      operationId: registerHubInstance
+      tags: [Hub]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminHubHeartbeatPayload'
+      responses:
+        '204':
+          description: Heartbeat accepted and the registered instance state refreshed.
+        '400':
+          description: Invalid hub heartbeat payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Hub heartbeat registration failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /hub/instances:
+    get:
+      operationId: listHubInstances
+      tags: [Hub]
+      responses:
+        '200':
+          description: Active hub registrations enriched with the latest proxied health summary for each instance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HubInstancesResponse'
+        default:
+          description: Hub instance list failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /hub/instances/{id}/health:
+    parameters:
+      - $ref: '#/components/parameters/HubInstanceIdParam'
+    get:
+      operationId: getHubInstanceHealth
+      tags: [Hub]
+      responses:
+        '200':
+          description: Proxied health summary for a single registered instance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HubInstanceHealthResponse'
+        '404':
+          description: Hub instance not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Hub instance health lookup failure.
           content:
             application/json:
               schema:
@@ -1648,6 +1716,13 @@ components:
       required: false
       schema:
         type: string
+    HubInstanceIdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
     OidcReturnToQuery:
       name: returnTo
       in: query
@@ -1831,6 +1906,135 @@ components:
           $ref: '#/components/schemas/NullableBoolean'
           description: Whether the most recent proxied upstream attempt reached an upstream response; null before any proxied traffic has been observed.
       required: [status, uptime, plugins, upstreamReachable]
+      additionalProperties: false
+    AdminHubHeartbeatPayload:
+      type: object
+      properties:
+        instanceId:
+          type: string
+          minLength: 1
+        adminUrl:
+          type: string
+          minLength: 1
+        version:
+          type: string
+          minLength: 1
+        startedAt:
+          type: string
+          minLength: 1
+        heartbeatIntervalMs:
+          type: integer
+          minimum: 1
+          description: Heartbeat cadence in milliseconds advertised by the registering instance.
+        configVersion:
+          type: string
+          description: Current logging config revision identifier, when available.
+      required: [instanceId, adminUrl, version, startedAt, heartbeatIntervalMs]
+      additionalProperties: false
+    HubInstanceHealthSummary:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        status:
+          type: string
+          enum: [ok, unavailable]
+        uptime:
+          $ref: '#/components/schemas/NullableNumber'
+        plugins:
+          $ref: '#/components/schemas/NullableInteger'
+        upstreamReachable:
+          $ref: '#/components/schemas/NullableBoolean'
+        checkedAt:
+          type: string
+        error:
+          type: string
+      required: [ok, status, uptime, plugins, upstreamReachable, checkedAt]
+      additionalProperties: false
+    HubInstanceSummary:
+      type: object
+      properties:
+        instanceId:
+          type: string
+        instanceName:
+          type: string
+        adminUrl:
+          type: string
+        version:
+          type: string
+        startedAt:
+          type: string
+        lastHeartbeatAt:
+          type: string
+        heartbeatIntervalMs:
+          type: integer
+          minimum: 1
+        expiresAt:
+          type: string
+        configVersion:
+          $ref: '#/components/schemas/NullableString'
+        health:
+          $ref: '#/components/schemas/HubInstanceHealthSummary'
+      required:
+        - instanceId
+        - instanceName
+        - adminUrl
+        - version
+        - startedAt
+        - lastHeartbeatAt
+        - heartbeatIntervalMs
+        - expiresAt
+        - configVersion
+        - health
+      additionalProperties: false
+    HubInstancesResponse:
+      type: object
+      properties:
+        instances:
+          type: array
+          items:
+            $ref: '#/components/schemas/HubInstanceSummary'
+      required: [instances]
+      additionalProperties: false
+    HubInstanceHealthResponse:
+      type: object
+      properties:
+        instance:
+          type: object
+          properties:
+            instanceId:
+              type: string
+            instanceName:
+              type: string
+            adminUrl:
+              type: string
+            version:
+              type: string
+            startedAt:
+              type: string
+            lastHeartbeatAt:
+              type: string
+            heartbeatIntervalMs:
+              type: integer
+              minimum: 1
+            expiresAt:
+              type: string
+            configVersion:
+              $ref: '#/components/schemas/NullableString'
+          required:
+            - instanceId
+            - instanceName
+            - adminUrl
+            - version
+            - startedAt
+            - lastHeartbeatAt
+            - heartbeatIntervalMs
+            - expiresAt
+            - configVersion
+          additionalProperties: false
+        health:
+          $ref: '#/components/schemas/HubInstanceHealthSummary'
+      required: [instance, health]
       additionalProperties: false
     ServerConfig:
       type: object
