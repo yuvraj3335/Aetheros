@@ -818,6 +818,36 @@ export function installOperatorUiMocks(
     if (requestUrl.pathname === '/config' && method === 'GET') {
       return jsonResponse(fixtures.config);
     }
+    if (requestUrl.pathname === '/config' && method === 'PUT') {
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as {
+            proxy?: {
+              timeout?: number;
+            };
+          }
+        : {};
+      const nextTimeout = body.proxy?.timeout;
+      if (!Number.isInteger(nextTimeout) || (nextTimeout as number) < 0) {
+        return new Response(JSON.stringify({
+          error: 'proxy.timeout must be a non-negative integer',
+        }), {
+          status: 400,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      fixtures.config.proxy.timeout = nextTimeout as number;
+      return jsonResponse({
+        ok: true,
+        config: {
+          proxy: {
+            timeout: fixtures.config.proxy.timeout,
+          },
+        },
+      });
+    }
     if (requestUrl.pathname === '/config/validate' && method === 'POST') {
       const body = typeof init?.body === 'string'
         ? JSON.parse(init.body) as { scope?: 'bootstrap' | 'logging'; config?: Record<string, unknown> }

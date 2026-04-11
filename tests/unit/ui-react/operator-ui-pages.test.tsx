@@ -1426,12 +1426,76 @@ describe('React operator UI pages', () => {
   it('renders the configuration route', async () => {
     renderOperatorUiAt('/ui/configuration');
     await screen.findByRole('heading', { name: 'Advanced config' });
+    expect(screen.getByRole('heading', { name: 'Global settings' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Editor' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'History' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import / Export' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Rules/ })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Proxy timeout (ms)')).toBeInTheDocument();
     expect(screen.getByLabelText('Change summary')).toBeInTheDocument();
     expect(screen.getByLabelText('Logging config JSON')).toBeInTheDocument();
+  });
+
+  it('shows bootstrap-backed global settings and applies proxy timeout through /config', async () => {
+    const fixtures = createOperatorUiFixtures();
+    fixtures.config.admin.http = {
+      bodyLimitBytes: 262144,
+      cors: {
+        allowedOrigins: ['https://ops.example.com'],
+      },
+    };
+    fixtures.config.admin.rateLimit = {
+      global: {
+        enabled: true,
+        windowMs: 120000,
+        maxRequests: 1200,
+      },
+      authFailures: {
+        enabled: false,
+      },
+    };
+
+    let updateRequestBody: Record<string, unknown> | null = null;
+    installOperatorUiMocks(fixtures, (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/config' && method === 'PUT' && typeof init?.body === 'string') {
+        updateRequestBody = JSON.parse(init.body) as Record<string, unknown>;
+      }
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    const globalSettingsSection = screen.getByRole('heading', { name: 'Global settings' }).closest('section');
+    expect(globalSettingsSection).not.toBeNull();
+
+    const globalSettingsQueries = within(globalSettingsSection as HTMLElement);
+    await waitFor(() => {
+      expect(globalSettingsQueries.getByLabelText('Proxy timeout (ms)')).toHaveValue(30000);
+    });
+    expect(globalSettingsQueries.getByText('256 KB (262,144 bytes)')).toBeInTheDocument();
+    expect(globalSettingsQueries.getByText('https://ops.example.com')).toBeInTheDocument();
+    expect(globalSettingsQueries.getByText('1,200 requests per 120.00 s')).toBeInTheDocument();
+    expect(globalSettingsQueries.getByText('Disabled')).toBeInTheDocument();
+
+    fireEvent.change(globalSettingsQueries.getByLabelText('Proxy timeout (ms)'), {
+      target: {
+        value: '45000',
+      },
+    });
+    fireEvent.click(globalSettingsQueries.getByRole('button', { name: 'Apply timeout' }));
+
+    await waitFor(() => {
+      expect(updateRequestBody).toEqual({
+        proxy: {
+          timeout: 45000,
+        },
+      });
+    });
+    expect(await screen.findByRole('button', { name: 'Proxy timeout updated.' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(globalSettingsQueries.getByLabelText('Proxy timeout (ms)')).toHaveValue(45000);
+    });
   });
 
   it('previews config imports and exports on the configuration route', async () => {

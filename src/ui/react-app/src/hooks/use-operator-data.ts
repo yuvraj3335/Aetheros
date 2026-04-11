@@ -20,11 +20,13 @@ import {
   rulesQueryOptions,
   setLoggingPluginEnabled,
   testRule,
+  updateConfigSafe,
   updateRule,
 } from '../lib/api.js';
 import type {
   ApiErrorResponse,
   ApplyConfigRequest,
+  ConfigUpdateRequest,
   RecipeApplyRequest,
   RollbackConfigRequest,
   RollbackConfigResponse,
@@ -175,6 +177,10 @@ async function invalidateLoggingPluginQueries(queryClient: ReturnType<typeof use
   ]);
 }
 
+async function invalidateGlobalConfigQueries(queryClient: ReturnType<typeof useQueryClient>): Promise<void> {
+  await queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.config });
+}
+
 export function useRollbackLoggingConfigMutation() {
   const queryClient = useQueryClient();
 
@@ -188,6 +194,21 @@ export function useRollbackLoggingConfigMutation() {
       }
 
       await invalidateLoggingConfigQueries(queryClient);
+    },
+  });
+}
+
+export function useUpdateGlobalConfigMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: ConfigUpdateRequest) => updateConfigSafe(payload),
+    onSuccess: async (response) => {
+      if (!response.ok) {
+        return;
+      }
+
+      await invalidateGlobalConfigQueries(queryClient);
     },
   });
 }

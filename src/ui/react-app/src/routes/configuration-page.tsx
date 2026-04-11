@@ -1,11 +1,18 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { LoggingConfig } from '../../../../shared/api-types.js';
-import { useDeleteRuleMutation, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
-import { useApplyLoggingConfigMutation, useCreateRuleMutation, useRollbackLoggingConfigMutation, useTestRuleMutation, useUpdateRuleMutation } from '../hooks/use-operator-data.js';
+import { useConfigQuery, useDeleteRuleMutation, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
+import {
+  useApplyLoggingConfigMutation,
+  useCreateRuleMutation,
+  useRollbackLoggingConfigMutation,
+  useTestRuleMutation,
+  useUpdateGlobalConfigMutation,
+  useUpdateRuleMutation,
+} from '../hooks/use-operator-data.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { api } from '../lib/api.js';
 import { cloneLoggingConfig, downloadLoggingConfig, downloadTextFile, parseJsonText } from '../lib/logging-config.js';
-import { cn, formatRelativeTime, formatTime } from '../lib/format.js';
+import { cn, formatBytes, formatMs, formatNumber, formatRelativeTime, formatTime } from '../lib/format.js';
 import { useConfigHistoryQuery } from '../hooks/use-operator-data.js';
 import {
   BUTTON_ROW_CLASS,
@@ -83,6 +90,17 @@ const IMPORT_DROPZONE_ACTIVE_CLASS =
 const SR_ONLY_CLASS =
   'absolute -m-px h-px w-px overflow-hidden whitespace-nowrap border-0 p-0 [clip:rect(0,0,0,0)]';
 const COMPACT_LIST_CLASS = 'm-0 mt-2 list-disc grid gap-2 pl-4 text-[var(--text-muted)]';
+const DEFAULT_ADMIN_BODY_LIMIT_BYTES = 1024 * 1024;
+const DEFAULT_ADMIN_GLOBAL_RATE_LIMIT = {
+  enabled: true,
+  windowMs: 60_000,
+  maxRequests: 600,
+} as const;
+const DEFAULT_ADMIN_AUTH_FAILURE_RATE_LIMIT = {
+  enabled: true,
+  windowMs: 300_000,
+  maxFailures: 5,
+} as const;
 
 interface HistoryPayloadSummary {
   eyebrow: string;
@@ -223,6 +241,77 @@ function serializeLoggingConfig(config: LoggingConfig): string {
   return JSON.stringify(config, null, 2);
 }
 
+function describeAdminBodyLimit(bodyLimitBytes: number | undefined): string {
+  const resolvedBodyLimit = bodyLimitBytes ?? DEFAULT_ADMIN_BODY_LIMIT_BYTES;
+  return bodyLimitBytes == null
+    ? `Default (${formatBytes(resolvedBodyLimit)})`
+    : `${formatBytes(resolvedBodyLimit)} (${formatNumber(resolvedBodyLimit)} bytes)`;
+}
+
+function renderCorsSummary(allowedOrigins: string[] | undefined): JSX.Element {
+  const origins = allowedOrigins?.filter((origin) => origin.trim().length > 0) ?? [];
+  if (origins.length === 0) {
+    return (
+      <span>
+        Same-origin only.
+      </span>
+    );
+  }
+
+  return (
+    <div className="grid gap-1">
+      <span>Same-origin plus these allowlisted origins:</span>
+      <div className="grid gap-1">
+        {origins.map((origin) => (
+          <code key={origin} className={MONO_TEXT_CLASS}>
+            {origin}
+          </code>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function describeGlobalRateLimit(
+  config: {
+    enabled?: boolean;
+    maxRequests?: number;
+    windowMs?: number;
+  } | undefined,
+): string {
+  const resolved = {
+    enabled: config?.enabled ?? DEFAULT_ADMIN_GLOBAL_RATE_LIMIT.enabled,
+    maxRequests: config?.maxRequests ?? DEFAULT_ADMIN_GLOBAL_RATE_LIMIT.maxRequests,
+    windowMs: config?.windowMs ?? DEFAULT_ADMIN_GLOBAL_RATE_LIMIT.windowMs,
+  };
+
+  if (!resolved.enabled) {
+    return 'Disabled';
+  }
+
+  return `${formatNumber(resolved.maxRequests)} requests per ${formatMs(resolved.windowMs)}`;
+}
+
+function describeAuthFailureRateLimit(
+  config: {
+    enabled?: boolean;
+    maxFailures?: number;
+    windowMs?: number;
+  } | undefined,
+): string {
+  const resolved = {
+    enabled: config?.enabled ?? DEFAULT_ADMIN_AUTH_FAILURE_RATE_LIMIT.enabled,
+    maxFailures: config?.maxFailures ?? DEFAULT_ADMIN_AUTH_FAILURE_RATE_LIMIT.maxFailures,
+    windowMs: config?.windowMs ?? DEFAULT_ADMIN_AUTH_FAILURE_RATE_LIMIT.windowMs,
+  };
+
+  if (!resolved.enabled) {
+    return 'Disabled';
+  }
+
+  return `${formatNumber(resolved.maxFailures)} failures per ${formatMs(resolved.windowMs)}`;
+}
+
 function hasOtelExportableOutputs(config: LoggingConfig | null | undefined): boolean {
   if (!config) {
     return false;
@@ -271,10 +360,12 @@ function buildRulePayload(draft: RuleDraft) {
 }
 
 export function ConfigurationPage(): JSX.Element {
+  const configQuery = useConfigQuery();
   const pluginQuery = useLoggingPluginQuery();
   const rulesQuery = useRulesQuery();
   const historyQuery = useConfigHistoryQuery();
   const applyMutation = useApplyLoggingConfigMutation();
+  const updateGlobalConfigMutation = useUpdateGlobalConfigMutation();
   const rollbackMutation = useRollbackLoggingConfigMutation();
   const createRuleMutation = useCreateRuleMutation();
   const updateRuleMutation = useUpdateRuleMutation();
@@ -301,19 +392,34 @@ export function ConfigurationPage(): JSX.Element {
   const [historyPayload, setHistoryPayload] = useState<Record<string, unknown> | null>(null);
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [proxyTimeoutText, setProxyTimeoutText] = useState('');
+  const [savedProxyTimeoutText, setSavedProxyTimeoutText] = useState('');
   const [ruleDraft, setRuleDraft] = useState<RuleDraft>(DEFAULT_RULE_DRAFT);
   const [ruleTestId, setRuleTestId] = useState<string | null>(null);
   const [validationResult, setValidationResult] = useState<ConfigValidationResponse | null>(null);
   const [validationBusy, setValidationBusy] = useState(false);
   const [validationReviewOpen, setValidationReviewOpen] = useState(false);
 
+  const configSnapshot = useMemo(() => {
+    const config = configQuery.data;
+    return config && 'plugins' in config ? config : null;
+  }, [configQuery.data]);
+  const configUnavailableMessage = useMemo(() => {
+    const config = configQuery.data;
+    return config && 'message' in config ? config.message : null;
+  }, [configQuery.data]);
   const configLoaded = pluginQuery.data?.config;
   const currentRevisionId = pluginQuery.data?.configHistory.currentRevisionId ?? null;
   const currentConfigTextFromQuery = useMemo(
     () => (configLoaded ? serializeLoggingConfig(configLoaded as LoggingConfig) : ''),
     [configLoaded],
   );
+  const currentProxyTimeoutTextFromQuery = useMemo(
+    () => (configSnapshot ? String(configSnapshot.proxy.timeout) : ''),
+    [configSnapshot],
+  );
   const editorIsDirty = savedConfigText !== '' && configText !== '' && configText !== savedConfigText;
+  const proxyTimeoutIsDirty = savedProxyTimeoutText !== '' && proxyTimeoutText !== '' && proxyTimeoutText !== savedProxyTimeoutText;
   const otelExportSupported = hasOtelExportableOutputs(configLoaded as LoggingConfig | null | undefined);
 
   useEffect(() => {
@@ -328,6 +434,18 @@ export function ConfigurationPage(): JSX.Element {
       setValidationResult(null);
     }
   }, [configLoaded, configText, currentConfigTextFromQuery, currentRevisionId, savedConfigText]);
+
+  useEffect(() => {
+    if (!configSnapshot) {
+      return;
+    }
+
+    const editorWasSynced = !proxyTimeoutText || proxyTimeoutText === savedProxyTimeoutText;
+    setSavedProxyTimeoutText(currentProxyTimeoutTextFromQuery);
+    if (editorWasSynced) {
+      setProxyTimeoutText(currentProxyTimeoutTextFromQuery);
+    }
+  }, [configSnapshot, currentProxyTimeoutTextFromQuery, proxyTimeoutText, savedProxyTimeoutText]);
 
   useEffect(() => {
     let cancelled = false;
@@ -384,6 +502,8 @@ export function ConfigurationPage(): JSX.Element {
 
   const configLoading = pluginQuery.isLoading && !configLoaded;
   const configUnavailable = pluginQuery.isError && !configLoaded;
+  const globalConfigLoading = configQuery.isLoading && !configQuery.data;
+  const globalConfigRequestFailed = configQuery.isError && !configQuery.data;
   const rulesLoading = rulesQuery.isLoading && !rulesQuery.data;
   const rulesUnavailable = rulesQuery.isError && !rulesQuery.data;
   const historyLoading = historyQuery.isLoading && !historyQuery.data;
@@ -580,6 +700,35 @@ export function ConfigurationPage(): JSX.Element {
     pushToast('Editor reset to the last saved logging config.', 'info');
   };
 
+  const applyProxyTimeout = async () => {
+    if (!configSnapshot) {
+      pushToast('Global settings are unavailable until the bootstrap config loads.', 'error');
+      return;
+    }
+
+    const nextTimeout = Number(proxyTimeoutText);
+    if (!Number.isInteger(nextTimeout) || nextTimeout < 0) {
+      pushToast('Proxy timeout must be a non-negative integer in milliseconds.', 'error');
+      return;
+    }
+
+    const response = await updateGlobalConfigMutation.mutateAsync({
+      proxy: {
+        timeout: nextTimeout,
+      },
+    });
+
+    if (response.ok) {
+      const nextTimeoutText = String(response.body.config.proxy.timeout);
+      setSavedProxyTimeoutText(nextTimeoutText);
+      setProxyTimeoutText(nextTimeoutText);
+      pushToast('Proxy timeout updated.', 'success');
+      return;
+    }
+
+    pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to update proxy timeout', 'error');
+  };
+
   const submitRule = async () => {
     if (ruleUpdateRequiresId) {
       pushToast('Enter a Rule ID or start from Edit before updating a rule.', 'error');
@@ -721,6 +870,88 @@ export function ConfigurationPage(): JSX.Element {
                   <span className="text-[0.8rem] text-[var(--text-muted)]">{changeSummary}</span>
                 )}
               </div>
+
+              <DisclosureSection
+                title="Global settings"
+                defaultOpen
+                meta={
+                  globalConfigLoading
+                    ? 'Loading'
+                    : globalConfigRequestFailed || configUnavailableMessage
+                      ? 'Unavailable'
+                      : proxyTimeoutIsDirty
+                        ? 'Unsaved timeout'
+                        : configSnapshot
+                          ? 'Live snapshot'
+                          : 'Waiting for config'
+                }
+                summary="Review proxy and admin control-plane settings separately from the logging plugin config."
+              >
+                {globalConfigLoading ? (
+                  <Notice tone="info">Loading global settings from the admin API.</Notice>
+                ) : null}
+                {globalConfigRequestFailed ? (
+                  <Notice tone="danger">
+                    Aetheros could not load the bootstrap-backed global settings snapshot.
+                    <div className={BUTTON_ROW_CLASS}>
+                      <Button onClick={() => void configQuery.refetch()}>Retry loading global settings</Button>
+                    </div>
+                  </Notice>
+                ) : null}
+                {configUnavailableMessage ? (
+                  <Notice tone="warning">{configUnavailableMessage}</Notice>
+                ) : null}
+                {configSnapshot ? (
+                  <div className="grid gap-4">
+                    <Notice tone="info">
+                      Only <code className={MONO_TEXT_CLASS}>proxy.timeout</code> updates live from this page. Admin body limit, CORS, and rate limits remain bootstrap-backed settings shown here for operator context.
+                    </Notice>
+                    <Field
+                      label="Proxy timeout (ms)"
+                      hint="Applied via PUT /config to the live proxy runtime."
+                    >
+                      <TextInput
+                        inputMode="numeric"
+                        min={0}
+                        onChange={(event) => setProxyTimeoutText(event.currentTarget.value)}
+                        placeholder="30000"
+                        step={1}
+                        type="number"
+                        value={proxyTimeoutText}
+                      />
+                    </Field>
+                    <div className={BUTTON_ROW_CLASS}>
+                      <Button
+                        busy={updateGlobalConfigMutation.isPending}
+                        disabled={!configSnapshot || !proxyTimeoutIsDirty}
+                        onClick={applyProxyTimeout}
+                      >
+                        Apply timeout
+                      </Button>
+                    </div>
+                    <KeyValueList
+                      entries={[
+                        {
+                          label: 'Admin body limit',
+                          value: describeAdminBodyLimit(configSnapshot.admin.http?.bodyLimitBytes),
+                        },
+                        {
+                          label: 'CORS',
+                          value: renderCorsSummary(configSnapshot.admin.http?.cors?.allowedOrigins),
+                        },
+                        {
+                          label: 'Global request rate limit',
+                          value: describeGlobalRateLimit(configSnapshot.admin.rateLimit?.global),
+                        },
+                        {
+                          label: 'Auth failure rate limit',
+                          value: describeAuthFailureRateLimit(configSnapshot.admin.rateLimit?.authFailures),
+                        },
+                      ]}
+                    />
+                  </div>
+                ) : null}
+              </DisclosureSection>
 
               {/* Change summary */}
               <Field label="Change summary">

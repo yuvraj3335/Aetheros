@@ -15,6 +15,8 @@ import type {
   ConfigExportResponse,
   ConfigImportRequest,
   ConfigImportResponse,
+  ConfigUpdateRequest,
+  ConfigUpdateResponse,
   ConfigValidateRequest,
   ConfigValidationResponse,
   ConfigResponse,
@@ -210,6 +212,13 @@ export const api = {
 
   getConfig(): Promise<ConfigResponse> {
     return requestJson<ConfigResponse>('/config');
+  },
+
+  updateConfig(payload: ConfigUpdateRequest): Promise<ConfigUpdateResponse> {
+    return requestJson<ConfigUpdateResponse>('/config', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
   },
 
   importConfig(payload: ConfigImportRequest): Promise<ConfigImportResponse> {
@@ -610,6 +619,18 @@ export async function applyRecipeSafe(
 ): Promise<SafeResponse<RecipeApplyResponse>> {
   return safeRequestJson<RecipeApplyResponse>('/recipes/apply', {
     method: 'POST',
+    body: JSON.stringify(payload),
+    headers: {
+      'content-type': 'application/json',
+    },
+  });
+}
+
+export async function updateConfigSafe(
+  payload: ConfigUpdateRequest,
+): Promise<SafeResponse<ConfigUpdateResponse>> {
+  return safeRequestJson<ConfigUpdateResponse>('/config', {
+    method: 'PUT',
     body: JSON.stringify(payload),
     headers: {
       'content-type': 'application/json',
