@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-11
-> **Current Phase:** P109 — Config validation and input safety hardening
-> **Current Task:** P109-T2 — CLI TLS verification + URL validation
-> **Overall Status:** 48 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P126 — Actual bugs and integration gaps
+> **Current Task:** P126-T4 — Add enable/disable plugin toggle to UI
+> **Overall Status:** 47 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -27,11 +27,11 @@
 | P107 | Observability metrics and monitoring foundation | 2 |
 | P108 | Deployment manifest and build hardening | 2 |
 | P109 | Config validation and input safety hardening | 1 |
-| P126 | Actual bugs and integration gaps | 5 |
+| P126 | Actual bugs and integration gaps | 4 |
 | P127 | UI/Backend runtime type safety | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 48 |
+| Total | Active roadmap | 47 |
 
 ---
 
@@ -39,6 +39,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P126-T3 Surface proxy.target onboarding gap | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/routes/setup-page.tsx`, `tests/unit/ui-react/operator-ui-pages.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | Manual review; `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm test` | Surfaced the live `proxy.target` in Setup Basics as a read-only upstream-target field, added an inline warning when the bootstrap config omits it so operators know setup cannot generate live traffic without a proxy target first, and kept the flow UI-only because `/config` already exposes the needed value while runtime config writes remain intentionally limited to `proxy.timeout`. |
 | P109-T1 Numeric range + API key format checks | done | 2026-04-11 | 2026-04-11 | `src/{config/{schema,validator},admin/services/config}.ts`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `tests/unit/{config/validator,core/server-config,admin/{admin-api.control-plane,openapi,services/config.service}}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/config/validator.test.ts tests/unit/core/server-config.test.ts tests/unit/admin/services/config.service.test.ts tests/unit/admin/admin-api.control-plane.test.ts tests/unit/admin/openapi.test.ts`; `npm test` | Added shared bounds for proxy timeouts and bootstrap/admin body limits, rejected `NaN`/`Infinity` env overrides on the real startup path via validation, enforced 16-character minimum admin API keys across inline/env/file-backed secrets, and aligned `/config` runtime timeout updates plus the documented OpenAPI/config contract with the new limits. |
 | P87-T3 Config path traversal + CRLF injection | done | 2026-04-11 | 2026-04-11 | `src/{config/{loader,interop/fluentbit},core/proxy,cli/commands/start}.ts`, `tests/unit/{config/{loader,interop},core/proxy,cli/start-command}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/config/loader.test.ts tests/unit/config/interop.test.ts tests/unit/core/proxy.test.ts tests/unit/cli/start-command.test.ts`; `npm test` | Resolved bootstrap admin secret file refs against the config file directory and rejected `..` escapes, dropped Fluent Bit TLS host-file references during import with explicit operator warnings, rejected CRLF-tainted `Host` headers before proxy forwarding, and normalized CLI startup config paths to absolute filesystem paths so config-bound secret resolution stays stable. |
 | P87-T2 XFF IP validation + log poisoning prevention | done | 2026-04-11 | 2026-04-11 | `src/core/{context,proxy}.ts`, `tests/{unit/core/context.test.ts,integration/plugins.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/core/context.test.ts tests/integration/plugins.test.ts`; `npm test` | Limited `server.trustProxy` to the first syntactically valid `X-Forwarded-For` hop, fell back malformed forwarded client IPs to the socket remote address so rule matching/runtime logs keep a safe `clientIp`, rewrote malformed inbound `x-forwarded-for` headers before proxying downstream, and documented the reverse-proxy trust model so operators only enable `trustProxy` behind infrastructure that strips and rebuilds forwarded headers. |
@@ -153,7 +154,6 @@
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P126-T2 E2E tests for authenticated mutating workflows | pending | — | No test covers full auth mutations or 401 mid-session recovery |
-| P126-T3 Surface proxy.target onboarding gap | pending | — | Setup Basics has no target field or guidance; `ConfigUpdateRequest` only allows `proxy.timeout` |
 | P126-T4 Add enable/disable plugin toggle to UI | pending | — | `POST /plugins/logging/enable\|disable` endpoints exist but no UI surface; not wired in `api.ts` |
 | P126-T5 Wire `/metrics/transitions` endpoint | pending | — | `api.ts:238` has `getMetricsTransitions()` but `metrics-page.tsx` never calls it — only SSE `recentTransitions` used |
 | P126-T6 Add upstream reachability to HealthResponse | pending | — | `GET /health` returns only `{status, uptime, plugins}`; `upstreamReachable` missing from response + OpenAPI |

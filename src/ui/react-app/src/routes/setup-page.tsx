@@ -649,6 +649,7 @@ export function SetupPage(): JSX.Element {
   const { pushToast } = useOperatorUiState();
   const configQuery = useQuery(configQueryOptions());
   const configSnapshot = useMemo(() => asConfigSnapshot(configQuery.data), [configQuery.data]);
+  const proxyTarget = useMemo(() => readTrimmedString(configSnapshot?.proxy.target), [configSnapshot]);
   const liveLoggingConfig = useMemo(() => getLoggingConfig(configSnapshot), [configSnapshot]);
   const liveLoggingConfigKey = useMemo(
     () => safeJsonStringify(liveLoggingConfig),
@@ -916,7 +917,7 @@ export function SetupPage(): JSX.Element {
             </nav>
           </section>
 
-          {step === 0 ? renderBasicsStep(draft, setDraft, welcomePath) : null}
+          {step === 0 ? renderBasicsStep(draft, setDraft, welcomePath, proxyTarget) : null}
           {step === 1 ? renderLocalStep(draft, setDraft) : null}
           {step === 2 ? renderRemoteStep(draft, setDraft) : null}
           {step === 3 ? renderDeliveryStep(draft, setDraft) : null}
@@ -971,6 +972,7 @@ function renderBasicsStep(
   draft: SetupDraft,
   setDraft: React.Dispatch<React.SetStateAction<SetupDraft>>,
   welcomePath: WelcomeSetupPath | null,
+  proxyTarget: string | null,
 ): JSX.Element {
   return (
     <div className={WORKFLOW_SECTION_STACK_CLASS}>
@@ -979,6 +981,29 @@ function renderBasicsStep(
           {getWelcomePathLabel(welcomePath)} defaults are already loaded into this draft. Use this step to confirm the global posture before you move deeper into outputs or delivery.
         </Notice>
       ) : null}
+
+      <SetupFieldSection
+        title="Proxy target"
+        summary="Confirm the upstream service Aetheros is forwarding traffic to before you rely on this draft for live verification."
+      >
+        <Field
+          {...withHelpId({
+            label: 'Upstream target',
+            hint: 'Read-only here. Update proxy.target through the bootstrap config or CLI start command.',
+          }, 'guided-setup')}
+        >
+          <TextInput
+            placeholder="Not configured"
+            readOnly
+            value={proxyTarget ?? ''}
+          />
+        </Field>
+        {!proxyTarget ? (
+          <Notice tone="warning">
+            No upstream target is configured yet. Set <code>proxy.target</code> in the bootstrap config or start Aetheros with <code>--target</code> before you expect live traffic to flow through this setup.
+          </Notice>
+        ) : null}
+      </SetupFieldSection>
 
       <SetupFieldSection
         title="Defaults"

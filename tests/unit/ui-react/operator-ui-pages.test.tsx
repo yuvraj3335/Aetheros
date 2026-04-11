@@ -195,10 +195,28 @@ describe('React operator UI pages', () => {
     const { container } = renderOperatorUiAt('/ui/setup');
     await screen.findByRole('heading', { name: 'Setup' });
     expect(await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING })).toBeInTheDocument();
+    expect(screen.getByLabelText('Upstream target')).toHaveValue('http://127.0.0.1:8080');
+    expect(screen.getByLabelText('Upstream target')).toHaveAttribute('readonly');
+    expect(screen.queryByText(/No upstream target is configured yet/i)).not.toBeInTheDocument();
     expect(container.querySelector('[data-slot="page-template-rail"]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Local Outputs/i }));
     expandDisclosure('Configure file output');
     expect(screen.getByLabelText('File path')).toBeInTheDocument();
+  });
+
+  it('warns when the setup route has no upstream target configured', async () => {
+    const fixtures = createOperatorUiFixtures();
+    fixtures.config.proxy.target = '';
+
+    installOperatorUiMocks(fixtures);
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
+    expect(screen.getByLabelText('Upstream target')).toHaveValue('');
+    expect(screen.getByLabelText('Upstream target')).toHaveAttribute('placeholder', 'Not configured');
+    expect(screen.getByText(/No upstream target is configured yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/start Aetheros with/i)).toBeInTheDocument();
   });
 
   it('hydrates the setup wizard from the live config and avoids duplicating the selected destination in preview', async () => {
