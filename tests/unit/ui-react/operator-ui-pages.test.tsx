@@ -100,6 +100,12 @@ function getCapabilityRow(name: string): HTMLElement {
   return row as HTMLElement;
 }
 
+function getTableRowByText(text: string): HTMLTableRowElement {
+  const row = screen.getByText(text).closest('tr');
+  expect(row).not.toBeNull();
+  return row as HTMLTableRowElement;
+}
+
 function setDeliveryManagersPaused(
   fixtures: ReturnType<typeof createOperatorUiFixtures>,
   paused: boolean,
@@ -666,6 +672,99 @@ describe('React operator UI pages', () => {
     await waitFor(() => {
       expect((screen.getByLabelText('Plugin config JSON') as HTMLTextAreaElement).value).toContain('"sampleRate": 1');
       expect(screen.getAllByText('metrics-helper-cfg-3').length).toBeGreaterThan(0);
+    });
+  });
+
+  it('renders the API keys route with status-aware rows and scoped admin actions', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-04-12T12:00:00.000Z'));
+
+    renderOperatorUiAt('/ui/admin/keys');
+
+    await screen.findByRole('heading', { name: 'API keys' });
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Role' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Scopes' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Created' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Expires' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Last used' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
+
+    const activeRow = getTableRowByText('ops-primary');
+    const expiringRow = getTableRowByText('ci-viewer');
+    const expiredRow = getTableRowByText('expired-bot');
+    const revokedRow = getTableRowByText('retired-viewer');
+
+    expect(within(activeRow).getByText('Active')).toBeInTheDocument();
+    expect(within(expiringRow).getByText('Expiring')).toBeInTheDocument();
+    expect(within(expiredRow).getByText('Expired')).toBeInTheDocument();
+    expect(within(revokedRow).getByText('Revoked')).toBeInTheDocument();
+    expect(within(expiringRow).getByRole('button', { name: 'Rotate ci-viewer' })).toBeEnabled();
+    expect(within(expiredRow).getByRole('button', { name: 'Rotate expired-bot' })).toBeDisabled();
+    expect(within(revokedRow).getByRole('button', { name: 'Revoke retired-viewer' })).toBeDisabled();
+  });
+
+  it('creates, rotates, and revokes API keys while only revealing plaintext once per response', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-04-12T12:00:00.000Z'));
+
+    renderOperatorUiAt('/ui/admin/keys');
+
+    await screen.findByRole('heading', { name: 'API keys' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create key' }));
+    const createDialog = await screen.findByRole('dialog', { name: 'Create API key' });
+
+    fireEvent.change(within(createDialog).getByLabelText('Name'), {
+      target: { value: 'automation-bot' },
+    });
+    await chooseComboboxOption('Role', 'viewer', createDialog);
+    fireEvent.change(within(createDialog).getByLabelText('Scopes'), {
+      target: { value: 'manage:keys, write:*' },
+    });
+    fireEvent.change(within(createDialog).getByLabelText('Expiry'), {
+      target: { value: toLocalDateTimeInput('2026-04-14T12:00:00.000Z') },
+    });
+    fireEvent.click(within(createDialog).getByRole('button', { name: 'Create key' }));
+
+    const createdKeyDialog = await screen.findByRole('dialog', { name: 'Copy the new API key now' });
+    expect(within(createdKeyDialog).getByText(/shown once after creation/i)).toBeInTheDocument();
+    expect(within(createdKeyDialog).getByText('plaintext-managed-key-5-secret-value')).toBeInTheDocument();
+    expect(within(createdKeyDialog).getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+    fireEvent.click(within(createdKeyDialog).getByRole('button', { name: 'Done' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Copy the new API key now' })).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText('plaintext-managed-key-5-secret-value')).not.toBeInTheDocument();
+
+    const createdRow = getTableRowByText('managed-key-5');
+    expect(within(createdRow).getByText('automation-bot')).toBeInTheDocument();
+    expect(within(createdRow).getByText('viewer')).toBeInTheDocument();
+
+    fireEvent.click(within(createdRow).getByRole('button', { name: 'Rotate automation-bot' }));
+
+    const rotatedKeyDialog = await screen.findByRole('dialog', { name: 'Copy the rotated API key now' });
+    expect(within(rotatedKeyDialog).getByText(/shown once here after rotation/i)).toBeInTheDocument();
+    expect(within(rotatedKeyDialog).getByText('plaintext-managed-key-6-secret-value')).toBeInTheDocument();
+    fireEvent.click(within(rotatedKeyDialog).getByRole('button', { name: 'Done' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Copy the rotated API key now' })).not.toBeInTheDocument();
+    });
+
+    const rotatedRow = getTableRowByText('managed-key-6');
+    const previousRow = getTableRowByText('managed-key-5');
+    expect(within(rotatedRow).getByText('Active')).toBeInTheDocument();
+    expect(within(previousRow).getByText('Expiring')).toBeInTheDocument();
+
+    fireEvent.click(within(rotatedRow).getByRole('button', { name: 'Revoke automation-bot' }));
+    await confirmDialogAction(/revoke this api key/i, 'Revoke key');
+
+    await waitFor(() => {
+      expect(within(getTableRowByText('managed-key-6')).getByText('Revoked')).toBeInTheDocument();
     });
   });
 

@@ -2,6 +2,11 @@ import type { QueryFunctionContext, UseQueryOptions } from '@tanstack/react-quer
 import type {
   AggregateEventsQuery,
   AggregateEventsResponse,
+  AdminKeyCreateRequest,
+  AdminKeyCreateResponse,
+  AdminKeyRevokeResponse,
+  AdminKeyRotateResponse,
+  AdminKeysListResponse,
   ApiErrorResponse,
   AuditEntriesQuery,
   AuditEntriesResponse,
@@ -85,6 +90,7 @@ export const OPERATOR_QUERY_KEYS = {
   recentEvents: queryKeys.recentEvents,
   aggregateEvents: queryKeys.aggregateEvents,
   auditEntries: queryKeys.auditEntries,
+  adminKeys: queryKeys.adminKeys,
   eventsRoot: queryKeys.eventsRoot,
 } as const;
 
@@ -101,6 +107,7 @@ type RecentEventsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.recentEvents
 type AggregateEventsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.aggregateEvents, string];
 type AuditEntriesQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.auditEntries, string];
 type MetricsTransitionsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.metricsTransitions, string];
+type AdminKeysQueryKey = typeof OPERATOR_QUERY_KEYS.adminKeys;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -206,6 +213,12 @@ function buildPluginPath(name: string, suffix = ''): string {
 
 function buildMetricAlertPath(id: string, suffix = ''): string {
   return `/metrics/alerts/${encodeURIComponent(id)}${suffix}`;
+}
+
+function buildAdminKeyPath(id?: string, suffix = ''): string {
+  return id
+    ? `/admin/keys/${encodeURIComponent(id)}${suffix}`
+    : '/admin/keys';
 }
 
 function buildRequestHeaders(init?: RequestInit): Headers {
@@ -520,6 +533,29 @@ export const api = {
     return requestJson<AuditEntriesResponse>(`/audit${buildQueryString(params)}`, requestInit);
   },
 
+  getAdminKeys(requestInit?: RequestInit): Promise<AdminKeysListResponse> {
+    return requestJson<AdminKeysListResponse>(buildAdminKeyPath(), requestInit);
+  },
+
+  createAdminKey(payload: AdminKeyCreateRequest): Promise<AdminKeyCreateResponse> {
+    return requestJson<AdminKeyCreateResponse>(buildAdminKeyPath(), {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  rotateAdminKey(id: string): Promise<AdminKeyRotateResponse> {
+    return requestJson<AdminKeyRotateResponse>(buildAdminKeyPath(id, '/rotate'), {
+      method: 'POST',
+    });
+  },
+
+  revokeAdminKey(id: string): Promise<AdminKeyRevokeResponse> {
+    return requestJson<AdminKeyRevokeResponse>(buildAdminKeyPath(id), {
+      method: 'DELETE',
+    });
+  },
+
   clearEvents(): Promise<ClearEventsResponse> {
     return requestJson<ClearEventsResponse>('/events', {
       method: 'DELETE',
@@ -740,6 +776,15 @@ export function auditEntriesQueryOptions(
   };
 }
 
+export function adminKeysQueryOptions(): OperatorQueryOptions<AdminKeysListResponse, AdminKeysQueryKey> {
+  return {
+    queryKey: OPERATOR_QUERY_KEYS.adminKeys,
+    queryFn: ({ signal }: QueryFunctionContext<AdminKeysQueryKey>) => api.getAdminKeys({ signal }),
+    refetchInterval: SLOW_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
 export async function runRuntimeAction(
   action: string,
   payload?: RuntimeActionRequest,
@@ -784,6 +829,34 @@ export async function updateMetricAlertThresholdSafe(
 
 export async function clearRecentEvents(): Promise<SafeResponse<ClearEventsResponse>> {
   return safeRequestJson<ClearEventsResponse>('/events', {
+    method: 'DELETE',
+  });
+}
+
+export async function createAdminKeySafe(
+  payload: AdminKeyCreateRequest,
+): Promise<SafeResponse<AdminKeyCreateResponse>> {
+  return safeRequestJson<AdminKeyCreateResponse>(buildAdminKeyPath(), {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    headers: {
+      'content-type': 'application/json',
+    },
+  });
+}
+
+export async function rotateAdminKeySafe(
+  id: string,
+): Promise<SafeResponse<AdminKeyRotateResponse>> {
+  return safeRequestJson<AdminKeyRotateResponse>(buildAdminKeyPath(id, '/rotate'), {
+    method: 'POST',
+  });
+}
+
+export async function revokeAdminKeySafe(
+  id: string,
+): Promise<SafeResponse<AdminKeyRevokeResponse>> {
+  return safeRequestJson<AdminKeyRevokeResponse>(buildAdminKeyPath(id), {
     method: 'DELETE',
   });
 }

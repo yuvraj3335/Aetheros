@@ -121,6 +121,12 @@
 |-------|-------------|-----------|
 | P133 | Append-only HMAC-signed admin mutation audit logging, viewer-readable `/audit` history, non-blocking SIEM forwarding, and the `/ui/audit` operator page with actor/date filters plus expandable before/after inspection | 2026-04-11 |
 
+## Enterprise: API Key Lifecycle Management (P134)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P134 | Persistent admin API key lifecycle management with hashed store-backed records, `/admin/keys` CRUD plus rotation, auth-time expiry/scope/last-used enforcement, and the `/ui/admin/keys` operator page for create, revoke, and rotate flows with one-time plaintext reveal | 2026-04-12 |
+
 ## Enterprise UI Recovery — Round 2 (P80, P89–P93, P99–P106, P110–P119, P120–P124)
 
 All UI redesign, layout, typography, component migration, and design-system phases (P80, P89–P93, P99–P106, P110–P119, P120–P124) are complete as of **2026-04-05**. The UI uses React + Vite + shadcn/ui + Tailwind CSS v4, served by Fastify from compiled static assets. The operator UI passed the final Recovery II certification sweep under `output/playwright/p119-t2/`. The user has since performed additional manual aesthetic polish beyond what was implemented by agents.

@@ -282,6 +282,11 @@ export const PAGE_LEARN_CONTEXTS: Record<string, PageLearnContextSpec> = {
     apiOperationId: 'getAuditEntries',
     questions: ['How do I review the durable admin audit trail?'],
   },
+  '/admin/keys': {
+    tutorialId: 'compliance-audit',
+    apiOperationId: 'getAdminKeys',
+    questions: ['How do I create, rotate, or revoke admin API keys safely?'],
+  },
   '/learn': {
     tutorialId: 'local-dev',
     apiOperationId: 'getCapabilities',

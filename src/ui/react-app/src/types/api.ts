@@ -219,6 +219,18 @@ export type AuditEntriesQuery = Shared.AuditEntriesQuery;
 
 export type AuditEntriesResponse = Shared.AuditEntriesResponse;
 
+export type AdminKeyResponse = Shared.AdminKeyResponse;
+
+export type AdminKeysListResponse = Shared.AdminKeysListResponse;
+
+export type AdminKeyCreateRequest = Shared.AdminKeyCreateRequest;
+
+export type AdminKeyCreateResponse = Shared.AdminKeyCreateResponse;
+
+export type AdminKeyRotateResponse = Shared.AdminKeyRotateResponse;
+
+export type AdminKeyRevokeResponse = Shared.AdminKeyRevokeResponse;
+
 export type ClearEventsResponse = Shared.EventsClearResponse;
 
 export type SimulateRequest = Shared.EventsSimulateRequest;

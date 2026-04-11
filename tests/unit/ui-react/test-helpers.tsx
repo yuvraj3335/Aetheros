@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 import { getBuiltInConfigRecipe, listBuiltInConfigRecipes } from '../../../src/admin/recipes/library.js';
 import { getConfigDiagnostics } from '../../../src/config/diagnostics.js';
 import type {
+  AdminKeysListResponse,
   LoggingConfig,
   MetricsAlertsResponse,
   PluginConfigHistoryListResponse,
@@ -314,6 +315,49 @@ const BASE_RULES: FixtureRule[] = [
     deliverySummary: {
       outputs: [{ destinationId: 'primary-http' }],
     },
+  },
+];
+
+const BASE_ADMIN_KEYS: AdminKeysListResponse['keys'] = [
+  {
+    id: 'bootstrap-admin-key',
+    name: 'ops-primary',
+    role: 'admin',
+    scopes: ['*'],
+    createdAt: '2026-04-01T09:00:00.000Z',
+    lastUsedAt: '2026-04-12T10:45:00.000Z',
+    expiresAt: null,
+    revokedAt: null,
+  },
+  {
+    id: 'viewer-manage-key',
+    name: 'ci-viewer',
+    role: 'viewer',
+    scopes: ['manage:keys'],
+    createdAt: '2026-04-10T09:30:00.000Z',
+    lastUsedAt: null,
+    expiresAt: '2026-04-13T08:00:00.000Z',
+    revokedAt: null,
+  },
+  {
+    id: 'expired-admin-key',
+    name: 'expired-bot',
+    role: 'admin',
+    scopes: ['write:*'],
+    createdAt: '2026-03-18T08:00:00.000Z',
+    lastUsedAt: '2026-04-10T12:15:00.000Z',
+    expiresAt: '2026-04-12T11:00:00.000Z',
+    revokedAt: null,
+  },
+  {
+    id: 'revoked-viewer-key',
+    name: 'retired-viewer',
+    role: 'viewer',
+    scopes: [],
+    createdAt: '2026-03-12T07:00:00.000Z',
+    lastUsedAt: '2026-04-08T08:00:00.000Z',
+    expiresAt: null,
+    revokedAt: '2026-04-11T18:00:00.000Z',
   },
 ];
 
@@ -741,6 +785,9 @@ const BASE_FIXTURE_RESPONSES = {
       hasMore: false,
       nextUntil: null,
     },
+  },
+  adminKeys: {
+    keys: clone(BASE_ADMIN_KEYS),
   },
 };
 
@@ -1239,6 +1286,48 @@ function buildPluginList(fixtures: FixtureResponses) {
   return plugins;
 }
 
+function buildNextAdminKeyId(fixtures: FixtureResponses): string {
+  return `managed-key-${fixtures.adminKeys.keys.length + 1}`;
+}
+
+function normalizeAdminKeyScopes(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return Array.from(new Set(
+    value
+      .filter((scope): scope is string => typeof scope === 'string')
+      .map((scope) => scope.trim())
+      .filter((scope) => scope.length > 0),
+  ));
+}
+
+function createFixtureAdminKey(
+  fixtures: FixtureResponses,
+  body: {
+    name?: unknown;
+    role?: unknown;
+    scopes?: unknown;
+    expiresAt?: unknown;
+  },
+) {
+  const createdAt = new Date(Date.now()).toISOString();
+  const key = {
+    id: buildNextAdminKeyId(fixtures),
+    name: typeof body.name === 'string' && body.name.trim() ? body.name.trim() : 'unnamed-key',
+    role: body.role === 'viewer' ? 'viewer' : 'admin',
+    scopes: normalizeAdminKeyScopes(body.scopes),
+    createdAt,
+    lastUsedAt: null,
+    expiresAt: typeof body.expiresAt === 'string' && body.expiresAt.trim() ? body.expiresAt : null,
+    revokedAt: null,
+  };
+
+  fixtures.adminKeys.keys = [key, ...fixtures.adminKeys.keys];
+  return key;
+}
+
 export function installOperatorUiMocks(
   fixtures: FixtureResponses = createOperatorUiFixtures(),
   overrideResponse?: MockFetchOverride,
@@ -1717,6 +1806,126 @@ export function installOperatorUiMocks(
     }
     if (requestUrl.pathname === '/audit' && method === 'GET') {
       return jsonResponse(buildAuditEntriesResponse(fixtures, requestUrl));
+    }
+    if (requestUrl.pathname === '/admin/keys' && method === 'GET') {
+      return jsonResponse(fixtures.adminKeys);
+    }
+    if (requestUrl.pathname === '/admin/keys' && method === 'POST') {
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as {
+            name?: unknown;
+            role?: unknown;
+            scopes?: unknown;
+            expiresAt?: unknown;
+          }
+        : {};
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+
+      if (!name) {
+        return new Response(JSON.stringify({ error: 'Body must include a non-empty "name"' }), {
+          status: 400,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      if (fixtures.adminKeys.keys.some((key) => key.name === name)) {
+        return new Response(JSON.stringify({ error: `Admin API key name "${name}" already exists` }), {
+          status: 400,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      const key = createFixtureAdminKey(fixtures, body);
+      return jsonResponse({
+        key,
+        plaintextKey: `plaintext-${key.id}-secret-value`,
+      }, 201);
+    }
+    if (requestUrl.pathname.startsWith('/admin/keys/') && requestUrl.pathname.endsWith('/rotate') && method === 'POST') {
+      const id = decodeURIComponent(requestUrl.pathname.split('/').at(-2) ?? '');
+      const existingKey = fixtures.adminKeys.keys.find((key) => key.id === id);
+
+      if (!existingKey) {
+        return new Response(JSON.stringify({ error: `Admin API key "${id}" not found` }), {
+          status: 404,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      if (existingKey.id === 'bootstrap-admin-key') {
+        return new Response(JSON.stringify({
+          error: `Admin API key "${existingKey.name}" is managed by admin.auth.apiKeys and must be rotated in config`,
+        }), {
+          status: 409,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      if (existingKey.revokedAt) {
+        return new Response(JSON.stringify({
+          error: `Admin API key "${existingKey.name}" has already been revoked`,
+        }), {
+          status: 400,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      const expiresAtMs = existingKey.expiresAt ? Date.parse(existingKey.expiresAt) : null;
+      if (expiresAtMs !== null && Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now()) {
+        return new Response(JSON.stringify({
+          error: `Admin API key "${existingKey.name}" has already expired`,
+        }), {
+          status: 400,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      existingKey.expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const key = createFixtureAdminKey(fixtures, {
+        name: existingKey.name,
+        role: existingKey.role,
+        scopes: existingKey.scopes,
+      });
+
+      return jsonResponse({
+        key,
+        plaintextKey: `plaintext-${key.id}-secret-value`,
+      }, 201);
+    }
+    if (requestUrl.pathname.startsWith('/admin/keys/') && method === 'DELETE') {
+      const id = decodeURIComponent(requestUrl.pathname.split('/').at(-1) ?? '');
+      const index = fixtures.adminKeys.keys.findIndex((key) => key.id === id);
+
+      if (index === -1) {
+        return new Response(JSON.stringify({ error: `Admin API key "${id}" not found` }), {
+          status: 404,
+          headers: {
+            'content-type': 'application/json',
+          },
+        });
+      }
+
+      fixtures.adminKeys.keys[index] = {
+        ...fixtures.adminKeys.keys[index],
+        revokedAt: fixtures.adminKeys.keys[index]?.revokedAt ?? new Date(Date.now()).toISOString(),
+      };
+
+      return jsonResponse({
+        ok: true,
+        key: fixtures.adminKeys.keys[index],
+      });
     }
     if (requestUrl.pathname === '/events' && method === 'DELETE') {
       fixtures.recentEvents.events = [];

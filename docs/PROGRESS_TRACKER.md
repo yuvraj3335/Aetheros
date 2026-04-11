@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
-> **Last Updated:** 2026-04-11
-> **Current Phase:** P134 — Enterprise: API key lifecycle management
-> **Current Task:** P134-T5 — API Keys management UI
-> **Overall Status:** 37 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Last Updated:** 2026-04-12
+> **Current Phase:** P135 — Enterprise: Fleet Management
+> **Current Task:** P135-T1 — Fleet CLI commands
+> **Overall Status:** 36 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -31,13 +31,13 @@
 | P131 | DX & UX hardening (functional) | 0 |
 | P132 | Enterprise: SSO / identity provider integration | 0 |
 | P133 | Enterprise: durable audit trail | 0 |
-| P134 | Enterprise: API key lifecycle management | 1 |
+| P134 | Enterprise: API key lifecycle management | 0 |
 | P135 | Enterprise: fleet management | 4 |
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 10 |
-| Total | Active roadmap | 37 |
+| Total | Active roadmap | 36 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P134-T5 API Keys management UI | done | 2026-04-12 | 2026-04-12 | `src/ui/react-app/src/{types/api.ts,lib/{api,learn-content,query-keys}.ts,navigation-model.ts,route-manifest.tsx,routes/admin-keys-page.tsx}`, `tests/unit/ui-react/{operator-ui-pages,operator-ui-shell,test-helpers}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npx tsc --noEmit`; `npm run lint`; `npm run build`; `npm test` | Added the `/ui/admin/keys` operator page with a status-aware key inventory, typed create/rotate/revoke admin-key mutations, one-time plaintext reveal/copy dialogs for create and rotate responses, and shell/learn/test-harness wiring for the new lifecycle-management surface. |
 | P134-T4 Key rotation endpoint | done | 2026-04-11 | 2026-04-11 | `src/admin/{auth,bootstrap,context,key-store,routes/keys,services/keys}.ts`, `src/config/{loader,schema,validator}.ts`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/{generated/admin-api.ts,shared/api-types.ts}`, `tests/unit/{admin/{admin-api.keys,key-store,openapi}.test.ts,admin/services/keys.service.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/key-store.test.ts tests/unit/admin/services/keys.service.test.ts tests/unit/admin/admin-api.keys.test.ts tests/unit/admin/openapi.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts`; `npm run openapi:validate`; `npm run lint`; `npm run build`; `npm test` | Added `POST /admin/keys/{id}/rotate` with config-backed grace-period overlap (default 24h), persisted both the expiring prior secret and the newly issued replacement key, enforced `manage:keys` auth on the new route, and rejected bootstrap-managed `admin.auth.apiKeys` records from API-driven rotation so sync cannot silently undo the change. |
 | P134-T3 Key expiry + scope enforcement at auth time | done | 2026-04-11 | 2026-04-11 | `src/admin/{auth,key-store}.ts`, `tests/unit/admin/{admin-api.auth,admin-api.keys,key-store}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/key-store.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/admin-api.keys.test.ts`; `npm run lint`; `npm run build`; `npm test` | Enforced store-backed API-key `expiresAt`/`revokedAt` checks during auth, returned `WWW-Authenticate: API-Key error="expired"` for expired matches, applied `write:*` plus operation-scoped mutation authorization while preserving dedicated `manage:keys` handling, and persisted `lastUsedAt` on every successful API-key authentication. |
 | P129-T1 Admin auth/control-plane boundary audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/admin/{app,auth,http-hardening,oidc-auth,routes/{index,ui},server}.ts`, `tests/unit/admin/{admin-api.auth,oidc-auth}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/auth.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/admin-bootstrap.test.ts tests/integration/admin-api.test.ts`; `npx vitest run tests/unit/admin/oidc-auth.test.ts`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the admin auth/control-plane slice by restoring documented OIDC read-auth semantics, failing closed when configured API-key material cannot be resolved, fixing delegated CORS preflight method reflection for the PATCH alert-threshold route, extending server-tracked OIDC sessions to refresh after access-token expiry within the session max-age window, and isolating per-server OIDC session state across in-process restarts. |
@@ -225,7 +226,7 @@ Expiry, scopes, rotation, revocation. Backward-compatible: existing config-file 
 | P134-T2 GET/POST/DELETE /admin/keys CRUD | done | P134-T1 | Added authenticated `/admin/keys` list/create/revoke routes, one-time plaintext key returns, sanitized list and audit payload shaping, and immediate revoke enforcement through the shared key-store-backed auth path |
 | P134-T3 Key expiry + scope enforcement at auth time | done | P134-T2 | `src/admin/auth.ts` now rejects expired/revoked managed keys during auth, returns `WWW-Authenticate: API-Key error="expired"` for expired matches, enforces `write:*`/operation scopes on mutating API-key requests, and persists `lastUsedAt` on every successful API-key authentication |
 | P134-T4 Key rotation endpoint | done | P134-T3 | Added `POST /admin/keys/{id}/rotate`, persisted config-backed grace-period expiry on the rotated-out secret plus a replacement plaintext key returned once, aligned auth/config/OpenAPI wiring, and blocked bootstrap-managed `admin.auth.apiKeys` records from misleading API-side rotation |
-| P134-T5 API Keys management UI | pending | P134-T4 | `/admin/keys` route; table: name/role/scopes/created/expires/last-used/status; Create/Revoke/Rotate actions; plaintext shown once in copy-to-clipboard modal |
+| P134-T5 API Keys management UI | done | P134-T4 | Added the `/ui/admin/keys` route with status-aware rows plus create, revoke, and rotate flows that reveal plaintext only once inside copyable confirmation dialogs |
 
 ### P135 — Enterprise: Fleet Management
 
