@@ -15,8 +15,9 @@ import {
   PressureBadge,
   ThresholdBadge,
 } from '../components/ui.js';
-import { alertsQueryOptions, metricsQueryOptions } from '../lib/api.js';
+import { alertsQueryOptions, metricsQueryOptions, metricsTransitionsQueryOptions } from '../lib/api.js';
 import { formatNumber, formatPercent, formatTime } from '../lib/format.js';
+import type { MetricsJsonResponse, MetricsTransitionsResponse } from '../types/api.js';
 import {
   BODY_TEXT_CLASS,
   INLINE_BADGE_LIST_CLASS,
@@ -57,6 +58,11 @@ interface DestinationMetricRow {
 export function MetricsPage(): JSX.Element {
   const metricsQuery = useQuery(metricsQueryOptions());
   const alertsQuery = useQuery(alertsQueryOptions());
+  const transitionsSince = metricsQuery.data?.recentTransitions.at(-1)?.timestamp;
+  const transitionsQuery = useQuery({
+    ...metricsTransitionsQueryOptions(transitionsSince),
+    enabled: metricsQuery.isSuccess,
+  });
   const metrics = metricsQuery.data;
   const alerts = alertsQuery.data;
   const metricsUnavailable = metricsQuery.failureCount > 0 && !metrics;
@@ -69,7 +75,10 @@ export function MetricsPage(): JSX.Element {
   const totalQueue = metrics ? readMetricTotal(metrics, 'aetheros_delivery_channel_queue_depth') : 0;
   const totalSpill = metrics ? readMetricTotal(metrics, 'aetheros_delivery_channel_spillover_depth') : 0;
   const troubledDestinations = destinationRows.filter((row) => row.health && row.health !== 'healthy').length;
-  const recentTransitions = metrics?.recentTransitions?.slice().reverse().slice(0, 20) ?? [];
+  const recentTransitions = mergeRecentTransitions(
+    metrics?.recentTransitions,
+    transitionsQuery.data?.transitions,
+  ).slice().reverse().slice(0, 20);
 
   return (
     <OperationsPageTemplate
@@ -401,4 +410,27 @@ function buildDestinationMetricRows(metrics: NonNullable<ReturnType<typeof metri
   });
 
   return Array.from(rows.values()).sort((left, right) => left.destinationId.localeCompare(right.destinationId));
+}
+
+function mergeRecentTransitions(
+  snapshotTransitions: MetricsJsonResponse['recentTransitions'] | undefined,
+  fetchedTransitions: MetricsTransitionsResponse['transitions'] | undefined,
+): MetricsJsonResponse['recentTransitions'] {
+  const merged = new Map<string, MetricsJsonResponse['recentTransitions'][number]>();
+
+  [...(snapshotTransitions ?? []), ...(fetchedTransitions ?? [])].forEach((transition) => {
+    const key = [
+      transition.timestamp,
+      transition.channel,
+      transition.transport,
+      transition.destinationId,
+      transition.from,
+      transition.to,
+    ].join('|');
+    merged.set(key, transition);
+  });
+
+  return Array.from(merged.values())
+    .sort((left, right) => left.timestamp.localeCompare(right.timestamp))
+    .slice(-200);
 }

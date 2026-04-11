@@ -390,6 +390,7 @@ export function OperatorSseBridge(): null {
       queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.rules }),
       queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.configHistory }),
       queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.metricsJson }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.metricsTransitions }),
       queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.alerts }),
       queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.recentEvents }),
     ]);

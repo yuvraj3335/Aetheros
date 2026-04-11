@@ -1023,6 +1023,48 @@ describe('React operator UI pages', () => {
     expect(screen.getAllByText('GET /metrics').length).toBeGreaterThan(0);
   });
 
+  it('hydrates recent transitions from the dedicated endpoint using the latest snapshot timestamp as since', async () => {
+    const fixtures = createOperatorUiFixtures();
+    fixtures.metricsJson.recentTransitions = [
+      {
+        timestamp: '2026-03-29T10:20:00.000Z',
+        channel: 'default',
+        transport: 'http',
+        destinationId: 'primary-http',
+        from: 'healthy',
+        to: 'degraded',
+      },
+    ];
+    fixtures.metricsTransitions.transitions = [
+      ...fixtures.metricsJson.recentTransitions,
+      {
+        timestamp: '2026-03-29T10:27:00.000Z',
+        channel: 'default',
+        transport: 'http',
+        destinationId: 'recovered-http',
+        from: 'degraded',
+        to: 'healthy',
+      },
+    ];
+
+    const requestedSince: string[] = [];
+    installOperatorUiMocks(fixtures, (requestUrl, method) => {
+      if (requestUrl.pathname === '/metrics/transitions' && method === 'GET') {
+        requestedSince.push(requestUrl.searchParams.get('since') ?? '');
+      }
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/metrics');
+
+    await screen.findByRole('heading', { name: 'Metrics' });
+    expect(await screen.findByText('recovered-http')).toBeInTheDocument();
+    expect(screen.getByText('2 in view')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(requestedSince).toContain('2026-03-29T10:20:00.000Z');
+    });
+  });
+
   it('shows a retryable metrics unavailable state when telemetry cannot load', async () => {
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/metrics/json' && method === 'GET'

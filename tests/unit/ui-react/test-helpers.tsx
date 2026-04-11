@@ -456,6 +456,18 @@ const BASE_FIXTURE_RESPONSES = {
       },
     ],
   },
+  metricsTransitions: {
+    transitions: [
+      {
+        timestamp: '2026-03-29T10:25:00.000Z',
+        channel: 'default',
+        transport: 'http',
+        destinationId: 'primary-http',
+        from: 'degraded',
+        to: 'healthy',
+      },
+    ],
+  },
   alerts: {
     summary: {
       status: 'warning',
@@ -652,6 +664,7 @@ export function createFirstRunOperatorUiFixtures(): FixtureResponses {
   fixtures.metricsJson.overallPressure = 'idle';
   fixtures.metricsJson.metrics = [];
   fixtures.metricsJson.recentTransitions = [];
+  fixtures.metricsTransitions.transitions = [];
 
   fixtures.alerts.summary = {
     status: 'healthy',
@@ -1062,6 +1075,14 @@ export function installOperatorUiMocks(
     }
     if (requestUrl.pathname === '/metrics/json' && method === 'GET') {
       return jsonResponse(fixtures.metricsJson);
+    }
+    if (requestUrl.pathname === '/metrics/transitions' && method === 'GET') {
+      const since = requestUrl.searchParams.get('since');
+      return jsonResponse({
+        transitions: fixtures.metricsTransitions.transitions.filter((transition) => (
+          since == null || transition.timestamp >= since
+        )),
+      });
     }
     if (requestUrl.pathname === '/metrics/alerts' && method === 'GET') {
       return jsonResponse(fixtures.alerts);

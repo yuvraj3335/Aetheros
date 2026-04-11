@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P126-T5
+> **Updated:** 2026-04-11 · **Active task:** P126-T6
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -32,6 +32,7 @@
 <!-- Changed 2026-04-11: completed P109-T1 by bounding bootstrap/runtime timeout and body-limit inputs, rejecting NaN/Infinity env overrides through startup validation, enforcing 16-character minimum admin API keys across inline/env/file sources, and advancing the active task to P109-T2. -->
 <!-- Changed 2026-04-11: completed P126-T3 by surfacing the live proxy.target as read-only Setup Basics context with a missing-target warning, and advanced the active task to P126-T4. -->
 <!-- Changed 2026-04-11: completed P126-T4 by wiring the logging plugin enable/disable admin mutations into the shared React API layer and shell with auth-aware refetch-backed UI regressions; advanced the active task to P126-T5. -->
+<!-- Changed 2026-04-11: completed P126-T5 by wiring the metrics page to the dedicated /metrics/transitions query with an incremental since cursor, merging endpoint-backed transitions with live snapshot/SSE state, and advanced the active task to P126-T6. -->
 
 ---
 

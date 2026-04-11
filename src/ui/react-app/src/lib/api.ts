@@ -79,6 +79,7 @@ type OperatorQueryOptions<TData, TQueryKey extends readonly unknown[]> = UseQuer
 >;
 
 type RecentEventsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.recentEvents, number];
+type MetricsTransitionsQueryKey = readonly [...typeof OPERATOR_QUERY_KEYS.metricsTransitions, string];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -450,6 +451,17 @@ export function alertsQueryOptions(): OperatorQueryOptions<MetricsAlertsResponse
   return {
     queryKey: OPERATOR_QUERY_KEYS.alerts,
     queryFn: api.getMetricsAlerts,
+    refetchInterval: LIVE_REFETCH_MS,
+    refetchOnWindowFocus: false,
+  };
+}
+
+export function metricsTransitionsQueryOptions(
+  since?: string,
+): OperatorQueryOptions<MetricsTransitionsResponse, MetricsTransitionsQueryKey> {
+  return {
+    queryKey: [...OPERATOR_QUERY_KEYS.metricsTransitions, since ?? 'all'] as const,
+    queryFn: () => api.getMetricsTransitions(since ? { since } : {}),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
