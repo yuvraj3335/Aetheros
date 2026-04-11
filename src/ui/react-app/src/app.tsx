@@ -5,7 +5,7 @@ import '@fontsource/geist-sans/latin-700.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Component, Fragment, type ReactNode, useLayoutEffect, useState } from 'react';
+import { Component, Fragment, type JSX, type ReactNode, useLayoutEffect, useState } from 'react';
 import { AdminAuthPrompt } from './components/admin-auth.js';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Button, ButtonLink, EmptyState, ToastViewport } from './components/ui.js';

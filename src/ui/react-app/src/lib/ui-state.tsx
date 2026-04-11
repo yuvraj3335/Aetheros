@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type JSX,
   type PropsWithChildren,
 } from 'react';
 

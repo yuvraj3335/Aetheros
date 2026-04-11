@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P128 — Slice-by-slice quality audit and remediation
-> **Current Task:** P128-T2 — Shell/auth/shared UI audit + cleanup
-> **Overall Status:** 47 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P128-T3 — Overview/monitoring routes audit + cleanup
+> **Overall Status:** 46 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -35,9 +35,9 @@
 | P135 | Enterprise: fleet management | 4 |
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
-| P128 | Slice-by-slice quality audit and remediation | 6 |
+| P128 | Slice-by-slice quality audit and remediation | 5 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 47 |
+| Total | Active roadmap | 46 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P128-T2 Shell/auth/shared UI audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{app,shell,components/{admin-auth,ui},lib/{toast-context,ui-state}}.tsx`, `tests/unit/ui-react/{operator-ui-app,operator-ui-shell,shared-ui-components,ui-state}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/shared-ui-components.test.tsx tests/unit/ui-react/shadcn-components.test.tsx`; `npx vitest run tests/unit/ui-react/operator-ui-app.test.tsx tests/unit/ui-react/ui-state.test.tsx`; `npm run lint`; `npx tsc --noEmit` (764-line repo-wide baseline; cleared all diagnostics in the touched shell/auth/shared UI files and tests); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the shell/auth/shared UI slice by switching the shared shell/auth primitives to React 19-safe JSX typing, aligning the shared toast helper with existing `error`-tone callers, and tightening the shared `DataTable` plus shell spillover test harness contracts without changing routing or styling. |
 | P127-T6 Fix implicit any on output param in runtime.ts | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/lib/runtime.ts`, `tests/unit/ui-react/runtime.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/runtime.test.ts`; `npm run lint`; `npx tsc --noEmit` (confirmed no `src/ui/react-app/src/lib/runtime.ts` or `tests/unit/ui-react/runtime.test.ts` diagnostics while the documented repo-wide JSX/type backlog remains queued for P128/P129); `npm run build` | Derived explicit `LoggingConfig.outputs` element types for the simulator target-option builder so HTTP, OTLP, and sink output iterations stay `noImplicitAny`-safe, and added focused regressions that cover all output/template labels plus sink-template target parsing. |
 | P127-T5 Fix control.props unknown type in ui.tsx | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/components/ui.tsx`, `tests/unit/ui-react/shared-ui-components.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/shared-ui-components.test.tsx`; `npx tsc --noEmit` (cleared the shared `ui.tsx` `TS18046` `control.props` failure while the documented `JSX` namespace and later-slice UI backlog remain); `npm run build` | Replaced the shared field helper’s unsafe `control.props` access with typed React-element narrowing, preserved generated and explicit control IDs through cloned form controls, and added a regression that proves both `Field` and `StackedField` keep their labels wired correctly. |
 | P134-T1 Key schema + persistent store | done | 2026-04-11 | 2026-04-11 | `src/admin/{auth,key-store,server}.ts`, `src/config/{schema,loader,validator}.ts`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/generated/admin-api.ts`, `tests/unit/{admin/{key-store,openapi}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/key-store.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a persistent admin key store with hashed records and atomic JSON writes, surfaced the new `admin.keys.storePath` bootstrap config through the schema/OpenAPI contract, and auto-registered existing bootstrap API keys into permanent `['*']` scoped store entries on admin-server startup without changing live auth behavior yet. |
@@ -240,7 +241,6 @@ Every `P128` slice requires both a `Bug review` pass and a `BUG FIX followup` pa
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P128-T2 Shell/auth/shared UI audit + cleanup | pending | P128-T1 | Current shell/shared hotspots: `components/ui.tsx` (34), `shell.tsx` (4), `components/admin-auth.tsx` (2), `app.tsx` (1); also covers new nav entries added by P131-T4 (rules), P133-T4 (audit), P134-T5 (keys), P135-T3 (fleet), and any OIDC login surface from P132 |
 | P128-T3 Overview/monitoring routes audit + cleanup | pending | P128-T2 | Runtime overview cluster: `metrics-page.tsx` (17), `dashboard-page.tsx` (15), `spillover-page.tsx` (14), `delivery-page.tsx` (11); also covers new delivery controls (P130-T5), aggregate events tab (P130-T3), and alert suppression UI (P130-T6) |
 | P128-T4 Authoring routes audit + cleanup | pending | P128-T3 | Authoring cluster: `channels-page.tsx` (50), `setup-page.tsx` (46), `outputs-page.tsx` (17), `configuration-page.tsx` (14), `simulator-page.tsx` (3), `processing-page.tsx` (3); also covers global config section (P130-T2), export dropdown (P130-T4), inline validation highlights (P131-T1), live preview (P131-T2), and import diff modal (P131-T3) |
 | P128-T5 Discovery/support routes audit + cleanup | pending | P128-T4 | Discovery cluster: `events-page.tsx` (9), `reuse-page.tsx` (2), `learn-page.tsx` (2), `capabilities-page.tsx` (2), `recipes-page.tsx` (1); also covers new plugin management page (P130-T1) and capability toggles (P130-T7) |

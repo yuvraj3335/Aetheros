@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P128-T2
+> **Updated:** 2026-04-11 · **Active task:** P128-T3
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -60,6 +60,7 @@
 <!-- Changed 2026-04-11: completed P134-T1 by adding the persistent admin key-store scaffold, wiring the new admin.keys.storePath bootstrap contract through config/OpenAPI, auto-registering existing bootstrap API keys on admin-server startup, and advancing the active task to P134-T2. -->
 <!-- Changed 2026-04-11: completed P127-T5 by replacing the shared field helper's unsafe control-props access with typed React-element narrowing plus label-id regressions, and advanced the active task to P127-T6. -->
 <!-- Changed 2026-04-11: completed P127-T6 by deriving explicit simulator target-output element types from LoggingConfig.outputs, adding focused runtime target-option regressions, and advanced the active task to P128-T2. -->
+<!-- Changed 2026-04-11: completed P128-T2 by making the shell/auth/shared UI slice React-19 JSX-safe, aligning the shared toast helper with existing error-tone consumers, tightening the shell/shared test harness contracts, and advancing the active task to P128-T3. -->
 
 ---
 

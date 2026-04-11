@@ -1,4 +1,14 @@
-import { Children, cloneElement, isValidElement, useId, useMemo, useState, type ReactNode } from 'react';
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  useId,
+  useMemo,
+  useState,
+  type JSX,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
 import { buildCapabilityLearnMoreTo, findCapabilityHelp } from '../lib/capability-help.js';
@@ -1234,7 +1244,7 @@ function withFieldMetadata(
   });
 }
 
-function asFieldControlElement(node: ReactNode): React.ReactElement<FieldControlProps> | null {
+function asFieldControlElement(node: ReactNode): ReactElement<FieldControlProps> | null {
   return isValidElement<FieldControlProps>(node) ? node : null;
 }
 

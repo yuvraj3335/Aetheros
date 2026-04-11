@@ -407,14 +407,12 @@ describe('React operator UI shell', () => {
 
     const source = getLatestEventSource();
     const nextRuntime = structuredClone(fixtures.plugin.runtime);
-    nextRuntime.channels.default.remote.http.destinations[0] = {
-      ...nextRuntime.channels.default.remote.http.destinations[0],
-      droppedEvents: 3,
-      spillover: {
-        ...nextRuntime.channels.default.remote.http.destinations[0].spillover,
-        rejectedEvents: 2,
-        lastError: 'Spillover capacity exceeded while handling delivery queue overflow: spilled oldest',
-      },
+    const primaryHttpDestination = nextRuntime.channels.default.remote.http.destinations[0] as unknown as Record<string, unknown>;
+    primaryHttpDestination.droppedEvents = 3;
+    primaryHttpDestination.spillover = {
+      ...(primaryHttpDestination.spillover as Record<string, unknown> | undefined),
+      rejectedEvents: 2,
+      lastError: 'Spillover capacity exceeded while handling delivery queue overflow: spilled oldest',
     };
 
     act(() => {

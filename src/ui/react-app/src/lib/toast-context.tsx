@@ -1,7 +1,7 @@
-import type { PropsWithChildren } from 'react';
+import type { JSX, PropsWithChildren } from 'react';
 import { useOperatorUiState } from './ui-state.js';
 
-export type ToastTone = 'info' | 'success' | 'warning' | 'danger';
+export type ToastTone = 'info' | 'success' | 'warning' | 'danger' | 'error';
 
 interface ToastContextValue {
   pushToast(message: string, tone?: ToastTone): void;

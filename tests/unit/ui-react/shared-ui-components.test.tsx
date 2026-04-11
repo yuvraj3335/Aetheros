@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { JSX } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthoringGuide, AuthoringLeadBand, AuthoringSection, AuthoringStatStrip } from '../../../src/ui/react-app/src/components/authoring.js';
@@ -25,8 +26,9 @@ import {
   TextInput,
   ToastViewport,
 } from '../../../src/ui/react-app/src/components/ui.js';
+import { useToast } from '../../../src/ui/react-app/src/lib/toast-context.js';
 import { EMPHASIS_CODE_BLOCK_CLASS } from '../../../src/ui/react-app/src/lib/ui-classnames.js';
-import { OperatorUiStateProvider, useOperatorUiState } from '../../../src/ui/react-app/src/lib/ui-state.js';
+import { OperatorUiStateProvider } from '../../../src/ui/react-app/src/lib/ui-state.js';
 
 const sharedStyles = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), '../../../src/ui/react-app/src/styles.css'),
@@ -54,12 +56,15 @@ function getRootDeclarations(css: string): string[] {
 }
 
 function ToastHarness(): JSX.Element {
-  const { pushToast } = useOperatorUiState();
+  const { pushToast } = useToast();
 
   return (
     <>
       <button type="button" onClick={() => pushToast('Saved config', 'success')}>
         Push toast
+      </button>
+      <button type="button" onClick={() => pushToast('Request failed', 'error')}>
+        Push error toast
       </button>
       <ToastViewport />
     </>
@@ -115,12 +120,12 @@ function SharedPrimitiveHarness(): JSX.Element {
             {
               key: 'id',
               header: 'Destination',
-              render: (row: { id: string }) => row.id,
+              render: (row: { id: string; health: string }) => row.id,
             },
             {
               key: 'health',
               header: 'Health',
-              render: (row: { health: string }) => row.health,
+              render: (row: { id: string; health: string }) => row.health,
             },
           ]}
           rows={[{ id: 'primary-http', health: 'healthy' }]}
@@ -197,6 +202,8 @@ describe('shared UI components', () => {
     expect(container.querySelector('[data-slot="toast-viewport"]')).toHaveAttribute('aria-atomic', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Push toast' }));
     expect(await screen.findByRole('button', { name: 'Saved config' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Push error toast' }));
+    expect(await screen.findByRole('button', { name: 'Request failed' })).toBeInTheDocument();
   });
 
   it('renders shared layout primitives with the structural hooks and Tailwind utility classes the migrated UI depends on', () => {
