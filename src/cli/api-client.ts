@@ -46,6 +46,14 @@ function extractApiError(data: unknown, fallbackMessage: string): string {
   return fallbackMessage;
 }
 
+function formatTransportErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message;
+  }
+
+  return String(error);
+}
+
 export async function apiRequest(
   path: string,
   method = 'GET',
@@ -58,10 +66,30 @@ export async function apiRequest(
   const url = resolveAdminRequestUrl(path, baseUrl);
 
   return new Promise((resolve, reject) => {
+    let settled = false;
     const payload = body ? JSON.stringify(body) : undefined;
     const headers: Record<string, string> = {};
     const requestImpl = url.protocol === 'https:' ? https.request : http.request;
     const adminApiKey = process.env.AETHEROS_ADMIN_API_KEY;
+
+    const resolveOnce = (response: ApiResponse) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      resolve(response);
+    };
+
+    const rejectOnce = (error: Error) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      reject(error);
+    };
+
     if (typeof adminApiKey === 'string' && adminApiKey.trim().length > 0) {
       headers.authorization = `Bearer ${adminApiKey.trim()}`;
     }
@@ -81,7 +109,22 @@ export async function apiRequest(
       (res) => {
         const chunks: Buffer[] = [];
         res.on('data', (chunk) => chunks.push(chunk));
+        res.on('aborted', () => {
+          rejectOnce(new Error(`Admin API response from ${baseUrl} was interrupted before completion`));
+        });
+        res.on('error', (err) => {
+          rejectOnce(new Error(`Failed to read admin API response from ${baseUrl}: ${formatTransportErrorMessage(err)}`));
+        });
+        res.on('close', () => {
+          if (!res.complete) {
+            rejectOnce(new Error(`Admin API response from ${baseUrl} was interrupted before completion`));
+          }
+        });
         res.on('end', () => {
+          if (settled) {
+            return;
+          }
+
           const raw = Buffer.concat(chunks).toString();
           let data: unknown;
           try {
@@ -89,13 +132,13 @@ export async function apiRequest(
           } catch {
             data = raw;
           }
-          resolve({ statusCode: res.statusCode!, data });
+          resolveOnce({ statusCode: res.statusCode!, data });
         });
       },
     );
 
     req.on('error', (err) => {
-      reject(new Error(`Failed to connect to admin API at ${baseUrl}: ${err.message}`));
+      rejectOnce(new Error(`Failed to connect to admin API at ${baseUrl}: ${formatTransportErrorMessage(err)}`));
     });
 
     if (payload) req.write(payload);

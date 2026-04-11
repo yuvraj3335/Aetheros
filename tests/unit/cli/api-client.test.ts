@@ -219,5 +219,51 @@ describe('CLI api-client helpers', () => {
       expect(httpRequestMock).not.toHaveBeenCalled();
       expect(httpsRequestMock).not.toHaveBeenCalled();
     });
+
+    it('rejects when the admin API response is aborted before it completes', async () => {
+      process.env.AETHEROS_ADMIN_URL = 'http://127.0.0.1:9090';
+      httpRequestMock.mockImplementation((options: unknown, callback: (response: EventEmitter & { statusCode?: number; complete?: boolean }) => void) => {
+        const req = new EventEmitter() as EventEmitter & {
+          end: ReturnType<typeof vi.fn>;
+          write: ReturnType<typeof vi.fn>;
+        };
+        req.write = vi.fn();
+        req.end = vi.fn(() => {
+          const res = new EventEmitter() as EventEmitter & { statusCode?: number; complete?: boolean };
+          res.statusCode = 200;
+          res.complete = false;
+          callback(res);
+          res.emit('data', Buffer.from('{"partial":'));
+          res.emit('aborted');
+        });
+        return req;
+      });
+
+      await expect(apiRequest('/health')).rejects.toThrow(
+        'Admin API response from http://127.0.0.1:9090 was interrupted before completion',
+      );
+    });
+
+    it('rejects when reading the admin API response stream fails', async () => {
+      process.env.AETHEROS_ADMIN_URL = 'http://127.0.0.1:9090';
+      httpRequestMock.mockImplementation((options: unknown, callback: (response: EventEmitter & { statusCode?: number }) => void) => {
+        const req = new EventEmitter() as EventEmitter & {
+          end: ReturnType<typeof vi.fn>;
+          write: ReturnType<typeof vi.fn>;
+        };
+        req.write = vi.fn();
+        req.end = vi.fn(() => {
+          const res = new EventEmitter() as EventEmitter & { statusCode?: number };
+          res.statusCode = 200;
+          callback(res);
+          res.emit('error', new Error('socket hang up'));
+        });
+        return req;
+      });
+
+      await expect(apiRequest('/health')).rejects.toThrow(
+        'Failed to read admin API response from http://127.0.0.1:9090: socket hang up',
+      );
+    });
   });
 });

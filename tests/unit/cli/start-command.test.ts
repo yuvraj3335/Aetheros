@@ -7,6 +7,7 @@ const {
   fromConfigMock,
   fromConfigObjectMock,
   adminConstructorMock,
+  adminServerState,
   createAdminPluginCatalogMock,
   adminStartMock,
   adminStopMock,
@@ -18,6 +19,10 @@ const {
   fromConfigMock: vi.fn(),
   fromConfigObjectMock: vi.fn(),
   adminConstructorMock: vi.fn(),
+  adminServerState: {
+    address: undefined as { port: number; host: string } | undefined,
+    protocol: undefined as 'http' | 'https' | undefined,
+  },
   createAdminPluginCatalogMock: vi.fn((registry) => ({ registry, viaInterface: true })),
   adminStartMock: vi.fn(),
   adminStopMock: vi.fn(),
@@ -51,6 +56,12 @@ vi.mock('../../../src/admin/server.js', () => ({
       return {
         start: adminStartMock,
         stop: adminStopMock,
+        get address() {
+          return adminServerState.address;
+        },
+        get protocol() {
+          return adminServerState.protocol;
+        },
       };
     }
   },
@@ -98,6 +109,8 @@ describe('start CLI command', () => {
     fromConfigMock.mockReset();
     fromConfigObjectMock.mockReset();
     adminConstructorMock.mockReset();
+    adminServerState.address = undefined;
+    adminServerState.protocol = undefined;
     createAdminPluginCatalogMock.mockReset();
     createAdminPluginCatalogMock.mockImplementation((registry) => ({ registry, viaInterface: true }));
     adminStartMock.mockReset();
@@ -156,6 +169,29 @@ describe('start CLI command', () => {
       port: undefined,
       host: undefined,
     });
+  });
+
+  it('prefers an explicit --config path over quick-start --target options', async () => {
+    fromConfigMock.mockReturnValue(createServerInstance({ admin: { enabled: false, port: 9090 } }));
+
+    const program = new Command();
+    registerStartCommand(program);
+
+    await program.parseAsync([
+      'node',
+      'aetheros',
+      'start',
+      '--config',
+      './configs/aetheros.yaml',
+      '--target',
+      'http://backend:8080',
+    ]);
+
+    expect(fromConfigMock).toHaveBeenCalledWith(path.resolve('./configs/aetheros.yaml'), {
+      port: undefined,
+      host: undefined,
+    });
+    expect(fromConfigObjectMock).not.toHaveBeenCalled();
   });
 
   it('boots env-driven quick-start mode through a resolved config object', async () => {
@@ -434,6 +470,26 @@ describe('start CLI command', () => {
 
     expect(openUrlInBrowserMock).not.toHaveBeenCalled();
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it('uses the bound admin port when the admin server listens on an ephemeral port', async () => {
+    existsSyncMock.mockReturnValue(false);
+    process.env.AETHEROS_TARGET = 'http://backend:8080';
+    adminServerState.address = {
+      host: '127.0.0.1',
+      port: 9543,
+    };
+    const server = createServerInstance({ admin: { enabled: true, port: 0, host: '127.0.0.1' } });
+    fromConfigObjectMock.mockReturnValue(server);
+
+    const program = new Command();
+    registerRootStartAction(program);
+
+    await program.parseAsync(['node', 'aetheros']);
+
+    expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9543/ui');
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Admin:    http://localhost:9543'));
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('UI:       http://localhost:9543/ui'));
   });
 
   it('cleans up the proxy server and watcher when admin startup fails after quick-start boot', async () => {

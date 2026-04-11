@@ -49,13 +49,13 @@ function trimOption(value: string | undefined): string | undefined {
 }
 
 function resolveQuickStartTarget(opts: StartCommandOptions): string | undefined {
+  if (trimOption(opts.config)) {
+    return undefined;
+  }
+
   const cliTarget = trimOption(opts.target);
   if (cliTarget) {
     return cliTarget;
-  }
-
-  if (opts.config) {
-    return undefined;
   }
 
   return trimOption(process.env.AETHEROS_TARGET)
@@ -300,12 +300,13 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
 
       await adminServer.start();
 
+      const adminAddress = adminServer.address;
       const adminProtocol = adminServer.protocol ?? 'http';
       const adminDisplayHost = resolveDisplayHost(
-        adminServer.address?.host
+        adminAddress?.host
           ?? config?.admin?.host,
       );
-      const adminUrl = `${adminProtocol}://${adminDisplayHost}:${adminPort}`;
+      const adminUrl = `${adminProtocol}://${adminDisplayHost}:${adminAddress?.port ?? adminPort}`;
       const uiUrl = `${adminUrl}/ui`;
 
       printStartupBanner({
