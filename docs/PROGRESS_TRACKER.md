@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P131 — DX & UX hardening (functional)
-> **Current Task:** P131-T2 — Processing page live preview
-> **Overall Status:** 61 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P131-T3 — Config import diff preview
+> **Overall Status:** 60 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -28,7 +28,7 @@
 | P108 | Deployment manifest and build hardening | 2 |
 | P109 | Config validation and input safety hardening | 1 |
 | P130 | Backend–UI integration completeness | 0 |
-| P131 | DX & UX hardening (functional) | 3 |
+| P131 | DX & UX hardening (functional) | 2 |
 | P132 | Enterprise: SSO / identity provider integration | 4 |
 | P133 | Enterprise: durable audit trail | 4 |
 | P134 | Enterprise: API key lifecycle management | 5 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 61 |
+| Total | Active roadmap | 60 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P131-T2 Processing page live preview | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/lib/api.ts`, `src/ui/react-app/src/routes/processing-page.tsx`, `tests/unit/ui-react/{operator-ui-app,operator-ui-pages,test-helpers}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-app.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Replaced the manual Processing-page privacy-preview button flow with a 300 ms debounce-driven live preview over the existing `/events/privacy-preview` endpoint, cancelled superseded requests before stale results could land, surfaced local parse/request failures inline instead of toast-spamming during typing, and added focused regressions for the route plus the shared abort-vs-timeout fetch helper before the full validation sweep. |
 | P131-T1 Config editor inline validation highlights | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{lib/config-validation-annotations.ts,routes/configuration-page.tsx}`, `tests/unit/ui-react/{config-validation-annotations.test.ts,operator-ui-pages.test.tsx}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/config-validation-annotations.test.ts tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Added a bounded JSON-pointer line mapper for `/config/validate` diagnostics, rendered red per-line gutter annotations beside the Configuration page JSON editor so backend field-path errors point back to the authored line, kept toast feedback supplemental to the inline review panel, and locked both the mapping helper and route behavior with focused regressions before the full lint/build/test sweep. |
 | P88-T4 SSE buffer cap + React Query retry | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{app,lib/sse-bridge}.tsx`, `tests/unit/ui-react/{operator-ui-app,operator-ui-pages,operator-ui-shell}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/operator-ui-app.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm test` | Bounded the authenticated SSE parser buffer to 1 MiB so partial event blocks fail closed into the existing reconnect/resync path, raised the shared TanStack Query default to three retries with exponential backoff, and updated the route failure-path regressions plus page-suite timer cleanup so the new retry policy stays deterministic under test. |
 | P88-T3 Destructive action confirmation + form validation + event pagination | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{components/{confirmation-dialog,ui},routes/{configuration,delivery,events,spillover}-page}.tsx`, `tests/{unit/ui-react/{test-helpers,operator-ui-pages,operator-ui-auth,shared-ui-components}.test.tsx,e2e/operator-ui.spec.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/ui-react/shared-ui-components.test.tsx`; `npx playwright test tests/e2e/operator-ui.spec.ts -g "rolls back configuration history through the browser workspace"`; `npm run lint`; `npm test` | Added a shared confirmation dialog for destructive buffer/config/delivery/rule/spillover actions, promoted inline field-level validation with shared `aria-invalid`/`aria-describedby` wiring for config and rule forms, expanded recent-events loading beyond the old 120-item UI cap up to the backend’s bounded 1000-event ceiling, and locked the flows with focused unit plus browser rollback regressions. |
@@ -168,7 +169,7 @@ Functional behavior fixes only — no styling, no skeletons, no CSS mobile polis
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P131-T1 Config editor inline validation highlights | done | — | `POST /config/validate` now maps backend field paths onto Configuration-page JSON editor line numbers and renders red gutter annotations beside each erroring line; see Completed Work Log for validation details |
-| P131-T2 Processing page live preview | pending | — | `processing-page.tsx`: users must click "Preview" manually; backend has `POST /events/privacy-preview`; debounce 300ms on input change |
+| P131-T2 Processing page live preview | done | — | `processing-page.tsx` now auto-refreshes privacy preview 300 ms after sample/recent input changes, cancels superseded requests with `AbortController`, and updates the before/after panel without a manual preview button |
 | P131-T3 Config import diff preview | pending | — | `POST /config/import` applies with no preview; `GET /plugins/logging/config/history/diff` already exists; show diff modal before confirming |
 | P131-T4 Rules dedicated navigation route | pending | — | Rules CRUD is inside Configuration tab; verify `/rules` route existence; add to sidebar nav as first-class entry |
 

@@ -90,6 +90,26 @@ describe('operator UI app runtime guards', () => {
     queryClient.clear();
   });
 
+  it('preserves parent abort reasons for requestJson-backed calls', async () => {
+    const cancellation = new Error('preview superseded');
+
+    vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => (
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal;
+        signal?.addEventListener('abort', () => {
+          reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+        }, { once: true });
+      })
+    )) as typeof fetch);
+
+    const controller = new AbortController();
+    const request = api.getHealth({ signal: controller.signal });
+
+    controller.abort(cancellation);
+
+    await expect(request).rejects.toBe(cancellation);
+  });
+
   it('times out requestJson-backed calls after 30 seconds', async () => {
     vi.useFakeTimers();
 

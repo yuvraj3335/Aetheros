@@ -1,5 +1,5 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Children, cloneElement, isValidElement, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Children, cloneElement, isValidElement, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Button,
@@ -14,8 +14,10 @@ import {
 } from '../components/ui.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { api, recentEventsQueryOptions } from '../lib/api.js';
+import { parseJsonObject } from '../lib/format.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
+import type { PrivacyPreviewRequest, PrivacyPreviewResponse } from '../types/api.js';
 
 type ProcessingKind = 'enrichment-profile' | 'processor-template' | 'redaction-profile' | 'masking-profile';
 
@@ -76,6 +78,20 @@ const DEFAULT_PRIVACY_SAMPLE: PrivacySampleDraft = {
   responseHeaders: '{\n  "content-type": "application/json"\n}',
   responseBody: '{\n  "ok": true,\n  "customerEmail": "user@example.com"\n}',
   state: '{\n  "_log.customerEmail": "user@example.com"\n}',
+};
+
+const PRIVACY_PREVIEW_DEBOUNCE_MS = 300;
+
+interface PrivacyPreviewState {
+  data: PrivacyPreviewResponse | null;
+  error: string | null;
+  isLoading: boolean;
+}
+
+const DEFAULT_PRIVACY_PREVIEW_STATE: PrivacyPreviewState = {
+  data: null,
+  error: null,
+  isLoading: false,
 };
 
 function withHelpId<Props extends object>(props: Props, helpId?: string): Props {
@@ -183,6 +199,69 @@ function createProcessingDraftFromItem(item: ProcessingLibraryItem): ProcessingD
   };
 }
 
+function parseOptionalStatusCode(value: string): number | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  const parsed = Number(trimmed);
+  if (!Number.isInteger(parsed) || parsed < 100 || parsed > 599) {
+    throw new Error('Status code must be a whole number between 100 and 599');
+  }
+
+  return parsed;
+}
+
+function getRequestErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
+function buildPrivacyPreviewRequest(input: {
+  privacySource: 'recent' | 'sample';
+  privacySeq: string;
+  privacySample: PrivacySampleDraft;
+  activeConfigOverride: Record<string, unknown> | undefined;
+}): PrivacyPreviewRequest | null {
+  const { activeConfigOverride, privacySample, privacySeq, privacySource } = input;
+
+  if (privacySource === 'recent') {
+    if (!privacySeq) {
+      return null;
+    }
+
+    return {
+      source: { type: 'recent', seq: Number(privacySeq) },
+      configOverride: activeConfigOverride,
+    };
+  }
+
+  return {
+    source: {
+      type: 'sample',
+      sample: {
+        eventType: privacySample.eventType as 'http.request' | 'http.response' | 'http.error',
+        channel: privacySample.channel === 'audit' ? 'audit' : 'http',
+        request: {
+          method: privacySample.method,
+          path: privacySample.path,
+          headers: parseJsonObject<Record<string, unknown>>(privacySample.requestHeaders, 'Request headers JSON') ?? {},
+          body: privacySample.requestBody,
+        },
+        response: privacySample.eventType === 'http.request'
+          ? undefined
+          : {
+              statusCode: parseOptionalStatusCode(privacySample.statusCode),
+              headers: parseJsonObject<Record<string, unknown>>(privacySample.responseHeaders, 'Response headers JSON') ?? {},
+              body: privacySample.responseBody,
+            },
+        state: parseJsonObject<Record<string, unknown>>(privacySample.state, 'State JSON') ?? {},
+      },
+    },
+    configOverride: activeConfigOverride,
+  };
+}
+
 export function ProcessingPage(): JSX.Element {
   const pluginQuery = useLoggingPluginQuery();
   const recentEventsQuery = useQuery(recentEventsQueryOptions(40));
@@ -195,6 +274,8 @@ export function ProcessingPage(): JSX.Element {
   const [privacySource, setPrivacySource] = useState<'recent' | 'sample'>('sample');
   const [privacySeq, setPrivacySeq] = useState('');
   const [privacySample, setPrivacySample] = useState<PrivacySampleDraft>(DEFAULT_PRIVACY_SAMPLE);
+  const [privacyPreview, setPrivacyPreview] = useState<PrivacyPreviewState>(DEFAULT_PRIVACY_PREVIEW_STATE);
+  const privacyPreviewAbortRef = useRef<AbortController | null>(null);
 
   const config = pluginQuery.data?.config as Record<string, unknown> | undefined;
   const preview = useMemo(() => (config ? applyProcessingDraft(config, draft) : null), [config, draft]);
@@ -293,6 +374,7 @@ export function ProcessingPage(): JSX.Element {
   const activeConfigOverride = activePanel === 'draft' && preview && !preview.error
     ? preview.config
     : undefined;
+  const waitingForRecentPrivacyEvent = showPrivacyPreview && privacySource === 'recent' && !privacySeq;
 
   const setDraftValue = <Key extends keyof ProcessingDraft>(key: Key, value: ProcessingDraft[Key]) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -352,48 +434,86 @@ export function ProcessingPage(): JSX.Element {
     }
   };
 
-  const privacyMutation = useMutation({
-    mutationFn: async () => {
-      if (privacySource === 'recent') {
-        if (!privacySeq) {
-          throw new Error('Choose a recent event for privacy preview');
-        }
-        return await api.previewPrivacy({
-          source: { type: 'recent', seq: Number(privacySeq) },
-          configOverride: activeConfigOverride,
-        });
-      }
+  useEffect(() => {
+    if (!showPrivacyPreview) {
+      privacyPreviewAbortRef.current?.abort();
+      privacyPreviewAbortRef.current = null;
+      setPrivacyPreview(DEFAULT_PRIVACY_PREVIEW_STATE);
+      return;
+    }
 
-      return await api.previewPrivacy({
-        source: {
-          type: 'sample',
-          sample: {
-            eventType: privacySample.eventType as 'http.request' | 'http.response' | 'http.error',
-            channel: privacySample.channel === 'audit' ? 'audit' : 'http',
-            request: {
-              method: privacySample.method,
-              path: privacySample.path,
-              headers: JSON.parse(privacySample.requestHeaders || '{}'),
-              body: privacySample.requestBody,
-            },
-            response: privacySample.eventType === 'http.request' ? undefined : {
-              statusCode: privacySample.statusCode ? Number(privacySample.statusCode) : undefined,
-              headers: JSON.parse(privacySample.responseHeaders || '{}'),
-              body: privacySample.responseBody,
-            },
-            state: JSON.parse(privacySample.state || '{}'),
-          },
-        },
-        configOverride: activeConfigOverride,
+    let request: PrivacyPreviewRequest | null = null;
+    try {
+      request = buildPrivacyPreviewRequest({
+        privacySource,
+        privacySeq,
+        privacySample,
+        activeConfigOverride,
       });
-    },
-    onError: (error) => {
-      pushToast(error instanceof Error ? error.message : 'Privacy preview failed', 'error');
-    },
-    onSuccess: () => {
-      pushToast('Privacy preview ready.', 'success');
-    },
-  });
+    } catch (error) {
+      privacyPreviewAbortRef.current?.abort();
+      privacyPreviewAbortRef.current = null;
+      setPrivacyPreview({
+        data: null,
+        error: getRequestErrorMessage(error, 'Privacy preview failed'),
+        isLoading: false,
+      });
+      return;
+    }
+
+    if (!request) {
+      privacyPreviewAbortRef.current?.abort();
+      privacyPreviewAbortRef.current = null;
+      setPrivacyPreview(DEFAULT_PRIVACY_PREVIEW_STATE);
+      return;
+    }
+
+    setPrivacyPreview({
+      data: null,
+      error: null,
+      isLoading: true,
+    });
+
+    const timeoutId = window.setTimeout(() => {
+      const controller = new AbortController();
+      privacyPreviewAbortRef.current = controller;
+
+      void api.previewPrivacy(request, { signal: controller.signal })
+        .then((response) => {
+          if (controller.signal.aborted) {
+            return;
+          }
+
+          setPrivacyPreview({
+            data: response,
+            error: null,
+            isLoading: false,
+          });
+        })
+        .catch((error) => {
+          if (controller.signal.aborted) {
+            return;
+          }
+
+          setPrivacyPreview({
+            data: null,
+            error: getRequestErrorMessage(error, 'Failed to load privacy preview'),
+            isLoading: false,
+          });
+        })
+        .finally(() => {
+          if (privacyPreviewAbortRef.current === controller) {
+            privacyPreviewAbortRef.current = null;
+          }
+        });
+    }, PRIVACY_PREVIEW_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      privacyPreviewAbortRef.current?.abort();
+      privacyPreviewAbortRef.current = null;
+    };
+  }, [activeConfigOverride, privacySample, privacySeq, privacySource, showPrivacyPreview]);
 
   // Suppress unused-variable lint for computed labels used only in future rail
   void activeFocusLabel;
@@ -686,23 +806,20 @@ export function ProcessingPage(): JSX.Element {
                   </div>
                 )}
 
-                {/* Run button */}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    busy={privacyMutation.isPending}
-                    tone="primary"
-                    onClick={() => privacyMutation.mutate()}
-                  >
-                    {privacyMutation.isPending ? 'Running\u2026' : 'Run preview'}
-                  </Button>
-                </div>
+                {privacyPreview.error ? (
+                  <Notice tone="danger">{privacyPreview.error}</Notice>
+                ) : privacyPreview.isLoading ? (
+                  <Notice tone="info">Refreshing privacy preview&hellip;</Notice>
+                ) : waitingForRecentPrivacyEvent ? (
+                  <Notice tone="info">Choose a recent event to preview privacy changes.</Notice>
+                ) : null}
 
                 {/* Results */}
-                {privacyMutation.data ? (
+                {privacyPreview.data ? (
                   <div className="grid gap-4 min-[960px]:grid-cols-3">
-                    <ConfigViewer title="Before" meta="JSON" value={JSON.stringify(privacyMutation.data.before, null, 2)} />
-                    <ConfigViewer title="After" meta="JSON" value={JSON.stringify(privacyMutation.data.after, null, 2)} />
-                    <ConfigViewer title="Changes" meta="JSON" value={JSON.stringify(privacyMutation.data.changes, null, 2)} />
+                    <ConfigViewer title="Before" meta="JSON" value={JSON.stringify(privacyPreview.data.before, null, 2)} />
+                    <ConfigViewer title="After" meta="JSON" value={JSON.stringify(privacyPreview.data.after, null, 2)} />
+                    <ConfigViewer title="Changes" meta="JSON" value={JSON.stringify(privacyPreview.data.changes, null, 2)} />
                   </div>
                 ) : null}
               </div>

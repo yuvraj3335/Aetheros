@@ -234,7 +234,7 @@ async function requestJson<TResponse>(
       signal: requestSignal.signal,
     });
   } catch (error) {
-    if (requestSignal.didTimeout() || error === requestSignal.signal?.reason) {
+    if (requestSignal.didTimeout() || requestSignal.signal?.reason === requestSignal.timeoutError) {
       throw requestSignal.timeoutError;
     }
 
@@ -516,8 +516,9 @@ export const api = {
     });
   },
 
-  previewPrivacy(payload: PrivacyPreviewRequest): Promise<PrivacyPreviewResponse> {
+  previewPrivacy(payload: PrivacyPreviewRequest, requestInit?: RequestInit): Promise<PrivacyPreviewResponse> {
     return requestJson<PrivacyPreviewResponse>('/events/privacy-preview', {
+      ...requestInit,
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -829,8 +830,11 @@ export async function simulateEvent(payload: SimulateRequest): Promise<SimulateR
   return api.simulateEvent(payload);
 }
 
-export async function previewPrivacy(payload: PrivacyPreviewRequest): Promise<PrivacyPreviewResponse> {
-  return api.previewPrivacy(payload);
+export async function previewPrivacy(
+  payload: PrivacyPreviewRequest,
+  requestInit?: RequestInit,
+): Promise<PrivacyPreviewResponse> {
+  return api.previewPrivacy(payload, requestInit);
 }
 
 export async function createRule(payload: RuleCreateRequest): Promise<RuleCreateResponse> {

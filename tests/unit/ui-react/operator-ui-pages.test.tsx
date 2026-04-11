@@ -1937,6 +1937,167 @@ describe('React operator UI pages', () => {
     expect(screen.getByRole('button', { name: 'Hide privacy preview' })).toBeInTheDocument();
   });
 
+  it('auto-runs privacy preview after a 300ms debounce on processing changes', async () => {
+    const previewRequests: Array<Record<string, unknown>> = [];
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/events/privacy-preview' && method === 'POST') {
+        const body = typeof init?.body === 'string'
+          ? JSON.parse(init.body) as Record<string, unknown>
+          : {};
+        const requestBody = (
+          body.source as {
+            sample?: {
+              request?: {
+                body?: string;
+              };
+            };
+          } | undefined
+        )?.sample?.request?.body ?? '';
+
+        previewRequests.push(body);
+
+        return jsonResponse({
+          ok: true,
+          before: { request: { body: requestBody } },
+          after: { request: { body: '[REDACTED]' } },
+          changes: [
+            {
+              path: 'request.body',
+              type: 'redacted',
+              before: '[hidden 18 byte string]',
+              after: '[REDACTED]',
+            },
+          ],
+        });
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/processing');
+
+    await screen.findByRole('heading', { name: 'Processing' });
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: 'Privacy preview' }));
+
+    const requestBodyField = screen.getByLabelText('Request body');
+    fireEvent.change(requestBodyField, { target: { value: '{"secret":"first"}' } });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(150);
+    });
+
+    fireEvent.change(requestBodyField, { target: { value: '{"secret":"second"}' } });
+
+    expect(previewRequests).toHaveLength(0);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(299);
+    });
+
+    expect(previewRequests).toHaveLength(0);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+
+    expect(previewRequests).toHaveLength(1);
+    expect(
+      (
+        previewRequests[0].source as {
+          sample?: {
+            request?: {
+              body?: string;
+            };
+          };
+        } | undefined
+      )?.sample?.request?.body,
+    ).toBe('{"secret":"second"}');
+
+    const beforePreview = screen.getByText('Before');
+    expect(beforePreview).toBeInTheDocument();
+    const beforeViewer = beforePreview.closest('[data-slot="config-viewer"]');
+    expect(beforeViewer).not.toBeNull();
+    expect(beforeViewer).toHaveTextContent('second');
+  });
+
+  it('cancels an in-flight privacy preview request when newer processing input arrives', async () => {
+    let previewRequestCount = 0;
+    let firstRequestSignal: AbortSignal | undefined;
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/events/privacy-preview' && method === 'POST') {
+        previewRequestCount += 1;
+        const body = typeof init?.body === 'string'
+          ? JSON.parse(init.body) as Record<string, unknown>
+          : {};
+        const requestBody = (
+          body.source as {
+            sample?: {
+              request?: {
+                body?: string;
+              };
+            };
+          } | undefined
+        )?.sample?.request?.body ?? '';
+
+        if (previewRequestCount === 1) {
+          firstRequestSignal = init?.signal ?? undefined;
+
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(init.signal?.reason ?? new DOMException('Aborted', 'AbortError'));
+            }, { once: true });
+          });
+        }
+
+        return jsonResponse({
+          ok: true,
+          before: { request: { body: requestBody } },
+          after: { request: { body: '[REDACTED]' } },
+          changes: [
+            {
+              path: 'request.body',
+              type: 'redacted',
+              before: '[hidden 20 byte string]',
+              after: '[REDACTED]',
+            },
+          ],
+        });
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/processing');
+
+    await screen.findByRole('heading', { name: 'Processing' });
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: 'Privacy preview' }));
+    const requestBodyField = screen.getByLabelText('Request body');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+
+    expect(previewRequestCount).toBe(1);
+    expect(firstRequestSignal?.aborted).toBe(false);
+
+    fireEvent.change(requestBodyField, { target: { value: '{"secret":"latest"}' } });
+
+    expect(firstRequestSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+
+    expect(previewRequestCount).toBe(2);
+
+    const beforePreview = screen.getByText('Before');
+    const beforeViewer = beforePreview.closest('[data-slot="config-viewer"]');
+    expect(beforeViewer).not.toBeNull();
+    expect(beforeViewer).toHaveTextContent('latest');
+  });
+
   it('shows a retryable unavailable state on the processing route when the live config cannot load', async () => {
     vi.useFakeTimers();
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (

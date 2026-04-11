@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P131-T2
+> **Updated:** 2026-04-11 · **Active task:** P131-T3
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -46,6 +46,7 @@
 <!-- Changed 2026-04-11: completed P88-T3 by adding shared destructive-action confirmation dialogs, inline field validation metadata/errors, and bounded recent-event load-more behavior beyond the old 120-item UI cap; advanced the active task to P88-T4. -->
 <!-- Changed 2026-04-11: completed P88-T4 by bounding the authenticated SSE parse buffer at 1 MiB, promoting the shared React Query defaults to three retries with exponential backoff, and advancing the active task to P127-T5. -->
 <!-- Changed 2026-04-11: completed P131-T1 by mapping `/config/validate` field paths back onto Configuration-page editor line numbers with red gutter annotations and focused validation regressions; advanced the active task to P131-T2. -->
+<!-- Changed 2026-04-11: completed P131-T2 by replacing the manual Processing-page privacy-preview button flow with a 300 ms debounce-driven live preview that cancels superseded requests and refreshes the before/after panel automatically; advanced the active task to P131-T3. -->
 
 ---
 

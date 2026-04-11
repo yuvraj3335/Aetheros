@@ -1672,6 +1672,79 @@ export function installOperatorUiMocks(
           : null,
       });
     }
+    if (requestUrl.pathname === '/events/privacy-preview' && method === 'POST') {
+      const body = typeof init?.body === 'string'
+        ? JSON.parse(init.body) as {
+            source?: {
+              type?: 'recent' | 'sample';
+              seq?: number;
+              sample?: {
+                eventType?: string;
+                request?: {
+                  body?: string;
+                };
+                response?: {
+                  body?: string;
+                };
+                state?: Record<string, unknown>;
+              };
+            };
+          }
+        : {};
+      const sample = body.source?.type === 'sample' ? body.source.sample : undefined;
+
+      return jsonResponse({
+        ok: true,
+        source: body.source?.type === 'recent'
+          ? {
+              type: 'recent',
+              seq: body.source.seq ?? fixtures.recentEvents.events[0]?.seq ?? 1,
+              summary: `Recent event #${body.source.seq ?? fixtures.recentEvents.events[0]?.seq ?? 1}`,
+            }
+          : {
+              type: 'sample',
+              summary: 'Guided privacy preview',
+            },
+        privacy: {
+          redaction: {
+            bodyFields: ['password'],
+            headers: ['authorization'],
+          },
+          masking: {
+            enabled: true,
+            maskFields: ['email'],
+          },
+        },
+        before: {
+          eventType: sample?.eventType ?? 'http.response',
+          request: {
+            body: sample?.request?.body ?? '{"email":"user@example.com","password":"super-secret"}',
+          },
+          response: {
+            body: sample?.response?.body ?? '{"ok":true}',
+          },
+          state: sample?.state ?? {},
+        },
+        after: {
+          eventType: sample?.eventType ?? 'http.response',
+          request: {
+            body: '[REDACTED]',
+          },
+          response: {
+            body: sample?.response?.body ?? '{"ok":true}',
+          },
+          state: sample?.state ?? {},
+        },
+        changes: [
+          {
+            path: 'request.body',
+            type: 'redacted',
+            before: '[hidden 47 byte string]',
+            after: '[REDACTED]',
+          },
+        ],
+      });
+    }
     if (requestUrl.pathname === '/recipes/apply' && method === 'POST') {
       const body = typeof init?.body === 'string'
         ? JSON.parse(init.body)
