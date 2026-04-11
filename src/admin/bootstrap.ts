@@ -4,12 +4,14 @@ import { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js'
 import type { RuleMatchStats } from '../rules/engine.js';
 import type { RuleSnapshot } from './context.js';
 import { asLoggingPluginRuntime, type IPluginCatalog } from './interfaces/plugins.js';
+import { createAdminKeyStore, type AdminKeyStore } from './key-store.js';
 import { createAdminServices, type AdminServices } from './services/index.js';
 
 export interface AdminBootstrapOptions {
   plugins?: IPluginCatalog;
   registry?: PluginRuntimeSource;
   config?: AetherosConfig;
+  keyStore?: AdminKeyStore;
   upstreamReachabilityGetter?: () => boolean | null;
   maxRules?: number;
   ruleEngineUpdater?: (rules: RuleConfig[]) => Promise<void> | void;
@@ -30,6 +32,7 @@ export function createAdminBootstrap(
   startTime = Date.now(),
 ): AdminBootstrapResult {
   const plugins = resolveAdminPluginCatalog(options);
+  const keyStore = options.keyStore ?? createAdminKeyStore();
   let localRules = options.ruleSnapshotGetter
     ? [...options.ruleSnapshotGetter().rules]
     : options.rulesGetter
@@ -57,6 +60,9 @@ export function createAdminBootstrap(
     services: createAdminServices({
       audit: {
         adminConfig: options.config?.admin,
+      },
+      keys: {
+        keyStore,
       },
       health: {
         plugins,

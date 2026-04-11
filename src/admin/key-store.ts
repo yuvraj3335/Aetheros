@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AdminAuthRole } from '../config/schema.js';
@@ -25,6 +25,16 @@ export interface AdminKeyStore {
   readonly storePath: string | null;
   listKeys(): AdminKeyRecord[];
   getKey(id: string): AdminKeyRecord | null;
+  createKey(input: {
+    name: string;
+    role: AdminAuthRole;
+    scopes: readonly string[];
+    expiresAt?: string;
+  }): {
+    plaintextKey: string;
+    record: AdminKeyRecord;
+  };
+  revokeKey(id: string): AdminKeyRecord | null;
   syncBootstrapKeys(keys: readonly AdminBootstrapKeyRegistration[]): AdminKeyRecord[];
 }
 
@@ -80,25 +90,63 @@ export function createAdminKeyStore(options: {
       const record = records.find((candidate) => candidate.id === id);
       return record ? cloneAdminKeyRecord(record) : null;
     },
-    syncBootstrapKeys(keys: readonly AdminBootstrapKeyRegistration[]): AdminKeyRecord[] {
-      if (keys.length === 0) {
-        return [];
+    createKey(input): {
+      plaintextKey: string;
+      record: AdminKeyRecord;
+    } {
+      const plaintextKey = generateAdminApiKeySecret();
+      const record: AdminKeyRecord = {
+        id: randomUUID(),
+        name: input.name.trim(),
+        keyHash: hashAdminApiKey(plaintextKey),
+        role: input.role,
+        scopes: normalizeCreateKeyScopes(input.scopes),
+        createdAt: now().toISOString(),
+        lastUsedAt: null,
+        ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
+      };
+
+      records.push(record);
+      persist();
+
+      return {
+        plaintextKey,
+        record: cloneAdminKeyRecord(record),
+      };
+    },
+    revokeKey(id: string): AdminKeyRecord | null {
+      const existingRecord = records.find((candidate) => candidate.id === id);
+      if (!existingRecord) {
+        return null;
       }
 
+      if (!existingRecord.revokedAt) {
+        existingRecord.revokedAt = now().toISOString();
+        persist();
+      }
+
+      return cloneAdminKeyRecord(existingRecord);
+    },
+    syncBootstrapKeys(keys: readonly AdminBootstrapKeyRegistration[]): AdminKeyRecord[] {
       let changed = false;
       const syncedRecords: AdminKeyRecord[] = [];
+      const nextBootstrapIds = new Set(keys.map((key) => buildBootstrapKeyId(key.name)));
 
       for (const key of keys) {
         const bootstrapId = buildBootstrapKeyId(key.name);
         const existingRecord = records.find((record) => record.id === bootstrapId);
+        const nextKeyHash = hashAdminApiKey(key.secret);
         const nextRecord: AdminKeyRecord = {
           id: bootstrapId,
           name: key.name,
-          keyHash: hashAdminApiKey(key.secret),
+          keyHash: nextKeyHash,
           role: key.role,
           scopes: ['*'],
           createdAt: existingRecord?.createdAt ?? now().toISOString(),
           lastUsedAt: existingRecord?.lastUsedAt ?? null,
+          ...(existingRecord?.revokedAt && existingRecord.keyHash === nextKeyHash
+            ? { revokedAt: existingRecord.revokedAt }
+            : {}),
         };
 
         if (!existingRecord || !adminKeyRecordEquals(existingRecord, nextRecord)) {
@@ -107,6 +155,14 @@ export function createAdminKeyStore(options: {
         }
 
         syncedRecords.push(cloneAdminKeyRecord(nextRecord));
+      }
+
+      for (let index = records.length - 1; index >= 0; index -= 1) {
+        const record = records[index];
+        if (record && record.id.startsWith('bootstrap:') && !nextBootstrapIds.has(record.id)) {
+          records.splice(index, 1);
+          changed = true;
+        }
       }
 
       if (changed) {
@@ -120,6 +176,10 @@ export function createAdminKeyStore(options: {
 
 export function hashAdminApiKey(secret: string): string {
   return createHash('sha256').update(secret).digest('hex');
+}
+
+function generateAdminApiKeySecret(): string {
+  return randomBytes(32).toString('base64url');
 }
 
 function buildBootstrapKeyId(name: string): string {
@@ -217,6 +277,18 @@ function normalizeScopes(
 
   if (scopes.length === 0 || scopes.length !== value.length) {
     invalidAdminKeyStoreEntry(storePath, index, 'scopes must contain only non-empty strings');
+  }
+
+  return Array.from(new Set(scopes));
+}
+
+function normalizeCreateKeyScopes(value: readonly string[]): string[] {
+  const scopes = value
+    .map((scope) => scope.trim())
+    .filter((scope) => scope.length > 0);
+
+  if (scopes.length === 0 && value.length > 0) {
+    throw new Error('Admin API key scopes must contain only non-empty strings');
   }
 
   return Array.from(new Set(scopes));

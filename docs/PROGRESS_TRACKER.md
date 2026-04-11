@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-11
-> **Current Phase:** P128 — Slice-by-slice quality audit and remediation
-> **Current Task:** P128-T7 — Residual backend/test cleanup + final zero-drift sweep
-> **Overall Status:** 42 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P134 — Enterprise: API key lifecycle management
+> **Current Task:** P134-T3 — Key expiry + scope enforcement at auth time
+> **Overall Status:** 41 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -31,13 +31,13 @@
 | P131 | DX & UX hardening (functional) | 0 |
 | P132 | Enterprise: SSO / identity provider integration | 0 |
 | P133 | Enterprise: durable audit trail | 0 |
-| P134 | Enterprise: API key lifecycle management | 4 |
+| P134 | Enterprise: API key lifecycle management | 3 |
 | P135 | Enterprise: fleet management | 4 |
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 1 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 42 |
+| Total | Active roadmap | 41 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P134-T2 GET/POST/DELETE /admin/keys CRUD | done | 2026-04-11 | 2026-04-11 | `src/admin/{app,auth,bootstrap,context,key-store,server,routes/{index,keys},services/{index,keys}}.ts`, `openapi/admin-api.yaml`, `src/{generated/admin-api.ts,shared/api-types.ts}`, `tests/unit/admin/{admin-api.keys,key-store,openapi}.test.ts`, `tests/unit/admin/services/keys.service.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/auth.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/key-store.test.ts tests/unit/admin/services/keys.service.test.ts tests/unit/admin/admin-api.keys.test.ts tests/unit/admin/openapi.test.ts`; `npm run openapi:validate`; `npm run lint`; `npm run build`; `npm test` | Added persistent `/admin/keys` CRUD that returns plaintext only on create, keeps list and audit payloads sanitized, authorizes the endpoints with `manage:keys` scope or admin role, and consults the shared key store during auth so revoked managed keys lose access immediately. |
 | P128-T6 UI React test harness + fixture alignment | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{components/page-templates.tsx,hooks/use-operator-data.ts,lib/format.ts,routes/{rules-page.tsx,rules-workspace.tsx}}`, `tests/unit/ui-react/{api-types,page-templates,shared-ui-helpers,vite-config}.test.{ts,tsx}`, `vite.config.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react`; `npm run lint`; `npx tsc --noEmit` (225-line redirected repo-wide baseline; no remaining diagnostics in `tests/unit/ui-react` or the touched rules/page-template helper files); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the UI React harness slice by realigning the shared/generated alias assertions, making the page-template and rules workspace/test helpers React 19-safe under root typecheck, discriminating safe mutation responses without weakening public types, teaching the shared time formatter to accept numeric rule-stat timestamps, and proxying `/audit` through the Vite test harness. |
 | P128-T5 Discovery/support routes audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{lib/learn-api.ts,routes/{capabilities-page.tsx,learn-page.tsx,plugins-page.tsx,recipes-page.tsx,reuse-page.tsx}}`, `tests/unit/ui-react/operator-ui-pages.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-guardrails.test.tsx`; `npm run lint`; `npx tsc --noEmit` (247-line redirected repo-wide baseline remains; no diagnostics in the touched discovery/support routes, `learn-api.ts`, or focused UI page suites); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the discovery/support slice by clearing the remaining React JSX namespace blockers in the discovery routes, fixing the Learn-page API explorer to reuse stored admin auth and reopen the shared auth prompt on 401/403 failures, tightening the Learn response toast semantics for non-OK executions, and locking the protected-endpoint regressions without UI restyling. |
 | P128-T4 Authoring routes audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{lib/{format.ts,setup-progress.ts},routes/{channels-page.tsx,configuration-page.tsx,outputs-page.tsx,processing-page.tsx,setup-page.tsx,simulator-page.tsx}}`, `tests/unit/ui-react/{operator-ui-pages.test.tsx,setup-progress.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/setup-progress.test.ts`; `npm run lint`; `npx tsc --noEmit` (256-line repo-wide baseline; cleared all diagnostics in the touched authoring routes, setup-progress helper, and focused UI tests); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the authoring slice by requiring object-backed Configuration editor payloads, aligning setup/output sink and routing authoring flows to the live logging config contract, normalizing privacy/simulator sample header parsing to string records, and locking the sink/config-editor regressions without UI restyling. |
@@ -217,7 +218,7 @@ Expiry, scopes, rotation, revocation. Backward-compatible: existing config-file 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P134-T1 Key schema + persistent store | done | — | Added `src/admin/key-store.ts`, wired `admin.keys.storePath` through config/OpenAPI, and auto-registered resolved bootstrap API keys into hashed persistent entries during admin-server startup |
-| P134-T2 GET/POST/DELETE /admin/keys CRUD | pending | P134-T1 | Create returns plaintext once; list never exposes plaintext; delete = immediate revoke; `manage:keys` scope required; update OpenAPI |
+| P134-T2 GET/POST/DELETE /admin/keys CRUD | done | P134-T1 | Added authenticated `/admin/keys` list/create/revoke routes, one-time plaintext key returns, sanitized list and audit payload shaping, and immediate revoke enforcement through the shared key-store-backed auth path |
 | P134-T3 Key expiry + scope enforcement at auth time | pending | P134-T2 | Check `expiresAt`/`revokedAt` in `src/admin/auth.ts`; 401 with `WWW-Authenticate: API-Key error="expired"`; scope-based route guard; update `lastUsedAt` on auth |
 | P134-T4 Key rotation endpoint | pending | P134-T3 | `POST /admin/keys/{id}/rotate`; old key gets grace-period expiry (default 24h); new plaintext returned once; update OpenAPI |
 | P134-T5 API Keys management UI | pending | P134-T4 | `/admin/keys` route; table: name/role/scopes/created/expires/last-used/status; Create/Revoke/Rotate actions; plaintext shown once in copy-to-clipboard modal |

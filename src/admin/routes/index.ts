@@ -8,6 +8,7 @@ import { registerAuditRoutes } from './audit.js';
 import { registerConfigRoutes } from './config.js';
 import { registerEventRoutes } from './events.js';
 import { registerHealthRoutes } from './health.js';
+import { registerKeyRoutes } from './keys.js';
 import { registerMetricsRoutes } from './metrics.js';
 import { registerPluginRoutes } from './plugins.js';
 import { registerRecipeRoutes } from './recipes.js';
@@ -36,6 +37,9 @@ export function registerAdminControlPlaneRoutes(
   } = {},
 ): void {
   registerAuditRoutes(app, services.audit);
+  registerKeyRoutes(app, services.keys, {
+    auditLog: options.auditLog,
+  });
   registerHealthRoutes(app, services.health);
   registerMetricsRoutes(app, services.metrics, {
     auditLog: options.auditLog,

@@ -87,6 +87,7 @@ export type GeneratedContractAssertions = [
   AssertTrue<IsAssignable<ConfigImportResponse, Generated['ConfigImportResponse']>>,
   AssertTrue<IsAssignable<ConfigExportResponse, Generated['ConfigExportResponse']>>,
   AssertTrue<IsAssignable<AuditEntriesResponse, Generated['AuditEntriesResponse']>>,
+  AssertTrue<IsAssignable<AdminKeysListResponse, Generated['AdminKeysListResponse']>>,
 ];
 
 export interface ApiErrorResponse {
@@ -544,6 +545,9 @@ export interface RuleDeleteResponse {
 export type EventsRecentQuery = NonNullable<operations['getRecentEvents']['parameters']['query']>;
 export type EventsAggregateQuery = NonNullable<operations['getAggregateEvents']['parameters']['query']>;
 export type AuditEntriesQuery = NonNullable<operations['getAuditEntries']['parameters']['query']>;
+export type AdminKeyIdParams = operations['revokeAdminKey']['parameters']['path'];
+export type AdminKeyCreateRequest =
+  NonNullable<operations['createAdminKey']['requestBody']>['content']['application/json'];
 
 export interface EventsRecentResponse {
   ok: true;
@@ -582,6 +586,11 @@ export interface AuditEntriesResponse {
     nextUntil: string | null;
   };
 }
+
+export type AdminKeyResponse = Generated['AdminKeyResponse'];
+export type AdminKeysListResponse = Generated['AdminKeysListResponse'];
+export type AdminKeyCreateResponse = Generated['AdminKeyCreateResponse'];
+export type AdminKeyRevokeResponse = Generated['AdminKeyRevokeResponse'];
 
 export type EventsSimulateRequest = LoggingSimulationPayload;
 export type EventsSimulateResponse = Awaited<ReturnType<typeof runLoggingSimulationPreview>>;

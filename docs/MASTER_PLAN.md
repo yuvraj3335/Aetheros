@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P128-T7
+> **Updated:** 2026-04-11 · **Active task:** P134-T3
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -65,6 +65,7 @@
 <!-- Changed 2026-04-11: completed P128-T4 by auditing the authoring routes, requiring object-backed Configuration editor payloads, aligning setup/output sink and routing flows to the backend logging contract, and advancing the active task to P128-T5. -->
 <!-- Changed 2026-04-11: completed P128-T5 by clearing the discovery/support route JSX blockers, fixing the Learn API explorer to reuse stored admin auth with 401/403 prompt recovery, and advancing the active task to P128-T6. -->
 <!-- Changed 2026-04-11: completed P128-T6 by aligning the ui-react test harness to the current shared/generated contracts, clearing the remaining rules/template/helper test-file type drift, proxying `/audit` through the Vite harness, and advancing the active task to P128-T7. -->
+<!-- Changed 2026-04-11: completed P134-T2 by adding persistent `/admin/keys` CRUD with one-time plaintext returns, `manage:keys`-or-admin authorization, immediate revoke enforcement through shared key-store-backed auth lookups, and aligned OpenAPI/shared/generated contracts; advanced the active task to P134-T3. -->
 
 ---
 

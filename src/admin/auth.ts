@@ -18,6 +18,8 @@ import {
   resolveConfiguredSecretMaterial,
   sanitizeTransportTlsConfig,
 } from '../plugins/logging/transport-security.js';
+import type { AdminKeyStore } from './key-store.js';
+import { hashAdminApiKey } from './key-store.js';
 import {
   isAdminOidcConfigured,
   isAdminOidcPublicPath,
@@ -38,6 +40,8 @@ export interface AdminRequestAuthIdentity {
   actor: string;
   method: 'api-key' | 'mtls' | 'oidc-bearer' | 'oidc-session';
   role: AdminAuthRole;
+  scopes?: string[];
+  keyId?: string;
   keyName?: string;
   certificateCn?: string;
 }
@@ -61,10 +65,13 @@ type AdminAuthFailureReason =
   | 'untrusted-client-certificate';
 
 export interface ResolvedAdminApiKey {
+  id?: string;
   name: string;
   role: AdminAuthRole;
-  secret: string;
+  scopes: string[];
+  keyHash: string;
   source: string;
+  revokedAt?: string;
 }
 
 interface ResolvedAdminSecurityState {
@@ -122,6 +129,8 @@ const DEFAULT_ADMIN_AUTH_FAILURE_RATE_LIMIT = {
 } as const;
 const ADMIN_OIDC_CLOCK_TOLERANCE_SECONDS = 30;
 const MUTATING_OPERATION_IDS = new Set([
+  'createAdminKey',
+  'revokeAdminKey',
   'updateConfig',
   'applyRecipe',
   'runPluginRuntimeAction',
@@ -139,8 +148,14 @@ const MUTATING_OPERATION_IDS = new Set([
   'updateMetricAlertThreshold',
 ]);
 const AUTHENTICATED_OPERATION_IDS = new Set([
+  'getAdminKeys',
   ...MUTATING_OPERATION_IDS,
   'importConfig',
+]);
+const ADMIN_KEY_MANAGEMENT_OPERATION_IDS = new Set([
+  'getAdminKeys',
+  'createAdminKey',
+  'revokeAdminKey',
 ]);
 const oidcJwksCache = new Map<string, oauth.JWKSCacheInput>();
 
@@ -148,6 +163,7 @@ export function registerAdminSecurity(
   app: FastifyInstance,
   options: {
     getAdminConfig: () => AdminConfig | undefined;
+    getAdminKeyStore?: () => AdminKeyStore | undefined;
     logger?: Logger;
   },
 ): void {
@@ -160,7 +176,7 @@ export function registerAdminSecurity(
     request.adminAuth = null;
 
     const adminConfig = options.getAdminConfig();
-    const security = resolveAdminSecurityState(adminConfig);
+    const security = resolveAdminSecurityState(adminConfig, options.getAdminKeyStore?.());
     const rateLimit = resolveAdminRateLimitState(adminConfig?.rateLimit);
 
     if (rateLimit.global.enabled && shouldApplyAdminRateLimit(request)) {
@@ -210,7 +226,7 @@ export function registerAdminSecurity(
 
       if (!isAuthorizedForRequest(request, authAttempt.identity)) {
         reply.status(403).send({
-          error: 'Admin API requires an admin-scoped credential for this operation',
+          error: buildAuthorizationFailureMessage(request),
         });
         return;
       }
@@ -327,9 +343,12 @@ export function sanitizeAdminAuthConfig(authConfig: AdminAuthConfig): AdminAuthC
   };
 }
 
-function resolveAdminSecurityState(adminConfig: AdminConfig | undefined): ResolvedAdminSecurityState {
+function resolveAdminSecurityState(
+  adminConfig: AdminConfig | undefined,
+  keyStore: AdminKeyStore | undefined,
+): ResolvedAdminSecurityState {
   const authConfig = adminConfig?.auth;
-  const resolvedApiKeys = resolveConfiguredAdminApiKeys(authConfig);
+  const resolvedApiKeys = resolveAvailableAdminApiKeys(authConfig, keyStore);
 
   return {
     enabled: resolvedApiKeys.length > 0 || !!authConfig?.mtls || isAdminOidcConfigured(adminConfig),
@@ -340,9 +359,27 @@ function resolveAdminSecurityState(adminConfig: AdminConfig | undefined): Resolv
   };
 }
 
-export function resolveConfiguredAdminApiKeys(authConfig: AdminAuthConfig | undefined): ResolvedAdminApiKey[] {
+export function resolveConfiguredAdminApiKeyRegistrations(
+  authConfig: AdminAuthConfig | undefined,
+): Array<{
+  name: string;
+  role: AdminAuthRole;
+  secret: string;
+}> {
   return getConfiguredAdminApiKeys(authConfig)
-    .map((apiKey, index) => resolveAdminApiKey(apiKey, index))
+    .map((apiKey, index) => resolveConfiguredAdminApiKeyRegistration(apiKey, index))
+    .filter((apiKey): apiKey is { name: string; role: AdminAuthRole; secret: string } => apiKey !== null);
+}
+
+export function resolveConfiguredAdminApiKeys(authConfig: AdminAuthConfig | undefined): ResolvedAdminApiKey[] {
+  return resolveConfiguredAdminApiKeyRegistrations(authConfig)
+    .map((apiKey) => ({
+      name: apiKey.name,
+      role: apiKey.role,
+      scopes: ['*'],
+      keyHash: hashAdminApiKey(apiKey.secret),
+      source: 'config',
+    }))
     .filter((apiKey): apiKey is ResolvedAdminApiKey => apiKey !== null);
 }
 
@@ -370,7 +407,14 @@ function getConfiguredAdminApiKeys(authConfig: AdminAuthConfig | undefined): Adm
   return configured;
 }
 
-function resolveAdminApiKey(apiKey: AdminApiKeyConfig, index: number): ResolvedAdminApiKey | null {
+function resolveConfiguredAdminApiKeyRegistration(
+  apiKey: AdminApiKeyConfig,
+  index: number,
+): {
+  name: string;
+  role: AdminAuthRole;
+  secret: string;
+} | null {
   try {
     const resolved = resolveConfiguredSecretMaterial(
       {
@@ -396,7 +440,6 @@ function resolveAdminApiKey(apiKey: AdminApiKeyConfig, index: number): ResolvedA
       name: apiKey.name,
       role,
       secret: resolved.value,
-      source: resolved.source ?? 'inline',
     };
   } catch {
     return null;
@@ -439,6 +482,10 @@ function isAuthorizedForRequest(
   request: FastifyRequest,
   identity: AdminRequestAuthIdentity,
 ): boolean {
+  if (isAdminKeyManagementOperation(request)) {
+    return identity.role === 'admin' || hasAdminScope(identity, 'manage:keys');
+  }
+
   if (!isMutatingRequest(request)) {
     return true;
   }
@@ -576,8 +623,9 @@ function resolveApiKeyIdentity(
     return null;
   }
 
-  const matchedApiKey = apiKeys.find((apiKey) => secureEquals(apiKey.secret, candidate));
-  if (!matchedApiKey) {
+  const candidateHash = hashAdminApiKey(candidate);
+  const matchedApiKey = apiKeys.find((apiKey) => secureEquals(apiKey.keyHash, candidateHash));
+  if (!matchedApiKey || matchedApiKey.revokedAt) {
     return null;
   }
 
@@ -585,6 +633,8 @@ function resolveApiKeyIdentity(
     actor: matchedApiKey.name,
     method: 'api-key',
     role: matchedApiKey.role,
+    scopes: [...matchedApiKey.scopes],
+    keyId: matchedApiKey.id,
     keyName: matchedApiKey.name,
   };
 }
@@ -799,6 +849,30 @@ function secureEquals(expected: string, actual: string): boolean {
   return timingSafeEqual(expectedBuffer, actualBuffer);
 }
 
+function resolveAvailableAdminApiKeys(
+  authConfig: AdminAuthConfig | undefined,
+  keyStore: AdminKeyStore | undefined,
+): ResolvedAdminApiKey[] {
+  if (keyStore) {
+    keyStore.syncBootstrapKeys(resolveConfiguredAdminApiKeyRegistrations(authConfig));
+  }
+
+  const storedKeys = keyStore?.listKeys() ?? [];
+  if (storedKeys.length > 0) {
+    return storedKeys.map((record) => ({
+      id: record.id,
+      name: record.name,
+      role: record.role,
+      scopes: [...record.scopes],
+      keyHash: record.keyHash,
+      source: 'store',
+      ...(record.revokedAt ? { revokedAt: record.revokedAt } : {}),
+    }));
+  }
+
+  return resolveConfiguredAdminApiKeys(authConfig);
+}
+
 function getSingleHeaderValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
@@ -829,6 +903,14 @@ function buildAuthFailureMessage(security: ResolvedAdminSecurityState): string {
   }
 
   return 'Admin API authentication required via API key';
+}
+
+function buildAuthorizationFailureMessage(request: FastifyRequest): string {
+  if (isAdminKeyManagementOperation(request)) {
+    return 'Admin API requires a manage:keys-scoped or admin credential for this operation';
+  }
+
+  return 'Admin API requires an admin-scoped credential for this operation';
 }
 
 function resolveAdminRateLimitState(rateLimitConfig: AdminRateLimitConfig | undefined): ResolvedAdminRateLimitState {
@@ -870,6 +952,15 @@ function buildAdminAuthAuditContext(
 function getRequestPath(request: FastifyRequest): string {
   const pathOnly = request.url.split('?')[0];
   return pathOnly && pathOnly.length > 0 ? pathOnly : '/';
+}
+
+function isAdminKeyManagementOperation(request: FastifyRequest): boolean {
+  const operationId = getOperationId(request);
+  return typeof operationId === 'string' && ADMIN_KEY_MANAGEMENT_OPERATION_IDS.has(operationId);
+}
+
+function hasAdminScope(identity: AdminRequestAuthIdentity, scope: string): boolean {
+  return identity.scopes?.includes('*') === true || identity.scopes?.includes(scope) === true;
 }
 
 function isOperatorUiRequest(request: FastifyRequest): boolean {

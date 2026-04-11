@@ -1,0 +1,124 @@
+import type { FastifyInstance } from 'fastify';
+import type {
+  AdminKeyCreateRequest,
+  AdminKeyCreateResponse,
+  AdminKeyIdParams,
+  AdminKeyRevokeResponse,
+  AdminKeysListResponse,
+  ApiErrorResponse,
+} from '../../shared/api-types.js';
+import {
+  type AdminAuditLog,
+  buildAdminMutationAuditContext,
+  resolveAdminAuditAction,
+} from '../audit-log.js';
+import { getAdminRouteSchema } from '../openapi.js';
+import type { KeysService } from '../services/keys.js';
+import { sendServiceError } from './service-errors.js';
+
+export function registerKeyRoutes(
+  app: FastifyInstance,
+  keysService: KeysService,
+  options: {
+    auditLog?: AdminAuditLog;
+  } = {},
+): void {
+  const auditLog = options.auditLog;
+
+  app.get<{ Reply: AdminKeysListResponse | ApiErrorResponse }>('/admin/keys', {
+    schema: getAdminRouteSchema('getAdminKeys'),
+  }, async (_request, reply) => {
+    try {
+      return reply.send(keysService.listKeys());
+    } catch (error) {
+      return sendServiceError(reply, error, { action: 'list admin API keys' });
+    }
+  });
+
+  app.post<{
+    Body: AdminKeyCreateRequest;
+    Reply: AdminKeyCreateResponse | ApiErrorResponse;
+  }>('/admin/keys', {
+    schema: getAdminRouteSchema('createAdminKey'),
+  }, async (request, reply) => {
+    const body = request.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return reply.status(400).send({
+        error: 'Request body must be a JSON object',
+      } satisfies ApiErrorResponse);
+    }
+
+    try {
+      const beforeKeys = auditLog?.enabled
+        ? keysService.listKeys()
+        : { keys: [] };
+      const created = keysService.createKey(body);
+      if (auditLog?.enabled) {
+        const afterKeys = keysService.listKeys();
+        const auditContext = buildAdminMutationAuditContext(request);
+        await auditLog.recordMutation({
+          actor: auditContext.actor,
+          action: resolveAdminAuditAction(request, created.key.id),
+          before: getAdminKeyAuditSnapshot(beforeKeys, null),
+          after: getAdminKeyAuditSnapshot(afterKeys, created.key),
+          sourceIp: auditContext.sourceIp,
+          requestId: auditContext.requestId,
+          operationId: auditContext.operationId,
+          route: auditContext.route,
+          method: auditContext.method,
+        });
+      }
+      return reply.status(201).send(created);
+    } catch (error) {
+      return sendServiceError(reply, error, { action: 'create admin API key' });
+    }
+  });
+
+  app.delete<{
+    Params: AdminKeyIdParams;
+    Reply: AdminKeyRevokeResponse | ApiErrorResponse;
+  }>('/admin/keys/:id', {
+    schema: getAdminRouteSchema('revokeAdminKey'),
+  }, async (request, reply) => {
+    try {
+      const beforeKeys = auditLog?.enabled
+        ? keysService.listKeys()
+        : { keys: [] };
+      const revoked = keysService.revokeKey(request.params.id);
+      if (auditLog?.enabled) {
+        const afterKeys = keysService.listKeys();
+        const auditContext = buildAdminMutationAuditContext(request);
+        await auditLog.recordMutation({
+          actor: auditContext.actor,
+          action: resolveAdminAuditAction(request, request.params.id),
+          before: getAdminKeyAuditSnapshot(
+            beforeKeys,
+            beforeKeys.keys.find((key) => key.id === request.params.id) ?? null,
+          ),
+          after: getAdminKeyAuditSnapshot(afterKeys, revoked.key),
+          sourceIp: auditContext.sourceIp,
+          requestId: auditContext.requestId,
+          operationId: auditContext.operationId,
+          route: auditContext.route,
+          method: auditContext.method,
+        });
+      }
+      return reply.send(revoked);
+    } catch (error) {
+      return sendServiceError(reply, error, { action: 'revoke admin API key' });
+    }
+  });
+}
+
+function getAdminKeyAuditSnapshot(
+  response: AdminKeysListResponse,
+  key: AdminKeysListResponse['keys'][number] | null,
+): {
+  key: AdminKeysListResponse['keys'][number] | null;
+  totalKeys: number;
+} {
+  return {
+    key,
+    totalKeys: response.keys.length,
+  };
+}

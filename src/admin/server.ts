@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import { createAdminAuditLog } from './audit-log.js';
-import { resolveConfiguredAdminApiKeys } from './auth.js';
+import { resolveConfiguredAdminApiKeyRegistrations } from './auth.js';
 import { AdminLifecycleTracker } from './lifecycle.js';
 import { createAdminKeyStore, type AdminKeyStore } from './key-store.js';
 import { createAdminApp } from './app.js';
@@ -30,10 +30,14 @@ export class AdminServer {
     this.keyStoreInstance = options.keyStore ?? createAdminKeyStore({
       storePath: options.config?.admin.keys?.storePath,
     });
-    this.keyStoreInstance.syncBootstrapKeys(resolveConfiguredAdminApiKeys(options.config?.admin.auth));
-    const bootstrap = createAdminBootstrap(options, this.startTime);
+    this.keyStoreInstance.syncBootstrapKeys(resolveConfiguredAdminApiKeyRegistrations(options.config?.admin.auth));
+    const bootstrap = createAdminBootstrap({
+      ...options,
+      keyStore: this.keyStoreInstance,
+    }, this.startTime);
     const appRuntime = createAdminApp({
       getAdminConfig: () => this.options.config?.admin,
+      getAdminKeyStore: () => this.keyStoreInstance,
       logger: this.options.logger,
       lifecycleTracker: this.lifecycleTracker,
     });

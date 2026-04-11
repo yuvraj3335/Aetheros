@@ -2,6 +2,7 @@ import type { AetherosConfig, RuleConfig } from '../config/schema.js';
 import type { ILoggingPluginRuntime, IPluginCatalog } from './interfaces/plugins.js';
 import type { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
 import type { RuleMatchStats } from '../rules/engine.js';
+import type { AdminKeyStore } from './key-store.js';
 import type { MutationQueue } from './services/mutation-queue.js';
 
 export interface RuleSnapshot {
@@ -23,6 +24,10 @@ export interface PluginServiceContext {
   plugins: IPluginCatalog;
   config?: AetherosConfig;
   mutationQueue?: MutationQueue;
+}
+
+export interface KeysServiceContext {
+  keyStore: AdminKeyStore;
 }
 
 export interface ConfigHistoryServiceContext {

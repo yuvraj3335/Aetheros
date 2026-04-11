@@ -499,6 +499,93 @@ describe('admin OpenAPI integration', () => {
     });
   });
 
+  it('documents admin key management routes and schemas', async () => {
+    const res = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      paths: {
+        '/admin/keys': {
+          get: expect.objectContaining({
+            security: [
+              { AdminApiKeyBearerAuth: [] },
+              { AdminApiKeyHeaderAuth: [] },
+              { AdminMutualTlsAuth: [] },
+            ],
+            responses: expect.objectContaining({
+              '200': expect.objectContaining({
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/AdminKeysListResponse' },
+                  },
+                },
+              }),
+              '401': expect.any(Object),
+              '403': expect.any(Object),
+            }),
+          }),
+          post: expect.objectContaining({
+            security: [
+              { AdminApiKeyBearerAuth: [] },
+              { AdminApiKeyHeaderAuth: [] },
+              { AdminMutualTlsAuth: [] },
+            ],
+            responses: expect.objectContaining({
+              '201': expect.objectContaining({
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/AdminKeyCreateResponse' },
+                  },
+                },
+              }),
+              '401': expect.any(Object),
+              '403': expect.any(Object),
+            }),
+          }),
+        },
+        '/admin/keys/{id}': {
+          delete: expect.objectContaining({
+            responses: expect.objectContaining({
+              '200': expect.objectContaining({
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/AdminKeyRevokeResponse' },
+                  },
+                },
+              }),
+              '404': expect.any(Object),
+            }),
+          }),
+        },
+      },
+      components: {
+        schemas: {
+          AdminKeyResponse: {
+            properties: expect.objectContaining({
+              scopes: expect.any(Object),
+              revokedAt: { $ref: '#/components/schemas/NullableString' },
+            }),
+          },
+          AdminKeyCreateRequest: {
+            properties: expect.objectContaining({
+              expiresAt: expect.objectContaining({
+                type: 'string',
+              }),
+            }),
+          },
+          AdminKeyCreateResponse: {
+            properties: expect.objectContaining({
+              plaintextKey: expect.objectContaining({
+                type: 'string',
+                minLength: 16,
+              }),
+            }),
+          },
+        },
+      },
+    });
+  });
+
   it('documents bounded request-path blocking in the delivery pressure-policy contract', async () => {
     const res = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });
 

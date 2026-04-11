@@ -36,6 +36,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminKeys"];
+        put?: never;
+        post: operations["createAdminKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeAdminKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config": {
         parameters: {
             query?: never;
@@ -728,6 +760,40 @@ export interface components {
         AuditEntriesResponse: {
             entries: components["schemas"]["AuditEntryResponse"][];
             page: components["schemas"]["AuditEntriesPage"];
+        };
+        /**
+         * @default admin
+         * @enum {string}
+         */
+        AdminKeyRole: "admin" | "viewer";
+        AdminKeyResponse: {
+            id: string;
+            name: string;
+            role: components["schemas"]["AdminKeyRole"];
+            scopes: string[];
+            createdAt: string;
+            lastUsedAt: components["schemas"]["NullableString"];
+            expiresAt: components["schemas"]["NullableString"];
+            revokedAt: components["schemas"]["NullableString"];
+        };
+        AdminKeysListResponse: {
+            keys: components["schemas"]["AdminKeyResponse"][];
+        };
+        AdminKeyCreateRequest: {
+            name: string;
+            role?: components["schemas"]["AdminKeyRole"];
+            /** @default [] */
+            scopes: string[];
+            expiresAt?: string;
+        };
+        AdminKeyCreateResponse: {
+            key: components["schemas"]["AdminKeyResponse"];
+            plaintextKey: string;
+        };
+        AdminKeyRevokeResponse: {
+            /** @constant */
+            ok: true;
+            key: components["schemas"]["AdminKeyResponse"];
         };
         HealthResponse: {
             /** @constant */
@@ -1792,6 +1858,171 @@ export interface operations {
                 };
             };
             /** @description Audit history lookup failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getAdminKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Persisted admin API keys without plaintext secret material. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminKeysListResponse"];
+                };
+            };
+            /** @description Authentication required for admin key management. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The credential must be admin-scoped or include the `manage:keys` scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Admin key lookup failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    createAdminKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminKeyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created admin API key metadata plus the plaintext secret value returned once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminKeyCreateResponse"];
+                };
+            };
+            /** @description Invalid admin key creation request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Authentication required for admin key management. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The credential must be admin-scoped or include the `manage:keys` scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Admin key creation failure. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    revokeAdminKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked admin API key metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminKeyRevokeResponse"];
+                };
+            };
+            /** @description Authentication required for admin key management. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description The credential must be admin-scoped or include the `manage:keys` scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Admin API key not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Admin key revocation failure. */
             default: {
                 headers: {
                     [name: string]: unknown;

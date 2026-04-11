@@ -4,6 +4,7 @@ import type {
   ConfigServiceContext,
   EventsServiceContext,
   HealthServiceContext,
+  KeysServiceContext,
   MetricsServiceContext,
   PluginServiceContext,
   RulesServiceContext,
@@ -17,6 +18,7 @@ import {
 import { createConfigService, type ConfigService } from './config.js';
 import { createEventsService, type EventsService } from './events.js';
 import { createHealthService, type HealthService } from './health.js';
+import { createKeysService, type KeysService } from './keys.js';
 import { createMetricsService, type MetricsService } from './metrics.js';
 import { createMutationQueue } from './mutation-queue.js';
 import { createPluginService, type PluginService } from './plugins.js';
@@ -27,6 +29,7 @@ import { createUiService, type UiService } from './ui.js';
 
 export interface AdminServices {
   audit: AuditService;
+  keys: KeysService;
   health: HealthService;
   config: ConfigService;
   configHistory: ConfigHistoryService;
@@ -41,6 +44,7 @@ export interface AdminServices {
 
 export interface AdminServiceContexts {
   audit: AuditServiceContext;
+  keys: KeysServiceContext;
   health: HealthServiceContext;
   config: ConfigServiceContext;
   configHistory: ConfigHistoryServiceContext;
@@ -54,6 +58,7 @@ export interface AdminServiceContexts {
 export function createAdminServices(contexts: AdminServiceContexts): AdminServices {
   const mutationQueue = createMutationQueue();
   const audit = createAuditService(contexts.audit);
+  const keys = createKeysService(contexts.keys);
   const configHistory = createConfigHistoryService(contexts.configHistory);
   const health = createHealthService(contexts.health);
   const config = createConfigService(contexts.config);
@@ -72,6 +77,7 @@ export function createAdminServices(contexts: AdminServiceContexts): AdminServic
 
   return {
     audit,
+    keys,
     health,
     config,
     configHistory,

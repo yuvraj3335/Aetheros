@@ -93,6 +93,59 @@ describe('admin key store', () => {
     }
   });
 
+  it('creates managed keys without persisting plaintext secrets and keeps revocation across reloads', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-key-store-managed-'));
+    const storePath = path.join(tempDir, 'admin-keys.json');
+    const timestamps = [
+      new Date('2026-04-11T00:00:00.000Z'),
+      new Date('2026-04-11T00:05:00.000Z'),
+    ];
+
+    try {
+      const store = createAdminKeyStore({
+        storePath,
+        now: () => timestamps.shift() ?? new Date('2026-04-11T00:05:00.000Z'),
+      });
+
+      const created = store.createKey({
+        name: 'ci-bot',
+        role: 'viewer',
+        scopes: ['manage:keys'],
+        expiresAt: '2026-05-01T00:00:00.000Z',
+      });
+      expect(created.record).toMatchObject({
+        name: 'ci-bot',
+        role: 'viewer',
+        scopes: ['manage:keys'],
+        lastUsedAt: null,
+        expiresAt: '2026-05-01T00:00:00.000Z',
+      });
+      expect(created.plaintextKey.length).toBeGreaterThanOrEqual(16);
+
+      const persistedAfterCreate = fs.readFileSync(storePath, 'utf8');
+      expect(persistedAfterCreate).not.toContain(created.plaintextKey);
+      expect(persistedAfterCreate).toContain(created.record.keyHash);
+
+      const revoked = store.revokeKey(created.record.id);
+      expect(revoked).toMatchObject({
+        id: created.record.id,
+        revokedAt: '2026-04-11T00:05:00.000Z',
+      });
+
+      const reloaded = createAdminKeyStore({ storePath });
+      expect(reloaded.listKeys()).toEqual([
+        expect.objectContaining({
+          id: created.record.id,
+          name: 'ci-bot',
+          revokedAt: '2026-04-11T00:05:00.000Z',
+        }),
+      ]);
+      expect(fs.readFileSync(storePath, 'utf8')).not.toContain(created.plaintextKey);
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it('auto-registers configured admin auth keys when the admin server boots', async () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-key-bootstrap-'));
     const storePath = path.join(tempDir, 'admin-keys.json');

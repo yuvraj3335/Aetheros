@@ -3,12 +3,14 @@ import type { Logger } from 'pino';
 import type { AdminConfig } from '../config/schema.js';
 import { createAdminHttpsOptions, isAdminTlsEnabled, registerAdminSecurity } from './auth.js';
 import { registerAdminHttpHardening, resolveAdminBodyLimit } from './http-hardening.js';
+import type { AdminKeyStore } from './key-store.js';
 import type { AdminLifecycleTracker } from './lifecycle.js';
 import { registerAdminOpenApi } from './openapi.js';
 import { registerOperatorUiStatic } from './ui-static.js';
 
 export interface CreateAdminAppOptions {
   getAdminConfig: () => AdminConfig | undefined;
+  getAdminKeyStore?: () => AdminKeyStore | undefined;
   logger?: Logger;
   lifecycleTracker: AdminLifecycleTracker;
 }
@@ -41,6 +43,7 @@ export function createAdminApp(options: CreateAdminAppOptions): AdminAppRuntime 
   });
   registerAdminSecurity(app, {
     getAdminConfig: options.getAdminConfig,
+    getAdminKeyStore: options.getAdminKeyStore,
     logger: options.logger,
   });
   registerAdminOpenApi(app);

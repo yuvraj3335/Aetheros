@@ -9,6 +9,7 @@ servers:
 tags:
   - name: Health
   - name: Audit
+  - name: Keys
   - name: Config
   - name: Recipes
   - name: Plugins
@@ -60,6 +61,129 @@ paths:
                 $ref: '#/components/schemas/ApiErrorResponse'
         default:
           description: Audit history lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /admin/keys:
+    get:
+      operationId: getAdminKeys
+      tags: [Keys]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
+      responses:
+        '200':
+          description: Persisted admin API keys without plaintext secret material.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminKeysListResponse'
+        '401':
+          description: Authentication required for admin key management.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: The credential must be admin-scoped or include the `manage:keys` scope.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Admin key lookup failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+    post:
+      operationId: createAdminKey
+      tags: [Keys]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminKeyCreateRequest'
+      responses:
+        '201':
+          description: Created admin API key metadata plus the plaintext secret value returned once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminKeyCreateResponse'
+        '400':
+          description: Invalid admin key creation request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          description: Authentication required for admin key management.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: The credential must be admin-scoped or include the `manage:keys` scope.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Admin key creation failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+  /admin/keys/{id}:
+    delete:
+      operationId: revokeAdminKey
+      tags: [Keys]
+      security:
+        - AdminApiKeyBearerAuth: []
+        - AdminApiKeyHeaderAuth: []
+        - AdminMutualTlsAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Revoked admin API key metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminKeyRevokeResponse'
+        '401':
+          description: Authentication required for admin key management.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          description: The credential must be admin-scoped or include the `manage:keys` scope.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: Admin API key not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        default:
+          description: Admin key revocation failure.
           content:
             application/json:
               schema:
@@ -1558,6 +1682,82 @@ components:
         page:
           $ref: '#/components/schemas/AuditEntriesPage'
       required: [entries, page]
+      additionalProperties: false
+    AdminKeyRole:
+      type: string
+      enum: [admin, viewer]
+      default: admin
+    AdminKeyResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/AdminKeyRole'
+        scopes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        createdAt:
+          type: string
+        lastUsedAt:
+          $ref: '#/components/schemas/NullableString'
+        expiresAt:
+          $ref: '#/components/schemas/NullableString'
+        revokedAt:
+          $ref: '#/components/schemas/NullableString'
+      required: [id, name, role, scopes, createdAt, lastUsedAt, expiresAt, revokedAt]
+      additionalProperties: false
+    AdminKeysListResponse:
+      type: object
+      properties:
+        keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminKeyResponse'
+      required: [keys]
+      additionalProperties: false
+    AdminKeyCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        role:
+          $ref: '#/components/schemas/AdminKeyRole'
+        scopes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          default: []
+        expiresAt:
+          type: string
+          minLength: 1
+      required: [name]
+      additionalProperties: false
+    AdminKeyCreateResponse:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/AdminKeyResponse'
+        plaintextKey:
+          type: string
+          minLength: 16
+      required: [key, plaintextKey]
+      additionalProperties: false
+    AdminKeyRevokeResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        key:
+          $ref: '#/components/schemas/AdminKeyResponse'
+      required: [ok, key]
       additionalProperties: false
     HealthResponse:
       type: object
