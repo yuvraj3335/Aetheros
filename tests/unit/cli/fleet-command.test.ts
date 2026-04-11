@@ -232,6 +232,6 @@ describe('fleet CLI command', () => {
 
 function getLoggedOutput(logSpy: ReturnType<typeof vi.spyOn>): string {
   return logSpy.mock.calls
-    .map((call) => call.map((value) => String(value)).join(' '))
+    .map((call: unknown[]) => call.map((value: unknown) => String(value)).join(' '))
     .join('\n');
 }

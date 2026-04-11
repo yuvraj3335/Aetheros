@@ -12,6 +12,7 @@ import type {
   AdminAuthRole,
   AdminCorsConfig,
   AdminGlobalRateLimitConfig,
+  AdminHubConfig,
   AdminHttpConfig,
   AdminKeysConfig,
   AdminMtlsConfig,
@@ -26,6 +27,7 @@ import type {
 } from './schema.js';
 import {
   DEFAULT_ADMIN,
+  DEFAULT_ADMIN_HUB_HEARTBEAT_INTERVAL_MS,
   DEFAULT_PROXY,
   DEFAULT_SERVER,
 } from './schema.js';
@@ -578,6 +580,7 @@ function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): A
   const adminRecord = isPlainObject(rawAdmin) ? rawAdmin : {};
   const auth = normalizeAdminAuthConfig(adminRecord.auth, env);
   const keys = normalizeAdminKeysConfig(adminRecord.keys);
+  const hub = normalizeAdminHubConfig(adminRecord.hub);
   const audit = normalizeAdminAuditConfig(adminRecord.audit);
   const oidc = normalizeAdminOidcConfig(adminRecord.oidc);
   const http = normalizeAdminHttpConfig(adminRecord.http);
@@ -606,6 +609,12 @@ function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): A
     normalizedAdmin.keys = keys;
   } else if (shouldOmitEmptyAdminKeysConfig(adminRecord.keys)) {
     delete normalizedAdmin.keys;
+  }
+
+  if (hub) {
+    normalizedAdmin.hub = hub;
+  } else if (shouldOmitEmptyAdminHubConfig(adminRecord.hub)) {
+    delete normalizedAdmin.hub;
   }
 
   if (audit) {
@@ -696,6 +705,48 @@ function shouldOmitEmptyAdminKeysConfig(rawKeys: unknown): boolean {
   }
 
   return rawKeys.storePath === undefined && rawKeys.rotationGracePeriodMs === undefined;
+}
+
+function normalizeAdminHubConfig(rawHub: unknown): AdminHubConfig | undefined {
+  if (!isPlainObject(rawHub)) {
+    return undefined;
+  }
+
+  const hasUrl = rawHub.url !== undefined;
+  const url = typeof rawHub.url === 'string' ? rawHub.url.trim() : '';
+  const hasHeartbeatIntervalMs = rawHub.heartbeatIntervalMs !== undefined;
+  const heartbeatIntervalMs = Number.isInteger(rawHub.heartbeatIntervalMs)
+    ? rawHub.heartbeatIntervalMs as number
+    : undefined;
+
+  if (!hasUrl && !hasHeartbeatIntervalMs) {
+    return undefined;
+  }
+
+  if (!url) {
+    return undefined;
+  }
+
+  if (hasHeartbeatIntervalMs && heartbeatIntervalMs === undefined) {
+    return undefined;
+  }
+
+  return {
+    url,
+    heartbeatIntervalMs: heartbeatIntervalMs ?? DEFAULT_ADMIN_HUB_HEARTBEAT_INTERVAL_MS,
+  };
+}
+
+function shouldOmitEmptyAdminHubConfig(rawHub: unknown): boolean {
+  if (rawHub === undefined) {
+    return true;
+  }
+
+  if (!isPlainObject(rawHub)) {
+    return false;
+  }
+
+  return rawHub.url === undefined && rawHub.heartbeatIntervalMs === undefined;
 }
 
 function normalizeAdminAuditConfig(rawAudit: unknown): AdminAuditConfig | undefined {

@@ -598,6 +598,63 @@ describe('validateConfig', () => {
     );
   });
 
+  it('accepts admin hub heartbeat config', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        hub: {
+          url: 'https://fleet.example.com/hub',
+          heartbeatIntervalMs: 45000,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('rejects invalid admin hub URLs', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        hub: {
+          url: 'ftp://fleet.example.com/hub?bad=true',
+          heartbeatIntervalMs: 30000,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/hub/url',
+        }),
+      ]),
+    );
+  });
+
+  it('rejects invalid admin hub heartbeat intervals', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        hub: {
+          url: 'https://fleet.example.com/hub',
+          heartbeatIntervalMs: 0,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/hub/heartbeatIntervalMs',
+        }),
+      ]),
+    );
+  });
+
   it('rejects admin audit config when the HMAC secret is missing', () => {
     const result = validateConfig({
       proxy: { target: 'http://localhost:8080' },

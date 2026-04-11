@@ -585,6 +585,49 @@ admin:
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it('normalizes admin hub config and applies the default heartbeat interval', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-hub-'));
+    const configPath = path.join(tempDir, 'aetheros-hub.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  hub:
+    url: https://fleet.example.com/hub
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin.hub).toEqual({
+      url: 'https://fleet.example.com/hub',
+      heartbeatIntervalMs: 30000,
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('preserves non-empty invalid admin hub config so validation can reject it later', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-invalid-hub-'));
+    const configPath = path.join(tempDir, 'aetheros-invalid-hub.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  hub:
+    url: 42
+    heartbeatIntervalMs: fast
+`.trimStart());
+
+    const config = loadConfig(configPath) as unknown as {
+      admin: {
+        hub?: unknown;
+      };
+    };
+
+    expect(config.admin.hub).toEqual({
+      url: 42,
+      heartbeatIntervalMs: 'fast',
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('preserves non-empty invalid admin auth config so validation can reject it later', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-invalid-auth-'));
     const configPath = path.join(tempDir, 'aetheros-invalid-auth.yaml');

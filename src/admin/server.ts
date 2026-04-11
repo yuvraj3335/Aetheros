@@ -4,12 +4,19 @@ import type { Logger } from 'pino';
 import { createAdminAuditLog } from './audit-log.js';
 import { resolveConfiguredAdminApiKeyRegistrations } from './auth.js';
 import { AdminLifecycleTracker } from './lifecycle.js';
+import {
+  buildAdvertisedAdminUrl,
+  createAdminHubHeartbeat,
+  type AdminHubHeartbeatHandle,
+} from './hub-heartbeat.js';
 import { createAdminKeyStore, type AdminKeyStore } from './key-store.js';
 import { clearAdminOidcSessions } from './oidc-auth.js';
 import { createAdminApp } from './app.js';
 import { createAdminBootstrap, type AdminBootstrapOptions } from './bootstrap.js';
 import { registerAdminRoutes } from './routes/index.js';
 import { stopAdminApp } from './shutdown.js';
+
+const AETHEROS_VERSION = '1.0.0';
 
 export interface AdminServerOptions extends AdminBootstrapOptions {
   port?: number;
@@ -25,8 +32,10 @@ export class AdminServer {
   private readonly tlsEnabled: boolean;
   private readonly lifecycleTracker = new AdminLifecycleTracker();
   private readonly keyStoreInstance: AdminKeyStore;
+  private readonly instanceId = randomUUID();
   private readonly oidcSessionNamespace = randomUUID();
   private stopPromise: Promise<void> | null = null;
+  private hubHeartbeat: AdminHubHeartbeatHandle | null = null;
 
   constructor(options: AdminServerOptions) {
     this.options = options;
@@ -64,6 +73,7 @@ export class AdminServer {
 
     await this.app.listen({ port, host });
     this.options.logger?.info({ port, host, protocol: this.protocol }, 'Admin API server started');
+    this.startHubHeartbeat(host, port);
   }
 
   async stop(timeoutMs = 30000): Promise<void> {
@@ -98,14 +108,48 @@ export class AdminServer {
   }
 
   private async stopWithTimeout(timeoutMs: number): Promise<void> {
-    await stopAdminApp({
-      app: this.app,
-      lifecycleTracker: this.lifecycleTracker,
+    const hubHeartbeat = this.hubHeartbeat;
+    this.hubHeartbeat = null;
+    await hubHeartbeat?.stop();
+
+    try {
+      await stopAdminApp({
+        app: this.app,
+        lifecycleTracker: this.lifecycleTracker,
+        logger: this.options.logger,
+        timeoutMs,
+      });
+    } finally {
+      clearAdminOidcSessions({
+        sessionNamespace: this.oidcSessionNamespace,
+      });
+    }
+  }
+
+  private startHubHeartbeat(fallbackHost: string, fallbackPort: number): void {
+    const hubConfig = this.options.config?.admin.hub;
+    if (!hubConfig) {
+      return;
+    }
+
+    const address = this.address;
+    const adminUrl = buildAdvertisedAdminUrl(
+      this.protocol,
+      address?.host ?? this.options.config?.admin.host ?? fallbackHost,
+      address?.port ?? fallbackPort,
+    );
+
+    this.hubHeartbeat?.stop().catch(() => undefined);
+    this.hubHeartbeat = createAdminHubHeartbeat({
+      hub: hubConfig,
       logger: this.options.logger,
-      timeoutMs,
+      payload: {
+        instanceId: this.instanceId,
+        adminUrl,
+        version: AETHEROS_VERSION,
+        startedAt: new Date(this.startTime).toISOString(),
+      },
     });
-    clearAdminOidcSessions({
-      sessionNamespace: this.oidcSessionNamespace,
-    });
+    this.hubHeartbeat.start();
   }
 }

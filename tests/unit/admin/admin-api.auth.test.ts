@@ -1290,6 +1290,10 @@ service:
       jwksUri: 'https://idp.example.com/.well-known/jwks.json',
       scopes: ['openid', 'profile', 'email'],
     };
+    harness.config.admin.hub = {
+      url: 'https://fleet.example.com/hub',
+      heartbeatIntervalMs: 45000,
+    };
     harness.config.admin.auditHmacSecret = 'super-secret-audit-key';
     harness.config.admin.audit = {
       filePath: '/var/log/aetheros-admin-audit.log',
@@ -1331,6 +1335,10 @@ service:
       jwksUri: 'https://idp.example.com/.well-known/jwks.json',
       sessionMaxAgeSec: 3600,
       scopes: ['openid', 'profile', 'email'],
+    });
+    expect(res.json().admin.hub).toEqual({
+      url: 'https://fleet.example.com/hub',
+      heartbeatIntervalMs: 45000,
     });
     expect(res.json().admin.auditHmacSecret).toBe('[REDACTED]');
     expect(res.json().admin.audit).toEqual({

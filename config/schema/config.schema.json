@@ -88,6 +88,15 @@
           },
           "additionalProperties": false
         },
+        "hub": {
+          "type": "object",
+          "required": ["url"],
+          "properties": {
+            "url": { "type": "string", "minLength": 1 },
+            "heartbeatIntervalMs": { "type": "integer", "minimum": 1, "default": 30000 }
+          },
+          "additionalProperties": false
+        },
         "audit": {
           "type": "object",
           "properties": {

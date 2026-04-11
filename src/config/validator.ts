@@ -305,6 +305,11 @@ export function validateConfig(config: unknown, options: ValidationOptions = {})
     return { valid: false, errors: adminKeysErrors };
   }
 
+  const adminHubErrors = validateAdminHubConfig(config);
+  if (adminHubErrors.length > 0) {
+    return { valid: false, errors: adminHubErrors };
+  }
+
   const adminAuditErrors = validateAdminAuditConfig(config);
   if (adminAuditErrors.length > 0) {
     return { valid: false, errors: adminAuditErrors };
@@ -939,6 +944,59 @@ function validateAdminKeysConfig(config: unknown): ValidationError[] {
   return errors;
 }
 
+function validateAdminHubConfig(config: unknown): ValidationError[] {
+  if (!config || typeof config !== 'object') {
+    return [];
+  }
+
+  const adminConfig = (config as {
+    admin?: {
+      enabled?: unknown;
+      hub?: {
+        url?: unknown;
+        heartbeatIntervalMs?: unknown;
+      };
+    };
+  }).admin;
+
+  if (adminConfig?.enabled === false) {
+    return [];
+  }
+
+  const hubConfig = adminConfig?.hub;
+  if (!hubConfig || typeof hubConfig !== 'object' || Array.isArray(hubConfig)) {
+    return [];
+  }
+
+  const errors: ValidationError[] = [];
+
+  if (!isNonEmptyString(hubConfig.url)) {
+    errors.push({
+      path: '/admin/hub/url',
+      message: 'must be a non-empty string',
+    });
+  } else {
+    const hubUrlError = validateAdminHubUrl(hubConfig.url);
+    if (hubUrlError) {
+      errors.push(hubUrlError);
+    }
+  }
+
+  if (hubConfig.heartbeatIntervalMs !== undefined) {
+    if (
+      !Number.isInteger(hubConfig.heartbeatIntervalMs)
+      || (hubConfig.heartbeatIntervalMs as number) < 1
+    ) {
+      errors.push({
+        path: '/admin/hub/heartbeatIntervalMs',
+        message: 'must be an integer greater than or equal to 1',
+      });
+    }
+  }
+
+  return errors;
+}
+
 function validateAdminOidcConfig(config: unknown): ValidationError[] {
   if (!config || typeof config !== 'object') {
     return [];
@@ -1286,6 +1344,46 @@ function validateAdminAuditSiemUrl(
     }
 
     return null;
+  }
+
+  return null;
+}
+
+function validateAdminHubUrl(value: string): ValidationError | null {
+  let parsed: URL;
+  try {
+    parsed = parseValidatedTargetUrl(value, { allowInternalTargets: true });
+  } catch (error) {
+    if (!(error instanceof TargetUrlValidationError)) {
+      throw error;
+    }
+
+    switch (error.code) {
+      case 'invalid-url':
+        return {
+          path: '/admin/hub/url',
+          message: 'must be a valid absolute URL',
+        };
+      case 'unsupported-protocol':
+        return {
+          path: '/admin/hub/url',
+          message: 'must use http:// or https://',
+        };
+      case 'credentials-not-allowed':
+        return {
+          path: '/admin/hub/url',
+          message: 'must not include username/password credentials',
+        };
+      case 'internal-target':
+        return null;
+    }
+  }
+
+  if (parsed.search.length > 0 || parsed.hash.length > 0) {
+    return {
+      path: '/admin/hub/url',
+      message: 'must not include query parameters or fragments',
+    };
   }
 
   return null;

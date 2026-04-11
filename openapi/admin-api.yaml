@@ -1889,6 +1889,8 @@ components:
           $ref: '#/components/schemas/AdminAuthConfig'
         keys:
           $ref: '#/components/schemas/AdminKeysConfig'
+        hub:
+          $ref: '#/components/schemas/AdminHubConfig'
         audit:
           $ref: '#/components/schemas/AdminAuditConfig'
         oidc:
@@ -1898,6 +1900,19 @@ components:
         rateLimit:
           $ref: '#/components/schemas/AdminRateLimitConfig'
       required: [port, enabled]
+      additionalProperties: false
+    AdminHubConfig:
+      type: object
+      properties:
+        url:
+          type: string
+          description: Base fleet-hub URL. Aetheros POSTs heartbeats to '{url}/register'.
+        heartbeatIntervalMs:
+          type: integer
+          minimum: 1
+          default: 30000
+          description: Heartbeat cadence in milliseconds. Defaults to 30000 ms.
+      required: [url]
       additionalProperties: false
     AdminAuditConfig:
       type: object

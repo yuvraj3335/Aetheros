@@ -239,6 +239,9 @@ describe('admin OpenAPI integration', () => {
               keys: expect.objectContaining({
                 $ref: '#/components/schemas/AdminKeysConfig',
               }),
+              hub: expect.objectContaining({
+                $ref: '#/components/schemas/AdminHubConfig',
+              }),
               audit: expect.objectContaining({
                 $ref: '#/components/schemas/AdminAuditConfig',
               }),
@@ -262,6 +265,19 @@ describe('admin OpenAPI integration', () => {
               rotationGracePeriodMs: expect.objectContaining({
                 type: 'integer',
                 minimum: 0,
+              }),
+            }),
+          },
+          AdminHubConfig: {
+            required: ['url'],
+            properties: expect.objectContaining({
+              url: expect.objectContaining({
+                type: 'string',
+              }),
+              heartbeatIntervalMs: expect.objectContaining({
+                type: 'integer',
+                minimum: 1,
+                default: 30000,
               }),
             }),
           },

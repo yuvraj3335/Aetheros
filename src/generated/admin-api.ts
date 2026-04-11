@@ -843,10 +843,20 @@ export interface components {
             auditHmacSecret?: string;
             auth?: components["schemas"]["AdminAuthConfig"];
             keys?: components["schemas"]["AdminKeysConfig"];
+            hub?: components["schemas"]["AdminHubConfig"];
             audit?: components["schemas"]["AdminAuditConfig"];
             oidc?: components["schemas"]["AdminOidcConfig"];
             http?: components["schemas"]["AdminHttpConfig"];
             rateLimit?: components["schemas"]["AdminRateLimitConfig"];
+        };
+        AdminHubConfig: {
+            /** @description Base fleet-hub URL. Aetheros POSTs heartbeats to '{url}/register'. */
+            url: string;
+            /**
+             * @description Heartbeat cadence in milliseconds. Defaults to 30000 ms.
+             * @default 30000
+             */
+            heartbeatIntervalMs: number;
         };
         AdminAuditConfig: {
             filePath?: string;
