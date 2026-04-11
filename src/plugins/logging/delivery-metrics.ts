@@ -28,6 +28,7 @@ export class HealthTransitionTracker {
 
   record(summary: LoggingDeliveryHealthSummary): void {
     const now = new Date().toISOString();
+    const activeKeys = new Set<string>();
     for (const channelName of ['default', 'audit'] as const) {
       const channel = summary.channels[channelName];
       if (!channel.enabled) continue;
@@ -36,6 +37,7 @@ export class HealthTransitionTracker {
         if (!transport.configured) continue;
         for (const dest of transport.destinations) {
           const key = `${channelName}/${transportName}/${dest.id}`;
+          activeKeys.add(key);
           const prev = this.previousHealth.get(key);
           if (prev !== undefined && prev !== dest.health) {
             this.transitions.push({
@@ -53,6 +55,12 @@ export class HealthTransitionTracker {
           }
           this.previousHealth.set(key, dest.health);
         }
+      }
+    }
+
+    for (const key of [...this.previousHealth.keys()]) {
+      if (!activeKeys.has(key)) {
+        this.previousHealth.delete(key);
       }
     }
   }

@@ -253,6 +253,31 @@ describe('logging OTLP delivery manager', () => {
     await manager.close();
   });
 
+  it('redacts configured custom auth headers from exposed OTLP runtime state', () => {
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'https://collector.example.com/v1/logs',
+          auth: {
+            type: 'header',
+            header: 'x-tenant-auth',
+            value: 'opaque-secret',
+          },
+        },
+      ],
+      undefined,
+    );
+
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      resolvedConfig: expect.objectContaining({
+        headers: expect.objectContaining({
+          'x-tenant-auth': '[REDACTED]',
+        }),
+      }),
+    }));
+  });
+
   it('surfaces degraded secret posture for missing OTLP auth env refs without throwing', () => {
     delete process.env.MISSING_OTLP_TOKEN;
 
@@ -649,6 +674,58 @@ describe('logging OTLP delivery manager', () => {
       sentEvents: 1,
       retriedBatches: 1,
       health: 'healthy',
+    }));
+
+    await manager.close();
+  });
+
+  it('stops OTLP retries after a destination is paused and restores the interrupted batch', async () => {
+    fetchMock.mockResolvedValue(new Response('busy', { status: 503 }));
+
+    const manager = new OtlpDeliveryManager(
+      [
+        {
+          id: 'otel-main',
+          url: 'http://collector:4318/v1/logs',
+        },
+      ],
+      {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 60_000,
+        },
+        retry: {
+          maxAttempts: 5,
+          initialDelayMs: 20,
+          maxDelayMs: 20,
+        },
+      },
+    );
+
+    await manager.enqueue(createEvent({ requestId: 'pause-during-retry', correlationId: 'pause-during-retry' }));
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    const pause = await manager.control('pause', { destinationId: 'otel-main' });
+    expect(pause.destinations[0]).toEqual(expect.objectContaining({
+      ok: true,
+      changed: true,
+      runtime: expect.objectContaining({
+        paused: true,
+      }),
+    }));
+
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      health: 'paused',
+      queueSize: 1,
+      sentEvents: 0,
+      failedBatches: 0,
+      retriedBatches: 1,
     }));
 
     await manager.close();

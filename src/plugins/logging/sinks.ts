@@ -322,7 +322,7 @@ export function createBufferedHttpLoggingSink(
     }],
     options.delivery,
     {
-      shouldEnqueue: ({ event }) => !event.canonical || matchesOutputRouting(routing, event.canonical),
+      shouldEnqueue: ({ event, routing }) => !event.canonical || matchesOutputRouting(routing, event.canonical),
       createDiagnosticEvent: (output) => ({
         shaped: createBufferedHttpDiagnosticEvent(output.id, profile),
       }),

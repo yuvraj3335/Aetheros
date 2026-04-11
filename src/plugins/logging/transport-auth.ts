@@ -121,15 +121,22 @@ export function sanitizeTransportAuthConfig(
 
 export function sanitizeHeaderRecord(
   headers: Record<string, string> | undefined,
+  additionalSensitiveHeaders: string[] = [],
 ): Record<string, string> | undefined {
   if (!headers) {
     return undefined;
   }
 
+  const explicitHeaders = new Set(
+    additionalSensitiveHeaders
+      .map((header) => header.trim().toLowerCase())
+      .filter((header) => header.length > 0),
+  );
+
   return Object.fromEntries(
     Object.entries(headers).map(([key, value]) => [
       key,
-      isSensitiveHeaderName(key) ? REDACTED_SECRET : value,
+      isSensitiveHeaderName(key) || explicitHeaders.has(key.trim().toLowerCase()) ? REDACTED_SECRET : value,
     ]),
   );
 }

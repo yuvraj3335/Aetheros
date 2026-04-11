@@ -303,6 +303,14 @@ describe('delivery-metrics', () => {
       tracker.record(makeHealthSummary([makeDestination({ health: 'degraded' })]));
       expect(tracker.getTransitions()).toHaveLength(0);
     });
+
+    it('drops health history for destinations removed from the runtime summary', () => {
+      tracker.record(makeHealthSummary([makeDestination({ id: 'dest-1', health: 'healthy' })]));
+      tracker.record(makeHealthSummary([]));
+      tracker.record(makeHealthSummary([makeDestination({ id: 'dest-1', health: 'retrying' })]));
+
+      expect(tracker.getTransitions()).toHaveLength(0);
+    });
   });
 
   describe('sampling metrics', () => {

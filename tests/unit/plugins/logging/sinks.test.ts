@@ -178,6 +178,73 @@ describe('logging sink registry', () => {
     await sink.close();
   });
 
+  it('honors per-destination routing overrides for buffered-http sinks', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 202 }));
+
+    const sink = createBufferedHttpLoggingSink({
+      id: 'audit-errors',
+      url: 'https://logs.example.com/intake',
+      routing: {
+        events: ['http.error'],
+      },
+      delivery: {
+        batch: {
+          maxItems: 1,
+          flushIntervalMs: 1,
+        },
+      },
+    });
+
+    await sink.enqueue(
+      {
+        shaped: { msg: 'request error', eventType: 'http.error' },
+        canonical: {
+          eventType: 'http.error',
+          channel: 'audit',
+          outcome: 'failure',
+          message: 'request error',
+          level: 'error',
+          timestamp: '2026-03-24T10:00:01.000Z',
+          requestId: 'req-124',
+          correlationId: 'corr-124',
+          method: 'GET',
+          path: '/orders',
+          url: '/orders',
+          clientIp: '127.0.0.1',
+          statusCode: 500,
+          service: {
+            serviceName: 'orders-api',
+            serviceVersion: '2.3.4',
+            environment: 'production',
+            hostname: 'host-1',
+          },
+          error: {
+            name: 'Error',
+            message: 'boom',
+          },
+        },
+      },
+      {
+        routingByDestinationId: {
+          'audit-errors': {
+            channels: [],
+            events: ['http.response'],
+            levels: [],
+            outcomes: [],
+          },
+        },
+      },
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sink.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      id: 'audit-errors',
+      filteredEvents: 1,
+    }));
+
+    await sink.close();
+  });
+
   it('supports the built-in Loki profile through the buffered-http sink helper', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
 

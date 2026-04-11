@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P129-T8
+> **Updated:** 2026-04-12 · **Active task:** P129-T9
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -81,6 +81,7 @@
 <!-- Changed 2026-04-12: completed P129-T5 by bounding YAML alias expansion across config imports, warning when native bootstrap imports drop sibling plugins or Fluent Bit HTTP auth features, preserving Datadog host plus Loki bearer-token metadata in translation paths, warning when OTel export omits inline/env TLS secret material, and advancing the active task to P129-T6. -->
 <!-- Changed 2026-04-12: completed P129-T6 by making audit-targeting rules participate in request/response body-capture planning and by ignoring content-type-excluded capture policies when enforcing request-body buffer limits; advanced the active task to P129-T7. -->
 <!-- Changed 2026-04-12: completed P129-T7 by freezing and validating plugin metadata at the registry boundary, aligning generic plugin runtime/preflight/config-history apply contracts across shared/OpenAPI/UI layers, and advancing the active task to P129-T8. -->
+<!-- Changed 2026-04-12: completed P129-T8 by stopping paused OTLP destinations from continuing retry loops, restoring interrupted OTLP batches for later resume, honoring buffered-sink routing overrides during targeted delivery, pruning stale health-transition state when destinations disappear, redacting configured custom auth-header names from exposed delivery runtime state, and advancing the active task to P129-T9. -->
 
 ---
 

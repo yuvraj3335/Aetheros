@@ -194,7 +194,7 @@ export class HttpDeliverySink<TEvent> {
         format: this.output.format,
         compression: this.output.compression,
         timeoutMs: this.output.timeoutMs,
-        headers: sanitizeHeaderRecord(this.output.headers) ?? {},
+        headers: sanitizeHeaderRecord(this.output.headers, [this.output.auth?.header ?? '']) ?? {},
         profileConfig: cloneValue(this.output.profileConfig),
       },
       health: this.resolveHealth(),

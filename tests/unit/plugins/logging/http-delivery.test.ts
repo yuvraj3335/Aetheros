@@ -320,6 +320,31 @@ describe('logging HTTP delivery manager', () => {
     await manager.close();
   });
 
+  it('redacts configured custom auth headers from exposed HTTP runtime state', () => {
+    const manager = new HttpDeliveryManager(
+      [
+        {
+          id: 'generic-main',
+          url: 'https://logs.example.com/intake',
+          auth: {
+            type: 'header',
+            header: 'x-tenant-auth',
+            value: 'opaque-secret',
+          },
+        },
+      ],
+      undefined,
+    );
+
+    expect(manager.getRuntimeState().destinations[0]).toEqual(expect.objectContaining({
+      resolvedConfig: expect.objectContaining({
+        headers: expect.objectContaining({
+          'x-tenant-auth': '[REDACTED]',
+        }),
+      }),
+    }));
+  });
+
   it('resolves Elastic outputs with data-stream defaults', () => {
     const outputs = resolveHttpOutputs([
       {
