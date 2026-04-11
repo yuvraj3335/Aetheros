@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import type { Command } from 'commander';
 import { openUrlInBrowser } from '../browser.js';
 import { startQuickStartFirstLogWatcher } from '../quick-start.js';
@@ -30,11 +31,12 @@ function parseIntegerOption(value: string): number {
 }
 
 function resolveStartupConfigPath(configPath?: string): string | undefined {
-  if (configPath) {
-    return configPath;
+  const explicitPath = trimOption(configPath);
+  if (explicitPath) {
+    return path.resolve(explicitPath);
   }
 
-  return fs.existsSync(DEFAULT_CONFIG_PATH) ? DEFAULT_CONFIG_PATH : undefined;
+  return fs.existsSync(DEFAULT_CONFIG_PATH) ? path.resolve(DEFAULT_CONFIG_PATH) : undefined;
 }
 
 function trimOption(value: string | undefined): string | undefined {

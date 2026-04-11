@@ -162,6 +162,54 @@ describe('ProxyManager', () => {
     expect(receivedHeaders['x-keep-this']).toBe('expected');
   });
 
+  it('rejects CRLF characters in forwarded host headers', async () => {
+    const { server: backend, port: backendPort } = await startTestBackend((_req, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(backend);
+
+    const proxy = new ProxyManager({
+      target: `http://127.0.0.1:${backendPort}`,
+      changeOrigin: false,
+    });
+    proxies.push(proxy);
+
+    const result = await new Promise<{ error?: Error; cleanup: () => void }>((resolve) => {
+      const frontServer = http.createServer(async (req, res) => {
+        const ctx = createContext(req, res, {});
+        req.headers.host = 'backend.example\r\nx-injected: yep';
+
+        try {
+          await proxy.forward(ctx);
+          res.writeHead(200);
+          res.end();
+          resolve({ cleanup: () => frontServer.close() });
+        } catch (error) {
+          res.writeHead(400);
+          res.end();
+          resolve({ error: error as Error, cleanup: () => frontServer.close() });
+        }
+      });
+      servers.push(frontServer);
+
+      frontServer.listen(0, '127.0.0.1', () => {
+        const addr = frontServer.address() as { port: number };
+        http.get({
+          hostname: '127.0.0.1',
+          port: addr.port,
+          path: '/header-injection',
+          headers: { host: `localhost:${addr.port}` },
+        }, (response) => {
+          response.resume();
+        });
+      });
+    });
+
+    result.cleanup();
+    expect(result.error?.message).toBe('Invalid Host header value: CRLF characters are not allowed');
+  });
+
   it('should preserve a target base path when forwarding requests', async () => {
     const { server: backend, port: backendPort } = await startTestBackend((req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });

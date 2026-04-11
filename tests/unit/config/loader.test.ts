@@ -278,10 +278,68 @@ admin:
         {
           name: 'ops-viewer',
           role: 'viewer',
-          valueFile: './viewer.key',
+          valueFile: path.join(tempDir, 'viewer.key'),
         },
       ],
     });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('normalizes admin mTLS file references relative to the config file directory', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-mtls-'));
+    const configPath = path.join(tempDir, 'aetheros-mtls.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  auth:
+    mtls:
+      certFile: './certs/server.pem'
+      keyFile: './certs/server-key.pem'
+      caFile: './certs/ca.pem'
+      passphraseFile: './certs/passphrase.txt'
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin.auth?.mtls).toEqual({
+      certFile: path.join(tempDir, 'certs', 'server.pem'),
+      keyFile: path.join(tempDir, 'certs', 'server-key.pem'),
+      caFile: path.join(tempDir, 'certs', 'ca.pem'),
+      passphraseFile: path.join(tempDir, 'certs', 'passphrase.txt'),
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('rejects admin API key file references that escape the config directory', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-auth-traversal-'));
+    const configPath = path.join(tempDir, 'aetheros-auth-traversal.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  auth:
+    apiKeys:
+      - name: 'ops-primary'
+        valueFile: '../outside.key'
+`.trimStart());
+
+    expect(() => loadConfig(configPath)).toThrow('admin.auth.apiKeys[0].valueFile path "../outside.key" must stay within the config directory');
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('rejects admin mTLS file references that escape the config directory', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-mtls-traversal-'));
+    const configPath = path.join(tempDir, 'aetheros-mtls-traversal.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  auth:
+    mtls:
+      certFile: '../certs/server.pem'
+      keyFile: './certs/server-key.pem'
+      caFile: './certs/ca.pem'
+`.trimStart());
+
+    expect(() => loadConfig(configPath)).toThrow('admin.auth.mtls.certFile path "../certs/server.pem" must stay within the config directory');
 
     fs.rmSync(tempDir, { recursive: true, force: true });
   });

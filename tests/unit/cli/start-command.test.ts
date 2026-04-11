@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Command } from 'commander';
+import path from 'node:path';
 
 const {
   existsSyncMock,
@@ -134,13 +135,27 @@ describe('start CLI command', () => {
 
     await program.parseAsync(['node', 'aetheros', 'start']);
 
-    expect(fromConfigMock).toHaveBeenCalledWith('config/default.yaml', {
+    expect(fromConfigMock).toHaveBeenCalledWith(path.resolve('config/default.yaml'), {
       port: undefined,
       host: undefined,
     });
     expect(fromConfigObjectMock).not.toHaveBeenCalled();
     expect(openUrlInBrowserMock).not.toHaveBeenCalled();
     expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Aetheros is running'));
+  });
+
+  it('resolves explicit --config paths before bootstrapping from disk', async () => {
+    fromConfigMock.mockReturnValue(createServerInstance({ admin: { enabled: false, port: 9090 } }));
+
+    const program = new Command();
+    registerStartCommand(program);
+
+    await program.parseAsync(['node', 'aetheros', 'start', '--config', './configs/aetheros.yaml']);
+
+    expect(fromConfigMock).toHaveBeenCalledWith(path.resolve('./configs/aetheros.yaml'), {
+      port: undefined,
+      host: undefined,
+    });
   });
 
   it('boots env-driven quick-start mode through a resolved config object', async () => {

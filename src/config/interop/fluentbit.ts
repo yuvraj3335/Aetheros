@@ -265,7 +265,7 @@ function translateFluentBitDatadog(
     }),
   };
 
-  const tls = mapFluentBitTlsConfig(block);
+  const tls = mapFluentBitTlsConfig(block, warnings, outputId);
   if (tls) {
     output.tls = tls;
   }
@@ -298,7 +298,7 @@ function translateFluentBitElastic(
     output.auth = auth;
   }
 
-  const tls = mapFluentBitTlsConfig(block);
+  const tls = mapFluentBitTlsConfig(block, warnings, outputId);
   if (tls) {
     output.tls = tls;
   }
@@ -336,7 +336,7 @@ function translateFluentBitLoki(
     output.headers = headers;
   }
 
-  const tls = mapFluentBitTlsConfig(block);
+  const tls = mapFluentBitTlsConfig(block, warnings, outputId);
   if (tls) {
     output.tls = tls;
   }
@@ -400,7 +400,7 @@ function translateFluentBitSplunk(
     output.headers = headers;
   }
 
-  const tls = mapFluentBitTlsConfig(block);
+  const tls = mapFluentBitTlsConfig(block, warnings, outputId);
   if (tls) {
     output.tls = tls;
   }
@@ -434,7 +434,7 @@ function translateFluentBitHttp(
     output.auth = auth;
   }
 
-  const tls = mapFluentBitTlsConfig(block);
+  const tls = mapFluentBitTlsConfig(block, warnings, outputId);
   if (tls) {
     output.tls = tls;
   }
@@ -446,14 +446,28 @@ function translateFluentBitHttp(
   return output;
 }
 
-function mapFluentBitTlsConfig(block: FluentBitBlock): TransportTlsConfig | undefined {
+function mapFluentBitTlsConfig(
+  block: FluentBitBlock,
+  warnings: string[],
+  outputId: string,
+): TransportTlsConfig | undefined {
   const tlsEnabled = readBooleanish(readFluentBitString(block, 'tls'));
   const verifySetting = readBooleanish(readFluentBitString(block, 'tls.verify'));
+  const tlsFileFields = [
+    'tls.ca_file',
+    'tls.crt_file',
+    'tls.cert_file',
+    'tls.key_file',
+  ].filter((field) => readFluentBitString(block, field));
+
+  if (tlsFileFields.length > 0) {
+    warnings.push(
+      `Fluent Bit output "${outputId}" referenced ${tlsFileFields.join(', ')}, but Aetheros import does not preserve host file paths. Reconfigure TLS file-backed material after import using inline or env-backed secrets.`,
+    );
+  }
+
   const tls = compactObject({
     verify: tlsEnabled === true && verifySetting === false ? false : undefined,
-    caFile: readFluentBitString(block, 'tls.ca_file'),
-    certFile: readFluentBitString(block, 'tls.crt_file') ?? readFluentBitString(block, 'tls.cert_file'),
-    keyFile: readFluentBitString(block, 'tls.key_file'),
   });
 
   return Object.keys(tls).length > 0 ? tls : undefined;

@@ -145,6 +145,38 @@ service:
     });
   });
 
+  it('drops Fluent Bit TLS file references and warns that they must be reconfigured manually', () => {
+    const imported = importLoggingConfig('fluentbit', `
+[OUTPUT]
+  Name http
+  Host logs.example.com
+  TLS On
+  tls.ca_file ../certs/ca.pem
+  tls.crt_file ./certs/client.pem
+  tls.key_file ./certs/client-key.pem
+`);
+
+    expect(imported.config).toMatchObject({
+      preset: 'service',
+      outputs: {
+        http: [
+          {
+            id: 'http-1',
+            profile: 'generic',
+            url: 'https://logs.example.com:443/',
+          },
+        ],
+      },
+    });
+    expect(imported.config.outputs?.http?.[0]?.tls).toBeUndefined();
+    expect(imported.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('does not preserve host file paths'),
+      expect.stringContaining('tls.ca_file'),
+      expect.stringContaining('tls.crt_file'),
+      expect.stringContaining('tls.key_file'),
+    ]));
+  });
+
   it('exports Aetheros logging config as an OTel Collector fragment with env references and warnings', () => {
     const config: LoggingConfig = {
       preset: 'service',

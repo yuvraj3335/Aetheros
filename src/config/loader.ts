@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import type {
   AdminAuthFailureRateLimitConfig,
@@ -31,6 +32,7 @@ const ALLOWED_ENV_OVERRIDES = {
 } as const;
 const ENV_BOOTSTRAP_WARNING_CODE = 'AETHEROS_ENV_BOOTSTRAP';
 const YAML_ALIAS_LIMIT = 50;
+const ADMIN_MTLS_FILE_FIELDS = ['caFile', 'certFile', 'keyFile', 'passphraseFile'] as const;
 
 type LoggingOutputRecord = Record<string, unknown>;
 
@@ -48,7 +50,8 @@ function trimEnvValue(value: string | undefined): string | undefined {
 }
 
 export function loadConfigFile(filePath: string): Record<string, unknown> {
-  const content = fs.readFileSync(filePath, 'utf-8');
+  const resolvedFilePath = path.resolve(filePath);
+  const content = fs.readFileSync(resolvedFilePath, 'utf-8');
   if (content.trim() === '') {
     return {};
   }
@@ -69,7 +72,85 @@ export function loadConfigFile(filePath: string): Record<string, unknown> {
     throw new Error('Configuration root must be a YAML mapping/object');
   }
 
+  normalizeBootstrapSecretFileReferences(parsed, resolvedFilePath);
   return parsed;
+}
+
+function normalizeBootstrapSecretFileReferences(
+  raw: Record<string, unknown>,
+  configFilePath: string,
+): void {
+  const admin = raw.admin;
+  if (!isPlainObject(admin)) {
+    return;
+  }
+
+  const auth = admin.auth;
+  if (!isPlainObject(auth)) {
+    return;
+  }
+
+  const apiKeys = auth.apiKeys;
+  if (Array.isArray(apiKeys)) {
+    for (const [index, candidate] of apiKeys.entries()) {
+      if (!isPlainObject(candidate) || typeof candidate.valueFile !== 'string') {
+        continue;
+      }
+
+      candidate.valueFile = normalizeConfigBoundFilePath(
+        configFilePath,
+        candidate.valueFile,
+        `admin.auth.apiKeys[${index}].valueFile`,
+      );
+    }
+  }
+
+  const mtls = auth.mtls;
+  if (!isPlainObject(mtls)) {
+    return;
+  }
+
+  for (const field of ADMIN_MTLS_FILE_FIELDS) {
+    if (typeof mtls[field] !== 'string') {
+      continue;
+    }
+
+    mtls[field] = normalizeConfigBoundFilePath(
+      configFilePath,
+      mtls[field] as string,
+      `admin.auth.mtls.${field}`,
+    );
+  }
+}
+
+function normalizeConfigBoundFilePath(
+  configFilePath: string,
+  configuredPath: string,
+  label: string,
+): string {
+  const trimmed = configuredPath.trim();
+  if (!trimmed) {
+    return trimmed;
+  }
+
+  if (path.isAbsolute(trimmed)) {
+    return path.normalize(trimmed);
+  }
+
+  const configDir = path.dirname(configFilePath);
+  const resolvedPath = path.resolve(configDir, trimmed);
+  const relativeToConfigDir = path.relative(configDir, resolvedPath);
+  const escapesConfigDir = relativeToConfigDir === '..'
+    || relativeToConfigDir.startsWith(`..${path.sep}`)
+    || path.isAbsolute(relativeToConfigDir);
+
+  if (escapesConfigDir) {
+    throw new Error(
+      `${label} path "${configuredPath}" must stay within the config directory "${configDir}"`,
+    );
+  }
+
+  return resolvedPath;
 }
 
 function getEnvOverrides(): Record<string, string> {

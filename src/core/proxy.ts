@@ -39,6 +39,7 @@ const HOP_BY_HOP_HEADERS = new Set([
   'transfer-encoding',
   'upgrade',
 ]);
+const INVALID_HEADER_VALUE_PATTERN = /[\r\n]/;
 
 function getConnectionTokens(connectionHeader: string | string[] | undefined): Set<string> {
   const tokens = new Set<string>();
@@ -147,6 +148,16 @@ function createProxyStreamError(message: string): Error {
   return error;
 }
 
+function assertSafeHeaderValue(
+  headerName: string,
+  value: string | string[] | undefined,
+): void {
+  const values = Array.isArray(value) ? value : value !== undefined ? [value] : [];
+  if (values.some((entry) => INVALID_HEADER_VALUE_PATTERN.test(entry))) {
+    throw new Error(`Invalid ${headerName} header value: CRLF characters are not allowed`);
+  }
+}
+
 export class ProxyManager {
   private defaultTarget: URL;
   private timeout: number;
@@ -190,6 +201,8 @@ export class ProxyManager {
       if (this.changeOrigin) {
         headers.host = parsed.host;
       }
+
+      assertSafeHeaderValue('Host', headers.host);
 
       const startTime = process.hrtime.bigint();
       const requestImpl = parsed.protocol === 'https:' ? https.request : http.request;
