@@ -46,6 +46,7 @@
     "dist",
     "config/default.yaml",
     "config/schema",
+    "openapi/admin-api.yaml",
     "README.md",
     "SECURITY.md",
     "sbom"

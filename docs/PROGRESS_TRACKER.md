@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-12
-> **Current Phase:** P129 — Backend and platform bug-bounty audit and remediation
-> **Current Task:** P129-T11 — OpenAPI/scripts/deploy/integration/packaging final sweep
-> **Overall Status:** 23 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P84 — Test coverage expansion for enterprise scenarios
+> **Current Task:** P84-T1 — Playwright E2E under admin auth
+> **Overall Status:** 22 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -36,8 +36,8 @@
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
-| P129 | Backend and platform bug-bounty audit and remediation | 1 |
-| Total | Active roadmap | 23 |
+| P129 | Backend and platform bug-bounty audit and remediation | 0 |
+| Total | Active roadmap | 22 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P129-T11 OpenAPI/scripts/deploy/integration/packaging final sweep | done | 2026-04-12 | 2026-04-12 | `package.json`, `Dockerfile`, `tests/unit/packaging/{dockerfile,npm-package}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/packaging/*.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Completed the required `Bug review` + `BUG FIX followup` for the platform final sweep by restoring the runtime OpenAPI spec to both published distribution paths, adding a packed-tarball regression for `openapi/admin-api.yaml`, and copying the spec into the runtime Docker image so packaged installs and containers can still build admin route schemas and serve `/api-docs`. |
 | P129-T10 CLI/startup/browser/api-client audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/cli/{api-client,commands/start}.ts`, `tests/unit/cli/{api-client,start-command}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/cli/*.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the CLI/startup slice by making explicit `--config` startup paths win over quick-start `--target` flags, using the actual bound admin port when quick-start advertises or opens the operator UI after an ephemeral `admin.port: 0` bind, and rejecting interrupted admin API response streams instead of leaving CLI requests hung indefinitely. |
 | P129-T9 Logging runtime/config/simulation/spillover audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/plugins/logging/{config-resolution,delivery-spillover,event-inspector,http-delivery-sink,otlp-delivery-sink,preflight,simulation}.ts`, `tests/unit/plugins/logging/{delivery-spillover,event-inspector,plugin-config-contract,plugin-simulation-privacy,preflight}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/plugins/logging/preflight.test.ts tests/unit/plugins/logging/plugin-lifecycle.test.ts tests/unit/plugins/logging/plugin-delivery-runtime.test.ts tests/unit/plugins/logging/plugin-config-contract.test.ts tests/unit/plugins/logging/plugin-simulation-privacy.test.ts tests/unit/plugins/logging/processors.test.ts tests/unit/plugins/logging/routing.test.ts tests/unit/plugins/logging/event-inspector.test.ts tests/unit/plugins/logging/delivery-spillover.test.ts tests/unit/plugins/logging/masking.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the logging runtime slice by rejecting invalid inspector/body/sampling numeric inputs before runtime init, fixing connectivity-preflight skipped-probe accounting, keeping spillover replay/purge state truthful when disk deletes fail, and hardening simulator snapshots against cyclic request-state values plus sample events that previously carried impossible request/response fields for their event type. |
 | P129-T8 Logging delivery transport/sink/security audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/plugins/logging/{http-delivery-sink,otlp-delivery-sink,sinks,delivery-metrics,transport-auth}.ts`, `tests/unit/plugins/logging/{http-delivery,otlp-delivery,sinks,delivery-metrics,transport-auth}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/plugins/logging/transport-auth.test.ts`; `npx vitest run tests/unit/plugins/logging/http-delivery.test.ts tests/unit/plugins/logging/otlp-delivery.test.ts tests/unit/plugins/logging/sinks.test.ts tests/unit/plugins/logging/transports.test.ts tests/unit/plugins/logging/transport-security.test.ts tests/unit/plugins/logging/delivery-thresholds.test.ts tests/unit/plugins/logging/delivery-metrics.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the logging delivery hot path by stopping paused OTLP destinations from continuing in-flight retry loops, restoring interrupted OTLP in-memory batches for later resume, honoring buffered-sink routing overrides during targeted delivery, pruning stale health-transition state when destinations disappear or reappear, and redacting configured custom auth-header names from exposed HTTP/OTLP runtime state so operator-visible delivery diagnostics cannot leak secret-bearing headers. |
@@ -266,4 +267,3 @@ Every `P129` slice requires both a `Bug review` pass and a `BUG FIX followup` pa
 |------|--------|-----|-------|
 | P129-T2 Admin routes/services/SSE/config-history audit + cleanup | done | P129-T1 | Completed the required `Bug review` + `BUG FIX followup`; restored raw config exports, re-shared the admin mutation queue across plugin/rule writes, and rejected contradictory event status ranges before runtime queries. |
 | P129-T6 Rules engine/policy resolution audit + cleanup | done | P129-T5 | Completed the required `Bug review` + `BUG FIX followup`; audit-targeting rules now participate in request/response body-capture planning, and request-body capture limits now ignore content-type-excluded policies. |
-| P129-T11 OpenAPI/scripts/deploy/integration/packaging final sweep | pending | P129-T10 | `openapi/admin-api.yaml` (3468), scripts, deploy manifests, integration harnesses, packaging tests — final backend/platform consistency sweep; also covers all new endpoints introduced in P130–P135 |

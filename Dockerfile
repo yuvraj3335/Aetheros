@@ -24,6 +24,7 @@ COPY --from=build /app/package*.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/config ./config
+COPY --from=build /app/openapi ./openapi
 
 RUN mkdir -p /app/data /app/logs \
   && chown -R node:node /app

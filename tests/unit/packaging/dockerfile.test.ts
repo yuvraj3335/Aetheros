@@ -13,6 +13,7 @@ describe('Dockerfile packaging', () => {
     expect(dockerfile).toContain('HEALTHCHECK');
     expect(dockerfile).toContain('EXPOSE 3000 9090');
     expect(dockerfile).toContain('USER node');
+    expect(dockerfile).toContain('COPY --from=build /app/openapi ./openapi');
     expect(dockerfile).toContain('ENTRYPOINT ["dumb-init", "--"]');
     expect(dockerfile).toContain('CMD ["node", "dist/cli/index.js", "--no-open"]');
   });

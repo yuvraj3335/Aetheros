@@ -97,6 +97,12 @@
 |-------|-------------|-----------|
 | P128 | Closed the bounded quality-remediation wave by clearing the final repo-wide type drift across shared React JSX annotations, admin/logging helper contracts, and residual CLI/core/plugin test fixtures, leaving the repo on a clean lint/type/build/test baseline for `P129` | 2026-04-11 |
 
+## Backend and Platform Bug-Bounty Audit and Remediation (P129)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P129 | Closed the backend/platform bug-bounty wave by auditing admin, core, config, delivery, CLI, contract, deploy, integration, and packaging surfaces end to end, including the final fix that restores the runtime OpenAPI spec in published npm and Docker artifacts so packaged installs can still build admin schemas and serve `/api-docs` | 2026-04-12 |
+
 ## Backend–UI Integration Completeness (P130)
 
 | Phase | What shipped | Completed |

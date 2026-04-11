@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P129-T11
+> **Updated:** 2026-04-12 · **Active task:** P84-T1
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -84,6 +84,7 @@
 <!-- Changed 2026-04-12: completed P129-T8 by stopping paused OTLP destinations from continuing retry loops, restoring interrupted OTLP batches for later resume, honoring buffered-sink routing overrides during targeted delivery, pruning stale health-transition state when destinations disappear, redacting configured custom auth-header names from exposed delivery runtime state, and advancing the active task to P129-T9. -->
 <!-- Changed 2026-04-12: completed P129-T9 by rejecting invalid logging inspector/body/sampling numeric inputs before runtime init, fixing connectivity-preflight skip accounting, preserving spillover backlog when disk deletes fail during replay/purge, hardening simulator snapshots against cyclic request state plus impossible event-shape fields, and advancing the active task to P129-T10. -->
 <!-- Changed 2026-04-12: completed P129-T10 by making explicit --config startup paths override quick-start --target flags, using the actual bound admin port for quick-start UI URLs after ephemeral admin binds, rejecting interrupted admin API response streams instead of hanging CLI calls, and advancing the active task to P129-T11. -->
+<!-- Changed 2026-04-12: completed P129-T11 by shipping the runtime OpenAPI spec in published npm and Docker artifacts, locking the distribution paths with packaging regressions, and advancing the active task to P84-T1. -->
 
 ---
 
