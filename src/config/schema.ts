@@ -27,6 +27,8 @@ export interface AdminConfig {
   host?: string;
   enabled: boolean;
   auth?: AdminAuthConfig;
+  auditHmacSecret?: string;
+  audit?: AdminAuditConfig;
   oidc?: AdminOidcConfig;
   http?: AdminHttpConfig;
   rateLimit?: AdminRateLimitConfig;
@@ -61,6 +63,11 @@ export interface AdminOidcConfig {
   adminGroup?: string;
   viewerGroup?: string;
   scopes?: string[];
+}
+
+export interface AdminAuditConfig {
+  filePath?: string;
+  maxSizeBytes?: number;
 }
 
 export interface AdminCorsConfig {

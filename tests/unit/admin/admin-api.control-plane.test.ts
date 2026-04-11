@@ -1,6 +1,10 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { load } from 'js-yaml';
 import { MAX_PROXY_TIMEOUT_MS } from '../../../src/config/schema.js';
+import { verifyAdminAuditEntryHmac } from '../../../src/admin/audit-log.js';
 import {
   createGeneratedTlsAssets,
   type GeneratedTlsAssets,
@@ -13,6 +17,7 @@ import {
 describe('Admin API control plane', () => {
   let harness: AdminApiHarness;
   let tlsAssets: GeneratedTlsAssets | null = null;
+  let auditDir: string | null = null;
 
   beforeEach(async () => {
     harness = await createAdminApiHarness();
@@ -22,6 +27,10 @@ describe('Admin API control plane', () => {
     await harness.cleanup();
     tlsAssets?.cleanup();
     tlsAssets = null;
+    if (auditDir) {
+      fs.rmSync(auditDir, { recursive: true, force: true });
+      auditDir = null;
+    }
   });
 
   it('returns health status', async () => {
@@ -210,6 +219,59 @@ describe('Admin API control plane', () => {
     expect(res.statusCode).toBe(200);
     expect(harness.registry.getConfig('logging')).toEqual({ preset: 'dev' });
     expect(harness.config.plugins.logging?.config).toEqual({ preset: 'dev' });
+  });
+
+  it('writes a signed audit-log entry for successful admin mutations', async () => {
+    auditDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-audit-route-'));
+    const auditFilePath = path.join(auditDir, 'admin-audit.log');
+    harness.config.admin.auditHmacSecret = 'audit-secret';
+    harness.config.admin.audit = {
+      filePath: auditFilePath,
+      maxSizeBytes: 4096,
+    };
+    await harness.restartAdmin();
+
+    const res = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      remoteAddress: '203.0.113.42',
+      payload: {
+        proxy: {
+          timeout: 4500,
+        },
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+
+    const lines = fs.readFileSync(auditFilePath, 'utf8').trim().split('\n');
+    expect(lines).toHaveLength(1);
+    const entry = JSON.parse(lines[0]) as {
+      actor: string;
+      action: string;
+      before: { proxy: { timeout: number } };
+      after: { proxy: { timeout: number } };
+      sourceIp: string;
+      hmac: string;
+      timestamp: string;
+    };
+
+    expect(entry).toMatchObject({
+      actor: 'anonymous',
+      action: 'updateConfig',
+      before: {
+        proxy: {
+          timeout: 30000,
+        },
+      },
+      after: {
+        proxy: {
+          timeout: 4500,
+        },
+      },
+      sourceIp: '203.0.113.42',
+    });
+    expect(verifyAdminAuditEntryHmac(entry, 'audit-secret')).toBe(true);
   });
 
   it('lists built-in recipes and applies them through /recipes/apply', async () => {

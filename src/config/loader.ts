@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import type {
+  AdminAuditConfig,
   AdminAuthFailureRateLimitConfig,
   AdminConfig,
   AdminApiKeyConfig,
@@ -86,6 +87,11 @@ function normalizeBootstrapSecretFileReferences(
     return;
   }
 
+  const audit = admin.audit;
+  if (isPlainObject(audit) && typeof audit.filePath === 'string') {
+    audit.filePath = resolveConfigRelativeFilePath(configFilePath, audit.filePath);
+  }
+
   const auth = admin.auth;
   if (!isPlainObject(auth)) {
     return;
@@ -152,6 +158,22 @@ function normalizeConfigBoundFilePath(
   }
 
   return resolvedPath;
+}
+
+function resolveConfigRelativeFilePath(
+  configFilePath: string,
+  configuredPath: string,
+): string {
+  const trimmed = configuredPath.trim();
+  if (!trimmed) {
+    return trimmed;
+  }
+
+  if (path.isAbsolute(trimmed)) {
+    return path.normalize(trimmed);
+  }
+
+  return path.resolve(path.dirname(configFilePath), trimmed);
 }
 
 function getEnvOverrides(): Record<string, string> {
@@ -521,6 +543,7 @@ function normalizePlugins(rawPlugins: unknown): PluginsConfig {
 function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): AdminConfig {
   const adminRecord = isPlainObject(rawAdmin) ? rawAdmin : {};
   const auth = normalizeAdminAuthConfig(adminRecord.auth, env);
+  const audit = normalizeAdminAuditConfig(adminRecord.audit);
   const oidc = normalizeAdminOidcConfig(adminRecord.oidc);
   const http = normalizeAdminHttpConfig(adminRecord.http);
   const rateLimit = normalizeAdminRateLimitConfig(adminRecord.rateLimit);
@@ -529,10 +552,25 @@ function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): A
     ...(adminRecord as Partial<AdminConfig>),
   };
 
+  const auditHmacSecret = typeof adminRecord.auditHmacSecret === 'string'
+    ? adminRecord.auditHmacSecret.trim()
+    : undefined;
+  if (auditHmacSecret) {
+    normalizedAdmin.auditHmacSecret = auditHmacSecret;
+  } else if (typeof adminRecord.auditHmacSecret === 'string') {
+    delete normalizedAdmin.auditHmacSecret;
+  }
+
   if (auth) {
     normalizedAdmin.auth = auth;
   } else if (shouldOmitEmptyAdminAuthConfig(adminRecord.auth)) {
     delete normalizedAdmin.auth;
+  }
+
+  if (audit) {
+    normalizedAdmin.audit = audit;
+  } else if (shouldOmitEmptyAdminAuditConfig(adminRecord.audit)) {
+    delete normalizedAdmin.audit;
   }
 
   if (oidc) {
@@ -586,6 +624,39 @@ function shouldOmitEmptyAdminAuthConfig(rawAuth: unknown): boolean {
   return (apiKeys === undefined || (Array.isArray(apiKeys) && apiKeys.length === 0))
     && rawAuth.requireAuthForReads !== true
     && rawAuth.mtls === undefined;
+}
+
+function normalizeAdminAuditConfig(rawAudit: unknown): AdminAuditConfig | undefined {
+  if (!isPlainObject(rawAudit)) {
+    return undefined;
+  }
+
+  const filePath = typeof rawAudit.filePath === 'string' ? rawAudit.filePath.trim() : '';
+  const maxSizeBytes = Number.isInteger(rawAudit.maxSizeBytes)
+    ? rawAudit.maxSizeBytes as number
+    : undefined;
+
+  if (!filePath && maxSizeBytes === undefined) {
+    return undefined;
+  }
+
+  return {
+    ...(filePath ? { filePath } : {}),
+    ...(maxSizeBytes !== undefined ? { maxSizeBytes } : {}),
+  };
+}
+
+function shouldOmitEmptyAdminAuditConfig(rawAudit: unknown): boolean {
+  if (rawAudit === undefined) {
+    return true;
+  }
+
+  if (!isPlainObject(rawAudit)) {
+    return false;
+  }
+
+  return rawAudit.filePath === undefined
+    && rawAudit.maxSizeBytes === undefined;
 }
 
 function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined {

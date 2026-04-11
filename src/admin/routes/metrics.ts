@@ -9,11 +9,24 @@ import type {
   MetricsTransitionsQuery,
   MetricsTransitionsResponse,
 } from '../../shared/api-types.js';
+import {
+  type AdminAuditLog,
+  buildAdminMutationAuditContext,
+  resolveAdminAuditAction,
+} from '../audit-log.js';
 import { getAdminRouteSchema } from '../openapi.js';
 import type { MetricsService } from '../services/metrics.js';
 import { sendServiceError } from './service-errors.js';
 
-export function registerMetricsRoutes(app: FastifyInstance, metricsService: MetricsService): void {
+export function registerMetricsRoutes(
+  app: FastifyInstance,
+  metricsService: MetricsService,
+  options: {
+    auditLog?: AdminAuditLog;
+  } = {},
+): void {
+  const auditLog = options.auditLog;
+
   app.get<{ Reply: MetricsPrometheusResponse | ApiErrorResponse }>('/metrics', {
     schema: getAdminRouteSchema('getPrometheusMetrics'),
   }, async (_request, reply) => {
@@ -67,7 +80,25 @@ export function registerMetricsRoutes(app: FastifyInstance, metricsService: Metr
     schema: getAdminRouteSchema('muteMetricAlert'),
   }, async (request, reply) => {
     try {
-      return reply.send(metricsService.muteAlert(request.params.id, request.body.durationMs));
+      const beforeAlerts = auditLog?.enabled
+        ? getMetricAlertAuditSnapshot(metricsService, request.params.id)
+        : null;
+      const result = metricsService.muteAlert(request.params.id, request.body.durationMs);
+      if (auditLog?.enabled) {
+        const auditContext = buildAdminMutationAuditContext(request);
+        await auditLog.recordMutation({
+          actor: auditContext.actor,
+          action: resolveAdminAuditAction(request, request.params.id),
+          before: beforeAlerts,
+          after: getMetricAlertAuditSnapshotFromResponse(result, request.params.id),
+          sourceIp: auditContext.sourceIp,
+          requestId: auditContext.requestId,
+          operationId: auditContext.operationId,
+          route: auditContext.route,
+          method: auditContext.method,
+        });
+      }
+      return reply.send(result);
     } catch (error) {
       return sendServiceError(reply, error, { action: 'mute metric alert' });
     }
@@ -81,11 +112,29 @@ export function registerMetricsRoutes(app: FastifyInstance, metricsService: Metr
     schema: getAdminRouteSchema('updateMetricAlertThreshold'),
   }, async (request, reply) => {
     try {
-      return reply.send(await metricsService.updateAlertThreshold(
+      const beforeAlerts = auditLog?.enabled
+        ? getMetricAlertAuditSnapshot(metricsService, request.params.id)
+        : null;
+      const result = await metricsService.updateAlertThreshold(
         request.params.id,
         request.body.value,
         request.adminAuth?.actor,
-      ));
+      );
+      if (auditLog?.enabled) {
+        const auditContext = buildAdminMutationAuditContext(request);
+        await auditLog.recordMutation({
+          actor: auditContext.actor,
+          action: resolveAdminAuditAction(request, request.params.id),
+          before: beforeAlerts,
+          after: getMetricAlertAuditSnapshotFromResponse(result, request.params.id),
+          sourceIp: auditContext.sourceIp,
+          requestId: auditContext.requestId,
+          operationId: auditContext.operationId,
+          route: auditContext.route,
+          method: auditContext.method,
+        });
+      }
+      return reply.send(result);
     } catch (error) {
       return sendServiceError(reply, error, { action: 'update metric alert threshold' });
     }
@@ -94,4 +143,31 @@ export function registerMetricsRoutes(app: FastifyInstance, metricsService: Metr
 
 export function resetMetricsTracker(metricsService?: MetricsService): void {
   metricsService?.reset();
+}
+
+function getMetricAlertAuditSnapshot(
+  metricsService: MetricsService,
+  alertId: string,
+): {
+  alertId: string;
+  alert: ReturnType<MetricsService['getAlerts']>['alerts'][number] | null;
+  summary: ReturnType<MetricsService['getAlerts']>['summary'];
+} {
+  const alerts = metricsService.getAlerts();
+  return getMetricAlertAuditSnapshotFromResponse(alerts, alertId);
+}
+
+function getMetricAlertAuditSnapshotFromResponse(
+  response: ReturnType<MetricsService['getAlerts']>,
+  alertId: string,
+): {
+  alertId: string;
+  alert: ReturnType<MetricsService['getAlerts']>['alerts'][number] | null;
+  summary: ReturnType<MetricsService['getAlerts']>['summary'];
+} {
+  return {
+    alertId,
+    alert: response.alerts.find((alert) => alert.id === alertId) ?? null,
+    summary: response.summary,
+  };
 }

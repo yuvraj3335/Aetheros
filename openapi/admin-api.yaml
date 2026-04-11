@@ -1511,8 +1511,12 @@ components:
           type: string
         enabled:
           type: boolean
+        auditHmacSecret:
+          type: string
         auth:
           $ref: '#/components/schemas/AdminAuthConfig'
+        audit:
+          $ref: '#/components/schemas/AdminAuditConfig'
         oidc:
           $ref: '#/components/schemas/AdminOidcConfig'
         http:
@@ -1520,6 +1524,15 @@ components:
         rateLimit:
           $ref: '#/components/schemas/AdminRateLimitConfig'
       required: [port, enabled]
+      additionalProperties: false
+    AdminAuditConfig:
+      type: object
+      properties:
+        filePath:
+          type: string
+        maxSizeBytes:
+          type: integer
+          minimum: 1
       additionalProperties: false
     AdminApiKeyConfig:
       type: object

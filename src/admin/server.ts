@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
+import { createAdminAuditLog } from './audit-log.js';
 import { AdminLifecycleTracker } from './lifecycle.js';
 import { createAdminApp } from './app.js';
 import { createAdminBootstrap, type AdminBootstrapOptions } from './bootstrap.js';
@@ -30,7 +31,12 @@ export class AdminServer {
     });
     this.app = appRuntime.app;
     this.tlsEnabled = appRuntime.tlsEnabled;
+    const auditLog = createAdminAuditLog({
+      adminConfig: this.options.config?.admin,
+      logger: this.options.logger,
+    });
     registerAdminRoutes(this.app, bootstrap.services, this.lifecycleTracker, {
+      auditLog,
       getAdminConfig: () => this.options.config?.admin,
     });
   }

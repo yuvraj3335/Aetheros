@@ -11,11 +11,28 @@ import type {
   EventsSimulateRequest,
   EventsSimulateResponse,
 } from '../../shared/api-types.js';
+import {
+  type AdminAuditLog,
+  buildAdminMutationAuditContext,
+  resolveAdminAuditAction,
+} from '../audit-log.js';
 import { getAdminRouteSchema } from '../openapi.js';
+import type { PluginService } from '../services/plugins.js';
 import type { EventsService } from '../services/events.js';
 import { sendServiceError } from './service-errors.js';
 
-export function registerEventRoutes(app: FastifyInstance, eventsService: EventsService): void {
+export function registerEventRoutes(
+  app: FastifyInstance,
+  services: {
+    events: EventsService;
+    plugins: PluginService;
+  },
+  options: {
+    auditLog?: AdminAuditLog;
+  } = {},
+): void {
+  const auditLog = options.auditLog;
+
   app.get<{
     Querystring: EventsRecentQuery;
     Reply: EventsRecentResponse | ApiErrorResponse;
@@ -23,7 +40,7 @@ export function registerEventRoutes(app: FastifyInstance, eventsService: EventsS
     schema: getAdminRouteSchema('getRecentEvents'),
   }, async (request, reply) => {
     try {
-      return reply.send(await eventsService.getRecentEvents(request.query));
+      return reply.send(await services.events.getRecentEvents(request.query));
     } catch (error) {
       return sendServiceError(reply, error);
     }
@@ -36,7 +53,7 @@ export function registerEventRoutes(app: FastifyInstance, eventsService: EventsS
     schema: getAdminRouteSchema('getAggregateEvents'),
   }, async (request, reply) => {
     try {
-      return reply.send(await eventsService.getAggregateEvents(request.query));
+      return reply.send(await services.events.getAggregateEvents(request.query));
     } catch (error) {
       return sendServiceError(reply, error);
     }
@@ -44,9 +61,30 @@ export function registerEventRoutes(app: FastifyInstance, eventsService: EventsS
 
   app.delete<{ Reply: EventsClearResponse | ApiErrorResponse }>('/events', {
     schema: getAdminRouteSchema('clearRecentEvents'),
-  }, async (_request, reply) => {
+  }, async (request, reply) => {
     try {
-      return reply.send(await eventsService.clearRecentEvents());
+      const beforeRuntime = auditLog?.enabled
+        ? getLoggingRuntimeAuditSnapshot(services.plugins)
+        : null;
+      const result = await services.events.clearRecentEvents();
+      if (auditLog?.enabled) {
+        const auditContext = buildAdminMutationAuditContext(request);
+        await auditLog.recordMutation({
+          actor: auditContext.actor,
+          action: resolveAdminAuditAction(request),
+          before: beforeRuntime,
+          after: {
+            ...getLoggingRuntimeAuditSnapshot(services.plugins),
+            result,
+          },
+          sourceIp: auditContext.sourceIp,
+          requestId: auditContext.requestId,
+          operationId: auditContext.operationId,
+          route: auditContext.route,
+          method: auditContext.method,
+        });
+      }
+      return reply.send(result);
     } catch (error) {
       return sendServiceError(reply, error);
     }
@@ -66,7 +104,7 @@ export function registerEventRoutes(app: FastifyInstance, eventsService: EventsS
     }
 
     try {
-      return reply.send(await eventsService.simulateEvent(body));
+      return reply.send(await services.events.simulateEvent(body));
     } catch (error) {
       return sendServiceError(reply, error);
     }
@@ -86,9 +124,23 @@ export function registerEventRoutes(app: FastifyInstance, eventsService: EventsS
     }
 
     try {
-      return reply.send(await eventsService.previewPrivacy(body));
+      return reply.send(await services.events.previewPrivacy(body));
     } catch (error) {
       return sendServiceError(reply, error);
     }
   });
+}
+
+function getLoggingRuntimeAuditSnapshot(
+  pluginService: PluginService,
+): {
+  plugin: string;
+  runtime: Record<string, unknown> | null;
+} {
+  const detail = pluginService.getPluginDetail('logging');
+
+  return {
+    plugin: 'logging',
+    runtime: detail.runtime ?? null,
+  };
 }

@@ -543,6 +543,66 @@ describe('validateConfig', () => {
     expect(result.errors).toEqual([]);
   });
 
+  it('rejects admin audit config when the HMAC secret is missing', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        audit: {
+          filePath: '/var/log/aetheros-audit.log',
+          maxSizeBytes: 4096,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/auditHmacSecret',
+          message: expect.stringContaining('admin.audit'),
+        }),
+      ]),
+    );
+  });
+
+  it('rejects admin audit rotation without a configured audit file path', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        auditHmacSecret: 'audit-secret',
+        audit: {
+          maxSizeBytes: 4096,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/audit/maxSizeBytes',
+          message: expect.stringContaining('filePath'),
+        }),
+      ]),
+    );
+  });
+
+  it('accepts admin audit config when the HMAC secret and file settings are valid', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        auditHmacSecret: 'audit-secret',
+        audit: {
+          filePath: '/var/log/aetheros-audit.log',
+          maxSizeBytes: 4096,
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
   it('rejects invalid admin OIDC config', () => {
     const result = validateConfig({
       proxy: { target: 'http://localhost:8080' },

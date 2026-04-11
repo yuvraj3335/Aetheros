@@ -572,6 +572,53 @@ admin:
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it('normalizes admin audit config and resolves relative audit file paths from the config directory', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-audit-'));
+    const configPath = path.join(tempDir, 'aetheros-audit.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  auditHmacSecret: audit-secret
+  audit:
+    filePath: logs/admin-audit.log
+    maxSizeBytes: 4096
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin.auditHmacSecret).toBe('audit-secret');
+    expect(config.admin.audit).toEqual({
+      filePath: path.join(tempDir, 'logs/admin-audit.log'),
+      maxSizeBytes: 4096,
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('preserves non-empty invalid admin audit config so validation can reject it later', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-invalid-audit-'));
+    const configPath = path.join(tempDir, 'aetheros-invalid-audit.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  auditHmacSecret: 42
+  audit:
+    maxSizeBytes: invalid
+`.trimStart());
+
+    const config = loadConfig(configPath) as unknown as {
+      admin: {
+        auditHmacSecret?: unknown;
+        audit?: unknown;
+      };
+    };
+
+    expect(config.admin.auditHmacSecret).toBe(42);
+    expect(config.admin.audit).toEqual({
+      maxSizeBytes: 'invalid',
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('ignores env overrides for removed plugins', () => {
     process.env.AETHEROS_PLUGIN_RATE_LIMIT_MAX_REQUESTS = '10';
 

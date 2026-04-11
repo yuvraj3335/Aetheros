@@ -721,10 +721,16 @@ export interface components {
             port: number;
             host?: string;
             enabled: boolean;
+            auditHmacSecret?: string;
             auth?: components["schemas"]["AdminAuthConfig"];
+            audit?: components["schemas"]["AdminAuditConfig"];
             oidc?: components["schemas"]["AdminOidcConfig"];
             http?: components["schemas"]["AdminHttpConfig"];
             rateLimit?: components["schemas"]["AdminRateLimitConfig"];
+        };
+        AdminAuditConfig: {
+            filePath?: string;
+            maxSizeBytes?: number;
         };
         AdminApiKeyConfig: {
             name: string;

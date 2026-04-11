@@ -10,11 +10,24 @@ import type {
   RuleTestResponse,
   RuleUpdateRequest,
 } from '../../shared/api-types.js';
+import {
+  type AdminAuditLog,
+  buildAdminMutationAuditContext,
+  resolveAdminAuditAction,
+} from '../audit-log.js';
 import { getAdminRouteSchema } from '../openapi.js';
 import type { RulesService } from '../services/rules.js';
 import { sendServiceError } from './service-errors.js';
 
-export function registerRulesRoutes(app: FastifyInstance, rulesService: RulesService): void {
+export function registerRulesRoutes(
+  app: FastifyInstance,
+  rulesService: RulesService,
+  options: {
+    auditLog?: AdminAuditLog;
+  } = {},
+): void {
+  const auditLog = options.auditLog;
+
   app.get<{ Reply: RulesListResponse | ApiErrorResponse }>('/rules', {
     schema: getAdminRouteSchema('listRules'),
   }, async (_request, reply) => {
@@ -59,7 +72,25 @@ export function registerRulesRoutes(app: FastifyInstance, rulesService: RulesSer
     }
 
     try {
-      return reply.status(201).send(await rulesService.createRule(body));
+      const beforeRules = auditLog?.enabled
+        ? rulesService.listRules()
+        : [];
+      const createdRule = await rulesService.createRule(body);
+      if (auditLog?.enabled) {
+        const auditContext = buildAdminMutationAuditContext(request);
+        await auditLog.recordMutation({
+          actor: auditContext.actor,
+          action: resolveAdminAuditAction(request),
+          before: getRuleAuditSnapshot(beforeRules),
+          after: getRuleAuditSnapshot(beforeRules, createdRule, beforeRules.length + 1),
+          sourceIp: auditContext.sourceIp,
+          requestId: auditContext.requestId,
+          operationId: auditContext.operationId,
+          route: auditContext.route,
+          method: auditContext.method,
+        });
+      }
+      return reply.status(201).send(createdRule);
     } catch (error) {
       return sendServiceError(reply, error);
     }
@@ -83,7 +114,25 @@ export function registerRulesRoutes(app: FastifyInstance, rulesService: RulesSer
       }
 
       try {
-        return reply.send(await rulesService.updateRule(request.params.id, body));
+        const beforeRules = auditLog?.enabled
+          ? rulesService.listRules()
+          : [];
+        const updatedRule = await rulesService.updateRule(request.params.id, body);
+        if (auditLog?.enabled) {
+          const auditContext = buildAdminMutationAuditContext(request);
+          await auditLog.recordMutation({
+            actor: auditContext.actor,
+            action: resolveAdminAuditAction(request),
+            before: getRuleAuditSnapshot(beforeRules, undefined, beforeRules.length, request.params.id),
+            after: getRuleAuditSnapshot(beforeRules, updatedRule, beforeRules.length),
+            sourceIp: auditContext.sourceIp,
+            requestId: auditContext.requestId,
+            operationId: auditContext.operationId,
+            route: auditContext.route,
+            method: auditContext.method,
+          });
+        }
+        return reply.send(updatedRule);
       } catch (error) {
         return sendServiceError(reply, error);
       }
@@ -97,9 +146,49 @@ export function registerRulesRoutes(app: FastifyInstance, rulesService: RulesSer
     schema: getAdminRouteSchema('deleteRule'),
   }, async (request, reply) => {
     try {
-      return reply.send(await rulesService.deleteRule(request.params.id));
+      const beforeRules = auditLog?.enabled
+        ? rulesService.listRules()
+        : [];
+      const deletedRule = auditLog?.enabled
+        ? beforeRules.find((rule) => rule.id === request.params.id) ?? null
+        : null;
+      const result = await rulesService.deleteRule(request.params.id);
+      if (auditLog?.enabled) {
+        const auditContext = buildAdminMutationAuditContext(request);
+        await auditLog.recordMutation({
+          actor: auditContext.actor,
+          action: resolveAdminAuditAction(request),
+          before: getRuleAuditSnapshot(beforeRules, deletedRule, beforeRules.length),
+          after: getRuleAuditSnapshot(beforeRules, null, Math.max(0, beforeRules.length - 1)),
+          sourceIp: auditContext.sourceIp,
+          requestId: auditContext.requestId,
+          operationId: auditContext.operationId,
+          route: auditContext.route,
+          method: auditContext.method,
+        });
+      }
+      return reply.send(result);
     } catch (error) {
       return sendServiceError(reply, error);
     }
   });
+}
+
+function getRuleAuditSnapshot(
+  rules: RulesListResponse,
+  rule: RuleConfig | RulesListResponse[number] | null = null,
+  totalRules = rules.length,
+  ruleId?: string,
+): {
+  rule: RuleConfig | RulesListResponse[number] | null;
+  totalRules: number;
+} {
+  if (ruleId && rule === null) {
+    rule = rules.find((candidate) => candidate.id === ruleId) ?? null;
+  }
+
+  return {
+    rule,
+    totalRules,
+  };
 }

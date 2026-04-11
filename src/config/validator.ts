@@ -270,6 +270,11 @@ export function validateConfig(config: unknown, options: ValidationOptions = {})
     return { valid: false, errors: adminAuthErrors };
   }
 
+  const adminAuditErrors = validateAdminAuditConfig(config);
+  if (adminAuditErrors.length > 0) {
+    return { valid: false, errors: adminAuditErrors };
+  }
+
   const adminOidcErrors = validateAdminOidcConfig(config);
   if (adminOidcErrors.length > 0) {
     return { valid: false, errors: adminOidcErrors };
@@ -680,6 +685,82 @@ function validateAdminAuthConfig(config: unknown, options: ValidationOptions = {
       path: '/admin/auth/requireAuthForReads',
       message: 'cannot be enabled unless admin authentication is configured',
     });
+  }
+
+  return errors;
+}
+
+function validateAdminAuditConfig(config: unknown): ValidationError[] {
+  if (!config || typeof config !== 'object') {
+    return [];
+  }
+
+  const adminConfig = (config as {
+    admin?: {
+      enabled?: unknown;
+      auditHmacSecret?: unknown;
+      audit?: {
+        filePath?: unknown;
+        maxSizeBytes?: unknown;
+      };
+    };
+  }).admin;
+
+  if (adminConfig?.enabled === false) {
+    return [];
+  }
+
+  const auditConfig = adminConfig?.audit;
+  const hasAuditSettings = auditConfig !== undefined
+    && typeof auditConfig === 'object'
+    && auditConfig !== null
+    && !Array.isArray(auditConfig)
+    && (
+      (auditConfig as { filePath?: unknown }).filePath !== undefined
+      || (auditConfig as { maxSizeBytes?: unknown }).maxSizeBytes !== undefined
+    );
+  const hmacSecret = typeof adminConfig?.auditHmacSecret === 'string'
+    ? adminConfig.auditHmacSecret.trim()
+    : '';
+  const errors: ValidationError[] = [];
+
+  if (hasAuditSettings && !hmacSecret) {
+    errors.push({
+      path: '/admin/auditHmacSecret',
+      message: 'must be a non-empty string when admin.audit is configured',
+    });
+  } else if (adminConfig?.auditHmacSecret !== undefined && !hmacSecret) {
+    errors.push({
+      path: '/admin/auditHmacSecret',
+      message: 'must be a non-empty string',
+    });
+  }
+
+  if (!auditConfig || typeof auditConfig !== 'object' || Array.isArray(auditConfig)) {
+    return errors;
+  }
+
+  if (auditConfig.filePath !== undefined && !isNonEmptyString(auditConfig.filePath)) {
+    errors.push({
+      path: '/admin/audit/filePath',
+      message: 'must be a non-empty string',
+    });
+  }
+
+  if (auditConfig.maxSizeBytes !== undefined) {
+    if (!Number.isInteger(auditConfig.maxSizeBytes) || (auditConfig.maxSizeBytes as number) < 1) {
+      errors.push({
+        path: '/admin/audit/maxSizeBytes',
+        message: 'must be an integer greater than or equal to 1',
+      });
+    }
+
+    if (auditConfig.filePath === undefined) {
+      errors.push({
+        path: '/admin/audit/maxSizeBytes',
+        message: 'requires admin.audit.filePath to be configured',
+      });
+    }
   }
 
   return errors;

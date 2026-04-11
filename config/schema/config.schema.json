@@ -34,6 +34,7 @@
         "port": { "type": "integer", "minimum": 0, "maximum": 65535, "default": 9090 },
         "host": { "type": "string", "default": "127.0.0.1" },
         "enabled": { "type": "boolean", "default": true },
+        "auditHmacSecret": { "type": "string", "minLength": 1 },
         "auth": {
           "type": "object",
           "properties": {
@@ -76,6 +77,14 @@
               },
               "additionalProperties": false
             }
+          },
+          "additionalProperties": false
+        },
+        "audit": {
+          "type": "object",
+          "properties": {
+            "filePath": { "type": "string", "minLength": 1 },
+            "maxSizeBytes": { "type": "integer", "minimum": 1 }
           },
           "additionalProperties": false
         },

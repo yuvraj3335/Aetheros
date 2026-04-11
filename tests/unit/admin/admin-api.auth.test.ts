@@ -989,6 +989,11 @@ service:
       jwksUri: 'https://idp.example.com/.well-known/jwks.json',
       scopes: ['openid', 'profile', 'email'],
     };
+    harness.config.admin.auditHmacSecret = 'super-secret-audit-key';
+    harness.config.admin.audit = {
+      filePath: '/var/log/aetheros-admin-audit.log',
+      maxSizeBytes: 4096,
+    };
     await harness.restartAdmin();
 
     const res = await harness.admin.fastify.inject({
@@ -1020,6 +1025,11 @@ service:
       jwksUri: 'https://idp.example.com/.well-known/jwks.json',
       sessionMaxAgeSec: 3600,
       scopes: ['openid', 'profile', 'email'],
+    });
+    expect(res.json().admin.auditHmacSecret).toBe('[REDACTED]');
+    expect(res.json().admin.audit).toEqual({
+      filePath: '/var/log/aetheros-admin-audit.log',
+      maxSizeBytes: 4096,
     });
   });
 

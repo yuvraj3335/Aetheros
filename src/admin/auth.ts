@@ -286,6 +286,9 @@ export function isAdminTlsEnabled(adminConfig: AdminConfig | undefined): boolean
 export function sanitizeAdminConfigView(adminConfig: AdminConfig): AdminConfig {
   return {
     ...adminConfig,
+    ...(typeof adminConfig.auditHmacSecret === 'string' && adminConfig.auditHmacSecret.length > 0
+      ? { auditHmacSecret: '[REDACTED]' }
+      : {}),
     ...(adminConfig.auth ? { auth: sanitizeAdminAuthConfig(adminConfig.auth) } : {}),
     ...(adminConfig.oidc ? { oidc: sanitizeAdminOidcConfig(adminConfig.oidc) } : {}),
   };

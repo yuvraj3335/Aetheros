@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type {
+  ConfigGetResponse,
   ApiErrorResponse,
   ConfigExportResponse,
-  ConfigGetResponse,
   ConfigImportRequest,
   ConfigImportResponse,
   ConfigValidateRequest,
@@ -10,6 +10,11 @@ import type {
   ConfigUpdateRequest,
   ConfigUpdateResponse,
 } from '../../shared/api-types.js';
+import {
+  type AdminAuditLog,
+  buildAdminMutationAuditContext,
+  resolveAdminAuditAction,
+} from '../audit-log.js';
 import { getAdminRouteSchema } from '../openapi.js';
 import type { ConfigService } from '../services/config.js';
 import {
@@ -20,7 +25,15 @@ import {
 } from '../services/config.js';
 import { sendServiceError } from './service-errors.js';
 
-export function registerConfigRoutes(app: FastifyInstance, configService: ConfigService): void {
+export function registerConfigRoutes(
+  app: FastifyInstance,
+  configService: ConfigService,
+  options: {
+    auditLog?: AdminAuditLog;
+  } = {},
+): void {
+  const auditLog = options.auditLog;
+
   app.get<{ Reply: ConfigGetResponse | ApiErrorResponse }>('/config', {
     schema: getAdminRouteSchema('getConfig'),
   }, async (_request, reply) => {
@@ -86,10 +99,44 @@ export function registerConfigRoutes(app: FastifyInstance, configService: Config
     }
 
     try {
+      const beforeConfig = auditLog?.enabled
+        ? getRuntimeConfigAuditSnapshot(configService.getConfig())
+        : null;
       const update = resolveRuntimeConfigUpdate(body);
-      return reply.send(await configService.updateRuntimeConfig(update));
+      const result = await configService.updateRuntimeConfig(update);
+      if (auditLog?.enabled) {
+        const auditContext = buildAdminMutationAuditContext(request);
+        await auditLog.recordMutation({
+          actor: auditContext.actor,
+          action: resolveAdminAuditAction(request),
+          before: beforeConfig,
+          after: result.config,
+          sourceIp: auditContext.sourceIp,
+          requestId: auditContext.requestId,
+          operationId: auditContext.operationId,
+          route: auditContext.route,
+          method: auditContext.method,
+        });
+      }
+      return reply.send(result);
     } catch (error) {
       return sendServiceError(reply, error);
     }
   });
+}
+
+function getRuntimeConfigAuditSnapshot(config: ConfigGetResponse): {
+  proxy: {
+    timeout: number;
+  };
+} | null {
+  if (!('proxy' in config)) {
+    return null;
+  }
+
+  return {
+    proxy: {
+      timeout: config.proxy.timeout,
+    },
+  };
 }

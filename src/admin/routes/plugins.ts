@@ -20,6 +20,11 @@ import type {
   PluginRuntimeActionRequest,
   PluginToggleResponse,
 } from '../../shared/api-types.js';
+import {
+  type AdminAuditLog,
+  buildAdminMutationAuditContext,
+  resolveAdminAuditAction,
+} from '../audit-log.js';
 import { matchesIfNoneMatch } from '../http-cache.js';
 import { getAdminRouteSchema } from '../openapi.js';
 import type { ConfigHistoryService } from '../services/config-history.js';
@@ -32,7 +37,12 @@ export function registerPluginRoutes(
     plugins: PluginService;
     configHistory: ConfigHistoryService;
   },
+  options: {
+    auditLog?: AdminAuditLog;
+  } = {},
 ): void {
+  const auditLog = options.auditLog;
+
   app.get<{ Reply: PluginsListResponse | ApiErrorResponse }>('/plugins', {
     schema: getAdminRouteSchema('listPlugins'),
   }, async (_request, reply) => {
@@ -136,11 +146,35 @@ export function registerPluginRoutes(
       }
 
       try {
-        return reply.send(await services.plugins.runRuntimeAction(
+        const beforeRuntime = auditLog?.enabled
+          ? getPluginRuntimeAuditSnapshot(services.plugins, request.params.name)
+          : null;
+        const result = await services.plugins.runRuntimeAction(
           request.params.name,
           request.params.action,
           body as Record<string, unknown> | undefined,
-        ));
+        );
+        if (auditLog?.enabled) {
+          const auditContext = buildAdminMutationAuditContext(request);
+          await auditLog.recordMutation({
+            actor: auditContext.actor,
+            action: resolveAdminAuditAction(
+              request,
+              `${request.params.name}:${request.params.action}`,
+            ),
+            before: beforeRuntime,
+            after: {
+              ...getPluginRuntimeAuditSnapshot(services.plugins, request.params.name),
+              result,
+            },
+            sourceIp: auditContext.sourceIp,
+            requestId: auditContext.requestId,
+            operationId: auditContext.operationId,
+            route: auditContext.route,
+            method: auditContext.method,
+          });
+        }
+        return reply.send(result);
       } catch (error) {
         return sendServiceError(reply, error);
       }
@@ -165,10 +199,31 @@ export function registerPluginRoutes(
       }
 
       try {
-        return reply.send(await services.plugins.runPreflight(
+        const beforeConfig = auditLog?.enabled
+          ? getPluginConfigAuditSnapshot(services.plugins, request.params.name)
+          : null;
+        const result = await services.plugins.runPreflight(
           request.params.name,
           body as Record<string, unknown> | undefined,
-        ));
+        );
+        if (auditLog?.enabled) {
+          const auditContext = buildAdminMutationAuditContext(request);
+          await auditLog.recordMutation({
+            actor: auditContext.actor,
+            action: resolveAdminAuditAction(request, request.params.name),
+            before: beforeConfig,
+            after: {
+              plugin: request.params.name,
+              result,
+            },
+            sourceIp: auditContext.sourceIp,
+            requestId: auditContext.requestId,
+            operationId: auditContext.operationId,
+            route: auditContext.route,
+            method: auditContext.method,
+          });
+        }
+        return reply.send(result);
       } catch (error) {
         return sendServiceError(reply, error);
       }
@@ -193,10 +248,28 @@ export function registerPluginRoutes(
       }
 
       try {
-        return reply.send(await services.plugins.updatePluginConfig(request.params.name, newConfig, {
+        const beforeConfig = auditLog?.enabled
+          ? getPluginConfigAuditSnapshot(services.plugins, request.params.name)
+          : null;
+        const result = await services.plugins.updatePluginConfig(request.params.name, newConfig, {
           source: 'admin-api',
           actor: request.adminAuth?.actor,
-        }));
+        });
+        if (auditLog?.enabled) {
+          const auditContext = buildAdminMutationAuditContext(request);
+          await auditLog.recordMutation({
+            actor: auditContext.actor,
+            action: resolveAdminAuditAction(request, request.params.name),
+            before: beforeConfig,
+            after: buildPluginConfigMutationAuditSnapshot(request.params.name, result),
+            sourceIp: auditContext.sourceIp,
+            requestId: auditContext.requestId,
+            operationId: auditContext.operationId,
+            route: auditContext.route,
+            method: auditContext.method,
+          });
+        }
+        return reply.send(result);
       } catch (error) {
         return sendServiceError(reply, error);
       }
@@ -221,11 +294,29 @@ export function registerPluginRoutes(
       }
 
       try {
-        return reply.send(await services.plugins.applyConfigHistory(
+        const beforeConfig = auditLog?.enabled
+          ? getPluginConfigAuditSnapshot(services.plugins, request.params.name)
+          : null;
+        const result = await services.plugins.applyConfigHistory(
           request.params.name,
           body,
           request.adminAuth?.actor,
-        ));
+        );
+        if (auditLog?.enabled) {
+          const auditContext = buildAdminMutationAuditContext(request);
+          await auditLog.recordMutation({
+            actor: auditContext.actor,
+            action: resolveAdminAuditAction(request, request.params.name),
+            before: beforeConfig,
+            after: buildPluginConfigMutationAuditSnapshot(request.params.name, result),
+            sourceIp: auditContext.sourceIp,
+            requestId: auditContext.requestId,
+            operationId: auditContext.operationId,
+            route: auditContext.route,
+            method: auditContext.method,
+          });
+        }
+        return reply.send(result);
       } catch (error) {
         return sendServiceError(reply, error);
       }
@@ -250,12 +341,33 @@ export function registerPluginRoutes(
       }
 
       try {
-        return reply.send(await services.plugins.rollbackConfig(
+        const beforeConfig = auditLog?.enabled
+          ? getPluginConfigAuditSnapshot(services.plugins, request.params.name)
+          : null;
+        const result = await services.plugins.rollbackConfig(
           request.params.name,
           request.params.revisionId,
           body,
           request.adminAuth?.actor,
-        ));
+        );
+        if (auditLog?.enabled) {
+          const auditContext = buildAdminMutationAuditContext(request);
+          await auditLog.recordMutation({
+            actor: auditContext.actor,
+            action: resolveAdminAuditAction(
+              request,
+              `${request.params.name}:${request.params.revisionId}`,
+            ),
+            before: beforeConfig,
+            after: buildPluginConfigMutationAuditSnapshot(request.params.name, result),
+            sourceIp: auditContext.sourceIp,
+            requestId: auditContext.requestId,
+            operationId: auditContext.operationId,
+            route: auditContext.route,
+            method: auditContext.method,
+          });
+        }
+        return reply.send(result);
       } catch (error) {
         return sendServiceError(reply, error);
       }
@@ -269,7 +381,28 @@ export function registerPluginRoutes(
     schema: getAdminRouteSchema('enablePlugin'),
   }, async (request, reply) => {
     try {
-      return reply.send(await services.plugins.setEnabledState(request.params.name, true));
+      const beforeState = auditLog?.enabled
+        ? getPluginToggleAuditSnapshot(services.plugins, request.params.name)
+        : null;
+      const result = await services.plugins.setEnabledState(request.params.name, true);
+      if (auditLog?.enabled) {
+        const auditContext = buildAdminMutationAuditContext(request);
+        await auditLog.recordMutation({
+          actor: auditContext.actor,
+          action: resolveAdminAuditAction(request, request.params.name),
+          before: beforeState,
+          after: {
+            plugin: request.params.name,
+            enabled: result.enabled,
+          },
+          sourceIp: auditContext.sourceIp,
+          requestId: auditContext.requestId,
+          operationId: auditContext.operationId,
+          route: auditContext.route,
+          method: auditContext.method,
+        });
+      }
+      return reply.send(result);
     } catch (error) {
       return sendServiceError(reply, error);
     }
@@ -282,9 +415,98 @@ export function registerPluginRoutes(
     schema: getAdminRouteSchema('disablePlugin'),
   }, async (request, reply) => {
     try {
-      return reply.send(await services.plugins.setEnabledState(request.params.name, false));
+      const beforeState = auditLog?.enabled
+        ? getPluginToggleAuditSnapshot(services.plugins, request.params.name)
+        : null;
+      const result = await services.plugins.setEnabledState(request.params.name, false);
+      if (auditLog?.enabled) {
+        const auditContext = buildAdminMutationAuditContext(request);
+        await auditLog.recordMutation({
+          actor: auditContext.actor,
+          action: resolveAdminAuditAction(request, request.params.name),
+          before: beforeState,
+          after: {
+            plugin: request.params.name,
+            enabled: result.enabled,
+          },
+          sourceIp: auditContext.sourceIp,
+          requestId: auditContext.requestId,
+          operationId: auditContext.operationId,
+          route: auditContext.route,
+          method: auditContext.method,
+        });
+      }
+      return reply.send(result);
     } catch (error) {
       return sendServiceError(reply, error);
     }
   });
+}
+
+function getPluginConfigAuditSnapshot(
+  pluginService: PluginService,
+  name: string,
+): {
+  plugin: string;
+  enabled: boolean;
+  config: AnyPluginDetailResponse['config'];
+  currentRevisionId: string | null;
+} {
+  const detail = pluginService.getPluginDetail(name);
+
+  return {
+    plugin: name,
+    enabled: detail.enabled,
+    config: detail.config,
+    currentRevisionId: detail.configHistory.currentRevisionId,
+  };
+}
+
+function buildPluginConfigMutationAuditSnapshot(
+  name: string,
+  response: PluginConfigMutationResponse | PluginConfigRollbackResponse,
+): {
+  plugin: string;
+  ok: true;
+  config: PluginConfigMutationResponse['config'];
+  revisionId: string;
+  currentRevisionId: string | null;
+} {
+  return {
+    plugin: name,
+    ok: true,
+    config: response.config,
+    revisionId: response.revision.id,
+    currentRevisionId: response.configHistory.currentRevisionId,
+  };
+}
+
+function getPluginRuntimeAuditSnapshot(
+  pluginService: PluginService,
+  name: string,
+): {
+  plugin: string;
+  runtime: AnyPluginDetailResponse['runtime'];
+} {
+  const detail = pluginService.getPluginDetail(name);
+
+  return {
+    plugin: name,
+    runtime: detail.runtime ?? null,
+  };
+}
+
+function getPluginToggleAuditSnapshot(
+  pluginService: PluginService,
+  name: string,
+): {
+  plugin: string;
+  enabled: boolean;
+} {
+  const detail = pluginService.getPluginDetail(name);
+
+  return {
+    plugin: name,
+    enabled: detail.enabled,
+  };
 }

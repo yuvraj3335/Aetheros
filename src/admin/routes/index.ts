@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { AdminConfig } from '../../config/schema.js';
+import type { AdminAuditLog } from '../audit-log.js';
 import type { AdminLifecycleTracker } from '../lifecycle.js';
 import { registerAdminOidcRoutes } from '../oidc-auth.js';
 import type { AdminServices } from '../services/index.js';
@@ -18,27 +19,49 @@ export function registerAdminRoutes(
   services: AdminServices,
   lifecycleTracker: AdminLifecycleTracker,
   options: {
+    auditLog?: AdminAuditLog;
     getAdminConfig?: () => AdminConfig | undefined;
   } = {},
 ): void {
-  registerAdminControlPlaneRoutes(app, services);
+  registerAdminControlPlaneRoutes(app, services, options);
   registerAdminOperatorSurfaceRoutes(app, services, lifecycleTracker, options);
 }
 
 export function registerAdminControlPlaneRoutes(
   app: FastifyInstance,
   services: AdminServices,
+  options: {
+    auditLog?: AdminAuditLog;
+  } = {},
 ): void {
   registerHealthRoutes(app, services.health);
-  registerMetricsRoutes(app, services.metrics);
-  registerEventRoutes(app, services.events);
+  registerMetricsRoutes(app, services.metrics, {
+    auditLog: options.auditLog,
+  });
+  registerEventRoutes(app, {
+    events: services.events,
+    plugins: services.plugins,
+  }, {
+    auditLog: options.auditLog,
+  });
   registerPluginRoutes(app, {
     plugins: services.plugins,
     configHistory: services.configHistory,
+  }, {
+    auditLog: options.auditLog,
   });
-  registerRecipeRoutes(app, services.recipes);
-  registerConfigRoutes(app, services.config);
-  registerRulesRoutes(app, services.rules);
+  registerRecipeRoutes(app, {
+    recipes: services.recipes,
+    plugins: services.plugins,
+  }, {
+    auditLog: options.auditLog,
+  });
+  registerConfigRoutes(app, services.config, {
+    auditLog: options.auditLog,
+  });
+  registerRulesRoutes(app, services.rules, {
+    auditLog: options.auditLog,
+  });
 }
 
 export function registerAdminOperatorSurfaceRoutes(
