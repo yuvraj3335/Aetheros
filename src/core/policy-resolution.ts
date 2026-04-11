@@ -51,6 +51,14 @@ export interface ServerLoggingState {
   config?: AetherosConfig;
 }
 
+interface RuleDeliveryStateShape {
+  delivery?: {
+    outputs?: Array<{
+      channel?: unknown;
+    }>;
+  };
+}
+
 const DEFAULT_MAX_REQUEST_BODY_BYTES = 1024 * 1024;
 
 export function mergeRequestPluginConfig(
@@ -88,6 +96,30 @@ export function applyAuditEnabledOverride(
       enabled: auditEnabledOverride,
     },
   };
+}
+
+function hasAuditDeliveryRule(ctx: Pick<PlugContext, 'state'>): boolean {
+  const selectedRule = ctx.state.get('_pluginRule.logging') as RuleDeliveryStateShape | undefined;
+  const outputs = selectedRule?.delivery?.outputs;
+
+  return Array.isArray(outputs)
+    && outputs.some((output) => (output?.channel ?? 'default') === 'audit');
+}
+
+export function applyAuditStateOverrides(
+  ctx: Pick<PlugContext, 'state'>,
+  policy: LoggingRuntimePolicyShape,
+): LoggingRuntimePolicyShape {
+  const auditEnabledOverride = ctx.state.get('_logging.audit.enabled');
+  if (typeof auditEnabledOverride === 'boolean') {
+    return applyAuditEnabledOverride(policy, auditEnabledOverride);
+  }
+
+  if (!hasAuditDeliveryRule(ctx)) {
+    return policy;
+  }
+
+  return applyAuditEnabledOverride(policy, true);
 }
 
 export function collectRequestBodyCapturePolicies(policy: LoggingRuntimePolicyShape): LoggingBodyCapturePolicy[] {

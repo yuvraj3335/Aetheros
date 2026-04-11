@@ -1,7 +1,11 @@
 import type http from 'node:http';
 import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { readRequestBody } from '../../../src/core/body-handling.js';
+import type { PlugContext } from '../../../src/core/context.js';
+import { readRequestBody, resolveRequestBodyBufferPlan } from '../../../src/core/body-handling.js';
+import { createLoggingPlugin } from '../../../src/plugins/logging.plugin.js';
+import type { Plugin } from '../../../src/plugins/plugin.interface.js';
+import { PluginRegistry } from '../../../src/plugins/registry.js';
 
 function createBufferedRequest(): PassThrough & http.IncomingMessage {
   const req = new PassThrough() as PassThrough & http.IncomingMessage;
@@ -12,6 +16,71 @@ function createBufferedRequest(): PassThrough & http.IncomingMessage {
     value: false,
   });
   return req;
+}
+
+function createBodyPlanContext(
+  headers: Record<string, string>,
+  loggingConfig: Record<string, unknown>,
+  selectedRule?: Record<string, unknown>,
+): PlugContext {
+  const state = new Map<string, unknown>();
+  state.set('_pluginConfig.logging', loggingConfig);
+  if (selectedRule) {
+    state.set('_pluginRule.logging', selectedRule);
+  }
+
+  return {
+    request: {
+      id: 'request-id',
+      correlationId: 'request-id',
+      method: 'POST',
+      url: '/echo',
+      path: '/echo',
+      query: {},
+      headers,
+      clientIp: '127.0.0.1',
+      body: null,
+      startTime: 0n,
+      timestamp: Date.now(),
+    },
+    response: {
+      statusCode: 200,
+      headers: {},
+      body: null,
+      sent: false,
+    },
+    state,
+    targetUrl: undefined,
+    skipProxy: false,
+    error: null,
+    logger: { child: () => ({}) } as never,
+    timing: {
+      pluginDurations: new Map(),
+      proxyDuration: 0,
+      totalDuration: 0,
+    },
+    raw: {} as never,
+  };
+}
+
+function createLoggingState() {
+  const registry = new PluginRegistry();
+  registry.register(createLoggingPlugin());
+
+  const plugins: Plugin[] = [
+    {
+      metadata: {
+        name: 'logging',
+        version: '1.0.0',
+        priority: 90,
+      },
+    },
+  ];
+
+  return {
+    registry,
+    plugins,
+  };
 }
 
 describe('readRequestBody', () => {
@@ -45,5 +114,83 @@ describe('readRequestBody', () => {
     expect(req.listenerCount('end')).toBe(0);
     expect(req.listenerCount('error')).toBe(0);
     expect(req.listenerCount('close')).toBe(0);
+  });
+});
+
+describe('resolveRequestBodyBufferPlan', () => {
+  it('forces audit request capture when a matched rule targets the audit channel', () => {
+    const { registry, plugins } = createLoggingState();
+    const ctx = createBodyPlanContext(
+      {
+        'content-type': 'application/json',
+        'content-length': '32',
+      },
+      {
+        capture: {
+          request: { enabled: false, body: false },
+        },
+        audit: {
+          include: { request: true },
+          capture: {
+            request: { enabled: true, body: true },
+          },
+        },
+      },
+      {
+        delivery: {
+          outputs: [
+            {
+              channel: 'audit',
+              transport: 'http',
+              destinationId: 'route-audit',
+            },
+          ],
+        },
+      },
+    );
+
+    expect(resolveRequestBodyBufferPlan(ctx, plugins, new Map(), { registry })).toEqual({
+      shouldBuffer: true,
+    });
+  });
+
+  it('ignores excluded capture policies when calculating the effective request-body limit', () => {
+    const { registry, plugins } = createLoggingState();
+    const ctx = createBodyPlanContext(
+      {
+        'content-type': 'application/json',
+        'content-length': '2048',
+      },
+      {
+        capture: {
+          request: { enabled: true, body: true },
+          body: {
+            maxSize: 1024,
+            excludeContentTypes: [],
+          },
+        },
+        audit: {
+          enabled: true,
+          include: { request: true },
+          capture: {
+            request: { enabled: true, body: true },
+            body: {
+              maxSize: 4096,
+              excludeContentTypes: ['application/json'],
+            },
+          },
+        },
+      },
+    );
+
+    expect(resolveRequestBodyBufferPlan(ctx, plugins, new Map(), { registry })).toEqual({
+      shouldBuffer: false,
+      omittedReason: {
+        kind: 'too-large',
+        bytes: 2048,
+        maxBytes: 1024,
+        source: 'capture-limit',
+      },
+    });
   });
 });

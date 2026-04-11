@@ -6,14 +6,22 @@ import { PluginRegistry } from '../../src/plugins/registry.js';
 import { AetherosServer } from '../../src/core/server.js';
 import { createTestBackend, type TestBackend } from '../fixtures/test-backend.js';
 
-function httpRequest(url: string): Promise<{ statusCode: number; body: string }> {
+function httpRequest(
+  url: string,
+  options: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+  } = {},
+): Promise<{ statusCode: number; body: string }> {
   return new Promise((resolve, reject) => {
     const parsed = new URL(url);
     const req = http.request({
       hostname: parsed.hostname,
       port: parsed.port,
       path: parsed.pathname + parsed.search,
-      method: 'GET',
+      method: options.method ?? 'GET',
+      headers: options.headers,
     }, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (chunk) => chunks.push(chunk));
@@ -23,6 +31,9 @@ function httpRequest(url: string): Promise<{ statusCode: number; body: string }>
       }));
     });
     req.on('error', reject);
+    if (options.body) {
+      req.write(options.body);
+    }
     req.end();
   });
 }
@@ -87,5 +98,102 @@ describe('rules + logging pipeline integration', () => {
     expect(echo.statusCode).toBe(200);
     expect(logs.some((entry) => entry.path === '/health' && entry.eventType === 'http.response')).toBe(false);
     expect(logs.some((entry) => entry.path === '/echo' && entry.eventType === 'http.response')).toBe(true);
+  });
+
+  it('captures audit request and response bodies for rules that force the audit channel on', async () => {
+    const logs: Array<Record<string, unknown>> = [];
+    const logger = pino({
+      level: 'info',
+      hooks: {
+        logMethod(args, method) {
+          const [record] = args;
+          if (record && typeof record === 'object') {
+            logs.push(record as Record<string, unknown>);
+          }
+          return method.apply(this, args);
+        },
+      },
+    });
+
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+    await registry.updateConfig('logging', {
+      preset: 'service',
+      outputs: {
+        stdout: { format: 'json' },
+        http: [
+          { id: 'route-audit', url: `${backend.url}/health`, allowInternalTargets: true },
+        ],
+      },
+      audit: {
+        include: {
+          request: true,
+          response: true,
+        },
+        capture: {
+          request: {
+            enabled: true,
+            body: true,
+          },
+          response: {
+            enabled: true,
+            body: true,
+          },
+        },
+      },
+    });
+
+    const server = new AetherosServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger,
+      registry,
+      rules: [
+        {
+          plugin: 'logging',
+          match: { path: '/echo' },
+          delivery: {
+            outputs: [
+              {
+                channel: 'audit',
+                transport: 'http',
+                destinationId: 'route-audit',
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    await server.start();
+
+    const payload = JSON.stringify({ orderId: 'route-42' });
+    const echo = await httpRequest(`http://127.0.0.1:${server.address!.port}/echo`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'content-length': String(Buffer.byteLength(payload)),
+      },
+      body: payload,
+    });
+
+    await server.stop();
+
+    expect(echo.statusCode).toBe(200);
+    expect(logs).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        channel: 'audit',
+        eventType: 'http.request',
+        path: '/echo',
+        requestBody: payload,
+      }),
+      expect.objectContaining({
+        channel: 'audit',
+        eventType: 'http.response',
+        path: '/echo',
+        responseBody: expect.stringContaining('route-42'),
+      }),
+    ]));
   });
 });

@@ -2,7 +2,7 @@ import http from 'node:http';
 import type { PlugContext } from './context.js';
 import type { Plugin, PluginConfig } from '../plugins/plugin.interface.js';
 import {
-  applyAuditEnabledOverride,
+  applyAuditStateOverrides,
   collectRequestBodyCapturePolicies,
   resolveCachedLoggingPolicy,
   resolveMaxRequestBodyBytes,
@@ -81,6 +81,13 @@ function contentTypeExcluded(contentType: string | undefined, policy: LoggingBod
   return policy.excludeContentTypes.some((excluded) => lower.includes(excluded.toLowerCase()));
 }
 
+function filterApplicableCapturePolicies(
+  capturePolicies: LoggingBodyCapturePolicy[],
+  contentType: string | undefined,
+): LoggingBodyCapturePolicy[] {
+  return capturePolicies.filter((capturePolicy) => !contentTypeExcluded(contentType, capturePolicy));
+}
+
 export function resolveRequestBodyBufferPlan(
   ctx: PlugContext,
   plugins: Plugin[],
@@ -109,18 +116,18 @@ export function resolveRequestBodyBufferPlan(
     };
   }
 
-  const policy = resolveCachedLoggingPolicy(ctx, plugins, overrides, state);
-  if (!policy) {
+  const basePolicy = resolveCachedLoggingPolicy(ctx, plugins, overrides, state);
+  if (!basePolicy) {
     return { shouldBuffer: false };
   }
-  const capturePolicies = collectRequestBodyCapturePolicies(policy);
+  const policy = applyAuditStateOverrides(ctx, basePolicy);
+  const contentType = getSingleHeaderValue(ctx.request.headers['content-type']);
+  const capturePolicies = filterApplicableCapturePolicies(
+    collectRequestBodyCapturePolicies(policy),
+    contentType,
+  );
 
   if (capturePolicies.length === 0) {
-    return { shouldBuffer: false };
-  }
-
-  const contentType = getSingleHeaderValue(ctx.request.headers['content-type']);
-  if (capturePolicies.every((capturePolicy) => contentTypeExcluded(contentType, capturePolicy))) {
     return { shouldBuffer: false };
   }
 
@@ -171,7 +178,7 @@ export function resolveProxyResponsePlan(
       captureResponseBody: false,
     };
   }
-  const policy = applyAuditEnabledOverride(basePolicy, ctx.state.get('_logging.audit.enabled'));
+  const policy = applyAuditStateOverrides(ctx, basePolicy);
   const captureResponseBody = shouldCaptureLoggingResponseBody(policy);
 
   return {
