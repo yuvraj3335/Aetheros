@@ -183,6 +183,9 @@ export type UpdatePluginConfigRequest =
 export type UpdatePluginConfigResponse =
   operations['updatePluginConfig']['responses']['200']['content']['application/json'];
 
+export type PluginToggleResponse =
+  operations['enablePlugin']['responses']['200']['content']['application/json'];
+
 export type RuleCreateRequest =
   RequestJsonBody<'createRule'>;
 

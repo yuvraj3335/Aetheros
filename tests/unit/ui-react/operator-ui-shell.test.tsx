@@ -477,4 +477,28 @@ describe('React operator UI shell', () => {
     }, { timeout: 4_000 });
     expect(screen.queryByText('Logging disabled')).not.toBeInTheDocument();
   });
+
+  it('toggles the logging plugin state from the shared topbar control and refreshes the shell status', async () => {
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Overview' });
+    await waitFor(() => {
+      expect(screen.getByText('Logging active')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Disable logging' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disable logging' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Logging disabled')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Enable logging' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enable logging' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Logging active')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Disable logging' })).toBeInTheDocument();
+    });
+  });
 });

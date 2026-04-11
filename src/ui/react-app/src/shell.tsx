@@ -3,7 +3,8 @@ import { MenuIcon } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AdminAuthAction } from './components/admin-auth.js';
 import { AetherosLogo, AetherosWordmark } from './components/logo.js';
-import { Button } from './components/ui/button.js';
+import { Button } from './components/ui.js';
+import { Button as ShadcnButton } from './components/ui/button.js';
 import {
   Sheet,
   SheetContent,
@@ -18,10 +19,12 @@ import {
   useHealthQuery,
   useLoggingPluginQuery,
   useRulesQuery,
+  useSetLoggingPluginEnabledMutation,
 } from './hooks/use-operator-data.js';
 import { formatUptime } from './lib/format.js';
 import { getPageLearnContext } from './lib/learn.js';
 import { buildSetupProgress } from './lib/setup-progress.js';
+import { useToast } from './lib/toast-context.js';
 import { cn } from './lib/utils.js';
 import {
   getOperatorContextualNav,
@@ -186,12 +189,14 @@ function ShellSidebarContent({
 
 export function AppShell(): JSX.Element {
   const { liveUpdates, sidebarOpen, setSidebarOpen } = useOperatorUiState();
+  const { pushToast } = useToast();
   const location = useLocation();
   const healthQuery = useHealthQuery();
   const configQuery = useConfigQuery();
   const pluginQuery = useLoggingPluginQuery();
   const rulesQuery = useRulesQuery();
   const capabilitiesQuery = useCapabilitiesQuery();
+  const loggingToggleMutation = useSetLoggingPluginEnabledMutation();
   const setupProgress = buildSetupProgress({
     config: configQuery.data,
     rules: rulesQuery.data,
@@ -219,6 +224,13 @@ export function AppShell(): JSX.Element {
     : pluginQuery.isError
       ? 'Logging unavailable'
       : 'Logging loading';
+  const loggingToggleLabel = pluginQuery.data
+    ? pluginQuery.data.enabled
+      ? 'Disable logging'
+      : 'Enable logging'
+    : pluginQuery.isError
+      ? 'Control unavailable'
+      : 'Loading control';
   const liveUpdatesStatus = getLiveUpdatesStatus(liveUpdates.status);
   const setupProgressLabel = setupProgress.completedCount >= setupProgress.totalCount
     ? 'Complete'
@@ -227,6 +239,27 @@ export function AppShell(): JSX.Element {
   useEffect(() => {
     setSidebarOpen(false);
   }, [location.pathname, setSidebarOpen]);
+
+  const handleLoggingToggle = async (): Promise<void> => {
+    if (!pluginQuery.data) {
+      return;
+    }
+
+    const nextEnabled = !pluginQuery.data.enabled;
+    const response = await loggingToggleMutation.mutateAsync(nextEnabled);
+
+    if (!response.ok) {
+      pushToast(
+        response.body && 'error' in response.body
+          ? response.body.error
+          : `Failed to ${nextEnabled ? 'enable' : 'disable'} logging`,
+        'error',
+      );
+      return;
+    }
+
+    pushToast(`Logging ${nextEnabled ? 'enabled' : 'disabled'}.`, 'success');
+  };
 
   return (
     <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
@@ -252,7 +285,7 @@ export function AppShell(): JSX.Element {
             <div className="flex min-w-0 shrink-0 items-center gap-3">
               <div className="flex shrink-0 items-center lg:hidden">
                 <SheetTrigger asChild>
-                  <Button
+                  <ShadcnButton
                     aria-controls="operator-mobile-navigation"
                     aria-expanded={sidebarOpen}
                     aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
@@ -261,7 +294,7 @@ export function AppShell(): JSX.Element {
                     variant="ghost"
                   >
                     <MenuIcon className="size-4" />
-                  </Button>
+                  </ShadcnButton>
                 </SheetTrigger>
               </div>
 
@@ -296,6 +329,23 @@ export function AppShell(): JSX.Element {
 
               {/* Utility Actions */}
               <div className="flex items-center gap-1">
+                <Button
+                  busy={loggingToggleMutation.isPending}
+                  className="h-7 px-2.5 py-0 text-xs"
+                  disabled={!pluginQuery.data}
+                  onClick={() => void handleLoggingToggle()}
+                  tone={pluginQuery.data
+                    ? pluginQuery.data.enabled
+                      ? 'warning'
+                      : 'success'
+                    : 'ghost'}
+                >
+                  {loggingToggleMutation.isPending
+                    ? pluginQuery.data?.enabled
+                      ? 'Disabling logging...'
+                      : 'Enabling logging...'
+                    : loggingToggleLabel}
+                </Button>
                 <AdminAuthAction />
                 {learnContext ? (
                   <Link

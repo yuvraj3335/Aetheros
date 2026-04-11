@@ -17,6 +17,7 @@ import {
   recipesQueryOptions,
   rollbackLoggingConfig,
   rulesQueryOptions,
+  setLoggingPluginEnabled,
   testRule,
   updateRule,
 } from '../lib/api.js';
@@ -29,6 +30,7 @@ import type {
   RuleCreateRequest,
   RuleCreateResponse,
   RuleDeleteResponse,
+  PluginToggleResponse,
   RuleTestRequest,
   RuleTestResponse,
   RuleUpdateRequest,
@@ -159,6 +161,15 @@ async function invalidateLoggingConfigQueries(queryClient: ReturnType<typeof use
   ]);
 }
 
+async function invalidateLoggingPluginQueries(queryClient: ReturnType<typeof useQueryClient>): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.config }),
+    queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.plugin }),
+    queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.metricsJson }),
+    queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.alerts }),
+  ]);
+}
+
 export function useRollbackLoggingConfigMutation() {
   const queryClient = useQueryClient();
 
@@ -172,6 +183,23 @@ export function useRollbackLoggingConfigMutation() {
       }
 
       await invalidateLoggingConfigQueries(queryClient);
+    },
+  });
+}
+
+export function useSetLoggingPluginEnabledMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (enabled: boolean) => (
+      asSafeMutationResponse<PluginToggleResponse>(() => setLoggingPluginEnabled(enabled))
+    ),
+    onSuccess: async (response) => {
+      if (!response.ok) {
+        return;
+      }
+
+      await invalidateLoggingPluginQueries(queryClient);
     },
   });
 }

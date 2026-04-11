@@ -849,6 +849,29 @@ export function installOperatorUiMocks(
     if (requestUrl.pathname === '/plugins/logging' && method === 'GET') {
       return jsonResponse(fixtures.plugin);
     }
+    if ((requestUrl.pathname === '/plugins/logging/enable' || requestUrl.pathname === '/plugins/logging/disable') && method === 'POST') {
+      const enabled = requestUrl.pathname.endsWith('/enable');
+      fixtures.plugin.enabled = enabled;
+      fixtures.config.plugins.logging.enabled = enabled;
+
+      if (fixtures.plugin.runtime?.deliveryHealth) {
+        fixtures.plugin.runtime.deliveryHealth = {
+          ...fixtures.plugin.runtime.deliveryHealth,
+          overallHealth: enabled && fixtures.plugin.runtime.deliveryHealth.overallHealth === 'disabled'
+            ? 'healthy'
+            : enabled
+              ? fixtures.plugin.runtime.deliveryHealth.overallHealth
+              : 'disabled',
+          pressure: enabled ? fixtures.plugin.runtime.deliveryHealth.pressure : 'idle',
+        };
+      }
+
+      return jsonResponse({
+        ok: true,
+        name: 'logging',
+        enabled,
+      });
+    }
     if (requestUrl.pathname.startsWith('/plugins/logging/runtime/actions/') && method === 'POST') {
       const action = decodeURIComponent(requestUrl.pathname.split('/').at(-1) ?? '');
       const body = typeof init?.body === 'string'

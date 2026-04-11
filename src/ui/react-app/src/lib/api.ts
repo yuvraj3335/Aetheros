@@ -25,6 +25,7 @@ import type {
   MetricsTransitionsQuery,
   MetricsTransitionsResponse,
   OpenApiDocument,
+  PluginToggleResponse,
   PreflightRequest,
   PreflightResponse,
   PrivacyPreviewRequest,
@@ -226,6 +227,18 @@ export const api = {
 
   getLoggingPlugin(): Promise<LoggingPluginDetail> {
     return requestJson<LoggingPluginDetail>('/plugins/logging');
+  },
+
+  enableLoggingPlugin(): Promise<PluginToggleResponse> {
+    return requestJson<PluginToggleResponse>('/plugins/logging/enable', {
+      method: 'POST',
+    });
+  },
+
+  disableLoggingPlugin(): Promise<PluginToggleResponse> {
+    return requestJson<PluginToggleResponse>('/plugins/logging/disable', {
+      method: 'POST',
+    });
   },
 
   getRules(): Promise<RulesResponse> {
@@ -515,6 +528,12 @@ export async function rollbackLoggingConfig(
   payload?: RollbackConfigRequest,
 ): Promise<RollbackConfigResponse> {
   return api.rollbackConfig(revisionId, payload);
+}
+
+export async function setLoggingPluginEnabled(enabled: boolean): Promise<PluginToggleResponse> {
+  return enabled
+    ? api.enableLoggingPlugin()
+    : api.disableLoggingPlugin();
 }
 
 export async function runPreflight(payload?: PreflightRequest): Promise<PreflightResponse> {
