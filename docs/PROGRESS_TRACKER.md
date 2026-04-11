@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-12
 > **Current Phase:** P84 — Test coverage expansion for enterprise scenarios
-> **Current Task:** P84-T1 — Playwright E2E under admin auth
-> **Overall Status:** 22 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P84-T2 — Broader route E2E coverage
+> **Overall Status:** 21 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -14,7 +14,7 @@
 |-------|------|---------------|
 | P82 | Enterprise security posture — SBOM/supply chain | 0 |
 | P83 | Documentation consistency and staleness cleanup | 3 |
-| P84 | Test coverage expansion for enterprise scenarios | 3 |
+| P84 | Test coverage expansion for enterprise scenarios | 2 |
 | P85 | Core proxy and admin concurrency/safety hardening | 0 |
 | P86 | Logging delivery reliability and safety hardening | 0 |
 | P87 | SSRF and input validation hardening | 0 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 22 |
+| Total | Active roadmap | 21 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P84-T1 Playwright E2E under admin auth | done | 2026-04-12 | 2026-04-12 | `tests/e2e/operator-ui.spec.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run test:e2e` | Preloaded the browser-tab admin API key into the Playwright happy-path flows so the dashboard/setup/configuration scenarios now run with authenticated `/health` and `/sse` requests from first paint, and added an explicit setup-apply regression that proves mutating requests return `401` before the operator saves a valid key and retries successfully. |
 | P129-T11 OpenAPI/scripts/deploy/integration/packaging final sweep | done | 2026-04-12 | 2026-04-12 | `.github/workflows/ci.yml`, `package.json`, `Dockerfile`, `src/utils/openapi-breaking-check.ts`, `scripts/{cli-command,check-openapi-breaking,generate-sbom,run-npm-audit-report,verify-openapi-compile-drift}.ts`, `tests/unit/packaging/{dockerfile,npm-package,openapi-breaking-check,script-cli-command,supply-chain-artifacts}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/packaging/*.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Completed the required `Bug review` + `BUG FIX followup` for the platform final sweep by restoring the runtime OpenAPI spec to both published distribution paths, replacing the brittle OpenAPI 3.0-only breaking-diff path with a repo-native 3.1-aware comparer plus CI validation/check steps, hardening the OpenAPI/supply-chain scripts for cross-platform npm/npx resolution, bringing `scripts/` under the lint gate, making `dist` cleanup retry-aware for transient build races, and locking the package/Docker/CI paths with regressions so packaged installs and containers can still build admin route schemas and serve `/api-docs`. |
 | P129-T10 CLI/startup/browser/api-client audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/cli/{api-client,commands/start}.ts`, `tests/unit/cli/{api-client,start-command}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/cli/*.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the CLI/startup slice by making explicit `--config` startup paths win over quick-start `--target` flags, using the actual bound admin port when quick-start advertises or opens the operator UI after an ephemeral `admin.port: 0` bind, and rejecting interrupted admin API response streams instead of leaving CLI requests hung indefinitely. |
 | P129-T9 Logging runtime/config/simulation/spillover audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/plugins/logging/{config-resolution,delivery-spillover,event-inspector,http-delivery-sink,otlp-delivery-sink,preflight,simulation}.ts`, `tests/unit/plugins/logging/{delivery-spillover,event-inspector,plugin-config-contract,plugin-simulation-privacy,preflight}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/plugins/logging/preflight.test.ts tests/unit/plugins/logging/plugin-lifecycle.test.ts tests/unit/plugins/logging/plugin-delivery-runtime.test.ts tests/unit/plugins/logging/plugin-config-contract.test.ts tests/unit/plugins/logging/plugin-simulation-privacy.test.ts tests/unit/plugins/logging/processors.test.ts tests/unit/plugins/logging/routing.test.ts tests/unit/plugins/logging/event-inspector.test.ts tests/unit/plugins/logging/delivery-spillover.test.ts tests/unit/plugins/logging/masking.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the logging runtime slice by rejecting invalid inspector/body/sampling numeric inputs before runtime init, fixing connectivity-preflight skipped-probe accounting, keeping spillover replay/purge state truthful when disk deletes fail, and hardening simulator snapshots against cyclic request-state values plus sample events that previously carried impossible request/response fields for their event type. |
@@ -141,8 +142,8 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P84-T1 Playwright E2E under admin auth | pending | — | All 3 existing tests run unauthenticated |
-| P84-T2 Broader route E2E coverage | pending | P84-T1 | Only 3 flows exist; need metrics, channels, events, rules CRUD, recipes, learn |
+| P84-T1 Playwright E2E under admin auth | done | — | Existing Playwright happy-path flows now preload the browser-tab admin key, assert authenticated `/health` and `/sse` requests, and prove setup apply returns `401` before recovering after a valid key is saved |
+| P84-T2 Broader route E2E coverage | pending | P84-T1 | Current suite still needs metrics, channels, events, rules CRUD, recipes, learn, and capabilities flows |
 | P84-T3 Accessibility (WCAG) test foundation | pending | P84-T2 | No `@axe-core/playwright`; no WCAG target documented |
 
 ### P94 — Dependency Security Patching

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request, type Response } from '@playwright/test';
+import { ADMIN_API_KEY_STORAGE_KEY } from '../../src/ui/react-app/src/lib/admin-auth.js';
 import type { OperatorUiBrowserHarness } from '../fixtures/operator-ui-browser-harness.js';
 import { startOperatorUiBrowserHarness } from '../fixtures/operator-ui-browser-harness.js';
 
@@ -23,12 +24,45 @@ async function goToUiRoute(page: Page, app: OperatorUiBrowserHarness, route = ''
   throw lastError instanceof Error ? lastError : new Error(`Failed to load operator UI route ${url}`);
 }
 
-async function saveAdminKey(page: Page, app: OperatorUiBrowserHarness): Promise<void> {
-  await page.getByRole('button', { name: /Admin auth|Admin key saved/i }).click();
-  await expect(page.getByRole('dialog', { name: /Admin authentication/i })).toBeVisible();
-  await page.getByLabel('Admin API key').fill(app.adminApiKey);
-  await page.getByRole('button', { name: 'Save key' }).click();
-  await expect(page.getByRole('dialog', { name: /Admin authentication/i })).toHaveCount(0);
+async function preloadSavedAdminKey(page: Page, app: OperatorUiBrowserHarness): Promise<void> {
+  await page.addInitScript(
+    ({ storageKey, adminApiKey }) => {
+      window.sessionStorage.setItem(storageKey, adminApiKey);
+    },
+    {
+      storageKey: ADMIN_API_KEY_STORAGE_KEY,
+      adminApiKey: app.adminApiKey,
+    },
+  );
+}
+
+function waitForAdminRequest(
+  page: Page,
+  app: OperatorUiBrowserHarness,
+  path: string,
+  method: string,
+): Promise<Request> {
+  return page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return request.method() === method && url.origin === app.adminBaseUrl && url.pathname === path;
+  });
+}
+
+function waitForAdminResponse(
+  page: Page,
+  app: OperatorUiBrowserHarness,
+  path: string,
+  method: string,
+): Promise<Response> {
+  return page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === method && url.origin === app.adminBaseUrl && url.pathname === path;
+  });
+}
+
+async function expectAdminApiKey(requestPromise: Promise<Request>, app: OperatorUiBrowserHarness): Promise<void> {
+  const request = await requestPromise;
+  expect(await request.headerValue('x-api-key')).toBe(app.adminApiKey);
 }
 
 async function chooseComboboxOption(
@@ -62,9 +96,15 @@ test.describe('operator UI browser flows', () => {
   });
 
   test('shows first-run dashboard guidance and updates live after new traffic', async ({ page }) => {
+    await preloadSavedAdminKey(page, app);
+    const healthRequestPromise = waitForAdminRequest(page, app, '/health', 'GET');
+    const sseRequestPromise = waitForAdminRequest(page, app, '/sse', 'GET');
     await goToUiRoute(page, app);
+    await expectAdminApiKey(healthRequestPromise, app);
+    await expectAdminApiKey(sseRequestPromise, app);
 
     await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Admin key saved' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open supporting context' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open Setup' }).first()).toBeVisible();
@@ -79,13 +119,13 @@ test.describe('operator UI browser flows', () => {
   });
 
   test('runs the welcome-path setup onboarding and applies a real remote destination', async ({ page }) => {
+    await preloadSavedAdminKey(page, app);
     await goToUiRoute(page, app);
     await page.getByRole('button', { name: 'Open supporting context' }).click();
     await expect(page.getByText('Partner presets')).toBeVisible();
     await page.getByRole('link', { name: /Send to Datadog/i }).click();
 
     await expect(page.getByRole('heading', { name: 'Setup' })).toBeVisible();
-    await saveAdminKey(page, app);
     await expect(page.getByRole('combobox', { name: 'Destination type' })).toContainText('HTTP');
     await expect(page.getByRole('textbox', { name: 'Destination URL' })).toHaveValue('https://http-intake.logs.datadoghq.com/api/v2/logs');
 
@@ -119,10 +159,10 @@ test.describe('operator UI browser flows', () => {
 
   test('rolls back configuration history through the browser workspace', async ({ page }) => {
     await app.seedRemoteHttpOutput();
+    await preloadSavedAdminKey(page, app);
     await goToUiRoute(page, app, '/configuration');
 
     await expect(page.getByRole('heading', { name: 'Advanced config' })).toBeVisible();
-    await saveAdminKey(page, app);
     await page.getByRole('button', { name: 'History' }).click();
     await chooseComboboxOption(page, 'Selected revision', new RegExp(app.initialRevisionId));
     await page.getByRole('button', { name: 'Roll back' }).click();
@@ -143,7 +183,9 @@ test.describe('operator UI browser flows', () => {
 
     await expect(page.getByRole('heading', { name: 'Setup' })).toBeVisible();
     await page.getByRole('button', { name: 'Step 7 of 7: Review' }).click();
+    const unauthorizedApplyResponse = waitForAdminResponse(page, app, '/plugins/logging/config/history/apply', 'POST');
     await page.getByRole('button', { name: 'Apply setup' }).click();
+    expect((await unauthorizedApplyResponse).status()).toBe(401);
 
     const dialog = page.getByRole('dialog', { name: 'Authentication required' });
     await expect(dialog).toBeVisible();
@@ -153,7 +195,9 @@ test.describe('operator UI browser flows', () => {
     await page.getByRole('button', { name: 'Save key' }).click();
     await expect(page.getByRole('dialog', { name: 'Authentication required' })).toHaveCount(0);
 
+    const authorizedApplyResponse = waitForAdminResponse(page, app, '/plugins/logging/config/history/apply', 'POST');
     await page.getByRole('button', { name: 'Apply setup' }).click();
+    expect((await authorizedApplyResponse).status()).toBe(200);
     await expect(page.getByText('Guided setup applied successfully')).toBeVisible();
   });
 });
