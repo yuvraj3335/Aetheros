@@ -4,6 +4,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN_API_KEY_STORAGE_KEY } from '../../../src/ui/react-app/src/lib/admin-auth.js';
 import {
+  createOperatorUiFixtures,
   installOperatorUiMocks,
   renderOperatorUiAt,
   resetOperatorUiTestState,
@@ -27,6 +28,50 @@ function requireBrowserAdminKey(request: RequestInit | undefined, expectedKey: s
   }
 
   return apiErrorResponse('Admin API authentication required via API key');
+}
+
+function setDeliveryManagersPaused(
+  fixtures: ReturnType<typeof createOperatorUiFixtures>,
+  paused: boolean,
+): void {
+  fixtures.plugin.runtime.deliveryHealth = {
+    ...fixtures.plugin.runtime.deliveryHealth,
+    overallHealth: paused ? 'paused' : 'healthy',
+    pressure: paused ? 'idle' : 'nominal',
+  };
+
+  const defaultChannel = fixtures.plugin.runtime.channels.default as {
+    remote: {
+      summary: {
+        overallHealth: string;
+        pressure: string;
+      };
+      http: {
+        destinations: Array<Record<string, unknown>>;
+      };
+      otlp: {
+        destinations: Array<Record<string, unknown>>;
+      };
+      sinks: Array<{
+        destinations: Array<Record<string, unknown>>;
+      }>;
+    };
+  };
+
+  defaultChannel.remote.summary = {
+    ...defaultChannel.remote.summary,
+    overallHealth: paused ? 'paused' : 'healthy',
+    pressure: paused ? 'idle' : 'nominal',
+  };
+
+  [
+    ...defaultChannel.remote.http.destinations,
+    ...defaultChannel.remote.otlp.destinations,
+    ...defaultChannel.remote.sinks.flatMap((sink) => sink.destinations),
+  ].forEach((destination) => {
+    destination.paused = paused;
+    destination.health = paused ? 'paused' : 'healthy';
+  });
 }
 
 describe('React operator UI admin auth', () => {
@@ -181,6 +226,50 @@ describe('React operator UI admin auth', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Enable logging plugin' })).toBeInTheDocument();
+    });
+  });
+
+  it('requires auth before pausing delivery and succeeds after a valid key is saved', async () => {
+    const fixtures = createOperatorUiFixtures();
+    installOperatorUiMocks(fixtures, (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/plugins/logging/runtime/actions/pause' && method === 'POST') {
+        const authFailure = requireBrowserAdminKey(init, 'browser-admin-key');
+        if (authFailure) {
+          return authFailure;
+        }
+
+        setDeliveryManagersPaused(fixtures, true);
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/delivery');
+    await screen.findByRole('heading', { name: 'Delivery' });
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Pause all' })).toBeEnabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause all' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Authentication required' });
+    expect(within(dialog).getByText('Admin API authentication required via API key')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Admin API key'), {
+      target: { value: 'browser-admin-key' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(ADMIN_API_KEY_STORAGE_KEY)).toBe('browser-admin-key');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause all' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Pause all' })).toBeDisabled();
     });
   });
 });

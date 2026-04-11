@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
-import { runRuntimeAction } from '../lib/api.js';
+import { OPERATOR_QUERY_KEYS, runRuntimeAction } from '../lib/api.js';
 import { formatBytes, formatNumber, formatPercent } from '../lib/format.js';
 import { collectDestinationRecords, type DestinationRecord } from '../lib/runtime.js';
 import {
@@ -73,6 +74,14 @@ interface DeliveryRow {
   payload: ActionTarget;
 }
 
+interface DeliveryManagerTarget {
+  key: string;
+  target: ActionTarget;
+  paused: boolean;
+  queuedEvents: number;
+  spilloverItems: number;
+}
+
 type ActionResponse = Awaited<ReturnType<typeof runRuntimeAction>>;
 
 function getActionError(response: ActionResponse, fallback: string): string {
@@ -134,6 +143,55 @@ function buildDeliveryRow(record: DestinationRecord): DeliveryRow {
   };
 }
 
+function buildManagerTarget(row: DeliveryRow): ActionTarget {
+  if (row.payload.sinkId) {
+    return {
+      channel: row.channel,
+      sinkId: row.payload.sinkId,
+    };
+  }
+
+  return {
+    channel: row.channel,
+    transport: row.payload.transport,
+  };
+}
+
+function buildManagerKey(target: ActionTarget): string {
+  if (target.sinkId) {
+    return `${target.channel}:sink:${target.sinkId}`;
+  }
+
+  return `${target.channel}:${target.transport ?? 'unknown'}`;
+}
+
+function collectManagerTargets(rows: DeliveryRow[]): DeliveryManagerTarget[] {
+  const managers = new Map<string, DeliveryManagerTarget>();
+
+  rows.forEach((row) => {
+    const target = buildManagerTarget(row);
+    const key = buildManagerKey(target);
+    const current = managers.get(key);
+
+    if (!current) {
+      managers.set(key, {
+        key,
+        target,
+        paused: row.paused,
+        queuedEvents: row.queueSize,
+        spilloverItems: row.spilloverItems,
+      });
+      return;
+    }
+
+    current.paused = current.paused && row.paused;
+    current.queuedEvents += row.queueSize;
+    current.spilloverItems += row.spilloverItems;
+  });
+
+  return Array.from(managers.values());
+}
+
 function getQueueSummary(row: DeliveryRow): string {
   if (typeof row.queueCapacity === 'number' && row.queueCapacity > 0) {
     return `${formatNumber(row.queueSize)} / ${formatNumber(row.queueCapacity)}`;
@@ -162,6 +220,7 @@ function getChannelTargets(
 }
 
 export function DeliveryPage(): JSX.Element {
+  const queryClient = useQueryClient();
   const pluginQuery = useLoggingPluginQuery();
   const { pushToast } = useToast();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -170,12 +229,18 @@ export function DeliveryPage(): JSX.Element {
   const runtimeUnavailable = pluginQuery.failureCount > 0 && !channels;
   const runtimeLoading = !runtimeUnavailable && pluginQuery.isLoading && !channels;
   const rows = collectDestinationRecords(runtime).map(buildDeliveryRow);
+  const managerTargets = collectManagerTargets(rows);
   const defaultChannel = channels?.default;
   const auditChannel = channels?.audit;
-  const allTargets = [
-    ...getChannelTargets('default', defaultChannel),
-    ...getChannelTargets('audit', auditChannel),
-  ];
+  const pauseTargets = managerTargets
+    .filter((manager) => !manager.paused)
+    .map((manager) => manager.target);
+  const resumeTargets = managerTargets
+    .filter((manager) => manager.paused)
+    .map((manager) => manager.target);
+  const drainTargets = managerTargets
+    .filter((manager) => !manager.paused && (manager.queuedEvents > 0 || manager.spilloverItems > 0))
+    .map((manager) => manager.target);
   const channelEntries = [
     {
       channelName: 'default' as const,
@@ -204,10 +269,27 @@ export function DeliveryPage(): JSX.Element {
   const droppedEvents = rows.reduce((sum, row) => sum + row.dropped, 0);
   const retryingDestinations = rows.filter((row) => row.health === 'retrying' || row.health === 'degraded').length;
   const pausedDestinations = rows.filter((row) => row.paused).length;
+  const pausedManagers = managerTargets.filter((manager) => manager.paused).length;
+  const runtimeHealth = runtime?.deliveryHealth?.overallHealth;
+  const runtimePressure = runtime?.deliveryHealth?.pressure;
 
-  const handleAction = async (action: string, targets: ActionTarget[], scopeLabel: string) => {
+  const invalidateDeliveryQueries = async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.plugin }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.metricsJson }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.metricsTransitions }),
+      queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.alerts }),
+    ]);
+  };
+
+  const handleAction = async (
+    action: 'pause' | 'resume' | 'flush',
+    targets: ActionTarget[],
+    scopeLabel: string,
+    actionLabel = action,
+  ) => {
     if (targets.length === 0) {
-      pushToast(`No delivery managers are available to ${action}.`, 'warning');
+      pushToast(`No delivery managers are ready to ${actionLabel}.`, 'warning');
       return;
     }
 
@@ -219,21 +301,21 @@ export function DeliveryPage(): JSX.Element {
       const failures = responses.filter((response) => !response.ok);
 
       if (failures.length === 0) {
-        pushToast(`Completed ${action} for ${scopeLabel}.`, 'success');
-        await pluginQuery.refetch();
+        pushToast(`Completed ${actionLabel} for ${scopeLabel}.`, 'success');
+        await invalidateDeliveryQueries();
         return;
       }
 
       if (failures.length === responses.length) {
-        pushToast(getActionError(failures[0], `Action failed: ${action}`), 'danger');
+        pushToast(getActionError(failures[0], `Action failed: ${actionLabel}`), 'danger');
         return;
       }
 
       pushToast(
-        `Completed ${action} for ${responses.length - failures.length} of ${responses.length} delivery targets. ${getActionError(failures[0], `Action failed: ${action}`)}`,
+        `Completed ${actionLabel} for ${responses.length - failures.length} of ${responses.length} delivery targets. ${getActionError(failures[0], `Action failed: ${actionLabel}`)}`,
         'warning',
       );
-      await pluginQuery.refetch();
+      await invalidateDeliveryQueries();
     } finally {
       setPendingAction(null);
     }
@@ -246,30 +328,46 @@ export function DeliveryPage(): JSX.Element {
         <PageHeader
           title="Delivery"
           subtitle="Inspect destination health and run runtime controls."
+          description={channels ? (
+            <div className={INLINE_BADGE_LIST_CLASS}>
+              <HealthBadge value={runtimeHealth} />
+              <PressureBadge pressure={runtimePressure} />
+              <Badge tone={pausedManagers > 0 ? 'info' : 'default'}>
+                {pausedManagers > 0
+                  ? `${formatNumber(pausedManagers)} paused manager${pausedManagers === 1 ? '' : 's'}`
+                  : 'All managers active'}
+              </Badge>
+              <Badge tone={drainTargets.length > 0 ? 'warning' : 'default'}>
+                {drainTargets.length > 0
+                  ? `${formatNumber(drainTargets.length)} ready to drain`
+                  : 'No queued drain work'}
+              </Badge>
+            </div>
+          ) : undefined}
           actions={(
             <div className={BUTTON_ROW_CLASS}>
               <Button
                 busy={pendingAction === 'pause'}
                 tone="warning"
-                disabled={pendingAction !== null || allTargets.length === 0}
-                onClick={() => void handleAction('pause', allTargets, 'all delivery managers')}
+                disabled={pendingAction !== null || pauseTargets.length === 0}
+                onClick={() => void handleAction('pause', pauseTargets, 'all active delivery managers')}
               >
                 Pause all
               </Button>
               <Button
                 busy={pendingAction === 'resume'}
-                disabled={pendingAction !== null || allTargets.length === 0}
-                onClick={() => void handleAction('resume', allTargets, 'all delivery managers')}
+                disabled={pendingAction !== null || resumeTargets.length === 0}
+                onClick={() => void handleAction('resume', resumeTargets, 'paused delivery managers')}
               >
-                Resume all
+                Resume
               </Button>
               <Button
                 busy={pendingAction === 'flush'}
                 tone="primary"
-                disabled={pendingAction !== null || allTargets.length === 0}
-                onClick={() => void handleAction('flush', allTargets, 'all delivery managers')}
+                disabled={pendingAction !== null || drainTargets.length === 0}
+                onClick={() => void handleAction('flush', drainTargets, 'delivery managers with queued work', 'drain')}
               >
-                Flush all
+                Drain now
               </Button>
             </div>
           )}
@@ -522,7 +620,7 @@ export function DeliveryPage(): JSX.Element {
                   <h4 className={SECTION_TITLE_CLASS}>Operator guidance</h4>
                 </div>
                 <p className={BODY_TEXT_CLASS}>
-                  Bulk pause, resume, and flush stay in the page header so you can act immediately without losing sight
+                  Bulk pause, resume, and drain-now controls stay in the page header so you can act immediately without losing sight
                   of the destination table. Channel replay stays here because it is usually a targeted recovery move.
                 </p>
               </section>

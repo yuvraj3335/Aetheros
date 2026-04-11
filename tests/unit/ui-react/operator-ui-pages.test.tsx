@@ -66,6 +66,50 @@ function goToSetupReview(): void {
   fireEvent.click(screen.getByRole('button', { name: /Step 7 of 7: Review/i }));
 }
 
+function setDeliveryManagersPaused(
+  fixtures: ReturnType<typeof createOperatorUiFixtures>,
+  paused: boolean,
+): void {
+  fixtures.plugin.runtime.deliveryHealth = {
+    ...fixtures.plugin.runtime.deliveryHealth,
+    overallHealth: paused ? 'paused' : 'healthy',
+    pressure: paused ? 'idle' : 'nominal',
+  };
+
+  const defaultChannel = fixtures.plugin.runtime.channels.default as {
+    remote: {
+      summary: {
+        overallHealth: string;
+        pressure: string;
+      };
+      http: {
+        destinations: Array<Record<string, unknown>>;
+      };
+      otlp: {
+        destinations: Array<Record<string, unknown>>;
+      };
+      sinks: Array<{
+        destinations: Array<Record<string, unknown>>;
+      }>;
+    };
+  };
+
+  defaultChannel.remote.summary = {
+    ...defaultChannel.remote.summary,
+    overallHealth: paused ? 'paused' : 'healthy',
+    pressure: paused ? 'idle' : 'nominal',
+  };
+
+  [
+    ...defaultChannel.remote.http.destinations,
+    ...defaultChannel.remote.otlp.destinations,
+    ...defaultChannel.remote.sinks.flatMap((sink) => sink.destinations),
+  ].forEach((destination) => {
+    destination.paused = paused;
+    destination.health = paused ? 'paused' : 'healthy';
+  });
+}
+
 describe('React operator UI pages', () => {
   beforeEach(() => {
     installOperatorUiMocks();
@@ -1172,6 +1216,9 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Retrying Or Degraded')).toBeInTheDocument();
     expect((await screen.findAllByText('primary-http')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Pause all' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Drain now' })).toBeEnabled();
+    expect(screen.getByText('All managers active')).toBeInTheDocument();
     expect(document.querySelector('[data-slot="metric-card"]')).not.toBeNull();
   });
 
@@ -1200,6 +1247,34 @@ describe('React operator UI pages', () => {
       { channel: 'default', transport: 'otlp' },
       { channel: 'default', sinkId: 'buffered-sink' },
     ]));
+  });
+
+  it('updates delivery header controls after a bulk pause changes runtime posture', async () => {
+    const fixtures = createOperatorUiFixtures();
+    installOperatorUiMocks(fixtures, (requestUrl, method) => {
+      if (requestUrl.pathname === '/plugins/logging/runtime/actions/pause' && method === 'POST') {
+        setDeliveryManagersPaused(fixtures, true);
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/delivery');
+    await screen.findByRole('heading', { name: 'Delivery' });
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Pause all' })).toBeEnabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause all' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Pause all' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Drain now' })).toBeDisabled();
+    });
+
+    expect(screen.getByText('3 paused managers')).toBeInTheDocument();
   });
 
   it('shows a clear unavailable state on the delivery route when runtime data cannot load', async () => {
