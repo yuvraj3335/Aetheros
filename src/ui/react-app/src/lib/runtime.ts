@@ -50,6 +50,11 @@ export interface SimulationTargetRequest {
   sinkType?: string;
 }
 
+type SimulationConfigOutputs = NonNullable<LoggingConfig['outputs']>;
+type HttpSimulationOutput = NonNullable<SimulationConfigOutputs['http']>[number];
+type OtlpSimulationOutput = NonNullable<SimulationConfigOutputs['otlp']>[number];
+type SinkSimulationOutput = NonNullable<SimulationConfigOutputs['sinks']>[number];
+
 export function getLoggingConfig(config: ConfigSnapshotResponse | null | undefined): LoggingConfig | null {
   const pluginEntry = config?.plugins.logging;
   if (!pluginEntry?.config || typeof pluginEntry.config !== 'object') {
@@ -189,20 +194,20 @@ export function buildSimulationTargetOptions(config: LoggingConfig | null | unde
     { value: '', label: 'Routing summary only' },
   ];
 
-  const outputs = config?.outputs ?? {};
-  (outputs.http ?? []).forEach((output) => {
+  const outputs: SimulationConfigOutputs = config?.outputs ?? {};
+  (outputs.http ?? []).forEach((output: HttpSimulationOutput) => {
     options.push({
       value: `output|http|${output.id}`,
       label: `HTTP output: ${output.id}${output.profile ? ` (${output.profile})` : ''}`,
     });
   });
-  (outputs.otlp ?? []).forEach((output) => {
+  (outputs.otlp ?? []).forEach((output: OtlpSimulationOutput) => {
     options.push({
       value: `output|otlp|${output.id}`,
       label: `OTLP output: ${output.id}`,
     });
   });
-  (outputs.sinks ?? []).forEach((output) => {
+  (outputs.sinks ?? []).forEach((output: SinkSimulationOutput) => {
     options.push({
       value: `output|sink|${output.id}`,
       label: `Sink output: ${output.id}${output.type ? ` (${output.type})` : ''}`,

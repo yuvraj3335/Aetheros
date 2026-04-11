@@ -85,6 +85,12 @@
 |-------|-------------|-----------|
 | P88 | Route-level error boundaries, shared request timeouts, auth-aware query/SSE recovery, destructive-action confirmations, inline validation affordances, bounded recent-event pagination, a 1 MiB authenticated SSE parser cap, and three-attempt exponential React Query retries | 2026-04-11 |
 
+## UI/Backend Runtime Type Safety (P127)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P127 | Cleared the remaining runtime-type-safety hotspot by deriving explicit `LoggingConfig.outputs` element types for the simulator target builder and locking output/template parsing with focused regressions | 2026-04-11 |
+
 ## Backend–UI Integration Completeness (P130)
 
 | Phase | What shipped | Completed |
