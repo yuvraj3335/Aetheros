@@ -79,6 +79,12 @@
 |-------|-------------|-----------|
 | P87 | SSRF target blocking, trusted first-hop `X-Forwarded-For` validation, config-bound admin secret path hardening, Fluent Bit TLS file-ref stripping on import, and proxy `Host` header CRLF rejection | 2026-04-11 |
 
+## React UI Robustness (P88)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P88 | Route-level error boundaries, shared request timeouts, auth-aware query/SSE recovery, destructive-action confirmations, inline validation affordances, bounded recent-event pagination, a 1 MiB authenticated SSE parser cap, and three-attempt exponential React Query retries | 2026-04-11 |
+
 ## Backend–UI Integration Completeness (P130)
 
 | Phase | What shipped | Completed |

@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN_API_KEY_STORAGE_KEY } from '../../../src/ui/react-app/src/lib/admin-auth.js';
+import { MAX_SSE_BUFFER } from '../../../src/ui/react-app/src/lib/sse-bridge.js';
 import {
   createOperatorUiFixtures,
   createFirstRunOperatorUiFixtures,
@@ -506,7 +507,62 @@ describe('React operator UI shell', () => {
     expect(sseCalls).toHaveLength(21);
   });
 
+  it('drops oversized authenticated SSE buffers and reconnects instead of holding them in memory', async () => {
+    window.sessionStorage.setItem(ADMIN_API_KEY_STORAGE_KEY, 'browser-admin-key');
+
+    let sseRequestCount = 0;
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => {
+      if (requestUrl.pathname !== '/sse' || method !== 'GET') {
+        return null;
+      }
+
+      sseRequestCount += 1;
+      const encoder = new TextEncoder();
+
+      if (sseRequestCount === 1) {
+        return new Response(new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode(
+              `event: delivery-health\ndata: {"padding":"${'x'.repeat(MAX_SSE_BUFFER + 128)}`,
+            ));
+          },
+        }), {
+          headers: {
+            'content-type': 'text/event-stream',
+          },
+        });
+      }
+
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode('retry: 1\n'));
+          controller.enqueue(encoder.encode('event: ready\n'));
+          controller.enqueue(encoder.encode('data: {"retryMs":1}\n\n'));
+        },
+      }), {
+        headers: {
+          'content-type': 'text/event-stream',
+        },
+      });
+    });
+
+    renderOperatorUiAt('/ui/');
+    await screen.findByRole('heading', { name: 'Overview' });
+
+    await waitFor(() => {
+      expect(screen.getByText('Live updates reconnecting')).toBeInTheDocument();
+    });
+
+    await waitFor(() => {
+      expect(sseRequestCount).toBe(2);
+    }, { timeout: 4_000 });
+    await waitFor(() => {
+      expect(screen.queryByText('Live updates reconnecting')).not.toBeInTheDocument();
+    }, { timeout: 4_000 });
+  });
+
   it('shows unavailable status copy when topbar queries fail instead of implying logging is disabled', async () => {
+    vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn(async () => (
       new Response(JSON.stringify({ error: 'admin offline' }), {
         status: 503,
@@ -518,12 +574,13 @@ describe('React operator UI shell', () => {
 
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Overview' });
+    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8_000);
+    });
 
-    await waitFor(() => {
-      expect(screen.getByText('Admin unavailable')).toBeInTheDocument();
-      expect(screen.getByText('Logging unavailable')).toBeInTheDocument();
-    }, { timeout: 4_000 });
+    expect(screen.getByText('Admin unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Logging unavailable')).toBeInTheDocument();
     expect(screen.queryByText('Logging disabled')).not.toBeInTheDocument();
   });
 

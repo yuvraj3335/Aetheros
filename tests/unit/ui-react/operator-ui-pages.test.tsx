@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createFirstRunOperatorUiFixtures,
@@ -30,8 +30,15 @@ function jsonResponse(value: unknown, status = 200): Response {
   });
 }
 
-const ASYNC_RETRY_TIMEOUT_MS = 4_000;
+const ASYNC_RETRY_TIMEOUT_MS = 10_000;
+const QUERY_RETRY_SETTLE_MS = 8_000;
 const SETUP_DRAFT_HEADING = /Build a safe logging draft|Review the partner path before applying/i;
+
+async function advanceOperatorQueryRetries(): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(QUERY_RETRY_SETTLE_MS);
+  });
+}
 
 function expandDisclosure(name: string | RegExp, scope?: HTMLElement): void {
   const queries = scope ? within(scope) : screen;
@@ -233,6 +240,7 @@ describe('React operator UI pages', () => {
   afterEach(() => {
     cleanup();
     resetOperatorUiTestState();
+    vi.useRealTimers();
   });
 
   it('renders the dashboard route', async () => {
@@ -819,6 +827,7 @@ describe('React operator UI pages', () => {
   });
 
   it('blocks the setup wizard until the current config is available', async () => {
+    vi.useFakeTimers();
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/config' && method === 'GET'
         ? apiErrorResponse('config unavailable')
@@ -827,8 +836,9 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/setup');
 
-    await screen.findByRole('heading', { name: 'Setup' });
-    expect(await screen.findByRole('heading', { name: 'Current config unavailable' }, { timeout: 4_000 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Setup' })).toBeInTheDocument();
+    await advanceOperatorQueryRetries();
+    expect(screen.getByRole('heading', { name: 'Current config unavailable' })).toBeInTheDocument();
     expect(screen.getByText(/guided setup waits for the live config/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry loading config' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: SETUP_DRAFT_HEADING })).not.toBeInTheDocument();
@@ -1050,6 +1060,7 @@ describe('React operator UI pages', () => {
   });
 
   it('shows a retryable unavailable state in the Learn API explorer when the OpenAPI contract cannot load', async () => {
+    vi.useFakeTimers();
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/api-docs/json' && method === 'GET'
         ? apiErrorResponse('openapi unavailable')
@@ -1058,8 +1069,9 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/learn');
 
-    await screen.findByRole('heading', { name: 'API reference' });
-    expect(await screen.findByRole('heading', { name: 'Live API metadata unavailable' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'API reference' })).toBeInTheDocument();
+    await advanceOperatorQueryRetries();
+    expect(screen.getByRole('heading', { name: 'Live API metadata unavailable' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
   });
 
@@ -1088,6 +1100,7 @@ describe('React operator UI pages', () => {
   });
 
   it('shows operator-friendly dashboard fallback states when logging runtime requests fail', async () => {
+    vi.useFakeTimers();
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/plugins/logging' && method === 'GET'
         ? apiErrorResponse('plugin offline')
@@ -1096,14 +1109,14 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Overview' });
+    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
     expect(screen.getByText('Logging plugin')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText(/Runtime detail unavailable\./i)).toBeInTheDocument();
-    }, { timeout: 4_000 });
+    await advanceOperatorQueryRetries();
+    expect(screen.getByText(/Runtime detail unavailable\./i)).toBeInTheDocument();
   });
 
   it('shows a clear recent-event error state in the first-run welcome when the buffer request fails', async () => {
+    vi.useFakeTimers();
     installOperatorUiMocks(createFirstRunNoTrafficOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/events/recent' && method === 'GET'
         ? apiErrorResponse('recent events unavailable')
@@ -1112,11 +1125,12 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/');
 
-    await screen.findByRole('heading', { name: 'Get started' });
+    await advanceOperatorQueryRetries();
+    expect(screen.getByRole('heading', { name: 'Get started' })).toBeInTheDocument();
 
     const firstLogPanel = screen.getByRole('heading', { name: 'Live preview' }).closest('section');
     expect(firstLogPanel).not.toBeNull();
-    expect(await within(firstLogPanel as HTMLElement).findByText('Recent events unavailable', {}, { timeout: 4_000 })).toBeInTheDocument();
+    expect(within(firstLogPanel as HTMLElement).getByText('Recent events unavailable')).toBeInTheDocument();
     expect(within(firstLogPanel as HTMLElement).getByText(/could not load the recent-event buffer/i)).toBeInTheDocument();
     expect(within(firstLogPanel as HTMLElement).getByRole('button', { name: 'Retry loading preview' })).toBeInTheDocument();
   });
@@ -1160,6 +1174,7 @@ describe('React operator UI pages', () => {
   });
 
   it('shows a clear unavailable state on the outputs route when runtime data cannot load', async () => {
+    vi.useFakeTimers();
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/plugins/logging' && method === 'GET'
         ? apiErrorResponse('plugin offline')
@@ -1168,10 +1183,9 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/outputs');
 
-    await screen.findByRole('heading', { name: 'Destinations' });
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Destination runtime unavailable.' })).toBeInTheDocument();
-    }, { timeout: 5000 });
+    expect(screen.getByRole('heading', { name: 'Destinations' })).toBeInTheDocument();
+    await advanceOperatorQueryRetries();
+    expect(screen.getByRole('heading', { name: 'Destination runtime unavailable.' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry loading destinations' })).toBeInTheDocument();
     expect(screen.queryByText('No remote outputs configured.')).not.toBeInTheDocument();
   });
@@ -1298,6 +1312,7 @@ describe('React operator UI pages', () => {
   });
 
   it('shows a retryable unavailable state when event trends cannot load', async () => {
+    vi.useFakeTimers();
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/events/aggregate' && method === 'GET'
         ? apiErrorResponse('aggregate events unavailable')
@@ -1306,12 +1321,11 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/events');
 
-    await screen.findByRole('heading', { name: 'Live events' });
+    expect(screen.getByRole('heading', { name: 'Live events' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Trends' }));
+    await advanceOperatorQueryRetries();
 
-    expect(
-      await screen.findByRole('heading', { name: 'Trend summary unavailable' }, { timeout: ASYNC_RETRY_TIMEOUT_MS }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Trend summary unavailable' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
@@ -1467,6 +1481,7 @@ describe('React operator UI pages', () => {
   });
 
   it('shows retry actions inline when the event inspector cannot load the recent-event buffer', async () => {
+    vi.useFakeTimers();
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/events/recent' && method === 'GET'
         ? apiErrorResponse('recent events unavailable')
@@ -1475,9 +1490,10 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/events');
 
-    await screen.findByRole('heading', { name: 'Live events' });
-    expect(await screen.findByText('Buffer unavailable', {}, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
-    expect(await screen.findAllByRole('button', { name: 'Retry' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).not.toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'Live events' })).toBeInTheDocument();
+    await advanceOperatorQueryRetries();
+    expect(screen.getByText('Buffer unavailable')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Retry' })).not.toHaveLength(0);
   });
 
   it('renders the delivery route', async () => {
@@ -1858,6 +1874,7 @@ describe('React operator UI pages', () => {
   });
 
   it('shows a retryable unavailable state on the reusable-config route when the live config cannot load', async () => {
+    vi.useFakeTimers();
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/plugins/logging' && method === 'GET'
         ? apiErrorResponse('plugin offline')
@@ -1866,8 +1883,9 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/reuse');
 
-    await screen.findByRole('heading', { name: 'Shared templates' });
-    expect(await screen.findByRole('heading', { name: 'Config unavailable.' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Shared templates' })).toBeInTheDocument();
+    await advanceOperatorQueryRetries();
+    expect(screen.getByRole('heading', { name: 'Config unavailable.' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
@@ -1920,6 +1938,7 @@ describe('React operator UI pages', () => {
   });
 
   it('shows a retryable unavailable state on the processing route when the live config cannot load', async () => {
+    vi.useFakeTimers();
     installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
       requestUrl.pathname === '/plugins/logging' && method === 'GET'
         ? apiErrorResponse('plugin offline')
@@ -1928,8 +1947,9 @@ describe('React operator UI pages', () => {
 
     renderOperatorUiAt('/ui/processing');
 
-    await screen.findByRole('heading', { name: 'Processing' });
-    expect(await screen.findByRole('heading', { name: 'Config unavailable.' }, { timeout: ASYNC_RETRY_TIMEOUT_MS })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Processing' })).toBeInTheDocument();
+    await advanceOperatorQueryRetries();
+    expect(screen.getByRole('heading', { name: 'Config unavailable.' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBeGreaterThan(0);
   });
 

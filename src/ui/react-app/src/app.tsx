@@ -44,11 +44,18 @@ function getRouterBasename(): '/ui' | '/ui-legacy' {
 
 normalizeLegacyHashRoute();
 
-function createQueryClient(): QueryClient {
+export const OPERATOR_QUERY_MAX_RETRIES = 3;
+
+export function getOperatorQueryRetryDelay(failureCount: number): number {
+  return Math.min(1000 * 2 ** failureCount, 30_000);
+}
+
+export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        retry: 1,
+        retry: OPERATOR_QUERY_MAX_RETRIES,
+        retryDelay: getOperatorQueryRetryDelay,
         staleTime: 15_000,
         refetchOnWindowFocus: false,
       },

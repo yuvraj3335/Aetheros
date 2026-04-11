@@ -12,6 +12,7 @@ import { collectDestinationRecords } from './runtime.js';
 import { useOperatorUiState } from './ui-state.js';
 
 const MAX_SSE_RECONNECT_ATTEMPTS = 20;
+export const MAX_SSE_BUFFER = 1_048_576;
 
 function mergePluginPayload(
   current: LoggingPluginDetailResponse | undefined,
@@ -302,6 +303,11 @@ function connectAuthenticatedSse(options: {
             retryMs = nextRetryMs;
           });
           delimiterIndex = buffer.indexOf('\n\n');
+        }
+
+        if (buffer.length > MAX_SSE_BUFFER) {
+          await reader.cancel().catch(() => undefined);
+          throw new Error(`Authenticated SSE buffer exceeded ${MAX_SSE_BUFFER} bytes`);
         }
       }
 

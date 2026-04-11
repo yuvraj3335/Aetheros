@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-11
-> **Current Phase:** P88 — React UI robustness and error resilience
-> **Current Task:** P88-T4 — SSE buffer cap + React Query retry
-> **Overall Status:** 63 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P127 — UI/Backend runtime type safety (remaining)
+> **Current Task:** P127-T5 — Fix `control.props` unknown type in `ui.tsx`
+> **Overall Status:** 62 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -18,7 +18,7 @@
 | P85 | Core proxy and admin concurrency/safety hardening | 0 |
 | P86 | Logging delivery reliability and safety hardening | 0 |
 | P87 | SSRF and input validation hardening | 0 |
-| P88 | React UI robustness and error resilience | 1 |
+| P88 | React UI robustness and error resilience | 0 |
 | P94 | Dependency security patching | 1 |
 | P95 | Code quality and maintainability hardening | 3 |
 | P96 | Developer tooling and lint hardening | 2 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 63 |
+| Total | Active roadmap | 62 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P88-T4 SSE buffer cap + React Query retry | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{app,lib/sse-bridge}.tsx`, `tests/unit/ui-react/{operator-ui-app,operator-ui-pages,operator-ui-shell}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/operator-ui-app.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx`; `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm test` | Bounded the authenticated SSE parser buffer to 1 MiB so partial event blocks fail closed into the existing reconnect/resync path, raised the shared TanStack Query default to three retries with exponential backoff, and updated the route failure-path regressions plus page-suite timer cleanup so the new retry policy stays deterministic under test. |
 | P88-T3 Destructive action confirmation + form validation + event pagination | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{components/{confirmation-dialog,ui},routes/{configuration,delivery,events,spillover}-page}.tsx`, `tests/{unit/ui-react/{test-helpers,operator-ui-pages,operator-ui-auth,shared-ui-components}.test.tsx,e2e/operator-ui.spec.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/ui-react/shared-ui-components.test.tsx`; `npx playwright test tests/e2e/operator-ui.spec.ts -g "rolls back configuration history through the browser workspace"`; `npm run lint`; `npm test` | Added a shared confirmation dialog for destructive buffer/config/delivery/rule/spillover actions, promoted inline field-level validation with shared `aria-invalid`/`aria-describedby` wiring for config and rule forms, expanded recent-events loading beyond the old 120-item UI cap up to the backend’s bounded 1000-event ceiling, and locked the flows with focused unit plus browser rollback regressions. |
 | P88-T2 API response safety + SSE resilience | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{components/admin-auth,lib/{admin-auth,api,capability-help,setup-progress,sse-bridge},routes/{channels,configuration,dashboard,delivery,metrics,outputs,plugins,setup,spillover}-page}.ts{x}`, `tests/unit/ui-react/{operator-ui-auth,operator-ui-pages,operator-ui-shell}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Hardened route pages against partial/null API payloads by normalizing optional arrays and nested config/runtime reads, cleared auth-sensitive TanStack Query entries on 401/403 via the shared admin-auth flow, and capped authenticated SSE reconnect attempts at 20 with an explicit unavailable-state fallback plus regressions for all three behaviors. |
 | P88-T1 Error boundaries + fetch timeout | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{app,lib/api,routes/{configuration,plugins}-page}.tsx`, `tests/unit/ui-react/{operator-ui-app,operator-ui-pages,operator-ui-shell,operator-query-options}.test.ts{x}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-app.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/operator-query-options.test.ts`; `npx playwright test tests/e2e/operator-ui.spec.ts -g "rolls back configuration history through the browser workspace"`; `npm run lint`; `npm run build`; `npm test` | Added route-scoped render boundaries around every operator route so unexpected page crashes stay contained inside the shell, wrapped `requestJson` in a shared 30s timeout while threading React Query abort signals through every polling helper so in-flight fetches cancel on unmount, and hardened configuration/plugin history views against SSE-seeded logging detail snapshots that temporarily omit `configHistory`. |
@@ -103,12 +104,6 @@
 | P84-T1 Playwright E2E under admin auth | pending | — | All 3 existing tests run unauthenticated |
 | P84-T2 Broader route E2E coverage | pending | P84-T1 | Only 3 flows exist; need metrics, channels, events, rules CRUD, recipes, learn |
 | P84-T3 Accessibility (WCAG) test foundation | pending | P84-T2 | No `@axe-core/playwright`; no WCAG target documented |
-
-### P88 — React UI Robustness
-
-| Task | Status | Dep | Notes |
-|------|--------|-----|-------|
-| P88-T4 SSE buffer cap + React Query retry | pending | P88-T3 | `sse-bridge.tsx:~233` — unbounded buffer OOM; `app.tsx:51` — `retry: 1` too low |
 
 ### P94 — Dependency Security Patching
 

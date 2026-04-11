@@ -4,7 +4,12 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
-import { OperatorRouteBoundary } from '../../../src/ui/react-app/src/app.js';
+import {
+  createQueryClient,
+  getOperatorQueryRetryDelay,
+  OPERATOR_QUERY_MAX_RETRIES,
+  OperatorRouteBoundary,
+} from '../../../src/ui/react-app/src/app.js';
 import { api, healthQueryOptions, REQUEST_TIMEOUT_MS } from '../../../src/ui/react-app/src/lib/api.js';
 
 function HealthQueryProbe(): null {
@@ -102,5 +107,16 @@ describe('operator UI app runtime guards', () => {
     await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
 
     await request;
+  });
+
+  it('uses shared React Query retries with exponential backoff', () => {
+    const queryClient = createQueryClient();
+    const queries = queryClient.getDefaultOptions().queries;
+
+    expect(queries?.retry).toBe(OPERATOR_QUERY_MAX_RETRIES);
+    expect(queries?.retryDelay).toBe(getOperatorQueryRetryDelay);
+    expect(getOperatorQueryRetryDelay(0)).toBe(1000);
+    expect(getOperatorQueryRetryDelay(1)).toBe(2000);
+    expect(getOperatorQueryRetryDelay(2)).toBe(4000);
   });
 });
