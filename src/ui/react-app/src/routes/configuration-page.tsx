@@ -6,6 +6,7 @@ import {
   type TextareaHTMLAttributes,
   type UIEventHandler,
 } from 'react';
+import { buildConfigDiff } from '../../../../plugins/config-history.js';
 import type { LoggingConfig } from '../../../../shared/api-types.js';
 import { useConfigQuery, useDeleteRuleMutation, useLoggingPluginQuery, useRulesQuery } from '../hooks/use-operator-data.js';
 import {
@@ -52,6 +53,14 @@ import {
   TextInput,
 } from '../components/ui.js';
 import { ConfirmationDialog } from '../components/confirmation-dialog.js';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog.js';
 
 interface RuleDraft {
   mode: 'create' | 'update';
@@ -63,6 +72,13 @@ interface RuleDraft {
   headersJson: string;
   configJson: string;
   deliveryJson: string;
+}
+
+interface PendingImportReview {
+  response: ConfigImportResponse;
+  diff: ReturnType<typeof buildConfigDiff>;
+  baselineAvailable: boolean;
+  baselineLabel: string;
 }
 
 const DEFAULT_RULE_DRAFT: RuleDraft = {
@@ -248,6 +264,19 @@ function describeHistoryPayload(payload: Record<string, unknown>): HistoryPayloa
 
 function serializeLoggingConfig(config: LoggingConfig): string {
   return JSON.stringify(config, null, 2);
+}
+
+function formatDiffPreviewValue(value: unknown): string {
+  if (value === undefined) {
+    return '(not set)';
+  }
+
+  const serialized = JSON.stringify(value);
+  if (typeof serialized !== 'string') {
+    return String(value);
+  }
+
+  return serialized.length > 96 ? `${serialized.slice(0, 93)}...` : serialized;
 }
 
 function describeAdminBodyLimit(bodyLimitBytes: number | undefined): string {
@@ -518,6 +547,7 @@ export function ConfigurationPage(): JSX.Element {
   const [importSourceName, setImportSourceName] = useState('');
   const [importSourceText, setImportSourceText] = useState('');
   const [importPreview, setImportPreview] = useState<ConfigImportResponse | null>(null);
+  const [pendingImportReview, setPendingImportReview] = useState<PendingImportReview | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [importDragActive, setImportDragActive] = useState(false);
   const [exportFormat, setExportFormat] = useState<ConfigExportResponse['format']>('otel');
@@ -549,6 +579,10 @@ export function ConfigurationPage(): JSX.Element {
   }, [configQuery.data]);
   const configLoaded = pluginQuery.data?.config;
   const currentRevisionId = pluginQuery.data?.configHistory?.currentRevisionId ?? null;
+  const currentConfigRecord = useMemo<Record<string, unknown> | null>(
+    () => (isRecord(configLoaded) ? configLoaded : null),
+    [configLoaded],
+  );
   const currentConfigTextFromQuery = useMemo(
     () => (configLoaded ? serializeLoggingConfig(configLoaded as LoggingConfig) : ''),
     [configLoaded],
@@ -558,6 +592,9 @@ export function ConfigurationPage(): JSX.Element {
     [configSnapshot],
   );
   const importWarnings = Array.isArray(importPreview?.warnings) ? importPreview.warnings : [];
+  const pendingImportWarnings = Array.isArray(pendingImportReview?.response.warnings)
+    ? pendingImportReview.response.warnings
+    : [];
   const exportWarnings = Array.isArray(exportPreview?.warnings) ? exportPreview.warnings : [];
   const editorIsDirty = savedConfigText !== '' && configText !== savedConfigText;
   const proxyTimeoutIsDirty = savedProxyTimeoutText !== '' && proxyTimeoutText !== savedProxyTimeoutText;
@@ -694,6 +731,7 @@ export function ConfigurationPage(): JSX.Element {
     setImportSourceText(nextText);
     setImportFormat((current) => inferImportFormat(file.name, current));
     setImportPreview(null);
+    setPendingImportReview(null);
   };
 
   const applyConfig = async () => {
@@ -776,19 +814,36 @@ export function ConfigurationPage(): JSX.Element {
     }
 
     setImportBusy(true);
+    setPendingImportReview(null);
     try {
       const response = await api.importConfig({
         format: importFormat,
         content: importSourceText,
       });
-      setImportPreview(response);
-      pushToast('Import preview ready.', 'success');
+      const translatedConfig = isRecord(response.config) ? response.config : {};
+      setPendingImportReview({
+        response,
+        diff: buildConfigDiff(currentConfigRecord ?? {}, translatedConfig),
+        baselineAvailable: currentConfigRecord !== null,
+        baselineLabel: currentRevisionId ? `Live revision ${currentRevisionId}` : 'Current live config',
+      });
     } catch (error) {
       setImportPreview(null);
+      setPendingImportReview(null);
       pushToast(getRequestErrorMessage(error, 'Failed to translate import'), 'error');
     } finally {
       setImportBusy(false);
     }
+  };
+
+  const confirmImportPreview = () => {
+    if (!pendingImportReview) {
+      return;
+    }
+
+    setImportPreview(pendingImportReview.response);
+    setPendingImportReview(null);
+    pushToast('Import preview ready.', 'success');
   };
 
   const loadImportedConfigIntoEditor = () => {
@@ -1457,6 +1512,7 @@ export function ConfigurationPage(): JSX.Element {
                     onChange={(event) => {
                       setImportSourceText(event.currentTarget.value);
                       setImportPreview(null);
+                      setPendingImportReview(null);
                     }}
                     placeholder="Paste config here"
                   />
@@ -1778,6 +1834,114 @@ export function ConfigurationPage(): JSX.Element {
         </div>
       )}
       />
+      <Dialog open={pendingImportReview !== null} onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          setPendingImportReview(null);
+        }
+      }}
+      >
+        <DialogContent className="w-[min(56rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Review imported config diff</DialogTitle>
+            <DialogDescription>
+              Compare the translated draft against the live logging config before keeping this import preview in the workspace.
+            </DialogDescription>
+          </DialogHeader>
+          {pendingImportReview ? (
+            <div className="grid gap-4">
+              <Notice tone="info">{pendingImportReview.response.summary}</Notice>
+              {!pendingImportReview.baselineAvailable ? (
+                <Notice tone="warning">
+                  The current live logging config is unavailable, so this review compares the translated draft against an empty baseline.
+                </Notice>
+              ) : null}
+              <KeyValueList
+                entries={[
+                  { label: 'Compared against', value: pendingImportReview.baselineLabel },
+                  { label: 'Import format', value: pendingImportReview.response.format.toUpperCase() },
+                  { label: 'Changes', value: `${pendingImportReview.diff.summary.total} total` },
+                  {
+                    label: 'Added / Removed / Changed',
+                    value: `${pendingImportReview.diff.summary.added} / ${pendingImportReview.diff.summary.removed} / ${pendingImportReview.diff.summary.changed}`,
+                  },
+                ]}
+              />
+              {pendingImportWarnings.length > 0 ? (
+                <Notice tone="warning">
+                  <strong>Translation warnings</strong>
+                  <ul className={COMPACT_LIST_CLASS}>
+                    {pendingImportWarnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                </Notice>
+              ) : null}
+              {pendingImportReview.diff.summary.total > 0 ? (
+                <div className="grid gap-3">
+                  <DataTable
+                    columns={[
+                      {
+                        key: 'path',
+                        header: 'Path',
+                        render: (entry) => <code className={MONO_TEXT_CLASS}>{entry.path}</code>,
+                      },
+                      {
+                        key: 'kind',
+                        header: 'Change',
+                        render: (entry) => (
+                          <Badge
+                            tone={entry.kind === 'added' ? 'success' : entry.kind === 'removed' ? 'warning' : 'info'}
+                          >
+                            {entry.kind}
+                          </Badge>
+                        ),
+                      },
+                      {
+                        key: 'before',
+                        header: 'Before',
+                        render: (entry) => (
+                          <code className={MONO_TEXT_CLASS}>{formatDiffPreviewValue(entry.before)}</code>
+                        ),
+                      },
+                      {
+                        key: 'after',
+                        header: 'After',
+                        render: (entry) => (
+                          <code className={MONO_TEXT_CLASS}>{formatDiffPreviewValue(entry.after)}</code>
+                        ),
+                      },
+                    ]}
+                    rows={pendingImportReview.diff.entries.slice(0, 8)}
+                    getRowKey={(entry) => `${entry.kind}-${entry.path}`}
+                  />
+                  {pendingImportReview.diff.truncated || pendingImportReview.diff.entries.length > 8 ? (
+                    <Notice tone="info">
+                      Showing the first {Math.min(8, pendingImportReview.diff.entries.length)} of {pendingImportReview.diff.summary.total} diff entries.
+                    </Notice>
+                  ) : null}
+                </div>
+              ) : (
+                <Notice tone="info">
+                  The translated draft matches the current live logging config. Confirm if you still want to keep this import preview.
+                </Notice>
+              )}
+              <ConfigViewer
+                title="Translated config draft"
+                meta="JSON"
+                value={JSON.stringify(pendingImportReview.response.config, null, 2)}
+              />
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button tone="ghost" onClick={() => setPendingImportReview(null)}>
+              Cancel
+            </Button>
+            <Button tone="primary" onClick={confirmImportPreview}>
+              Confirm import preview
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <ConfirmationDialog
         confirmLabel="Roll back config"
         confirmTone="danger"

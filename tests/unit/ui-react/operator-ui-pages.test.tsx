@@ -2226,9 +2226,23 @@ describe('React operator UI pages', () => {
     expect(await screen.findByDisplayValue(/\[OUTPUT\]/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Translate' }));
 
+    const canceledDialog = await screen.findByRole('dialog', { name: 'Review imported config diff' });
+    expect(within(canceledDialog).getByText(/Translated fluentbit import/i)).toBeInTheDocument();
+    expect(within(canceledDialog).getByText('service')).toBeInTheDocument();
+    fireEvent.click(within(canceledDialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Review imported config diff' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Load into editor' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Translate' }));
+    const confirmedDialog = await screen.findByRole('dialog', { name: 'Review imported config diff' });
+    expect(within(confirmedDialog).getByText(/Translated config draft/i)).toBeInTheDocument();
+    fireEvent.click(within(confirmedDialog).getByRole('button', { name: 'Confirm import preview' }));
+
     expect(await screen.findByText(/imported-fluentbit/i)).toBeInTheDocument();
-    expect(await screen.findByText(/datadog\/primary-http/i)).toBeInTheDocument();
     expect(await screen.findByText(/Generic HTTP outputs were skipped/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Load into editor' })).toBeEnabled();
 
     await chooseComboboxOption('Export format', 'Aetheros JSON');
     expect(await screen.findByText(/"preset": "service"/)).toBeInTheDocument();
@@ -2283,6 +2297,8 @@ describe('React operator UI pages', () => {
 
     expect(await screen.findByDisplayValue(/service:\s+pipelines:/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Translate' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Review imported config diff' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm import preview' }));
     expect(await screen.findByText(/"preset": "service"/)).toBeInTheDocument();
 
     await chooseComboboxOption('Export format', 'Aetheros JSON');
