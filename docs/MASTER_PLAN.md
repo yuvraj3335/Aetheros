@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P130-T7
+> **Updated:** 2026-04-11 · **Active task:** P88-T1
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -40,6 +40,7 @@
 <!-- Changed 2026-04-11: completed P130-T4 by wiring a Configuration-page header export control to GET /config/export/{format}, reusing backend-provided filenames/MIME types for OTel/native YAML/JSON downloads, hardening the shared browser route loader against blank-page navigation flake, and advancing the active task to P130-T5. -->
 <!-- Changed 2026-04-11: completed P130-T5 by wiring status-aware Delivery header pause/resume/drain-now controls to the secured runtime action path, refreshing the shared delivery/runtime queries after successful actions, and advancing the active task to P130-T6. -->
 <!-- Changed 2026-04-11: completed P130-T6 by adding alert mute/threshold admin endpoints, updating the OpenAPI/shared/generated contracts, wiring auth-aware Metrics-page inline actions, and advancing the active task to P130-T7. -->
+<!-- Changed 2026-04-11: completed P130-T7 by reusing the existing logging plugin/config mutation paths to expose live capability toggles where backend support exists, leaving unsupported catalog rows explicitly read-only, and advancing the active task to P88-T1. -->
 
 ---
 

@@ -66,6 +66,13 @@ function goToSetupReview(): void {
   fireEvent.click(screen.getByRole('button', { name: /Step 7 of 7: Review/i }));
 }
 
+function getCapabilityRow(name: string): HTMLElement {
+  const heading = screen.getByRole('heading', { name });
+  const row = heading.closest('[data-slot="capability-row"]');
+  expect(row).not.toBeNull();
+  return row as HTMLElement;
+}
+
 function setDeliveryManagersPaused(
   fixtures: ReturnType<typeof createOperatorUiFixtures>,
   paused: boolean,
@@ -319,6 +326,66 @@ describe('React operator UI pages', () => {
     const activeCategoryLink = within(categoryNavigator).getAllByRole('listitem').find((link) => link.getAttribute('aria-current') === 'location');
     expect(activeCategoryLink).not.toBeUndefined();
     expect(activeCategoryLink).toHaveAttribute('href', '/ui/capabilities#category-local-outputs');
+  });
+
+  it('renders live capability toggles, updates stdout from the catalog, and keeps unconfigured file outputs read-only', async () => {
+    renderOperatorUiAt('/ui/capabilities#capability-stdout');
+
+    await screen.findByRole('heading', { name: 'Capabilities' });
+    await screen.findByRole(
+      'heading',
+      { name: 'Stdout Logging' },
+      { timeout: ASYNC_RETRY_TIMEOUT_MS },
+    );
+
+    const stdoutCapabilityRow = getCapabilityRow('Stdout Logging');
+    expect(within(stdoutCapabilityRow).getByText('Enabled')).toBeInTheDocument();
+    fireEvent.click(within(stdoutCapabilityRow).getByRole('button', { name: 'Disable Stdout Logging' }));
+
+    await waitFor(() => {
+      expect(within(stdoutCapabilityRow).getByRole('button', { name: 'Enable Stdout Logging' })).toBeInTheDocument();
+    });
+    expect(within(stdoutCapabilityRow).getByText('Disabled')).toBeInTheDocument();
+
+    const fileOutputsRow = getCapabilityRow('Rolling File Outputs');
+    expect(within(fileOutputsRow).getByText('Read-only')).toBeInTheDocument();
+    expect(within(fileOutputsRow).getByText(/configure a file or error-file path first/i)).toBeInTheDocument();
+    expect(within(fileOutputsRow).queryByRole('button', { name: /Rolling File Outputs/i })).toBeNull();
+  });
+
+  it('enables file outputs from the capability catalog once a file path is configured', async () => {
+    const fixtures = createOperatorUiFixtures();
+    fixtures.config.plugins.logging.config.outputs.file = {
+      enabled: false,
+      path: './logs/application.log',
+      frequency: 'daily',
+      maxFiles: 7,
+    };
+    fixtures.plugin.config.outputs.file = {
+      enabled: false,
+      path: './logs/application.log',
+      frequency: 'daily',
+      maxFiles: 7,
+    };
+
+    installOperatorUiMocks(fixtures);
+    renderOperatorUiAt('/ui/capabilities#capability-file-outputs');
+
+    await screen.findByRole('heading', { name: 'Capabilities' });
+    await screen.findByRole(
+      'heading',
+      { name: 'Rolling File Outputs' },
+      { timeout: ASYNC_RETRY_TIMEOUT_MS },
+    );
+    const fileOutputsRow = getCapabilityRow('Rolling File Outputs');
+    expect(within(fileOutputsRow).getByText('Disabled')).toBeInTheDocument();
+
+    fireEvent.click(within(fileOutputsRow).getByRole('button', { name: 'Enable Rolling File Outputs' }));
+
+    await waitFor(() => {
+      expect(within(fileOutputsRow).getByRole('button', { name: 'Disable Rolling File Outputs' })).toBeInTheDocument();
+    });
+    expect(within(fileOutputsRow).getByText('Enabled')).toBeInTheDocument();
   });
 
   it('renders the plugin management route with detail and history links for the selected plugin', async () => {

@@ -1,17 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
-import { Button, ButtonLink, EmptyState, PageHeader } from '../components/ui.js';
+import { Badge, Button, ButtonLink, EmptyState, PageHeader } from '../components/ui.js';
 import { cn } from '../lib/format.js';
+import { getCapabilityControlState } from '../lib/capability-controls.js';
 import { getCapabilityAnchorId, getCategoryAnchorId } from '../lib/capability-help.js';
 import type { CapabilitiesResponse } from '../types/api.js';
-import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
+import {
+  useApplyLoggingConfigMutation,
+  useCapabilitiesQuery,
+  useLoggingPluginQuery,
+  useSetLoggingPluginEnabledMutation,
+} from '../hooks/use-operator-data.js';
 import { getOperatorRouteLabel } from '../navigation-model.js';
 import {
   BUTTON_ROW_CLASS,
   DISCOVERY_INLINE_META_CLASS,
   TEXT_LINK_CLASS,
 } from '../lib/ui-classnames.js';
+import { useOperatorUiState } from '../lib/ui-state.js';
 
 // ─── Category → workflow mapping ───────────────────────────────────────────
 
@@ -232,7 +239,12 @@ function ExpandableDetails({
 
 export function CapabilitiesPage(): JSX.Element {
   const capabilitiesQuery = useCapabilitiesQuery();
+  const pluginQuery = useLoggingPluginQuery();
+  const applyMutation = useApplyLoggingConfigMutation();
+  const pluginToggleMutation = useSetLoggingPluginEnabledMutation();
+  const { pushToast } = useOperatorUiState();
   const location = useLocation();
+  const [pendingCapabilityId, setPendingCapabilityId] = useState<string | null>(null);
 
   const catalogUnavailable =
     capabilitiesQuery.failureCount > 0 && !capabilitiesQuery.data;
@@ -246,12 +258,52 @@ export function CapabilitiesPage(): JSX.Element {
   const selectedState = getCategoryFromHash(categories, location.hash);
   const selectedCategory = selectedState.category;
   const activeCapabilityId = selectedState.capabilityId;
+  const pluginState = pluginQuery.data
+    ? 'ready'
+    : pluginQuery.isLoading
+      ? 'loading'
+      : 'unavailable';
 
   useEffect(() => {
     if (!location.hash || !capabilitiesQuery.data) return;
     const target = document.getElementById(location.hash.slice(1));
     target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [capabilitiesQuery.data, location.hash]);
+
+  const toggleCapability = async (capabilityId: string, capabilityName: string): Promise<void> => {
+    const control = getCapabilityControlState({
+      capabilityId,
+      capabilityName,
+      plugin: pluginQuery.data,
+      pluginState,
+    });
+
+    if (control.kind !== 'toggle' || !control.request) {
+      pushToast('This capability is documentation-only for now.', 'info');
+      return;
+    }
+
+    setPendingCapabilityId(capabilityId);
+    try {
+      const response = control.request.kind === 'plugin'
+        ? await pluginToggleMutation.mutateAsync(control.request.nextEnabled)
+        : await applyMutation.mutateAsync(control.request.payload);
+
+      if (!response.ok) {
+        pushToast(
+          response.body && 'error' in response.body
+            ? response.body.error
+            : control.errorMessage ?? `Failed to update ${capabilityName}.`,
+          'error',
+        );
+        return;
+      }
+
+      pushToast(control.successMessage ?? `${capabilityName} updated.`, 'success');
+    } finally {
+      setPendingCapabilityId(null);
+    }
+  };
 
   return (
     <DiscoveryPageTemplate
@@ -426,6 +478,13 @@ export function CapabilitiesPage(): JSX.Element {
                 const detailPreview = capability.details.slice(0, 2);
                 const remainingDetails = capability.details.slice(2);
                 const hint = getCategoryWorkflowHint(selectedCategory.id);
+                const control = getCapabilityControlState({
+                  capabilityId: capability.id,
+                  capabilityName: capability.name,
+                  plugin: pluginQuery.data,
+                  pluginState,
+                });
+                const isBusy = pendingCapabilityId === capability.id;
 
                 return (
                   <article
@@ -489,6 +548,21 @@ export function CapabilitiesPage(): JSX.Element {
 
                     {/* Action rail: quiet link CTA + guides text link */}
                     <div className={CAPABILITY_ACTIONS_CLASS}>
+                      <Badge tone={control.badgeTone}>{control.badgeLabel}</Badge>
+                      <p className="m-0 text-xs leading-snug text-[var(--text-muted)]">
+                        {control.detail}
+                      </p>
+                      {control.kind === 'toggle' ? (
+                        <Button
+                          aria-label={control.actionAriaLabel}
+                          busy={isBusy}
+                          size="sm"
+                          tone="outline"
+                          onClick={() => { void toggleCapability(capability.id, capability.name); }}
+                        >
+                          {control.actionLabel}
+                        </Button>
+                      ) : null}
                       <Link
                         className={cn(
                           'inline-flex items-center gap-1 text-[0.82rem] font-medium leading-snug text-[var(--text-soft)] no-underline',
