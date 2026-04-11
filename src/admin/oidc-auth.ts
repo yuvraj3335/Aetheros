@@ -20,6 +20,7 @@ const ADMIN_OIDC_LOGIN_TTL_SECONDS = 10 * 60;
 const ADMIN_OIDC_SESSION_MAX_AGE_SECONDS = 60 * 60;
 const ADMIN_OIDC_LOGIN_ISSUER = 'aetheros-admin-oidc-login';
 const ADMIN_OIDC_SESSION_ISSUER = 'aetheros-admin-oidc-session';
+const ADMIN_OIDC_SESSION_VERSION = 2;
 
 interface AdminOidcPendingLoginClaims {
   iss: typeof ADMIN_OIDC_LOGIN_ISSUER;
@@ -34,6 +35,7 @@ interface AdminOidcPendingLoginClaims {
 
 interface AdminOidcSessionClaims {
   iss: typeof ADMIN_OIDC_SESSION_ISSUER;
+  version: typeof ADMIN_OIDC_SESSION_VERSION;
   iat: number;
   exp: number;
   jti: string;
@@ -202,14 +204,12 @@ export function registerAdminOidcRoutes(
       const expiresIn = tokenResponse.expiresIn();
       const sessionClaims: AdminOidcSessionClaims = {
         iss: ADMIN_OIDC_SESSION_ISSUER,
+        version: ADMIN_OIDC_SESSION_VERSION,
         iat: issuedAt,
         exp: issuedAt + normalizeSessionLifetimeSeconds(expiresIn),
         jti: randomUUID(),
         sub: claims.sub,
-        // P132-T3 adds claim-to-role mapping. Until then, OIDC sessions are
-        // treated as admin-scoped so the browser UI can operate without a
-        // parallel API-key prompt.
-        role: 'admin',
+        role: resolveAdminOidcRole(claims as Record<string, unknown>, oidcConfig),
         issuerUrl: oidcConfig.issuerUrl,
         clientId: oidcConfig.clientId,
         ...(typeof claims.email === 'string' ? { email: claims.email } : {}),
@@ -279,6 +279,29 @@ export function sanitizeAdminOidcConfig(oidcConfig: AdminOidcConfig): AdminOidcC
   };
 }
 
+export function resolveAdminOidcRole(
+  claims: Record<string, unknown>,
+  oidcConfig: AdminOidcConfig,
+): AdminAuthRole {
+  const roleClaimPath = normalizeAdminOidcRoleClaimPath(oidcConfig.roleClaimPath);
+  if (roleClaimPath.length === 0) {
+    return 'viewer';
+  }
+
+  const claimValues = readAdminOidcClaimValues(claims, roleClaimPath);
+  const adminGroup = normalizeAdminOidcComparableValue(oidcConfig.adminGroup);
+  if (adminGroup && claimValues.includes(adminGroup)) {
+    return 'admin';
+  }
+
+  const viewerGroup = normalizeAdminOidcComparableValue(oidcConfig.viewerGroup);
+  if (viewerGroup && claimValues.includes(viewerGroup)) {
+    return 'viewer';
+  }
+
+  return 'viewer';
+}
+
 export async function resolveAdminOidcJwtVerificationMetadata(
   oidcConfig: AdminOidcConfig,
 ): Promise<AdminOidcJwtVerificationMetadata> {
@@ -319,7 +342,23 @@ export function readAdminOidcSessionIdentity(
     return null;
   }
 
+  if (claims.version !== ADMIN_OIDC_SESSION_VERSION) {
+    return null;
+  }
+
   if (claims.issuerUrl !== oidcConfig.issuerUrl || claims.clientId !== oidcConfig.clientId) {
+    return null;
+  }
+
+  if (typeof claims.sub !== 'string' || claims.sub.length === 0) {
+    return null;
+  }
+
+  if (typeof claims.jti !== 'string' || claims.jti.length === 0) {
+    return null;
+  }
+
+  if (claims.role !== 'admin' && claims.role !== 'viewer') {
     return null;
   }
 
@@ -398,6 +437,56 @@ function resolveAdminOidcScopes(oidcConfig: AdminOidcConfig): string[] {
   return Array.isArray(oidcConfig.scopes) && oidcConfig.scopes.length > 0
     ? [...oidcConfig.scopes]
     : [...ADMIN_OIDC_DEFAULT_SCOPES];
+}
+
+function normalizeAdminOidcRoleClaimPath(path: string | undefined): string[] {
+  if (typeof path !== 'string') {
+    return [];
+  }
+
+  return path
+    .split('.')
+    .map((segment) => segment.trim())
+    .filter((segment) => segment.length > 0);
+}
+
+function readAdminOidcClaimValues(claims: Record<string, unknown>, path: string[]): string[] {
+  let current: unknown = claims;
+
+  for (const segment of path) {
+    if (!isPlainObject(current)) {
+      return [];
+    }
+
+    current = current[segment];
+  }
+
+  return normalizeAdminOidcClaimValues(current);
+}
+
+function normalizeAdminOidcClaimValues(value: unknown): string[] {
+  if (typeof value === 'string') {
+    const normalized = normalizeAdminOidcComparableValue(value);
+    return normalized ? [normalized] : [];
+  }
+
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const normalizedValues = value
+    .map((entry) => normalizeAdminOidcComparableValue(entry))
+    .filter((entry): entry is string => entry.length > 0);
+
+  return Array.from(new Set(normalizedValues));
+}
+
+function normalizeAdminOidcComparableValue(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 function normalizeAdminOidcReturnTo(rawValue: unknown): string {

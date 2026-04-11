@@ -530,6 +530,9 @@ describe('validateConfig', () => {
           clientSecret: 'oidc-client-secret',
           redirectUri: 'https://admin.example.com/admin/oidc/callback',
           jwksUri: 'https://idp.example.com/.well-known/jwks.json',
+          roleClaimPath: 'groups',
+          adminGroup: 'aetheros-admins',
+          viewerGroup: 'aetheros-viewers',
           scopes: ['openid', 'profile', 'email'],
         },
       },
@@ -569,6 +572,31 @@ describe('validateConfig', () => {
         expect.objectContaining({
           path: '/admin/oidc/scopes',
           message: expect.stringContaining('"openid"'),
+        }),
+      ]),
+    );
+  });
+
+  it('rejects OIDC group mapping config without a role claim path', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        oidc: {
+          issuerUrl: 'https://idp.example.com',
+          clientId: 'operator-ui',
+          clientSecret: 'oidc-client-secret',
+          redirectUri: 'https://admin.example.com/admin/oidc/callback',
+          adminGroup: 'aetheros-admins',
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/oidc/roleClaimPath',
+          message: expect.stringContaining('must be configured'),
         }),
       ]),
     );

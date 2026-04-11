@@ -598,6 +598,9 @@ function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined
   const clientSecret = typeof rawOidc.clientSecret === 'string' ? rawOidc.clientSecret : '';
   const redirectUri = typeof rawOidc.redirectUri === 'string' ? rawOidc.redirectUri.trim() : '';
   const jwksUri = typeof rawOidc.jwksUri === 'string' ? rawOidc.jwksUri.trim() : '';
+  const roleClaimPath = typeof rawOidc.roleClaimPath === 'string' ? rawOidc.roleClaimPath.trim() : '';
+  const adminGroup = typeof rawOidc.adminGroup === 'string' ? rawOidc.adminGroup.trim() : '';
+  const viewerGroup = typeof rawOidc.viewerGroup === 'string' ? rawOidc.viewerGroup.trim() : '';
   const scopes = Array.isArray(rawOidc.scopes)
     ? rawOidc.scopes
       .filter((scope): scope is string => typeof scope === 'string')
@@ -605,7 +608,17 @@ function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined
       .filter((scope) => scope.length > 0)
     : [];
 
-  if (!issuerUrl && !clientId && !clientSecret && !redirectUri && !jwksUri && scopes.length === 0) {
+  if (
+    !issuerUrl
+    && !clientId
+    && !clientSecret
+    && !redirectUri
+    && !jwksUri
+    && !roleClaimPath
+    && !adminGroup
+    && !viewerGroup
+    && scopes.length === 0
+  ) {
     return undefined;
   }
 
@@ -615,6 +628,9 @@ function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined
     ...(clientSecret ? { clientSecret } : {}),
     ...(redirectUri ? { redirectUri } : {}),
     ...(jwksUri ? { jwksUri } : {}),
+    ...(roleClaimPath ? { roleClaimPath } : {}),
+    ...(adminGroup ? { adminGroup } : {}),
+    ...(viewerGroup ? { viewerGroup } : {}),
     ...(scopes.length > 0 ? { scopes } : {}),
   } as AdminOidcConfig;
 }
@@ -635,6 +651,9 @@ function shouldOmitEmptyAdminOidcConfig(rawOidc: unknown): boolean {
     && rawOidc.clientSecret === undefined
     && rawOidc.redirectUri === undefined
     && rawOidc.jwksUri === undefined
+    && rawOidc.roleClaimPath === undefined
+    && rawOidc.adminGroup === undefined
+    && rawOidc.viewerGroup === undefined
     && (scopes === undefined || (Array.isArray(scopes) && scopes.length === 0));
 }
 

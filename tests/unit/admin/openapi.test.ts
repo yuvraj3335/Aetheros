@@ -268,6 +268,18 @@ describe('admin OpenAPI integration', () => {
                 type: 'string',
                 minLength: 1,
               }),
+              roleClaimPath: expect.objectContaining({
+                type: 'string',
+                minLength: 1,
+              }),
+              adminGroup: expect.objectContaining({
+                type: 'string',
+                minLength: 1,
+              }),
+              viewerGroup: expect.objectContaining({
+                type: 'string',
+                minLength: 1,
+              }),
               scopes: expect.objectContaining({
                 type: 'array',
               }),

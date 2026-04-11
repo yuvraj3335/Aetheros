@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P132 — Enterprise: SSO / identity provider integration
-> **Current Task:** P132-T3 — Group-to-role claim mapping
-> **Overall Status:** 56 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P132-T4 — Session management
+> **Overall Status:** 55 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -29,7 +29,7 @@
 | P109 | Config validation and input safety hardening | 1 |
 | P130 | Backend–UI integration completeness | 0 |
 | P131 | DX & UX hardening (functional) | 0 |
-| P132 | Enterprise: SSO / identity provider integration | 2 |
+| P132 | Enterprise: SSO / identity provider integration | 1 |
 | P133 | Enterprise: durable audit trail | 4 |
 | P134 | Enterprise: API key lifecycle management | 5 |
 | P135 | Enterprise: fleet management | 4 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 56 |
+| Total | Active roadmap | 55 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P132-T3 Group-to-role claim mapping | done | 2026-04-11 | 2026-04-11 | `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/admin/{auth,oidc-auth}.ts`, `src/config/{loader,schema,validator}.ts`, `src/generated/admin-api.ts`, `tests/unit/{admin/{admin-api.auth,oidc-auth,openapi}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/oidc-auth.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added configurable `admin.oidc.roleClaimPath` plus `adminGroup`/`viewerGroup` matching across both OIDC browser sessions and verified bearer tokens, defaulted unmapped claims to `viewer`, kept audit/Pino actor identity pinned to the IdP subject, and versioned the signed session cookie so pre-mapping admin cookies are rejected and re-issued under the new role model. |
 | P132-T2 JWT Bearer verification for admin API | done | 2026-04-11 | 2026-04-11 | `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/admin/{auth,oidc-auth}.ts`, `src/config/{loader,schema,validator}.ts`, `src/generated/admin-api.ts`, `tests/unit/{admin/{admin-api.auth,oidc-auth,openapi}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/oidc-auth.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added verified OIDC JWT bearer-token auth alongside API keys and browser sessions, preserved bearer-as-API-key CLI compatibility by only treating JWT-shaped Authorization values as OIDC access tokens after API-key matching, exposed optional `admin.oidc.jwksUri` overrides through config/OpenAPI, and enforced a 30-second JWT clock tolerance with focused invalid-signature and expiry regressions. |
 | P132-T1 OIDC provider middleware | done | 2026-04-11 | 2026-04-11 | `package{,-lock}.json`, `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/admin/{auth,oidc-auth,routes/{index,ui}}.ts`, `src/config/{loader,schema,validator}.ts`, `src/generated/admin-api.ts`, `src/ui/react-app/src/lib/learn-api.ts`, `tests/unit/{admin/{admin-api.auth,admin-api.ui-shell,oidc-auth,openapi}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/admin-api.ui-shell.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/oidc-auth.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added OIDC discovery plus authorization-code-with-PKCE login/callback routes, signed short-lived browser session cookies, validated/redacted the new `admin.oidc` config block, redirected `/ui` requests through OIDC login when configured, and filtered auth-only OpenAPI routes out of the Learn page’s generated endpoint prompts. |
 | P131-T4 Rules dedicated navigation route | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{navigation-model.ts,route-manifest.tsx,lib/{learn-content,setup-progress}.ts,routes/{capabilities-page,configuration-page,rules-page,rules-workspace}.tsx}`, `tests/unit/ui-react/{operator-ui-pages,operator-ui-shell}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/setup-progress.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a first-class `/ui/rules` sidebar destination in the new Build nav group, extracted the existing rules CRUD/test workspace so both the dedicated route and the Configuration tab reuse the same admin `/rules` flow, and updated route-specific help/setup/capability links so rule-focused guidance lands on the dedicated page before the full validation sweep. |
@@ -184,7 +185,7 @@ OIDC authorization-code flow for admin UI login and JWT Bearer support for the a
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P132-T1 OIDC provider middleware | done | — | Added `src/admin/oidc-auth.ts`, the validated/redacted `admin.oidc` config block, authorization-code + PKCE login/callback flow, and signed browser session cookies for `/ui` access |
-| P132-T3 Group-to-role claim mapping | pending | P132-T2 | Configurable claim path → admin/viewer mapping; falls back to viewer |
+| P132-T3 Group-to-role claim mapping | done | P132-T2 | OIDC sessions and verified bearer tokens now derive `admin`/`viewer` from `admin.oidc.roleClaimPath` plus `adminGroup`/`viewerGroup`, default unmatched claims to `viewer`, and keep audit/Pino actor logs pinned to the IdP subject |
 | P132-T4 Session management | pending | P132-T3 | Access token refresh before expiry; logout invalidation; configurable session max-age |
 
 ### P133 — Enterprise: Durable Audit Trail

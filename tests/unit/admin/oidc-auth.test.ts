@@ -49,6 +49,9 @@ describe('admin OIDC login flow', () => {
       clientId: `operator-ui-${oidcSequence}`,
       clientSecret: 'oidc-client-secret',
       redirectUri: 'https://admin.example.com/admin/oidc/callback',
+      roleClaimPath: 'groups',
+      adminGroup: 'aetheros-admins',
+      viewerGroup: 'aetheros-viewers',
       scopes: ['openid', 'profile', 'email'],
     };
     await harness.restartAdmin();
@@ -72,6 +75,7 @@ describe('admin OIDC login flow', () => {
         sub: 'oidc-user',
         email: 'operator@example.com',
         name: 'OIDC Operator',
+        groups: ['aetheros-admins'],
       }),
       expiresIn: () => 900,
     } as never);
@@ -170,6 +174,74 @@ describe('admin OIDC login flow', () => {
         authRole: 'admin',
       }),
       'Admin authentication succeeded',
+    );
+  });
+
+  it('falls back to viewer when the configured role claim does not match an admin group', async () => {
+    vi.mocked(oidc.authorizationCodeGrant).mockResolvedValueOnce({
+      claims: () => ({
+        sub: 'oidc-viewer-subject',
+        email: 'viewer@example.com',
+        name: 'OIDC Viewer',
+        groups: ['other-group'],
+      }),
+      expiresIn: () => 900,
+    } as never);
+
+    const loginRes = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/admin/login?returnTo=/ui/plugins',
+    });
+    const loginCookie = getCookieHeader(getSetCookieHeaders(loginRes.headers), ADMIN_OIDC_LOGIN_COOKIE_NAME);
+
+    const callbackRes = await harness.admin.fastify.inject({
+      method: 'GET',
+      url: '/admin/oidc/callback?code=mock-code&state=oidc-state',
+      headers: {
+        cookie: loginCookie,
+      },
+    });
+    const sessionCookie = getCookieHeader(getSetCookieHeaders(callbackRes.headers), ADMIN_OIDC_SESSION_COOKIE_NAME);
+
+    harness.adminAuditLogger.info.mockClear();
+    harness.adminLogger.info.mockClear();
+
+    const mutationRes = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      headers: {
+        cookie: sessionCookie,
+      },
+      payload: {
+        proxy: {
+          timeout: 5_000,
+        },
+      },
+    });
+
+    expect(mutationRes.statusCode).toBe(403);
+    expect(mutationRes.json()).toEqual({
+      error: 'Admin API requires an admin-scoped credential for this operation',
+    });
+    expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
+    expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.success',
+        actor: 'oidc-viewer-subject',
+        authMethod: 'oidc-session',
+        authRole: 'viewer',
+      }),
+      'Admin authentication succeeded',
+    );
+    expect(harness.adminLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor: 'oidc-viewer-subject',
+        authMethod: 'oidc-session',
+        authRole: 'viewer',
+        operationId: 'updateConfig',
+        statusCode: 403,
+      }),
+      'Admin API mutating operation completed',
     );
   });
 

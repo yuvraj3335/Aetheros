@@ -322,6 +322,9 @@ admin:
     clientSecret: 'oidc-client-secret'
     redirectUri: 'https://admin.example.com/admin/oidc/callback'
     jwksUri: ' https://idp.example.com/.well-known/jwks.json '
+    roleClaimPath: ' realm_access.roles '
+    adminGroup: ' aetheros-admins '
+    viewerGroup: ' aetheros-viewers '
     scopes:
       - 'openid'
       - ' profile '
@@ -336,6 +339,9 @@ admin:
       clientSecret: 'oidc-client-secret',
       redirectUri: 'https://admin.example.com/admin/oidc/callback',
       jwksUri: 'https://idp.example.com/.well-known/jwks.json',
+      roleClaimPath: 'realm_access.roles',
+      adminGroup: 'aetheros-admins',
+      viewerGroup: 'aetheros-viewers',
       scopes: ['openid', 'profile', 'email'],
     });
 

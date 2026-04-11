@@ -56,6 +56,9 @@ export interface AdminOidcConfig {
   clientSecret: string;
   redirectUri: string;
   jwksUri?: string;
+  roleClaimPath?: string;
+  adminGroup?: string;
+  viewerGroup?: string;
   scopes?: string[];
 }
 

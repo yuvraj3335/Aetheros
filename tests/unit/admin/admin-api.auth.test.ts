@@ -16,6 +16,7 @@ interface OidcJwtIssuerHarness {
   jwksUri: string;
   discoveryJwksUri: string;
   issueToken(options?: {
+    additionalClaims?: Record<string, unknown>;
     audience?: string;
     clientId?: string;
     expiresAt?: number;
@@ -26,6 +27,7 @@ interface OidcJwtIssuerHarness {
     subject?: string;
   }): string;
   issueInvalidSignatureToken(options?: {
+    additionalClaims?: Record<string, unknown>;
     audience?: string;
     clientId?: string;
     expiresAt?: number;
@@ -134,6 +136,7 @@ async function createOidcJwtIssuerHarness(options?: {
   discoveryJwksUri = `${issuerUrl}${advertisedJwksPath}`;
 
   const issueToken = (tokenOptions?: {
+    additionalClaims?: Record<string, unknown>;
     audience?: string;
     clientId?: string;
     expiresAt?: number;
@@ -163,6 +166,7 @@ async function createOidcJwtIssuerHarness(options?: {
         iat: issuedAt,
         jti: `${subject}-${issuedAt}`,
         client_id: clientId,
+        ...(tokenOptions?.additionalClaims ?? {}),
       },
       tokenOptions?.privateKey ?? primaryKeyPair.privateKey,
     );
@@ -222,7 +226,10 @@ describe('Admin API auth', () => {
   }
 
   async function restartWithOidcBearer(options?: {
+    adminGroup?: string;
     jwksUri?: string;
+    roleClaimPath?: string;
+    viewerGroup?: string;
   }): Promise<void> {
     if (!oidcIssuer) {
       throw new Error('OIDC issuer test harness is not configured');
@@ -237,6 +244,9 @@ describe('Admin API auth', () => {
       redirectUri: 'https://admin.example.com/admin/oidc/callback',
       scopes: ['openid', 'profile', 'email'],
       ...(options?.jwksUri ? { jwksUri: options.jwksUri } : {}),
+      ...(options?.roleClaimPath ? { roleClaimPath: options.roleClaimPath } : {}),
+      ...(options?.adminGroup ? { adminGroup: options.adminGroup } : {}),
+      ...(options?.viewerGroup ? { viewerGroup: options.viewerGroup } : {}),
     };
     await harness.restartAdmin();
   }
@@ -504,14 +514,21 @@ service:
       advertisedJwksPath: '/advertised-jwks',
     });
     await restartWithOidcBearer({
+      adminGroup: 'aetheros-admins',
       jwksUri: oidcIssuer.jwksUri,
+      roleClaimPath: 'groups',
+      viewerGroup: 'aetheros-viewers',
     });
     harness.adminAuditLogger.info.mockClear();
 
     const response = await harness.admin.fastify.inject({
       method: 'PUT',
       url: '/config',
-      headers: bearerHeaders(oidcIssuer.issueToken()),
+      headers: bearerHeaders(oidcIssuer.issueToken({
+        additionalClaims: {
+          groups: ['aetheros-admins'],
+        },
+      })),
       payload: {
         proxy: {
           timeout: 5000,
@@ -532,15 +549,73 @@ service:
     );
   });
 
+  it('falls back to viewer role for OIDC bearer tokens whose role claim does not map to admin', async () => {
+    oidcIssuer = await createOidcJwtIssuerHarness();
+    await restartWithOidcBearer({
+      adminGroup: 'aetheros-admins',
+      roleClaimPath: 'groups',
+      viewerGroup: 'aetheros-viewers',
+    });
+    harness.adminAuditLogger.info.mockClear();
+    harness.adminLogger.info.mockClear();
+
+    const response = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      headers: bearerHeaders(oidcIssuer.issueToken({
+        subject: 'oidc-viewer-subject',
+        additionalClaims: {
+          groups: ['aetheros-viewers'],
+        },
+      })),
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toEqual({
+      error: 'Admin API requires an admin-scoped credential for this operation',
+    });
+    expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
+    expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.success',
+        actor: 'oidc-viewer-subject',
+        authMethod: 'oidc-bearer',
+        authRole: 'viewer',
+      }),
+      'Admin authentication succeeded',
+    );
+    expect(harness.adminLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actor: 'oidc-viewer-subject',
+        authMethod: 'oidc-bearer',
+        authRole: 'viewer',
+        operationId: 'updateConfig',
+        statusCode: 403,
+      }),
+      'Admin API mutating operation completed',
+    );
+  });
+
   it('accepts OIDC bearer tokens that expired within the 30 second clock tolerance', async () => {
     oidcIssuer = await createOidcJwtIssuerHarness();
-    await restartWithOidcBearer();
+    await restartWithOidcBearer({
+      adminGroup: 'aetheros-admins',
+      roleClaimPath: 'groups',
+    });
     const now = Math.floor(Date.now() / 1000);
 
     const response = await harness.admin.fastify.inject({
       method: 'PUT',
       url: '/config',
       headers: bearerHeaders(oidcIssuer.issueToken({
+        additionalClaims: {
+          groups: ['aetheros-admins'],
+        },
         issuedAt: now - 120,
         expiresAt: now - 15,
       })),

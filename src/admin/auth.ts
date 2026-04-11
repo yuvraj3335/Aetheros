@@ -22,6 +22,7 @@ import {
   isAdminOidcConfigured,
   isAdminOidcPublicPath,
   readAdminOidcSessionIdentity,
+  resolveAdminOidcRole,
   resolveAdminOidcJwtVerificationMetadata,
   sanitizeAdminOidcConfig,
 } from './oidc-auth.js';
@@ -611,11 +612,11 @@ async function authenticateOidcBearerToken(
     }
 
     return {
+      // Preserve the audit actor as the IdP subject even when role mapping is
+      // derived from a separate groups/roles claim.
       actor: claims.sub,
       method: 'oidc-bearer',
-      // P132-T3 introduces configurable claim-to-role mapping. Until then,
-      // verified bearer tokens mirror the admin-scoped browser session flow.
-      role: 'admin',
+      role: resolveAdminOidcRole(claims as Record<string, unknown>, oidcConfig),
     };
   } catch {
     return null;

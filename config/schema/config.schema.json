@@ -88,6 +88,9 @@
             "clientSecret": { "type": "string", "minLength": 1 },
             "redirectUri": { "type": "string", "minLength": 1 },
             "jwksUri": { "type": "string", "minLength": 1 },
+            "roleClaimPath": { "type": "string", "minLength": 1 },
+            "adminGroup": { "type": "string", "minLength": 1 },
+            "viewerGroup": { "type": "string", "minLength": 1 },
             "scopes": {
               "type": "array",
               "items": { "type": "string", "minLength": 1 }

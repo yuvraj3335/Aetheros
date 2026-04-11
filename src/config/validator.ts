@@ -711,6 +711,9 @@ function validateAdminOidcConfig(config: unknown): ValidationError[] {
     clientSecret?: unknown;
     redirectUri?: unknown;
     jwksUri?: unknown;
+    roleClaimPath?: unknown;
+    adminGroup?: unknown;
+    viewerGroup?: unknown;
     scopes?: unknown;
   };
   const errors: ValidationError[] = [];
@@ -765,6 +768,37 @@ function validateAdminOidcConfig(config: unknown): ValidationError[] {
         message: 'must be an absolute http:// or https:// URL',
       });
     }
+  }
+
+  if (oidcConfig.roleClaimPath !== undefined && !isNonEmptyString(oidcConfig.roleClaimPath)) {
+    errors.push({
+      path: '/admin/oidc/roleClaimPath',
+      message: 'must be a non-empty string',
+    });
+  }
+
+  if (oidcConfig.adminGroup !== undefined && !isNonEmptyString(oidcConfig.adminGroup)) {
+    errors.push({
+      path: '/admin/oidc/adminGroup',
+      message: 'must be a non-empty string',
+    });
+  }
+
+  if (oidcConfig.viewerGroup !== undefined && !isNonEmptyString(oidcConfig.viewerGroup)) {
+    errors.push({
+      path: '/admin/oidc/viewerGroup',
+      message: 'must be a non-empty string',
+    });
+  }
+
+  if (
+    (oidcConfig.adminGroup !== undefined || oidcConfig.viewerGroup !== undefined)
+    && !isNonEmptyString(oidcConfig.roleClaimPath)
+  ) {
+    errors.push({
+      path: '/admin/oidc/roleClaimPath',
+      message: 'must be configured when adminGroup or viewerGroup is set',
+    });
   }
 
   const scopes = oidcConfig.scopes;
