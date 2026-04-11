@@ -15,6 +15,7 @@ const ADMIN_PROXY_PATHS = [
   '/plugins',
   '/rules',
   '/events',
+  '/audit',
   '/metrics',
   '/sse',
   '/capabilities',

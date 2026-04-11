@@ -64,7 +64,7 @@
 <!-- Changed 2026-04-11: completed P128-T3 by auditing the overview/monitoring routes plus supporting SSE/runtime fixtures, aligning shared runtime/API typing for dashboard-delivery-metrics-spillover flows, and advancing the active task to P128-T4. -->
 <!-- Changed 2026-04-11: completed P128-T4 by auditing the authoring routes, requiring object-backed Configuration editor payloads, aligning setup/output sink and routing flows to the backend logging contract, and advancing the active task to P128-T5. -->
 <!-- Changed 2026-04-11: completed P128-T5 by clearing the discovery/support route JSX blockers, fixing the Learn API explorer to reuse stored admin auth with 401/403 prompt recovery, and advancing the active task to P128-T6. -->
-<!-- Changed 2026-04-11: completed P128-T6 by aligning the ui-react test harness and typed assertions to the current shared/generated contracts, clearing the remaining ui-react test-file type drift, and advancing the active task to P128-T7. -->
+<!-- Changed 2026-04-11: completed P128-T6 by aligning the ui-react test harness to the current shared/generated contracts, clearing the remaining rules/template/helper test-file type drift, proxying `/audit` through the Vite harness, and advancing the active task to P128-T7. -->
 
 ---
 

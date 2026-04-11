@@ -55,13 +55,26 @@ export function formatMs(value: number | null | undefined): string {
 
 export const formatDurationMs = formatMs;
 
-export function formatTime(value: string | null | undefined): string {
-  if (!value) {
+function parseTimestamp(value: string | number | null | undefined): number | null {
+  if (value == null || value === '') {
+    return null;
+  }
+
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+export function formatTime(value: string | number | null | undefined): string {
+  if (value == null || value === '') {
     return 'Never';
   }
-  const parsed = Date.parse(value);
-  if (Number.isNaN(parsed)) {
-    return value;
+  const parsed = parseTimestamp(value);
+  if (parsed == null) {
+    return String(value);
   }
   return new Intl.DateTimeFormat('en-US', {
     dateStyle: 'medium',
@@ -71,13 +84,13 @@ export function formatTime(value: string | null | undefined): string {
 
 export const formatTimestamp = formatTime;
 
-export function formatRelativeTime(value: string | null | undefined): string {
-  if (!value) {
+export function formatRelativeTime(value: string | number | null | undefined): string {
+  if (value == null || value === '') {
     return '-';
   }
-  const parsed = Date.parse(value);
-  if (Number.isNaN(parsed)) {
-    return value;
+  const parsed = parseTimestamp(value);
+  if (parsed == null) {
+    return String(value);
   }
 
   const diffMs = parsed - Date.now();

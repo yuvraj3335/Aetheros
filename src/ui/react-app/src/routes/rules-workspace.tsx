@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type JSX } from 'react';
 import {
   useCreateRuleMutation,
   useDeleteRuleMutation,
@@ -10,7 +10,12 @@ import { parseJsonText } from '../lib/logging-config.js';
 import { cn, formatRelativeTime } from '../lib/format.js';
 import { BUTTON_ROW_CLASS } from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
-import type { RulesResponse, RuleTestResponse } from '../types/api.js';
+import type {
+  RuleCreateRequest,
+  RulesResponse,
+  RuleTestResponse,
+  RuleUpdateRequest,
+} from '../types/api.js';
 import {
   Badge,
   Button,
@@ -65,20 +70,25 @@ function buildRulePayload(draft: RuleDraft) {
     return { error: delivery.error };
   }
 
-  return {
-    payload: {
-      id: draft.id || undefined,
-      enabled: draft.enabled,
-      plugin: 'logging',
-      match: {
-        path: draft.path || undefined,
-        methods: draft.methods.split(',').map((entry) => entry.trim()).filter(Boolean),
-        clientIp: draft.clientIp || undefined,
-        headers: headers.value,
-      },
-      config: config.value,
-      delivery: delivery.value,
+  const basePayload = {
+    enabled: draft.enabled,
+    plugin: 'logging' as const,
+    match: {
+      path: draft.path || undefined,
+      methods: draft.methods.split(',').map((entry) => entry.trim()).filter(Boolean),
+      clientIp: draft.clientIp || undefined,
+      headers: headers.value,
     },
+    config: config.value,
+    delivery: delivery.value,
+  } satisfies RuleUpdateRequest;
+
+  return {
+    createPayload: {
+      id: draft.id || undefined,
+      ...basePayload,
+    } satisfies RuleCreateRequest,
+    updatePayload: basePayload,
   };
 }
 
@@ -164,8 +174,8 @@ export function RulesWorkspace({ className }: { className?: string } = {}): JSX.
     }
 
     const response = ruleDraft.mode === 'create'
-      ? await createRuleMutation.mutateAsync(built.payload)
-      : await updateRuleMutation.mutateAsync({ id: ruleDraft.id, body: built.payload });
+      ? await createRuleMutation.mutateAsync(built.createPayload)
+      : await updateRuleMutation.mutateAsync({ id: ruleDraft.id, body: built.updatePayload });
 
     if (response.ok) {
       pushToast(`Rule ${ruleDraft.mode === 'create' ? 'created' : 'updated'}.`, 'success');

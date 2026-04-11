@@ -124,11 +124,17 @@ export function useApplyRecipeMutation() {
   });
 }
 
-interface SafeMutationResponse<TBody> {
-  ok: boolean;
-  status: number;
-  body: TBody | ApiErrorResponse | null;
-}
+type SafeMutationResponse<TBody> =
+  | {
+      ok: true;
+      status: number;
+      body: TBody;
+    }
+  | {
+      ok: false;
+      status: number;
+      body: ApiErrorResponse | null;
+    };
 
 async function asSafeMutationResponse<TBody>(
   operation: () => Promise<TBody>,

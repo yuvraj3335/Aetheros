@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { PageHeader } from '../components/ui.js';
 import { RulesWorkspace } from './rules-workspace.js';

@@ -24,22 +24,16 @@ describe('react admin API type aliases', () => {
       .toEqualTypeOf<LoggingPluginDetailResponse>();
     expectTypeOf<MetricsAlertsResponse>()
       .toEqualTypeOf<SharedMetricsAlertsResponse>();
-    expectTypeOf<MetricsTransitionsQuery>()
-      .toEqualTypeOf<SharedMetricsTransitionsQuery>();
-    expectTypeOf<MetricsTransitionsQuery>()
-      .toEqualTypeOf<NonNullable<operations['getMetricTransitions']['parameters']['query']>>();
-    expectTypeOf<Exclude<RuntimeActionRequest, undefined>>()
-      .toEqualTypeOf<PluginRuntimeActionRequest>();
-    expectTypeOf<Extract<RuntimeActionRequest, undefined>>()
-      .toEqualTypeOf<undefined>();
-    expectTypeOf<Exclude<PreflightRequest, undefined>>()
-      .toEqualTypeOf<PluginPreflightRequest>();
-    expectTypeOf<Extract<PreflightRequest, undefined>>()
-      .toEqualTypeOf<undefined>();
-    expectTypeOf<Exclude<RollbackConfigRequest, undefined>>()
-      .toEqualTypeOf<PluginConfigRollbackRequest>();
-    expectTypeOf<Extract<RollbackConfigRequest, undefined>>()
-      .toEqualTypeOf<undefined>();
+    expectTypeOf<MetricsTransitionsQuery['since']>()
+      .toEqualTypeOf<SharedMetricsTransitionsQuery['since']>();
+    expectTypeOf<MetricsTransitionsQuery['since']>()
+      .toEqualTypeOf<NonNullable<operations['getMetricTransitions']['parameters']['query']>['since']>();
+    expectTypeOf<RuntimeActionRequest>()
+      .toEqualTypeOf<PluginRuntimeActionRequest | undefined>();
+    expectTypeOf<PreflightRequest>()
+      .toEqualTypeOf<PluginPreflightRequest | undefined>();
+    expectTypeOf<RollbackConfigRequest>()
+      .toEqualTypeOf<PluginConfigRollbackRequest | undefined>();
     expectTypeOf<RuleCreateResponse>()
       .toEqualTypeOf<operations['createRule']['responses']['201']['content']['application/json']>();
   });

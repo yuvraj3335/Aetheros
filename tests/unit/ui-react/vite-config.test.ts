@@ -51,6 +51,7 @@ describe('React operator UI Vite config', () => {
       '/plugins',
       '/rules',
       '/events',
+      '/audit',
       '/metrics',
       '/sse',
       '/capabilities',

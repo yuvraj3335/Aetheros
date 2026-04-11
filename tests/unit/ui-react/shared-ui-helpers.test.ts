@@ -7,7 +7,7 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataTable } from '../../../src/ui/react-app/src/components/ui.js';
 import { executeLearnApiRequest, type LearnApiDraft, type LearnApiOperation } from '../../../src/ui/react-app/src/lib/learn.js';
-import { downloadTextFile, formatBytes } from '../../../src/ui/react-app/src/lib/format.js';
+import { downloadTextFile, formatBytes, formatRelativeTime } from '../../../src/ui/react-app/src/lib/format.js';
 
 const BASE_DRAFT: LearnApiDraft = {
   pathParamsText: '',
@@ -61,6 +61,13 @@ describe('shared UI helpers', () => {
     expect(formatBytes(-1)).toBe('-');
     expect(formatBytes(0)).toBe('0 B');
     expect(formatBytes(1536)).toBe('1.5 KB');
+  });
+
+  it('formats numeric timestamps in relative-time helpers for rule stats', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-29T10:30:00.000Z'));
+
+    expect(formatRelativeTime(Date.parse('2026-03-29T10:29:00.000Z'))).toBe('1 minute ago');
   });
 
   it('waits until after the download click to clean up the blob URL', () => {
