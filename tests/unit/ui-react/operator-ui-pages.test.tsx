@@ -2,6 +2,7 @@
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ADMIN_API_KEY_STORAGE_KEY } from '../../../src/ui/react-app/src/lib/admin-auth.js';
 import {
   createFirstRunOperatorUiFixtures,
   createFirstRunNoTrafficOperatorUiFixtures,
@@ -1162,6 +1163,48 @@ describe('React operator UI pages', () => {
 
     expect(await screen.findByText('200 OK')).toBeInTheDocument();
     expect(screen.getAllByText(/"status": "ok"/).length).toBeGreaterThan(0);
+  });
+
+  it('uses the stored admin key when the Learn API explorer runs an auth-protected endpoint', async () => {
+    const fixtures = createOperatorUiFixtures();
+    window.sessionStorage.setItem(ADMIN_API_KEY_STORAGE_KEY, 'browser-admin-key');
+
+    installOperatorUiMocks(fixtures, (requestUrl, method, init) => {
+      if (requestUrl.pathname === '/plugins/logging' && method === 'GET') {
+        const headers = new Headers(init?.headers);
+        if (headers.get('x-api-key') !== 'browser-admin-key') {
+          return apiErrorResponse('admin auth required', 401);
+        }
+
+        return jsonResponse(fixtures.plugin);
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/learn#api-getPluginDetail');
+
+    await screen.findByRole('heading', { name: 'API reference' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Run GET /plugins/{name}' }));
+
+    expect(await screen.findByText('200 OK')).toBeInTheDocument();
+    expect(screen.getAllByText(/"name": "logging"/).length).toBeGreaterThan(0);
+  });
+
+  it('opens the shared admin auth prompt when the Learn API explorer receives a 401', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => (
+      requestUrl.pathname === '/plugins/logging' && method === 'GET'
+        ? apiErrorResponse('admin auth required', 401)
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/learn#api-getPluginDetail');
+
+    await screen.findByRole('heading', { name: 'API reference' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Run GET /plugins/{name}' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Authentication required' })).toBeInTheDocument();
+    expect(screen.getAllByText('admin auth required').length).toBeGreaterThan(0);
   });
 
   it('shows a no-results state in the Learn API explorer instead of stale endpoint details', async () => {

@@ -1,4 +1,5 @@
 import { HTTP_METHOD_ORDER, getLearnApiAnchorId } from './learn-content.js';
+import { buildAdminAuthHeaders, reportAdminAuthFailure } from './admin-auth.js';
 import type {
   LearnApiDraft,
   LearnApiExecutionResult,
@@ -91,10 +92,12 @@ export function filterLearnApiOperations(
 }
 
 export function createLearnApiDraft(operation: LearnApiOperation): LearnApiDraft {
+  const hasStoredApiKey = buildAdminAuthHeaders().has('x-api-key');
+
   return {
     pathParamsText: stringifyEditableJson(operation.pathParamsExample),
     queryText: stringifyEditableJson(operation.queryExample),
-    headersText: stringifyEditableJson(operation.requiresAuth ? { 'X-API-Key': 'set-me' } : {}),
+    headersText: stringifyEditableJson(operation.requiresAuth && !hasStoredApiKey ? { 'X-API-Key': 'set-me' } : {}),
     bodyText: stringifyEditableJson(operation.requestBodyExample),
   };
 }
@@ -114,14 +117,15 @@ export async function executeLearnApiRequest(
     url.searchParams.set(key, value);
   });
 
-  const requestHeaders: Record<string, string> = {
-    accept: 'application/json',
-    ...asStringRecord(headers),
-  };
+  const requestHeaders = buildAdminAuthHeaders();
+  requestHeaders.set('accept', 'application/json');
+  Object.entries(asStringRecord(headers)).forEach(([key, value]) => {
+    requestHeaders.set(key, value);
+  });
 
   const hasBody = body !== undefined && body !== null && operation.method !== 'GET' && operation.method !== 'HEAD';
-  if (hasBody) {
-    requestHeaders['content-type'] = 'application/json';
+  if (hasBody && !requestHeaders.has('content-type')) {
+    requestHeaders.set('content-type', 'application/json');
   }
 
   const response = await fetch(url.pathname + url.search, {
@@ -134,6 +138,12 @@ export async function executeLearnApiRequest(
   const responseHeaders = Object.fromEntries(response.headers.entries());
   const rawText = await response.text();
   const bodyText = formatLearnApiResponseBody(rawText, contentType);
+
+  if (response.status === 401 || response.status === 403) {
+    reportAdminAuthFailure({
+      message: extractApiErrorMessage(rawText, contentType),
+    });
+  }
 
   return {
     method: operation.method,
@@ -160,6 +170,23 @@ function formatLearnApiResponseBody(rawText: string, contentType: string): strin
   } catch {
     return rawText;
   }
+}
+
+function extractApiErrorMessage(rawText: string, contentType: string): string | null {
+  if (!rawText || !contentType.includes('application/json')) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(rawText);
+    if (parsed && typeof parsed === 'object' && 'error' in parsed && typeof parsed.error === 'string') {
+      return parsed.error;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
 }
 
 function getOperationForMethod(pathItem: OpenApiPathItem, method: LearnApiOperation['method']): OpenApiOperation | undefined {
@@ -478,7 +505,10 @@ function parseEditableJson(value: string, label: string): unknown {
 
 function replacePathParameters(path: string, pathParams: unknown): string {
   const params = asStringRecord(pathParams);
-  return path.replace(/\{([^}]+)\}/g, (_full, key: string) => encodeURIComponent(params[key] ?? defaultParameterValue(key).toString()));
+  return path.replace(/\{([^}]+)\}/g, (_full, key: string) => {
+    const fallback = defaultParameterValue(key);
+    return encodeURIComponent(params[key] ?? String(fallback));
+  });
 }
 
 function asStringRecord(value: unknown): Record<string, string> {

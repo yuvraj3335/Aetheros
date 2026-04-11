@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import { Badge, Button, ButtonLink, EmptyState, PageHeader } from '../components/ui.js';

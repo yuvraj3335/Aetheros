@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P128-T5
+> **Updated:** 2026-04-11 · **Active task:** P128-T6
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -63,6 +63,7 @@
 <!-- Changed 2026-04-11: completed P128-T2 by making the shell/auth/shared UI slice React-19 JSX-safe, aligning the shared toast helper with existing error-tone consumers, tightening the shell/shared test harness contracts, and advancing the active task to P128-T3. -->
 <!-- Changed 2026-04-11: completed P128-T3 by auditing the overview/monitoring routes plus supporting SSE/runtime fixtures, aligning shared runtime/API typing for dashboard-delivery-metrics-spillover flows, and advancing the active task to P128-T4. -->
 <!-- Changed 2026-04-11: completed P128-T4 by auditing the authoring routes, requiring object-backed Configuration editor payloads, aligning setup/output sink and routing flows to the backend logging contract, and advancing the active task to P128-T5. -->
+<!-- Changed 2026-04-11: completed P128-T5 by clearing the discovery/support route JSX blockers, fixing the Learn API explorer to reuse stored admin auth with 401/403 prompt recovery, and advancing the active task to P128-T6. -->
 
 ---
 

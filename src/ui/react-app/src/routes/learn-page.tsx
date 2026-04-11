@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { ChevronDownIcon } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import {
@@ -347,7 +347,12 @@ export function LearnPage(): JSX.Element {
     },
     onSuccess: (result) => {
       setApiResult(result);
-      pushToast(`Executed ${result.method} ${result.url}`, 'success');
+      pushToast(
+        result.ok
+          ? `Executed ${result.method} ${result.url}`
+          : `${result.method} ${result.url} returned ${result.status}`,
+        result.ok ? 'success' : 'error',
+      );
     },
     onError: (error) => {
       pushToast(error instanceof Error ? error.message : 'Request failed', 'error');

@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useMemo, useState, type JSX, type ReactElement, type ReactNode } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Button,
