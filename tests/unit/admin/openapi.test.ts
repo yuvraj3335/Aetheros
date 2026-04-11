@@ -898,6 +898,59 @@ describe('admin OpenAPI integration', () => {
     });
   });
 
+  it('keeps generic plugin control payloads open while requiring config apply payloads to include config', async () => {
+    const specRes = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });
+
+    expect(specRes.statusCode).toBe(200);
+    expect(specRes.json()).toMatchObject({
+      components: {
+        schemas: {
+          PluginRuntimeActionRequest: {
+            type: 'object',
+            additionalProperties: true,
+          },
+          PluginConfigHistoryApplyRequest: {
+            required: expect.arrayContaining(['config']),
+          },
+        },
+      },
+    });
+
+    const runtimeAction = await admin.fastify.inject({
+      method: 'POST',
+      url: '/plugins/logging/runtime/actions/pause',
+      payload: {
+        channel: 'default',
+        customActionContext: {
+          reason: 'contract-audit',
+        },
+      },
+    });
+
+    expect(runtimeAction.statusCode).toBe(200);
+    const loggingPlugin = registry.get('logging');
+    const controlRuntime = loggingPlugin?.controlRuntime as ReturnType<typeof vi.fn> | undefined;
+    expect(controlRuntime).toHaveBeenCalledWith('pause', {
+      channel: 'default',
+      customActionContext: {
+        reason: 'contract-audit',
+      },
+    });
+
+    const apply = await admin.fastify.inject({
+      method: 'POST',
+      url: '/plugins/logging/config/history/apply',
+      payload: {
+        actor: 'operator-ui',
+      },
+    });
+
+    expect(apply.statusCode).toBe(400);
+    expect(apply.json()).toEqual({
+      error: 'Request body field "config" is required',
+    });
+  });
+
   it('enforces required config-history diff query params from the OpenAPI contract', async () => {
     const res = await admin.fastify.inject({
       method: 'GET',

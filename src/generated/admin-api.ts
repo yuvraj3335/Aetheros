@@ -1507,21 +1507,14 @@ export interface components {
             };
         };
         PluginRuntimeActionRequest: {
-            /** @enum {string} */
-            channel?: "default" | "audit";
-            /** @enum {string} */
-            transport?: "http" | "otlp";
-            sinkId?: string;
-            destinationId?: string;
-            confirmPurge?: boolean;
-            confirmAll?: boolean;
+            [key: string]: unknown;
         };
         PluginRuntimeActionResponse: components["schemas"]["FreeformObject"];
         PluginPreflightRequest: components["schemas"]["FreeformObject"];
         PluginPreflightResponse: components["schemas"]["FreeformObject"];
         PluginConfigUpdateRequest: components["schemas"]["FreeformObject"];
         PluginConfigHistoryApplyRequest: {
-            config?: components["schemas"]["FreeformObject"];
+            config: components["schemas"]["FreeformObject"];
             actor?: string;
             changeSummary?: string;
         };

@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-12
 > **Current Phase:** P129 — Backend and platform bug-bounty audit and remediation
-> **Current Task:** P129-T7 — Plugin registry/shared contract/capability audit + cleanup
-> **Overall Status:** 27 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P129-T8 — Logging delivery transport/sink/security audit + cleanup
+> **Overall Status:** 26 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -36,8 +36,8 @@
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
-| P129 | Backend and platform bug-bounty audit and remediation | 5 |
-| Total | Active roadmap | 27 |
+| P129 | Backend and platform bug-bounty audit and remediation | 4 |
+| Total | Active roadmap | 26 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P129-T7 Plugin registry/shared contract/capability audit + cleanup | done | 2026-04-12 | 2026-04-12 | `openapi/admin-api.yaml`, `src/{plugins/{plugin.interface,registry}.ts,admin/{routes,services}/plugins.ts,shared/api-types.ts,generated/admin-api.ts,ui/react-app/src/types/api.ts}`, `tests/unit/{plugins/registry,shared/api-types,admin/{admin-api.capabilities,openapi},ui-react/api-types}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/plugins/registry.test.ts tests/unit/shared/api-types.test.ts tests/unit/admin/admin-api.capabilities.test.ts tests/unit/ui-react/api-types.test.ts tests/unit/admin/openapi.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the contracts/registry slice by freezing and integer-validating plugin metadata at the registry boundary, aligning generic plugin runtime/preflight/config-history apply contracts with the real backend behavior while keeping logging-specific UI aliases strong, and adding capability/OpenAPI regressions so request/response drift is caught before it reaches the operator UI. |
 | P129-T6 Rules engine/policy resolution audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/core/{body-handling,policy-resolution}.ts`, `tests/{unit/core/body-handling.test.ts,integration/rules-pipeline.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/core/body-handling.test.ts`; `npx vitest run tests/unit/rules/*.test.ts tests/integration/rules-pipeline.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the rules/policy slice by making audit-targeting rules participate in request/response body-capture planning before logging emits audit events, and by ignoring content-type-excluded capture policies when calculating request-body buffer limits so oversized bodies no longer bypass the effective capture cap. |
 | P129-T5 Config interop/translation audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/config/interop/{fluentbit,native,otel,shared}.ts`, `tests/unit/config/interop.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/config/interop.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the config interop slice by bounding YAML alias expansion across interop imports, warning when native bootstrap imports drop sibling plugin config or Fluent Bit HTTP auth features, preserving Datadog host plus Loki bearer-token metadata in translation paths, and warning when OTel export omits inline/env TLS secret material. |
 | P129-T4 Config loader/validator/schema/env audit + cleanup | done | 2026-04-12 | 2026-04-12 | `src/config/{loader,validator}.ts`, `tests/{unit/config/{loader,validator}.test.ts,integration/config-bootstrap.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/integration/config-bootstrap.test.ts`; `npx tsc --noEmit`; `npm run lint`; `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the config load/validate slice by preserving malformed nested admin/plugin config so bootstrap validation fails instead of silently dropping typos, keeping invalid admin API key roles from defaulting to `admin`, and accepting path-based OIDC issuer URLs used by providers such as Keycloak. |
@@ -262,7 +263,6 @@ Every `P129` slice requires both a `Bug review` pass and a `BUG FIX followup` pa
 |------|--------|-----|-------|
 | P129-T2 Admin routes/services/SSE/config-history audit + cleanup | done | P129-T1 | Completed the required `Bug review` + `BUG FIX followup`; restored raw config exports, re-shared the admin mutation queue across plugin/rule writes, and rejected contradictory event status ranges before runtime queries. |
 | P129-T6 Rules engine/policy resolution audit + cleanup | done | P129-T5 | Completed the required `Bug review` + `BUG FIX followup`; audit-targeting rules now participate in request/response body-capture planning, and request-body capture limits now ignore content-type-excluded policies. |
-| P129-T7 Plugin registry/shared contract/capability audit + cleanup | pending | P129-T6 | `plugin.interface.ts`, `registry.ts`, `admin-plugin-catalog.ts`, `src/shared/api-types.ts` (635), `src/ui/capabilities.ts` (840) — contract drift and boundary cleanup |
 | P129-T8 Logging delivery transport/sink/security audit + cleanup | pending | P129-T7 | `http-delivery-sink.ts` (923), `otlp-delivery-sink.ts` (897), transports/auth/security/sinks — retry/state/runtime coupling cleanup |
 | P129-T9 Logging runtime/config/simulation/spillover audit + cleanup | pending | P129-T8 | `preflight.ts` (1367), `simulation.ts` (1317), `config-resolution.ts` (1171), spillover/inspector/processors — highest-complexity logging slice |
 | P129-T10 CLI/startup/browser/api-client audit + cleanup | pending | P129-T9 | `src/cli/*`, `browser.ts`, `quick-start.ts`, `api-client.ts` — command flow, startup assumptions, and boundary/runtime cleanup |

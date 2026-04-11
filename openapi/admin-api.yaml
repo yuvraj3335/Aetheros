@@ -3455,22 +3455,7 @@ components:
       additionalProperties: false
     PluginRuntimeActionRequest:
       type: object
-      properties:
-        channel:
-          type: string
-          enum: [default, audit]
-        transport:
-          type: string
-          enum: [http, otlp]
-        sinkId:
-          type: string
-        destinationId:
-          type: string
-        confirmPurge:
-          type: boolean
-        confirmAll:
-          type: boolean
-      additionalProperties: false
+      additionalProperties: true
     PluginRuntimeActionResponse:
       $ref: '#/components/schemas/FreeformObject'
     PluginPreflightRequest:
@@ -3488,6 +3473,7 @@ components:
           type: string
         changeSummary:
           type: string
+      required: [config]
       additionalProperties: false
     PluginConfigRollbackRequest:
       type: object

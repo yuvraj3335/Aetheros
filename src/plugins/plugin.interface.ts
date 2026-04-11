@@ -5,10 +5,10 @@ export interface PluginConfig {
 }
 
 export interface PluginMetadata {
-  name: string;
-  version: string;
-  description?: string;
-  priority: number;
+  readonly name: string;
+  readonly version: string;
+  readonly description?: string;
+  readonly priority: number;
 }
 
 export interface Plugin {

@@ -7,6 +7,7 @@ import type {
   PluginConfigRollbackRequest,
   PluginConfigRollbackResponse,
   PluginPreflightResponse,
+  PluginRuntimeActionResponse,
   PluginsListResponse,
   PluginToggleResponse,
 } from '../../shared/api-types.js';
@@ -19,8 +20,8 @@ import { sanitizePluginConfigView } from './plugin-config-view.js';
 export interface PluginService {
   listPlugins(): PluginsListResponse;
   getPluginDetail(name: string): AnyPluginDetailResponse;
-  runRuntimeAction(name: string, action: string, payload?: Record<string, unknown>): Promise<Record<string, unknown>>;
-  runPreflight(name: string, payload?: Record<string, unknown>): Promise<PluginPreflightResponse | Record<string, unknown>>;
+  runRuntimeAction(name: string, action: string, payload?: Record<string, unknown>): Promise<PluginRuntimeActionResponse>;
+  runPreflight(name: string, payload?: Record<string, unknown>): Promise<PluginPreflightResponse>;
   updatePluginConfig(
     name: string,
     config: Record<string, unknown>,
@@ -117,7 +118,7 @@ export function createPluginService(
       name: string,
       action: string,
       payload?: Record<string, unknown>,
-    ): Promise<Record<string, unknown>> {
+    ): Promise<PluginRuntimeActionResponse> {
       const plugin = ensurePlugin(name);
       if (!plugin.supportsRuntimeControl()) {
         throw new AdminServiceError(400, `Plugin "${name}" does not expose runtime controls`);
@@ -133,7 +134,7 @@ export function createPluginService(
     async runPreflight(
       name: string,
       payload?: Record<string, unknown>,
-    ): Promise<PluginPreflightResponse | Record<string, unknown>> {
+    ): Promise<PluginPreflightResponse> {
       const plugin = ensurePlugin(name);
       if (!plugin.supportsRuntimeControl()) {
         throw new AdminServiceError(400, `Plugin "${name}" does not expose readiness checks`);

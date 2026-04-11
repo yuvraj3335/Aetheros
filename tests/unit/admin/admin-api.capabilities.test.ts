@@ -1,33 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { CapabilitiesResponse } from '../../../src/shared/api-types.js';
 import {
   createAdminApiHarness,
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
-type CapabilityCategory = {
-  id: string;
-  name: string;
-  description: string;
-  capabilities: Array<{
-    id: string;
-    name: string;
-    summary: string;
-    details: string[];
-    help?: {
-      whyItMatters: string;
-      example: string;
-    };
-  }>;
-};
-
-type CapabilitiesDocument = {
-  product: {
-    name: string;
-    tagline: string;
-    description: string;
-  };
-  categories: CapabilityCategory[];
-};
+type CapabilityCategory = CapabilitiesResponse['categories'][number];
+type CapabilitiesDocument = CapabilitiesResponse;
 
 describe('Admin API capabilities catalog', () => {
   let harness: AdminApiHarness;
@@ -119,6 +98,18 @@ describe('Admin API capabilities catalog', () => {
     expect(second.statusCode).toBe(304);
     expect(second.body).toBe('');
     expect(second.headers.etag).toBe(first.headers.etag);
+  });
+
+  it('uses unique category and capability ids so help links and deep links stay stable', async () => {
+    const { body } = await getCapabilities();
+
+    const categoryIds = body.categories.map((category) => category.id);
+    expect(new Set(categoryIds).size).toBe(categoryIds.length);
+
+    const capabilityIds = body.categories.flatMap((category) =>
+      category.capabilities.map((capability) => capability.id),
+    );
+    expect(new Set(capabilityIds).size).toBe(capabilityIds.length);
   });
 
   it('includes partner profiles in capability catalog', async () => {

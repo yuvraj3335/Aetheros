@@ -18,6 +18,7 @@ import type {
   PluginsListResponse,
   PluginRuntimeActionParams,
   PluginRuntimeActionRequest,
+  PluginRuntimeActionResponse,
   PluginToggleResponse,
 } from '../../shared/api-types.js';
 import {
@@ -131,7 +132,7 @@ export function registerPluginRoutes(
   app.post<{
     Params: PluginRuntimeActionParams;
     Body: PluginRuntimeActionRequest | undefined;
-    Reply: Record<string, unknown> | ApiErrorResponse;
+    Reply: PluginRuntimeActionResponse | ApiErrorResponse;
   }>(
     '/plugins/:name/runtime/actions/:action',
     {
@@ -184,7 +185,7 @@ export function registerPluginRoutes(
   app.post<{
     Params: PluginNameParams;
     Body: PluginPreflightRequest | undefined;
-    Reply: PluginPreflightResponse | Record<string, unknown> | ApiErrorResponse;
+    Reply: PluginPreflightResponse | ApiErrorResponse;
   }>(
     '/plugins/:name/preflight',
     {

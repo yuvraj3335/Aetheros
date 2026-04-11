@@ -156,13 +156,13 @@ export type PluginConfigHistoryRevisionResponse = Shared.PluginConfigHistoryRevi
 export type ConfigHistoryRevisionResponse =
   PluginConfigHistoryRevisionResponse;
 
-export type RuntimeActionRequest = Shared.PluginRuntimeActionRequest | undefined;
+export type RuntimeActionRequest = Shared.LoggingPluginRuntimeActionRequest | undefined;
 
 export type RuntimeActionResponse = Shared.LoggingRuntimeActionResponse;
 
-export type PreflightRequest = Shared.PluginPreflightRequest | undefined;
+export type PreflightRequest = Shared.LoggingPluginPreflightRequest | undefined;
 
-export type PreflightResponse = Shared.PluginPreflightResponse;
+export type PreflightResponse = Shared.LoggingPluginPreflightResponse;
 
 export type PluginConfigApplyRequest = Shared.PluginConfigHistoryApplyRequest;
 

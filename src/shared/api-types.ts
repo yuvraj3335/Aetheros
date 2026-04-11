@@ -9,7 +9,7 @@ import type {
 } from '../config/schema.js';
 import type { ConfigDiffEntry, ConfigDiffSummary } from '../admin/config-history.js';
 import type { ConfigExportFormat, ConfigImportFormat } from '../config/interop.js';
-import type { PluginConfigRevision } from '../plugins/registry.js';
+import type { PluginConfigRevision } from '../plugins/config-revision-types.js';
 import type {
   DeliveryControlAction,
   DeliveryManagerControlResponse,
@@ -32,7 +32,10 @@ import type {
   HttpOutputRuntimeState,
 } from '../plugins/logging/http-delivery.js';
 import type { OtlpOutputRuntimeState } from '../plugins/logging/otlp-delivery.js';
-import type { LoggingPreflightRequest, LoggingPreflightResult } from '../plugins/logging/preflight.js';
+import type {
+  LoggingPreflightRequest as LoggingPluginPreflightPayload,
+  LoggingPreflightResult as LoggingPluginPreflightResult,
+} from '../plugins/logging/preflight.js';
 import type {
   LoggingProcessorRuntimeState,
 } from '../plugins/logging/processors.js';
@@ -48,8 +51,8 @@ import type {
   SecretPostureRuntimeState,
 } from '../plugins/logging/secret-posture.js';
 import type { LoggingSinkRuntimeState } from '../plugins/logging/sinks.js';
-import { buildLoggingSimulatorState, runLoggingPrivacyPreview, runLoggingSimulationPreview } from '../plugins/logging/simulation.js';
-import { buildLoggingSpilloverOperationsState } from '../plugins/logging/spillover-operations.js';
+import type { buildLoggingSimulatorState, runLoggingPrivacyPreview, runLoggingSimulationPreview } from '../plugins/logging/simulation.js';
+import type { buildLoggingSpilloverOperationsState } from '../plugins/logging/spillover-operations.js';
 import type {
   LoggingConfig,
   LoggingSimulationPayload,
@@ -90,6 +93,12 @@ export type GeneratedContractAssertions = [
   AssertTrue<IsAssignable<Generated['EventBufferStats'], EventBufferStats>>,
   AssertTrue<IsAssignable<Generated['EventAggregationSummary'], EventAggregationSummary>>,
   AssertTrue<IsAssignable<Generated['CapabilitiesResponse'], CapabilityCatalog>>,
+  AssertTrue<IsAssignable<Generated['AnyPluginDetailResponse'], AnyPluginDetailResponse>>,
+  AssertTrue<IsAssignable<Generated['PluginRuntimeActionRequest'], PluginRuntimeActionRequest>>,
+  AssertTrue<IsAssignable<Generated['PluginRuntimeActionResponse'], PluginRuntimeActionResponse>>,
+  AssertTrue<IsAssignable<Generated['PluginPreflightRequest'], PluginPreflightRequest>>,
+  AssertTrue<IsAssignable<Generated['PluginPreflightResponse'], PluginPreflightResponse>>,
+  AssertTrue<IsAssignable<Generated['PluginConfigHistoryApplyRequest'], PluginConfigHistoryApplyRequest>>,
   AssertTrue<IsAssignable<ConfigValidateRequest, Generated['ConfigValidateRequest']>>,
   AssertTrue<IsAssignable<ConfigValidationResponse, Generated['ConfigValidationResponse']>>,
   AssertTrue<IsAssignable<ConfigImportRequest, Generated['ConfigImportRequest']>>,
@@ -323,7 +332,7 @@ export interface PluginConfigRevisionSummaryResponse {
 }
 
 export interface PluginDetailResponse<
-  TRuntime = Record<string, unknown> | undefined,
+  TRuntime = Record<string, unknown>,
   TConfig = Record<string, unknown>,
 > {
   name: string;
@@ -332,7 +341,7 @@ export interface PluginDetailResponse<
   priority: number;
   enabled: boolean;
   config: TConfig;
-  runtime: TRuntime | undefined;
+  runtime?: TRuntime | null;
   configHistory: PluginConfigHistorySummaryResponse;
 }
 
@@ -457,7 +466,7 @@ export interface LoggingPluginDetailResponse extends PluginDetailResponse<Loggin
   runtime: LoggingPluginRuntimeState;
 }
 
-export type AnyPluginDetailResponse = PluginDetailResponse<Record<string, unknown> | undefined, Record<string, unknown>>;
+export type AnyPluginDetailResponse = PluginDetailResponse<Record<string, unknown>, Record<string, unknown>>;
 
 export interface PluginConfigHistoryListResponse {
   currentRevisionId: string | null;
@@ -488,7 +497,9 @@ export type PluginRuntimeActionParams = operations['runPluginRuntimeAction']['pa
 export type PluginNameParams = operations['getPluginDetail']['parameters']['path'];
 export type PluginConfigHistoryRevisionParams = operations['getPluginConfigHistoryRevision']['parameters']['path'];
 
-export interface PluginRuntimeActionRequest {
+export type PluginRuntimeActionRequest = Generated['PluginRuntimeActionRequest'];
+
+export interface LoggingPluginRuntimeActionRequest {
   channel?: 'default' | 'audit';
   transport?: 'http' | 'otlp';
   sinkId?: string;
@@ -496,6 +507,8 @@ export interface PluginRuntimeActionRequest {
   confirmPurge?: boolean;
   confirmAll?: boolean;
 }
+
+export type PluginRuntimeActionResponse = Generated['PluginRuntimeActionResponse'];
 
 export interface LoggingRuntimeActionResponse {
   ok: boolean;
@@ -508,9 +521,11 @@ export interface LoggingRuntimeActionResponse {
   runtime: LoggingPluginRuntimeState;
 }
 
-export type PluginPreflightRequest = LoggingPreflightRequest;
-export type PluginPreflightResponse = LoggingPreflightResult;
-export type PluginConfigUpdateRequest = Record<string, unknown>;
+export type PluginPreflightRequest = Generated['PluginPreflightRequest'];
+export type PluginPreflightResponse = Generated['PluginPreflightResponse'];
+export type LoggingPluginPreflightRequest = LoggingPluginPreflightPayload;
+export type LoggingPluginPreflightResponse = LoggingPluginPreflightResult;
+export type PluginConfigUpdateRequest = Generated['PluginConfigUpdateRequest'];
 
 export interface PluginConfigMutationResponse {
   ok: true;
@@ -531,11 +546,7 @@ export interface RecipeApplyResponse extends PluginConfigMutationResponse {
   recipe: Pick<ConfigRecipeResponse, 'id' | 'name'>;
 }
 
-export interface PluginConfigHistoryApplyRequest {
-  config?: Record<string, unknown>;
-  actor?: string;
-  changeSummary?: string;
-}
+export type PluginConfigHistoryApplyRequest = Generated['PluginConfigHistoryApplyRequest'];
 
 export interface PluginConfigRollbackRequest {
   actor?: string;

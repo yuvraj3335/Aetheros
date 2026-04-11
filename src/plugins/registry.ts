@@ -1,4 +1,4 @@
-import type { Plugin, PluginConfig } from './plugin.interface.js';
+import type { Plugin, PluginConfig, PluginMetadata } from './plugin.interface.js';
 import type { ConfigRevisionMetadata, PluginConfigRevision } from './config-revision-types.js';
 import { validatePluginConfig } from '../config/validator.js';
 
@@ -19,6 +19,7 @@ export class PluginRegistry {
   private sortedEnabledCache: Plugin[] | null = null;
 
   register(plugin: Plugin): void {
+    plugin.metadata = normalizePluginMetadata(plugin.metadata);
     const name = plugin.metadata.name;
     if (this.plugins.has(name)) {
       throw new Error(`Plugin "${name}" is already registered`);
@@ -94,7 +95,10 @@ export class PluginRegistry {
     if (!entry) {
       throw new Error(`Plugin "${name}" is not registered`);
     }
-    entry.plugin.metadata.priority = priority;
+    entry.plugin.metadata = normalizePluginMetadata({
+      ...entry.plugin.metadata,
+      priority,
+    });
     this.invalidateCache();
   }
 
@@ -406,4 +410,19 @@ function cloneConfigValue<T>(value: T): T {
   }
 
   return value;
+}
+
+function normalizePluginMetadata(metadata: PluginMetadata): PluginMetadata {
+  if (!Number.isInteger(metadata.priority)) {
+    throw new Error(
+      `Plugin "${metadata.name}" has invalid metadata.priority "${String(metadata.priority)}"; expected an integer`,
+    );
+  }
+
+  return Object.freeze({
+    name: metadata.name,
+    version: metadata.version,
+    description: metadata.description,
+    priority: metadata.priority,
+  });
 }

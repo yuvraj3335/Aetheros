@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
+import { createAdminPluginCatalog } from '../../../src/plugins/admin-plugin-catalog.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
 
 function createMockPlugin(name: string, priority: number): Plugin {
@@ -29,6 +30,43 @@ describe('PluginRegistry', () => {
 
     registry.enable('logging');
     expect(registry.isEnabled('logging')).toBe(true);
+  });
+
+  it('freezes plugin metadata and keeps reprioritization inside the registry boundary', () => {
+    const registry = new PluginRegistry();
+    registry.register(createMockPlugin('alpha', 20));
+    registry.register(createMockPlugin('beta', 10));
+
+    const catalog = createAdminPluginCatalog(registry);
+    const alpha = catalog.get('alpha');
+    expect(alpha).not.toBeNull();
+    expect(Object.isFrozen(alpha!.metadata)).toBe(true);
+    expect(registry.getAll().map((plugin) => plugin.metadata.name)).toEqual(['beta', 'alpha']);
+
+    expect(() => {
+      (alpha!.metadata as { priority: number }).priority = 0;
+    }).toThrow(TypeError);
+    expect(registry.getAll().map((plugin) => plugin.metadata.name)).toEqual(['beta', 'alpha']);
+
+    const previousMetadata = registry.get('alpha')!.metadata;
+    registry.setPriority('alpha', 5);
+
+    expect(registry.getAll().map((plugin) => plugin.metadata.name)).toEqual(['alpha', 'beta']);
+    expect(registry.get('alpha')!.metadata).not.toBe(previousMetadata);
+    expect(Object.isFrozen(registry.get('alpha')!.metadata)).toBe(true);
+  });
+
+  it('rejects non-integer plugin priorities at the registry boundary', () => {
+    const registry = new PluginRegistry();
+
+    expect(() => registry.register(createMockPlugin('broken', Number.NaN))).toThrow(
+      'Plugin "broken" has invalid metadata.priority "NaN"; expected an integer',
+    );
+
+    registry.register(createMockPlugin('logging', 90));
+    expect(() => registry.setPriority('logging', 1.5)).toThrow(
+      'Plugin "logging" has invalid metadata.priority "1.5"; expected an integer',
+    );
   });
 
   it('updates config for unknown plugin names without schema errors', async () => {

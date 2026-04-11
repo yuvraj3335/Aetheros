@@ -1,19 +1,23 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { operations } from '../../../src/generated/admin-api.js';
 import type {
+  LoggingPluginPreflightRequest,
+  LoggingPluginPreflightResponse,
   LoggingPluginDetailResponse,
+  LoggingPluginRuntimeActionRequest,
+  LoggingRuntimeActionResponse,
   MetricsAlertsResponse as SharedMetricsAlertsResponse,
   MetricsTransitionsQuery as SharedMetricsTransitionsQuery,
   PluginConfigRollbackRequest,
-  PluginPreflightRequest,
-  PluginRuntimeActionRequest,
 } from '../../../src/shared/api-types.js';
 import type {
   LoggingPluginDetail,
   MetricsAlertsResponse,
   MetricsTransitionsQuery,
+  PreflightResponse,
   PreflightRequest,
   RollbackConfigRequest,
+  RuntimeActionResponse,
   RuntimeActionRequest,
   RuleCreateResponse,
 } from '../../../src/ui/react-app/src/types/api.js';
@@ -29,9 +33,13 @@ describe('react admin API type aliases', () => {
     expectTypeOf<MetricsTransitionsQuery['since']>()
       .toEqualTypeOf<NonNullable<operations['getMetricTransitions']['parameters']['query']>['since']>();
     expectTypeOf<RuntimeActionRequest>()
-      .toEqualTypeOf<PluginRuntimeActionRequest | undefined>();
+      .toEqualTypeOf<LoggingPluginRuntimeActionRequest | undefined>();
+    expectTypeOf<RuntimeActionResponse>()
+      .toEqualTypeOf<LoggingRuntimeActionResponse>();
     expectTypeOf<PreflightRequest>()
-      .toEqualTypeOf<PluginPreflightRequest | undefined>();
+      .toEqualTypeOf<LoggingPluginPreflightRequest | undefined>();
+    expectTypeOf<PreflightResponse>()
+      .toEqualTypeOf<LoggingPluginPreflightResponse>();
     expectTypeOf<RollbackConfigRequest>()
       .toEqualTypeOf<PluginConfigRollbackRequest | undefined>();
     expectTypeOf<RuleCreateResponse>()

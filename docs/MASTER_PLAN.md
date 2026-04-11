@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P129-T7
+> **Updated:** 2026-04-12 · **Active task:** P129-T8
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -80,6 +80,7 @@
 <!-- Changed 2026-04-12: completed P129-T4 by preserving malformed nested admin/plugin config so bootstrap validation fails instead of silently dropping typos, keeping invalid admin API key roles from defaulting to admin, allowing path-based OIDC issuer URLs, and advancing the active task to P129-T5. -->
 <!-- Changed 2026-04-12: completed P129-T5 by bounding YAML alias expansion across config imports, warning when native bootstrap imports drop sibling plugins or Fluent Bit HTTP auth features, preserving Datadog host plus Loki bearer-token metadata in translation paths, warning when OTel export omits inline/env TLS secret material, and advancing the active task to P129-T6. -->
 <!-- Changed 2026-04-12: completed P129-T6 by making audit-targeting rules participate in request/response body-capture planning and by ignoring content-type-excluded capture policies when enforcing request-body buffer limits; advanced the active task to P129-T7. -->
+<!-- Changed 2026-04-12: completed P129-T7 by freezing and validating plugin metadata at the registry boundary, aligning generic plugin runtime/preflight/config-history apply contracts across shared/OpenAPI/UI layers, and advancing the active task to P129-T8. -->
 
 ---
 
