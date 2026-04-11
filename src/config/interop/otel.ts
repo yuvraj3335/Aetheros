@@ -497,7 +497,7 @@ export function exportOtelCollectorConfig(
     }
 
     const exporterName = `otlp_http/${normalizeId(output.id ?? 'otlp')}`;
-    const tls = buildOtelTlsExport(output.tls);
+    const tls = buildOtelTlsExport(output.tls, warnings, exporterName);
     const exporter = compactObject({
       logs_endpoint: output.url,
       headers: buildOtelHeaderExport(output.headers, output.auth, warnings, exporterName),
@@ -610,6 +610,7 @@ function exportDatadogOutputToOtel(
 
   return compactObject({
     ...(Object.keys(api).length > 0 ? { api } : {}),
+    hostname: readTrimmedString(output.datadog?.host),
   });
 }
 
@@ -622,7 +623,7 @@ function exportSplunkOutputToOtel(
   if (!token) {
     warnings.push(`Splunk HEC output "${output.id ?? exporterName}" does not expose a token in a directly exportable form. Review the exported token manually.`);
   }
-  const tls = buildSplunkTlsExport(output.tls);
+  const tls = buildSplunkTlsExport(output.tls, warnings, exporterName);
 
   maybeWarnAboutRouting(output, warnings, exporterName);
 
@@ -648,7 +649,7 @@ function exportElasticOutputToOtel(
 
   const profileConfig = isPlainObject(output.profileConfig) ? output.profileConfig : undefined;
   const auth = exportElasticAuth(output.auth, warnings, exporterName);
-  const tls = buildOtelTlsExport(output.tls);
+  const tls = buildOtelTlsExport(output.tls, warnings, exporterName);
 
   if (profileConfig?.dataStream) {
     warnings.push(`Elastic output "${output.id ?? exporterName}" uses Aetheros dataStream routing. The Collector export keeps the endpoint/auth settings but does not fully reproduce Aetheros's data-stream shaping semantics.`);
@@ -757,10 +758,16 @@ function buildOtelHeaderExport(
   return Object.keys(nextHeaders).length > 0 ? nextHeaders : undefined;
 }
 
-function buildOtelTlsExport(tls: TransportTlsConfig | undefined): Record<string, unknown> | undefined {
+function buildOtelTlsExport(
+  tls: TransportTlsConfig | undefined,
+  warnings: string[],
+  exporterName: string,
+): Record<string, unknown> | undefined {
   if (!tls) {
     return undefined;
   }
+
+  maybeWarnAboutUnsupportedTlsExport(tls, warnings, exporterName);
 
   return compactObject({
     ...(tls.verify === false ? { insecure_skip_verify: true } : {}),
@@ -771,10 +778,16 @@ function buildOtelTlsExport(tls: TransportTlsConfig | undefined): Record<string,
   });
 }
 
-function buildSplunkTlsExport(tls: TransportTlsConfig | undefined): Record<string, unknown> | undefined {
+function buildSplunkTlsExport(
+  tls: TransportTlsConfig | undefined,
+  warnings: string[],
+  exporterName: string,
+): Record<string, unknown> | undefined {
   if (!tls) {
     return undefined;
   }
+
+  maybeWarnAboutUnsupportedTlsExport(tls, warnings, exporterName);
 
   return compactObject({
     insecure_skip_verify: tls.verify === false ? true : undefined,
@@ -782,6 +795,31 @@ function buildSplunkTlsExport(tls: TransportTlsConfig | undefined): Record<strin
     cert_file: tls.certFile,
     key_file: tls.keyFile,
   });
+}
+
+function maybeWarnAboutUnsupportedTlsExport(
+  tls: TransportTlsConfig,
+  warnings: string[],
+  exporterName: string,
+): void {
+  const omittedFields = [
+    'ca',
+    'caEnv',
+    'cert',
+    'certEnv',
+    'key',
+    'keyEnv',
+    'passphrase',
+    'passphraseEnv',
+    'passphraseFile',
+  ].filter((field) => {
+    const value = tls[field as keyof TransportTlsConfig];
+    return typeof value === 'string' && value.trim().length > 0;
+  });
+
+  if (omittedFields.length > 0) {
+    warnings.push(`Output "${exporterName}" uses TLS fields (${omittedFields.join(', ')}) that the Collector export could not express directly. Review TLS material manually.`);
+  }
 }
 
 function resolveDatadogSite(url: string | undefined): string | undefined {

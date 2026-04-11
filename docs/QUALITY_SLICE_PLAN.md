@@ -4,7 +4,7 @@
 > **Purpose:** Break lint, type, and bug-bounty-style runtime cleanup into small slices instead of repo-wide sweeps.
 > **Source of truth:** `docs/MASTER_PLAN.md` + `docs/PROGRESS_TRACKER.md`
 > **Execution rule:** One slice at a time. No repo-wide cleanup passes.
-> **Current slice:** `P129-T5` — Config interop/translation audit + cleanup
+> **Current slice:** `P129-T6` — Rules engine/policy resolution audit + cleanup
 
 ---
 
@@ -130,7 +130,7 @@ If something is suspicious but not proven, label it as a likely issue and do not
 | `P128-T6` | UI test harness + fixtures | `Bug review` + `BUG FIX followup` | React unit tests, test helpers, fixture/type alignment | `tests/unit/ui-react/*`, shared test helpers, fixture builders |
 | `P128-T7` | Residual backend/test cleanup + final sweep | `Bug review` + `BUG FIX followup` | Non-UI stragglers surfaced after UI slices, final repo-wide gate | `tests/unit/admin/*`, `tests/unit/cli/*`, `tests/unit/config/*`, `tests/unit/plugins/*`, any remaining root type/lint failures |
 
-`P128` is complete as of 2026-04-11. `P129-T1` completed on 2026-04-11, `P129-T2` completed on 2026-04-12, `P129-T3` completed on 2026-04-12, `P129-T4` completed on 2026-04-12, and `P129-T5` is the next active quality slice starting from the same clean repo-wide lint/type baseline.
+`P128` is complete as of 2026-04-11. `P129-T1` completed on 2026-04-11, `P129-T2` completed on 2026-04-12, `P129-T3` completed on 2026-04-12, `P129-T4` completed on 2026-04-12, `P129-T5` completed on 2026-04-12, and `P129-T6` is the next active quality slice starting from the same clean repo-wide lint/type baseline.
 
 ## P129 Slice Map
 

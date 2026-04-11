@@ -1,4 +1,4 @@
-import { load } from 'js-yaml';
+import { parse as parseYaml } from 'yaml';
 import type {
   HttpOutputConfig,
   OtlpOutputConfig,
@@ -11,9 +11,19 @@ export type RecommendedSchemaProfile = 'ecs' | 'otel-flat';
 export type SecretReference = { env?: string; inline?: string };
 
 const ENV_PLACEHOLDER_PATTERN = /^\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)\}$/;
+const YAML_ALIAS_LIMIT = 50;
 
 export function parseYamlDocument(content: string): unknown {
-  const parsed = load(content);
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(content, {
+      maxAliasCount: YAML_ALIAS_LIMIT,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`YAML parse failed: ${message}`, { cause: error });
+  }
+
   if (parsed === undefined) {
     return {};
   }

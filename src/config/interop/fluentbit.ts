@@ -315,6 +315,8 @@ function translateFluentBitLoki(
   outputId: string,
   warnings: string[],
 ): HttpOutputConfig {
+  const basicAuth = mapFluentBitBasicAuth(block);
+  const bearerToken = readSecretReference(readFluentBitString(block, 'bearer_token'));
   const output: HttpOutputConfig = {
     id: outputId,
     profile: 'loki',
@@ -326,9 +328,16 @@ function translateFluentBitLoki(
     }),
   };
 
-  const auth = mapFluentBitBasicAuth(block);
-  if (auth) {
-    output.auth = auth;
+  if (bearerToken) {
+    output.auth = {
+      type: 'bearer',
+      ...(bearerToken.env ? { tokenEnv: bearerToken.env } : { token: bearerToken.inline }),
+    };
+    if (basicAuth) {
+      warnings.push(`Fluent Bit Loki output "${outputId}" declared both bearer_token and basic auth. Aetheros preserved bearer_token only.`);
+    }
+  } else if (basicAuth) {
+    output.auth = basicAuth;
   }
 
   const headers = parseFluentBitHeaders(block, warnings, outputId);
@@ -441,6 +450,14 @@ function translateFluentBitHttp(
 
   if (readFluentBitString(block, 'compress')?.toLowerCase() === 'gzip') {
     output.compression = 'gzip';
+  }
+
+  if (readBooleanish(readFluentBitString(block, 'aws_auth')) === true) {
+    warnings.push(`Fluent Bit HTTP output "${outputId}" enabled aws_auth, which Aetheros did not translate automatically.`);
+  }
+
+  if (Object.keys(block).some((key) => key.startsWith('oauth2.') && readFluentBitString(block, key))) {
+    warnings.push(`Fluent Bit HTTP output "${outputId}" uses oauth2 settings that Aetheros did not translate automatically.`);
   }
 
   return output;

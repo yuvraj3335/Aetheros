@@ -37,11 +37,21 @@ function extractNativeLoggingConfig(
   const loggingEntry = plugins && isPlainObject(plugins.logging) ? plugins.logging : undefined;
   if (loggingEntry) {
     const pluginKeys = Object.keys(loggingEntry);
+    const ignoredPluginKeys = plugins
+      ? Object.keys(plugins).filter((key) => key !== 'logging')
+      : [];
     if (isPlainObject(loggingEntry.config)) {
       const ignoredKeys = Object.keys(value).filter((key) => key !== 'plugins');
+      const ignoredParts: string[] = [];
       if (ignoredKeys.length > 0) {
+        ignoredParts.push(`Ignored root keys: ${ignoredKeys.join(', ')}.`);
+      }
+      if (ignoredPluginKeys.length > 0) {
+        ignoredParts.push(`Ignored sibling plugins: ${ignoredPluginKeys.join(', ')}.`);
+      }
+      if (ignoredParts.length > 0) {
         warnings.push(
-          `Imported only plugins.logging.config from the full Aetheros config. Ignored root keys: ${ignoredKeys.join(', ')}.`,
+          `Imported only plugins.logging.config from the full Aetheros config. ${ignoredParts.join(' ')}`,
         );
       }
       return cloneValue(loggingEntry.config) as LoggingConfig;
@@ -49,7 +59,12 @@ function extractNativeLoggingConfig(
 
     if (pluginKeys.length > 0) {
       warnings.push(
-        'Imported plugins.logging as a logging-config snippet. Add enabled/priority under plugins.logging if you need a full bootstrap config.',
+        [
+          'Imported plugins.logging as a logging-config snippet. Add enabled/priority under plugins.logging if you need a full bootstrap config.',
+          ignoredPluginKeys.length > 0
+            ? `Ignored sibling plugins: ${ignoredPluginKeys.join(', ')}.`
+            : '',
+        ].filter(Boolean).join(' '),
       );
       return cloneValue(loggingEntry) as LoggingConfig;
     }

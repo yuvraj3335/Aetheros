@@ -74,6 +74,13 @@ service:
 `)).toThrow('OpenTelemetry Collector logs pipeline did not declare any readable exporters');
   });
 
+  it('rejects YAML alias expansion that exceeds the configured import safety limit', () => {
+    const aliasExplosion = `exporters:\n  datadog/primary: &datadog\n    api:\n      key: \${env:DD_API_KEY}\nservice:\n  pipelines:\n    logs:\n      exporters: [${Array.from({ length: 60 }, () => '*datadog').join(', ')}]\n`;
+
+    expect(() => importLoggingConfig('otel', aliasExplosion)).toThrow('YAML parse failed');
+    expect(() => importLoggingConfig('otel', aliasExplosion)).toThrow('resource exhaustion attack');
+  });
+
   it('imports Fluent Bit output blocks with deterministic ids and partial-field warnings', () => {
     const imported = importLoggingConfig('fluentbit', `
 [OUTPUT]
@@ -177,6 +184,53 @@ service:
     ]));
   });
 
+  it('imports Fluent Bit Loki bearer tokens as bearer auth and warns when both bearer and basic auth are configured', () => {
+    const imported = importLoggingConfig('fluentbit', `
+[OUTPUT]
+  Name loki
+  Host loki.example.com
+  Port 3100
+  bearer_token \${env:LOKI_TOKEN}
+  http_user \${env:LOKI_USER}
+  http_passwd \${env:LOKI_PASS}
+`);
+
+    expect(imported.config.outputs?.http).toMatchObject([
+      {
+        id: 'loki-1',
+        profile: 'loki',
+        auth: {
+          type: 'bearer',
+          tokenEnv: 'LOKI_TOKEN',
+        },
+      },
+    ]);
+    expect(imported.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('preserved bearer_token only'),
+    ]));
+  });
+
+  it('warns when Fluent Bit HTTP auth features cannot be translated automatically', () => {
+    const imported = importLoggingConfig('fluentbit', `
+[OUTPUT]
+  Name http
+  Host logs.example.com
+  aws_auth on
+  oauth2.enable true
+`);
+
+    expect(imported.config.outputs?.http).toMatchObject([
+      {
+        id: 'http-1',
+        profile: 'generic',
+      },
+    ]);
+    expect(imported.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('enabled aws_auth'),
+      expect.stringContaining('uses oauth2 settings'),
+    ]));
+  });
+
   it('exports Aetheros logging config as an OTel Collector fragment with env references and warnings', () => {
     const config: LoggingConfig = {
       preset: 'service',
@@ -267,7 +321,7 @@ service:
     ]));
   });
 
-  it('exports datadog.site when the Aetheros output relies on profile defaults instead of an explicit URL', () => {
+  it('exports Datadog site and host metadata when the Aetheros output relies on profile defaults', () => {
     const config: LoggingConfig = {
       preset: 'service',
       outputs: {
@@ -278,6 +332,7 @@ service:
             datadog: {
               apiKeyEnv: 'DD_API_KEY',
               site: 'datadoghq.eu',
+              host: 'checkout-01',
             },
           },
         ],
@@ -288,13 +343,57 @@ service:
     const parsed = load(exported.content) as {
       exporters: Record<string, Record<string, unknown>>;
     };
+    const imported = importLoggingConfig('otel', exported.content);
 
     expect(parsed.exporters['datadog/datadog-eu']).toMatchObject({
       api: {
         key: '${env:DD_API_KEY}',
         site: 'datadoghq.eu',
       },
+      hostname: 'checkout-01',
     });
+    expect(imported.config.outputs?.http).toMatchObject([
+      {
+        id: 'datadog-datadog-eu',
+        profile: 'datadog',
+        datadog: {
+          apiKeyEnv: 'DD_API_KEY',
+          host: 'checkout-01',
+        },
+      },
+    ]);
+  });
+
+  it('warns when OTel export cannot express inline or env-backed TLS secret material', () => {
+    const config: LoggingConfig = {
+      preset: 'service',
+      outputs: {
+        otlp: [
+          {
+            id: 'otel-mtls',
+            url: 'https://otel.example.com/v1/logs',
+            protocol: 'http/json',
+            tls: {
+              serverName: 'otel.example.com',
+              caEnv: 'OTEL_CA',
+              certEnv: 'OTEL_CERT',
+              keyEnv: 'OTEL_KEY',
+              passphraseEnv: 'OTEL_KEY_PASSPHRASE',
+            },
+          },
+        ],
+      },
+    };
+
+    const exported = exportLoggingConfig('otel', config);
+
+    expect(exported.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('TLS fields'),
+      expect.stringContaining('caEnv'),
+      expect.stringContaining('certEnv'),
+      expect.stringContaining('keyEnv'),
+      expect.stringContaining('passphraseEnv'),
+    ]));
   });
 
   it('omits datadog exporters that use custom URLs the Collector format cannot reproduce', () => {
@@ -377,6 +476,8 @@ service:
 server:
   port: 3000
 plugins:
+  metrics:
+    enabled: true
   logging:
     enabled: true
     priority: 90
@@ -403,6 +504,7 @@ plugins:
     expect(imported.warnings).toEqual(expect.arrayContaining([
       expect.stringContaining('Imported only plugins.logging.config'),
       expect.stringContaining('Ignored root keys: server'),
+      expect.stringContaining('Ignored sibling plugins: metrics'),
     ]));
   });
 });

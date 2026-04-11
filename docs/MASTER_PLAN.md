@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P129-T5
+> **Updated:** 2026-04-12 · **Active task:** P129-T6
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -78,6 +78,7 @@
 <!-- Changed 2026-04-12: completed P135-T3 by adding the fleet hub server, hub-backed operator fleet overview, live per-instance health probing, and the `aetheros hub start` CLI; advanced the active task to P135-T4. -->
 <!-- Changed 2026-04-12: completed P135-T4 by adding hub-backed fleet config fanout with per-instance push results plus a Configuration-page Push to All action when hub mode is detected; advanced the active task to P129-T4. -->
 <!-- Changed 2026-04-12: completed P129-T4 by preserving malformed nested admin/plugin config so bootstrap validation fails instead of silently dropping typos, keeping invalid admin API key roles from defaulting to admin, allowing path-based OIDC issuer URLs, and advancing the active task to P129-T5. -->
+<!-- Changed 2026-04-12: completed P129-T5 by bounding YAML alias expansion across config imports, warning when native bootstrap imports drop sibling plugins or Fluent Bit HTTP auth features, preserving Datadog host plus Loki bearer-token metadata in translation paths, warning when OTel export omits inline/env TLS secret material, and advancing the active task to P129-T6. -->
 
 ---
 
