@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P128 — Slice-by-slice quality audit and remediation
-> **Current Task:** P128-T6 — UI React test harness + fixture alignment
-> **Overall Status:** 43 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P128-T7 — Residual backend/test cleanup + final zero-drift sweep
+> **Overall Status:** 42 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -35,9 +35,9 @@
 | P135 | Enterprise: fleet management | 4 |
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
-| P128 | Slice-by-slice quality audit and remediation | 2 |
+| P128 | Slice-by-slice quality audit and remediation | 1 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 43 |
+| Total | Active roadmap | 42 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P128-T6 UI React test harness + fixture alignment | done | 2026-04-11 | 2026-04-11 | `tests/unit/ui-react/{api-types,operator-ui-pages,page-templates,vite-config}.test.{ts,tsx}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react`; `npm run lint`; `npx tsc --noEmit` (241-line redirected repo-wide baseline, no remaining `tests/unit/ui-react` diagnostics); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the UI React harness slice by realigning the typed alias assertions to the current shared/generated contracts, making the page-template and Vite config harness tests React 19/Vite 8-safe under root typecheck, and adding audit empty-state coverage for the shipped `/ui/audit` surface without weakening public types. |
 | P128-T5 Discovery/support routes audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{lib/learn-api.ts,routes/{capabilities-page.tsx,learn-page.tsx,plugins-page.tsx,recipes-page.tsx,reuse-page.tsx}}`, `tests/unit/ui-react/operator-ui-pages.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-guardrails.test.tsx`; `npm run lint`; `npx tsc --noEmit` (247-line redirected repo-wide baseline remains; no diagnostics in the touched discovery/support routes, `learn-api.ts`, or focused UI page suites); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the discovery/support slice by clearing the remaining React JSX namespace blockers in the discovery routes, fixing the Learn-page API explorer to reuse stored admin auth and reopen the shared auth prompt on 401/403 failures, tightening the Learn response toast semantics for non-OK executions, and locking the protected-endpoint regressions without UI restyling. |
 | P128-T4 Authoring routes audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{lib/{format.ts,setup-progress.ts},routes/{channels-page.tsx,configuration-page.tsx,outputs-page.tsx,processing-page.tsx,setup-page.tsx,simulator-page.tsx}}`, `tests/unit/ui-react/{operator-ui-pages.test.tsx,setup-progress.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/setup-progress.test.ts`; `npm run lint`; `npx tsc --noEmit` (256-line repo-wide baseline; cleared all diagnostics in the touched authoring routes, setup-progress helper, and focused UI tests); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the authoring slice by requiring object-backed Configuration editor payloads, aligning setup/output sink and routing authoring flows to the live logging config contract, normalizing privacy/simulator sample header parsing to string records, and locking the sink/config-editor regressions without UI restyling. |
 | P128-T3 Overview/monitoring routes audit + cleanup | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{types/api.ts,lib/{api.ts,sse-bridge.tsx},routes/{dashboard-page.tsx,delivery-page.tsx,events-page.tsx,metrics-page.tsx,spillover-page.tsx}}`, `tests/unit/ui-react/{operator-ui-pages.test.tsx,operator-ui-guardrails.test.tsx,test-helpers.tsx}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-guardrails.test.tsx`; `npm run lint`; `npx tsc --noEmit` (448-line repo-wide baseline; cleared all diagnostics in the touched overview/monitoring routes, SSE bridge, and UI test-harness files); `npm run build` | Completed the required `Bug review` + `BUG FIX followup` for the overview/monitoring slice by tightening shared runtime/API typing, fixing dashboard/delivery/metrics/events/spillover query and action handling against partial SSE/runtime state, and widening the operator UI fixtures to current backend contracts without changing styling. |
@@ -247,7 +248,6 @@ Every `P128` slice requires both a `Bug review` pass and a `BUG FIX followup` pa
 | P128-T3 Overview/monitoring routes audit + cleanup | done | P128-T2 | Runtime overview cluster now compiles cleanly under the JSX-enabled slice gate; dashboard, delivery, metrics, spillover, SSE bridge, and supporting UI fixtures were aligned to the shared runtime/API contract without styling changes |
 | P128-T4 Authoring routes audit + cleanup | done | P128-T3 | Authoring cluster now compiles cleanly under the slice gate; setup/configuration/processing/outputs/simulator/channels flows were aligned to the live logging contract and guarded against empty-config, sink-shape, and sample-header mismatches without styling changes |
 | P128-T5 Discovery/support routes audit + cleanup | done | P128-T4 | Discovery/support cluster now compiles cleanly under the slice gate; Learn now reuses stored admin auth for protected API-explorer requests, reopens the shared auth prompt on 401/403 responses, and the discovery/support route typing cleanup landed without UI restyling |
-| P128-T6 UI React test harness + fixture alignment | pending | P128-T5 | `tests/unit/ui-react/test-helpers.tsx` (11) and `shared-ui-components.test.tsx` (5); also updates test fixtures to cover new pages and components from P130–P135 |
 | P128-T7 Residual backend/test cleanup + final zero-drift sweep | pending | P128-T6 | Remaining tail: admin/cli/config/plugin tests plus final repo-wide lint/type closure; also covers all new P130–P135 UI pages in the final zero-drift sweep |
 
 ### P129 — Backend and Platform Bug-Bounty Audit and Remediation

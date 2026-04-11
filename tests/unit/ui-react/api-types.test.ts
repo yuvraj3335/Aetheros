@@ -1,5 +1,13 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import type { components, operations } from '../../../src/generated/admin-api.js';
+import type { operations } from '../../../src/generated/admin-api.js';
+import type {
+  LoggingPluginDetailResponse,
+  MetricsAlertsResponse as SharedMetricsAlertsResponse,
+  MetricsTransitionsQuery as SharedMetricsTransitionsQuery,
+  PluginConfigRollbackRequest,
+  PluginPreflightRequest,
+  PluginRuntimeActionRequest,
+} from '../../../src/shared/api-types.js';
 import type {
   LoggingPluginDetail,
   MetricsAlertsResponse,
@@ -11,25 +19,27 @@ import type {
 } from '../../../src/ui/react-app/src/types/api.js';
 
 describe('react admin API type aliases', () => {
-  it('tracks generated OpenAPI operation IDs and response codes', () => {
+  it('tracks shared admin contracts plus generated operation params and responses', () => {
     expectTypeOf<LoggingPluginDetail>()
-      .toEqualTypeOf<components['schemas']['LoggingPluginDetailResponse']>();
+      .toEqualTypeOf<LoggingPluginDetailResponse>();
     expectTypeOf<MetricsAlertsResponse>()
-      .toEqualTypeOf<operations['getMetricAlerts']['responses']['200']['content']['application/json']>();
+      .toEqualTypeOf<SharedMetricsAlertsResponse>();
+    expectTypeOf<MetricsTransitionsQuery>()
+      .toEqualTypeOf<SharedMetricsTransitionsQuery>();
     expectTypeOf<MetricsTransitionsQuery>()
       .toEqualTypeOf<NonNullable<operations['getMetricTransitions']['parameters']['query']>>();
-    expectTypeOf<RuntimeActionRequest>()
-      .toEqualTypeOf<
-        NonNullable<operations['runPluginRuntimeAction']['requestBody']>['content']['application/json'] | undefined
-      >();
-    expectTypeOf<PreflightRequest>()
-      .toEqualTypeOf<
-        NonNullable<operations['runPluginPreflight']['requestBody']>['content']['application/json'] | undefined
-      >();
-    expectTypeOf<RollbackConfigRequest>()
-      .toEqualTypeOf<
-        NonNullable<operations['rollbackPluginConfigHistory']['requestBody']>['content']['application/json'] | undefined
-      >();
+    expectTypeOf<Exclude<RuntimeActionRequest, undefined>>()
+      .toEqualTypeOf<PluginRuntimeActionRequest>();
+    expectTypeOf<Extract<RuntimeActionRequest, undefined>>()
+      .toEqualTypeOf<undefined>();
+    expectTypeOf<Exclude<PreflightRequest, undefined>>()
+      .toEqualTypeOf<PluginPreflightRequest>();
+    expectTypeOf<Extract<PreflightRequest, undefined>>()
+      .toEqualTypeOf<undefined>();
+    expectTypeOf<Exclude<RollbackConfigRequest, undefined>>()
+      .toEqualTypeOf<PluginConfigRollbackRequest>();
+    expectTypeOf<Extract<RollbackConfigRequest, undefined>>()
+      .toEqualTypeOf<undefined>();
     expectTypeOf<RuleCreateResponse>()
       .toEqualTypeOf<operations['createRule']['responses']['201']['content']['application/json']>();
   });

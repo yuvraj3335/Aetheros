@@ -1013,6 +1013,34 @@ describe('React operator UI pages', () => {
     });
   });
 
+  it('shows the audit empty state when filters narrow the history to zero matches and clears back to the full list', async () => {
+    renderOperatorUiAt('/ui/audit');
+
+    await screen.findByRole('heading', { name: 'Audit log' });
+    await screen.findByText('updateConfig');
+
+    fireEvent.change(screen.getByLabelText('Actor'), {
+      target: { value: 'missing-actor' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+
+    await waitFor(() => {
+      const emptyState = screen.getByRole('heading', { name: 'No audit entries match these filters' }).closest('[data-slot="empty-state"]');
+      expect(emptyState).not.toBeNull();
+      expect(within(emptyState as HTMLElement).getByRole('button', { name: 'Clear filters' })).toBeEnabled();
+    });
+    expect(screen.getByText(/Adjust the actor or date window to widen the audit slice and try again./i)).toBeInTheDocument();
+
+    const emptyState = screen.getByRole('heading', { name: 'No audit entries match these filters' }).closest('[data-slot="empty-state"]');
+    expect(emptyState).not.toBeNull();
+    fireEvent.click(within(emptyState as HTMLElement).getByRole('button', { name: 'Clear filters' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('updateConfig')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'No audit entries match these filters' })).not.toBeInTheDocument();
+    });
+  });
+
   it('writes audit preview fields the runtime actually uses', async () => {
     renderOperatorUiAt('/ui/setup');
 

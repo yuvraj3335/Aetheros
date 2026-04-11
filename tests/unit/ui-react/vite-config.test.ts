@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
+import type { PluginOption } from 'vite';
 import { describe, expect, it } from 'vitest';
 import viteConfig from '../../../vite.config.js';
 
@@ -13,6 +14,28 @@ const COMPONENTS_CONFIG = JSON.parse(
   };
   aliases: Record<string, string>;
 };
+
+function collectPluginNames(option: PluginOption): string[] {
+  if (!option || typeof option === 'boolean') {
+    return [];
+  }
+
+  if (Array.isArray(option)) {
+    return option.flatMap(collectPluginNames);
+  }
+
+  if (typeof option === 'object') {
+    if ('then' in option && typeof option.then === 'function') {
+      return [];
+    }
+
+    if ('name' in option && typeof option.name === 'string') {
+      return [option.name];
+    }
+  }
+
+  return [];
+}
 
 describe('React operator UI Vite config', () => {
   it('builds the operator UI into a Fastify-served dist folder and proxies admin APIs in dev', () => {
@@ -37,9 +60,7 @@ describe('React operator UI Vite config', () => {
   });
 
   it('registers the Tailwind CSS Vite plugin alongside React', () => {
-    const pluginNames = (viteConfig.plugins ?? [])
-      .flatMap((plugin) => Array.isArray(plugin) ? plugin : [plugin])
-      .map((plugin) => typeof plugin === 'object' && plugin ? plugin.name : String(plugin));
+    const pluginNames = (viteConfig.plugins ?? []).flatMap(collectPluginNames);
 
     expect(pluginNames).toEqual(expect.arrayContaining([
       '@tailwindcss/vite:scan',
