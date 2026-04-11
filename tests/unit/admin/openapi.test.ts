@@ -236,6 +236,9 @@ describe('admin OpenAPI integration', () => {
               auth: expect.objectContaining({
                 $ref: '#/components/schemas/AdminAuthConfig',
               }),
+              audit: expect.objectContaining({
+                $ref: '#/components/schemas/AdminAuditConfig',
+              }),
               oidc: expect.objectContaining({
                 $ref: '#/components/schemas/AdminOidcConfig',
               }),
@@ -244,6 +247,40 @@ describe('admin OpenAPI integration', () => {
               }),
               rateLimit: expect.objectContaining({
                 $ref: '#/components/schemas/AdminRateLimitConfig',
+              }),
+            }),
+          },
+          AdminAuditConfig: {
+            properties: expect.objectContaining({
+              filePath: expect.objectContaining({
+                type: 'string',
+              }),
+              maxSizeBytes: expect.objectContaining({
+                type: 'integer',
+                minimum: 1,
+              }),
+              siem: expect.objectContaining({
+                $ref: '#/components/schemas/AdminAuditSiemConfig',
+              }),
+            }),
+          },
+          AdminAuditSiemConfig: {
+            required: ['type', 'url'],
+            properties: expect.objectContaining({
+              type: expect.objectContaining({
+                type: 'string',
+                enum: ['webhook', 'syslog'],
+              }),
+              url: expect.objectContaining({
+                type: 'string',
+              }),
+              authHeader: expect.objectContaining({
+                type: 'string',
+                description: expect.stringContaining('Authorization header'),
+              }),
+              facility: expect.objectContaining({
+                type: 'string',
+                enum: expect.arrayContaining(['user', 'local4', 'local7']),
               }),
             }),
           },

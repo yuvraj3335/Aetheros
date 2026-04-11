@@ -768,6 +768,23 @@ export interface components {
         AdminAuditConfig: {
             filePath?: string;
             maxSizeBytes?: number;
+            siem?: components["schemas"]["AdminAuditSiemConfig"];
+        };
+        AdminAuditSiemConfig: {
+            /**
+             * @description Webhook POSTs JSONL batches; syslog emits RFC 5424 messages over udp:// or tcp://.
+             * @enum {string}
+             */
+            type: "webhook" | "syslog";
+            /** @description Absolute destination URL. Webhooks use http(s) URLs; syslog uses udp:// or tcp:// host endpoints. */
+            url: string;
+            /** @description Optional Authorization header value for webhook SIEM delivery. Redacted from GET /config responses. */
+            authHeader?: string;
+            /**
+             * @description Optional syslog facility name. Ignored unless type is syslog.
+             * @enum {string}
+             */
+            facility?: "kern" | "user" | "mail" | "daemon" | "auth" | "syslog" | "lpr" | "news" | "uucp" | "cron" | "authpriv" | "ftp" | "ntp" | "security" | "console" | "solaris-cron" | "local0" | "local1" | "local2" | "local3" | "local4" | "local5" | "local6" | "local7";
         };
         AdminApiKeyConfig: {
             name: string;

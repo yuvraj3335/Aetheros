@@ -1,7 +1,11 @@
+import dgram from 'node:dgram';
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AdminConfig } from '../../../src/config/schema.js';
 import {
   computeAdminAuditEntryHmac,
@@ -12,8 +16,13 @@ import {
 } from '../../../src/admin/audit-log.js';
 
 const tempDirs: string[] = [];
+const cleanups: Array<() => Promise<void>> = [];
 
-afterEach(() => {
+afterEach(async () => {
+  while (cleanups.length > 0) {
+    await cleanups.pop()?.();
+  }
+
   for (const tempDir of tempDirs.splice(0)) {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
@@ -35,6 +44,66 @@ function writeSignedAuditEntries(
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const lines = payloads.map((payload) => JSON.stringify(signAdminAuditEntry(payload, secret)));
   fs.writeFileSync(filePath, [...lines, ...extraLines].join('\n'));
+}
+
+function registerCleanup(cleanup: () => Promise<void>): void {
+  cleanups.push(cleanup);
+}
+
+async function waitFor(
+  predicate: () => boolean,
+  timeoutMs = 1_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate()) {
+    if (Date.now() >= deadline) {
+      throw new Error('Timed out waiting for async condition');
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+async function listenHttpServer(server: http.Server): Promise<number> {
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.removeListener('error', reject);
+      resolve();
+    });
+  });
+  registerCleanup(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+  return (server.address() as AddressInfo).port;
+}
+
+async function listenTcpServer(server: net.Server): Promise<number> {
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.removeListener('error', reject);
+      resolve();
+    });
+  });
+  registerCleanup(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+  return (server.address() as AddressInfo).port;
+}
+
+async function bindUdpSocket(socket: dgram.Socket): Promise<number> {
+  await new Promise<void>((resolve, reject) => {
+    socket.once('error', reject);
+    socket.bind(0, '127.0.0.1', () => {
+      socket.removeListener('error', reject);
+      resolve();
+    });
+  });
+  registerCleanup(async () => {
+    await new Promise<void>((resolve) => socket.close(() => resolve()));
+  });
+  return (socket.address() as AddressInfo).port;
 }
 
 describe('admin audit log', () => {
@@ -138,6 +207,228 @@ describe('admin audit log', () => {
 
     expect(rotatedEntry.action).toBe('first-entry');
     expect(currentEntry.action).toBe('second-entry');
+  });
+
+  it('forwards webhook SIEM deliveries as JSONL batches with optional auth headers', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-audit-webhook-'));
+    tempDirs.push(tempDir);
+    const filePath = path.join(tempDir, 'admin-audit.log');
+    const requests: Array<{ authorization: string | undefined; body: string }> = [];
+    const server = http.createServer((request, response) => {
+      let body = '';
+      request.setEncoding('utf8');
+      request.on('data', (chunk) => {
+        body += chunk;
+      });
+      request.on('end', () => {
+        requests.push({
+          authorization: typeof request.headers.authorization === 'string'
+            ? request.headers.authorization
+            : undefined,
+          body,
+        });
+        response.writeHead(202).end();
+      });
+    });
+    const port = await listenHttpServer(server);
+    const auditLog = createAdminAuditLog({
+      adminConfig: {
+        port: 9090,
+        enabled: true,
+        auditHmacSecret: 'audit-secret',
+        audit: {
+          filePath,
+          siem: {
+            type: 'webhook',
+            url: `http://127.0.0.1:${port}/ingest`,
+            authHeader: 'Bearer webhook-token',
+          },
+        },
+      },
+    });
+
+    await Promise.all([
+      auditLog.recordMutation({
+        actor: 'ops-primary',
+        action: 'updateConfig',
+        before: { proxy: { timeout: 30000 } },
+        after: { proxy: { timeout: 5000 } },
+        sourceIp: '203.0.113.40',
+      }),
+      auditLog.recordMutation({
+        actor: 'ops-secondary',
+        action: 'createRule',
+        before: null,
+        after: { id: 'rule-1' },
+        sourceIp: '203.0.113.41',
+      }),
+    ]);
+
+    await waitFor(() => requests.length === 1);
+
+    expect(requests[0].authorization).toBe('Bearer webhook-token');
+    const forwardedEntries = requests[0].body
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as ReturnType<typeof signAdminAuditEntry>);
+    expect(forwardedEntries.map((entry) => entry.action)).toEqual([
+      'updateConfig',
+      'createRule',
+    ]);
+    expect(forwardedEntries.every((entry) => verifyAdminAuditEntryHmac(entry, 'audit-secret'))).toBe(true);
+  });
+
+  it('logs webhook SIEM delivery failures without blocking the mutation write path', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-audit-webhook-failure-'));
+    tempDirs.push(tempDir);
+    const filePath = path.join(tempDir, 'admin-audit.log');
+    const adminLogger = {
+      error: vi.fn(),
+      child: vi.fn(),
+    };
+    adminLogger.child.mockReturnValue(adminLogger);
+    let signalRequestStarted: (() => void) | undefined;
+    const requestStarted = new Promise<void>((resolve) => {
+      signalRequestStarted = resolve;
+    });
+    let releaseResponse: (() => void) | null = null;
+    const server = http.createServer(async (_request, response) => {
+      signalRequestStarted?.();
+      await new Promise<void>((release) => {
+        releaseResponse = release;
+      });
+      response.writeHead(503).end('siem unavailable');
+    });
+    const port = await listenHttpServer(server);
+    const auditLog = createAdminAuditLog({
+      adminConfig: {
+        port: 9090,
+        enabled: true,
+        auditHmacSecret: 'audit-secret',
+        audit: {
+          filePath,
+          siem: {
+            type: 'webhook',
+            url: `http://127.0.0.1:${port}/ingest`,
+          },
+        },
+      },
+      logger: adminLogger as never,
+    });
+
+    await expect(Promise.race([
+      auditLog.recordMutation({
+        actor: 'ops-primary',
+        action: 'updateConfig',
+        before: { proxy: { timeout: 30000 } },
+        after: { proxy: { timeout: 5000 } },
+        sourceIp: '203.0.113.50',
+        requestId: 'req-1',
+        method: 'PUT',
+        route: '/config',
+      }).then(() => 'resolved'),
+      new Promise((resolve) => setTimeout(() => resolve('timed-out'), 200)),
+    ])).resolves.toBe('resolved');
+
+    await requestStarted;
+    releaseResponse?.();
+    await waitFor(() => adminLogger.error.mock.calls.length > 0);
+    expect(adminLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        siemType: 'webhook',
+        url: `http://127.0.0.1:${port}/ingest`,
+        batchSize: 1,
+        requestId: 'req-1',
+      }),
+      'Failed to forward admin audit entries to SIEM',
+    );
+  });
+
+  it('forwards syslog SIEM deliveries over UDP using RFC 5424 messages', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-audit-syslog-udp-'));
+    tempDirs.push(tempDir);
+    const filePath = path.join(tempDir, 'admin-audit.log');
+    const socket = dgram.createSocket('udp4');
+    const receivedMessage = new Promise<string>((resolve) => {
+      socket.once('message', (message) => resolve(message.toString('utf8')));
+    });
+    const port = await bindUdpSocket(socket);
+    const auditLog = createAdminAuditLog({
+      adminConfig: {
+        port: 9090,
+        enabled: true,
+        auditHmacSecret: 'audit-secret',
+        audit: {
+          filePath,
+          siem: {
+            type: 'syslog',
+            url: `udp://127.0.0.1:${port}`,
+            facility: 'local4',
+          },
+        },
+      },
+    });
+
+    await auditLog.recordMutation({
+      actor: 'ops-primary',
+      action: 'updateConfig',
+      before: { proxy: { timeout: 30000 } },
+      after: { proxy: { timeout: 5000 } },
+      sourceIp: '203.0.113.60',
+    });
+
+    const message = await receivedMessage;
+    expect(message).toMatch(/^<166>1 /);
+    expect(message).toContain('"action":"updateConfig"');
+    expect(message).toContain('"actor":"ops-primary"');
+  });
+
+  it('forwards syslog SIEM deliveries over TCP using octet-counted RFC 5424 frames', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-admin-audit-syslog-tcp-'));
+    tempDirs.push(tempDir);
+    const filePath = path.join(tempDir, 'admin-audit.log');
+    let resolveFrame: ((frame: string) => void) | undefined;
+    const receivedFrame = new Promise<string>((resolve) => {
+      resolveFrame = resolve;
+    });
+    const server = net.createServer((socket) => {
+      socket.once('data', (chunk) => {
+        resolveFrame?.(chunk.toString('utf8'));
+        socket.end();
+      });
+    });
+    const port = await listenTcpServer(server);
+    const auditLog = createAdminAuditLog({
+      adminConfig: {
+        port: 9090,
+        enabled: true,
+        auditHmacSecret: 'audit-secret',
+        audit: {
+          filePath,
+          siem: {
+            type: 'syslog',
+            url: `tcp://127.0.0.1:${port}`,
+            facility: 'local4',
+          },
+        },
+      },
+    });
+
+    await auditLog.recordMutation({
+      actor: 'ops-primary',
+      action: 'createRule',
+      before: null,
+      after: { id: 'rule-1' },
+      sourceIp: '203.0.113.61',
+    });
+
+    const frame = await receivedFrame;
+    expect(frame).toMatch(/^\d+ <166>1 /);
+    const [lengthToken, ...messageParts] = frame.split(' ');
+    const message = messageParts.join(' ');
+    expect(Number(lengthToken)).toBe(Buffer.byteLength(message, 'utf8'));
+    expect(message).toContain('"action":"createRule"');
+    expect(message).toContain('"actor":"ops-primary"');
   });
 
   it('queries audit entries newest-first across rotated files and skips malformed or tampered lines', async () => {

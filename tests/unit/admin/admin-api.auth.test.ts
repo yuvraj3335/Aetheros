@@ -1059,6 +1059,11 @@ service:
     harness.config.admin.audit = {
       filePath: '/var/log/aetheros-admin-audit.log',
       maxSizeBytes: 4096,
+      siem: {
+        type: 'webhook',
+        url: 'https://logs.example.com/audit',
+        authHeader: 'Bearer super-secret-siem-token',
+      },
     };
     await harness.restartAdmin();
 
@@ -1096,6 +1101,11 @@ service:
     expect(res.json().admin.audit).toEqual({
       filePath: '/var/log/aetheros-admin-audit.log',
       maxSizeBytes: 4096,
+      siem: {
+        type: 'webhook',
+        url: 'https://logs.example.com/audit',
+        authHeader: '[REDACTED]',
+      },
     });
   });
 

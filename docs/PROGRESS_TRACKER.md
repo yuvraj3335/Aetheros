@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P133 — Enterprise: durable audit trail
-> **Current Task:** P133-T3 — SIEM forwarding
-> **Overall Status:** 52 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P133-T4 — Audit Log UI page
+> **Overall Status:** 51 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -30,14 +30,14 @@
 | P130 | Backend–UI integration completeness | 0 |
 | P131 | DX & UX hardening (functional) | 0 |
 | P132 | Enterprise: SSO / identity provider integration | 0 |
-| P133 | Enterprise: durable audit trail | 2 |
+| P133 | Enterprise: durable audit trail | 1 |
 | P134 | Enterprise: API key lifecycle management | 5 |
 | P135 | Enterprise: fleet management | 4 |
 | P126 | Actual bugs and integration gaps (remaining) | 1 |
 | P127 | UI/Backend runtime type safety (remaining) | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 52 |
+| Total | Active roadmap | 51 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P133-T3 SIEM forwarding | done | 2026-04-11 | 2026-04-11 | `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/{admin/{audit-log,auth}.ts,config/{loader,schema,validator}.ts,generated/admin-api.ts}`, `tests/unit/{admin/{audit-log,admin-api.auth,openapi}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run openapi:generate`; `npx vitest run tests/unit/admin/audit-log.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added background SIEM fan-out for signed admin audit entries via webhook JSONL batching or RFC 5424 syslog over UDP/TCP, kept delivery failures non-blocking for the originating mutation, and aligned config schema/OpenAPI/redaction coverage for the new `admin.audit.siem` surface. |
 | P133-T2 GET /audit endpoint | done | 2026-04-11 | 2026-04-11 | `openapi/admin-api.yaml`, `src/admin/{audit-log,bootstrap,context,routes/{audit,index,plugins},services/{audit,index}}.ts`, `src/{generated/admin-api.ts,shared/api-types.ts}`, `tests/unit/{admin/{audit-log,admin-api.audit,admin-api.auth,openapi}.test.ts,ui-react/operator-ui-pages.test.tsx}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run openapi:generate`; `npx vitest run tests/unit/admin/audit-log.test.ts tests/unit/admin/admin-api.audit.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a viewer-readable `GET /audit` control-plane route backed by a new audit service that reads current and rotated file-backed audit logs, verifies HMAC integrity before returning entries, supports actor/action/time filters with bounded newest-first pagination, and keeps the Learn/OpenAPI contract surfaces aligned with the new endpoint. |
 | P133-T1 Append-only HMAC-signed audit log | done | 2026-04-11 | 2026-04-11 | `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/admin/{audit-log,auth,routes/{config,events,index,metrics,plugins,recipes,rules},server}.ts`, `src/config/{loader,schema,validator}.ts`, `src/generated/admin-api.ts`, `tests/unit/{admin/{admin-api.auth,admin-api.control-plane,audit-log}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run openapi:generate`; `npx vitest run tests/unit/admin/audit-log.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/admin-api.control-plane.test.ts tests/unit/admin/admin-api.auth.test.ts`; `npm test` | Added an HMAC-signed append-only JSONL audit log for successful admin mutations with config-backed file/stdout sinks, pre-append rotation, route-level before/after snapshots across config/rules/plugins/recipes/events/metrics mutations, and config redaction/validation coverage for the new audit settings. |
 | P132-T4 Session management | done | 2026-04-11 | 2026-04-11 | `config/schema/config.schema.json`, `openapi/admin-api.yaml`, `src/admin/{auth,oidc-auth,routes/ui}.ts`, `src/config/{loader,schema,validator}.ts`, `src/generated/admin-api.ts`, `tests/unit/{admin/{admin-api.auth,admin-api.helpers,oidc-auth,openapi}.test.ts,config/{loader,validator}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/admin/oidc-auth.test.ts tests/unit/config/loader.test.ts tests/unit/config/validator.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Replaced the stateless OIDC browser cookie flow with a refresh-token-backed server-side session registry, refreshed expiring browser sessions on both `/ui` and authenticated admin API requests with per-session inflight dedupe, added `GET /admin/logout` cookie invalidation plus server-side session revocation, and exposed `admin.oidc.sessionMaxAgeSec` through config/OpenAPI with focused regressions for refresh, logout, and max-age behavior. |
@@ -198,7 +199,6 @@ HMAC-signed append-only JSONL audit log. No new external deps (Node.js `crypto`)
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P133-T3 SIEM forwarding | pending | P133-T2 | `admin.audit.siem` config: webhook (POST JSONL batch) or syslog (RFC 5424); failures logged but non-blocking |
 | P133-T4 Audit Log UI page | pending | P133-T2 | `/audit` route in operator UI; table: timestamp, actor, action, sourceIp; date/actor filter controls; expandable before/after diff rows |
 
 ### P134 — Enterprise: API Key Lifecycle Management

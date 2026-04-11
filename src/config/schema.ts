@@ -65,9 +65,45 @@ export interface AdminOidcConfig {
   scopes?: string[];
 }
 
+export type AdminAuditSiemType = 'webhook' | 'syslog';
+
+export type AdminAuditSiemFacility =
+  | 'kern'
+  | 'user'
+  | 'mail'
+  | 'daemon'
+  | 'auth'
+  | 'syslog'
+  | 'lpr'
+  | 'news'
+  | 'uucp'
+  | 'cron'
+  | 'authpriv'
+  | 'ftp'
+  | 'ntp'
+  | 'security'
+  | 'console'
+  | 'solaris-cron'
+  | 'local0'
+  | 'local1'
+  | 'local2'
+  | 'local3'
+  | 'local4'
+  | 'local5'
+  | 'local6'
+  | 'local7';
+
+export interface AdminAuditSiemConfig {
+  type: AdminAuditSiemType;
+  url: string;
+  authHeader?: string;
+  facility?: AdminAuditSiemFacility;
+}
+
 export interface AdminAuditConfig {
   filePath?: string;
   maxSizeBytes?: number;
+  siem?: AdminAuditSiemConfig;
 }
 
 export interface AdminCorsConfig {

@@ -603,6 +603,77 @@ describe('validateConfig', () => {
     expect(result.errors).toEqual([]);
   });
 
+  it('accepts admin audit SIEM config for webhook and syslog destinations', () => {
+    const webhookResult = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        auditHmacSecret: 'audit-secret',
+        audit: {
+          siem: {
+            type: 'webhook',
+            url: 'https://logs.example.com/audit',
+            authHeader: 'Bearer siem-token',
+          },
+        },
+      },
+    });
+
+    expect(webhookResult.valid).toBe(true);
+    expect(webhookResult.errors).toEqual([]);
+
+    const syslogResult = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        auditHmacSecret: 'audit-secret',
+        audit: {
+          siem: {
+            type: 'syslog',
+            url: 'tcp://syslog.example.com:6514',
+            facility: 'local4',
+          },
+        },
+      },
+    });
+
+    expect(syslogResult.valid).toBe(true);
+    expect(syslogResult.errors).toEqual([]);
+  });
+
+  it('rejects invalid admin audit SIEM config', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        auditHmacSecret: 'audit-secret',
+        audit: {
+          siem: {
+            type: 'syslog',
+            url: 'https://logs.example.com/audit',
+            authHeader: 'Bearer should-not-be-used',
+            facility: 'local4',
+          },
+        },
+      },
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: '/admin/audit/siem/url',
+          message: expect.stringContaining('udp:// or tcp://'),
+        }),
+        expect.objectContaining({
+          path: '/admin/audit/siem/authHeader',
+          message: expect.stringContaining('"webhook"'),
+        }),
+        expect.objectContaining({
+          path: '/admin/audit/siem/authHeader',
+          message: expect.stringContaining('"webhook"'),
+        }),
+      ]),
+    );
+  });
+
   it('rejects invalid admin OIDC config', () => {
     const result = validateConfig({
       proxy: { target: 'http://localhost:8080' },

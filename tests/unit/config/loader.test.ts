@@ -594,6 +594,32 @@ admin:
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it('normalizes admin audit SIEM config', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-audit-siem-'));
+    const configPath = path.join(tempDir, 'aetheros-audit-siem.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  auditHmacSecret: audit-secret
+  audit:
+    siem:
+      type: webhook
+      url: https://logs.example.com/audit
+      authHeader: "Bearer siem-token"
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin.audit).toEqual({
+      siem: {
+        type: 'webhook',
+        url: 'https://logs.example.com/audit',
+        authHeader: 'Bearer siem-token',
+      },
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('preserves non-empty invalid admin audit config so validation can reject it later', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-invalid-audit-'));
     const configPath = path.join(tempDir, 'aetheros-invalid-audit.yaml');
@@ -602,6 +628,9 @@ admin:
   auditHmacSecret: 42
   audit:
     maxSizeBytes: invalid
+    siem:
+      type: 42
+      url: true
 `.trimStart());
 
     const config = loadConfig(configPath) as unknown as {
@@ -614,6 +643,10 @@ admin:
     expect(config.admin.auditHmacSecret).toBe(42);
     expect(config.admin.audit).toEqual({
       maxSizeBytes: 'invalid',
+      siem: {
+        type: 42,
+        url: true,
+      },
     });
 
     fs.rmSync(tempDir, { recursive: true, force: true });

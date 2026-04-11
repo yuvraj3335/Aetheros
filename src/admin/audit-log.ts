@@ -1,10 +1,18 @@
 import { createHmac } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
+import dgram from 'node:dgram';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
+import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import type { FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
-import type { AdminConfig } from '../config/schema.js';
+import type {
+  AdminAuditSiemConfig,
+  AdminAuditSiemFacility,
+  AdminConfig,
+} from '../config/schema.js';
 
 export interface AdminAuditEntryPayload {
   timestamp: string;
@@ -60,6 +68,66 @@ export interface QueryAdminAuditEntriesResult {
   nextUntil: string | null;
 }
 
+interface QueuedAdminAuditSiemEntry {
+  entry: AdminAuditEntry;
+  requestId?: string;
+  operationId?: string;
+  route?: string;
+  method?: string;
+}
+
+interface AdminAuditSiemDelivery {
+  enqueue(item: QueuedAdminAuditSiemEntry): void;
+}
+
+type ResolvedAdminAuditSiemConfig =
+  | {
+    type: 'webhook';
+    url: string;
+    authHeader?: string;
+  }
+  | {
+    type: 'syslog';
+    url: string;
+    protocol: 'udp:' | 'tcp:';
+    host: string;
+    port: number;
+    facility: number;
+  };
+
+const ADMIN_AUDIT_SIEM_DEFAULT_SYSLOG_PORT = 514;
+const ADMIN_AUDIT_SIEM_TIMEOUT_MS = 5_000;
+const ADMIN_AUDIT_SIEM_LOGGER_MESSAGE = 'Failed to forward admin audit entries to SIEM';
+const ADMIN_AUDIT_SYSLOG_APP_NAME = 'aetheros';
+const ADMIN_AUDIT_SYSLOG_MSG_ID = 'admin-audit';
+const ADMIN_AUDIT_SYSLOG_SEVERITY_INFO = 6;
+const ADMIN_AUDIT_SYSLOG_FACILITY_CODES: Record<AdminAuditSiemFacility, number> = {
+  kern: 0,
+  user: 1,
+  mail: 2,
+  daemon: 3,
+  auth: 4,
+  syslog: 5,
+  lpr: 6,
+  news: 7,
+  uucp: 8,
+  cron: 9,
+  authpriv: 10,
+  ftp: 11,
+  ntp: 12,
+  security: 13,
+  console: 14,
+  'solaris-cron': 15,
+  local0: 16,
+  local1: 17,
+  local2: 18,
+  local3: 19,
+  local4: 20,
+  local5: 21,
+  local6: 22,
+  local7: 23,
+};
+
 const NOOP_ADMIN_AUDIT_LOG: AdminAuditLog = {
   enabled: false,
   async recordMutation(): Promise<void> {
@@ -87,6 +155,7 @@ export function createAdminAuditLog(options: {
     ? configuredMaxSizeBytes
     : undefined;
   const logger = createAdminMutationAuditLogger(options.logger);
+  const siemDelivery = createAdminAuditSiemDelivery(auditConfig?.siem, logger);
   let writeChain = Promise.resolve();
   let rotationSequence = 0;
 
@@ -102,6 +171,13 @@ export function createAdminAuditLog(options: {
       const payload = buildAdminAuditEntryPayload(input);
       const entry = signAdminAuditEntry(payload, secret);
       const line = `${JSON.stringify(entry)}\n`;
+      siemDelivery?.enqueue({
+        entry,
+        requestId: input.requestId,
+        operationId: input.operationId,
+        route: input.route,
+        method: input.method,
+      });
 
       await enqueueWrite(async () => {
         try {
@@ -129,6 +205,95 @@ export function createAdminAuditLog(options: {
   };
 }
 
+function createAdminAuditSiemDelivery(
+  config: AdminAuditSiemConfig | undefined,
+  logger: Pick<Logger, 'error'> | undefined,
+): AdminAuditSiemDelivery | undefined {
+  if (!config) {
+    return undefined;
+  }
+
+  let resolvedConfig: ResolvedAdminAuditSiemConfig;
+  try {
+    resolvedConfig = resolveAdminAuditSiemConfig(config);
+  } catch (error) {
+    logger?.error({
+      err: error,
+      siemType: config.type ?? null,
+      url: typeof config.url === 'string' ? config.url : null,
+    }, 'Admin audit SIEM forwarding disabled because the configuration is invalid');
+    return undefined;
+  }
+
+  const pending: QueuedAdminAuditSiemEntry[] = [];
+  let flushPromise: Promise<void> | null = null;
+
+  const flushQueue = async (): Promise<void> => {
+    while (pending.length > 0) {
+      if (resolvedConfig.type === 'webhook') {
+        const batch = pending.splice(0, pending.length);
+        try {
+          await sendAdminAuditWebhookBatch(resolvedConfig, batch.map((item) => item.entry));
+        } catch (error) {
+          logger?.error({
+            err: error,
+            siemType: resolvedConfig.type,
+            url: resolvedConfig.url,
+            batchSize: batch.length,
+            requestId: batch[0]?.requestId ?? null,
+            operationId: batch[0]?.operationId ?? null,
+            route: batch[0]?.route ?? null,
+            method: batch[0]?.method ?? null,
+          }, ADMIN_AUDIT_SIEM_LOGGER_MESSAGE);
+        }
+        continue;
+      }
+
+      const item = pending.shift();
+      if (!item) {
+        continue;
+      }
+
+      try {
+        await sendAdminAuditSyslogEntry(resolvedConfig, item.entry);
+      } catch (error) {
+        logger?.error({
+          err: error,
+          siemType: resolvedConfig.type,
+          url: resolvedConfig.url,
+          action: item.entry.action,
+          requestId: item.requestId ?? null,
+          operationId: item.operationId ?? null,
+          route: item.route ?? null,
+          method: item.method ?? null,
+        }, ADMIN_AUDIT_SIEM_LOGGER_MESSAGE);
+      }
+    }
+  };
+
+  const scheduleFlush = (): void => {
+    if (flushPromise) {
+      return;
+    }
+
+    flushPromise = Promise.resolve()
+      .then(flushQueue)
+      .finally(() => {
+        flushPromise = null;
+        if (pending.length > 0) {
+          scheduleFlush();
+        }
+      });
+  };
+
+  return {
+    enqueue(item): void {
+      pending.push(item);
+      scheduleFlush();
+    },
+  };
+}
+
 export function buildAdminMutationAuditContext(request: FastifyRequest): AdminMutationAuditContext {
   const adminAuth = request as FastifyRequest & {
     adminAuth?: {
@@ -150,6 +315,226 @@ export function resolveAdminAuditAction(request: FastifyRequest, detail?: string
   const baseAction = getAdminOperationId(request)
     ?? `${request.method} ${request.routeOptions.url ?? request.url.split('?')[0]}`;
   return detail ? `${baseAction}:${detail}` : baseAction;
+}
+
+function resolveAdminAuditSiemConfig(
+  config: AdminAuditSiemConfig,
+): ResolvedAdminAuditSiemConfig {
+  const url = typeof config.url === 'string' ? config.url.trim() : '';
+  if (!url) {
+    throw new Error('admin.audit.siem.url must be a non-empty string');
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch (error) {
+    throw new Error('admin.audit.siem.url must be a valid absolute URL', { cause: error });
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error('admin.audit.siem.url must not include username/password credentials');
+  }
+
+  if (!parsed.hostname) {
+    throw new Error('admin.audit.siem.url must include a hostname');
+  }
+
+  if (config.type === 'webhook') {
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error('admin.audit.siem.url must use http:// or https:// when type is "webhook"');
+    }
+
+    const authHeader = typeof config.authHeader === 'string' ? config.authHeader.trim() : '';
+
+    return {
+      type: 'webhook',
+      url,
+      ...(authHeader ? { authHeader } : {}),
+    };
+  }
+
+  if (config.type !== 'syslog') {
+    throw new Error('admin.audit.siem.type must be "webhook" or "syslog"');
+  }
+
+  if (parsed.protocol !== 'udp:' && parsed.protocol !== 'tcp:') {
+    throw new Error('admin.audit.siem.url must use udp:// or tcp:// when type is "syslog"');
+  }
+
+  if (parsed.pathname !== '' && parsed.pathname !== '/') {
+    throw new Error('admin.audit.siem.url must not include a path when type is "syslog"');
+  }
+
+  if (parsed.search.length > 0 || parsed.hash.length > 0) {
+    throw new Error('admin.audit.siem.url must not include query parameters or fragments when type is "syslog"');
+  }
+
+  const port = parsed.port ? Number.parseInt(parsed.port, 10) : ADMIN_AUDIT_SIEM_DEFAULT_SYSLOG_PORT;
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error('admin.audit.siem.url must include a valid syslog port');
+  }
+
+  return {
+    type: 'syslog',
+    url,
+    protocol: parsed.protocol,
+    host: parsed.hostname,
+    port,
+    facility: resolveAdminAuditSyslogFacilityCode(config.facility),
+  };
+}
+
+function resolveAdminAuditSyslogFacilityCode(
+  facility: AdminAuditSiemFacility | undefined,
+): number {
+  return facility ? ADMIN_AUDIT_SYSLOG_FACILITY_CODES[facility] : ADMIN_AUDIT_SYSLOG_FACILITY_CODES.user;
+}
+
+async function sendAdminAuditWebhookBatch(
+  config: Extract<ResolvedAdminAuditSiemConfig, { type: 'webhook' }>,
+  entries: AdminAuditEntry[],
+): Promise<void> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ADMIN_AUDIT_SIEM_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(config.url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-ndjson',
+        ...(config.authHeader ? { authorization: config.authHeader } : {}),
+      },
+      body: `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`,
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const responseText = await readAdminAuditSiemResponseText(response);
+      throw new Error(
+        `Webhook SIEM responded with ${response.status}${responseText ? `: ${responseText}` : ''}`,
+      );
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function readAdminAuditSiemResponseText(response: Response): Promise<string> {
+  try {
+    return truncateAdminAuditSiemValue(await response.text(), 256);
+  } catch {
+    return '';
+  }
+}
+
+function truncateAdminAuditSiemValue(value: string, maxLength: number): string {
+  if (value.length <= maxLength) {
+    return value;
+  }
+
+  return `${value.slice(0, maxLength)}...`;
+}
+
+async function sendAdminAuditSyslogEntry(
+  config: Extract<ResolvedAdminAuditSiemConfig, { type: 'syslog' }>,
+  entry: AdminAuditEntry,
+): Promise<void> {
+  const message = buildAdminAuditSyslogMessage(config.facility, entry);
+  if (config.protocol === 'udp:') {
+    await sendAdminAuditSyslogUdpMessage(config.host, config.port, message);
+    return;
+  }
+
+  await sendAdminAuditSyslogTcpMessage(config.host, config.port, message);
+}
+
+function buildAdminAuditSyslogMessage(facilityCode: number, entry: AdminAuditEntry): string {
+  const priority = facilityCode * 8 + ADMIN_AUDIT_SYSLOG_SEVERITY_INFO;
+  const timestamp = Number.isNaN(Date.parse(entry.timestamp))
+    ? new Date().toISOString()
+    : entry.timestamp;
+  const host = sanitizeAdminAuditSyslogToken(os.hostname(), 255);
+  const appName = sanitizeAdminAuditSyslogToken(ADMIN_AUDIT_SYSLOG_APP_NAME, 48);
+  const processId = sanitizeAdminAuditSyslogToken(String(process.pid), 128);
+  const messageId = sanitizeAdminAuditSyslogToken(ADMIN_AUDIT_SYSLOG_MSG_ID, 32);
+  return `<${priority}>1 ${timestamp} ${host} ${appName} ${processId} ${messageId} - ${JSON.stringify(entry)}`;
+}
+
+function sanitizeAdminAuditSyslogToken(value: string, maxLength: number): string {
+  const normalized = value
+    .trim()
+    .replace(/[^\x21-\x7e]/g, '-')
+    .slice(0, maxLength);
+  return normalized.length > 0 ? normalized : '-';
+}
+
+async function sendAdminAuditSyslogUdpMessage(
+  host: string,
+  port: number,
+  message: string,
+): Promise<void> {
+  const address = await lookup(host);
+  const socket = dgram.createSocket(address.family === 6 ? 'udp6' : 'udp4');
+
+  await new Promise<void>((resolve, reject) => {
+    socket.send(Buffer.from(message, 'utf8'), port, address.address, (error) => {
+      socket.close();
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      resolve();
+    });
+  });
+}
+
+async function sendAdminAuditSyslogTcpMessage(
+  host: string,
+  port: number,
+  message: string,
+): Promise<void> {
+  const frame = `${Buffer.byteLength(message, 'utf8')} ${message}`;
+
+  await new Promise<void>((resolve, reject) => {
+    const socket = net.createConnection({ host, port });
+    let settled = false;
+
+    const cleanup = (): void => {
+      socket.removeAllListeners('connect');
+      socket.removeAllListeners('error');
+      socket.removeAllListeners('timeout');
+    };
+
+    const resolveOnce = (): void => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      cleanup();
+      resolve();
+    };
+
+    const rejectOnce = (error: Error): void => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      cleanup();
+      socket.destroy();
+      reject(error);
+    };
+
+    socket.setTimeout(ADMIN_AUDIT_SIEM_TIMEOUT_MS);
+    socket.once('timeout', () => rejectOnce(new Error('Syslog TCP delivery timed out')));
+    socket.once('error', rejectOnce);
+    socket.once('connect', () => {
+      socket.end(frame, 'utf8', resolveOnce);
+    });
+  });
 }
 
 export function signAdminAuditEntry(

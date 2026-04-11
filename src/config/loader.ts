@@ -3,6 +3,8 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import type {
   AdminAuditConfig,
+  AdminAuditSiemConfig,
+  AdminAuditSiemFacility,
   AdminAuthFailureRateLimitConfig,
   AdminConfig,
   AdminApiKeyConfig,
@@ -35,6 +37,32 @@ const ALLOWED_ENV_OVERRIDES = {
 const ENV_BOOTSTRAP_WARNING_CODE = 'AETHEROS_ENV_BOOTSTRAP';
 const YAML_ALIAS_LIMIT = 50;
 const ADMIN_MTLS_FILE_FIELDS = ['caFile', 'certFile', 'keyFile', 'passphraseFile'] as const;
+const ADMIN_AUDIT_SIEM_FACILITIES = new Set<AdminAuditSiemFacility>([
+  'kern',
+  'user',
+  'mail',
+  'daemon',
+  'auth',
+  'syslog',
+  'lpr',
+  'news',
+  'uucp',
+  'cron',
+  'authpriv',
+  'ftp',
+  'ntp',
+  'security',
+  'console',
+  'solaris-cron',
+  'local0',
+  'local1',
+  'local2',
+  'local3',
+  'local4',
+  'local5',
+  'local6',
+  'local7',
+]);
 
 type LoggingOutputRecord = Record<string, unknown>;
 
@@ -635,14 +663,16 @@ function normalizeAdminAuditConfig(rawAudit: unknown): AdminAuditConfig | undefi
   const maxSizeBytes = Number.isInteger(rawAudit.maxSizeBytes)
     ? rawAudit.maxSizeBytes as number
     : undefined;
+  const siem = normalizeAdminAuditSiemConfig(rawAudit.siem);
 
-  if (!filePath && maxSizeBytes === undefined) {
+  if (!filePath && maxSizeBytes === undefined && !siem) {
     return undefined;
   }
 
   return {
     ...(filePath ? { filePath } : {}),
     ...(maxSizeBytes !== undefined ? { maxSizeBytes } : {}),
+    ...(siem ? { siem } : {}),
   };
 }
 
@@ -656,7 +686,35 @@ function shouldOmitEmptyAdminAuditConfig(rawAudit: unknown): boolean {
   }
 
   return rawAudit.filePath === undefined
-    && rawAudit.maxSizeBytes === undefined;
+    && rawAudit.maxSizeBytes === undefined
+    && rawAudit.siem === undefined;
+}
+
+function normalizeAdminAuditSiemConfig(rawSiem: unknown): AdminAuditSiemConfig | undefined {
+  if (!isPlainObject(rawSiem)) {
+    return undefined;
+  }
+
+  const type = rawSiem.type === 'webhook' || rawSiem.type === 'syslog'
+    ? rawSiem.type
+    : undefined;
+  const url = typeof rawSiem.url === 'string' ? rawSiem.url.trim() : '';
+  const authHeader = typeof rawSiem.authHeader === 'string' ? rawSiem.authHeader.trim() : '';
+  const facility = typeof rawSiem.facility === 'string'
+    && ADMIN_AUDIT_SIEM_FACILITIES.has(rawSiem.facility as AdminAuditSiemFacility)
+    ? rawSiem.facility as AdminAuditSiemFacility
+    : undefined;
+
+  if (!type && !url && !authHeader && !facility) {
+    return undefined;
+  }
+
+  return {
+    ...(type ? { type } : {}),
+    ...(url ? { url } : {}),
+    ...(authHeader ? { authHeader } : {}),
+    ...(facility ? { facility } : {}),
+  } as AdminAuditSiemConfig;
 }
 
 function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined {

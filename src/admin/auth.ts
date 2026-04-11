@@ -289,8 +289,25 @@ export function sanitizeAdminConfigView(adminConfig: AdminConfig): AdminConfig {
     ...(typeof adminConfig.auditHmacSecret === 'string' && adminConfig.auditHmacSecret.length > 0
       ? { auditHmacSecret: '[REDACTED]' }
       : {}),
+    ...(adminConfig.audit ? { audit: sanitizeAdminAuditConfig(adminConfig.audit) } : {}),
     ...(adminConfig.auth ? { auth: sanitizeAdminAuthConfig(adminConfig.auth) } : {}),
     ...(adminConfig.oidc ? { oidc: sanitizeAdminOidcConfig(adminConfig.oidc) } : {}),
+  };
+}
+
+function sanitizeAdminAuditConfig(auditConfig: NonNullable<AdminConfig['audit']>): NonNullable<AdminConfig['audit']> {
+  return {
+    ...auditConfig,
+    ...(auditConfig.siem
+      ? {
+        siem: {
+          ...auditConfig.siem,
+          authHeader: typeof auditConfig.siem.authHeader === 'string' && auditConfig.siem.authHeader.length > 0
+            ? '[REDACTED]'
+            : undefined,
+        },
+      }
+      : {}),
   };
 }
 

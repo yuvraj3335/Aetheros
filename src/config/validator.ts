@@ -18,8 +18,12 @@ import { resolveConfiguredSecretMaterial } from '../plugins/logging/transport-se
 import { compilePathMatcher } from '../rules/matchers.js';
 import { parseValidatedTargetUrl, TargetUrlValidationError } from '../utils/target-url-validation.js';
 import ipaddr from 'ipaddr.js';
-import { DEFAULT_MAX_RULES, MIN_ADMIN_API_KEY_LENGTH } from './schema.js';
-import type { AdminMtlsConfig } from './schema.js';
+import {
+  DEFAULT_MAX_RULES,
+  MIN_ADMIN_API_KEY_LENGTH,
+  type AdminAuditSiemFacility,
+  type AdminMtlsConfig,
+} from './schema.js';
 
 export interface ValidationError {
   path: string;
@@ -37,6 +41,32 @@ export interface ValidationOptions {
 }
 
 let ajvInstance: Ajv | null = null;
+const ADMIN_AUDIT_SIEM_FACILITIES = new Set<AdminAuditSiemFacility>([
+  'kern',
+  'user',
+  'mail',
+  'daemon',
+  'auth',
+  'syslog',
+  'lpr',
+  'news',
+  'uucp',
+  'cron',
+  'authpriv',
+  'ftp',
+  'ntp',
+  'security',
+  'console',
+  'solaris-cron',
+  'local0',
+  'local1',
+  'local2',
+  'local3',
+  'local4',
+  'local5',
+  'local6',
+  'local7',
+]);
 
 const BUILTIN_PLUGIN_SCHEMAS = {
   logging: 'aetheros-plugin-logging',
@@ -702,6 +732,12 @@ function validateAdminAuditConfig(config: unknown): ValidationError[] {
       audit?: {
         filePath?: unknown;
         maxSizeBytes?: unknown;
+        siem?: {
+          type?: unknown;
+          url?: unknown;
+          authHeader?: unknown;
+          facility?: unknown;
+        };
       };
     };
   }).admin;
@@ -718,6 +754,7 @@ function validateAdminAuditConfig(config: unknown): ValidationError[] {
     && (
       (auditConfig as { filePath?: unknown }).filePath !== undefined
       || (auditConfig as { maxSizeBytes?: unknown }).maxSizeBytes !== undefined
+      || (auditConfig as { siem?: unknown }).siem !== undefined
     );
   const hmacSecret = typeof adminConfig?.auditHmacSecret === 'string'
     ? adminConfig.auditHmacSecret.trim()
@@ -759,6 +796,93 @@ function validateAdminAuditConfig(config: unknown): ValidationError[] {
       errors.push({
         path: '/admin/audit/maxSizeBytes',
         message: 'requires admin.audit.filePath to be configured',
+      });
+    }
+  }
+
+  if (auditConfig.siem !== undefined) {
+    errors.push(...validateAdminAuditSiemConfig(auditConfig.siem));
+  }
+
+  return errors;
+}
+
+function validateAdminAuditSiemConfig(rawSiem: unknown): ValidationError[] {
+  if (!rawSiem || typeof rawSiem !== 'object' || Array.isArray(rawSiem)) {
+    return [{
+      path: '/admin/audit/siem',
+      message: 'must be an object',
+    }];
+  }
+
+  const siemConfig = rawSiem as {
+    type?: unknown;
+    url?: unknown;
+    authHeader?: unknown;
+    facility?: unknown;
+  };
+  const errors: ValidationError[] = [];
+
+  if (siemConfig.type !== 'webhook' && siemConfig.type !== 'syslog') {
+    errors.push({
+      path: '/admin/audit/siem/type',
+      message: 'must be either "webhook" or "syslog"',
+    });
+  }
+
+  if (!isNonEmptyString(siemConfig.url)) {
+    errors.push({
+      path: '/admin/audit/siem/url',
+      message: 'must be a non-empty string',
+    });
+  } else {
+    const urlError = validateAdminAuditSiemUrl(
+      siemConfig.url,
+      siemConfig.type === 'webhook' || siemConfig.type === 'syslog'
+        ? siemConfig.type
+        : undefined,
+    );
+    if (urlError) {
+      errors.push(urlError);
+    }
+  }
+
+  if (siemConfig.authHeader !== undefined && !isNonEmptyString(siemConfig.authHeader)) {
+    errors.push({
+      path: '/admin/audit/siem/authHeader',
+      message: 'must be a non-empty string',
+    });
+  }
+
+  if (siemConfig.type === 'syslog') {
+    if (siemConfig.authHeader !== undefined) {
+      errors.push({
+        path: '/admin/audit/siem/authHeader',
+        message: 'is supported only when admin.audit.siem.type is "webhook"',
+      });
+    }
+
+    if (
+      siemConfig.facility !== undefined
+      && (typeof siemConfig.facility !== 'string' || !ADMIN_AUDIT_SIEM_FACILITIES.has(siemConfig.facility as AdminAuditSiemFacility))
+    ) {
+      errors.push({
+        path: '/admin/audit/siem/facility',
+        message: `must be one of: ${Array.from(ADMIN_AUDIT_SIEM_FACILITIES).join(', ')}`,
+      });
+    }
+  } else if (siemConfig.type === 'webhook') {
+    if (siemConfig.facility !== undefined) {
+      errors.push({
+        path: '/admin/audit/siem/facility',
+        message: 'is supported only when admin.audit.siem.type is "syslog"',
+      });
+    }
+  } else {
+    if (siemConfig.facility !== undefined && typeof siemConfig.facility !== 'string') {
+      errors.push({
+        path: '/admin/audit/siem/facility',
+        message: 'must be a string',
       });
     }
   }
@@ -1049,4 +1173,71 @@ function isValidAdminCorsOrigin(origin: string): boolean {
   } catch {
     return false;
   }
+}
+
+function validateAdminAuditSiemUrl(
+  value: string,
+  type: 'webhook' | 'syslog' | undefined,
+): ValidationError | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return {
+      path: '/admin/audit/siem/url',
+      message: 'must be a valid absolute URL',
+    };
+  }
+
+  if (parsed.username || parsed.password) {
+    return {
+      path: '/admin/audit/siem/url',
+      message: 'must not include username/password credentials',
+    };
+  }
+
+  if (!parsed.hostname) {
+    return {
+      path: '/admin/audit/siem/url',
+      message: 'must include a hostname',
+    };
+  }
+
+  if (type === 'webhook') {
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return {
+        path: '/admin/audit/siem/url',
+        message: 'must use http:// or https:// when admin.audit.siem.type is "webhook"',
+      };
+    }
+
+    return null;
+  }
+
+  if (type === 'syslog') {
+    if (parsed.protocol !== 'udp:' && parsed.protocol !== 'tcp:') {
+      return {
+        path: '/admin/audit/siem/url',
+        message: 'must use udp:// or tcp:// when admin.audit.siem.type is "syslog"',
+      };
+    }
+
+    if (parsed.pathname !== '' && parsed.pathname !== '/') {
+      return {
+        path: '/admin/audit/siem/url',
+        message: 'must not include a path when admin.audit.siem.type is "syslog"',
+      };
+    }
+
+    if (parsed.search.length > 0 || parsed.hash.length > 0) {
+      return {
+        path: '/admin/audit/siem/url',
+        message: 'must not include query parameters or fragments when admin.audit.siem.type is "syslog"',
+      };
+    }
+
+    return null;
+  }
+
+  return null;
 }
