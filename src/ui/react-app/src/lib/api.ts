@@ -1,4 +1,4 @@
-import type { UseQueryOptions } from '@tanstack/react-query';
+import type { QueryFunctionContext, UseQueryOptions } from '@tanstack/react-query';
 import type {
   AggregateEventsQuery,
   AggregateEventsResponse,
@@ -62,6 +62,7 @@ import { queryKeys } from './query-keys.js';
 
 const LIVE_REFETCH_MS = 15_000;
 const SLOW_REFETCH_MS = 60_000;
+export const REQUEST_TIMEOUT_MS = 30_000;
 
 export const OPERATOR_QUERY_KEYS = {
   health: queryKeys.health,
@@ -114,6 +115,74 @@ interface SafeResponse<TBody> {
   body: TBody | ApiErrorResponse | null;
 }
 
+interface RequestJsonOptions extends RequestInit {
+  timeoutMs?: number;
+}
+
+class RequestTimeoutError extends Error {
+  constructor(path: string, timeoutMs: number) {
+    super(`Request to ${path} timed out after ${Math.floor(timeoutMs / 1000)}s`);
+    this.name = 'RequestTimeoutError';
+  }
+}
+
+function createRequestSignal(
+  path: string,
+  init?: RequestJsonOptions,
+): {
+  signal: AbortSignal | undefined;
+  timeoutError: RequestTimeoutError;
+  didTimeout(): boolean;
+  cleanup(): void;
+} {
+  const timeoutMs = init?.timeoutMs ?? REQUEST_TIMEOUT_MS;
+  const parentSignal = init?.signal;
+  const timeoutError = new RequestTimeoutError(path, timeoutMs);
+
+  if (parentSignal?.aborted) {
+    return {
+      signal: parentSignal,
+      timeoutError,
+      didTimeout: () => false,
+      cleanup: () => {},
+    };
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const abort = (reason?: unknown) => {
+    if (!controller.signal.aborted) {
+      controller.abort(reason);
+    }
+  };
+
+  const handleParentAbort = () => {
+    abort(parentSignal?.reason);
+  };
+
+  const timeoutId = globalThis.setTimeout(() => {
+    timedOut = true;
+    abort(timeoutError);
+  }, timeoutMs);
+
+  controller.signal.addEventListener('abort', () => {
+    globalThis.clearTimeout(timeoutId);
+  }, { once: true });
+
+  parentSignal?.addEventListener('abort', handleParentAbort, { once: true });
+
+  return {
+    signal: controller.signal,
+    timeoutError,
+    didTimeout: () => timedOut,
+    cleanup() {
+      globalThis.clearTimeout(timeoutId);
+      parentSignal?.removeEventListener('abort', handleParentAbort);
+    },
+  };
+}
+
 function buildQueryString(params: Record<string, string | number | null | undefined>): string {
   const searchParams = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
@@ -153,12 +222,26 @@ function buildRequestHeaders(init?: RequestInit): Headers {
 
 async function requestJson<TResponse>(
   path: string,
-  init?: RequestInit,
+  init?: RequestJsonOptions,
 ): Promise<TResponse> {
-  const response = await fetch(path, {
-    ...init,
-    headers: buildRequestHeaders(init),
-  });
+  const requestSignal = createRequestSignal(path, init);
+  let response: Response;
+
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers: buildRequestHeaders(init),
+      signal: requestSignal.signal,
+    });
+  } catch (error) {
+    if (requestSignal.didTimeout() || error === requestSignal.signal?.reason) {
+      throw requestSignal.timeoutError;
+    }
+
+    throw error;
+  } finally {
+    requestSignal.cleanup();
+  }
 
   const contentType = response.headers.get('content-type') ?? '';
   const isJson = contentType.includes('application/json');
@@ -213,12 +296,12 @@ export function asConfigSnapshot(config: ConfigResponse | null | undefined): Con
 }
 
 export const api = {
-  getHealth(): Promise<HealthResponse> {
-    return requestJson<HealthResponse>('/health');
+  getHealth(requestInit?: RequestInit): Promise<HealthResponse> {
+    return requestJson<HealthResponse>('/health', requestInit);
   },
 
-  getConfig(): Promise<ConfigResponse> {
-    return requestJson<ConfigResponse>('/config');
+  getConfig(requestInit?: RequestInit): Promise<ConfigResponse> {
+    return requestJson<ConfigResponse>('/config', requestInit);
   },
 
   updateConfig(payload: ConfigUpdateRequest): Promise<ConfigUpdateResponse> {
@@ -248,24 +331,24 @@ export const api = {
     );
   },
 
-  getRecipes(): Promise<RecipesResponse> {
-    return requestJson<RecipesResponse>('/recipes');
+  getRecipes(requestInit?: RequestInit): Promise<RecipesResponse> {
+    return requestJson<RecipesResponse>('/recipes', requestInit);
   },
 
-  getOpenApiDocument(): Promise<OpenApiDocument> {
-    return requestJson<OpenApiDocument>('/api-docs/json');
+  getOpenApiDocument(requestInit?: RequestInit): Promise<OpenApiDocument> {
+    return requestJson<OpenApiDocument>('/api-docs/json', requestInit);
   },
 
-  getPlugins(): Promise<PluginsListResponse> {
-    return requestJson<PluginsListResponse>('/plugins');
+  getPlugins(requestInit?: RequestInit): Promise<PluginsListResponse> {
+    return requestJson<PluginsListResponse>('/plugins', requestInit);
   },
 
-  getPlugin(name: string): Promise<PluginDetail> {
-    return requestJson<PluginDetail>(buildPluginPath(name));
+  getPlugin(name: string, requestInit?: RequestInit): Promise<PluginDetail> {
+    return requestJson<PluginDetail>(buildPluginPath(name), requestInit);
   },
 
-  getLoggingPlugin(): Promise<LoggingPluginDetail> {
-    return api.getPlugin('logging') as Promise<LoggingPluginDetail>;
+  getLoggingPlugin(requestInit?: RequestInit): Promise<LoggingPluginDetail> {
+    return api.getPlugin('logging', requestInit) as Promise<LoggingPluginDetail>;
   },
 
   enablePlugin(name: string): Promise<PluginToggleResponse> {
@@ -288,20 +371,20 @@ export const api = {
     return api.disablePlugin('logging');
   },
 
-  getRules(): Promise<RulesResponse> {
-    return requestJson<RulesResponse>('/rules');
+  getRules(requestInit?: RequestInit): Promise<RulesResponse> {
+    return requestJson<RulesResponse>('/rules', requestInit);
   },
 
-  getCapabilities(): Promise<CapabilitiesResponse> {
-    return requestJson<CapabilitiesResponse>('/capabilities');
+  getCapabilities(requestInit?: RequestInit): Promise<CapabilitiesResponse> {
+    return requestJson<CapabilitiesResponse>('/capabilities', requestInit);
   },
 
-  getMetricsJson(): Promise<MetricsJsonResponse> {
-    return requestJson<MetricsJsonResponse>('/metrics/json');
+  getMetricsJson(requestInit?: RequestInit): Promise<MetricsJsonResponse> {
+    return requestJson<MetricsJsonResponse>('/metrics/json', requestInit);
   },
 
-  getMetricsAlerts(): Promise<MetricsAlertsResponse> {
-    return requestJson<MetricsAlertsResponse>('/metrics/alerts');
+  getMetricsAlerts(requestInit?: RequestInit): Promise<MetricsAlertsResponse> {
+    return requestJson<MetricsAlertsResponse>('/metrics/alerts', requestInit);
   },
 
   muteMetricAlert(id: string, payload: MetricsAlertMuteRequest): Promise<MetricsAlertsResponse> {
@@ -321,36 +404,50 @@ export const api = {
     });
   },
 
-  getMetricsTransitions(params: MetricsTransitionsQuery = {}): Promise<MetricsTransitionsResponse> {
-    return requestJson<MetricsTransitionsResponse>(`/metrics/transitions${buildQueryString(params)}`);
+  getMetricsTransitions(
+    params: MetricsTransitionsQuery = {},
+    requestInit?: RequestInit,
+  ): Promise<MetricsTransitionsResponse> {
+    return requestJson<MetricsTransitionsResponse>(`/metrics/transitions${buildQueryString(params)}`, requestInit);
   },
 
-  getPluginConfigHistory(name: string): Promise<PluginConfigHistoryListResponse> {
-    return requestJson<PluginConfigHistoryListResponse>(buildPluginPath(name, '/config/history'));
+  getPluginConfigHistory(name: string, requestInit?: RequestInit): Promise<PluginConfigHistoryListResponse> {
+    return requestJson<PluginConfigHistoryListResponse>(buildPluginPath(name, '/config/history'), requestInit);
   },
 
-  getConfigHistory(): Promise<ConfigHistoryListResponse> {
-    return api.getPluginConfigHistory('logging');
+  getConfigHistory(requestInit?: RequestInit): Promise<ConfigHistoryListResponse> {
+    return api.getPluginConfigHistory('logging', requestInit);
   },
 
-  getPluginConfigRevision(name: string, revisionId: string): Promise<ConfigHistoryRevisionResponse> {
+  getPluginConfigRevision(
+    name: string,
+    revisionId: string,
+    requestInit?: RequestInit,
+  ): Promise<ConfigHistoryRevisionResponse> {
     return requestJson<ConfigHistoryRevisionResponse>(
       buildPluginPath(name, `/config/history/${encodeURIComponent(revisionId)}`),
+      requestInit,
     );
   },
 
-  getConfigRevision(revisionId: string): Promise<ConfigHistoryRevisionResponse> {
-    return api.getPluginConfigRevision('logging', revisionId);
+  getConfigRevision(revisionId: string, requestInit?: RequestInit): Promise<ConfigHistoryRevisionResponse> {
+    return api.getPluginConfigRevision('logging', revisionId, requestInit);
   },
 
-  getPluginConfigDiff(name: string, from: string, to: string): Promise<ConfigHistoryDiffResponse> {
+  getPluginConfigDiff(
+    name: string,
+    from: string,
+    to: string,
+    requestInit?: RequestInit,
+  ): Promise<ConfigHistoryDiffResponse> {
     return requestJson<ConfigHistoryDiffResponse>(
       `${buildPluginPath(name, '/config/history/diff')}${buildQueryString({ from, to })}`,
+      requestInit,
     );
   },
 
-  getConfigDiff(from: string, to: string): Promise<ConfigHistoryDiffResponse> {
-    return api.getPluginConfigDiff('logging', from, to);
+  getConfigDiff(from: string, to: string, requestInit?: RequestInit): Promise<ConfigHistoryDiffResponse> {
+    return api.getPluginConfigDiff('logging', from, to, requestInit);
   },
 
   applyPluginConfig(name: string, payload: PluginConfigApplyRequest): Promise<PluginConfigApplyResponse> {
@@ -398,12 +495,12 @@ export const api = {
     });
   },
 
-  getRecentEvents(params: RecentEventsQuery): Promise<RecentEventsResponse> {
-    return requestJson<RecentEventsResponse>(`/events/recent${buildQueryString(params)}`);
+  getRecentEvents(params: RecentEventsQuery, requestInit?: RequestInit): Promise<RecentEventsResponse> {
+    return requestJson<RecentEventsResponse>(`/events/recent${buildQueryString(params)}`, requestInit);
   },
 
-  getAggregateEvents(params: AggregateEventsQuery): Promise<AggregateEventsResponse> {
-    return requestJson<AggregateEventsResponse>(`/events/aggregate${buildQueryString(params)}`);
+  getAggregateEvents(params: AggregateEventsQuery, requestInit?: RequestInit): Promise<AggregateEventsResponse> {
+    return requestJson<AggregateEventsResponse>(`/events/aggregate${buildQueryString(params)}`, requestInit);
   },
 
   clearEvents(): Promise<ClearEventsResponse> {
@@ -457,7 +554,7 @@ export const api = {
 export function healthQueryOptions(): OperatorQueryOptions<HealthResponse, typeof OPERATOR_QUERY_KEYS.health> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.health,
-    queryFn: api.getHealth,
+    queryFn: ({ signal }: QueryFunctionContext<typeof OPERATOR_QUERY_KEYS.health>) => api.getHealth({ signal }),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -466,7 +563,7 @@ export function healthQueryOptions(): OperatorQueryOptions<HealthResponse, typeo
 export function configQueryOptions(): OperatorQueryOptions<ConfigResponse, typeof OPERATOR_QUERY_KEYS.config> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.config,
-    queryFn: api.getConfig,
+    queryFn: ({ signal }: QueryFunctionContext<typeof OPERATOR_QUERY_KEYS.config>) => api.getConfig({ signal }),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -475,7 +572,7 @@ export function configQueryOptions(): OperatorQueryOptions<ConfigResponse, typeo
 export function recipesQueryOptions(): OperatorQueryOptions<RecipesResponse, typeof OPERATOR_QUERY_KEYS.recipes> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.recipes,
-    queryFn: api.getRecipes,
+    queryFn: ({ signal }: QueryFunctionContext<typeof OPERATOR_QUERY_KEYS.recipes>) => api.getRecipes({ signal }),
     refetchInterval: SLOW_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -484,7 +581,7 @@ export function recipesQueryOptions(): OperatorQueryOptions<RecipesResponse, typ
 export function pluginsQueryOptions(): OperatorQueryOptions<PluginsListResponse, typeof OPERATOR_QUERY_KEYS.plugins> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.plugins,
-    queryFn: api.getPlugins,
+    queryFn: ({ signal }: QueryFunctionContext<typeof OPERATOR_QUERY_KEYS.plugins>) => api.getPlugins({ signal }),
     refetchInterval: SLOW_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -493,7 +590,7 @@ export function pluginsQueryOptions(): OperatorQueryOptions<PluginsListResponse,
 export function pluginDetailQueryOptions(name: string): OperatorQueryOptions<PluginDetail, PluginDetailQueryKey> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.pluginByName(name),
-    queryFn: () => api.getPlugin(name),
+    queryFn: ({ signal }: QueryFunctionContext<PluginDetailQueryKey>) => api.getPlugin(name, { signal }),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -502,7 +599,7 @@ export function pluginDetailQueryOptions(name: string): OperatorQueryOptions<Plu
 export function pluginQueryOptions(): OperatorQueryOptions<LoggingPluginDetail, typeof OPERATOR_QUERY_KEYS.plugin> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.plugin,
-    queryFn: api.getLoggingPlugin,
+    queryFn: ({ signal }: QueryFunctionContext<typeof OPERATOR_QUERY_KEYS.plugin>) => api.getLoggingPlugin({ signal }),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -511,7 +608,7 @@ export function pluginQueryOptions(): OperatorQueryOptions<LoggingPluginDetail, 
 export function openApiQueryOptions(): OperatorQueryOptions<OpenApiDocument, typeof OPERATOR_QUERY_KEYS.openApi> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.openApi,
-    queryFn: api.getOpenApiDocument,
+    queryFn: ({ signal }: QueryFunctionContext<typeof OPERATOR_QUERY_KEYS.openApi>) => api.getOpenApiDocument({ signal }),
     refetchInterval: SLOW_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -520,7 +617,7 @@ export function openApiQueryOptions(): OperatorQueryOptions<OpenApiDocument, typ
 export function rulesQueryOptions(): OperatorQueryOptions<RulesResponse, typeof OPERATOR_QUERY_KEYS.rules> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.rules,
-    queryFn: api.getRules,
+    queryFn: ({ signal }: QueryFunctionContext<typeof OPERATOR_QUERY_KEYS.rules>) => api.getRules({ signal }),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -529,7 +626,7 @@ export function rulesQueryOptions(): OperatorQueryOptions<RulesResponse, typeof 
 export function capabilitiesQueryOptions(): OperatorQueryOptions<CapabilitiesResponse, typeof OPERATOR_QUERY_KEYS.capabilities> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.capabilities,
-    queryFn: api.getCapabilities,
+    queryFn: ({ signal }: QueryFunctionContext<typeof OPERATOR_QUERY_KEYS.capabilities>) => api.getCapabilities({ signal }),
     refetchInterval: SLOW_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -538,7 +635,7 @@ export function capabilitiesQueryOptions(): OperatorQueryOptions<CapabilitiesRes
 export function metricsQueryOptions(): OperatorQueryOptions<MetricsJsonResponse, typeof OPERATOR_QUERY_KEYS.metricsJson> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.metricsJson,
-    queryFn: api.getMetricsJson,
+    queryFn: ({ signal }: QueryFunctionContext<typeof OPERATOR_QUERY_KEYS.metricsJson>) => api.getMetricsJson({ signal }),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -547,7 +644,7 @@ export function metricsQueryOptions(): OperatorQueryOptions<MetricsJsonResponse,
 export function alertsQueryOptions(): OperatorQueryOptions<MetricsAlertsResponse, typeof OPERATOR_QUERY_KEYS.alerts> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.alerts,
-    queryFn: api.getMetricsAlerts,
+    queryFn: ({ signal }: QueryFunctionContext<typeof OPERATOR_QUERY_KEYS.alerts>) => api.getMetricsAlerts({ signal }),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -558,7 +655,9 @@ export function metricsTransitionsQueryOptions(
 ): OperatorQueryOptions<MetricsTransitionsResponse, MetricsTransitionsQueryKey> {
   return {
     queryKey: [...OPERATOR_QUERY_KEYS.metricsTransitions, since ?? 'all'] as const,
-    queryFn: () => api.getMetricsTransitions(since ? { since } : {}),
+    queryFn: ({ signal }: QueryFunctionContext<MetricsTransitionsQueryKey>) => (
+      api.getMetricsTransitions(since ? { since } : {}, { signal })
+    ),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -567,7 +666,7 @@ export function metricsTransitionsQueryOptions(
 export function configHistoryQueryOptions(): OperatorQueryOptions<ConfigHistoryListResponse, typeof OPERATOR_QUERY_KEYS.configHistory> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.configHistory,
-    queryFn: api.getConfigHistory,
+    queryFn: ({ signal }: QueryFunctionContext<typeof OPERATOR_QUERY_KEYS.configHistory>) => api.getConfigHistory({ signal }),
     refetchInterval: SLOW_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -578,7 +677,9 @@ export function pluginConfigHistoryQueryOptions(
 ): OperatorQueryOptions<PluginConfigHistoryListResponse, PluginConfigHistoryQueryKey> {
   return {
     queryKey: OPERATOR_QUERY_KEYS.pluginConfigHistory(name),
-    queryFn: () => api.getPluginConfigHistory(name),
+    queryFn: ({ signal }: QueryFunctionContext<PluginConfigHistoryQueryKey>) => (
+      api.getPluginConfigHistory(name, { signal })
+    ),
     refetchInterval: SLOW_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -587,7 +688,9 @@ export function pluginConfigHistoryQueryOptions(
 export function recentEventsQueryOptions(limit = 120): OperatorQueryOptions<RecentEventsResponse, RecentEventsQueryKey> {
   return {
     queryKey: [...OPERATOR_QUERY_KEYS.recentEvents, limit] as const,
-    queryFn: () => api.getRecentEvents({ limit: String(limit) }),
+    queryFn: ({ signal }: QueryFunctionContext<RecentEventsQueryKey>) => (
+      api.getRecentEvents({ limit: String(limit) }, { signal })
+    ),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };
@@ -600,7 +703,7 @@ export function aggregateEventsQueryOptions(
 
   return {
     queryKey: [...OPERATOR_QUERY_KEYS.aggregateEvents, queryString || 'all'] as const,
-    queryFn: () => api.getAggregateEvents(params),
+    queryFn: ({ signal }: QueryFunctionContext<AggregateEventsQueryKey>) => api.getAggregateEvents(params, { signal }),
     refetchInterval: LIVE_REFETCH_MS,
     refetchOnWindowFocus: false,
   };

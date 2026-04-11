@@ -5,10 +5,10 @@ import '@fontsource/geist-sans/latin-700.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useLayoutEffect, useState } from 'react';
+import { Component, Fragment, type ReactNode, useLayoutEffect, useState } from 'react';
 import { AdminAuthPrompt } from './components/admin-auth.js';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { ToastViewport } from './components/ui.js';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Button, ButtonLink, EmptyState, ToastViewport } from './components/ui.js';
 import { OperatorSseBridge } from './lib/sse-bridge.js';
 import { OperatorUiStateProvider } from './lib/ui-state.js';
 import { CANONICAL_OPERATOR_ROUTE_PATHS } from './navigation-model.js';
@@ -87,6 +87,81 @@ function OperatorUiDocumentChrome(): null {
   return null;
 }
 
+interface OperatorRouteBoundaryState {
+  error: Error | null;
+  retryNonce: number;
+}
+
+class OperatorRouteBoundaryImpl extends Component<{
+  children: ReactNode;
+  resetKey: string;
+  routeLabel: string;
+}, OperatorRouteBoundaryState> {
+  state: OperatorRouteBoundaryState = {
+    error: null,
+    retryNonce: 0,
+  };
+
+  static getDerivedStateFromError(error: Error): Partial<OperatorRouteBoundaryState> {
+    return { error };
+  }
+
+  componentDidUpdate(prevProps: Readonly<{ children: ReactNode; resetKey: string; routeLabel: string }>): void {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.error) {
+      this.setState({
+        error: null,
+        retryNonce: 0,
+      });
+    }
+  }
+
+  private handleRetry = (): void => {
+    this.setState((state) => ({
+      error: null,
+      retryNonce: state.retryNonce + 1,
+    }));
+  };
+
+  render(): JSX.Element {
+    if (this.state.error) {
+      return (
+        <div className="grid min-w-0 gap-4">
+          <EmptyState
+            title={`${this.props.routeLabel} hit an unexpected error`}
+            message="Aetheros could not finish rendering this route. Retry the view or return to the dashboard while the rest of the operator UI stays available."
+            tone="error"
+            actions={(
+              <>
+                <Button onClick={this.handleRetry}>Retry route</Button>
+                <ButtonLink tone="outline" to="/">Open dashboard</ButtonLink>
+              </>
+            )}
+          />
+        </div>
+      );
+    }
+
+    return <Fragment key={this.state.retryNonce}>{this.props.children}</Fragment>;
+  }
+}
+
+export function OperatorRouteBoundary({
+  children,
+  routeLabel,
+}: {
+  children: ReactNode;
+  routeLabel: string;
+}): JSX.Element {
+  const location = useLocation();
+  const resetKey = `${location.pathname}${location.search}${location.hash}`;
+
+  return (
+    <OperatorRouteBoundaryImpl resetKey={resetKey} routeLabel={routeLabel}>
+      {children}
+    </OperatorRouteBoundaryImpl>
+  );
+}
+
 export function OperatorUiApp(): JSX.Element {
   const [queryClient] = useState(() => createQueryClient());
   const basename = getRouterBasename();
@@ -101,8 +176,28 @@ export function OperatorUiApp(): JSX.Element {
             <Route path="/" element={<AppShell />}>
               {OPERATOR_ROUTE_DEFINITIONS.map((route) => (
                 route.path === '/'
-                  ? <Route key={route.path} index element={route.element} />
-                  : <Route key={route.path} path={route.path.slice(1)} element={route.element} />
+                  ? (
+                    <Route
+                      key={route.path}
+                      index
+                      element={(
+                        <OperatorRouteBoundary routeLabel={route.navLabel}>
+                          {route.element}
+                        </OperatorRouteBoundary>
+                      )}
+                    />
+                  )
+                  : (
+                    <Route
+                      key={route.path}
+                      path={route.path.slice(1)}
+                      element={(
+                        <OperatorRouteBoundary routeLabel={route.navLabel}>
+                          {route.element}
+                        </OperatorRouteBoundary>
+                      )}
+                    />
+                  )
               ))}
               <Route path="config" element={<Navigate replace to="/configuration" />} />
               <Route path="*" element={<Navigate replace to="/" />} />

@@ -175,6 +175,7 @@ export function PluginsPage(): JSX.Element {
 
   const editorIsDirty = savedConfigText !== '' && configText !== savedConfigText;
   const selectedPlugin = pluginDetailQuery.data;
+  const selectedPluginConfigHistory = selectedPlugin?.configHistory;
   const selectedHistory = pluginHistoryQuery.data;
   const selectedRevision = selectedHistory?.revisions.find((revision) => revision.id === selectedRevisionId) ?? null;
 
@@ -497,9 +498,9 @@ export function PluginsPage(): JSX.Element {
                   entries={[
                     { label: 'Version', value: `v${selectedPlugin.version}` },
                     { label: 'Priority', value: String(selectedPlugin.priority) },
-                    { label: 'Current revision', value: selectedPlugin.configHistory.currentRevisionId ?? 'No revisions yet' },
-                    { label: 'Stored revisions', value: String(selectedPlugin.configHistory.totalRevisions) },
-                    { label: 'Last updated', value: selectedPlugin.configHistory.lastUpdatedAt ? formatTime(selectedPlugin.configHistory.lastUpdatedAt) : 'Not recorded' },
+                    { label: 'Current revision', value: selectedPluginConfigHistory?.currentRevisionId ?? 'No revisions yet' },
+                    { label: 'Stored revisions', value: String(selectedPluginConfigHistory?.totalRevisions ?? 0) },
+                    { label: 'Last updated', value: selectedPluginConfigHistory?.lastUpdatedAt ? formatTime(selectedPluginConfigHistory.lastUpdatedAt) : 'Not recorded' },
                   ]}
                 />
 
@@ -685,8 +686,8 @@ export function PluginsPage(): JSX.Element {
               entries={[
                 { label: 'Plugin', value: selectedPlugin.name },
                 { label: 'Enabled', value: selectedPlugin.enabled ? 'Yes' : 'No' },
-                { label: 'Revisions', value: String(selectedPlugin.configHistory.totalRevisions) },
-                { label: 'Revision cap', value: String(selectedPlugin.configHistory.maxRevisions) },
+                { label: 'Revisions', value: String(selectedPluginConfigHistory?.totalRevisions ?? 0) },
+                { label: 'Revision cap', value: String(selectedPluginConfigHistory?.maxRevisions ?? 0) },
               ]}
             />
           </div>

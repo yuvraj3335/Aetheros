@@ -400,6 +400,31 @@ describe('React operator UI pages', () => {
     expect(screen.getAllByText('Structured delivery runtime').length).toBeGreaterThan(0);
   });
 
+  it('keeps the configuration and plugin routes stable while logging detail is still seeded without config history', async () => {
+    const fixtures = createOperatorUiFixtures();
+    const partialLoggingPlugin = {
+      ...fixtures.plugin,
+    };
+    delete (partialLoggingPlugin as Partial<typeof partialLoggingPlugin>).configHistory;
+    fixtures.plugin = partialLoggingPlugin;
+
+    installOperatorUiMocks(fixtures);
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    expect(screen.getByRole('button', { name: 'History' })).toBeInTheDocument();
+    expect(screen.getByText('Revision: none')).toBeInTheDocument();
+
+    cleanup();
+
+    installOperatorUiMocks(fixtures);
+    renderOperatorUiAt('/ui/plugins');
+
+    await screen.findByRole('heading', { name: 'Plugins' });
+    expect(screen.queryByRole('heading', { name: /unexpected error/i })).not.toBeInTheDocument();
+    expect(await screen.findByText('Structured delivery runtime')).toBeInTheDocument();
+  });
+
   it('uses the generic plugin endpoints for non-logging plugin detail, history, and config apply flows', async () => {
     let detailRequested = false;
     let historyRequested = false;

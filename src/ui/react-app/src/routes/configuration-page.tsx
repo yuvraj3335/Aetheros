@@ -410,7 +410,7 @@ export function ConfigurationPage(): JSX.Element {
     return config && 'message' in config ? config.message : null;
   }, [configQuery.data]);
   const configLoaded = pluginQuery.data?.config;
-  const currentRevisionId = pluginQuery.data?.configHistory.currentRevisionId ?? null;
+  const currentRevisionId = pluginQuery.data?.configHistory?.currentRevisionId ?? null;
   const currentConfigTextFromQuery = useMemo(
     () => (configLoaded ? serializeLoggingConfig(configLoaded as LoggingConfig) : ''),
     [configLoaded],
