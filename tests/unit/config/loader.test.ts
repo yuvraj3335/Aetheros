@@ -286,6 +286,33 @@ admin:
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it('preserves invalid admin API key roles so validation can reject them later', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-auth-roles-invalid-'));
+    const configPath = path.join(tempDir, 'aetheros-auth-roles-invalid.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  auth:
+    apiKeys:
+      - name: 'ops-primary'
+        role: '   '
+        value: 'top-secret-admin-key'
+`.trimStart());
+
+    const config = loadConfig(configPath);
+
+    expect(config.admin.auth).toEqual({
+      apiKeys: [
+        {
+          name: 'ops-primary',
+          role: '   ',
+          value: 'top-secret-admin-key',
+        },
+      ],
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('normalizes admin mTLS file references relative to the config file directory', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-mtls-'));
     const configPath = path.join(tempDir, 'aetheros-mtls.yaml');
@@ -486,6 +513,28 @@ admin:
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it('preserves unknown admin HTTP fields so validation can reject them later', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-http-invalid-'));
+    const configPath = path.join(tempDir, 'aetheros-http-invalid.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  http:
+    bodyLimitBytez: 262144
+`.trimStart());
+
+    const config = loadConfig(configPath) as unknown as {
+      admin: {
+        http?: unknown;
+      };
+    };
+
+    expect(config.admin.http).toEqual({
+      bodyLimitBytez: 262144,
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('omits empty admin auth blocks after normalization', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-auth-'));
     const configPath = path.join(tempDir, 'aetheros-auth.yaml');
@@ -650,6 +699,28 @@ admin:
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it('preserves invalid admin auth field types so validation can reject them later', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-invalid-auth-types-'));
+    const configPath = path.join(tempDir, 'aetheros-invalid-auth-types.yaml');
+    fs.writeFileSync(configPath, `
+admin:
+  auth:
+    requireAuthForReads: 'yep'
+`.trimStart());
+
+    const config = loadConfig(configPath) as unknown as {
+      admin: {
+        auth?: unknown;
+      };
+    };
+
+    expect(config.admin.auth).toEqual({
+      requireAuthForReads: 'yep',
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('preserves non-empty invalid admin OIDC config so validation can reject it later', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-invalid-oidc-'));
     const configPath = path.join(tempDir, 'aetheros-invalid-oidc.yaml');
@@ -747,6 +818,31 @@ admin:
         type: 42,
         url: true,
       },
+    });
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('preserves invalid logging plugin wrapper fields so validation can reject them later', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-loader-invalid-plugin-entry-'));
+    const configPath = path.join(tempDir, 'aetheros-invalid-plugin-entry.yaml');
+    fs.writeFileSync(configPath, `
+plugins:
+  logging:
+    enabeld: false
+`.trimStart());
+
+    const config = loadConfig(configPath) as unknown as {
+      plugins: {
+        logging?: unknown;
+      };
+    };
+
+    expect(config.plugins.logging).toEqual({
+      enabeld: false,
+      enabled: true,
+      priority: 90,
+      config: {},
     });
 
     fs.rmSync(tempDir, { recursive: true, force: true });

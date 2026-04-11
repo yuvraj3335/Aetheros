@@ -73,6 +73,32 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function mergeNormalizedObject<T extends object>(
+  raw: unknown,
+  normalized: T,
+): T & Record<string, unknown> {
+  if (!isPlainObject(raw)) {
+    return { ...normalized } as T & Record<string, unknown>;
+  }
+
+  const merged: Record<string, unknown> = { ...raw };
+  for (const [key, value] of Object.entries(normalized as Record<string, unknown>)) {
+    const existing = merged[key];
+    merged[key] = isPlainObject(existing) && isPlainObject(value)
+      ? mergeNormalizedObject(existing, value)
+      : value;
+  }
+
+  return merged as T & Record<string, unknown>;
+}
+
+function hasOnlyKnownKeys(
+  raw: Record<string, unknown>,
+  allowedKeys: readonly string[],
+): boolean {
+  return Object.keys(raw).every((key) => allowedKeys.includes(key));
+}
+
 function trimEnvValue(value: string | undefined): string | undefined {
   if (typeof value !== 'string') {
     return undefined;
@@ -568,11 +594,23 @@ function normalizePlugins(rawPlugins: unknown): PluginsConfig {
   }
 
   return {
-    logging: {
-      enabled: typeof loggingEntry.enabled === 'boolean' ? loggingEntry.enabled : true,
-      priority: Number.isInteger(loggingEntry.priority) ? loggingEntry.priority as number : 90,
-      config: isPlainObject(loggingEntry.config) ? { ...loggingEntry.config } : {},
-    },
+    logging: mergeNormalizedObject(loggingEntry, {
+      ...(loggingEntry.enabled === undefined
+        ? { enabled: true }
+        : typeof loggingEntry.enabled === 'boolean'
+          ? { enabled: loggingEntry.enabled }
+          : {}),
+      ...(loggingEntry.priority === undefined
+        ? { priority: 90 }
+        : Number.isInteger(loggingEntry.priority)
+          ? { priority: loggingEntry.priority as number }
+          : {}),
+      ...(loggingEntry.config === undefined
+        ? { config: {} }
+        : isPlainObject(loggingEntry.config)
+          ? { config: { ...loggingEntry.config } }
+          : {}),
+    }) as unknown as PluginEntry,
   };
 }
 
@@ -600,43 +638,43 @@ function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): A
   }
 
   if (auth) {
-    normalizedAdmin.auth = auth;
+    normalizedAdmin.auth = mergeNormalizedObject(adminRecord.auth, auth) as unknown as AdminAuthConfig;
   } else if (shouldOmitEmptyAdminAuthConfig(adminRecord.auth)) {
     delete normalizedAdmin.auth;
   }
 
   if (keys) {
-    normalizedAdmin.keys = keys;
+    normalizedAdmin.keys = mergeNormalizedObject(adminRecord.keys, keys) as unknown as AdminKeysConfig;
   } else if (shouldOmitEmptyAdminKeysConfig(adminRecord.keys)) {
     delete normalizedAdmin.keys;
   }
 
   if (hub) {
-    normalizedAdmin.hub = hub;
+    normalizedAdmin.hub = mergeNormalizedObject(adminRecord.hub, hub) as unknown as AdminHubConfig;
   } else if (shouldOmitEmptyAdminHubConfig(adminRecord.hub)) {
     delete normalizedAdmin.hub;
   }
 
   if (audit) {
-    normalizedAdmin.audit = audit;
+    normalizedAdmin.audit = mergeNormalizedObject(adminRecord.audit, audit) as unknown as AdminAuditConfig;
   } else if (shouldOmitEmptyAdminAuditConfig(adminRecord.audit)) {
     delete normalizedAdmin.audit;
   }
 
   if (oidc) {
-    normalizedAdmin.oidc = oidc;
+    normalizedAdmin.oidc = mergeNormalizedObject(adminRecord.oidc, oidc) as unknown as AdminOidcConfig;
   } else if (shouldOmitEmptyAdminOidcConfig(adminRecord.oidc)) {
     delete normalizedAdmin.oidc;
   }
 
   if (http) {
-    normalizedAdmin.http = http;
+    normalizedAdmin.http = mergeNormalizedObject(adminRecord.http, http) as unknown as AdminHttpConfig;
   } else if (shouldOmitEmptyAdminHttpConfig(adminRecord.http)) {
     delete normalizedAdmin.http;
   }
 
   if (rateLimit) {
-    normalizedAdmin.rateLimit = rateLimit;
+    normalizedAdmin.rateLimit = mergeNormalizedObject(adminRecord.rateLimit, rateLimit) as unknown as AdminRateLimitConfig;
   } else if (shouldOmitEmptyAdminRateLimitConfig(adminRecord.rateLimit)) {
     delete normalizedAdmin.rateLimit;
   }
@@ -670,9 +708,13 @@ function shouldOmitEmptyAdminAuthConfig(rawAuth: unknown): boolean {
     return false;
   }
 
+  if (!hasOnlyKnownKeys(rawAuth, ['apiKeys', 'requireAuthForReads', 'mtls'])) {
+    return false;
+  }
+
   const apiKeys = rawAuth.apiKeys;
   return (apiKeys === undefined || (Array.isArray(apiKeys) && apiKeys.length === 0))
-    && rawAuth.requireAuthForReads !== true
+    && (rawAuth.requireAuthForReads === undefined || rawAuth.requireAuthForReads === false)
     && rawAuth.mtls === undefined;
 }
 
@@ -701,6 +743,10 @@ function shouldOmitEmptyAdminKeysConfig(rawKeys: unknown): boolean {
   }
 
   if (!isPlainObject(rawKeys)) {
+    return false;
+  }
+
+  if (!hasOnlyKnownKeys(rawKeys, ['storePath', 'rotationGracePeriodMs'])) {
     return false;
   }
 
@@ -746,6 +792,10 @@ function shouldOmitEmptyAdminHubConfig(rawHub: unknown): boolean {
     return false;
   }
 
+  if (!hasOnlyKnownKeys(rawHub, ['url', 'heartbeatIntervalMs'])) {
+    return false;
+  }
+
   return rawHub.url === undefined && rawHub.heartbeatIntervalMs === undefined;
 }
 
@@ -777,6 +827,10 @@ function shouldOmitEmptyAdminAuditConfig(rawAudit: unknown): boolean {
   }
 
   if (!isPlainObject(rawAudit)) {
+    return false;
+  }
+
+  if (!hasOnlyKnownKeys(rawAudit, ['filePath', 'maxSizeBytes', 'siem'])) {
     return false;
   }
 
@@ -873,6 +927,21 @@ function shouldOmitEmptyAdminOidcConfig(rawOidc: unknown): boolean {
     return false;
   }
 
+  if (!hasOnlyKnownKeys(rawOidc, [
+    'issuerUrl',
+    'clientId',
+    'clientSecret',
+    'redirectUri',
+    'jwksUri',
+    'sessionMaxAgeSec',
+    'roleClaimPath',
+    'adminGroup',
+    'viewerGroup',
+    'scopes',
+  ])) {
+    return false;
+  }
+
   const scopes = rawOidc.scopes;
 
   return rawOidc.issuerUrl === undefined
@@ -945,6 +1014,10 @@ function shouldOmitEmptyAdminHttpConfig(rawHttp: unknown): boolean {
     return false;
   }
 
+  if (!hasOnlyKnownKeys(rawHttp, ['bodyLimitBytes', 'cors', 'sse'])) {
+    return false;
+  }
+
   return rawHttp.bodyLimitBytes === undefined
     && shouldOmitEmptyAdminCorsConfig(rawHttp.cors)
     && shouldOmitEmptyAdminSseConfig(rawHttp.sse);
@@ -959,6 +1032,10 @@ function shouldOmitEmptyAdminCorsConfig(rawCors: unknown): boolean {
     return false;
   }
 
+  if (!hasOnlyKnownKeys(rawCors, ['allowedOrigins'])) {
+    return false;
+  }
+
   const allowedOrigins = rawCors.allowedOrigins;
   return allowedOrigins === undefined
     || (Array.isArray(allowedOrigins) && allowedOrigins.length === 0);
@@ -970,6 +1047,10 @@ function shouldOmitEmptyAdminSseConfig(rawSse: unknown): boolean {
   }
 
   if (!isPlainObject(rawSse)) {
+    return false;
+  }
+
+  if (!hasOnlyKnownKeys(rawSse, ['idleTimeoutMs'])) {
     return false;
   }
 
@@ -996,6 +1077,10 @@ function shouldOmitEmptyAdminRateLimitConfig(rawRateLimit: unknown): boolean {
     return false;
   }
 
+  if (!hasOnlyKnownKeys(rawRateLimit, ['global', 'authFailures'])) {
+    return false;
+  }
+
   return shouldOmitEmptyAdminRateLimitPolicy(rawRateLimit.global)
     && shouldOmitEmptyAdminRateLimitPolicy(rawRateLimit.authFailures);
 }
@@ -1006,6 +1091,10 @@ function shouldOmitEmptyAdminRateLimitPolicy(rawPolicy: unknown): boolean {
   }
 
   if (!isPlainObject(rawPolicy)) {
+    return false;
+  }
+
+  if (!hasOnlyKnownKeys(rawPolicy, ['enabled', 'windowMs', 'maxRequests', 'maxFailures'])) {
     return false;
   }
 
@@ -1053,13 +1142,17 @@ function normalizeAdminApiKeys(rawApiKeys: unknown, env: Record<string, string>)
       }
 
       const rawRole = typeof entry.role === 'string' ? entry.role.trim() : '';
-      apiKeys.push({
+      apiKeys.push(mergeNormalizedObject(entry, {
         name: typeof entry.name === 'string' ? entry.name.trim() : '',
-        role: rawRole.length > 0 ? rawRole as AdminAuthRole : 'admin',
+        ...(entry.role === undefined
+          ? { role: 'admin' as AdminAuthRole }
+          : rawRole.length > 0
+            ? { role: rawRole as AdminAuthRole }
+            : {}),
         ...(typeof entry.value === 'string' ? { value: entry.value } : {}),
         ...(typeof entry.valueEnv === 'string' ? { valueEnv: entry.valueEnv.trim() } : {}),
         ...(typeof entry.valueFile === 'string' ? { valueFile: entry.valueFile.trim() } : {}),
-      });
+      }) as unknown as AdminApiKeyConfig);
     }
   }
 

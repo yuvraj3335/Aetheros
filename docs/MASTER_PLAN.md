@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P129-T4
+> **Updated:** 2026-04-12 · **Active task:** P129-T5
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -77,6 +77,7 @@
 <!-- Changed 2026-04-12: completed P129-T3 by reframing buffered request-body rewrites, honoring direct raw response short-circuits plus hook-authored onError responses, and extending timeout fencing to mutable request state; advanced the active task to P129-T4. -->
 <!-- Changed 2026-04-12: completed P135-T3 by adding the fleet hub server, hub-backed operator fleet overview, live per-instance health probing, and the `aetheros hub start` CLI; advanced the active task to P135-T4. -->
 <!-- Changed 2026-04-12: completed P135-T4 by adding hub-backed fleet config fanout with per-instance push results plus a Configuration-page Push to All action when hub mode is detected; advanced the active task to P129-T4. -->
+<!-- Changed 2026-04-12: completed P129-T4 by preserving malformed nested admin/plugin config so bootstrap validation fails instead of silently dropping typos, keeping invalid admin API key roles from defaulting to admin, allowing path-based OIDC issuer URLs, and advancing the active task to P129-T5. -->
 
 ---
 

@@ -543,6 +543,24 @@ describe('validateConfig', () => {
     expect(result.errors).toEqual([]);
   });
 
+  it('accepts admin OIDC issuer URLs with path segments', () => {
+    const result = validateConfig({
+      proxy: { target: 'http://localhost:8080' },
+      admin: {
+        oidc: {
+          issuerUrl: 'https://idp.example.com/realms/acme',
+          clientId: 'operator-ui',
+          clientSecret: 'oidc-client-secret',
+          redirectUri: 'https://admin.example.com/admin/oidc/callback',
+          scopes: ['openid', 'profile'],
+        },
+      },
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
   it('accepts admin key-store config', () => {
     const result = validateConfig({
       proxy: { target: 'http://localhost:8080' },

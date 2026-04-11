@@ -1036,7 +1036,7 @@ function validateAdminOidcConfig(config: unknown): ValidationError[] {
       path: '/admin/oidc/issuerUrl',
       message: 'must be a non-empty string',
     });
-  } else if (!isValidAdminOidcUrl(oidcConfig.issuerUrl, false)) {
+  } else if (!isValidAdminOidcUrl(oidcConfig.issuerUrl, true)) {
     errors.push({
       path: '/admin/oidc/issuerUrl',
       message: 'must be an absolute http:// or https:// URL',

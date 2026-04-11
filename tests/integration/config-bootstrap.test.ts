@@ -469,6 +469,39 @@ plugins:
     await server.stop();
   });
 
+  it('fails bootstrap when malformed nested admin auth config would otherwise be silently dropped', () => {
+    const configPath = writeConfig(`
+proxy:
+  target: '${backend.url}'
+admin:
+  auth:
+    apiKeyz:
+      - name: 'ops-primary'
+        value: 'top-secret-admin-key'
+`);
+
+    expect(() => AetherosServer.fromConfig(configPath, { logger })).toThrow('Invalid configuration');
+  });
+
+  it('accepts path-based OIDC issuer URLs during bootstrap', () => {
+    const configPath = writeConfig(`
+proxy:
+  target: '${backend.url}'
+admin:
+  oidc:
+    issuerUrl: 'https://idp.example.com/realms/acme'
+    clientId: 'operator-ui'
+    clientSecret: 'oidc-client-secret'
+    redirectUri: 'https://admin.example.com/admin/oidc/callback'
+    scopes:
+      - 'openid'
+      - 'profile'
+`);
+
+    const server = AetherosServer.fromConfig(configPath, { logger });
+    expect(server.getConfig()?.admin.oidc?.issuerUrl).toBe('https://idp.example.com/realms/acme');
+  });
+
   it('throws on invalid config', () => {
     const configPath = writeConfig(`
 server:
