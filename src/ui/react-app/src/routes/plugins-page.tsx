@@ -177,7 +177,8 @@ export function PluginsPage(): JSX.Element {
   const selectedPlugin = pluginDetailQuery.data;
   const selectedPluginConfigHistory = selectedPlugin?.configHistory;
   const selectedHistory = pluginHistoryQuery.data;
-  const selectedRevision = selectedHistory?.revisions.find((revision) => revision.id === selectedRevisionId) ?? null;
+  const selectedHistoryRevisions = Array.isArray(selectedHistory?.revisions) ? selectedHistory.revisions : [];
+  const selectedRevision = selectedHistoryRevisions.find((revision) => revision.id === selectedRevisionId) ?? null;
 
   const invalidateSelectedPluginQueries = async (name: string): Promise<void> => {
     const invalidations = [
@@ -571,7 +572,7 @@ export function PluginsPage(): JSX.Element {
                   </p>
                 </div>
 
-                {(selectedHistory?.revisions.length ?? 0) > 0 ? (
+                {selectedHistoryRevisions.length > 0 ? (
                   <>
                     <div className="flex flex-wrap items-center gap-2">
                       <SelectInput
@@ -581,7 +582,7 @@ export function PluginsPage(): JSX.Element {
                         onChange={(event) => setSelectedRevisionId(event.currentTarget.value)}
                       >
                         <option value="">Choose a revision</option>
-                        {(selectedHistory?.revisions ?? []).map((revision) => (
+                        {selectedHistoryRevisions.map((revision) => (
                           <option key={revision.id} value={revision.id}>
                             #{revision.sequence} {revision.id} {revision.isCurrent ? '(current)' : ''}
                           </option>

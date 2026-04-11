@@ -285,7 +285,7 @@ export function ChannelsPage(): JSX.Element {
   const channelEntries = (['default', 'audit'] as const)
     .map((channelName) => {
       const channel = channels?.[channelName];
-      return channel ? { channelName, channel } : null;
+      return channel?.remote?.summary ? { channelName, channel } : null;
     })
     .filter(Boolean) as Array<{
       channelName: 'default' | 'audit';
@@ -305,7 +305,9 @@ export function ChannelsPage(): JSX.Element {
   ));
   const defaultChannel = channels?.default;
   const auditChannel = channels?.audit;
-  const comparisonRows = defaultChannel && auditChannel
+  const defaultSummary = defaultChannel?.remote?.summary;
+  const auditSummary = auditChannel?.remote?.summary;
+  const comparisonRows = defaultChannel && auditChannel && defaultSummary && auditSummary
     ? buildComparisonRows(defaultChannel, auditChannel)
     : [];
 
@@ -325,12 +327,12 @@ export function ChannelsPage(): JSX.Element {
             label="Default posture"
             value={(
               <div className="flex flex-wrap items-center gap-2">
-                <HealthBadge value={defaultChannel?.remote.summary.overallHealth} />
-                <PressureBadge pressure={defaultChannel?.remote.summary.pressure} />
+                <HealthBadge value={defaultSummary?.overallHealth} />
+                <PressureBadge pressure={defaultSummary?.pressure} />
               </div>
             )}
             detail={defaultChannel
-              ? `${formatNumber(defaultChannel.remote.summary.totalDestinations)} remote destination(s) · ${formatNumber(defaultChannel.sampling.counters.sampledResponses)} sampled response(s)`
+              ? `${formatNumber(defaultSummary?.totalDestinations)} remote destination(s) · ${formatNumber(defaultChannel.sampling.counters.sampledResponses)} sampled response(s)`
               : 'Default channel unavailable'}
           />
           <MetricCard
@@ -338,12 +340,12 @@ export function ChannelsPage(): JSX.Element {
             label="Audit posture"
             value={(
               <div className="flex flex-wrap items-center gap-2">
-                <HealthBadge value={auditChannel?.remote.summary.overallHealth} />
-                <PressureBadge pressure={auditChannel?.remote.summary.pressure} />
+                <HealthBadge value={auditSummary?.overallHealth} />
+                <PressureBadge pressure={auditSummary?.pressure} />
               </div>
             )}
             detail={auditChannel
-              ? `${formatNumber(auditChannel.remote.summary.totalDestinations)} remote destination(s) · ${formatNumber(auditChannel.sampling.counters.sampledResponses)} sampled response(s)`
+              ? `${formatNumber(auditSummary?.totalDestinations)} remote destination(s) · ${formatNumber(auditChannel.sampling.counters.sampledResponses)} sampled response(s)`
               : 'Audit channel unavailable'}
           />
           <MetricCard

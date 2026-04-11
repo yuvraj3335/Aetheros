@@ -247,15 +247,21 @@ export function DashboardPage(): JSX.Element {
   const latestEvent = recentEvents[0];
   const latestReachabilityEvent = useMemo(() => getLatestReachabilityEvent(recentEvents), [recentEvents]);
   const configSnapshot = useMemo(() => asConfigSnapshot(configQuery.data), [configQuery.data]);
-  const proxyTarget = configSnapshot?.proxy.target;
+  const proxyTarget = configSnapshot?.proxy?.target;
   const setupProgress = buildSetupProgress({
     config: configSnapshot,
     rules: rulesQuery.data,
     capabilities: capabilitiesQuery.data,
   });
-  const capabilityHighlights = capabilitiesQuery.data?.categories.slice(0, 3) ?? [];
-  const totalCapabilities = countCapabilities(capabilitiesQuery.data?.categories);
-  const recentTransitions = metricsQuery.data?.recentTransitions.slice(-6).reverse() ?? [];
+  const capabilityCategories = Array.isArray(capabilitiesQuery.data?.categories)
+    ? capabilitiesQuery.data.categories
+    : [];
+  const capabilityHighlights = capabilityCategories.slice(0, 3);
+  const totalCapabilities = countCapabilities(capabilityCategories);
+  const snapshotTransitions = Array.isArray(metricsQuery.data?.recentTransitions)
+    ? metricsQuery.data.recentTransitions
+    : [];
+  const recentTransitions = snapshotTransitions.slice(-6).reverse();
   const recentEventsUnavailable = recentEventsQuery.isError && !recentEventsQuery.data;
   const recentEventsLoading = recentEventsQuery.isPending && !recentEventsQuery.data;
   const setupGuidanceLoading = (!configSnapshot && configQuery.isPending)
@@ -515,7 +521,7 @@ export function DashboardPage(): JSX.Element {
             ) : (
               <div className={LIST_STACK_CLASS}>
                 <p className="m-0 text-sm text-[var(--text-muted)] leading-snug">
-                  {formatNumber(capabilitiesQuery.data.categories.length)} categories · {formatNumber(totalCapabilities)} capabilities
+                  {formatNumber(capabilityCategories.length)} categories · {formatNumber(totalCapabilities)} capabilities
                 </p>
                 {capabilityHighlights.map((category) => (
                   <div key={category.id} className={LIST_ROW_CLASS}>

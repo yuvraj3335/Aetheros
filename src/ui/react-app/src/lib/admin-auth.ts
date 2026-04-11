@@ -7,6 +7,7 @@ export type AdminAuthPromptReason = 'manual' | 'missing' | 'expired';
 export interface AdminAuthSnapshot {
   apiKey: string;
   credentialsVersion: number;
+  authFailureVersion: number;
   promptOpen: boolean;
   promptMessage: string | null;
   promptReason: AdminAuthPromptReason;
@@ -19,6 +20,7 @@ const listeners = new Set<AdminAuthListener>();
 const INITIAL_SNAPSHOT: AdminAuthSnapshot = {
   apiKey: '',
   credentialsVersion: 0,
+  authFailureVersion: 0,
   promptOpen: false,
   promptMessage: null,
   promptReason: 'manual',
@@ -129,11 +131,11 @@ export function setAdminApiKey(nextApiKey: string): void {
   const apiKey = nextApiKey.trim();
   writeStoredApiKey(apiKey);
   setSnapshot({
+    ...snapshot,
     apiKey,
     credentialsVersion: snapshot.credentialsVersion + 1,
     promptOpen: false,
     promptMessage: null,
-    promptReason: snapshot.promptReason,
   });
 }
 
@@ -165,6 +167,23 @@ export function openAdminAuthPrompt(options: {
 
   setSnapshot({
     ...snapshot,
+    promptOpen: true,
+    promptMessage,
+    promptReason: reason,
+  });
+}
+
+export function reportAdminAuthFailure(options: {
+  message?: string | null;
+  reason?: AdminAuthPromptReason;
+} = {}): void {
+  ensureInitialized();
+  const reason = options.reason ?? (snapshot.apiKey.length > 0 ? 'expired' : 'missing');
+  const promptMessage = options.message?.trim() || getDefaultPromptMessage(reason);
+
+  setSnapshot({
+    ...snapshot,
+    authFailureVersion: snapshot.authFailureVersion + 1,
     promptOpen: true,
     promptMessage,
     promptReason: reason,

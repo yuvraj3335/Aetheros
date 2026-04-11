@@ -233,13 +233,17 @@ export function SpilloverPage(): JSX.Element {
   const runtime = pluginQuery.data?.runtime;
   const operations = runtime?.spilloverOperations;
   const destinations = collectSpilloverDestinations(operations);
+  const operationsSummary = operations?.summary ?? null;
+  const guidance = Array.isArray(operationsSummary?.guidance) ? operationsSummary.guidance : [];
   const runtimeUnavailable = pluginQuery.failureCount > 0 && !operations;
   const runtimeLoading = !runtimeUnavailable && pluginQuery.isLoading && !operations;
   const replayTargets = collectManagerTargets(destinations, 'replay');
   const purgeTargets = collectManagerTargets(destinations, 'purge');
   const enabledDestinations = destinations.filter((row) => row.spilloverEnabled);
-  const totalSpillItems = operations?.summary.totalSpooledItems ?? destinations.reduce((sum, row) => sum + (row.spilloverItems ?? 0), 0);
-  const totalSpillBytes = operations?.summary.totalSpooledBytes ?? destinations.reduce((sum, row) => sum + (row.spilloverBytes ?? 0), 0);
+  const backloggedDestinations = operationsSummary?.backloggedDestinations
+    ?? destinations.filter((row) => (row.spilloverItems ?? 0) > 0).length;
+  const totalSpillItems = operationsSummary?.totalSpooledItems ?? destinations.reduce((sum, row) => sum + (row.spilloverItems ?? 0), 0);
+  const totalSpillBytes = operationsSummary?.totalSpooledBytes ?? destinations.reduce((sum, row) => sum + (row.spilloverBytes ?? 0), 0);
   const replayableDestinations = enabledDestinations.filter((row) => row.actions?.canReplay !== false).length;
   const purgeableDestinations = enabledDestinations.filter((row) => row.actions?.canPurge !== false).length;
   const dormantDestinations = destinations.length - enabledDestinations.length;
@@ -332,7 +336,7 @@ export function SpilloverPage(): JSX.Element {
           <MetricCard
             className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Tracked Destinations"
-            value={formatNumber(operations.summary.totalDestinations)}
+            value={formatNumber(operationsSummary?.totalDestinations ?? destinations.length)}
             detail="Destinations visible in spillover-aware runtime posture"
           />
           <MetricCard
@@ -345,7 +349,7 @@ export function SpilloverPage(): JSX.Element {
             className={RUNTIME_METRIC_STRIP_CARD_CLASS}
             label="Backlog Items"
             value={formatNumber(totalSpillItems)}
-            detail={`${formatNumber(operations.summary.backloggedDestinations)} destination(s) currently backlogged`}
+            detail={`${formatNumber(backloggedDestinations)} destination(s) currently backlogged`}
           />
           <MetricCard
             className={RUNTIME_METRIC_STRIP_CARD_CLASS}
@@ -382,9 +386,9 @@ export function SpilloverPage(): JSX.Element {
                     </p>
                   </div>
                   <div className={INLINE_BADGE_LIST_CLASS}>
-                    <SpillBadge status={operations.summary.status} />
-                    <Badge tone={operations.summary.backloggedDestinations > 0 ? 'warning' : 'success'}>
-                      {operations.summary.backloggedDestinations > 0 ? 'Backlog present' : 'Queues drained'}
+                    <SpillBadge status={operationsSummary?.status} />
+                    <Badge tone={backloggedDestinations > 0 ? 'warning' : 'success'}>
+                      {backloggedDestinations > 0 ? 'Backlog present' : 'Queues drained'}
                     </Badge>
                     <Badge tone="info">{formatNumber(enabledDestinations.length)} stores armed</Badge>
                   </div>
@@ -549,7 +553,7 @@ export function SpilloverPage(): JSX.Element {
                   entries={[
                     { label: 'Replay ready', value: formatNumber(replayableDestinations) },
                     { label: 'Purge ready', value: formatNumber(purgeableDestinations) },
-                    { label: 'Backlogged', value: formatNumber(operations.summary.backloggedDestinations) },
+                    { label: 'Backlogged', value: formatNumber(backloggedDestinations) },
                     { label: 'Dormant', value: formatNumber(dormantDestinations) },
                   ]}
                 />
@@ -560,7 +564,7 @@ export function SpilloverPage(): JSX.Element {
                   <h4 className={SECTION_TITLE_CLASS}>Operator guidance</h4>
                 </div>
                 <ul className="m-0 list-none grid gap-1.5 pl-0">
-                  {operations.summary.guidance.map((item) => (
+                  {guidance.map((item) => (
                     <li key={item} className="flex items-baseline gap-2 text-sm text-[var(--text-muted)]">
                       <span aria-hidden className="text-[var(--text-dim)] select-none">—</span>
                       {item}

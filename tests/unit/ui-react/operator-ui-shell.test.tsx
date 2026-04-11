@@ -2,6 +2,7 @@
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ADMIN_API_KEY_STORAGE_KEY } from '../../../src/ui/react-app/src/lib/admin-auth.js';
 import {
   createOperatorUiFixtures,
   createFirstRunOperatorUiFixtures,
@@ -19,6 +20,7 @@ describe('React operator UI shell', () => {
   afterEach(() => {
     cleanup();
     resetOperatorUiTestState();
+    vi.useRealTimers();
   });
 
   it('renders the React shell with job-based nav groups and inline setup progress', async () => {
@@ -460,6 +462,48 @@ describe('React operator UI shell', () => {
         '/rules',
       ]));
     });
+  });
+
+  it('stops authenticated SSE reconnect attempts after 20 consecutive failures', async () => {
+    window.sessionStorage.setItem(ADMIN_API_KEY_STORAGE_KEY, 'browser-admin-key');
+
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => {
+      if (requestUrl.pathname === '/sse' && method === 'GET') {
+        const encoder = new TextEncoder();
+        return new Response(new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode('retry: 1\n'));
+            controller.enqueue(encoder.encode('event: ready\n'));
+            controller.enqueue(encoder.encode('data: {"retryMs":1}\n\n'));
+            controller.close();
+          },
+        }), {
+          headers: {
+            'content-type': 'text/event-stream',
+          },
+        });
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/');
+    await screen.findByRole('heading', { name: 'Overview' });
+
+    await waitFor(() => {
+      expect(screen.getByText('Live updates reconnecting')).toBeInTheDocument();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Live updates unavailable')).toBeInTheDocument();
+    }, { timeout: 4_000 });
+
+    const fetchSpy = vi.mocked(fetch);
+    const sseCalls = fetchSpy.mock.calls.filter(([input]) => (
+      new URL(String(input), 'http://localhost').pathname === '/sse'
+    ));
+
+    expect(sseCalls).toHaveLength(21);
   });
 
   it('shows unavailable status copy when topbar queries fail instead of implying logging is disabled', async () => {

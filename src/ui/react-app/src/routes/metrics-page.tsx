@@ -131,7 +131,10 @@ export function MetricsPage(): JSX.Element {
   const [thresholdDraft, setThresholdDraft] = useState('');
   const metricsQuery = useQuery(metricsQueryOptions());
   const alertsQuery = useQuery(alertsQueryOptions());
-  const transitionsSince = metricsQuery.data?.recentTransitions.at(-1)?.timestamp;
+  const snapshotTransitions = Array.isArray(metricsQuery.data?.recentTransitions)
+    ? metricsQuery.data.recentTransitions
+    : [];
+  const transitionsSince = snapshotTransitions.at(-1)?.timestamp;
   const transitionsQuery = useQuery({
     ...metricsTransitionsQueryOptions(transitionsSince),
     enabled: metricsQuery.isSuccess,
@@ -148,6 +151,9 @@ export function MetricsPage(): JSX.Element {
   });
   const metrics = metricsQuery.data;
   const alerts = alertsQuery.data;
+  const alertsSummary = alerts?.summary ?? null;
+  const alertGuidance = Array.isArray(alertsSummary?.guidance) ? alertsSummary.guidance : [];
+  const alertRecommendations = Array.isArray(alerts?.recommendations) ? alerts.recommendations : [];
   const metricsUnavailable = metricsQuery.failureCount > 0 && !metrics;
   const metricsLoading = !metricsUnavailable && metricsQuery.isPending && !metrics;
   const alertsUnavailable = alertsQuery.failureCount > 0 && !alerts;
@@ -160,7 +166,7 @@ export function MetricsPage(): JSX.Element {
   const totalSpill = metrics ? readMetricTotal(metrics, 'aetheros_delivery_channel_spillover_depth') : 0;
   const troubledDestinations = destinationRows.filter((row) => row.health && row.health !== 'healthy').length;
   const recentTransitions = mergeRecentTransitions(
-    metrics?.recentTransitions,
+    snapshotTransitions,
     transitionsQuery.data?.transitions,
   ).slice().reverse().slice(0, 20);
   const parsedThresholdDraft = Number.parseFloat(thresholdDraft);
@@ -260,11 +266,11 @@ export function MetricsPage(): JSX.Element {
             <MetricCard
               className={RUNTIME_METRIC_STRIP_CARD_CLASS}
               label="Threshold Posture"
-              value={alerts
-                ? <ThresholdBadge status={alerts.summary.status} />
+              value={alertsSummary
+                ? <ThresholdBadge status={alertsSummary.status} />
                 : <Badge tone="warning">Unavailable</Badge>}
-              detail={alerts
-                ? `${formatNumber(alerts.summary.activeAlerts)} active alert(s) in the current posture`
+              detail={alertsSummary
+                ? `${formatNumber(alertsSummary.activeAlerts)} active alert(s) in the current posture`
                 : 'Alert posture unavailable'}
             />
             <MetricCard
@@ -538,37 +544,37 @@ export function MetricsPage(): JSX.Element {
                 ) : alerts ? (
                   <>
                     <div className={INLINE_BADGE_LIST_CLASS}>
-                      <ThresholdBadge status={alerts.summary.status} />
-                      <Badge tone={alerts.summary.noisy ? 'warning' : 'success'}>
-                        {alerts.summary.noisy ? 'Noisy transitions detected' : 'Quiet posture'}
+                      <ThresholdBadge status={alertsSummary?.status} />
+                      <Badge tone={alertsSummary?.noisy ? 'warning' : 'success'}>
+                        {alertsSummary?.noisy ? 'Noisy transitions detected' : 'Quiet posture'}
                       </Badge>
                     </div>
                     <KeyValueList
                       entries={[
-                        { label: 'Active alerts', value: formatNumber(alerts.summary.activeAlerts) },
-                        { label: 'Noisy transitions', value: formatNumber(alerts.summary.noisyTransitions ?? 0) },
+                        { label: 'Active alerts', value: formatNumber(alertsSummary?.activeAlerts) },
+                        { label: 'Noisy transitions', value: formatNumber(alertsSummary?.noisyTransitions ?? 0) },
                       ]}
                     />
                     <ul className="m-0 list-none grid gap-1 pl-0">
-                      {alerts.summary.guidance.map((item) => (
+                      {alertGuidance.map((item) => (
                         <li key={item} className="flex items-baseline gap-2 text-sm text-[var(--text-muted)] leading-relaxed">
                           <span aria-hidden className="shrink-0 select-none text-xs text-[var(--text-dim)]">—</span>
                           {item}
                         </li>
                       ))}
                     </ul>
-                    {alerts.recommendations?.length ? (
+                    {alertRecommendations.length ? (
                       <DisclosureSection
                         className={SURFACE_SECTION_CLASS}
                         defaultOpen={false}
-                        meta={`${alerts.recommendations.length} rules`}
+                        meta={`${alertRecommendations.length} rules`}
                         openLabel="Show PromQL rules"
                         closeLabel="Hide PromQL rules"
                         summary="Keep the concrete alert queries close to the telemetry, but expand them only when you need to copy or review them."
                         title="PromQL recommendations"
                       >
                         <div className={STACK_TIGHT_CLASS}>
-                          {alerts.recommendations.map((recommendation) => (
+                          {alertRecommendations.map((recommendation) => (
                             <article
                               key={recommendation.name}
                               className="grid gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0"
@@ -685,15 +691,17 @@ export function MetricsPage(): JSX.Element {
 }
 
 function readMetricTotal(metrics: NonNullable<ReturnType<typeof metricsQueryOptions>['queryFn'] extends () => infer T ? Awaited<T> : never>, name: string): number {
-  return (metrics.metrics ?? [])
+  const metricSeries = Array.isArray(metrics.metrics) ? metrics.metrics : [];
+  return metricSeries
     .filter((metric) => metric.name === name)
     .reduce((sum, metric) => sum + metric.value, 0);
 }
 
 function buildDestinationMetricRows(metrics: NonNullable<ReturnType<typeof metricsQueryOptions>['queryFn'] extends () => infer T ? Awaited<T> : never>): DestinationMetricRow[] {
   const rows = new Map<string, DestinationMetricRow>();
+  const metricSeries = Array.isArray(metrics.metrics) ? metrics.metrics : [];
 
-  (metrics.metrics ?? []).forEach((metric) => {
+  metricSeries.forEach((metric) => {
     if (!metric.labels?.destination) {
       return;
     }
@@ -726,8 +734,10 @@ function mergeRecentTransitions(
   fetchedTransitions: MetricsTransitionsResponse['transitions'] | undefined,
 ): MetricsJsonResponse['recentTransitions'] {
   const merged = new Map<string, MetricsJsonResponse['recentTransitions'][number]>();
+  const nextSnapshotTransitions = Array.isArray(snapshotTransitions) ? snapshotTransitions : [];
+  const nextFetchedTransitions = Array.isArray(fetchedTransitions) ? fetchedTransitions : [];
 
-  [...(snapshotTransitions ?? []), ...(fetchedTransitions ?? [])].forEach((transition) => {
+  [...nextSnapshotTransitions, ...nextFetchedTransitions].forEach((transition) => {
     const key = [
       transition.timestamp,
       transition.channel,

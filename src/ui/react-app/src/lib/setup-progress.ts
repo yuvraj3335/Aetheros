@@ -108,7 +108,7 @@ const SETUP_MILESTONES: SetupMilestoneDefinition[] = [
 
 export function buildSetupProgress(inputs: SetupProgressInputs): SetupProgressSummary {
   const loggingConfig = getLoggingConfig(inputs.config);
-  const rules = inputs.rules ?? [];
+  const rules = Array.isArray(inputs.rules) ? inputs.rules : [];
 
   const status = {
     upstream: hasUpstreamTarget(inputs.config),

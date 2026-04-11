@@ -21,6 +21,15 @@ function apiErrorResponse(message: string, status = 401): Response {
   });
 }
 
+function jsonResponse(value: unknown, status = 200): Response {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: {
+      'content-type': 'application/json',
+    },
+  });
+}
+
 function requireBrowserAdminKey(request: RequestInit | undefined, expectedKey: string): Response | null {
   const headers = new Headers(request?.headers);
   if (headers.get('x-api-key') === expectedKey) {
@@ -372,6 +381,40 @@ describe('React operator UI admin auth', () => {
 
     await waitFor(() => {
       expect(authenticatedMuteRequests).toBe(1);
+    });
+  });
+
+  it('clears cached operator data after a 403 response so privileged state is not left on screen', async () => {
+    window.sessionStorage.setItem(ADMIN_API_KEY_STORAGE_KEY, 'viewer-key');
+    let pluginReadRequests = 0;
+
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => {
+      if (requestUrl.pathname === '/plugins/logging' && method === 'GET') {
+        pluginReadRequests += 1;
+        return null;
+      }
+
+      if (requestUrl.pathname === '/plugins/logging/disable' && method === 'POST') {
+        return apiErrorResponse('Viewer role cannot disable logging.', 403);
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/');
+    await screen.findByRole('heading', { name: 'Overview' });
+    await waitFor(() => {
+      expect(screen.getByText('Logging active')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Disable logging' })).toBeInTheDocument();
+    });
+    const initialPluginReadRequests = pluginReadRequests;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disable logging' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Session expired' });
+    expect(within(dialog).getByText('Viewer role cannot disable logging.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(pluginReadRequests).toBeGreaterThan(initialPluginReadRequests);
     });
   });
 });

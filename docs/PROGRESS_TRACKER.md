@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-11
 > **Current Phase:** P88 — React UI robustness and error resilience
-> **Current Task:** P88-T2 — API response safety + SSE resilience
-> **Overall Status:** 65 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P88-T3 — Destructive action confirmation + form validation + event pagination
+> **Overall Status:** 64 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -18,7 +18,7 @@
 | P85 | Core proxy and admin concurrency/safety hardening | 0 |
 | P86 | Logging delivery reliability and safety hardening | 0 |
 | P87 | SSRF and input validation hardening | 0 |
-| P88 | React UI robustness and error resilience | 3 |
+| P88 | React UI robustness and error resilience | 2 |
 | P94 | Dependency security patching | 1 |
 | P95 | Code quality and maintainability hardening | 3 |
 | P96 | Developer tooling and lint hardening | 2 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 2 |
 | P128 | Slice-by-slice quality audit and remediation | 6 |
 | P129 | Backend and platform bug-bounty audit and remediation | 11 |
-| Total | Active roadmap | 65 |
+| Total | Active roadmap | 64 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P88-T2 API response safety + SSE resilience | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{components/admin-auth,lib/{admin-auth,api,capability-help,setup-progress,sse-bridge},routes/{channels,configuration,dashboard,delivery,metrics,outputs,plugins,setup,spillover}-page}.ts{x}`, `tests/unit/ui-react/{operator-ui-auth,operator-ui-pages,operator-ui-shell}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Hardened route pages against partial/null API payloads by normalizing optional arrays and nested config/runtime reads, cleared auth-sensitive TanStack Query entries on 401/403 via the shared admin-auth flow, and capped authenticated SSE reconnect attempts at 20 with an explicit unavailable-state fallback plus regressions for all three behaviors. |
 | P88-T1 Error boundaries + fetch timeout | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{app,lib/api,routes/{configuration,plugins}-page}.tsx`, `tests/unit/ui-react/{operator-ui-app,operator-ui-pages,operator-ui-shell,operator-query-options}.test.ts{x}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/ui-react/operator-ui-app.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/operator-query-options.test.ts`; `npx playwright test tests/e2e/operator-ui.spec.ts -g "rolls back configuration history through the browser workspace"`; `npm run lint`; `npm run build`; `npm test` | Added route-scoped render boundaries around every operator route so unexpected page crashes stay contained inside the shell, wrapped `requestJson` in a shared 30s timeout while threading React Query abort signals through every polling helper so in-flight fetches cancel on unmount, and hardened configuration/plugin history views against SSE-seeded logging detail snapshots that temporarily omit `configHistory`. |
 | P130-T7 Capability toggles | done | 2026-04-11 | 2026-04-11 | `src/ui/react-app/src/{lib/capability-controls.ts,routes/capabilities-page.tsx}`, `tests/unit/ui-react/{operator-ui-pages,operator-ui-auth}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-auth.test.tsx`; `npm test` | Confirmed no `PUT /capabilities/{name}` admin endpoint exists, joined the static capability catalog with the live logging-plugin detail snapshot so only backend-backed rows expose enable/disable controls, left unsupported rows explicitly read-only, and covered direct toggles plus 401-to-auth-retry recovery. |
 | P130-T6 Alert suppression actions | done | 2026-04-11 | 2026-04-11 | `src/admin/{auth,context,routes/metrics,services/{index,metrics,plugins}}.ts`, `openapi/admin-api.yaml`, `src/{generated/admin-api.ts,shared/api-types.ts}`, `src/ui/react-app/src/{lib/api,routes/metrics-page,types/api}.ts{x}`, `tests/unit/{admin/{admin-api.metrics,openapi,services/events-metrics.service}.test.ts,ui-react/{operator-ui-auth,operator-ui-pages,test-helpers}.test.tsx}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/admin/admin-api.metrics.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/services/events-metrics.service.test.ts tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-auth.test.tsx`; `npm run openapi:validate`; `npm test` | Added metrics-alert mute and threshold admin endpoints over the existing delivery-threshold evaluation path, shared the admin mutation queue with the logging config updater so threshold edits serialize with other plugin mutations, wired inline Metrics-page mute/adjust-threshold actions with auth-aware cache refreshes, and locked the flow with backend route/service/OpenAPI plus UI/auth regressions. |
@@ -106,7 +107,6 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P88-T2 API response safety + SSE resilience | pending | P88-T1 | Unsafe property access on API responses; no 401/403 cache invalidation; no SSE reconnect limit |
 | P88-T3 Destructive action confirmation + form validation + event pagination | pending | P88-T2 | No confirm dialogs on destructive ops; no inline form validation; hard-coded event limit 120 |
 | P88-T4 SSE buffer cap + React Query retry | pending | P88-T3 | `sse-bridge.tsx:~233` — unbounded buffer OOM; `app.tsx:51` — `retry: 1` too low |
 

@@ -57,7 +57,7 @@ import type {
   SimulateRequest,
   SimulateResponse,
 } from '../types/api.js';
-import { buildAdminAuthHeaders, openAdminAuthPrompt } from './admin-auth.js';
+import { buildAdminAuthHeaders, reportAdminAuthFailure } from './admin-auth.js';
 import { queryKeys } from './query-keys.js';
 
 const LIVE_REFETCH_MS = 15_000;
@@ -250,8 +250,8 @@ async function requestJson<TResponse>(
     : null;
 
   if (!response.ok) {
-    if (response.status === 401) {
-      openAdminAuthPrompt({
+    if (response.status === 401 || response.status === 403) {
+      reportAdminAuthFailure({
         message: (body as ApiErrorResponse | null)?.error ?? null,
       });
     }

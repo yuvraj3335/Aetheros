@@ -208,11 +208,15 @@ function getChannelTargets(
     return [];
   }
 
+  const httpDestinations = Array.isArray(channel.remote?.http?.destinations) ? channel.remote.http.destinations : [];
+  const otlpDestinations = Array.isArray(channel.remote?.otlp?.destinations) ? channel.remote.otlp.destinations : [];
+  const sinkGroups = Array.isArray(channel.remote?.sinks) ? channel.remote.sinks : [];
+
   return [
-    ...(channel.remote.http.destinations.length > 0 ? [{ channel: channelName, transport: 'http' as const }] : []),
-    ...(channel.remote.otlp.destinations.length > 0 ? [{ channel: channelName, transport: 'otlp' as const }] : []),
-    ...channel.remote.sinks.flatMap((sink) => (
-      sink.id && sink.destinations.length > 0
+    ...(httpDestinations.length > 0 ? [{ channel: channelName, transport: 'http' as const }] : []),
+    ...(otlpDestinations.length > 0 ? [{ channel: channelName, transport: 'otlp' as const }] : []),
+    ...sinkGroups.flatMap((sink) => (
+      sink.id && (Array.isArray(sink.destinations) ? sink.destinations.length : 0) > 0
         ? [{ channel: channelName, sinkId: sink.id }]
         : []
     )),

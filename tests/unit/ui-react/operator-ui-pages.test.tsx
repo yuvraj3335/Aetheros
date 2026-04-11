@@ -220,6 +220,32 @@ describe('React operator UI pages', () => {
     expect(screen.getByText('Event buffer')).toBeInTheDocument();
   });
 
+  it('keeps the dashboard route mounted when capability and transition arrays are missing', async () => {
+    const fixtures = createOperatorUiFixtures();
+
+    installOperatorUiMocks(fixtures, (requestUrl, method) => {
+      if (requestUrl.pathname === '/capabilities' && method === 'GET') {
+        return jsonResponse({
+          ok: true,
+        });
+      }
+
+      if (requestUrl.pathname === '/metrics/json' && method === 'GET') {
+        return jsonResponse({
+          ...fixtures.metricsJson,
+          recentTransitions: undefined,
+        });
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/');
+
+    await screen.findByRole('heading', { name: 'Overview' });
+    expect(screen.queryByRole('heading', { name: 'Overview hit an unexpected error' })).not.toBeInTheDocument();
+  });
+
   it('renders the first-run welcome when only local defaults are configured', async () => {
     installOperatorUiMocks(createFirstRunNoTrafficOperatorUiFixtures());
 
@@ -1898,6 +1924,89 @@ describe('React operator UI pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Load into editor' }));
     fireEvent.click(screen.getByRole('button', { name: 'Editor' }));
     expect((screen.getByLabelText('Logging config JSON') as HTMLTextAreaElement).value).toContain('imported-fluentbit');
+  });
+
+  it('keeps the configuration import/export route mounted when warning arrays are missing', async () => {
+    installOperatorUiMocks(createOperatorUiFixtures(), (requestUrl, method) => {
+      if (requestUrl.pathname === '/config/import' && method === 'POST') {
+        return jsonResponse({
+          format: 'otel',
+          summary: 'Translated import into a logging draft.',
+          config: {
+            preset: 'service',
+            level: 'info',
+            outputs: {
+              stdout: {
+                enabled: true,
+                format: 'json',
+              },
+            },
+          },
+        });
+      }
+
+      if (requestUrl.pathname === '/config/export/json' && method === 'GET') {
+        return jsonResponse({
+          format: 'json',
+          fileName: 'aetheros-logging-config.json',
+          mediaType: 'application/json;charset=utf-8',
+          content: '{"preset":"service"}',
+        });
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/configuration');
+
+    await screen.findByRole('heading', { name: 'Advanced config' });
+    fireEvent.click(screen.getByRole('button', { name: 'Import / Export' }));
+    const importFile = new File(['service:\n  pipelines: {}\n'], 'otel.yaml', { type: 'text/plain' });
+    fireEvent.change(screen.getByLabelText('Import config file'), {
+      target: {
+        files: [importFile],
+      },
+    });
+
+    expect(await screen.findByDisplayValue(/service:\s+pipelines:/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Translate' }));
+    expect(await screen.findByText(/"preset": "service"/)).toBeInTheDocument();
+
+    await chooseComboboxOption('Export format', 'Aetheros JSON');
+    expect(await screen.findByText('{"preset":"service"}')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Advanced config hit an unexpected error' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the metrics route mounted when transition and alert guidance arrays are missing', async () => {
+    const fixtures = createOperatorUiFixtures();
+
+    installOperatorUiMocks(fixtures, (requestUrl, method) => {
+      if (requestUrl.pathname === '/metrics/json' && method === 'GET') {
+        return jsonResponse({
+          ...fixtures.metricsJson,
+          recentTransitions: undefined,
+        });
+      }
+
+      if (requestUrl.pathname === '/metrics/alerts' && method === 'GET') {
+        return jsonResponse({
+          ...fixtures.alerts,
+          summary: {
+            ...fixtures.alerts.summary,
+            guidance: undefined,
+          },
+          recommendations: undefined,
+        });
+      }
+
+      return null;
+    });
+
+    renderOperatorUiAt('/ui/metrics');
+
+    await screen.findByRole('heading', { name: 'Metrics' });
+    expect(await screen.findByText('Threshold Posture')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Metrics hit an unexpected error' })).not.toBeInTheDocument();
   });
 
   it('downloads backend config exports from the configuration header', async () => {

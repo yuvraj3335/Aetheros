@@ -14,8 +14,10 @@ export function findCapabilityHelp(
     return null;
   }
 
-  for (const category of catalog.categories) {
-    const capability = category.capabilities.find((entry) => entry.id === capabilityId);
+  const categories = Array.isArray(catalog.categories) ? catalog.categories : [];
+  for (const category of categories) {
+    const capabilities = Array.isArray(category.capabilities) ? category.capabilities : [];
+    const capability = capabilities.find((entry) => entry.id === capabilityId);
     if (capability) {
       return {
         category,

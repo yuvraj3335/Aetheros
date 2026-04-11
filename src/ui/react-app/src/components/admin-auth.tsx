@@ -24,6 +24,7 @@ const AUTH_REFRESH_KEYS = [
   OPERATOR_QUERY_KEYS.config,
   OPERATOR_QUERY_KEYS.recipes,
   OPERATOR_QUERY_KEYS.openApi,
+  OPERATOR_QUERY_KEYS.plugins,
   OPERATOR_QUERY_KEYS.plugin,
   OPERATOR_QUERY_KEYS.rules,
   OPERATOR_QUERY_KEYS.capabilities,
@@ -48,6 +49,25 @@ function getPromptTitle(reason: ReturnType<typeof useAdminAuthState>['promptReas
   return 'Admin authentication';
 }
 
+function invalidateAuthQueries(
+  queryClient: ReturnType<typeof useQueryClient>,
+  refetchType: 'active' | 'none',
+): Promise<unknown[]> {
+  return Promise.all(
+    AUTH_REFRESH_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType })),
+  );
+}
+
+async function clearAuthQueries(queryClient: ReturnType<typeof useQueryClient>): Promise<void> {
+  await Promise.all(
+    AUTH_REFRESH_KEYS.map((queryKey) => queryClient.cancelQueries({ queryKey })),
+  );
+
+  AUTH_REFRESH_KEYS.forEach((queryKey) => {
+    queryClient.removeQueries({ queryKey });
+  });
+}
+
 export function AdminAuthAction(): JSX.Element {
   const { apiKey } = useAdminAuthState();
 
@@ -67,9 +87,26 @@ export function AdminAuthAction(): JSX.Element {
 export function AdminAuthPrompt(): JSX.Element | null {
   const queryClient = useQueryClient();
   const { pushToast } = useOperatorUiState();
-  const { apiKey, credentialsVersion, promptMessage, promptOpen, promptReason } = useAdminAuthState();
+  const {
+    apiKey,
+    authFailureVersion,
+    credentialsVersion,
+    promptMessage,
+    promptOpen,
+    promptReason,
+  } = useAdminAuthState();
   const [draft, setDraft] = useState('');
+  const lastAuthFailureVersionRef = useRef(authFailureVersion);
   const lastCredentialsVersionRef = useRef(credentialsVersion);
+
+  useEffect(() => {
+    if (lastAuthFailureVersionRef.current === authFailureVersion) {
+      return;
+    }
+
+    lastAuthFailureVersionRef.current = authFailureVersion;
+    void clearAuthQueries(queryClient);
+  }, [authFailureVersion, queryClient]);
 
   useEffect(() => {
     if (lastCredentialsVersionRef.current === credentialsVersion) {
@@ -77,9 +114,7 @@ export function AdminAuthPrompt(): JSX.Element | null {
     }
 
     lastCredentialsVersionRef.current = credentialsVersion;
-    void Promise.all(
-      AUTH_REFRESH_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-    );
+    void invalidateAuthQueries(queryClient, 'active');
   }, [credentialsVersion, queryClient]);
 
   useEffect(() => {

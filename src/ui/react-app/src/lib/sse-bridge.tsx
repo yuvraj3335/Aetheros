@@ -6,10 +6,12 @@ import type {
   MetricsJsonResponse,
   OperatorUiSseEventMap,
 } from '../../../../shared/api-types.js';
-import { openAdminAuthPrompt, useAdminAuthState } from './admin-auth.js';
+import { reportAdminAuthFailure, useAdminAuthState } from './admin-auth.js';
 import { OPERATOR_QUERY_KEYS } from './api.js';
 import { collectDestinationRecords } from './runtime.js';
 import { useOperatorUiState } from './ui-state.js';
+
+const MAX_SSE_RECONNECT_ATTEMPTS = 20;
 
 function mergePluginPayload(
   current: LoggingPluginDetailResponse | undefined,
@@ -219,12 +221,14 @@ function connectAuthenticatedSse(options: {
   onEvent: (eventName: keyof OperatorUiSseEventMap, payload: OperatorUiSseEventMap[keyof OperatorUiSseEventMap]) => void;
   onOpen: () => void;
   onError: () => void;
+  onReconnectLimit: () => void;
   onUnsupported: () => void;
 }): () => void {
   let closed = false;
   let reconnectTimer: ReturnType<typeof window.setTimeout> | null = null;
   let retryMs = 1000;
   let abortController: AbortController | null = null;
+  let reconnectAttempts = 0;
 
   const clearReconnectTimer = () => {
     if (reconnectTimer !== null) {
@@ -238,6 +242,12 @@ function connectAuthenticatedSse(options: {
       return;
     }
 
+    if (reconnectAttempts >= MAX_SSE_RECONNECT_ATTEMPTS) {
+      options.onReconnectLimit();
+      return;
+    }
+
+    reconnectAttempts += 1;
     clearReconnectTimer();
     reconnectTimer = window.setTimeout(() => {
       void open();
@@ -257,11 +267,10 @@ function connectAuthenticatedSse(options: {
       });
 
       if (!response.ok) {
-        if (response.status === 401) {
+        if (response.status === 401 || response.status === 403) {
           const body = await response.json().catch(() => null) as { error?: string } | null;
-          openAdminAuthPrompt({
+          reportAdminAuthFailure({
             message: body?.error ?? 'Admin API authentication required via API key',
-            reason: 'expired',
           });
         }
         options.onError();
@@ -416,6 +425,12 @@ export function OperatorSseBridge(): null {
     setLiveUpdatesStatus('unsupported');
   });
 
+  const handleReconnectLimit = useEffectEvent(() => {
+    shouldResyncOnReconnect.current = false;
+    setLiveUpdatesStatus('unsupported');
+    pushToast('Live updates paused after 20 failed reconnect attempts. Refresh to try again.', 'warning');
+  });
+
   useEffect(() => {
     if (promptOpen && promptReason !== 'manual') {
       handleError();
@@ -428,6 +443,7 @@ export function OperatorSseBridge(): null {
         onEvent: handleSseEvent,
         onOpen: handleOpen,
         onError: handleError,
+        onReconnectLimit: handleReconnectLimit,
         onUnsupported: handleUnsupported,
       });
     }
@@ -439,10 +455,17 @@ export function OperatorSseBridge(): null {
 
     const source = new EventSource('/sse');
     const listeners = new Map<string, (event: MessageEvent) => void>();
+    let reconnectAttempts = 0;
     const openListener: EventListener = () => {
       handleOpen();
     };
     const errorListener: EventListener = () => {
+      reconnectAttempts += 1;
+      if (reconnectAttempts >= MAX_SSE_RECONNECT_ATTEMPTS) {
+        source.close();
+        handleReconnectLimit();
+        return;
+      }
       handleError();
     };
 

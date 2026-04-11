@@ -416,9 +416,11 @@ export function ConfigurationPage(): JSX.Element {
     [configLoaded],
   );
   const currentProxyTimeoutTextFromQuery = useMemo(
-    () => (configSnapshot ? String(configSnapshot.proxy.timeout) : ''),
+    () => (configSnapshot?.proxy ? String(configSnapshot.proxy.timeout) : ''),
     [configSnapshot],
   );
+  const importWarnings = Array.isArray(importPreview?.warnings) ? importPreview.warnings : [];
+  const exportWarnings = Array.isArray(exportPreview?.warnings) ? exportPreview.warnings : [];
   const editorIsDirty = savedConfigText !== '' && configText !== '' && configText !== savedConfigText;
   const proxyTimeoutIsDirty = savedProxyTimeoutText !== '' && proxyTimeoutText !== '' && proxyTimeoutText !== savedProxyTimeoutText;
   const otelExportSupported = hasOtelExportableOutputs(configLoaded as LoggingConfig | null | undefined);
@@ -1295,11 +1297,11 @@ export function ConfigurationPage(): JSX.Element {
                   />
                 )}
 
-                {importPreview?.warnings.length ? (
+                {importWarnings.length > 0 ? (
                   <Notice tone="warning">
                     <strong>Translation warnings</strong>
                     <ul className={COMPACT_LIST_CLASS}>
-                      {importPreview.warnings.map((warning) => (
+                      {importWarnings.map((warning) => (
                         <li key={warning}>{warning}</li>
                       ))}
                     </ul>
@@ -1353,11 +1355,11 @@ export function ConfigurationPage(): JSX.Element {
                   <Notice tone="warning">Export preview unavailable.</Notice>
                 )}
 
-                {exportPreview?.warnings.length ? (
+                {exportWarnings.length > 0 ? (
                   <Notice tone="warning">
                     <strong>Export warnings</strong>
                     <ul className={COMPACT_LIST_CLASS}>
-                      {exportPreview.warnings.map((warning) => (
+                      {exportWarnings.map((warning) => (
                         <li key={warning}>{warning}</li>
                       ))}
                     </ul>

@@ -112,7 +112,10 @@ function collectOutputs(plugin: LoggingPluginDetailResponse | undefined) {
       return [];
     }
 
-    const httpRows = channel.remote.http.destinations.map((destination) => ({
+    const httpDestinations = Array.isArray(channel.remote?.http?.destinations) ? channel.remote.http.destinations : [];
+    const otlpDestinations = Array.isArray(channel.remote?.otlp?.destinations) ? channel.remote.otlp.destinations : [];
+    const sinkGroups = Array.isArray(channel.remote?.sinks) ? channel.remote.sinks : [];
+    const httpRows = httpDestinations.map((destination) => ({
       channel: channelName,
       kind: 'HTTP',
       id: destination.id ?? destination.url ?? '-',
@@ -125,7 +128,7 @@ function collectOutputs(plugin: LoggingPluginDetailResponse | undefined) {
       dropped: destination.droppedEvents,
     }));
 
-    const otlpRows = channel.remote.otlp.destinations.map((destination) => ({
+    const otlpRows = otlpDestinations.map((destination) => ({
       channel: channelName,
       kind: 'OTLP',
       id: destination.id ?? destination.url ?? '-',
@@ -138,8 +141,8 @@ function collectOutputs(plugin: LoggingPluginDetailResponse | undefined) {
       dropped: destination.droppedEvents,
     }));
 
-    const sinkRows = channel.remote.sinks.flatMap((sink) => (
-      sink.destinations.map((destination) => ({
+    const sinkRows = sinkGroups.flatMap((sink) => (
+      (Array.isArray(sink.destinations) ? sink.destinations : []).map((destination) => ({
         channel: channelName,
         kind: `Sink:${sink.type}`,
         id: destination.id ?? destination.url ?? sink.id,

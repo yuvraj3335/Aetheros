@@ -649,7 +649,7 @@ export function SetupPage(): JSX.Element {
   const { pushToast } = useOperatorUiState();
   const configQuery = useQuery(configQueryOptions());
   const configSnapshot = useMemo(() => asConfigSnapshot(configQuery.data), [configQuery.data]);
-  const proxyTarget = useMemo(() => readTrimmedString(configSnapshot?.proxy.target), [configSnapshot]);
+  const proxyTarget = useMemo(() => readTrimmedString(configSnapshot?.proxy?.target), [configSnapshot]);
   const liveLoggingConfig = useMemo(() => getLoggingConfig(configSnapshot), [configSnapshot]);
   const liveLoggingConfigKey = useMemo(
     () => safeJsonStringify(liveLoggingConfig),
