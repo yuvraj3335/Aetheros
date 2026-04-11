@@ -87,6 +87,7 @@
             "clientId": { "type": "string", "minLength": 1 },
             "clientSecret": { "type": "string", "minLength": 1 },
             "redirectUri": { "type": "string", "minLength": 1 },
+            "jwksUri": { "type": "string", "minLength": 1 },
             "scopes": {
               "type": "array",
               "items": { "type": "string", "minLength": 1 }

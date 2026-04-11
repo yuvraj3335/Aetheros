@@ -710,6 +710,7 @@ function validateAdminOidcConfig(config: unknown): ValidationError[] {
     clientId?: unknown;
     clientSecret?: unknown;
     redirectUri?: unknown;
+    jwksUri?: unknown;
     scopes?: unknown;
   };
   const errors: ValidationError[] = [];
@@ -750,6 +751,20 @@ function validateAdminOidcConfig(config: unknown): ValidationError[] {
       path: '/admin/oidc/redirectUri',
       message: 'must be an absolute http:// or https:// URL',
     });
+  }
+
+  if (oidcConfig.jwksUri !== undefined) {
+    if (!isNonEmptyString(oidcConfig.jwksUri)) {
+      errors.push({
+        path: '/admin/oidc/jwksUri',
+        message: 'must be a non-empty string',
+      });
+    } else if (!isValidAdminOidcUrl(oidcConfig.jwksUri, true)) {
+      errors.push({
+        path: '/admin/oidc/jwksUri',
+        message: 'must be an absolute http:// or https:// URL',
+      });
+    }
   }
 
   const scopes = oidcConfig.scopes;

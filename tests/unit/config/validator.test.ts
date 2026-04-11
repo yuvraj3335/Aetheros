@@ -529,6 +529,7 @@ describe('validateConfig', () => {
           clientId: 'operator-ui',
           clientSecret: 'oidc-client-secret',
           redirectUri: 'https://admin.example.com/admin/oidc/callback',
+          jwksUri: 'https://idp.example.com/.well-known/jwks.json',
           scopes: ['openid', 'profile', 'email'],
         },
       },
@@ -547,6 +548,7 @@ describe('validateConfig', () => {
           clientId: 'operator-ui',
           clientSecret: 'oidc-client-secret',
           redirectUri: 'javascript:alert(1)',
+          jwksUri: 'https://idp.example.com/.well-known/jwks.json?cache=bust',
           scopes: ['profile'],
         },
       },
@@ -560,6 +562,9 @@ describe('validateConfig', () => {
         }),
         expect.objectContaining({
           path: '/admin/oidc/redirectUri',
+        }),
+        expect.objectContaining({
+          path: '/admin/oidc/jwksUri',
         }),
         expect.objectContaining({
           path: '/admin/oidc/scopes',

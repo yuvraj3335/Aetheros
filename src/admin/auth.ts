@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type https from 'node:https';
 import tls from 'node:tls';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import * as oauth from 'oauth4webapi';
 import type { Logger } from 'pino';
 import type {
   AdminApiKeyConfig,
@@ -21,6 +22,7 @@ import {
   isAdminOidcConfigured,
   isAdminOidcPublicPath,
   readAdminOidcSessionIdentity,
+  resolveAdminOidcJwtVerificationMetadata,
   sanitizeAdminOidcConfig,
 } from './oidc-auth.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
@@ -33,7 +35,7 @@ declare module 'fastify' {
 
 export interface AdminRequestAuthIdentity {
   actor: string;
-  method: 'api-key' | 'mtls' | 'oidc-session';
+  method: 'api-key' | 'mtls' | 'oidc-bearer' | 'oidc-session';
   role: AdminAuthRole;
   keyName?: string;
   certificateCn?: string;
@@ -42,12 +44,14 @@ export interface AdminRequestAuthIdentity {
 type AdminAuthAttemptMethod =
   | 'api-key'
   | 'mtls'
+  | 'oidc-bearer'
   | 'oidc-session'
   | 'api-key-or-oidc'
   | 'api-key-or-mtls'
   | 'api-key-or-mtls-or-oidc';
 type AdminAuthFailureReason =
   | 'invalid-api-key'
+  | 'invalid-bearer-token'
   | 'missing-api-key'
   | 'missing-oidc-session'
   | 'missing-api-key-or-client-certificate'
@@ -115,6 +119,7 @@ const DEFAULT_ADMIN_AUTH_FAILURE_RATE_LIMIT = {
   windowMs: 300_000,
   maxFailures: 5,
 } as const;
+const ADMIN_OIDC_CLOCK_TOLERANCE_SECONDS = 30;
 const MUTATING_OPERATION_IDS = new Set([
   'updateConfig',
   'applyRecipe',
@@ -136,6 +141,7 @@ const AUTHENTICATED_OPERATION_IDS = new Set([
   ...MUTATING_OPERATION_IDS,
   'importConfig',
 ]);
+const oidcJwksCache = new Map<string, oauth.JWKSCacheInput>();
 
 export function registerAdminSecurity(
   app: FastifyInstance,
@@ -185,7 +191,7 @@ export function registerAdminSecurity(
     }
 
     const requesterIp = getRequesterIp(request);
-    const authAttempt = authenticateAdminRequest(request, security, adminConfig);
+    const authAttempt = await authenticateAdminRequest(request, security, adminConfig);
     if (authAttempt.identity) {
       if (rateLimit.authFailures.enabled) {
         authFailureRateLimiter.reset(requesterIp);
@@ -425,23 +431,41 @@ function getOperationId(request: FastifyRequest): string | undefined {
   return typeof schema?.operationId === 'string' ? schema.operationId : undefined;
 }
 
-function authenticateAdminRequest(
+async function authenticateAdminRequest(
   request: FastifyRequest,
   security: ResolvedAdminSecurityState,
   adminConfig: AdminConfig | undefined,
-): AdminAuthenticationAttempt {
-  const providedApiKey = extractProvidedApiKey(request);
-  if (providedApiKey) {
-    const matchedApiKey = security.apiKeys.find((apiKey) => secureEquals(apiKey.secret, providedApiKey));
-    if (matchedApiKey) {
+): Promise<AdminAuthenticationAttempt> {
+  const authorizationBearer = extractAuthorizationBearerToken(request);
+  const headerApiKey = extractHeaderApiKey(request);
+
+  const authorizationApiKeyIdentity = resolveApiKeyIdentity(authorizationBearer, security.apiKeys);
+  if (authorizationApiKeyIdentity) {
+    return {
+      identity: authorizationApiKeyIdentity,
+      attemptedMethod: 'api-key',
+    };
+  }
+
+  const headerApiKeyIdentity = resolveApiKeyIdentity(headerApiKey, security.apiKeys);
+  if (headerApiKeyIdentity) {
+    return {
+      identity: headerApiKeyIdentity,
+      attemptedMethod: 'api-key',
+    };
+  }
+
+  const jwtBearerCandidate = (
+    authorizationBearer && security.hasOidc && looksLikeJwtBearer(authorizationBearer)
+      ? authorizationBearer
+      : null
+  );
+  if (jwtBearerCandidate) {
+    const oidcBearerIdentity = await authenticateOidcBearerToken(jwtBearerCandidate, adminConfig);
+    if (oidcBearerIdentity) {
       return {
-        identity: {
-          actor: matchedApiKey.name,
-          method: 'api-key',
-          role: matchedApiKey.role,
-          keyName: matchedApiKey.name,
-        },
-        attemptedMethod: 'api-key',
+        identity: oidcBearerIdentity,
+        attemptedMethod: 'oidc-bearer',
       };
     }
   }
@@ -469,7 +493,7 @@ function authenticateAdminRequest(
       };
     }
 
-    if (!providedApiKey) {
+    if (!authorizationBearer && !headerApiKey) {
       const mtlsFailure = resolveMtlsFailure(request, {
         apiKeyFallbackAvailable: security.apiKeys.length > 0,
         oidcFallbackAvailable: security.hasOidc,
@@ -488,7 +512,9 @@ function authenticateAdminRequest(
     attemptedMethod: security.hasOidc
       ? (security.hasMtls ? 'api-key-or-mtls-or-oidc' : 'api-key-or-oidc')
       : 'api-key',
-    failureReason: providedApiKey
+    failureReason: jwtBearerCandidate
+      ? 'invalid-bearer-token'
+      : authorizationBearer || headerApiKey
       ? 'invalid-api-key'
       : security.hasOidc
         ? 'missing-oidc-session'
@@ -496,7 +522,7 @@ function authenticateAdminRequest(
   };
 }
 
-function extractProvidedApiKey(request: FastifyRequest): string | null {
+function extractAuthorizationBearerToken(request: FastifyRequest): string | null {
   const authorization = getSingleHeaderValue(request.headers.authorization);
   if (authorization) {
     const match = authorization.match(/^Bearer\s+(.+)$/i);
@@ -505,8 +531,95 @@ function extractProvidedApiKey(request: FastifyRequest): string | null {
     }
   }
 
+  return null;
+}
+
+function extractHeaderApiKey(request: FastifyRequest): string | null {
   const headerApiKey = getSingleHeaderValue(request.headers['x-api-key']);
   return headerApiKey?.trim().length ? headerApiKey.trim() : null;
+}
+
+function resolveApiKeyIdentity(
+  candidate: string | null,
+  apiKeys: ResolvedAdminApiKey[],
+): AdminRequestAuthIdentity | null {
+  if (!candidate) {
+    return null;
+  }
+
+  const matchedApiKey = apiKeys.find((apiKey) => secureEquals(apiKey.secret, candidate));
+  if (!matchedApiKey) {
+    return null;
+  }
+
+  return {
+    actor: matchedApiKey.name,
+    method: 'api-key',
+    role: matchedApiKey.role,
+    keyName: matchedApiKey.name,
+  };
+}
+
+function looksLikeJwtBearer(candidate: string): boolean {
+  return candidate.split('.').length === 3;
+}
+
+async function authenticateOidcBearerToken(
+  token: string,
+  adminConfig: AdminConfig | undefined,
+): Promise<AdminRequestAuthIdentity | null> {
+  const oidcConfig = adminConfig?.oidc;
+  if (!oidcConfig) {
+    return null;
+  }
+
+  try {
+    const verificationMetadata = await resolveAdminOidcJwtVerificationMetadata(oidcConfig);
+    const cacheKey = JSON.stringify([verificationMetadata.issuer, verificationMetadata.jwksUri]);
+    const jwksCache = oidcJwksCache.get(cacheKey) ?? {};
+
+    if (!oidcJwksCache.has(cacheKey)) {
+      oidcJwksCache.set(cacheKey, jwksCache);
+    }
+
+    const validationRequest = new Request('https://aetheros.invalid/admin', {
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+    });
+    const claims = await oauth.validateJwtAccessToken(
+      {
+        issuer: verificationMetadata.issuer,
+        jwks_uri: verificationMetadata.jwksUri,
+      },
+      validationRequest,
+      // Until P132-T3 introduces dedicated claim mapping, the configured OIDC
+      // client is the only stable audience identifier available for admin tokens.
+      oidcConfig.clientId,
+      {
+        [oauth.allowInsecureRequests]: (
+          verificationMetadata.issuer.startsWith('http://')
+          || verificationMetadata.jwksUri.startsWith('http://')
+        ),
+        [oauth.clockTolerance]: ADMIN_OIDC_CLOCK_TOLERANCE_SECONDS,
+        [oauth.jwksCache]: jwksCache,
+      },
+    );
+
+    if (typeof claims.sub !== 'string' || claims.sub.length === 0) {
+      return null;
+    }
+
+    return {
+      actor: claims.sub,
+      method: 'oidc-bearer',
+      // P132-T3 introduces configurable claim-to-role mapping. Until then,
+      // verified bearer tokens mirror the admin-scoped browser session flow.
+      role: 'admin',
+    };
+  } catch {
+    return null;
+  }
 }
 
 function extractMtlsIdentity(request: FastifyRequest): AdminRequestAuthIdentity | null {
@@ -663,19 +776,19 @@ function getSingleHeaderValue(value: string | string[] | undefined): string | un
 
 function buildAuthFailureMessage(security: ResolvedAdminSecurityState): string {
   if (security.hasOidc && security.apiKeys.length === 0 && !security.hasMtls) {
-    return 'Admin API authentication required via OIDC session';
+    return 'Admin API authentication required via Bearer token or OIDC session';
   }
 
   if (security.hasOidc && security.apiKeys.length > 0 && security.hasMtls) {
-    return 'Admin API authentication required via API key, OIDC session, or trusted client certificate';
+    return 'Admin API authentication required via API key, Bearer token, OIDC session, or trusted client certificate';
   }
 
   if (security.hasOidc && security.hasMtls) {
-    return 'Admin API authentication required via OIDC session or trusted client certificate';
+    return 'Admin API authentication required via Bearer token, OIDC session, or trusted client certificate';
   }
 
   if (security.hasOidc && security.apiKeys.length > 0) {
-    return 'Admin API authentication required via API key or OIDC session';
+    return 'Admin API authentication required via API key, Bearer token, or OIDC session';
   }
 
   if (security.apiKeys.length > 0 && security.hasMtls) {

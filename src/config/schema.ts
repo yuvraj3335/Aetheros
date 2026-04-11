@@ -55,6 +55,7 @@ export interface AdminOidcConfig {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  jwksUri?: string;
   scopes?: string[];
 }
 

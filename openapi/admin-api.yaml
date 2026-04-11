@@ -1272,7 +1272,7 @@ components:
     AdminApiKeyBearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: API key
+      bearerFormat: API key or JWT
     AdminApiKeyHeaderAuth:
       type: apiKey
       in: header
@@ -1588,6 +1588,9 @@ components:
           type: string
           minLength: 1
         redirectUri:
+          type: string
+          minLength: 1
+        jwksUri:
           type: string
           minLength: 1
         scopes:

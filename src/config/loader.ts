@@ -597,6 +597,7 @@ function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined
   const clientId = typeof rawOidc.clientId === 'string' ? rawOidc.clientId.trim() : '';
   const clientSecret = typeof rawOidc.clientSecret === 'string' ? rawOidc.clientSecret : '';
   const redirectUri = typeof rawOidc.redirectUri === 'string' ? rawOidc.redirectUri.trim() : '';
+  const jwksUri = typeof rawOidc.jwksUri === 'string' ? rawOidc.jwksUri.trim() : '';
   const scopes = Array.isArray(rawOidc.scopes)
     ? rawOidc.scopes
       .filter((scope): scope is string => typeof scope === 'string')
@@ -604,7 +605,7 @@ function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined
       .filter((scope) => scope.length > 0)
     : [];
 
-  if (!issuerUrl && !clientId && !clientSecret && !redirectUri && scopes.length === 0) {
+  if (!issuerUrl && !clientId && !clientSecret && !redirectUri && !jwksUri && scopes.length === 0) {
     return undefined;
   }
 
@@ -613,6 +614,7 @@ function normalizeAdminOidcConfig(rawOidc: unknown): AdminOidcConfig | undefined
     ...(clientId ? { clientId } : {}),
     ...(clientSecret ? { clientSecret } : {}),
     ...(redirectUri ? { redirectUri } : {}),
+    ...(jwksUri ? { jwksUri } : {}),
     ...(scopes.length > 0 ? { scopes } : {}),
   } as AdminOidcConfig;
 }
@@ -632,6 +634,7 @@ function shouldOmitEmptyAdminOidcConfig(rawOidc: unknown): boolean {
     && rawOidc.clientId === undefined
     && rawOidc.clientSecret === undefined
     && rawOidc.redirectUri === undefined
+    && rawOidc.jwksUri === undefined
     && (scopes === undefined || (Array.isArray(scopes) && scopes.length === 0));
 }
 

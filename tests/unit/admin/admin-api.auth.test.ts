@@ -1,3 +1,6 @@
+import { createSign, generateKeyPairSync, type KeyObject } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createGeneratedTlsAssets,
@@ -8,25 +11,234 @@ import {
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
+interface OidcJwtIssuerHarness {
+  issuerUrl: string;
+  jwksUri: string;
+  discoveryJwksUri: string;
+  issueToken(options?: {
+    audience?: string;
+    clientId?: string;
+    expiresAt?: number;
+    issuedAt?: number;
+    issuer?: string;
+    kid?: string;
+    privateKey?: KeyObject;
+    subject?: string;
+  }): string;
+  issueInvalidSignatureToken(options?: {
+    audience?: string;
+    clientId?: string;
+    expiresAt?: number;
+    issuedAt?: number;
+    issuer?: string;
+    kid?: string;
+    subject?: string;
+  }): string;
+  close(): Promise<void>;
+}
+
+function encodeJwtSegment(value: object): string {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+function signJwt(header: object, payload: object, privateKey: KeyObject): string {
+  const encodedHeader = encodeJwtSegment(header);
+  const encodedPayload = encodeJwtSegment(payload);
+  const signingInput = `${encodedHeader}.${encodedPayload}`;
+  const signer = createSign('RSA-SHA256');
+  signer.update(signingInput);
+  signer.end();
+
+  return `${signingInput}.${signer.sign(privateKey).toString('base64url')}`;
+}
+
+async function createOidcJwtIssuerHarness(options?: {
+  advertisedJwksPath?: string;
+}): Promise<OidcJwtIssuerHarness> {
+  const primaryKeyPair = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+  });
+  const alternateKeyPair = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+  });
+  const keyId = 'admin-signing-key';
+  const alternateKeyId = 'advertised-key';
+  const primaryJwk = {
+    ...(primaryKeyPair.publicKey.export({ format: 'jwk' }) as JsonWebKey),
+    use: 'sig',
+    alg: 'RS256',
+    kid: keyId,
+  };
+  const alternateJwk = {
+    ...(alternateKeyPair.publicKey.export({ format: 'jwk' }) as JsonWebKey),
+    use: 'sig',
+    alg: 'RS256',
+    kid: alternateKeyId,
+  };
+
+  let issuerUrl = '';
+  let discoveryJwksUri = '';
+  const advertisedJwksPath = options?.advertisedJwksPath ?? '/jwks';
+  const server = createServer((request, response) => {
+    const pathname = request.url ? new URL(request.url, 'http://127.0.0.1').pathname : '/';
+
+    if (pathname === '/.well-known/openid-configuration') {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({
+        issuer: issuerUrl,
+        jwks_uri: discoveryJwksUri,
+      }));
+      return;
+    }
+
+    if (pathname === '/jwks') {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({
+        keys: [primaryJwk],
+      }));
+      return;
+    }
+
+    if (pathname === advertisedJwksPath && advertisedJwksPath !== '/jwks') {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({
+        keys: [alternateJwk],
+      }));
+      return;
+    }
+
+    response.writeHead(404, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({
+      error: 'not_found',
+    }));
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+
+  const address = server.address() as AddressInfo | null;
+  if (!address) {
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
+    throw new Error('Failed to start test OIDC issuer');
+  }
+
+  issuerUrl = `http://127.0.0.1:${address.port}`;
+  const jwksUri = `${issuerUrl}/jwks`;
+  discoveryJwksUri = `${issuerUrl}${advertisedJwksPath}`;
+
+  const issueToken = (tokenOptions?: {
+    audience?: string;
+    clientId?: string;
+    expiresAt?: number;
+    issuedAt?: number;
+    issuer?: string;
+    kid?: string;
+    privateKey?: KeyObject;
+    subject?: string;
+  }): string => {
+    const now = Math.floor(Date.now() / 1000);
+    const issuedAt = tokenOptions?.issuedAt ?? now;
+    const expiresAt = tokenOptions?.expiresAt ?? (issuedAt + 600);
+    const clientId = tokenOptions?.clientId ?? 'operator-ui';
+    const subject = tokenOptions?.subject ?? 'oidc-bearer-user';
+
+    return signJwt(
+      {
+        alg: 'RS256',
+        typ: 'at+jwt',
+        kid: tokenOptions?.kid ?? keyId,
+      },
+      {
+        iss: tokenOptions?.issuer ?? issuerUrl,
+        aud: tokenOptions?.audience ?? clientId,
+        sub: subject,
+        exp: expiresAt,
+        iat: issuedAt,
+        jti: `${subject}-${issuedAt}`,
+        client_id: clientId,
+      },
+      tokenOptions?.privateKey ?? primaryKeyPair.privateKey,
+    );
+  };
+
+  return {
+    issuerUrl,
+    jwksUri,
+    discoveryJwksUri,
+    issueToken,
+    issueInvalidSignatureToken(tokenOptions) {
+      return issueToken({
+        ...tokenOptions,
+        privateKey: alternateKeyPair.privateKey,
+      });
+    },
+    close() {
+      return new Promise<void>((resolve, reject) => {
+        server.close((error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+
+          resolve();
+        });
+      });
+    },
+  };
+}
+
 describe('Admin API auth', () => {
   let harness: AdminApiHarness;
   let tlsAssets: GeneratedTlsAssets | null;
+  let oidcIssuer: OidcJwtIssuerHarness | null;
 
   beforeEach(async () => {
     harness = await createAdminApiHarness();
     tlsAssets = null;
+    oidcIssuer = null;
   });
 
   afterEach(async () => {
     await harness.cleanup();
     tlsAssets?.cleanup();
+    if (oidcIssuer) {
+      await oidcIssuer.close();
+    }
     tlsAssets = null;
+    oidcIssuer = null;
   });
 
   function bearerHeaders(token: string): Record<string, string> {
     return {
       authorization: `Bearer ${token}`,
     };
+  }
+
+  async function restartWithOidcBearer(options?: {
+    jwksUri?: string;
+  }): Promise<void> {
+    if (!oidcIssuer) {
+      throw new Error('OIDC issuer test harness is not configured');
+    }
+
+    delete harness.config.admin.auth;
+    delete harness.config.admin.rateLimit;
+    harness.config.admin.oidc = {
+      issuerUrl: oidcIssuer.issuerUrl,
+      clientId: 'operator-ui',
+      clientSecret: 'oidc-client-secret',
+      redirectUri: 'https://admin.example.com/admin/oidc/callback',
+      scopes: ['openid', 'profile', 'email'],
+      ...(options?.jwksUri ? { jwksUri: options.jwksUri } : {}),
+    };
+    await harness.restartAdmin();
   }
 
   async function restartWithApiKey(options?: {
@@ -285,6 +497,125 @@ service:
       },
     });
     expect(rotated.statusCode).toBe(201);
+  });
+
+  it('accepts verified OIDC bearer tokens for mutating routes when jwksUri is configured', async () => {
+    oidcIssuer = await createOidcJwtIssuerHarness({
+      advertisedJwksPath: '/advertised-jwks',
+    });
+    await restartWithOidcBearer({
+      jwksUri: oidcIssuer.jwksUri,
+    });
+    harness.adminAuditLogger.info.mockClear();
+
+    const response = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      headers: bearerHeaders(oidcIssuer.issueToken()),
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(harness.proxyUpdateSpy).toHaveBeenCalledWith({ timeout: 5000 });
+    expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.success',
+        actor: 'oidc-bearer-user',
+        authMethod: 'oidc-bearer',
+        authRole: 'admin',
+      }),
+      'Admin authentication succeeded',
+    );
+  });
+
+  it('accepts OIDC bearer tokens that expired within the 30 second clock tolerance', async () => {
+    oidcIssuer = await createOidcJwtIssuerHarness();
+    await restartWithOidcBearer();
+    const now = Math.floor(Date.now() / 1000);
+
+    const response = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      headers: bearerHeaders(oidcIssuer.issueToken({
+        issuedAt: now - 120,
+        expiresAt: now - 15,
+      })),
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(harness.proxyUpdateSpy).toHaveBeenCalledWith({ timeout: 5000 });
+  });
+
+  it('rejects OIDC bearer tokens that expired outside the 30 second clock tolerance', async () => {
+    oidcIssuer = await createOidcJwtIssuerHarness();
+    await restartWithOidcBearer();
+    harness.adminAuditLogger.warn.mockClear();
+    const now = Math.floor(Date.now() / 1000);
+
+    const response = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      headers: bearerHeaders(oidcIssuer.issueToken({
+        issuedAt: now - 240,
+        expiresAt: now - 90,
+      })),
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toEqual({
+      error: 'Admin API authentication required via Bearer token or OIDC session',
+    });
+    expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
+    expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.failure',
+        attemptedMethod: 'api-key-or-oidc',
+        reason: 'invalid-bearer-token',
+      }),
+      'Admin authentication failed',
+    );
+  });
+
+  it('rejects OIDC bearer tokens with an invalid signature', async () => {
+    oidcIssuer = await createOidcJwtIssuerHarness();
+    await restartWithOidcBearer();
+    harness.adminAuditLogger.warn.mockClear();
+
+    const response = await harness.admin.fastify.inject({
+      method: 'PUT',
+      url: '/config',
+      headers: bearerHeaders(oidcIssuer.issueInvalidSignatureToken()),
+      payload: {
+        proxy: {
+          timeout: 5000,
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
+    expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auditEvent: 'admin.auth.failure',
+        attemptedMethod: 'api-key-or-oidc',
+        reason: 'invalid-bearer-token',
+      }),
+      'Admin authentication failed',
+    );
   });
 
   it('can require authentication for read routes', async () => {
@@ -580,6 +911,7 @@ service:
       clientId: 'operator-ui',
       clientSecret: 'oidc-client-secret',
       redirectUri: 'https://admin.example.com/admin/oidc/callback',
+      jwksUri: 'https://idp.example.com/.well-known/jwks.json',
       scopes: ['openid', 'profile', 'email'],
     };
     await harness.restartAdmin();
@@ -610,6 +942,7 @@ service:
       clientId: 'operator-ui',
       clientSecret: '[REDACTED]',
       redirectUri: 'https://admin.example.com/admin/oidc/callback',
+      jwksUri: 'https://idp.example.com/.well-known/jwks.json',
       scopes: ['openid', 'profile', 'email'],
     });
   });

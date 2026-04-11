@@ -321,6 +321,7 @@ admin:
     clientId: 'operator-ui'
     clientSecret: 'oidc-client-secret'
     redirectUri: 'https://admin.example.com/admin/oidc/callback'
+    jwksUri: ' https://idp.example.com/.well-known/jwks.json '
     scopes:
       - 'openid'
       - ' profile '
@@ -334,6 +335,7 @@ admin:
       clientId: 'operator-ui',
       clientSecret: 'oidc-client-secret',
       redirectUri: 'https://admin.example.com/admin/oidc/callback',
+      jwksUri: 'https://idp.example.com/.well-known/jwks.json',
       scopes: ['openid', 'profile', 'email'],
     });
 

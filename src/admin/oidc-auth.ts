@@ -54,6 +54,11 @@ export interface AdminOidcSessionIdentity {
   name?: string;
 }
 
+export interface AdminOidcJwtVerificationMetadata {
+  issuer: string;
+  jwksUri: string;
+}
+
 interface RegisterAdminOidcRoutesOptions {
   getAdminConfig: () => AdminConfig | undefined;
   logger?: Logger;
@@ -274,6 +279,27 @@ export function sanitizeAdminOidcConfig(oidcConfig: AdminOidcConfig): AdminOidcC
   };
 }
 
+export async function resolveAdminOidcJwtVerificationMetadata(
+  oidcConfig: AdminOidcConfig,
+): Promise<AdminOidcJwtVerificationMetadata> {
+  const provider = await getOidcConfiguration(oidcConfig);
+  const serverMetadata = provider.serverMetadata();
+  const issuer = typeof serverMetadata.issuer === 'string' && serverMetadata.issuer.length > 0
+    ? serverMetadata.issuer
+    : oidcConfig.issuerUrl;
+  const jwksUri = oidcConfig.jwksUri
+    ?? (typeof serverMetadata.jwks_uri === 'string' ? serverMetadata.jwks_uri : '');
+
+  if (!jwksUri) {
+    throw new Error('OIDC provider metadata did not include jwks_uri and admin.oidc.jwksUri is not configured');
+  }
+
+  return {
+    issuer,
+    jwksUri,
+  };
+}
+
 export function readAdminOidcSessionIdentity(
   request: FastifyRequest,
   adminConfig: AdminConfig | undefined,
@@ -351,6 +377,14 @@ async function getOidcConfiguration(oidcConfig: AdminOidcConfig): Promise<oidc.C
       redirect_uris: [oidcConfig.redirectUri],
       response_types: ['code'],
     },
+    undefined,
+    {
+      ...(shouldAllowInsecureAdminOidcRequests(oidcConfig)
+        ? {
+          execute: [oidc.allowInsecureRequests],
+        }
+        : {}),
+    },
   ).catch((error) => {
     oidcDiscoveryCache.delete(cacheKey);
     throw error;
@@ -394,6 +428,22 @@ function normalizeSessionLifetimeSeconds(expiresIn: number | undefined): number 
 function shouldUseSecureAdminOidcCookie(oidcConfig: AdminOidcConfig): boolean {
   try {
     return new URL(oidcConfig.redirectUri).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function shouldAllowInsecureAdminOidcRequests(oidcConfig: AdminOidcConfig): boolean {
+  return isHttpUrl(oidcConfig.issuerUrl) || isHttpUrl(oidcConfig.jwksUri);
+}
+
+function isHttpUrl(value: string | undefined): boolean {
+  if (typeof value !== 'string' || value.length === 0) {
+    return false;
+  }
+
+  try {
+    return new URL(value).protocol === 'http:';
   } catch {
     return false;
   }

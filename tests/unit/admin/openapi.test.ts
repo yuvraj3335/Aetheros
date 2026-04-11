@@ -177,7 +177,7 @@ describe('admin OpenAPI integration', () => {
     expect(res.json()).toMatchObject({
       components: {
         securitySchemes: {
-          AdminApiKeyBearerAuth: { type: 'http', scheme: 'bearer' },
+          AdminApiKeyBearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'API key or JWT' },
           AdminApiKeyHeaderAuth: { type: 'apiKey', in: 'header', name: 'X-API-Key' },
           AdminMutualTlsAuth: { type: 'mutualTLS' },
         },
@@ -261,6 +261,10 @@ describe('admin OpenAPI integration', () => {
                 minLength: 1,
               }),
               redirectUri: expect.objectContaining({
+                type: 'string',
+                minLength: 1,
+              }),
+              jwksUri: expect.objectContaining({
                 type: 'string',
                 minLength: 1,
               }),

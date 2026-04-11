@@ -98,7 +98,10 @@ describe('admin OIDC login flow', () => {
       expect.objectContaining({
         client_secret: 'oidc-client-secret',
         redirect_uris: ['https://admin.example.com/admin/oidc/callback'],
+        response_types: ['code'],
       }),
+      undefined,
+      {},
     );
     expect(vi.mocked(oidc.calculatePKCECodeChallenge)).toHaveBeenCalledWith('pkce-verifier');
 

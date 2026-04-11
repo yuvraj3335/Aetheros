@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-11 · **Active task:** P132-T2
+> **Updated:** 2026-04-11 · **Active task:** P132-T3
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -50,6 +50,7 @@
 <!-- Changed 2026-04-11: completed P131-T3 by gating translated config imports behind a live diff-review dialog before the draft is accepted into the Configuration import workspace; advanced the active task to P131-T4. -->
 <!-- Changed 2026-04-11: completed P131-T4 by adding a first-class /ui/rules sidebar route backed by the shared rules CRUD/test workspace, updating rule-focused guidance links, and advancing the active task to P132-T1. -->
 <!-- Changed 2026-04-11: completed P132-T1 by adding OIDC discovery/PKCE login routes, signed browser session cookies, admin.oidc config redaction/validation, and advancing the active task to P132-T2. -->
+<!-- Changed 2026-04-11: completed P132-T2 by accepting verified OIDC JWT bearer tokens alongside API keys and browser sessions, adding configurable admin.oidc.jwksUri overrides plus 30-second clock tolerance, and advancing the active task to P132-T3. -->
 
 ---
 
