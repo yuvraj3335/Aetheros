@@ -1,6 +1,11 @@
 import type { RuleConfig } from '../config/schema.js';
 import type { Plugin, PluginConfig } from '../plugins/plugin.interface.js';
-import { compileMatcher, type CompiledMatcher, type MatchContext } from './matchers.js';
+import {
+  compileMatcher,
+  createPathMatcherCache,
+  type CompiledMatcher,
+  type MatchContext,
+} from './matchers.js';
 
 /**
  * A compiled rule: the original config + a pre-compiled matcher.
@@ -57,6 +62,7 @@ export class RuleEngine {
 
   constructor(rules: RuleConfig[], previousStats?: Map<string, { totalMatches: number; lastMatchAt: number | null }>) {
     const seenIds = new Map<string, number>();
+    const pathMatcherCache = createPathMatcherCache();
     this.compiledRules = rules.map((rule, index) => {
       const id = rule.id ?? `rule-${index}`;
       const occurrence = seenIds.get(id) ?? 0;
@@ -67,7 +73,7 @@ export class RuleEngine {
         id,
         plugin: rule.plugin,
         raw: rule,
-        matcher: compileMatcher(rule.match),
+        matcher: compileMatcher(rule.match, { pathMatcherCache }),
         config: rule.config,
         enabled: rule.enabled !== false,
         totalMatches: prev?.totalMatches ?? 0,

@@ -5,6 +5,7 @@ import {
   compileHeaderMatcher,
   compileClientIpMatcher,
   compileMatcher,
+  createPathMatcherCache,
   type MatchContext,
 } from '../../../src/rules/matchers.js';
 
@@ -73,6 +74,30 @@ describe('compilePathMatcher', () => {
   it('should treat malformed encoded path segments as non-matches', () => {
     const fn = compilePathMatcher('/api/users/:name');
     expect(fn(makeCtx({ path: '/api/users/%E0%A4%A' }))).toBe(false);
+  });
+
+  it('reuses cached compiled matchers for identical path patterns', () => {
+    const cache = createPathMatcherCache();
+
+    const first = compilePathMatcher('/api/users/:id', { pathMatcherCache: cache });
+    const second = compilePathMatcher('/api/users/:id', { pathMatcherCache: cache });
+
+    expect(second).toBe(first);
+  });
+
+  it('evicts the least recently used compiled matcher when the cache limit is reached', () => {
+    const cache = createPathMatcherCache(2);
+
+    const first = compilePathMatcher('/orders/:id', { pathMatcherCache: cache });
+    const second = compilePathMatcher('/health', { pathMatcherCache: cache });
+    compilePathMatcher('/orders/:id', { pathMatcherCache: cache });
+    compilePathMatcher('/metrics', { pathMatcherCache: cache });
+
+    const retained = compilePathMatcher('/orders/:id', { pathMatcherCache: cache });
+    const evicted = compilePathMatcher('/health', { pathMatcherCache: cache });
+
+    expect(retained).toBe(first);
+    expect(evicted).not.toBe(second);
   });
 });
 

@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-12
 > **Current Phase:** P95 — Code quality and maintainability hardening
-> **Current Task:** P95-T1 — Rules engine ReDoS + regex caching
-> **Overall Status:** 13 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P95-T2 — Codebase `as unknown as T` audit
+> **Overall Status:** 12 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -20,7 +20,7 @@
 | P87 | SSRF and input validation hardening | 0 |
 | P88 | React UI robustness and error resilience | 0 |
 | P94 | Dependency security patching | 1 |
-| P95 | Code quality and maintainability hardening | 3 |
+| P95 | Code quality and maintainability hardening | 2 |
 | P96 | Developer tooling and lint hardening | 2 |
 | P97 | Performance optimization | 2 |
 | P98 | API error standardization + syntax highlighting | 1 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 13 |
+| Total | Active roadmap | 12 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P95-T1 Rules engine ReDoS + regex caching | done | 2026-04-12 | 2026-04-12 | `src/rules/{engine,matchers}.ts`, `tests/unit/rules/{engine-cache,matchers,matchers-safety}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/rules/matchers.test.ts tests/unit/rules/matchers-safety.test.ts tests/unit/rules/engine.test.ts tests/unit/rules/engine-cache.test.ts`; `npm test` | Added `safe-regex2` validation for generated glob-path regexes, introduced a bounded per-engine LRU path-matcher cache so duplicate rule patterns compile once per rule-set generation, proved the cache resets when the rule engine rebuilds, and advanced the roadmap to `P95-T2`. |
 | P83-T3 Stale path and change-log cleanup | done | 2026-04-12 | 2026-04-12 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `rg -n "src/ui/operator-ui|<!--" docs/UI_BACKEND_ARCHITECTURE.md`; `npm run lint`; `npm run build` | Removed the last active-doc legacy operator UI path reference, moved the embedded architecture change-log comments into a dedicated appendix, advanced the roadmap to `P95-T1`, and closed the `P83` documentation-cleanup phase. |
 | P107-T2 Config validation + rule engine metrics | done | 2026-04-12 | 2026-04-12 | `src/{admin/{bootstrap,context,services/{config,metrics,plugins,rules}}.ts,cli/commands/start.ts,config/loader.ts,core/{policy-resolution,server}.ts,telemetry/runtime-metrics.ts}`, `tests/{integration/admin-api.test.ts,unit/{admin/admin-api.metrics.test.ts,cli/start-command.test.ts,core/{runtime-metrics,server-config}.test.ts}}` | `npx vitest run tests/unit/core/runtime-metrics.test.ts tests/unit/core/server-config.test.ts tests/unit/admin/admin-api.metrics.test.ts tests/unit/cli/start-command.test.ts tests/integration/admin-api.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a shared runtime metrics collector for config/rule observability, recorded bootstrap config-load and validation failures plus per-request rule-evaluation latency and logging-policy cache hits/misses, counted successful config apply/rollback mutations across the admin control plane, and exported the new series through `/metrics`, `/metrics/json`, and the existing `metrics-snapshot` SSE payload path. |
 | P107-T1 Request/response metrics aggregation + export | done | 2026-04-12 | 2026-04-12 | `src/{core/{context,pipeline,proxy,request-metrics,server}.ts,admin/{bootstrap,context,services/metrics}.ts,cli/commands/start.ts,plugins/logging/simulation.ts}`, `tests/{integration/admin-api.test.ts,unit/{admin/admin-api.metrics.test.ts,core/{body-handling,context,hook-timeout,pipeline,request-metrics}.test.ts,plugins/logging/{plugin-hooks,plugin-lifecycle,plugin-test-helpers,processors}.test.ts}}` | `npx vitest run tests/unit/core/request-metrics.test.ts tests/unit/core/context.test.ts tests/unit/core/pipeline.test.ts tests/unit/admin/admin-api.metrics.test.ts`; `npx vitest run tests/integration/admin-api.test.ts`; `npx vitest run tests/unit/cli/start-command.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a bounded proxy-side request metrics collector for request rate, latency/body-size distributions, error-category totals, and per-hook timings; merged the new series into `/metrics`, `/metrics/json`, and the existing `metrics-snapshot` SSE payload; and verified the export fills with live proxied traffic without introducing high-cardinality labels. |
@@ -156,7 +157,7 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P95-T1 Rules engine ReDoS + regex caching | pending | — | `matchers.ts:44` — no `safe-regex2`; no caching (recompiles per request) |
+| P95-T1 Rules engine ReDoS + regex caching | done | — | `matchers.ts` now validates generated glob regexes with `safe-regex2`, reuses compiled path matchers through a per-engine LRU cache, and refreshes that cache automatically whenever the rule engine rebuilds on rule changes |
 | P95-T2 Codebase `as unknown as T` audit | pending | P85-T4 | 38 occurrences across 13+ files |
 | P95-T3 Large file decomposition | pending | P95-T2 | Files >1000 LOC: `setup-page.tsx` (2029), `preflight.ts` (1367), `loader.ts` (717 — growing) |
 

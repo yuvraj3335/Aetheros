@@ -1,5 +1,6 @@
 import { match } from 'path-to-regexp';
 import ipaddr from 'ipaddr.js';
+import safeRegex from 'safe-regex2';
 import type { RuleMatch } from '../config/schema.js';
 
 /**
@@ -26,6 +27,60 @@ export interface CompiledMatcher {
 
 type ParsedIpAddress = ipaddr.IPv4 | ipaddr.IPv6;
 type ParsedIpRange = [ParsedIpAddress, number];
+type PathMatcherCacheEntry = MatcherFn;
+
+const DEFAULT_PATH_MATCHER_CACHE_LIMIT = 256;
+
+export interface PathMatcherCache {
+  get(pattern: string): PathMatcherCacheEntry | undefined;
+  set(pattern: string, matcher: PathMatcherCacheEntry): void;
+}
+
+interface CompileMatcherOptions {
+  pathMatcherCache?: PathMatcherCache;
+}
+
+class LruPathMatcherCache implements PathMatcherCache {
+  private readonly entries = new Map<string, PathMatcherCacheEntry>();
+  private readonly maxEntries: number;
+
+  constructor(maxEntries = DEFAULT_PATH_MATCHER_CACHE_LIMIT) {
+    this.maxEntries = Number.isInteger(maxEntries) && maxEntries > 0
+      ? maxEntries
+      : DEFAULT_PATH_MATCHER_CACHE_LIMIT;
+  }
+
+  get(pattern: string): PathMatcherCacheEntry | undefined {
+    const matcher = this.entries.get(pattern);
+    if (!matcher) {
+      return undefined;
+    }
+
+    this.entries.delete(pattern);
+    this.entries.set(pattern, matcher);
+    return matcher;
+  }
+
+  set(pattern: string, matcher: PathMatcherCacheEntry): void {
+    if (this.entries.has(pattern)) {
+      this.entries.delete(pattern);
+    }
+
+    this.entries.set(pattern, matcher);
+    if (this.entries.size <= this.maxEntries) {
+      return;
+    }
+
+    const oldestPattern = this.entries.keys().next().value;
+    if (oldestPattern !== undefined) {
+      this.entries.delete(oldestPattern);
+    }
+  }
+}
+
+export function createPathMatcherCache(maxEntries = DEFAULT_PATH_MATCHER_CACHE_LIMIT): PathMatcherCache {
+  return new LruPathMatcherCache(maxEntries);
+}
 
 function escapeRegExp(value: string): string {
   return value.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');
@@ -37,11 +92,19 @@ function compileGlobPathMatcher(pattern: string): MatcherFn {
   regexSource = regexSource.replace(/\*/g, '__SINGLE_STAR__');
 
   // `/api/**` should match both `/api` and deeper descendants.
-  regexSource = regexSource.replace(/\/__DOUBLE_STAR__/g, '(?:/.*)?');
+  regexSource = regexSource.replace(/\/__DOUBLE_STAR__/g, '(?:|/.*)');
   regexSource = regexSource.replace(/__DOUBLE_STAR__/g, '.*');
   regexSource = regexSource.replace(/__SINGLE_STAR__/g, '[^/]+');
 
-  const regex = new RegExp(`^${regexSource}$`);
+  const regexPattern = `^${regexSource}$`;
+  if (!safeRegex(regexPattern)) {
+    throw new Error(
+      `Unsafe rule path glob "${pattern}": generated regex may cause catastrophic backtracking (ReDoS). ` +
+      'Please simplify the path pattern.',
+    );
+  }
+
+  const regex = new RegExp(regexPattern);
   return (ctx) => regex.test(ctx.path);
 }
 
@@ -56,19 +119,28 @@ function compileGlobPathMatcher(pattern: string): MatcherFn {
  *   '/api/users/:id'     — parameterized
  *   '/api/{*rest}'       — wildcard (matches /api/anything/nested)
  */
-export function compilePathMatcher(pattern: string): MatcherFn {
-  if (pattern.includes('*') && !pattern.includes(':') && !pattern.includes('{')) {
-    return compileGlobPathMatcher(pattern);
+export function compilePathMatcher(pattern: string, options: CompileMatcherOptions = {}): MatcherFn {
+  const cachedMatcher = options.pathMatcherCache?.get(pattern);
+  if (cachedMatcher) {
+    return cachedMatcher;
   }
 
-  const fn = match(pattern, { decode: decodeURIComponent });
-  return (ctx) => {
-    try {
-      return fn(ctx.path) !== false;
-    } catch {
-      return false;
-    }
-  };
+  let matcherFn: MatcherFn;
+  if (pattern.includes('*') && !pattern.includes(':') && !pattern.includes('{')) {
+    matcherFn = compileGlobPathMatcher(pattern);
+  } else {
+    const fn = match(pattern, { decode: decodeURIComponent });
+    matcherFn = (ctx) => {
+      try {
+        return fn(ctx.path) !== false;
+      } catch {
+        return false;
+      }
+    };
+  }
+
+  options.pathMatcherCache?.set(pattern, matcherFn);
+  return matcherFn;
 }
 
 // ─── Method Matcher ──────────────────────────────────────────────────────────
@@ -202,13 +274,13 @@ function normalizeIpRange(range: ParsedIpRange): ParsedIpRange {
  * All conditions are AND-ed: path AND methods AND headers AND clientIp.
  * If a condition is not specified, it matches everything.
  */
-export function compileMatcher(ruleMatch: RuleMatch): CompiledMatcher {
+export function compileMatcher(ruleMatch: RuleMatch, options: CompileMatcherOptions = {}): CompiledMatcher {
   const matchers: MatcherFn[] = [];
 
   // Path matcher(s)
   if (ruleMatch.path) {
     const patterns = Array.isArray(ruleMatch.path) ? ruleMatch.path : [ruleMatch.path];
-    const pathMatchers = patterns.map(compilePathMatcher);
+    const pathMatchers = patterns.map((pattern) => compilePathMatcher(pattern, options));
     // Any path pattern matches (OR within path patterns)
     matchers.push((ctx) => pathMatchers.some((fn) => fn(ctx)));
   }
