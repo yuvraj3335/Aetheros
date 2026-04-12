@@ -217,9 +217,45 @@ describe('fleet CLI command', () => {
 
     expect(apiRequestMock).not.toHaveBeenCalled();
     expect(cliOutput.getStderr()).toContain(
-      `Error: Unsupported admin URL protocol "ftp:" on line 1 of "${targetsFile}". Use http:// or https://.`,
+      `Error: Invalid admin URL on line 1 of "${targetsFile}": Admin API URL must use http:// or https:// (received "ftp:").`,
     );
     expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+
+  it('passes --insecure through to every fleet admin request', async () => {
+    const targetsFile = writeTempFile('targets.txt', 'https://secure.example.com:9443\n');
+    apiRequestMock.mockResolvedValue({
+      statusCode: 200,
+      data: {
+        status: 'ok',
+        uptime: 30_000,
+        plugins: 1,
+        upstreamReachable: true,
+      },
+    });
+
+    const program = new Command();
+    registerFleetCommand(program);
+
+    await program.parseAsync([
+      'node',
+      'aetheros',
+      'fleet',
+      'status',
+      '--targets',
+      targetsFile,
+      '--insecure',
+    ]);
+
+    expect(apiRequestMock).toHaveBeenCalledWith(
+      '/health',
+      'GET',
+      undefined,
+      {
+        baseUrl: 'https://secure.example.com:9443',
+        insecure: true,
+      },
+    );
   });
 
   function writeTempFile(fileName: string, content: string): string {

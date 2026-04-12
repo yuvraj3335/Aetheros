@@ -2,6 +2,11 @@ import type { Command } from 'commander';
 import { buildRuntimeConfigUpdateRequest } from '../../admin/services/config.js';
 import { isAdminServiceError } from '../../admin/services/errors.js';
 import { apiRequest, ensureApiSuccess } from '../api-client.js';
+import {
+  resolveAdminApiRequestOptions,
+  withAdminApiCommandOptions,
+  type AdminApiCommandOptions,
+} from '../admin-api-command-options.js';
 import { cliOutput } from '../logging.js';
 import { loadConfigFile } from '../../config/loader.js';
 import { getConfigDiagnostics, type ConfigValidationScope } from '../../config/diagnostics.js';
@@ -12,12 +17,17 @@ export function registerConfigCommand(program: Command): void {
     .command('config')
     .description('Manage configuration');
 
-  config
-    .command('show')
-    .description('Show current merged config')
-    .action(async () => {
+  withAdminApiCommandOptions(
+    config
+      .command('show')
+      .description('Show current merged config'),
+  )
+    .action(async (options: AdminApiCommandOptions) => {
       try {
-        const response = await apiRequest('/config');
+        const requestOptions = resolveAdminApiRequestOptions(options);
+        const response = requestOptions
+          ? await apiRequest('/config', 'GET', undefined, requestOptions)
+          : await apiRequest('/config');
         ensureApiSuccess(response, 'Failed to fetch config');
         cliOutput.json(response.data);
       } catch (err) {
@@ -26,13 +36,18 @@ export function registerConfigCommand(program: Command): void {
       }
     });
 
-  config
-    .command('set <path> <value>')
-    .description('Update a config value (e.g. proxy.timeout 5000)')
-    .action(async (path: string, value: string) => {
+  withAdminApiCommandOptions(
+    config
+      .command('set <path> <value>')
+      .description('Update a config value (e.g. proxy.timeout 5000)'),
+  )
+    .action(async (path: string, value: string, options: AdminApiCommandOptions) => {
       try {
+        const requestOptions = resolveAdminApiRequestOptions(options);
         const body = buildRuntimeConfigUpdateRequest(path, value);
-        const response = await apiRequest('/config', 'PUT', body as Record<string, unknown>);
+        const response = requestOptions
+          ? await apiRequest('/config', 'PUT', body as Record<string, unknown>, requestOptions)
+          : await apiRequest('/config', 'PUT', body as Record<string, unknown>);
         ensureApiSuccess(response, `Failed to update ${path}`);
 
         cliOutput.info(`Updated ${path} = ${value}`);

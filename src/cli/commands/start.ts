@@ -4,6 +4,7 @@ import type { Command } from 'commander';
 import { openUrlInBrowser } from '../browser.js';
 import { cliOutput } from '../logging.js';
 import { parsePortOption } from '../port-options.js';
+import { parseQuickStartTargetOption, validateQuickStartTargetUrl } from '../url-validation.js';
 import { startQuickStartFirstLogWatcher } from '../quick-start.js';
 import type { AetherosConfig } from '../../config/schema.js';
 import { getErrorMessage } from '../../utils/errors.js';
@@ -53,11 +54,12 @@ function resolveQuickStartTarget(opts: StartCommandOptions): string | undefined 
 
   const cliTarget = trimOption(opts.target);
   if (cliTarget) {
-    return cliTarget;
+    return validateQuickStartTargetUrl(cliTarget);
   }
 
-  return trimOption(process.env.AETHEROS_TARGET)
+  const envTarget = trimOption(process.env.AETHEROS_TARGET)
     ?? trimOption(process.env.AETHEROS_PROXY_TARGET);
+  return envTarget ? validateQuickStartTargetUrl(envTarget) : undefined;
 }
 
 function resolveQuickStartPreset(opts: StartCommandOptions): string | undefined {
@@ -98,7 +100,7 @@ function ensureQuickStartLoggingConfig(config: AetherosConfig, preset?: string):
 function registerStartOptions(command: Command): Command {
   return command
     .option('--config <path>', 'Path to config file')
-    .option('--target <url>', 'Upstream service URL (quick-start mode, no config file needed)')
+    .option('--target <url>', 'Upstream service URL (quick-start mode, no config file needed)', parseQuickStartTargetOption)
     .option('--port <port>', 'Override server port', parsePortOption)
     .option('--host <host>', 'Override server host')
     .option('--preset <preset>', 'Logging preset for quick-start mode (dev, service, high-volume, compliance)')

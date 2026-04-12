@@ -1,5 +1,10 @@
 import type { Command } from 'commander';
 import { apiRequest, ensureApiSuccess } from '../api-client.js';
+import {
+  resolveAdminApiRequestOptions,
+  withAdminApiCommandOptions,
+  type AdminApiCommandOptions,
+} from '../admin-api-command-options.js';
 import { cliOutput } from '../logging.js';
 import { getErrorMessage } from '../../utils/errors.js';
 
@@ -22,6 +27,15 @@ interface PluginActionOptions {
   confirmAll?: boolean;
   json?: boolean;
 }
+
+type PluginAdminCommandOptions = AdminApiCommandOptions;
+type PluginRuntimeCommandOptions = AdminApiCommandOptions & { json?: boolean };
+type PluginMetricsCommandOptions = AdminApiCommandOptions & {
+  json?: boolean;
+  prometheus?: boolean;
+  alerts?: boolean;
+};
+type PluginRuntimeActionCommandOptions = PluginActionOptions & AdminApiCommandOptions;
 
 interface LoggingDeliveryChannelSummary {
   enabled: boolean;
@@ -247,12 +261,17 @@ export function registerPluginsCommand(program: Command): void {
     .command('plugins')
     .description('Manage plugins');
 
-  plugins
-    .command('list')
-    .description('List all plugins and their state')
-    .action(async () => {
+  withAdminApiCommandOptions(
+    plugins
+      .command('list')
+      .description('List all plugins and their state'),
+  )
+    .action(async (options: PluginAdminCommandOptions) => {
       try {
-        const response = await apiRequest('/plugins');
+        const requestOptions = resolveAdminApiRequestOptions(options);
+        const response = requestOptions
+          ? await apiRequest('/plugins', 'GET', undefined, requestOptions)
+          : await apiRequest('/plugins');
         ensureApiSuccess(response, 'Failed to list plugins');
         const pluginList = response.data as PluginInfo[];
 
@@ -273,12 +292,17 @@ export function registerPluginsCommand(program: Command): void {
       }
     });
 
-  plugins
-    .command('enable <name>')
-    .description('Enable a plugin')
-    .action(async (name: string) => {
+  withAdminApiCommandOptions(
+    plugins
+      .command('enable <name>')
+      .description('Enable a plugin'),
+  )
+    .action(async (name: string, options: PluginAdminCommandOptions) => {
       try {
-        const response = await apiRequest(`/plugins/${name}/enable`, 'POST');
+        const requestOptions = resolveAdminApiRequestOptions(options);
+        const response = requestOptions
+          ? await apiRequest(`/plugins/${name}/enable`, 'POST', undefined, requestOptions)
+          : await apiRequest(`/plugins/${name}/enable`, 'POST');
         ensureApiSuccess(response, `Failed to enable plugin "${name}"`);
         cliOutput.info(`Plugin "${name}" enabled`);
       } catch (err) {
@@ -287,12 +311,17 @@ export function registerPluginsCommand(program: Command): void {
       }
     });
 
-  plugins
-    .command('disable <name>')
-    .description('Disable a plugin')
-    .action(async (name: string) => {
+  withAdminApiCommandOptions(
+    plugins
+      .command('disable <name>')
+      .description('Disable a plugin'),
+  )
+    .action(async (name: string, options: PluginAdminCommandOptions) => {
       try {
-        const response = await apiRequest(`/plugins/${name}/disable`, 'POST');
+        const requestOptions = resolveAdminApiRequestOptions(options);
+        const response = requestOptions
+          ? await apiRequest(`/plugins/${name}/disable`, 'POST', undefined, requestOptions)
+          : await apiRequest(`/plugins/${name}/disable`, 'POST');
         ensureApiSuccess(response, `Failed to disable plugin "${name}"`);
         cliOutput.info(`Plugin "${name}" disabled`);
       } catch (err) {
@@ -301,12 +330,17 @@ export function registerPluginsCommand(program: Command): void {
       }
     });
 
-  plugins
-    .command('config <name>')
-    .description('Show plugin config')
-    .action(async (name: string) => {
+  withAdminApiCommandOptions(
+    plugins
+      .command('config <name>')
+      .description('Show plugin config'),
+  )
+    .action(async (name: string, options: PluginAdminCommandOptions) => {
       try {
-        const response = await apiRequest(`/plugins/${name}`);
+        const requestOptions = resolveAdminApiRequestOptions(options);
+        const response = requestOptions
+          ? await apiRequest(`/plugins/${name}`, 'GET', undefined, requestOptions)
+          : await apiRequest(`/plugins/${name}`);
         ensureApiSuccess(response, `Failed to fetch plugin "${name}"`);
         const plugin = response.data as PluginInfo;
         cliOutput.info(`Plugin: ${plugin.name} (v${plugin.version})`);
@@ -319,13 +353,18 @@ export function registerPluginsCommand(program: Command): void {
       }
     });
 
-  plugins
-    .command('runtime <name>')
-    .description('Show plugin runtime state')
-    .option('--json', 'Print runtime state as JSON only')
-    .action(async (name: string, options: { json?: boolean }) => {
+  withAdminApiCommandOptions(
+    plugins
+      .command('runtime <name>')
+      .description('Show plugin runtime state')
+      .option('--json', 'Print runtime state as JSON only'),
+  )
+    .action(async (name: string, options: PluginRuntimeCommandOptions) => {
       try {
-        const response = await apiRequest(`/plugins/${name}`);
+        const requestOptions = resolveAdminApiRequestOptions(options);
+        const response = requestOptions
+          ? await apiRequest(`/plugins/${name}`, 'GET', undefined, requestOptions)
+          : await apiRequest(`/plugins/${name}`);
         ensureApiSuccess(response, `Failed to fetch plugin "${name}"`);
         const plugin = response.data as PluginInfo;
         printPluginRuntime(plugin, options.json);
@@ -335,16 +374,21 @@ export function registerPluginsCommand(program: Command): void {
       }
     });
 
-  plugins
-    .command('metrics')
-    .description('Show delivery metrics and alert recommendations')
-    .option('--json', 'Print raw JSON metrics')
-    .option('--prometheus', 'Print Prometheus text format')
-    .option('--alerts', 'Show alert rule recommendations')
-    .action(async (options: { json?: boolean; prometheus?: boolean; alerts?: boolean }) => {
+  withAdminApiCommandOptions(
+    plugins
+      .command('metrics')
+      .description('Show delivery metrics and alert recommendations')
+      .option('--json', 'Print raw JSON metrics')
+      .option('--prometheus', 'Print Prometheus text format')
+      .option('--alerts', 'Show alert rule recommendations'),
+  )
+    .action(async (options: PluginMetricsCommandOptions) => {
       try {
+        const requestOptions = resolveAdminApiRequestOptions(options);
         if (options.alerts) {
-          const response = await apiRequest('/metrics/alerts');
+          const response = requestOptions
+            ? await apiRequest('/metrics/alerts', 'GET', undefined, requestOptions)
+            : await apiRequest('/metrics/alerts');
           ensureApiSuccess(response, 'Failed to fetch alert recommendations');
           const data = response.data as { recommendations: Array<{ name: string; severity: string; metric: string; condition: string; description: string; promqlExample: string }> };
           if (options.json) {
@@ -366,13 +410,17 @@ export function registerPluginsCommand(program: Command): void {
         }
 
         if (options.prometheus) {
-          const response = await apiRequest('/metrics');
+          const response = requestOptions
+            ? await apiRequest('/metrics', 'GET', undefined, requestOptions)
+            : await apiRequest('/metrics');
           ensureApiSuccess(response, 'Failed to fetch metrics');
           cliOutput.info(typeof response.data === 'string' ? response.data : JSON.stringify(response.data));
           return;
         }
 
-        const response = await apiRequest('/metrics/json');
+        const response = requestOptions
+          ? await apiRequest('/metrics/json', 'GET', undefined, requestOptions)
+          : await apiRequest('/metrics/json');
         ensureApiSuccess(response, 'Failed to fetch metrics');
         const data = response.data as { overallHealth: string; overallPressure: string; metrics: Array<{ name: string; labels: Record<string, string>; value: number }>; recentTransitions: Array<{ timestamp: string; channel: string; transport: string; destinationId: string; from: string; to: string }> };
 
@@ -434,18 +482,21 @@ export function registerPluginsCommand(program: Command): void {
       }
     });
 
-  plugins
-    .command('action <name> <action>')
-    .description('Execute a plugin runtime action')
-    .option('--channel <channel>', 'Runtime channel selector')
-    .option('--transport <transport>', 'Runtime transport selector')
-    .option('--destination <id>', 'Destination id for transport-backed delivery')
-    .option('--sink <id>', 'Sink id for sink-backed delivery')
-    .option('--confirm-purge', 'Acknowledge destructive spillover purge actions')
-    .option('--confirm-all', 'Allow a destructive action to apply across all matched destinations')
-    .option('--json', 'Print the raw action response as JSON only')
-    .action(async (name: string, action: string, options: PluginActionOptions) => {
+  withAdminApiCommandOptions(
+    plugins
+      .command('action <name> <action>')
+      .description('Execute a plugin runtime action')
+      .option('--channel <channel>', 'Runtime channel selector')
+      .option('--transport <transport>', 'Runtime transport selector')
+      .option('--destination <id>', 'Destination id for transport-backed delivery')
+      .option('--sink <id>', 'Sink id for sink-backed delivery')
+      .option('--confirm-purge', 'Acknowledge destructive spillover purge actions')
+      .option('--confirm-all', 'Allow a destructive action to apply across all matched destinations')
+      .option('--json', 'Print the raw action response as JSON only'),
+  )
+    .action(async (name: string, action: string, options: PluginRuntimeActionCommandOptions) => {
       try {
+        const requestOptions = resolveAdminApiRequestOptions(options);
         if (action === 'purge') {
           if (!options.destination && !options.confirmAll) {
             throw new Error('Purge across multiple destinations requires --confirm-all or a specific --destination target');
@@ -455,11 +506,18 @@ export function registerPluginsCommand(program: Command): void {
           }
         }
 
-        const response = await apiRequest(
-          `/plugins/${name}/runtime/actions/${action}`,
-          'POST',
-          buildRuntimeActionPayload(action, options),
-        );
+        const response = requestOptions
+          ? await apiRequest(
+            `/plugins/${name}/runtime/actions/${action}`,
+            'POST',
+            buildRuntimeActionPayload(action, options),
+            requestOptions,
+          )
+          : await apiRequest(
+            `/plugins/${name}/runtime/actions/${action}`,
+            'POST',
+            buildRuntimeActionPayload(action, options),
+          );
         ensureApiSuccess(response, `Failed to execute runtime action "${action}" for plugin "${name}"`);
         printPluginActionResult(name, action, response.data, options.json);
       } catch (err) {

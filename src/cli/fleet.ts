@@ -4,6 +4,7 @@ import type { Command } from 'commander';
 import { cliOutput } from './logging.js';
 import { loadConfigFile } from '../config/loader.js';
 import { apiRequest, ensureApiSuccess } from './api-client.js';
+import { validateAdminApiUrl } from './url-validation.js';
 import { getErrorMessage } from '../utils/errors.js';
 
 type FleetOperationStatus = 'ok' | 'error';
@@ -38,6 +39,11 @@ interface FleetHealthSnapshot {
   upstreamReachable: boolean | null;
 }
 
+interface FleetCommandOptions {
+  targets: string;
+  insecure?: boolean;
+}
+
 export function registerFleetCommand(program: Command): void {
   const fleet = program
     .command('fleet')
@@ -47,11 +53,12 @@ export function registerFleetCommand(program: Command): void {
     .command('apply <configFile>')
     .description('Apply a JSON/YAML config payload to each admin target')
     .requiredOption('--targets <targetsFile>', 'Path to a newline-delimited targets file')
-    .action(async (configFile: string, options: { targets: string }) => {
+    .option('--insecure', 'Disable TLS certificate verification for HTTPS admin API requests')
+    .action(async (configFile: string, options: FleetCommandOptions) => {
       try {
         const config = loadConfigFile(configFile);
         const targets = loadTargetsFile(options.targets);
-        const results = await runFleetApply(targets, config);
+        const results = await runFleetApply(targets, config, options.insecure === true);
 
         printTable('Fleet Apply', [
           { header: 'Target', key: 'target' },
@@ -71,10 +78,11 @@ export function registerFleetCommand(program: Command): void {
     .command('status')
     .description('Fetch health status from each admin target')
     .requiredOption('--targets <targetsFile>', 'Path to a newline-delimited targets file')
-    .action(async (options: { targets: string }) => {
+    .option('--insecure', 'Disable TLS certificate verification for HTTPS admin API requests')
+    .action(async (options: FleetCommandOptions) => {
       try {
         const targets = loadTargetsFile(options.targets);
-        const results = await runFleetStatus(targets);
+        const results = await runFleetStatus(targets, options.insecure === true);
 
         printTable('Fleet Status', [
           { header: 'Target', key: 'target' },
@@ -130,19 +138,12 @@ function loadTargetsFile(filePath: string): string[] {
 }
 
 function validateTargetUrl(target: string, lineNumber: number, filePath: string): void {
-  let url: URL;
   try {
-    url = new URL(target);
+    validateAdminApiUrl(target);
   } catch (error) {
     throw new Error(
       `Invalid admin URL on line ${lineNumber} of "${filePath}": ${getErrorMessage(error)}`,
       { cause: error },
-    );
-  }
-
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(
-      `Unsupported admin URL protocol "${url.protocol}" on line ${lineNumber} of "${filePath}". Use http:// or https://.`,
     );
   }
 }
@@ -150,10 +151,14 @@ function validateTargetUrl(target: string, lineNumber: number, filePath: string)
 async function runFleetApply(
   targets: string[],
   config: Record<string, unknown>,
+  insecure: boolean,
 ): Promise<ApplyTargetResult[]> {
   return Promise.all(targets.map(async (target) => {
     try {
-      const response = await apiRequest('/config', 'PUT', config, { baseUrl: target });
+      const response = await apiRequest('/config', 'PUT', config, {
+        baseUrl: target,
+        ...(insecure ? { insecure: true } : {}),
+      });
       ensureApiSuccess(response, `Failed to apply config to ${target}`);
 
       return {
@@ -173,10 +178,13 @@ async function runFleetApply(
   }));
 }
 
-async function runFleetStatus(targets: string[]): Promise<StatusTargetResult[]> {
+async function runFleetStatus(targets: string[], insecure: boolean): Promise<StatusTargetResult[]> {
   return Promise.all(targets.map(async (target) => {
     try {
-      const response = await apiRequest('/health', 'GET', undefined, { baseUrl: target });
+      const response = await apiRequest('/health', 'GET', undefined, {
+        baseUrl: target,
+        ...(insecure ? { insecure: true } : {}),
+      });
       ensureApiSuccess(response, `Failed to fetch health from ${target}`);
       const health = normalizeHealthSnapshot(response.data);
 

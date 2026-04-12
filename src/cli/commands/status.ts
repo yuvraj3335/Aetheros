@@ -1,15 +1,25 @@
 import type { Command } from 'commander';
 import { apiRequest, ensureApiSuccess, getAdminUrl } from '../api-client.js';
+import {
+  resolveAdminApiRequestOptions,
+  withAdminApiCommandOptions,
+  type AdminApiCommandOptions,
+} from '../admin-api-command-options.js';
 import { cliOutput } from '../logging.js';
 import { getErrorMessage } from '../../utils/errors.js';
 
 export function registerStatusCommand(program: Command): void {
-  program
-    .command('status')
-    .description('Show running proxy status')
-    .action(async () => {
+  withAdminApiCommandOptions(
+    program
+      .command('status')
+      .description('Show running proxy status'),
+  )
+    .action(async (options: AdminApiCommandOptions) => {
       try {
-        const response = await apiRequest('/health');
+        const requestOptions = resolveAdminApiRequestOptions(options);
+        const response = requestOptions
+          ? await apiRequest('/health', 'GET', undefined, requestOptions)
+          : await apiRequest('/health');
         ensureApiSuccess(response, 'Failed to fetch admin health');
         const health = response.data as Record<string, unknown>;
 
@@ -18,7 +28,7 @@ export function registerStatusCommand(program: Command): void {
         cliOutput.info(`Status:  ${health.status}`);
         cliOutput.info(`Uptime:  ${formatUptime(health.uptime as number)}`);
         cliOutput.info(`Plugins: ${health.plugins}`);
-        cliOutput.info(`Admin:   ${getAdminUrl()}`);
+        cliOutput.info(`Admin:   ${getAdminUrl(requestOptions)}`);
       } catch (err) {
         cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);

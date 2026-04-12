@@ -133,6 +133,12 @@
 |-------|-------------|-----------|
 | P108 | Closed the deployment-hardening phase by shipping route-level operator UI code splitting that keeps every built JavaScript asset under 200 KB gzip while revalidating the existing multi-stage non-root Docker image and admin-port `HEALTHCHECK` packaging path | 2026-04-12 |
 
+## Config Validation (P109)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P109 | Closed the config-validation hardening phase by complementing the numeric/API-key checks with explicit CLI HTTPS certificate verification, a shared `--insecure` opt-out for admin/fleet requests, validated quick-start and admin URLs, and consistent nested admin-error message surfacing in the CLI admin client | 2026-04-12 |
+
 ## UI/Backend Runtime Type Safety (P127)
 
 | Phase | What shipped | Completed |

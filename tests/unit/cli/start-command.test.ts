@@ -277,6 +277,22 @@ describe('start CLI command', () => {
     }));
   });
 
+  it('rejects invalid --target URLs before bootstrapping quick-start mode', async () => {
+    const program = new Command();
+    program.exitOverride();
+    registerStartCommand(program);
+
+    await expect(
+      program.parseAsync(['node', 'aetheros', 'start', '--target', 'ftp://backend:21']),
+    ).rejects.toMatchObject({ code: 'commander.invalidArgument' });
+
+    expect(fromConfigMock).not.toHaveBeenCalled();
+    expect(fromConfigObjectMock).not.toHaveBeenCalled();
+    expect(cliOutput.getStderr()).toContain(
+      'Quick-start target URL must use http:// or https:// (received "ftp:").',
+    );
+  });
+
   it('supports root one-liner quick-start mode without the start subcommand', async () => {
     existsSyncMock.mockReturnValue(false);
 
@@ -314,6 +330,31 @@ describe('start CLI command', () => {
       port: undefined,
       host: undefined,
     }));
+  });
+
+  it('rejects invalid env quick-start targets before starting the proxy', async () => {
+    existsSyncMock.mockReturnValue(false);
+    process.env.AETHEROS_TARGET = 'ftp://backend:21';
+
+    const exitSpy = vi
+      .spyOn(process, 'exit')
+      .mockImplementation(((code?: number) => {
+        throw new Error(`process.exit:${code ?? 0}`);
+      }) as never);
+
+    const program = new Command();
+    registerRootStartAction(program);
+
+    await expect(
+      program.parseAsync(['node', 'aetheros']),
+    ).rejects.toThrow('process.exit:1');
+
+    expect(fromConfigMock).not.toHaveBeenCalled();
+    expect(fromConfigObjectMock).not.toHaveBeenCalled();
+    expect(cliOutput.getStderr()).toContain(
+      'Failed to start: Quick-start target URL must use http:// or https:// (received "ftp:").',
+    );
+    expect(exitSpy).toHaveBeenCalledWith(1);
   });
 
   it('preserves env-driven server host and port in quick-start mode when flags are absent', async () => {

@@ -77,6 +77,24 @@ describe('CLI api-client helpers', () => {
       expect(() => ensureApiSuccess({ statusCode: 500, data: 'server exploded' }, 'fallback')).toThrow('server exploded');
     });
 
+    it('should use nested API error envelope messages when present', () => {
+      expect(() =>
+        ensureApiSuccess(
+          {
+            statusCode: 500,
+            data: {
+              error: {
+                code: 'internal_error',
+                message: 'structured admin failure',
+                requestId: 'req-123',
+              },
+            },
+          },
+          'fallback',
+        ),
+      ).toThrow('structured admin failure');
+    });
+
     it('should fall back to the provided message when no API error is available', () => {
       expect(() => ensureApiSuccess({ statusCode: 500, data: { ok: false } }, 'fallback')).toThrow('fallback');
     });
@@ -121,6 +139,7 @@ describe('CLI api-client helpers', () => {
           port: '9443',
           path: '/plugins',
           method: 'GET',
+          rejectUnauthorized: true,
         }),
         expect.any(Function),
       );
@@ -162,10 +181,34 @@ describe('CLI api-client helpers', () => {
           port: '9443',
           path: '/admin/health',
           method: 'GET',
+          rejectUnauthorized: true,
         }),
         expect.any(Function),
       );
       expect(httpRequestMock).not.toHaveBeenCalled();
+    });
+
+    it('allows callers to opt out of HTTPS certificate verification explicitly', async () => {
+      process.env.AETHEROS_ADMIN_URL = 'https://admin.example.com:9443';
+      mockTransport(httpsRequestMock, {
+        statusCode: 200,
+        body: JSON.stringify({ ok: true }),
+      });
+
+      await apiRequest('/health', 'GET', undefined, {
+        insecure: true,
+      });
+
+      expect(httpsRequestMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hostname: 'admin.example.com',
+          port: '9443',
+          path: '/health',
+          method: 'GET',
+          rejectUnauthorized: false,
+        }),
+        expect.any(Function),
+      );
     });
 
     it('should send JSON payloads with content headers', async () => {
@@ -214,7 +257,17 @@ describe('CLI api-client helpers', () => {
       process.env.AETHEROS_ADMIN_URL = 'ftp://admin.example.com';
 
       await expect(apiRequest('/plugins')).rejects.toThrow(
-        'Unsupported admin API URL protocol "ftp:". Use http:// or https://.',
+        'Admin API URL must use http:// or https:// (received "ftp:").',
+      );
+      expect(httpRequestMock).not.toHaveBeenCalled();
+      expect(httpsRequestMock).not.toHaveBeenCalled();
+    });
+
+    it('rejects admin URLs with inline credentials before opening a socket', async () => {
+      process.env.AETHEROS_ADMIN_URL = 'https://user:secret@admin.example.com:9443';
+
+      await expect(apiRequest('/plugins')).rejects.toThrow(
+        'Admin API URL must not include username/password credentials.',
       );
       expect(httpRequestMock).not.toHaveBeenCalled();
       expect(httpsRequestMock).not.toHaveBeenCalled();

@@ -89,4 +89,52 @@ describe('status CLI command', () => {
     expect(cliOutput.getStderr()).toContain('Error: Unauthorized');
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
+
+  it('passes --admin-url and --insecure through to the admin client', async () => {
+    apiRequestMock.mockResolvedValue({
+      statusCode: 200,
+      data: {
+        status: 'ok',
+        uptime: 5_000,
+        plugins: 1,
+      },
+    });
+
+    const program = new Command();
+    registerStatusCommand(program);
+
+    await program.parseAsync([
+      'node',
+      'aetheros',
+      'status',
+      '--admin-url',
+      'https://admin.example.com:9443/base',
+      '--insecure',
+    ]);
+
+    expect(apiRequestMock).toHaveBeenCalledWith(
+      '/health',
+      'GET',
+      undefined,
+      {
+        baseUrl: 'https://admin.example.com:9443/base',
+        insecure: true,
+      },
+    );
+  });
+
+  it('rejects invalid --admin-url values before contacting the admin API', async () => {
+    const program = new Command();
+    program.exitOverride();
+    registerStatusCommand(program);
+
+    await expect(
+      program.parseAsync(['node', 'aetheros', 'status', '--admin-url', 'ftp://admin.example.com']),
+    ).rejects.toMatchObject({ code: 'commander.invalidArgument' });
+
+    expect(apiRequestMock).not.toHaveBeenCalled();
+    expect(cliOutput.getStderr()).toContain(
+      'Admin API URL must use http:// or https:// (received "ftp:").',
+    );
+  });
 });
