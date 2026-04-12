@@ -3,6 +3,7 @@ import type { ILoggingPluginRuntime, IPluginCatalog } from './interfaces/plugins
 import type { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
 import type { RuleMatchStats } from '../rules/engine.js';
 import type { AdminKeyStore } from './key-store.js';
+import type { RequestMetricsSource } from '../core/request-metrics.js';
 import type { MutationQueue } from './services/mutation-queue.js';
 
 export interface RuleSnapshot {
@@ -63,6 +64,7 @@ export interface MetricsServiceContext {
   logging: ILoggingPluginRuntime | null;
   metricsTracker: HealthTransitionTracker;
   getUptime: () => number;
+  requestMetrics?: RequestMetricsSource | null;
   mutationQueue?: MutationQueue;
 }
 

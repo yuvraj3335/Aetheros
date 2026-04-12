@@ -341,6 +341,7 @@ export class PluginPipeline {
             `${plugin.metadata.name}:onRequest`,
           );
         } catch (err) {
+          ctx.timing.pluginErrors.add(`${plugin.metadata.name}:onRequest`);
           ctx.logger.error(
             { err, plugin: plugin.metadata.name },
             'Plugin onRequest error',
@@ -374,6 +375,7 @@ export class PluginPipeline {
             `${plugin.metadata.name}:onResponse`,
           );
         } catch (err) {
+          ctx.timing.pluginErrors.add(`${plugin.metadata.name}:onResponse`);
           ctx.logger.error(
             { err, plugin: plugin.metadata.name },
             'Plugin onResponse error',
@@ -401,6 +403,7 @@ export class PluginPipeline {
             `${plugin.metadata.name}:onError`,
           );
         } catch (err) {
+          ctx.timing.pluginErrors.add(`${plugin.metadata.name}:onError`);
           ctx.logger.error(
             { err, plugin: plugin.metadata.name },
             'Plugin onError error',

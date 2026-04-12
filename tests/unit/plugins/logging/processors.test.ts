@@ -64,8 +64,11 @@ function createMockContext(): PlugContext {
     logger: createMockLogger(),
     timing: {
       pluginDurations: new Map(),
+      pluginErrors: new Set(),
       proxyDuration: 0,
       totalDuration: 0,
+      requestBytes: 0,
+      responseBytes: 0,
     },
     raw: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

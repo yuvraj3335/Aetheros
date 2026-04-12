@@ -135,7 +135,7 @@ function buildProxyPath(target: URL, requestUrl: string | undefined): string {
   return query.length > 0 ? `${combinedPath}?${query}` : combinedPath;
 }
 
-function parseContentLength(value: string | string[] | undefined): number | undefined {
+export function parseContentLength(value: string | string[] | undefined): number | undefined {
   const raw = Array.isArray(value) ? value[0] : value;
   if (!raw) {
     return undefined;
@@ -361,6 +361,7 @@ export class ProxyManager {
 
           const chunks: Buffer[] = [];
           let capturedBytes = 0;
+          ctx.timing.responseBytes = 0;
           const shouldCapStreamedCapture = streamResponse
             && captureResponseBody
             && typeof maxCaptureBytes === 'number'
@@ -403,6 +404,7 @@ export class ProxyManager {
 
           const onProxyData = (chunk: Buffer | string) => {
             const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            ctx.timing.responseBytes += buffer.length;
 
             if (bufferResponseBody) {
               capturedBytes += buffer.length;

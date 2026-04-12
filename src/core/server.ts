@@ -17,9 +17,15 @@ import {
 import {
   PROXY_UPSTREAM_REACHABILITY_STATE_KEY,
   ProxyManager,
+  parseContentLength,
   type ProxyOptions,
   stripHopByHopHeaders,
 } from './proxy.js';
+import {
+  RequestMetricsCollector,
+  type RequestErrorCategory,
+  type RequestHookObservation,
+} from './request-metrics.js';
 import { loadConfig } from '../config/loader.js';
 import { DEFAULT_MAX_RULES } from '../config/schema.js';
 import type { AetherosConfig, RuleConfig } from '../config/schema.js';
@@ -85,6 +91,7 @@ export class AetherosServer {
   private readonly server: http.Server;
   private readonly proxyManager: ProxyManager;
   private readonly pipeline: PluginPipeline;
+  private readonly requestMetrics = new RequestMetricsCollector();
   private readonly registry: PluginRegistry;
   private readonly logger: Logger;
   private readonly options: ServerOptions;
@@ -165,6 +172,10 @@ export class AetherosServer {
 
   getUpstreamReachability(): boolean | null {
     return this.upstreamReachable;
+  }
+
+  getRequestMetricsCollector(): RequestMetricsCollector {
+    return this.requestMetrics;
   }
 
   updateProxyOptions(proxyOptions: Partial<ProxyOptions>): void {
@@ -280,11 +291,19 @@ export class AetherosServer {
     } catch (err) {
       this.logger.error({ err, url: req.url, method: req.method }, 'Failed to create request context');
       if (!res.headersSent) {
+        const payload = JSON.stringify({ error: 'Bad Request', message: 'Malformed request' });
         res.writeHead(400, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Bad Request', message: 'Malformed request' }));
+        res.end(payload);
+        this.recordRawRequestMetrics(req, {
+          statusCode: 400,
+          responseBytes: Buffer.byteLength(payload),
+          errorCategory: 'request',
+        });
       }
       return;
     }
+
+    ctx.timing.requestBytes = this.resolveRequestBytes(ctx);
 
     const allPlugins = this.registry.getEnabled();
     let plugins = allPlugins;
@@ -342,16 +361,22 @@ export class AetherosServer {
 
       if (requestBodyBufferPlan.shouldBuffer) {
         ctx.request.body = await readRequestBody(req, resolveMaxRequestBodyBytes(this.options.maxRequestBodyBytes));
+        ctx.timing.requestBytes = this.resolveRequestBytes(ctx);
       }
     } catch (err) {
       this.logger.error({ err, requestId: ctx.request.id }, 'Failed to buffer request body');
       if (!res.headersSent && !res.writableEnded && !res.destroyed) {
         const statusCode = err instanceof RequestBodyTooLargeError ? err.statusCode : 400;
-        res.writeHead(statusCode, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({
+        const payload = JSON.stringify({
           error: statusCode === 413 ? 'Payload Too Large' : 'Bad Request',
           message: err instanceof RequestBodyTooLargeError ? err.message : 'Unable to read request body',
-        }));
+        });
+        res.writeHead(statusCode, { 'content-type': 'application/json' });
+        res.end(payload);
+        ctx.response.statusCode = statusCode;
+        ctx.timing.responseBytes = Buffer.byteLength(payload);
+        ctx.timing.totalDuration = Number(process.hrtime.bigint() - ctx.request.startTime) / 1e6;
+        this.recordRequestMetrics(ctx, 'request');
       }
       return;
     }
@@ -373,6 +398,8 @@ export class AetherosServer {
       if (!ctx.raw.res.headersSent) {
         this.sendResponse(ctx);
       }
+
+      this.recordRequestMetrics(ctx);
     } catch (err) {
       this.updateUpstreamReachabilityFromContext(ctx);
       ctx.error = err as Error;
@@ -400,6 +427,7 @@ export class AetherosServer {
         const hasCustomErrorResponse = ctx.response.body !== null || ctx.response.statusCode !== 502;
         if (hasCustomErrorResponse) {
           this.sendResponse(ctx);
+          this.recordRequestMetrics(ctx, 'upstream');
           return;
         }
 
@@ -411,9 +439,13 @@ export class AetherosServer {
         errorHeaders['content-type'] = 'application/json';
         errorHeaders['x-request-id'] = ctx.request.id;
 
+        const payload = JSON.stringify({ error: 'Bad Gateway', message: 'Upstream connection failed' });
         res.writeHead(502, errorHeaders);
-        res.end(JSON.stringify({ error: 'Bad Gateway', message: 'Upstream connection failed' }));
+        res.end(payload);
+        ctx.timing.responseBytes = Buffer.byteLength(payload);
       }
+
+      this.recordRequestMetrics(ctx, 'upstream');
     }
   }
 
@@ -433,8 +465,10 @@ export class AetherosServer {
 
     res.writeHead(ctx.response.statusCode, headers);
     if (ctx.response.body) {
+      ctx.timing.responseBytes = ctx.response.body.length;
       res.end(ctx.response.body);
     } else {
+      ctx.timing.responseBytes = 0;
       res.end();
     }
 
@@ -459,13 +493,122 @@ export class AetherosServer {
       }
 
       res.writeHead(500, headers);
-      res.end(JSON.stringify({ error: 'Internal Server Error', message: 'Request processing failed' }));
+      const payload = JSON.stringify({ error: 'Internal Server Error', message: 'Request processing failed' });
+      res.end(payload);
+      this.recordRawRequestMetrics(req, {
+        statusCode: 500,
+        responseBytes: Buffer.byteLength(payload),
+        errorCategory: 'internal',
+      });
       return;
     }
 
     if (!res.writableEnded && !res.destroyed) {
       res.destroy(error instanceof Error ? error : new Error(String(error)));
     }
+  }
+
+  private resolveRequestBytes(ctx: import('./context.js').PlugContext): number {
+    if (ctx.request.body !== null) {
+      return ctx.request.body.length;
+    }
+
+    return parseContentLength(ctx.request.headers['content-length']) ?? 0;
+  }
+
+  private resolveResponseBytes(ctx: import('./context.js').PlugContext): number {
+    if (ctx.timing.responseBytes > 0) {
+      return ctx.timing.responseBytes;
+    }
+
+    if (ctx.response.body !== null) {
+      return ctx.response.body.length;
+    }
+
+    const rawContentLength = typeof ctx.raw.res.getHeader === 'function'
+      ? ctx.raw.res.getHeader('content-length')
+      : undefined;
+    if (typeof rawContentLength === 'string' || Array.isArray(rawContentLength)) {
+      return parseContentLength(rawContentLength) ?? 0;
+    }
+
+    return parseContentLength(ctx.response.headers['content-length']) ?? 0;
+  }
+
+  private buildHookObservations(
+    ctx: import('./context.js').PlugContext,
+  ): RequestHookObservation[] {
+    return Array.from(ctx.timing.pluginDurations.entries())
+      .map(([key, durationMs]) => {
+        const [plugin, hook] = key.split(':') as [string, RequestHookObservation['hook']];
+        return {
+          plugin,
+          hook,
+          durationMs,
+          failed: ctx.timing.pluginErrors.has(key),
+        };
+      })
+      .sort((left, right) => (
+        left.plugin.localeCompare(right.plugin)
+        || left.hook.localeCompare(right.hook)
+      ));
+  }
+
+  private resolveErrorCategory(
+    ctx: import('./context.js').PlugContext,
+    explicitCategory?: RequestErrorCategory | null,
+  ): RequestErrorCategory | null {
+    if (explicitCategory) {
+      return explicitCategory;
+    }
+
+    if (ctx.response.statusCode >= 500) {
+      return 'http-5xx';
+    }
+
+    if (ctx.response.statusCode >= 400) {
+      return 'http-4xx';
+    }
+
+    return ctx.timing.pluginErrors.size > 0 ? 'plugin' : null;
+  }
+
+  private recordRequestMetrics(
+    ctx: import('./context.js').PlugContext,
+    explicitCategory?: RequestErrorCategory | null,
+  ): void {
+    const statusCode = ctx.raw.res.statusCode || ctx.response.statusCode;
+
+    this.requestMetrics.record({
+      timestamp: Date.now(),
+      method: ctx.request.method,
+      statusCode,
+      durationMs: ctx.timing.totalDuration,
+      requestBytes: ctx.timing.requestBytes,
+      responseBytes: this.resolveResponseBytes(ctx),
+      errorCategory: this.resolveErrorCategory(ctx, explicitCategory),
+      hookDurations: this.buildHookObservations(ctx),
+    });
+  }
+
+  private recordRawRequestMetrics(
+    req: http.IncomingMessage,
+    options: {
+      statusCode: number;
+      responseBytes: number;
+      errorCategory: RequestErrorCategory;
+    },
+  ): void {
+    this.requestMetrics.record({
+      timestamp: Date.now(),
+      method: (req.method ?? 'GET').toUpperCase(),
+      statusCode: options.statusCode,
+      durationMs: 0,
+      requestBytes: parseContentLength(req.headers['content-length']) ?? 0,
+      responseBytes: options.responseBytes,
+      errorCategory: options.errorCategory,
+      hookDurations: [],
+    });
   }
 
   private assertValidRules(rules: RuleConfig[]): void {

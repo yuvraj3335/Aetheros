@@ -32,8 +32,11 @@ function createMockContext(overrides: Partial<PlugContext> = {}): PlugContext {
     logger: pino({ level: 'silent' }),
     timing: {
       pluginDurations: new Map(),
+      pluginErrors: new Set(),
       proxyDuration: 0,
       totalDuration: 0,
+      requestBytes: 0,
+      responseBytes: 0,
     },
     raw: {
       req: {} as PlugContext['raw']['req'],
@@ -133,6 +136,7 @@ describe('PluginPipeline', () => {
       await pipeline.runOnRequest(ctx, plugins);
 
       expect(order).toEqual(['first', 'third']);
+      expect(ctx.timing.pluginErrors.has('broken:onRequest')).toBe(true);
     });
 
     it('should skip plugins without onRequest hook', async () => {
@@ -208,6 +212,7 @@ describe('PluginPipeline', () => {
 
       // Reversed: third, broken (error), first
       expect(order).toEqual(['third', 'first']);
+      expect(ctx.timing.pluginErrors.has('broken:onResponse')).toBe(true);
     });
   });
 
@@ -246,6 +251,7 @@ describe('PluginPipeline', () => {
       await pipeline.runOnError(ctx, new Error('original'), plugins);
 
       expect(order).toEqual(['second']);
+      expect(ctx.timing.pluginErrors.has('broken:onError')).toBe(true);
     });
   });
 });

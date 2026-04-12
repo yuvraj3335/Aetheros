@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RequestMetricsCollector } from '../../../src/core/request-metrics.js';
 import {
   createAdminApiHarness,
   type AdminApiHarness,
@@ -402,5 +403,53 @@ describe('Admin API metrics', () => {
     const samplingMetrics = json.metrics.filter((metric: { name: string }) => metric.name.startsWith('aetheros_sampling_'));
     expect(samplingMetrics.length).toBeGreaterThan(0);
     expect(samplingMetrics.find((metric: { name: string; labels: Record<string, string> }) => metric.name === 'aetheros_sampling_total_requests' && metric.labels.channel === 'default').value).toBe(100);
+  });
+
+  it('merges request metrics into Prometheus and JSON exports', async () => {
+    const requestMetrics = new RequestMetricsCollector(1_000);
+    requestMetrics.record({
+      method: 'GET',
+      statusCode: 200,
+      durationMs: 42,
+      requestBytes: 128,
+      responseBytes: 256,
+      hookDurations: [
+        { plugin: 'logging', hook: 'onRequest', durationMs: 2.5 },
+      ],
+    });
+    await harness.restartAdmin({ requestMetrics });
+
+    const promRes = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics' });
+    expect(promRes.statusCode).toBe(200);
+    expect(promRes.body).toContain('aetheros_proxy_requests_total{method="GET",status_class="2xx"} 1');
+    expect(promRes.body).toContain('aetheros_proxy_request_rate_per_second{window="1s"} 1');
+    expect(promRes.body).toContain('aetheros_plugin_hook_calls_total{plugin="logging",hook="onRequest"} 1');
+
+    const jsonRes = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics/json' });
+    expect(jsonRes.statusCode).toBe(200);
+    const json = jsonRes.json();
+
+    expect(json.metrics).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        name: 'aetheros_proxy_requests_total',
+        labels: { method: 'GET', status_class: '2xx' },
+        value: 1,
+      }),
+      expect.objectContaining({
+        name: 'aetheros_proxy_response_duration_quantile_ms',
+        labels: { quantile: '0.5' },
+        value: 42,
+      }),
+      expect.objectContaining({
+        name: 'aetheros_proxy_body_size_quantile_bytes',
+        labels: { direction: 'request', quantile: '0.5' },
+        value: 128,
+      }),
+      expect.objectContaining({
+        name: 'aetheros_plugin_hook_duration_quantile_ms',
+        labels: { plugin: 'logging', hook: 'onRequest', quantile: '0.5' },
+        value: 2.5,
+      }),
+    ]));
   });
 });

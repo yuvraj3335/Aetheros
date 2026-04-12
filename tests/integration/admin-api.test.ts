@@ -250,6 +250,7 @@ describe('admin API integration', () => {
       ruleStatsGetter: () => server.getRuleEngine()?.getStats() ?? [],
       ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],
       proxyConfigUpdater: (proxyConfig) => server.updateProxyOptions(proxyConfig),
+      requestMetrics: server.getRequestMetricsCollector(),
     });
     await admin.start();
     adminBaseUrl = `http://127.0.0.1:${admin.address!.port}`;
@@ -2121,6 +2122,43 @@ describe('admin API integration', () => {
 
     const runtimeHealth = pluginRes.body.runtime?.deliveryHealth?.overallHealth ?? 'unconfigured';
     expect(metricsRes.body.overallHealth).toBe(runtimeHealth);
+  });
+
+  it('populates request metrics after proxied traffic', async () => {
+    const successResponse = await httpJsonRequest(proxyBaseUrl, '/health');
+    expect(successResponse.statusCode).toBe(200);
+
+    const failureResponse = await httpJsonRequest(proxyBaseUrl, '/echo?status=500', 'POST', {
+      hello: 'metrics',
+    });
+    expect(failureResponse.statusCode).toBe(500);
+
+    const promRes = await httpRawRequest(adminBaseUrl, '/metrics');
+    expect(promRes.statusCode).toBe(200);
+    expect(promRes.body).toContain('aetheros_proxy_requests_total{method="GET",status_class="2xx"}');
+    expect(promRes.body).toContain('aetheros_proxy_requests_total{method="POST",status_class="5xx"}');
+    expect(promRes.body).toContain('aetheros_proxy_response_duration_quantile_ms{quantile="0.5"}');
+
+    const metricsRes = await httpJsonRequest(adminBaseUrl, '/metrics/json');
+    expect(metricsRes.statusCode).toBe(200);
+    expect(metricsRes.body.metrics).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        name: 'aetheros_proxy_request_rate_per_second',
+        labels: expect.objectContaining({ window: '60s' }),
+      }),
+      expect.objectContaining({
+        name: 'aetheros_proxy_errors_total',
+        labels: { category: 'http-5xx' },
+      }),
+      expect.objectContaining({
+        name: 'aetheros_proxy_body_size_quantile_bytes',
+        labels: { direction: 'request', quantile: '0.95' },
+      }),
+      expect.objectContaining({
+        name: 'aetheros_plugin_hook_duration_quantile_ms',
+        labels: { plugin: 'logging', hook: 'onResponse', quantile: '0.5' },
+      }),
+    ]));
   });
 
   /* ── Event Inspector ── */

@@ -295,6 +295,9 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
         ruleStatsGetter: () => server.getRuleEngine()?.getStats() ?? [],
         ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],
         proxyConfigUpdater: (proxyConfig) => server.updateProxyOptions(proxyConfig),
+        requestMetrics: typeof server.getRequestMetricsCollector === 'function'
+          ? server.getRequestMetricsCollector()
+          : undefined,
       });
       cleanupAdminServer = adminServer;
 

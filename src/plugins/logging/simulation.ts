@@ -225,8 +225,11 @@ function createSimulationContext(snapshot: InspectorSimulationRequestSnapshot): 
     logger: pino({ level: 'silent' }),
     timing: {
       pluginDurations: new Map(Object.entries(snapshot.timing.pluginDurations)),
+      pluginErrors: new Set(),
       proxyDuration: snapshot.timing.proxyDurationMs,
       totalDuration: snapshot.timing.totalDurationMs,
+      requestBytes: snapshot.request.body ? Buffer.byteLength(snapshot.request.body) : 0,
+      responseBytes: snapshot.response.body ? Buffer.byteLength(snapshot.response.body) : 0,
     },
     raw: {
       req: {} as PlugContext['raw']['req'],

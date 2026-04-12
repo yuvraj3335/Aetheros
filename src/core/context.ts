@@ -29,8 +29,11 @@ export interface PlugResponse {
 
 export interface PlugTiming {
   pluginDurations: Map<string, number>;
+  pluginErrors: Set<string>;
   proxyDuration: number;
   totalDuration: number;
+  requestBytes: number;
+  responseBytes: number;
 }
 
 export interface PlugContext {
@@ -213,8 +216,11 @@ export function createContext(
     logger: requestLogger,
     timing: {
       pluginDurations: new Map(),
+      pluginErrors: new Set(),
       proxyDuration: 0,
       totalDuration: 0,
+      requestBytes: 0,
+      responseBytes: 0,
     },
     raw: { req, res },
   };

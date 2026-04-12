@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-12
-> **Current Phase:** P83 — Documentation consistency and staleness cleanup
-> **Current Task:** P83-T3 — Stale path and change-log cleanup
-> **Overall Status:** 16 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P107 — Observability metrics and monitoring foundation
+> **Current Task:** P107-T2 — Config validation + rule engine metrics
+> **Overall Status:** 15 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -24,7 +24,7 @@
 | P96 | Developer tooling and lint hardening | 2 |
 | P97 | Performance optimization | 2 |
 | P98 | API error standardization + syntax highlighting | 1 |
-| P107 | Observability metrics and monitoring foundation | 2 |
+| P107 | Observability metrics and monitoring foundation | 1 |
 | P108 | Deployment manifest and build hardening | 2 |
 | P109 | Config validation and input safety hardening | 1 |
 | P130 | Backend–UI integration completeness | 0 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 16 |
+| Total | Active roadmap | 15 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P107-T1 Request/response metrics aggregation + export | done | 2026-04-12 | 2026-04-12 | `src/{core/{context,pipeline,proxy,request-metrics,server}.ts,admin/{bootstrap,context,services/metrics}.ts,cli/commands/start.ts,plugins/logging/simulation.ts}`, `tests/{integration/admin-api.test.ts,unit/{admin/admin-api.metrics.test.ts,core/{body-handling,context,hook-timeout,pipeline,request-metrics}.test.ts,plugins/logging/{plugin-hooks,plugin-lifecycle,plugin-test-helpers,processors}.test.ts}}` | `npx vitest run tests/unit/core/request-metrics.test.ts tests/unit/core/context.test.ts tests/unit/core/pipeline.test.ts tests/unit/admin/admin-api.metrics.test.ts`; `npx vitest run tests/integration/admin-api.test.ts`; `npx vitest run tests/unit/cli/start-command.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a bounded proxy-side request metrics collector for request rate, latency/body-size distributions, error-category totals, and per-hook timings; merged the new series into `/metrics`, `/metrics/json`, and the existing `metrics-snapshot` SSE payload; and verified the export fills with live proxied traffic without introducing high-cardinality labels. |
 | P83-T2 Cross-reference numbering deduplication | done | 2026-04-12 | 2026-04-12 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `rg -n "§11\\.3\\.1|MASTER_PLAN Section 11|docs/UI_BACKEND_ARCHITECTURE\\.md §11\\.3|only operator design-quality source of truth" docs/MASTER_PLAN.md docs/PROGRESS_TRACKER.md docs/UI_BACKEND_ARCHITECTURE.md`; `npm run lint`; `npm run build` | Removed the stale roadmap wording that implied a duplicate MASTER_PLAN Section 11 source, clarified that `docs/UI_BACKEND_ARCHITECTURE.md` §11.3 is the sole operator design-quality reference, and advanced the active task to `P83-T3` without changing runtime code. |
 | P83-T1 UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | done | 2026-04-12 | 2026-04-12 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run lint`; `npm run build` | Confirmed Section 3 already carries the required historical-context banner, rewrote the remaining completed-P64-P69 guidance in the architecture doc and reusable agent prompt into current-state language, and advanced the active task to `P83-T2` without changing any runtime behavior. |
 | P98-T3 API error standardization + request ID | done | 2026-04-12 | 2026-04-12 | `openapi/admin-api.yaml`, `src/{admin/{api-errors,app,auth,oidc-auth,routes/{config,events,keys,plugins,recipes,rules,service-errors},services/errors}.ts,hub/server.ts,shared/api-types.ts,generated/admin-api.ts,ui/react-app/src/{hooks/use-operator-data.ts,lib/{api,learn-api,sse-bridge}.ts,routes/{audit-page,capabilities-page,configuration-page,events-page,fleet-page,outputs-page,plugins-page,processing-page,recipes-page,reuse-page,rules-workspace}.tsx,shell.tsx}}`, `tests/{unit/admin/{admin-api.helpers,admin-api.events,admin-api.rules,admin-api.keys,admin-api.auth,admin-api.audit,admin-api.control-plane,oidc-auth,auth,openapi}.test.ts,integration/{admin-api,logging-remote}.test.ts}` | `npx vitest run tests/unit/admin/admin-api.events.test.ts tests/unit/admin/admin-api.rules.test.ts tests/unit/admin/admin-api.keys.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/admin-api.audit.test.ts tests/unit/admin/admin-api.control-plane.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/oidc-auth.test.ts tests/unit/admin/auth.test.ts tests/integration/admin-api.test.ts`; `npm run lint`; `npm run build`; `npm test` | Standardized admin and fleet-hub JSON failures on `{ error: { code, message, requestId } }`, added OpenAPI-backed machine-readable `ApiErrorCode`/`ApiErrorDetail` schemas plus shared/generated contract updates, aligned the React admin client and downstream tests to the nested envelope, and tightened the shared Fastify error handler so arbitrary thrown `4xx` errors still sanitize to `500` unless Fastify itself produced the request error. |
@@ -182,7 +183,7 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P107-T1 Request/response metrics aggregation + export | pending | P85-T5 | No exportable proxy metrics; timing data GC'd per request |
+| P107-T1 Request/response metrics aggregation + export | done | P85-T5 | `/metrics`, `/metrics/json`, and the existing `metrics-snapshot` SSE payload now expose bounded proxy-side request rate, latency/body-size distributions, error-category totals, and per-hook timings sourced from a shared request-metrics collector |
 | P107-T2 Config validation + rule engine metrics | pending | P107-T1 | No config load time, rule eval latency, cache hit rate metrics |
 
 ### P108 — Deployment Hardening

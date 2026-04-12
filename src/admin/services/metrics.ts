@@ -27,6 +27,7 @@ import type {
   MetricsPrometheusResponse,
   MetricsTransitionsResponse,
 } from '../../shared/api-types.js';
+import type { DistributionSummary, RequestMetricsSnapshot } from '../../core/request-metrics.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import type { MetricsServiceContext } from '../context.js';
 import { AdminServiceError } from './errors.js';
@@ -44,6 +45,283 @@ interface AlertSnapshot {
 
 interface MutedAlertEntry {
   expiresAt: number;
+}
+
+function pushMetric(
+  metrics: DeliveryMetricsSnapshot['metrics'],
+  entry: DeliveryMetricsSnapshot['metrics'][number],
+): void {
+  metrics.push(entry);
+}
+
+function pushCounter(
+  metrics: DeliveryMetricsSnapshot['metrics'],
+  name: string,
+  help: string,
+  labels: Record<string, string>,
+  value: number,
+): void {
+  pushMetric(metrics, {
+    name,
+    type: 'counter',
+    help,
+    labels,
+    value,
+  });
+}
+
+function pushGauge(
+  metrics: DeliveryMetricsSnapshot['metrics'],
+  name: string,
+  help: string,
+  labels: Record<string, string>,
+  value: number,
+): void {
+  pushMetric(metrics, {
+    name,
+    type: 'gauge',
+    help,
+    labels,
+    value,
+  });
+}
+
+function formatWindowLabel(windowMs: number): string {
+  return `${Math.max(1, Math.round(windowMs / 1_000))}s`;
+}
+
+function appendDistributionMetrics(
+  metrics: DeliveryMetricsSnapshot['metrics'],
+  options: {
+    baseName: string;
+    help: string;
+    quantileName: string;
+    avgName: string;
+    maxName: string;
+    summary: DistributionSummary;
+    labels?: Record<string, string>;
+  },
+): void {
+  const labels = options.labels ?? {};
+
+  pushCounter(
+    metrics,
+    `${options.baseName}_count`,
+    `${options.help} count since process start`,
+    labels,
+    options.summary.count,
+  );
+  pushCounter(
+    metrics,
+    `${options.baseName}_sum`,
+    `${options.help} sum since process start`,
+    labels,
+    options.summary.sum,
+  );
+
+  for (const bucket of options.summary.buckets) {
+    pushCounter(
+      metrics,
+      `${options.baseName}_bucket`,
+      `${options.help} cumulative bucket counts since process start`,
+      {
+        ...labels,
+        le: bucket.le === null ? '+Inf' : String(bucket.le),
+      },
+      bucket.count,
+    );
+  }
+
+  const quantiles: Array<{ label: string; value: number | null }> = [
+    { label: '0.5', value: options.summary.p50 },
+    { label: '0.95', value: options.summary.p95 },
+    { label: '0.99', value: options.summary.p99 },
+  ];
+
+  for (const quantile of quantiles) {
+    if (quantile.value === null) {
+      continue;
+    }
+
+    pushGauge(
+      metrics,
+      options.quantileName,
+      `${options.help} quantiles over the rolling request window`,
+      {
+        ...labels,
+        quantile: quantile.label,
+      },
+      quantile.value,
+    );
+  }
+
+  if (options.summary.avg !== null) {
+    pushGauge(
+      metrics,
+      options.avgName,
+      `${options.help} average over the rolling request window`,
+      labels,
+      options.summary.avg,
+    );
+  }
+
+  if (options.summary.max !== null) {
+    pushGauge(
+      metrics,
+      options.maxName,
+      `${options.help} maximum over the rolling request window`,
+      labels,
+      options.summary.max,
+    );
+  }
+}
+
+function appendRequestMetrics(
+  metrics: DeliveryMetricsSnapshot['metrics'],
+  snapshot: RequestMetricsSnapshot | null | undefined,
+): void {
+  if (!snapshot) {
+    return;
+  }
+
+  const windowLabel = formatWindowLabel(snapshot.windowMs);
+
+  pushGauge(
+    metrics,
+    'aetheros_proxy_request_rate_per_second',
+    'Completed proxied requests per second over the rolling request window',
+    { window: windowLabel },
+    snapshot.requestRatePerSecond,
+  );
+
+  for (const entry of snapshot.requestsByMethodStatus) {
+    pushCounter(
+      metrics,
+      'aetheros_proxy_requests_total',
+      'Total completed proxied requests since process start',
+      {
+        method: entry.method,
+        status_class: entry.statusClass,
+      },
+      entry.count,
+    );
+  }
+
+  appendDistributionMetrics(metrics, {
+    baseName: 'aetheros_proxy_response_duration_ms',
+    help: 'Proxy response duration in milliseconds',
+    quantileName: 'aetheros_proxy_response_duration_quantile_ms',
+    avgName: 'aetheros_proxy_response_duration_avg_ms',
+    maxName: 'aetheros_proxy_response_duration_max_ms',
+    summary: snapshot.responseDurationMs,
+  });
+
+  appendDistributionMetrics(metrics, {
+    baseName: 'aetheros_proxy_body_size_bytes',
+    help: 'Proxy request body size in bytes',
+    quantileName: 'aetheros_proxy_body_size_quantile_bytes',
+    avgName: 'aetheros_proxy_body_size_avg_bytes',
+    maxName: 'aetheros_proxy_body_size_max_bytes',
+    summary: snapshot.requestBodyBytes,
+    labels: { direction: 'request' },
+  });
+
+  appendDistributionMetrics(metrics, {
+    baseName: 'aetheros_proxy_body_size_bytes',
+    help: 'Proxy response body size in bytes',
+    quantileName: 'aetheros_proxy_body_size_quantile_bytes',
+    avgName: 'aetheros_proxy_body_size_avg_bytes',
+    maxName: 'aetheros_proxy_body_size_max_bytes',
+    summary: snapshot.responseBodyBytes,
+    labels: { direction: 'response' },
+  });
+
+  for (const error of snapshot.errors) {
+    pushCounter(
+      metrics,
+      'aetheros_proxy_errors_total',
+      'Total proxied request outcomes classified as errors since process start',
+      {
+        category: error.category,
+      },
+      error.total,
+    );
+    pushGauge(
+      metrics,
+      'aetheros_proxy_error_rate',
+      'Rolling proxied request error rate by category',
+      {
+        category: error.category,
+        window: windowLabel,
+      },
+      error.rate,
+    );
+  }
+
+  for (const hook of snapshot.hookTimings) {
+    const labels = {
+      plugin: hook.plugin,
+      hook: hook.hook,
+    };
+
+    pushCounter(
+      metrics,
+      'aetheros_plugin_hook_calls_total',
+      'Total plugin hook executions since process start',
+      labels,
+      hook.count,
+    );
+    pushCounter(
+      metrics,
+      'aetheros_plugin_hook_errors_total',
+      'Total plugin hook failures since process start',
+      labels,
+      hook.errors,
+    );
+
+    const quantiles: Array<{ quantile: string; value: number | null }> = [
+      { quantile: '0.5', value: hook.p50Ms },
+      { quantile: '0.95', value: hook.p95Ms },
+      { quantile: '0.99', value: hook.p99Ms },
+    ];
+
+    for (const quantile of quantiles) {
+      if (quantile.value === null) {
+        continue;
+      }
+
+      pushGauge(
+        metrics,
+        'aetheros_plugin_hook_duration_quantile_ms',
+        'Plugin hook duration quantiles over the rolling request window',
+        {
+          ...labels,
+          quantile: quantile.quantile,
+        },
+        quantile.value,
+      );
+    }
+
+    if (hook.avgMs !== null) {
+      pushGauge(
+        metrics,
+        'aetheros_plugin_hook_duration_avg_ms',
+        'Average plugin hook duration over the rolling request window',
+        labels,
+        hook.avgMs,
+      );
+    }
+
+    if (hook.maxMs !== null) {
+      pushGauge(
+        metrics,
+        'aetheros_plugin_hook_duration_max_ms',
+        'Maximum plugin hook duration over the rolling request window',
+        labels,
+        hook.maxMs,
+      );
+    }
+  }
 }
 
 export interface MetricsService {
@@ -414,35 +692,38 @@ export function createMetricsService(ctx: MetricsServiceContext): MetricsService
     return `Adjusted ${alert.channel} ${toMetricLabel(alert.metric)} ${alert.severity} threshold to ${formatThresholdValue(value, alert.unit)}`;
   }
 
+  function buildMetricsSnapshot(): DeliveryMetricsSnapshot {
+    const health = getDeliveryHealth();
+    const requestMetrics = ctx.requestMetrics?.getSnapshot() ?? null;
+
+    if (!health) {
+      const snapshot = {
+        timestamp: new Date().toISOString(),
+        uptime: ctx.getUptime(),
+        overallHealth: 'unconfigured',
+        overallPressure: 'idle',
+        metrics: [],
+        recentTransitions: [],
+      } satisfies DeliveryMetricsSnapshot;
+
+      appendRequestMetrics(snapshot.metrics, requestMetrics);
+      return snapshot;
+    }
+
+    ctx.metricsTracker.record(health);
+    const sampling = getSamplingInput();
+    const snapshot = extractMetrics(health, ctx.getUptime(), ctx.metricsTracker.getTransitions(), sampling);
+    appendRequestMetrics(snapshot.metrics, requestMetrics);
+    return snapshot;
+  }
+
   return {
     getPrometheusMetrics(): MetricsPrometheusResponse {
-      const health = getDeliveryHealth();
-      if (!health) {
-        return '';
-      }
-
-      ctx.metricsTracker.record(health);
-      const sampling = getSamplingInput();
-      const snapshot = extractMetrics(health, ctx.getUptime(), ctx.metricsTracker.getTransitions(), sampling);
-      return toPrometheusText(snapshot);
+      return toPrometheusText(buildMetricsSnapshot());
     },
 
     getMetricsJson(): MetricsJsonResponse {
-      const health = getDeliveryHealth();
-      if (!health) {
-        return {
-          timestamp: new Date().toISOString(),
-          uptime: ctx.getUptime(),
-          overallHealth: 'unconfigured',
-          overallPressure: 'idle',
-          metrics: [],
-          recentTransitions: [],
-        } satisfies DeliveryMetricsSnapshot;
-      }
-
-      ctx.metricsTracker.record(health);
-      const sampling = getSamplingInput();
-      return extractMetrics(health, ctx.getUptime(), ctx.metricsTracker.getTransitions(), sampling);
+      return buildMetricsSnapshot();
     },
 
     getTransitions(since?: string): MetricsTransitionsResponse {
@@ -508,6 +789,7 @@ export function createMetricsService(ctx: MetricsServiceContext): MetricsService
 
     reset(): void {
       ctx.metricsTracker.clear();
+      ctx.requestMetrics?.clear();
       mutedAlerts.clear();
     },
   };

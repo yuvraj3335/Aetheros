@@ -1,4 +1,5 @@
 import type { AetherosConfig, RuleConfig } from '../config/schema.js';
+import type { RequestMetricsSource } from '../core/request-metrics.js';
 import { createAdminPluginCatalog, type PluginRuntimeSource } from '../plugins/admin-plugin-catalog.js';
 import { HealthTransitionTracker } from '../plugins/logging/delivery-metrics.js';
 import type { RuleMatchStats } from '../rules/engine.js';
@@ -20,6 +21,7 @@ export interface AdminBootstrapOptions {
   ruleStatsGetter?: () => RuleMatchStats[];
   ruleMatchTester?: (ctx: { path: string; method: string; headers: Record<string, string>; clientIp: string }) => string[];
   proxyConfigUpdater?: (proxyConfig: Partial<AetherosConfig['proxy']>) => Promise<void> | void;
+  requestMetrics?: RequestMetricsSource | null;
 }
 
 export interface AdminBootstrapResult {
@@ -86,6 +88,7 @@ export function createAdminBootstrap(
         logging,
         metricsTracker,
         getUptime,
+        requestMetrics: options.requestMetrics,
       },
       plugins: {
         plugins,

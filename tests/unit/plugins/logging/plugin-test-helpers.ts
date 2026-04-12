@@ -86,8 +86,11 @@ export function createMockContext(overrides?: Partial<PlugRequest>): { ctx: Plug
     logger,
     timing: {
       pluginDurations: new Map([['logging:onRequest', 1.5]]),
+      pluginErrors: new Set(),
       proxyDuration: 12,
       totalDuration: 18,
+      requestBytes: 0,
+      responseBytes: 0,
     },
     raw: {
       req: {} as PlugContext['raw']['req'],

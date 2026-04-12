@@ -54,8 +54,11 @@ function makeCtx(): PlugContext {
     } as unknown as PlugContext['logger'],
     timing: {
       pluginDurations: new Map(),
+      pluginErrors: new Set(),
       proxyDuration: 0,
       totalDuration: 0,
+      requestBytes: 0,
+      responseBytes: 0,
     },
     raw: {
       req: {} as PlugContext['raw']['req'],

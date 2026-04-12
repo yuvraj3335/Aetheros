@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P83-T3
+> **Updated:** 2026-04-12 · **Active task:** P107-T2
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -91,6 +91,7 @@
 <!-- Changed 2026-04-12: completed P98-T3 by standardizing admin and fleet-hub JSON failures on `{ error: { code, message, requestId } }`, publishing the OpenAPI-backed machine-readable error schemas plus shared/generated contract updates, and advancing the active task to P98-T4. -->
 <!-- Changed 2026-04-12: completed P83-T1 by confirming Section 3 is explicitly historical, removing the stale future-tense P66/P68 guidance from the reusable architecture prompt, and advancing the active task to P83-T2. -->
 <!-- Changed 2026-04-12: completed P83-T2 by retiring the stale MASTER_PLAN Section 11 reference, explicitly pointing roadmap docs at `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.3 as the only operator design-quality source of truth, and advancing the active task to P83-T3. -->
+<!-- Changed 2026-04-12: completed P107-T1 by adding bounded proxy-side request-rate, latency/body-size, error-category, and hook-timing metrics to `/metrics`, `/metrics/json`, and the existing metrics SSE snapshot export, and advanced the active task to P107-T2. -->
 
 ---
 

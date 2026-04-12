@@ -133,8 +133,12 @@ describe('createContext', () => {
 
     expect(ctx.timing.pluginDurations).toBeInstanceOf(Map);
     expect(ctx.timing.pluginDurations.size).toBe(0);
+    expect(ctx.timing.pluginErrors).toBeInstanceOf(Set);
+    expect(ctx.timing.pluginErrors.size).toBe(0);
     expect(ctx.timing.proxyDuration).toBe(0);
     expect(ctx.timing.totalDuration).toBe(0);
+    expect(ctx.timing.requestBytes).toBe(0);
+    expect(ctx.timing.responseBytes).toBe(0);
   });
 
   it('should create a child logger with requestId', () => {
