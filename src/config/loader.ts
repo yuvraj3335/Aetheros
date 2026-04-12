@@ -604,24 +604,14 @@ function normalizePlugins(rawPlugins: unknown): PluginsConfig {
     return {};
   }
 
+  const normalizedLoggingEntry: PluginEntry = {
+    enabled: typeof loggingEntry.enabled === 'boolean' ? loggingEntry.enabled : true,
+    priority: Number.isInteger(loggingEntry.priority) ? loggingEntry.priority as number : 90,
+    config: isPlainObject(loggingEntry.config) ? { ...loggingEntry.config } : {},
+  };
+
   return {
-    logging: mergeNormalizedObject(loggingEntry, {
-      ...(loggingEntry.enabled === undefined
-        ? { enabled: true }
-        : typeof loggingEntry.enabled === 'boolean'
-          ? { enabled: loggingEntry.enabled }
-          : {}),
-      ...(loggingEntry.priority === undefined
-        ? { priority: 90 }
-        : Number.isInteger(loggingEntry.priority)
-          ? { priority: loggingEntry.priority as number }
-          : {}),
-      ...(loggingEntry.config === undefined
-        ? { config: {} }
-        : isPlainObject(loggingEntry.config)
-          ? { config: { ...loggingEntry.config } }
-          : {}),
-    }) as unknown as PluginEntry,
+    logging: mergeNormalizedObject(loggingEntry, normalizedLoggingEntry),
   };
 }
 
@@ -649,43 +639,43 @@ function normalizeAdminConfig(rawAdmin: unknown, env: Record<string, string>): A
   }
 
   if (auth) {
-    normalizedAdmin.auth = mergeNormalizedObject(adminRecord.auth, auth) as unknown as AdminAuthConfig;
+    normalizedAdmin.auth = mergeNormalizedObject(adminRecord.auth, auth);
   } else if (shouldOmitEmptyAdminAuthConfig(adminRecord.auth)) {
     delete normalizedAdmin.auth;
   }
 
   if (keys) {
-    normalizedAdmin.keys = mergeNormalizedObject(adminRecord.keys, keys) as unknown as AdminKeysConfig;
+    normalizedAdmin.keys = mergeNormalizedObject(adminRecord.keys, keys);
   } else if (shouldOmitEmptyAdminKeysConfig(adminRecord.keys)) {
     delete normalizedAdmin.keys;
   }
 
   if (hub) {
-    normalizedAdmin.hub = mergeNormalizedObject(adminRecord.hub, hub) as unknown as AdminHubConfig;
+    normalizedAdmin.hub = mergeNormalizedObject(adminRecord.hub, hub);
   } else if (shouldOmitEmptyAdminHubConfig(adminRecord.hub)) {
     delete normalizedAdmin.hub;
   }
 
   if (audit) {
-    normalizedAdmin.audit = mergeNormalizedObject(adminRecord.audit, audit) as unknown as AdminAuditConfig;
+    normalizedAdmin.audit = mergeNormalizedObject(adminRecord.audit, audit);
   } else if (shouldOmitEmptyAdminAuditConfig(adminRecord.audit)) {
     delete normalizedAdmin.audit;
   }
 
   if (oidc) {
-    normalizedAdmin.oidc = mergeNormalizedObject(adminRecord.oidc, oidc) as unknown as AdminOidcConfig;
+    normalizedAdmin.oidc = mergeNormalizedObject(adminRecord.oidc, oidc);
   } else if (shouldOmitEmptyAdminOidcConfig(adminRecord.oidc)) {
     delete normalizedAdmin.oidc;
   }
 
   if (http) {
-    normalizedAdmin.http = mergeNormalizedObject(adminRecord.http, http) as unknown as AdminHttpConfig;
+    normalizedAdmin.http = mergeNormalizedObject(adminRecord.http, http);
   } else if (shouldOmitEmptyAdminHttpConfig(adminRecord.http)) {
     delete normalizedAdmin.http;
   }
 
   if (rateLimit) {
-    normalizedAdmin.rateLimit = mergeNormalizedObject(adminRecord.rateLimit, rateLimit) as unknown as AdminRateLimitConfig;
+    normalizedAdmin.rateLimit = mergeNormalizedObject(adminRecord.rateLimit, rateLimit);
   } else if (shouldOmitEmptyAdminRateLimitConfig(adminRecord.rateLimit)) {
     delete normalizedAdmin.rateLimit;
   }
@@ -1153,7 +1143,7 @@ function normalizeAdminApiKeys(rawApiKeys: unknown, env: Record<string, string>)
       }
 
       const rawRole = typeof entry.role === 'string' ? entry.role.trim() : '';
-      apiKeys.push(mergeNormalizedObject(entry, {
+      const normalizedEntry: AdminApiKeyConfig = {
         name: typeof entry.name === 'string' ? entry.name.trim() : '',
         ...(entry.role === undefined
           ? { role: 'admin' as AdminAuthRole }
@@ -1163,7 +1153,8 @@ function normalizeAdminApiKeys(rawApiKeys: unknown, env: Record<string, string>)
         ...(typeof entry.value === 'string' ? { value: entry.value } : {}),
         ...(typeof entry.valueEnv === 'string' ? { valueEnv: entry.valueEnv.trim() } : {}),
         ...(typeof entry.valueFile === 'string' ? { valueFile: entry.valueFile.trim() } : {}),
-      }) as unknown as AdminApiKeyConfig);
+      };
+      apiKeys.push(mergeNormalizedObject(entry, normalizedEntry));
     }
   }
 

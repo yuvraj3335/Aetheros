@@ -14,8 +14,8 @@ import {
 import { resolveLoggingSinkConfigs, type ResolvedLoggingSinkConfig } from './sinks.js';
 import { buildLoggingVendorBatch, buildLoggingVendorPayload } from './vendor-profiles.js';
 import { normalizeConfig, validateLoggingConfig } from './config-resolution.js';
-import { inspectTransportAuthPosture } from './transport-auth.js';
-import { closeTransportDispatchers, inspectTransportTlsPosture } from './transport-security.js';
+import { cloneTransportAuthConfig, inspectTransportAuthPosture } from './transport-auth.js';
+import { closeTransportDispatchers, cloneTransportTlsConfig, inspectTransportTlsPosture } from './transport-security.js';
 import { combineSecretComponentPostures, type SecretPostureRuntimeState } from './secret-posture.js';
 import {
   cloneValue,
@@ -29,14 +29,16 @@ import type {
   LoggingConfig,
   RuntimePolicy,
 } from './types.js';
-import type {
-  CompressionFormat,
-  HttpOutputConfig,
-  HttpOutputFormat,
-  OutputRoutingConfig,
-  SinkOutputConfig,
-  TransportAuthConfig,
-  TransportTlsConfig,
+import {
+  readTransportAuthConfig,
+  readTransportTlsConfig,
+  type CompressionFormat,
+  type HttpOutputConfig,
+  type HttpOutputFormat,
+  type OutputRoutingConfig,
+  type SinkOutputConfig,
+  type TransportAuthConfig,
+  type TransportTlsConfig,
 } from './transports.js';
 
 export const LOGGING_PREFLIGHT_MAX_CONNECTIVITY_CHECKS = 12;
@@ -1140,8 +1142,8 @@ function readBufferedHttpSinkConfig(config: Record<string, unknown>): BufferedHt
     allowInternalTargets: typeof config.allowInternalTargets === 'boolean' ? config.allowInternalTargets : undefined,
     format: isHttpOutputFormat(config.format) ? config.format : undefined,
     headers: isStringRecord(config.headers) ? { ...config.headers } : undefined,
-    auth: isPlainObject(config.auth) ? cloneValue(config.auth) as unknown as TransportAuthConfig : undefined,
-    tls: isPlainObject(config.tls) ? cloneValue(config.tls) as unknown as TransportTlsConfig : undefined,
+    auth: cloneTransportAuthConfig(readTransportAuthConfig(config.auth)),
+    tls: cloneTransportTlsConfig(readTransportTlsConfig(config.tls)),
     timeoutMs: typeof config.timeoutMs === 'number' && Number.isFinite(config.timeoutMs) ? config.timeoutMs : undefined,
     compression: isCompressionFormat(config.compression) ? config.compression : undefined,
     profileConfig: isPlainObject(config.profileConfig) ? cloneValue(config.profileConfig) : undefined,

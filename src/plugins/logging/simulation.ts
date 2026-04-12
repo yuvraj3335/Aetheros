@@ -15,12 +15,13 @@ import {
 import { resolveLoggingSinkConfigs } from './sinks.js';
 import { matchesOutputRouting } from './routing.js';
 import { resolveReusableLoggingConfig } from './template-resolution.js';
-import { sanitizeHeaderRecord } from './transport-auth.js';
+import { cloneTransportAuthConfig, sanitizeHeaderRecord } from './transport-auth.js';
+import { cloneTransportTlsConfig } from './transport-security.js';
 import {
+  readTransportAuthConfig,
+  readTransportTlsConfig,
   type CompressionFormat,
   type HttpOutputFormat,
-  type TransportAuthConfig,
-  type TransportTlsConfig,
 } from './transports.js';
 import type {
   InspectorSimulationRequestSnapshot,
@@ -47,7 +48,6 @@ import type {
   EventType,
   LoggingConfig,
   LoggingRuntimeChannelName,
-  LoggingSimulationPayload,
   LoggingSimulationPolicyInfo,
   LoggingSimulationRoutingResult,
   LoggingSimulationTarget,
@@ -64,6 +64,121 @@ const SIMULATOR_MAX_STATE_ENTRIES = 100;
 const SIMULATOR_MAX_HEADER_ENTRIES = 64;
 const SIMULATOR_PREVIEW_HTTP_URL = 'https://preview.invalid/logs';
 const SIMULATOR_PREVIEW_OTLP_URL = 'https://preview.invalid/v1/logs';
+
+function isEventType(value: unknown): value is EventType {
+  return value === 'http.request' || value === 'http.response' || value === 'http.error';
+}
+
+function isChannel(value: unknown): value is CanonicalLogEvent['channel'] {
+  return value === 'http' || value === 'audit';
+}
+
+function isOutcome(value: unknown): value is CanonicalLogEvent['outcome'] {
+  return value === 'received' || value === 'success' || value === 'failure';
+}
+
+function isLogLevel(value: unknown): value is CanonicalLogEvent['level'] {
+  return value === 'debug' || value === 'info' || value === 'warn' || value === 'error';
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+function isStringArrayRecord(value: unknown): value is Record<string, string | string[]> {
+  return isPlainObject(value)
+    && Object.values(value).every((entry) => typeof entry === 'string' || isStringArray(entry));
+}
+
+function isCanonicalLogEvent(value: unknown): value is CanonicalLogEvent {
+  return isPlainObject(value)
+    && isEventType(value.eventType)
+    && isChannel(value.channel)
+    && isOutcome(value.outcome)
+    && typeof value.message === 'string'
+    && isLogLevel(value.level)
+    && typeof value.timestamp === 'string'
+    && typeof value.requestId === 'string'
+    && typeof value.correlationId === 'string'
+    && typeof value.method === 'string'
+    && typeof value.path === 'string'
+    && typeof value.url === 'string'
+    && typeof value.clientIp === 'string'
+    && isStringRecord(value.service)
+    && (value.statusCode === undefined || (typeof value.statusCode === 'number' && Number.isFinite(value.statusCode)))
+    && (value.durationMs === undefined || (typeof value.durationMs === 'number' && Number.isFinite(value.durationMs)))
+    && (value.query === undefined || isStringArrayRecord(value.query))
+    && (value.requestHeaders === undefined || isStringArrayRecord(value.requestHeaders))
+    && (value.responseHeaders === undefined || isStringArrayRecord(value.responseHeaders))
+    && (value.requestBody === undefined || typeof value.requestBody === 'string')
+    && (value.responseBody === undefined || typeof value.responseBody === 'string')
+    && (
+      value.error === undefined
+      || (
+        isPlainObject(value.error)
+        && typeof value.error.name === 'string'
+        && typeof value.error.message === 'string'
+        && (value.error.stack === undefined || typeof value.error.stack === 'string')
+      )
+    )
+    && (
+      value.timing === undefined
+      || (
+        isPlainObject(value.timing)
+        && typeof value.timing.proxyDurationMs === 'number'
+        && Number.isFinite(value.timing.proxyDurationMs)
+        && typeof value.timing.totalDurationMs === 'number'
+        && Number.isFinite(value.timing.totalDurationMs)
+        && isPlainObject(value.timing.pluginDurations)
+        && Object.values(value.timing.pluginDurations).every(
+          (duration) => typeof duration === 'number' && Number.isFinite(duration),
+        )
+      )
+    )
+    && (value.enrichments === undefined || isPlainObject(value.enrichments))
+    && (value.staticFields === undefined || isPlainObject(value.staticFields));
+}
+
+function readSnapshotBaseEventInfo(snapshot: InspectorSimulationRequestSnapshot): {
+  eventType: EventType;
+  channel: CanonicalLogEvent['channel'];
+  statusCode?: number;
+} {
+  const baseEvent = isPlainObject(snapshot.baseEvent) ? snapshot.baseEvent : {};
+  return {
+    eventType: isEventType(baseEvent.eventType) ? baseEvent.eventType : 'http.response',
+    channel: isChannel(baseEvent.channel) ? baseEvent.channel : 'http',
+    ...(typeof baseEvent.statusCode === 'number' && Number.isFinite(baseEvent.statusCode)
+      ? { statusCode: baseEvent.statusCode }
+      : {}),
+  };
+}
+
+function readSimulationTarget(value: unknown): LoggingSimulationTarget | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (!isPlainObject(value)) {
+    throw new Error('Simulation target must be a JSON object when provided');
+  }
+
+  if (value.kind !== 'output' && value.kind !== 'template') {
+    throw new Error('Simulation target.kind must be "output" or "template" when provided');
+  }
+
+  if (value.transport !== 'http' && value.transport !== 'otlp' && value.transport !== 'sink') {
+    throw new Error('Simulation target.transport must be "http", "otlp", or "sink" when provided');
+  }
+
+  return {
+    kind: value.kind,
+    transport: value.transport,
+    ...(typeof value.id === 'string' ? { id: value.id } : {}),
+    ...(typeof value.name === 'string' ? { name: value.name } : {}),
+    ...(typeof value.sinkType === 'string' ? { sinkType: value.sinkType } : {}),
+  };
+}
 
 export function buildLoggingSimulatorState() {
   return {
@@ -167,7 +282,7 @@ export function buildSimulationSnapshot(
   const query = redactQueryParams(ctx.request.query, policy.redaction.queryParams) ?? {};
 
   return {
-    baseEvent: cloneValue(event) as unknown as Record<string, unknown>,
+    baseEvent: Object.fromEntries(Object.entries(cloneValue(event))),
     request: {
       id: ctx.request.id,
       correlationId: ctx.request.correlationId,
@@ -245,7 +360,11 @@ function buildPreviewEventFromSnapshot(
   channel: CanonicalLogEvent['channel'],
   applyPrivacy = true,
 ): CanonicalLogEvent {
-  const event = cloneValue(snapshot.baseEvent) as unknown as CanonicalLogEvent;
+  const event = cloneValue(snapshot.baseEvent);
+  if (!isCanonicalLogEvent(event)) {
+    throw new Error('Simulation snapshot baseEvent is invalid');
+  }
+
   event.channel = channel;
   event.service = resolveServiceMetadata(policy.service);
   event.staticFields = { ...policy.staticFields };
@@ -634,7 +753,7 @@ function normalizeSimulationSample(
   };
 
   return {
-    baseEvent: baseEvent as unknown as Record<string, unknown>,
+    baseEvent: Object.fromEntries(Object.entries(baseEvent)),
     request: {
       id: requestId,
       correlationId,
@@ -842,8 +961,8 @@ function resolveBufferedSinkAsHttpOutput(
     allowInternalTargets: typeof config.allowInternalTargets === 'boolean' ? config.allowInternalTargets : undefined,
     format: config.format as HttpOutputFormat | undefined,
     headers: isStringRecord(config.headers) ? { ...config.headers } : undefined,
-    auth: isPlainObject(config.auth) ? cloneValue(config.auth) as unknown as TransportAuthConfig : undefined,
-    tls: isPlainObject(config.tls) ? cloneValue(config.tls) as unknown as TransportTlsConfig : undefined,
+    auth: cloneTransportAuthConfig(readTransportAuthConfig(config.auth)),
+    tls: cloneTransportTlsConfig(readTransportTlsConfig(config.tls)),
     profileConfig: isPlainObject(config.profileConfig) ? cloneValue(config.profileConfig) : undefined,
     timeoutMs: typeof config.timeoutMs === 'number' ? config.timeoutMs : undefined,
     compression: config.compression as CompressionFormat | undefined,
@@ -1031,7 +1150,7 @@ function buildTargetPreview(
 
 function resolveSimulationRuntimeConfig(
   storedConfig: LoggingConfig,
-  payload: LoggingSimulationPayload,
+  payload: Record<string, unknown>,
 ): { config: LoggingConfig; runtimePolicy: RuntimePolicy } {
   const configOverride = payload.configOverride;
   if (configOverride !== undefined && (!isPlainObject(configOverride) || Array.isArray(configOverride))) {
@@ -1039,7 +1158,7 @@ function resolveSimulationRuntimeConfig(
   }
 
   const nextConfig = configOverride
-    ? mergeLoggingConfig(storedConfig, configOverride)
+    ? mergeLoggingConfig(storedConfig, configOverride as LoggingConfig)
     : storedConfig;
   validateLoggingConfig(nextConfig);
   return {
@@ -1049,7 +1168,7 @@ function resolveSimulationRuntimeConfig(
 }
 
 function resolveSimulationSource(
-  payload: LoggingSimulationPayload,
+  payload: Record<string, unknown>,
   runtimePolicy: RuntimePolicy,
   inspectorEnabled: boolean,
   eventBuffer: EventRingBuffer,
@@ -1085,7 +1204,7 @@ function resolveSimulationSource(
       throw new Error(`No recent inspector event matched seq ${seq}`);
     }
 
-    const baseEvent = snapshot.baseEvent as Partial<CanonicalLogEvent>;
+    const baseEvent = readSnapshotBaseEventInfo(snapshot);
     const channelName = baseEvent.channel === 'audit' ? 'audit' : 'default';
     return {
       channelName,
@@ -1093,11 +1212,11 @@ function resolveSimulationSource(
       sourceInfo: {
         type: 'recent',
         seq,
-        eventType: baseEvent.eventType as EventType,
-        channel: baseEvent.channel as CanonicalLogEvent['channel'],
+        eventType: baseEvent.eventType,
+        channel: baseEvent.channel,
         method: snapshot.request.method,
         path: snapshot.request.path,
-        statusCode: typeof baseEvent.statusCode === 'number' ? baseEvent.statusCode : undefined,
+        statusCode: baseEvent.statusCode,
       },
     };
   }
@@ -1109,18 +1228,18 @@ function resolveSimulationSource(
   const channelName = payload.source.sample.channel === 'audit' ? 'audit' : 'default';
   const channelPolicy = channelName === 'audit' ? runtimePolicy.audit : runtimePolicy;
   const snapshot = normalizeSimulationSample(payload.source.sample, channelPolicy);
-  const baseEvent = snapshot.baseEvent as Partial<CanonicalLogEvent>;
+  const baseEvent = readSnapshotBaseEventInfo(snapshot);
 
   return {
     channelName,
     snapshot,
     sourceInfo: {
       type: 'sample',
-      eventType: baseEvent.eventType as EventType,
-      channel: baseEvent.channel as CanonicalLogEvent['channel'],
+      eventType: baseEvent.eventType,
+      channel: baseEvent.channel,
       method: snapshot.request.method,
       path: snapshot.request.path,
-      statusCode: typeof baseEvent.statusCode === 'number' ? baseEvent.statusCode : undefined,
+      statusCode: baseEvent.statusCode,
     },
   };
 }
@@ -1134,7 +1253,7 @@ export type SimulationProcessorRunner = (
 ) => Promise<{ event: CanonicalLogEvent | null; droppedBy?: string }>;
 
 export async function runLoggingSimulationPreview(input: {
-  payload: LoggingSimulationPayload;
+  payload: Record<string, unknown>;
   storedConfig: LoggingConfig;
   inspectorEnabled: boolean;
   eventBuffer: EventRingBuffer;
@@ -1183,7 +1302,13 @@ export async function runLoggingSimulationPreview(input: {
   }
 
   const shaped = applySchemaProfile(channelPolicy.schemaProfile, processorResult.event);
-  const targetPreview = buildTargetPreview(payload.target, channelPolicy, config, processorResult.event, shaped);
+  const targetPreview = buildTargetPreview(
+    readSimulationTarget(payload.target),
+    channelPolicy,
+    config,
+    processorResult.event,
+    shaped,
+  );
 
   return {
     ok: true,
@@ -1346,7 +1471,7 @@ function collectPrivacyChanges(
 }
 
 export function runLoggingPrivacyPreview(input: {
-  payload: LoggingSimulationPayload;
+  payload: Record<string, unknown>;
   storedConfig: LoggingConfig;
   inspectorEnabled: boolean;
   eventBuffer: EventRingBuffer;

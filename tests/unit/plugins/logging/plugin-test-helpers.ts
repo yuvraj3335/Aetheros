@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import pino, { type Logger } from 'pino';
 import { vi } from 'vitest';
-import type { Logger } from 'pino';
 import type { PlugContext, PlugRequest, PlugResponse } from '../../../../src/core/context.js';
 import { resetLoggingProcessorRegistry } from '../../../../src/plugins/logging/processors.js';
 import { resetLoggingSinkRegistry } from '../../../../src/plugins/logging/sinks.js';
@@ -20,16 +20,15 @@ export function resetLoggingPluginTestState(): void {
 }
 
 export function createMockLogger(): Logger {
-  const logger = {
-    info: vi.fn(),
-    debug: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: vi.fn(),
-    flush: vi.fn(),
-  } as unknown as Logger;
-
-  (logger.child as ReturnType<typeof vi.fn>).mockReturnValue(logger);
+  const logger: Logger = pino({ enabled: false });
+  vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'debug').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'flush').mockImplementation((callback?: (error?: Error) => void) => {
+    callback?.();
+  });
+  Reflect.set(logger, 'child', vi.fn(() => logger));
   return logger;
 }
 

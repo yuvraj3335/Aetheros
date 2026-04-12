@@ -1,22 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { HealthTransitionTracker } from '../../../../src/plugins/logging/delivery-metrics.js';
+import type { LoggingPluginRuntimeState } from '../../../../src/shared/api-types.js';
 import { createEventsService } from '../../../../src/admin/services/events.js';
 import { createMetricsService } from '../../../../src/admin/services/metrics.js';
 import { createMockLoggingRuntimeState, createPluginCatalogWithLogging } from './helpers.js';
 
-function createDeliveryHealth(health: 'healthy' | 'degraded') {
+function createDeliveryHealth(health: 'healthy' | 'degraded'): LoggingPluginRuntimeState['deliveryHealth'] {
+  const base = createMockLoggingRuntimeState().deliveryHealth;
+
   return {
+    ...base,
     overallHealth: health,
     pressure: 'nominal',
     channels: {
       default: {
+        ...base.channels.default,
         enabled: true,
+        overallHealth: health,
+        pressure: 'nominal',
         totalDestinations: 1,
         activeDestinations: 1,
         pausedDestinations: 0,
         retryingDestinations: 0,
         degradedDestinations: health === 'degraded' ? 1 : 0,
         saturatedDestinations: 0,
+        queuedDestinations: 0,
         totalQueueSize: 0,
         totalQueuedBytes: 0,
         totalSpooledItems: 0,
@@ -28,7 +36,22 @@ function createDeliveryHealth(health: 'healthy' | 'degraded') {
         maxQueueUtilizationPct: 0,
         transports: {
           http: {
+            ...base.channels.default.transports.http,
             configured: true,
+            overallHealth: health,
+            pressure: 'nominal',
+            pressurePolicy: base.channels.default.transports.http.pressurePolicy,
+            destinationCount: 1,
+            activeDestinations: 1,
+            pausedDestinations: 0,
+            retryingDestinations: 0,
+            degradedDestinations: health === 'degraded' ? 1 : 0,
+            saturatedDestinations: 0,
+            queuedDestinations: 0,
+            totalQueueSize: 0,
+            totalQueuedBytes: 0,
+            totalSpooledItems: 0,
+            totalSpooledBytes: 0,
             destinations: [
               {
                 id: 'primary-http',
@@ -50,32 +73,20 @@ function createDeliveryHealth(health: 'healthy' | 'degraded') {
               },
             ],
           },
-          otlp: { configured: false, destinations: [] },
-          sinks: { configured: false, destinations: [] },
+          otlp: {
+            ...base.channels.default.transports.otlp,
+            configured: false,
+            destinations: [],
+          },
+          sinks: {
+            ...base.channels.default.transports.sinks,
+            configured: false,
+            destinations: [],
+          },
         },
       },
       audit: {
-        enabled: false,
-        totalDestinations: 0,
-        activeDestinations: 0,
-        pausedDestinations: 0,
-        retryingDestinations: 0,
-        degradedDestinations: 0,
-        saturatedDestinations: 0,
-        totalQueueSize: 0,
-        totalQueuedBytes: 0,
-        totalSpooledItems: 0,
-        totalSpooledBytes: 0,
-        acceptedEvents: 0,
-        sentEvents: 0,
-        droppedEvents: 0,
-        filteredEvents: 0,
-        maxQueueUtilizationPct: 0,
-        transports: {
-          http: { configured: false, destinations: [] },
-          otlp: { configured: false, destinations: [] },
-          sinks: { configured: false, destinations: [] },
-        },
+        ...base.channels.audit,
       },
     },
   };

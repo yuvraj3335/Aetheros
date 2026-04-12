@@ -28,7 +28,11 @@ import {
 import {
   inspectTransportTlsPosture,
 } from './transport-security.js';
-import type { TransportAuthConfig, TransportTlsConfig } from './transports.js';
+import {
+  readTransportAuthConfig,
+  readTransportTlsConfig,
+  type TransportAuthConfig,
+} from './transports.js';
 import { listLoggingProcessorTypes } from './processors.js';
 import { listLoggingSinkTypes } from './sinks.js';
 import { listLoggingVendorProfileTypes } from './vendor-profiles.js';
@@ -133,15 +137,73 @@ function collectDestinationSecretPostures(
   },
 ): SecretPostureRuntimeState[] {
   return [
-    ...channel.http.destinations.map((destination) => destination.secretPosture).filter(Boolean) as SecretPostureRuntimeState[],
-    ...channel.otlp.destinations.map((destination) => destination.secretPosture).filter(Boolean) as SecretPostureRuntimeState[],
-    ...channel.sinks.flatMap((sink) => sink.destinations.map(readSecretPosture).filter(Boolean) as SecretPostureRuntimeState[]),
+    ...channel.http.destinations
+      .map((destination) => destination.secretPosture)
+      .filter((destination): destination is SecretPostureRuntimeState => destination !== undefined),
+    ...channel.otlp.destinations
+      .map((destination) => destination.secretPosture)
+      .filter((destination): destination is SecretPostureRuntimeState => destination !== undefined),
+    ...channel.sinks.flatMap((sink) => (
+      sink.destinations
+        .map(readSecretPosture)
+        .filter((destination): destination is SecretPostureRuntimeState => destination !== undefined)
+    )),
   ];
 }
 
+function isSecretPostureStatus(value: unknown): value is SecretPostureRuntimeState['status'] {
+  return value === 'healthy' || value === 'degraded';
+}
+
+function isSecretPostureIssue(value: unknown): boolean {
+  return isPlainObject(value)
+    && typeof value.code === 'string'
+    && (value.severity === 'warning' || value.severity === 'error')
+    && typeof value.message === 'string';
+}
+
+function isSecretReference(value: unknown): boolean {
+  return isPlainObject(value)
+    && typeof value.field === 'string'
+    && typeof value.source === 'string'
+    && (value.status === 'resolved' || value.status === 'missing' || value.status === 'error')
+    && (value.message === undefined || typeof value.message === 'string');
+}
+
+function isSecretComponentPosture(value: unknown): boolean {
+  return isPlainObject(value)
+    && (value.component === 'auth' || value.component === 'tls')
+    && isSecretPostureStatus(value.status)
+    && typeof value.ready === 'boolean'
+    && typeof value.summary === 'string'
+    && Array.isArray(value.issues)
+    && value.issues.every(isSecretPostureIssue)
+    && Array.isArray(value.references)
+    && value.references.every(isSecretReference)
+    && Array.isArray(value.remediation)
+    && value.remediation.every((entry) => typeof entry === 'string');
+}
+
+function isSecretPosture(value: unknown): value is SecretPostureRuntimeState {
+  return isPlainObject(value)
+    && isSecretPostureStatus(value.status)
+    && typeof value.ready === 'boolean'
+    && typeof value.summary === 'string'
+    && typeof value.issueCount === 'number'
+    && Number.isFinite(value.issueCount)
+    && typeof value.errorCount === 'number'
+    && Number.isFinite(value.errorCount)
+    && typeof value.warningCount === 'number'
+    && Number.isFinite(value.warningCount)
+    && Array.isArray(value.components)
+    && value.components.every(isSecretComponentPosture)
+    && Array.isArray(value.remediation)
+    && value.remediation.every((entry) => typeof entry === 'string');
+}
+
 function readSecretPosture(value: unknown): SecretPostureRuntimeState | undefined {
-  return isPlainObject(value) && isPlainObject(value.secretPosture)
-    ? value.secretPosture as unknown as SecretPostureRuntimeState
+  return isPlainObject(value) && isSecretPosture(value.secretPosture)
+    ? cloneSecretPosture(value.secretPosture)
     : undefined;
 }
 
@@ -154,8 +216,9 @@ function hasAuthorizationHeaderRecord(headers: Record<string, string> | undefine
 }
 
 function resolveHttpSecretPostureAuthConfig(output: Record<string, unknown>): TransportAuthConfig | undefined {
-  if (isPlainObject(output.auth)) {
-    return output.auth as unknown as TransportAuthConfig;
+  const authConfig = readTransportAuthConfig(output.auth);
+  if (authConfig) {
+    return authConfig;
   }
 
   if (output.profile === 'datadog' && isPlainObject(output.datadog)) {
@@ -194,7 +257,7 @@ function buildHttpSecretPosture(
   const authRequired = resolveHttpSecretAuthRequired(output);
   const authPosture = inspectTransportAuthPosture(authConfig, label, { required: authRequired });
   const tlsPosture = inspectTransportTlsPosture(
-    isPlainObject(output.tls) ? output.tls as unknown as TransportTlsConfig : undefined,
+    readTransportTlsConfig(output.tls),
     label,
   );
   return combineSecretComponentPostures(authPosture, tlsPosture);
@@ -209,11 +272,11 @@ function buildOtlpSecretPosture(
   }
 
   const authPosture = inspectTransportAuthPosture(
-    isPlainObject(output.auth) ? output.auth as unknown as TransportAuthConfig : undefined,
+    readTransportAuthConfig(output.auth),
     label,
   );
   const tlsPosture = inspectTransportTlsPosture(
-    isPlainObject(output.tls) ? output.tls as unknown as TransportTlsConfig : undefined,
+    readTransportTlsConfig(output.tls),
     label,
   );
   return combineSecretComponentPostures(authPosture, tlsPosture);
@@ -241,7 +304,7 @@ function buildSinkSecretPosture(
   });
   const authPosture = inspectTransportAuthPosture(authConfig, `${label}.config`, { required: authRequired });
   const tlsPosture = inspectTransportTlsPosture(
-    isPlainObject(sinkConfig.tls) ? sinkConfig.tls as unknown as TransportTlsConfig : undefined,
+    readTransportTlsConfig(sinkConfig.tls),
     `${label}.config`,
   );
   return combineSecretComponentPostures(authPosture, tlsPosture);

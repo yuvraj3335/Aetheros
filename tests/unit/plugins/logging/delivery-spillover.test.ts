@@ -127,12 +127,15 @@ describe('delivery spillover store', () => {
         transport: 'http',
         destinationId: 'remote-main',
       },
-    ) as unknown as {
-      acquireLock(): Promise<() => void>;
-    };
+    );
 
-    const release = await store.acquireLock();
-    const pendingLock = store.acquireLock().catch((error: unknown) => error);
+    const acquireLock = Reflect.get(store, 'acquireLock');
+    if (typeof acquireLock !== 'function') {
+      throw new Error('Expected DeliverySpilloverStore.acquireLock to be available for the test');
+    }
+
+    const release = await acquireLock.call(store);
+    const pendingLock = acquireLock.call(store).catch((error: unknown) => error);
 
     await vi.advanceTimersByTimeAsync(30_000);
 

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import pino from 'pino';
-import type { Logger } from 'pino';
 import { AdminServer } from '../../src/admin/server.js';
 import type { AetherosConfig } from '../../src/config/schema.js';
 import { createLoggingPlugin } from '../../src/plugins/logging.plugin.js';
@@ -97,27 +96,6 @@ async function waitForCondition(assertion: () => boolean, timeoutMs = 1000): Pro
   }
 }
 
-function createMockLogger(): Logger & {
-  info: ReturnType<typeof vi.fn>;
-  warn: ReturnType<typeof vi.fn>;
-  error: ReturnType<typeof vi.fn>;
-  child: ReturnType<typeof vi.fn>;
-} {
-  const logger = {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: vi.fn(),
-  };
-  logger.child.mockReturnValue(logger);
-  return logger as unknown as Logger & {
-    info: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    child: ReturnType<typeof vi.fn>;
-  };
-}
-
 describe('admin hub heartbeat registration', () => {
   let admin: AdminServer | null = null;
   let hubServer: http.Server | null = null;
@@ -187,7 +165,8 @@ describe('admin hub heartbeat registration', () => {
 
   it('warns on heartbeat failures without crashing the admin server', async () => {
     const registry = await createRegistry();
-    const logger = createMockLogger();
+    const logger = pino({ enabled: false });
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     const unusedPort = await reserveUnusedPort();
 
     admin = new AdminServer({
@@ -209,7 +188,7 @@ describe('admin hub heartbeat registration', () => {
     });
     await admin.start();
 
-    await waitForCondition(() => logger.warn.mock.calls.length > 0);
+    await waitForCondition(() => warnSpy.mock.calls.length > 0);
 
     const health = await admin.fastify.inject({
       method: 'GET',
@@ -217,7 +196,7 @@ describe('admin hub heartbeat registration', () => {
     });
 
     expect(health.statusCode).toBe(200);
-    expect(logger.warn).toHaveBeenCalledWith(
+    expect(warnSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         adminUrl: `http://localhost:${admin.address?.port}`,
         hubUrl: `http://127.0.0.1:${unusedPort}/register`,

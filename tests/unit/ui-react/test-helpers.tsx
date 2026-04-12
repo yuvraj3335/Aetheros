@@ -1378,7 +1378,7 @@ export function installOperatorUiMocks(
 ): void {
   MockEventSource.instances.length = 0;
 
-  vi.stubGlobal('EventSource', MockEventSource as unknown as typeof EventSource);
+  vi.stubGlobal('EventSource', MockEventSource);
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const requestUrl = new URL(String(input), 'http://localhost');
     const method = init?.method ?? 'GET';

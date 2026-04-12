@@ -415,13 +415,25 @@ describe('React operator UI shell', () => {
 
     const source = getLatestEventSource();
     const nextRuntime = structuredClone(fixtures.plugin.runtime);
-    const primaryHttpDestination = nextRuntime.channels.default.remote.http.destinations[0] as unknown as Record<string, unknown>;
+    const primaryHttpDestination = nextRuntime.channels.default.remote.http.destinations[0];
+    if (!primaryHttpDestination) {
+      throw new Error('Expected a primary HTTP destination in the fixture runtime');
+    }
+
+    const currentSpillover = 'spillover' in primaryHttpDestination
+      && typeof primaryHttpDestination.spillover === 'object'
+      && primaryHttpDestination.spillover !== null
+      ? primaryHttpDestination.spillover
+      : undefined;
+
     primaryHttpDestination.droppedEvents = 3;
-    primaryHttpDestination.spillover = {
-      ...(primaryHttpDestination.spillover as Record<string, unknown> | undefined),
-      rejectedEvents: 2,
-      lastError: 'Spillover capacity exceeded while handling delivery queue overflow: spilled oldest',
-    };
+    Object.assign(primaryHttpDestination, {
+      spillover: {
+        ...(currentSpillover ?? {}),
+        rejectedEvents: 2,
+        lastError: 'Spillover capacity exceeded while handling delivery queue overflow: spilled oldest',
+      },
+    });
 
     act(() => {
       source.emit('delivery-health', {

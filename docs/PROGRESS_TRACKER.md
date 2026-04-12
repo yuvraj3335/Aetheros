@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-12
 > **Current Phase:** P95 — Code quality and maintainability hardening
-> **Current Task:** P95-T2 — Codebase `as unknown as T` audit
-> **Overall Status:** 12 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P95-T3 — Large file decomposition
+> **Overall Status:** 11 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -20,7 +20,7 @@
 | P87 | SSRF and input validation hardening | 0 |
 | P88 | React UI robustness and error resilience | 0 |
 | P94 | Dependency security patching | 1 |
-| P95 | Code quality and maintainability hardening | 2 |
+| P95 | Code quality and maintainability hardening | 1 |
 | P96 | Developer tooling and lint hardening | 2 |
 | P97 | Performance optimization | 2 |
 | P98 | API error standardization + syntax highlighting | 1 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 12 |
+| Total | Active roadmap | 11 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P95-T2 Codebase `as unknown as T` audit | done | 2026-04-12 | 2026-04-12 | `src/{cli/quick-start.ts,config/loader.ts,plugins/logging/{config-resolution,plugin-runtime-controls,preflight,runtime-state,simulation,sinks,spillover-operations,transports}.ts,ui/react-app/src/lib/runtime.ts}`, `tests/{integration/{admin-heartbeat,plugins}.test.ts,unit/{admin/services/{events-metrics,helpers,rules}.service.test.ts,config/loader.test.ts,core/hook-timeout.test.ts,plugins/logging/{delivery-spillover,event-inspector,http-delivery,otlp-delivery,plugin-hooks,plugin-test-helpers,processors,routing}.test.ts,ui-react/{operator-ui-shell,test-helpers}.test.tsx}}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `rg -n "as unknown as" src tests --glob '!docs/**'`; `npx vitest run tests/unit/plugins/logging/plugin-emission.test.ts tests/unit/plugins/logging/plugin-hooks.test.ts tests/unit/plugins/logging/processors.test.ts tests/unit/core/hook-timeout.test.ts tests/integration/admin-heartbeat.test.ts tests/integration/plugins.test.ts tests/unit/admin/services/events-metrics.service.test.ts tests/unit/plugins/logging/http-delivery.test.ts tests/unit/config/loader.test.ts tests/unit/ui-react/operator-ui-shell.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Replaced the remaining repo double-casts with concrete guards, typed normalizers, and safer test helpers across config loading, logging runtime/simulation surfaces, the React runtime bridge, and admin/plugin test scaffolding, then verified `src/` + `tests/` no longer contain `as unknown as` sites. |
 | P95-T1 Rules engine ReDoS + regex caching | done | 2026-04-12 | 2026-04-12 | `src/rules/{engine,matchers}.ts`, `tests/unit/rules/{engine-cache,matchers,matchers-safety}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/rules/matchers.test.ts tests/unit/rules/matchers-safety.test.ts tests/unit/rules/engine.test.ts tests/unit/rules/engine-cache.test.ts`; `npm test` | Added `safe-regex2` validation for generated glob-path regexes, introduced a bounded per-engine LRU path-matcher cache so duplicate rule patterns compile once per rule-set generation, proved the cache resets when the rule engine rebuilds, and advanced the roadmap to `P95-T2`. |
 | P83-T3 Stale path and change-log cleanup | done | 2026-04-12 | 2026-04-12 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `rg -n "src/ui/operator-ui|<!--" docs/UI_BACKEND_ARCHITECTURE.md`; `npm run lint`; `npm run build` | Removed the last active-doc legacy operator UI path reference, moved the embedded architecture change-log comments into a dedicated appendix, advanced the roadmap to `P95-T1`, and closed the `P83` documentation-cleanup phase. |
 | P107-T2 Config validation + rule engine metrics | done | 2026-04-12 | 2026-04-12 | `src/{admin/{bootstrap,context,services/{config,metrics,plugins,rules}}.ts,cli/commands/start.ts,config/loader.ts,core/{policy-resolution,server}.ts,telemetry/runtime-metrics.ts}`, `tests/{integration/admin-api.test.ts,unit/{admin/admin-api.metrics.test.ts,cli/start-command.test.ts,core/{runtime-metrics,server-config}.test.ts}}` | `npx vitest run tests/unit/core/runtime-metrics.test.ts tests/unit/core/server-config.test.ts tests/unit/admin/admin-api.metrics.test.ts tests/unit/cli/start-command.test.ts tests/integration/admin-api.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a shared runtime metrics collector for config/rule observability, recorded bootstrap config-load and validation failures plus per-request rule-evaluation latency and logging-policy cache hits/misses, counted successful config apply/rollback mutations across the admin control plane, and exported the new series through `/metrics`, `/metrics/json`, and the existing `metrics-snapshot` SSE payload path. |
@@ -158,7 +159,7 @@
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P95-T1 Rules engine ReDoS + regex caching | done | — | `matchers.ts` now validates generated glob regexes with `safe-regex2`, reuses compiled path matchers through a per-engine LRU cache, and refreshes that cache automatically whenever the rule engine rebuilds on rule changes |
-| P95-T2 Codebase `as unknown as T` audit | pending | P85-T4 | 38 occurrences across 13+ files |
+| P95-T2 Codebase `as unknown as T` audit | done | P85-T4 | Replaced the remaining `src/` + `tests/` double casts with guards, typed normalizers, and safer test helpers; `rg -n "as unknown as" src tests --glob '!docs/**'` now returns no matches |
 | P95-T3 Large file decomposition | pending | P95-T2 | Files >1000 LOC: `setup-page.tsx` (2029), `preflight.ts` (1367), `loader.ts` (717 — growing) |
 
 ### P96 — Developer Tooling

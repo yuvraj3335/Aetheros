@@ -106,6 +106,81 @@ export interface TransportTlsConfig {
   passphraseFile?: string;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readOptionalString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+export function readTransportAuthConfig(value: unknown): TransportAuthConfig | undefined {
+  if (!isPlainObject(value)) {
+    return undefined;
+  }
+
+  if (value.type === 'bearer') {
+    return {
+      type: 'bearer',
+      ...(readOptionalString(value.header) !== undefined ? { header: readOptionalString(value.header) } : {}),
+      ...(readOptionalString(value.scheme) !== undefined ? { scheme: readOptionalString(value.scheme) } : {}),
+      ...(readOptionalString(value.token) !== undefined ? { token: readOptionalString(value.token) } : {}),
+      ...(readOptionalString(value.tokenEnv) !== undefined ? { tokenEnv: readOptionalString(value.tokenEnv) } : {}),
+    };
+  }
+
+  if (value.type === 'basic') {
+    return {
+      type: 'basic',
+      ...(readOptionalString(value.header) !== undefined ? { header: readOptionalString(value.header) } : {}),
+      ...(readOptionalString(value.username) !== undefined ? { username: readOptionalString(value.username) } : {}),
+      ...(readOptionalString(value.usernameEnv) !== undefined ? { usernameEnv: readOptionalString(value.usernameEnv) } : {}),
+      ...(readOptionalString(value.password) !== undefined ? { password: readOptionalString(value.password) } : {}),
+      ...(readOptionalString(value.passwordEnv) !== undefined ? { passwordEnv: readOptionalString(value.passwordEnv) } : {}),
+    };
+  }
+
+  if (value.type === 'header') {
+    const header = readOptionalString(value.header);
+    if (!header) {
+      return undefined;
+    }
+
+    return {
+      type: 'header',
+      header,
+      ...(readOptionalString(value.scheme) !== undefined ? { scheme: readOptionalString(value.scheme) } : {}),
+      ...(readOptionalString(value.value) !== undefined ? { value: readOptionalString(value.value) } : {}),
+      ...(readOptionalString(value.valueEnv) !== undefined ? { valueEnv: readOptionalString(value.valueEnv) } : {}),
+    };
+  }
+
+  return undefined;
+}
+
+export function readTransportTlsConfig(value: unknown): TransportTlsConfig | undefined {
+  if (!isPlainObject(value)) {
+    return undefined;
+  }
+
+  return {
+    ...(typeof value.verify === 'boolean' ? { verify: value.verify } : {}),
+    ...(readOptionalString(value.serverName) !== undefined ? { serverName: readOptionalString(value.serverName) } : {}),
+    ...(readOptionalString(value.ca) !== undefined ? { ca: readOptionalString(value.ca) } : {}),
+    ...(readOptionalString(value.caEnv) !== undefined ? { caEnv: readOptionalString(value.caEnv) } : {}),
+    ...(readOptionalString(value.caFile) !== undefined ? { caFile: readOptionalString(value.caFile) } : {}),
+    ...(readOptionalString(value.cert) !== undefined ? { cert: readOptionalString(value.cert) } : {}),
+    ...(readOptionalString(value.certEnv) !== undefined ? { certEnv: readOptionalString(value.certEnv) } : {}),
+    ...(readOptionalString(value.certFile) !== undefined ? { certFile: readOptionalString(value.certFile) } : {}),
+    ...(readOptionalString(value.key) !== undefined ? { key: readOptionalString(value.key) } : {}),
+    ...(readOptionalString(value.keyEnv) !== undefined ? { keyEnv: readOptionalString(value.keyEnv) } : {}),
+    ...(readOptionalString(value.keyFile) !== undefined ? { keyFile: readOptionalString(value.keyFile) } : {}),
+    ...(readOptionalString(value.passphrase) !== undefined ? { passphrase: readOptionalString(value.passphrase) } : {}),
+    ...(readOptionalString(value.passphraseEnv) !== undefined ? { passphraseEnv: readOptionalString(value.passphraseEnv) } : {}),
+    ...(readOptionalString(value.passphraseFile) !== undefined ? { passphraseFile: readOptionalString(value.passphraseFile) } : {}),
+  };
+}
+
 export interface HttpOutputConfig {
   id?: string;
   enabled?: boolean;

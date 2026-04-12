@@ -1,5 +1,5 @@
 import type { DeliveryManagerRuntimeState } from './delivery-controls.js';
-import type { DeliverySpilloverRuntimeState, DeliverySpilloverScope } from './delivery-spillover.js';
+import type { DeliverySpilloverRuntimeState } from './delivery-spillover.js';
 import type { ResolvedDeliveryConfig, HttpOutputRuntimeState } from './http-delivery.js';
 import type { OtlpOutputRuntimeState } from './otlp-delivery.js';
 import type {
@@ -571,19 +571,22 @@ function channelLabel(channel: 'default' | 'audit'): string {
 function cloneSpilloverState(spillover: DeliverySpilloverRuntimeState): DeliverySpilloverRuntimeState {
   return {
     ...spillover,
-    scope: spillover.scope ? { ...spillover.scope } as DeliverySpilloverScope : undefined,
+    scope: spillover.scope ? { ...spillover.scope } : undefined,
   };
 }
 
+function isHttpOutputRuntimeState(value: unknown): value is HttpOutputRuntimeState {
+  return isPlainObject(value)
+    && typeof value.id === 'string'
+    && isPlainObject(value.spillover);
+}
+
 function readSinkDestinationState(value: unknown): HttpOutputRuntimeState | null {
-  if (!isPlainObject(value)) {
-    return null;
-  }
-  if (typeof value.id !== 'string' || !isPlainObject(value.spillover)) {
+  if (!isHttpOutputRuntimeState(value)) {
     return null;
   }
 
-  return value as unknown as HttpOutputRuntimeState;
+  return value;
 }
 
 function sum(values: number[]): number {

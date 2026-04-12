@@ -7,6 +7,10 @@ import { loadConfig } from '../../../src/config/loader.js';
 const fixturesDir = path.resolve(import.meta.dirname, '../../fixtures');
 const testConfigPath = path.join(fixturesDir, 'test-config.yaml');
 
+function readObjectField(target: object, key: string): unknown {
+  return Reflect.get(target, key);
+}
+
 describe('loadConfig', () => {
   afterEach(() => {
     for (const key of Object.keys(process.env)) {
@@ -522,13 +526,9 @@ admin:
     bodyLimitBytez: 262144
 `.trimStart());
 
-    const config = loadConfig(configPath) as unknown as {
-      admin: {
-        http?: unknown;
-      };
-    };
+    const config = loadConfig(configPath);
 
-    expect(config.admin.http).toEqual({
+    expect(readObjectField(config.admin, 'http')).toEqual({
       bodyLimitBytez: 262144,
     });
 
@@ -663,13 +663,9 @@ admin:
     heartbeatIntervalMs: fast
 `.trimStart());
 
-    const config = loadConfig(configPath) as unknown as {
-      admin: {
-        hub?: unknown;
-      };
-    };
+    const config = loadConfig(configPath);
 
-    expect(config.admin.hub).toEqual({
+    expect(readObjectField(config.admin, 'hub')).toEqual({
       url: 42,
       heartbeatIntervalMs: 'fast',
     });
@@ -686,13 +682,9 @@ admin:
     apiKeys: invalid
 `.trimStart());
 
-    const config = loadConfig(configPath) as unknown as {
-      admin: {
-        auth?: unknown;
-      };
-    };
+    const config = loadConfig(configPath);
 
-    expect(config.admin.auth).toEqual({
+    expect(readObjectField(config.admin, 'auth')).toEqual({
       apiKeys: 'invalid',
     });
 
@@ -708,13 +700,9 @@ admin:
     requireAuthForReads: 'yep'
 `.trimStart());
 
-    const config = loadConfig(configPath) as unknown as {
-      admin: {
-        auth?: unknown;
-      };
-    };
+    const config = loadConfig(configPath);
 
-    expect(config.admin.auth).toEqual({
+    expect(readObjectField(config.admin, 'auth')).toEqual({
       requireAuthForReads: 'yep',
     });
 
@@ -730,13 +718,9 @@ admin:
     issuerUrl: 42
 `.trimStart());
 
-    const config = loadConfig(configPath) as unknown as {
-      admin: {
-        oidc?: unknown;
-      };
-    };
+    const config = loadConfig(configPath);
 
-    expect(config.admin.oidc).toEqual({
+    expect(readObjectField(config.admin, 'oidc')).toEqual({
       issuerUrl: 42,
     });
 
@@ -804,15 +788,10 @@ admin:
       url: true
 `.trimStart());
 
-    const config = loadConfig(configPath) as unknown as {
-      admin: {
-        auditHmacSecret?: unknown;
-        audit?: unknown;
-      };
-    };
+    const config = loadConfig(configPath);
 
-    expect(config.admin.auditHmacSecret).toBe(42);
-    expect(config.admin.audit).toEqual({
+    expect(readObjectField(config.admin, 'auditHmacSecret')).toBe(42);
+    expect(readObjectField(config.admin, 'audit')).toEqual({
       maxSizeBytes: 'invalid',
       siem: {
         type: 42,
@@ -832,13 +811,9 @@ plugins:
     enabeld: false
 `.trimStart());
 
-    const config = loadConfig(configPath) as unknown as {
-      plugins: {
-        logging?: unknown;
-      };
-    };
+    const config = loadConfig(configPath);
 
-    expect(config.plugins.logging).toEqual({
+    expect(readObjectField(config.plugins, 'logging')).toEqual({
       enabeld: false,
       enabled: true,
       priority: 90,

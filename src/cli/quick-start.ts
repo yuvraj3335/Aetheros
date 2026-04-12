@@ -51,11 +51,36 @@ function asCapturedEvent(value: unknown): CapturedEvent | undefined {
     return undefined;
   }
 
-  if (typeof value.method !== 'string' || typeof value.path !== 'string' || typeof value.eventType !== 'string') {
+  if (
+    typeof value.seq !== 'number'
+    || !Number.isInteger(value.seq)
+    || typeof value.capturedAt !== 'string'
+    || typeof value.channel !== 'string'
+    || typeof value.level !== 'string'
+    || typeof value.method !== 'string'
+    || typeof value.path !== 'string'
+    || typeof value.eventType !== 'string'
+    || !isRecord(value.event)
+  ) {
     return undefined;
   }
 
-  return value as unknown as CapturedEvent;
+  return {
+    seq: value.seq,
+    capturedAt: value.capturedAt,
+    channel: value.channel,
+    eventType: value.eventType,
+    level: value.level,
+    method: value.method,
+    path: value.path,
+    ...(typeof value.statusCode === 'number' && Number.isFinite(value.statusCode)
+      ? { statusCode: value.statusCode }
+      : {}),
+    ...(typeof value.durationMs === 'number' && Number.isFinite(value.durationMs)
+      ? { durationMs: value.durationMs }
+      : {}),
+    event: Object.fromEntries(Object.entries(value.event)),
+  };
 }
 
 async function readFirstNewEvent(
@@ -73,7 +98,7 @@ async function readFirstNewEvent(
   });
 
   const events = isRecord(result) && Array.isArray(result.events)
-    ? result.events.map(asCapturedEvent).filter(Boolean)
+    ? result.events.filter((event): event is CapturedEvent => asCapturedEvent(event) !== undefined).map((event) => event)
     : [];
 
   return events.at(-1);

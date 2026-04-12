@@ -19,15 +19,19 @@ import {
   DEFAULT_AETHEROS_SERVICE_VERSION,
   isPlainObject,
 } from './shared.js';
+import { cloneTransportAuthConfig } from './transport-auth.js';
+import { cloneTransportTlsConfig } from './transport-security.js';
 import { assertValidHttpUrl } from './delivery-utils.js';
-import type {
-  CompressionFormat,
-  DeliveryConfig,
-  HttpOutputFormat,
-  OutputRoutingConfig,
-  SinkOutputConfig,
-  TransportAuthConfig,
-  TransportTlsConfig,
+import {
+  readTransportAuthConfig,
+  readTransportTlsConfig,
+  type CompressionFormat,
+  type DeliveryConfig,
+  type HttpOutputFormat,
+  type OutputRoutingConfig,
+  type SinkOutputConfig,
+  type TransportAuthConfig,
+  type TransportTlsConfig,
 } from './transports.js';
 import { listLoggingVendorProfileTypes } from './vendor-profiles.js';
 
@@ -441,8 +445,8 @@ function parseBufferedHttpSinkConfig(
     allowInternalTargets: allowInternalTargets === true ? true : undefined,
     format: format as HttpOutputFormat | undefined,
     headers: isStringRecord(config.headers) ? { ...config.headers } : undefined,
-    auth: isPlainObject(config.auth) ? { ...config.auth } as unknown as TransportAuthConfig : undefined,
-    tls: isPlainObject(config.tls) ? { ...config.tls } as unknown as TransportTlsConfig : undefined,
+    auth: cloneTransportAuthConfig(readTransportAuthConfig(config.auth)),
+    tls: cloneTransportTlsConfig(readTransportTlsConfig(config.tls)),
     timeoutMs: timeoutMs as number | undefined,
     compression: compression as CompressionFormat | undefined,
     profileConfig: isPlainObject(config.profileConfig) ? { ...config.profileConfig } : undefined,

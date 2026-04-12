@@ -186,20 +186,15 @@ describe('Plugin pipeline integration', () => {
       },
     });
 
-    const requestLogger = {
-      info: vi.fn(),
-      debug: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-      child: vi.fn(),
-    };
-    requestLogger.child.mockReturnValue(requestLogger);
+    const requestLogger: Logger = pino({ enabled: false });
+    const debugSpy = vi.spyOn(requestLogger, 'debug').mockImplementation(() => undefined);
+    Reflect.set(requestLogger, 'child', vi.fn(() => requestLogger));
 
     const server = new AetherosServer({
       port: 0,
       host: '127.0.0.1',
       proxy: { target: backend.url },
-      logger: requestLogger as unknown as Logger,
+      logger: requestLogger,
       registry,
     });
     await server.start();
@@ -210,7 +205,7 @@ describe('Plugin pipeline integration', () => {
     await server.stop();
 
     expect(res.statusCode).toBe(200);
-    expect(requestLogger.debug).toHaveBeenCalledWith(expect.objectContaining({
+    expect(debugSpy).toHaveBeenCalledWith(expect.objectContaining({
       msg: 'incoming request',
       requestBody: payload,
     }));

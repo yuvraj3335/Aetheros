@@ -5,8 +5,148 @@ import type { ConfigRevisionMetadata, PluginConfigRevision } from '../../../../s
 import type { PluginConfig } from '../../../../src/plugins/plugin.interface.js';
 import type { LoggingPluginRuntimeState } from '../../../../src/shared/api-types.js';
 
+type DeliveryChannelSummary = LoggingPluginRuntimeState['deliveryHealth']['channels']['default'];
+type DeliveryTransportSummary = DeliveryChannelSummary['transports']['http'];
+type LoggingChannelRuntime = LoggingPluginRuntimeState['channels']['default'];
+type LoggingAuditChannelRuntime = LoggingPluginRuntimeState['channels']['audit'];
+
 function cloneValue<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function createPressurePolicy(): DeliveryChannelSummary['pressurePolicy'] {
+  return {
+    overflow: 'drop-newest',
+    requestPathBehavior: 'never-block',
+    queueFullBehavior: 'drop-newest',
+  };
+}
+
+function createEmptyTransportSummary(): DeliveryTransportSummary {
+  return {
+    configured: false,
+    overallHealth: 'unconfigured',
+    pressure: 'idle',
+    pressurePolicy: createPressurePolicy(),
+    destinationCount: 0,
+    activeDestinations: 0,
+    pausedDestinations: 0,
+    retryingDestinations: 0,
+    degradedDestinations: 0,
+    saturatedDestinations: 0,
+    queuedDestinations: 0,
+    totalQueueSize: 0,
+    totalQueuedBytes: 0,
+    totalSpooledItems: 0,
+    totalSpooledBytes: 0,
+    acceptedEvents: 0,
+    sentEvents: 0,
+    droppedEvents: 0,
+    filteredEvents: 0,
+    maxQueueUtilizationPct: 0,
+    destinations: [],
+  };
+}
+
+function createEmptyChannelSummary(enabled: boolean, overallHealth: DeliveryChannelSummary['overallHealth']): DeliveryChannelSummary {
+  return {
+    enabled,
+    overallHealth,
+    pressure: 'idle',
+    pressurePolicy: createPressurePolicy(),
+    totalDestinations: 0,
+    activeDestinations: 0,
+    pausedDestinations: 0,
+    retryingDestinations: 0,
+    degradedDestinations: 0,
+    saturatedDestinations: 0,
+    queuedDestinations: 0,
+    totalQueueSize: 0,
+    totalQueuedBytes: 0,
+    totalSpooledItems: 0,
+    totalSpooledBytes: 0,
+    acceptedEvents: 0,
+    sentEvents: 0,
+    droppedEvents: 0,
+    filteredEvents: 0,
+    maxQueueUtilizationPct: 0,
+    transports: {
+      http: createEmptyTransportSummary(),
+      otlp: createEmptyTransportSummary(),
+      sinks: createEmptyTransportSummary(),
+    },
+  };
+}
+
+function createDeliveryConfig(): LoggingChannelRuntime['delivery'] {
+  return {
+    queue: {
+      maxItems: 1000,
+      maxBytes: 1048576,
+      overflow: 'drop-oldest',
+      blockTimeoutMs: 0,
+    },
+    batch: {
+      maxItems: 100,
+      maxBytes: 262144,
+      flushIntervalMs: 1000,
+    },
+    shutdownFlushTimeoutMs: 5000,
+    retry: {
+      maxAttempts: 3,
+      maxFailures: 10,
+      initialDelayMs: 1000,
+      maxDelayMs: 10000,
+      statusCodes: [429, 500, 502, 503, 504],
+    },
+    spillover: {
+      enabled: false,
+      path: '.aetheros-spillover',
+      maxItems: 0,
+      maxBytes: 0,
+      purgeOnStartup: false,
+    },
+  };
+}
+
+function createRemoteRuntime(): LoggingChannelRuntime['remote'] {
+  return {
+    summary: createEmptyChannelSummary(false, 'unconfigured'),
+    http: { supportedActions: [], destinations: [] },
+    otlp: { supportedActions: [], destinations: [] },
+    sinks: [],
+  };
+}
+
+function createDefaultChannelRuntime(): LoggingChannelRuntime {
+  return {
+    enabled: true,
+    privacy: {
+      redaction: { profile: 'strict', headers: [], queryParams: [], bodyFields: [] },
+      masking: { enabled: false, builtinPatterns: [], customPatterns: [], maskFields: [], replacement: '[MASKED]' },
+    },
+    enrichment: { profiles: [], processorTemplates: [], staticFields: {} },
+    processors: [],
+    sampling: {
+      policy: { successRate: 1, errorRate: 1, slowRequests: { thresholdMs: 1000, rate: 1, level: 'warn' } },
+      counters: { totalRequests: 0, sampledResponses: 0, droppedBySuccessRate: 0, droppedByErrorRate: 0, droppedBySlowRate: 0 },
+    },
+    local: { enabled: false, mode: 'disabled' },
+    delivery: createDeliveryConfig(),
+    remote: createRemoteRuntime(),
+  };
+}
+
+function createAuditChannelRuntime(): LoggingAuditChannelRuntime {
+  return {
+    ...createDefaultChannelRuntime(),
+    enabled: false,
+    include: {
+      request: false,
+      response: false,
+      error: false,
+    },
+  };
 }
 
 function buildRevision(
@@ -31,80 +171,22 @@ function buildRevision(
   };
 }
 
-function createMockLoggingRuntimeState(overrides: Record<string, unknown> = {}): LoggingPluginRuntimeState {
+function createMockLoggingRuntimeState(overrides: Partial<LoggingPluginRuntimeState> = {}): LoggingPluginRuntimeState {
+  const deliveryHealth: LoggingPluginRuntimeState['deliveryHealth'] = {
+    overallHealth: 'unconfigured',
+    pressure: 'idle',
+    channels: {
+      default: createEmptyChannelSummary(false, 'unconfigured'),
+      audit: createEmptyChannelSummary(false, 'unconfigured'),
+    },
+  };
+
   return {
     processorRegistry: { builtIn: [], custom: [] },
     sinkRegistry: { builtIn: [], custom: [] },
     vendorProfileRegistry: { builtIn: [], custom: [] },
     secretReferenceHealth: {},
-    deliveryHealth: {
-      overallHealth: 'unconfigured',
-      pressure: 'idle',
-      channels: {
-        default: {
-          enabled: false,
-          overallHealth: 'unconfigured',
-          pressure: 'idle',
-          pressurePolicy: {
-            overflow: 'drop-newest',
-            requestPathBehavior: 'never-block',
-            queueFullBehavior: 'drop-newest',
-          },
-          totalDestinations: 0,
-          activeDestinations: 0,
-          pausedDestinations: 0,
-          retryingDestinations: 0,
-          degradedDestinations: 0,
-          saturatedDestinations: 0,
-          queuedDestinations: 0,
-          totalQueueSize: 0,
-          totalQueuedBytes: 0,
-          totalSpooledItems: 0,
-          totalSpooledBytes: 0,
-          acceptedEvents: 0,
-          sentEvents: 0,
-          droppedEvents: 0,
-          filteredEvents: 0,
-          maxQueueUtilizationPct: 0,
-          transports: {
-            http: { configured: false, destinations: [] },
-            otlp: { configured: false, destinations: [] },
-            sinks: { configured: false, destinations: [] },
-          },
-        },
-        audit: {
-          enabled: false,
-          overallHealth: 'unconfigured',
-          pressure: 'idle',
-          pressurePolicy: {
-            overflow: 'drop-newest',
-            requestPathBehavior: 'never-block',
-            queueFullBehavior: 'drop-newest',
-          },
-          totalDestinations: 0,
-          activeDestinations: 0,
-          pausedDestinations: 0,
-          retryingDestinations: 0,
-          degradedDestinations: 0,
-          saturatedDestinations: 0,
-          queuedDestinations: 0,
-          totalQueueSize: 0,
-          totalQueuedBytes: 0,
-          totalSpooledItems: 0,
-          totalSpooledBytes: 0,
-          acceptedEvents: 0,
-          sentEvents: 0,
-          droppedEvents: 0,
-          filteredEvents: 0,
-          maxQueueUtilizationPct: 0,
-          transports: {
-            http: { configured: false, destinations: [] },
-            otlp: { configured: false, destinations: [] },
-            sinks: { configured: false, destinations: [] },
-          },
-        },
-      },
-    } as unknown as LoggingPluginRuntimeState['deliveryHealth'],
+    deliveryHealth,
     deliveryThresholds: {
       policy: {
         channels: {
@@ -200,27 +282,8 @@ function createMockLoggingRuntimeState(overrides: Record<string, unknown> = {}):
       },
     },
     channels: {
-      default: {
-        enabled: true,
-        privacy: { redaction: { profile: 'strict', headers: [], queryParams: [], bodyFields: [] }, masking: { enabled: false, builtinPatterns: [], customPatterns: [], maskFields: [], replacement: '[MASKED]' } },
-        enrichment: { profiles: [], processorTemplates: [], staticFields: {} },
-        processors: [],
-        sampling: { policy: { successRate: 1, errorRate: 1, slowRequests: { thresholdMs: 1000, rate: 1, level: 'warn' } }, counters: { totalRequests: 0, sampledResponses: 0, droppedBySuccessRate: 0, droppedByErrorRate: 0, droppedBySlowRate: 0 } },
-        local: { enabled: false, mode: 'disabled' },
-        delivery: { queue: { maxItems: 1000, maxBytes: 1048576, overflow: 'drop-oldest' }, batch: { maxItems: 100, maxBytes: 262144, flushIntervalMs: 1000 }, shutdownFlushTimeoutMs: 5000, retry: { maxAttempts: 3, backoffMs: 1000, maxBackoffMs: 10000, jitterMs: 250, statusCodes: [429, 500, 502, 503, 504] }, spillover: { enabled: false, maxItems: 0, maxBytes: 0, directory: '.aetheros-spillover' } },
-        remote: { summary: { enabled: false }, http: { supportedActions: [], destinations: [] }, otlp: { supportedActions: [], destinations: [] }, sinks: [] },
-      },
-      audit: {
-        enabled: false,
-        include: [],
-        privacy: { redaction: { profile: 'strict', headers: [], queryParams: [], bodyFields: [] }, masking: { enabled: false, builtinPatterns: [], customPatterns: [], maskFields: [], replacement: '[MASKED]' } },
-        enrichment: { profiles: [], processorTemplates: [], staticFields: {} },
-        processors: [],
-        sampling: { policy: { successRate: 1, errorRate: 1, slowRequests: { thresholdMs: 1000, rate: 1, level: 'warn' } }, counters: { totalRequests: 0, sampledResponses: 0, droppedBySuccessRate: 0, droppedByErrorRate: 0, droppedBySlowRate: 0 } },
-        local: { enabled: false, mode: 'disabled' },
-        delivery: { queue: { maxItems: 1000, maxBytes: 1048576, overflow: 'drop-oldest' }, batch: { maxItems: 100, maxBytes: 262144, flushIntervalMs: 1000 }, shutdownFlushTimeoutMs: 5000, retry: { maxAttempts: 3, backoffMs: 1000, maxBackoffMs: 10000, jitterMs: 250, statusCodes: [429, 500, 502, 503, 504] }, spillover: { enabled: false, maxItems: 0, maxBytes: 0, directory: '.aetheros-spillover' } },
-        remote: { summary: { enabled: false }, http: { supportedActions: [], destinations: [] }, otlp: { supportedActions: [], destinations: [] }, sinks: [] },
-      },
+      default: createDefaultChannelRuntime(),
+      audit: createAuditChannelRuntime(),
     },
     simulator: {
       supportedSources: ['recent', 'sample'],
@@ -245,7 +308,7 @@ function createMockLoggingRuntimeState(overrides: Record<string, unknown> = {}):
       newestSeq: null,
     },
     ...cloneValue(overrides),
-  } as unknown as LoggingPluginRuntimeState;
+  };
 }
 
 export interface MockPluginRuntime extends ILoggingPluginRuntime {

@@ -1,25 +1,22 @@
 import { describe, it, expect, vi } from 'vitest';
+import http from 'node:http';
+import net from 'node:net';
+import pino, { type Logger } from 'pino';
 import { PluginPipeline } from '../../../src/core/pipeline.js';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
 import type { PlugContext } from '../../../src/core/context.js';
 
 function makeCtx(): PlugContext {
-  const rawRes = {
-    headersSent: false,
-    appendHeader: vi.fn(),
-    cork: vi.fn(),
-    destroy: vi.fn(),
-    end: vi.fn(),
-    flushHeaders: vi.fn(),
-    removeHeader: vi.fn(),
-    setHeader: vi.fn(),
-    setHeaders: vi.fn(),
-    uncork: vi.fn(),
-    write: vi.fn(() => true),
-    writeContinue: vi.fn(),
-    writeEarlyHints: vi.fn(),
-    writeHead: vi.fn(),
-  } as unknown as PlugContext['raw']['res'];
+  const rawReq = new http.IncomingMessage(new net.Socket());
+  const rawRes = new http.ServerResponse(rawReq);
+  vi.spyOn(rawRes, 'writeHead');
+  vi.spyOn(rawRes, 'end');
+  const logger: Logger = pino({ enabled: false });
+  vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'debug').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+  Reflect.set(logger, 'child', vi.fn(() => logger));
 
   return {
     request: {
@@ -45,13 +42,7 @@ function makeCtx(): PlugContext {
     targetUrl: 'http://localhost:8080',
     skipProxy: false,
     error: null,
-    logger: {
-      info: vi.fn(),
-      debug: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-      child: vi.fn(),
-    } as unknown as PlugContext['logger'],
+    logger,
     timing: {
       pluginDurations: new Map(),
       pluginErrors: new Set(),
@@ -61,7 +52,7 @@ function makeCtx(): PlugContext {
       responseBytes: 0,
     },
     raw: {
-      req: {} as PlugContext['raw']['req'],
+      req: rawReq,
       res: rawRes,
     },
   };

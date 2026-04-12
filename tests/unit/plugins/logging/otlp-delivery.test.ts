@@ -10,6 +10,57 @@ import {
 } from '../../../../src/plugins/logging/otlp-serialization.js';
 import type { CanonicalLogEvent } from '../../../../src/plugins/logging.plugin.js';
 
+interface OtlpDeliverySinkAccess {
+  queue: unknown[];
+  queuedBytes: number;
+  flushPromise: Promise<boolean> | null;
+  close(options?: { flushTimeoutMs?: number }): Promise<void>;
+  persistOrDrop(entries: unknown[], reason: string): Promise<void>;
+}
+
+interface CloseOnlySink {
+  close(): Promise<void>;
+}
+
+interface DispatcherAccess {
+  close(): Promise<void>;
+  destroy(): Promise<void>;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isOtlpDeliverySinkAccess(value: unknown): value is OtlpDeliverySinkAccess {
+  return isObject(value)
+    && Array.isArray(Reflect.get(value, 'queue'))
+    && typeof Reflect.get(value, 'queuedBytes') === 'number'
+    && (
+      Reflect.get(value, 'flushPromise') === null
+      || Reflect.get(value, 'flushPromise') instanceof Promise
+    )
+    && typeof Reflect.get(value, 'close') === 'function'
+    && typeof Reflect.get(value, 'persistOrDrop') === 'function';
+}
+
+function readOtlpSink(manager: OtlpDeliveryManager): OtlpDeliverySinkAccess {
+  const sinks = Reflect.get(manager, 'sinks');
+  if (!Array.isArray(sinks) || sinks.length === 0 || !isOtlpDeliverySinkAccess(sinks[0])) {
+    throw new Error('Expected OtlpDeliveryManager to expose at least one sink for this test');
+  }
+
+  return sinks[0];
+}
+
+function setOtlpManagerInternals(
+  manager: OtlpDeliveryManager,
+  sinks: CloseOnlySink[],
+  dispatchers: DispatcherAccess[],
+): void {
+  Reflect.set(manager, 'sinks', sinks);
+  Reflect.set(manager, 'dispatchers', dispatchers);
+}
+
 function createEvent(overrides: Partial<CanonicalLogEvent> = {}): CanonicalLogEvent {
   return {
     eventType: 'http.response',
@@ -98,19 +149,7 @@ describe('logging OTLP delivery manager', () => {
         transport: 'otlp',
       },
     );
-    const sink = ((manager as unknown as {
-      sinks: Array<{
-        queue: unknown[];
-        queuedBytes: number;
-        flushPromise: Promise<boolean> | null;
-        close(options?: { flushTimeoutMs?: number }): Promise<void>;
-      }>;
-    }).sinks[0]) as {
-      queue: unknown[];
-      queuedBytes: number;
-      flushPromise: Promise<boolean> | null;
-      close(options?: { flushTimeoutMs?: number }): Promise<void>;
-    };
+    const sink = readOtlpSink(manager);
     let resolveFlush!: (value: boolean) => void;
 
     const event = createEvent({ requestId: 'pending-shutdown', correlationId: 'pending-shutdown' });
@@ -125,7 +164,7 @@ describe('logging OTLP delivery manager', () => {
       resolveFlush = resolve;
     });
 
-    const persistSpy = vi.spyOn(sink as object as { persistOrDrop: (entries: unknown[], reason: string) => Promise<void> }, 'persistOrDrop').mockResolvedValue(undefined);
+    const persistSpy = vi.spyOn(sink, 'persistOrDrop').mockResolvedValue(undefined);
 
     await sink.close({ flushTimeoutMs: 10 });
     resolveFlush(false);
@@ -145,19 +184,13 @@ describe('logging OTLP delivery manager', () => {
       channel: 'default',
       transport: 'otlp',
     });
-    const internals = manager as unknown as {
-      sinks: Array<{ close(): Promise<void> }>;
-      dispatchers: Array<{ close(): Promise<void>; destroy(): Promise<void> }>;
-    };
-
-    internals.sinks = [
+    setOtlpManagerInternals(manager, [
       { close: firstSinkClose },
       { close: secondSinkClose },
-    ];
-    internals.dispatchers = [
+    ], [
       { close: firstDispatcherClose, destroy: vi.fn().mockResolvedValue(undefined) },
       { close: secondDispatcherClose, destroy: vi.fn().mockResolvedValue(undefined) },
-    ];
+    ]);
 
     await expect(manager.close()).rejects.toThrow('Failed to clean up one or more OTLP delivery resources');
     expect(firstSinkClose).toHaveBeenCalledTimes(1);

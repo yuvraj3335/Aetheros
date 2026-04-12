@@ -333,12 +333,8 @@ describe('EventRingBuffer', () => {
     buffer.push(makeEntry({ path: '/before/1' }));
     buffer.push(makeEntry({ path: '/before/2' }));
 
-    const internals = buffer as unknown as {
-      seq: number;
-      totalCaptured: number;
-    };
-    internals.seq = Number.MAX_SAFE_INTEGER - 1;
-    internals.totalCaptured = Number.MAX_SAFE_INTEGER;
+    Reflect.set(buffer, 'seq', Number.MAX_SAFE_INTEGER - 1);
+    Reflect.set(buffer, 'totalCaptured', Number.MAX_SAFE_INTEGER);
 
     buffer.push(makeEntry({ path: '/after/rebase' }));
 

@@ -55,6 +55,14 @@ type HttpSimulationOutput = NonNullable<SimulationConfigOutputs['http']>[number]
 type OtlpSimulationOutput = NonNullable<SimulationConfigOutputs['otlp']>[number];
 type SinkSimulationOutput = NonNullable<SimulationConfigOutputs['sinks']>[number];
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readRecord(value: unknown): Record<string, unknown> | undefined {
+  return isRecord(value) ? value : undefined;
+}
+
 export function getLoggingConfig(config: ConfigSnapshotResponse | null | undefined): LoggingConfig | null {
   const pluginEntry = config?.plugins.logging;
   if (!pluginEntry?.config || typeof pluginEntry.config !== 'object') {
@@ -87,7 +95,7 @@ export function collectDestinationRecords(
     const channelPressure = channel.remote.summary?.pressure;
 
     (channel.remote.http?.destinations ?? []).forEach((destination) => {
-      const raw = destination as unknown as Record<string, unknown>;
+      const raw = Object.fromEntries(Object.entries(destination));
       const id = String(raw.id ?? raw.url ?? `${channelName}-http`);
       records.push({
         key: `${channelName}:http:${id}`,
@@ -99,7 +107,7 @@ export function collectDestinationRecords(
         profile: typeof raw.profile === 'string' ? raw.profile : undefined,
         template: typeof raw.template === 'string' ? raw.template : undefined,
         defaultsApplied: Boolean(raw.defaultsApplied),
-        routing: raw.routing as Record<string, unknown> | undefined,
+        routing: readRecord(raw.routing),
         health: typeof raw.health === 'string' ? raw.health : undefined,
         pressure: channelPressure,
         queueSize: numberValue(raw.queueSize),
@@ -110,16 +118,16 @@ export function collectDestinationRecords(
         droppedEvents: numberValue(raw.droppedEvents),
         filteredEvents: numberValue(raw.filteredEvents),
         consecutiveFailures: numberValue(raw.consecutiveFailures),
-        spillover: raw.spillover as Record<string, unknown> | undefined,
-        paused: Boolean(raw.paused),
-        actions: raw.actions as Record<string, unknown> | undefined,
-        secretPosture: raw.secretPosture as Record<string, unknown> | undefined,
+        spillover: readRecord(raw.spillover),
+        paused: raw.paused === true,
+        actions: readRecord(raw.actions),
+        secretPosture: readRecord(raw.secretPosture),
         raw,
       });
     });
 
     (channel.remote.otlp?.destinations ?? []).forEach((destination) => {
-      const raw = destination as unknown as Record<string, unknown>;
+      const raw = Object.fromEntries(Object.entries(destination));
       const id = String(raw.id ?? raw.url ?? `${channelName}-otlp`);
       records.push({
         key: `${channelName}:otlp:${id}`,
@@ -130,7 +138,7 @@ export function collectDestinationRecords(
         url: typeof raw.url === 'string' ? raw.url : undefined,
         template: typeof raw.template === 'string' ? raw.template : undefined,
         defaultsApplied: Boolean(raw.defaultsApplied),
-        routing: raw.routing as Record<string, unknown> | undefined,
+        routing: readRecord(raw.routing),
         health: typeof raw.health === 'string' ? raw.health : undefined,
         pressure: channelPressure,
         queueSize: numberValue(raw.queueSize),
@@ -141,17 +149,17 @@ export function collectDestinationRecords(
         droppedEvents: numberValue(raw.droppedEvents),
         filteredEvents: numberValue(raw.filteredEvents),
         consecutiveFailures: numberValue(raw.consecutiveFailures),
-        spillover: raw.spillover as Record<string, unknown> | undefined,
-        paused: Boolean(raw.paused),
-        actions: raw.actions as Record<string, unknown> | undefined,
-        secretPosture: raw.secretPosture as Record<string, unknown> | undefined,
+        spillover: readRecord(raw.spillover),
+        paused: raw.paused === true,
+        actions: readRecord(raw.actions),
+        secretPosture: readRecord(raw.secretPosture),
         raw,
       });
     });
 
     (channel.remote.sinks ?? []).forEach((sink) => {
       (sink.destinations ?? []).forEach((destination) => {
-        const raw = destination as unknown as Record<string, unknown>;
+        const raw = readRecord(destination) ?? {};
         const id = String(raw.id ?? raw.url ?? `${channelName}-${sink.id ?? 'sink'}`);
         records.push({
           key: `${channelName}:sinks:${sink.id ?? 'sink'}:${id}`,
@@ -165,7 +173,7 @@ export function collectDestinationRecords(
           sinkType: typeof sink.type === 'string' ? sink.type : undefined,
           template: typeof raw.template === 'string' ? raw.template : undefined,
           defaultsApplied: Boolean(raw.defaultsApplied),
-          routing: raw.routing as Record<string, unknown> | undefined,
+          routing: readRecord(raw.routing),
           health: typeof raw.health === 'string' ? raw.health : undefined,
           pressure: channelPressure,
           queueSize: numberValue(raw.queueSize),
@@ -176,10 +184,10 @@ export function collectDestinationRecords(
           droppedEvents: numberValue(raw.droppedEvents),
           filteredEvents: numberValue(raw.filteredEvents),
           consecutiveFailures: numberValue(raw.consecutiveFailures),
-          spillover: raw.spillover as Record<string, unknown> | undefined,
-          paused: Boolean(raw.paused),
-          actions: raw.actions as Record<string, unknown> | undefined,
-          secretPosture: raw.secretPosture as Record<string, unknown> | undefined,
+          spillover: readRecord(raw.spillover),
+          paused: raw.paused === true,
+          actions: readRecord(raw.actions),
+          secretPosture: readRecord(raw.secretPosture),
           raw,
         });
       });

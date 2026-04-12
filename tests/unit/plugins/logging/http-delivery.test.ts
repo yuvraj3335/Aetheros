@@ -5,6 +5,61 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpDeliveryManager, normalizeDeliveryConfig, resolveHttpOutputs } from '../../../../src/plugins/logging/http-delivery.js';
 import type { LoggingVendorProfileEvent } from '../../../../src/plugins/logging/vendor-profiles.js';
 
+interface HttpDeliverySinkAccess {
+  queue: unknown[];
+  queuedBytes: number;
+  flushPromise: Promise<boolean> | null;
+  close(options?: { flushTimeoutMs?: number }): Promise<void>;
+  persistOrDrop(entries: unknown[], reason: string): Promise<void>;
+  flush(): Promise<{ ok: boolean; changed: boolean; action: string }>;
+  requestFlush(): Promise<boolean> | null;
+}
+
+interface CloseOnlySink {
+  close(): Promise<void>;
+}
+
+interface DispatcherAccess {
+  close(): Promise<void>;
+  destroy(): Promise<void>;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isHttpDeliverySinkAccess(value: unknown): value is HttpDeliverySinkAccess {
+  return isObject(value)
+    && Array.isArray(Reflect.get(value, 'queue'))
+    && typeof Reflect.get(value, 'queuedBytes') === 'number'
+    && (
+      Reflect.get(value, 'flushPromise') === null
+      || Reflect.get(value, 'flushPromise') instanceof Promise
+    )
+    && typeof Reflect.get(value, 'close') === 'function'
+    && typeof Reflect.get(value, 'persistOrDrop') === 'function'
+    && typeof Reflect.get(value, 'flush') === 'function'
+    && typeof Reflect.get(value, 'requestFlush') === 'function';
+}
+
+function readHttpSink<TEvent>(manager: HttpDeliveryManager<TEvent>): HttpDeliverySinkAccess {
+  const sinks = Reflect.get(manager, 'sinks');
+  if (!Array.isArray(sinks) || sinks.length === 0 || !isHttpDeliverySinkAccess(sinks[0])) {
+    throw new Error('Expected HttpDeliveryManager to expose at least one sink for this test');
+  }
+
+  return sinks[0];
+}
+
+function setHttpManagerInternals(
+  manager: HttpDeliveryManager<LoggingVendorProfileEvent>,
+  sinks: CloseOnlySink[],
+  dispatchers: DispatcherAccess[],
+): void {
+  Reflect.set(manager, 'sinks', sinks);
+  Reflect.set(manager, 'dispatchers', dispatchers);
+}
+
 describe('logging HTTP delivery manager', () => {
   const fetchMock = vi.fn();
   const tempDirs: string[] = [];
@@ -53,19 +108,7 @@ describe('logging HTTP delivery manager', () => {
         shutdownFlushTimeoutMs: 10,
       },
     );
-    const sink = ((manager as unknown as {
-      sinks: Array<{
-        queue: unknown[];
-        queuedBytes: number;
-        flushPromise: Promise<boolean> | null;
-        close(options?: { flushTimeoutMs?: number }): Promise<void>;
-      }>;
-    }).sinks[0]) as {
-      queue: unknown[];
-      queuedBytes: number;
-      flushPromise: Promise<boolean> | null;
-      close(options?: { flushTimeoutMs?: number }): Promise<void>;
-    };
+    const sink = readHttpSink(manager);
     let resolveFlush!: (value: boolean) => void;
 
     sink.queue = [{
@@ -80,7 +123,7 @@ describe('logging HTTP delivery manager', () => {
       resolveFlush = resolve;
     });
 
-    const persistSpy = vi.spyOn(sink as object as { persistOrDrop: (entries: unknown[], reason: string) => Promise<void> }, 'persistOrDrop').mockResolvedValue(undefined);
+    const persistSpy = vi.spyOn(sink, 'persistOrDrop').mockResolvedValue(undefined);
 
     await sink.close({ flushTimeoutMs: 10 });
     resolveFlush(false);
@@ -101,21 +144,7 @@ describe('logging HTTP delivery manager', () => {
       ],
       undefined,
     );
-    const sink = ((manager as unknown as {
-      sinks: Array<{
-        queue: unknown[];
-        queuedBytes: number;
-        flushPromise: Promise<boolean> | null;
-        flush(): Promise<{ ok: boolean; changed: boolean; action: string }>;
-        requestFlush(): Promise<boolean> | null;
-      }>;
-    }).sinks[0]) as {
-      queue: unknown[];
-      queuedBytes: number;
-      flushPromise: Promise<boolean> | null;
-      flush(): Promise<{ ok: boolean; changed: boolean; action: string }>;
-      requestFlush(): Promise<boolean> | null;
-    };
+    const sink = readHttpSink(manager);
     const activeFlush = Promise.resolve(false);
 
     sink.queue = [{
@@ -149,19 +178,13 @@ describe('logging HTTP delivery manager', () => {
     const firstDispatcherClose = vi.fn().mockResolvedValue(undefined);
     const secondDispatcherClose = vi.fn().mockResolvedValue(undefined);
     const manager = new HttpDeliveryManager<LoggingVendorProfileEvent>(undefined, undefined);
-    const internals = manager as unknown as {
-      sinks: Array<{ close(): Promise<void> }>;
-      dispatchers: Array<{ close(): Promise<void>; destroy(): Promise<void> }>;
-    };
-
-    internals.sinks = [
+    setHttpManagerInternals(manager, [
       { close: firstSinkClose },
       { close: secondSinkClose },
-    ];
-    internals.dispatchers = [
+    ], [
       { close: firstDispatcherClose, destroy: vi.fn().mockResolvedValue(undefined) },
       { close: secondDispatcherClose, destroy: vi.fn().mockResolvedValue(undefined) },
-    ];
+    ]);
 
     await expect(manager.close()).rejects.toThrow('Failed to clean up one or more HTTP delivery resources');
     expect(firstSinkClose).toHaveBeenCalledTimes(1);

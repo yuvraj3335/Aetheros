@@ -201,9 +201,7 @@ describe('rules service', () => {
       getRuleStats: () => [],
     });
 
-    await expect(service.testRule({
-      match: [] as unknown as never,
-    })).rejects.toMatchObject({
+    await expect(service.testRule(JSON.parse('{"match":[]}'))).rejects.toMatchObject({
       statusCode: 400,
       message: 'Body must include a "match" object',
     });

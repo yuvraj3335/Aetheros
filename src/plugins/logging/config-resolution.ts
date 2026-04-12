@@ -26,8 +26,8 @@ import {
   hasEnabledRemoteOutputs,
   type OutputConfig,
   type OutputRoutingConfig,
-  type TransportAuthConfig,
-  type TransportTlsConfig,
+  readTransportAuthConfig,
+  readTransportTlsConfig,
 } from './transports.js';
 import {
   resolvePrivacyPolicyConfig,
@@ -1022,11 +1022,13 @@ export function shouldBufferRequestBody(config: LoggingConfig): boolean {
 }
 
 function sanitizeHttpOutputView<T extends Record<string, unknown>>(output: T): T {
+  const auth = readTransportAuthConfig(output.auth);
+  const tls = readTransportTlsConfig(output.tls);
   return {
     ...cloneValue(output),
     headers: sanitizeHeaderRecord(isStringRecord(output.headers) ? output.headers : undefined),
-    auth: sanitizeTransportAuthConfig(isPlainObject(output.auth) ? output.auth as unknown as TransportAuthConfig : undefined),
-    tls: sanitizeTransportTlsConfig(isPlainObject(output.tls) ? output.tls as unknown as TransportTlsConfig : undefined),
+    auth: auth ? sanitizeTransportAuthConfig(auth) : isPlainObject(output.auth) ? cloneValue(output.auth) : undefined,
+    tls: tls ? sanitizeTransportTlsConfig(tls) : isPlainObject(output.tls) ? cloneValue(output.tls) : undefined,
     profileConfig: isPlainObject(output.profileConfig) ? cloneValue(output.profileConfig) : output.profileConfig,
     datadog: isPlainObject(output.datadog) ? {
       ...cloneValue(output.datadog),
@@ -1037,11 +1039,13 @@ function sanitizeHttpOutputView<T extends Record<string, unknown>>(output: T): T
 }
 
 function sanitizeOtlpOutputView<T extends Record<string, unknown>>(output: T): T {
+  const auth = readTransportAuthConfig(output.auth);
+  const tls = readTransportTlsConfig(output.tls);
   return {
     ...cloneValue(output),
     headers: sanitizeHeaderRecord(isStringRecord(output.headers) ? output.headers : undefined),
-    auth: sanitizeTransportAuthConfig(isPlainObject(output.auth) ? output.auth as unknown as TransportAuthConfig : undefined),
-    tls: sanitizeTransportTlsConfig(isPlainObject(output.tls) ? output.tls as unknown as TransportTlsConfig : undefined),
+    auth: auth ? sanitizeTransportAuthConfig(auth) : isPlainObject(output.auth) ? cloneValue(output.auth) : undefined,
+    tls: tls ? sanitizeTransportTlsConfig(tls) : isPlainObject(output.tls) ? cloneValue(output.tls) : undefined,
     resourceAttributes: isPlainObject(output.resourceAttributes)
       ? cloneValue(output.resourceAttributes)
       : output.resourceAttributes,
@@ -1057,11 +1061,13 @@ function sanitizeSinkConfigView(
 
   const sanitized = cloneValue(config);
   if (isPlainObject(sanitized.auth)) {
-    sanitized.auth = sanitizeTransportAuthConfig(sanitized.auth as unknown as TransportAuthConfig);
+    const auth = readTransportAuthConfig(sanitized.auth);
+    sanitized.auth = auth ? sanitizeTransportAuthConfig(auth) : sanitized.auth;
   }
 
   if (isPlainObject(sanitized.tls)) {
-    sanitized.tls = sanitizeTransportTlsConfig(sanitized.tls as unknown as TransportTlsConfig);
+    const tls = readTransportTlsConfig(sanitized.tls);
+    sanitized.tls = tls ? sanitizeTransportTlsConfig(tls) : sanitized.tls;
   }
 
   if (isStringRecord(sanitized.headers)) {

@@ -3,9 +3,7 @@ import { matchesOutputRouting, normalizeOutputRouting } from '../../../../src/pl
 
 describe('logging routing', () => {
   it('fails closed when a routing dimension contains only invalid selectors', () => {
-    const routing = normalizeOutputRouting({
-      events: ['http.timeout'] as unknown as Array<'http.request'>,
-    });
+    const routing = normalizeOutputRouting(JSON.parse('{"events":["http.timeout"]}'));
 
     expect(routing.events).toEqual([]);
     expect(matchesOutputRouting(routing, {

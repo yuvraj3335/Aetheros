@@ -10,7 +10,6 @@ import {
 } from './preflight.js';
 import { runProcessorChain } from './event-pipeline.js';
 import type {
-  LoggingSimulationPayload,
   LoggingRuntimeChannelName,
   LoggingRuntimeTransportName,
 } from './types.js';
@@ -20,6 +19,43 @@ import {
   resolveDeliveryManager,
   resolveInspectorFilters,
 } from './plugin-shared.js';
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeLoggingPreflightRequest(payload?: Record<string, unknown>): LoggingPreflightRequest | undefined {
+  if (!payload) {
+    return undefined;
+  }
+
+  const request: LoggingPreflightRequest = {};
+  if (payload.config !== undefined) {
+    if (!isPlainObject(payload.config)) {
+      throw new Error('Logging preflight config must be a JSON object when provided');
+    }
+
+    request.config = payload.config as LoggingPreflightRequest['config'];
+  }
+
+  if (payload.includeConnectivity !== undefined) {
+    if (typeof payload.includeConnectivity !== 'boolean') {
+      throw new Error('Logging preflight includeConnectivity must be a boolean when provided');
+    }
+
+    request.includeConnectivity = payload.includeConnectivity;
+  }
+
+  if (payload.maxConnectivityChecks !== undefined) {
+    if (typeof payload.maxConnectivityChecks !== 'number' || !Number.isFinite(payload.maxConnectivityChecks)) {
+      throw new Error('Logging preflight maxConnectivityChecks must be a number when provided');
+    }
+
+    request.maxConnectivityChecks = payload.maxConnectivityChecks;
+  }
+
+  return request;
+}
 
 export interface NormalizedRuntimeControlRequest {
   action: DeliveryControlAction;
@@ -87,10 +123,12 @@ export async function controlLoggingRuntime(
   }
 
   if (action === 'preflight') {
-    return await runLoggingPreflight({
+    return {
+      ...await runLoggingPreflight({
       storedConfig: state.storedConfig,
-      request: payload as LoggingPreflightRequest | undefined,
-    }) as unknown as Record<string, unknown>;
+      request: normalizeLoggingPreflightRequest(payload),
+      }),
+    };
   }
 
   if (action === 'inspector-query') {
@@ -143,8 +181,12 @@ export async function controlLoggingRuntime(
   }
 
   if (action === 'inspector-simulate') {
+    if (!payload) {
+      throw new Error('Logging simulation payload must be a JSON object');
+    }
+
     return runLoggingSimulationPreview({
-      payload: payload as unknown as LoggingSimulationPayload,
+      payload,
       storedConfig: state.storedConfig,
       inspectorEnabled: state.inspectorEnabled,
       eventBuffer: state.eventBuffer,
@@ -153,8 +195,12 @@ export async function controlLoggingRuntime(
   }
 
   if (action === 'privacy-preview') {
+    if (!payload) {
+      throw new Error('Logging privacy preview payload must be a JSON object');
+    }
+
     return runLoggingPrivacyPreview({
-      payload: payload as unknown as LoggingSimulationPayload,
+      payload,
       storedConfig: state.storedConfig,
       inspectorEnabled: state.inspectorEnabled,
       eventBuffer: state.eventBuffer,
