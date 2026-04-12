@@ -200,4 +200,158 @@ test.describe('operator UI browser flows', () => {
     expect((await authorizedApplyResponse).status()).toBe(200);
     await expect(page.getByText('Guided setup applied successfully')).toBeVisible();
   });
+
+  test('covers delivery workspace routes with live telemetry, channels, and event search', async ({ page }) => {
+    test.slow();
+
+    await app.seedRemoteHttpOutput();
+    await preloadSavedAdminKey(page, app);
+
+    expect((await app.requestProxy('/echo/browser-e2e-events-search?status=207', { method: 'GET' })).status).toBe(207);
+    expect((await app.requestProxy('/echo/browser-e2e-delivery-health?status=503', { method: 'GET' })).status).toBe(503);
+    await app.waitForIntakeRequests(1);
+
+    const metricsRequestPromise = waitForAdminRequest(page, app, '/metrics/json', 'GET');
+    const alertsRequestPromise = waitForAdminRequest(page, app, '/metrics/alerts', 'GET');
+    const transitionsRequestPromise = waitForAdminRequest(page, app, '/metrics/transitions', 'GET');
+    await goToUiRoute(page, app, '/metrics');
+    await expectAdminApiKey(metricsRequestPromise, app);
+    await expectAdminApiKey(alertsRequestPromise, app);
+    await expectAdminApiKey(transitionsRequestPromise, app);
+
+    await expect(page.getByRole('heading', { name: 'Metrics', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Per-Destination Telemetry' })).toBeVisible();
+    await expect(page.getByText('browser-e2e-http')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Scrape Endpoints' })).toBeVisible();
+
+    const deliveryRequestPromise = waitForAdminRequest(page, app, '/plugins/logging', 'GET');
+    await goToUiRoute(page, app, '/delivery');
+    await expectAdminApiKey(deliveryRequestPromise, app);
+
+    await expect(page.getByRole('heading', { name: 'Delivery', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pause all' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Drain now' })).toBeVisible();
+
+    const channelsRequestPromise = waitForAdminRequest(page, app, '/plugins/logging', 'GET');
+    await goToUiRoute(page, app, '/channels');
+    await expectAdminApiKey(channelsRequestPromise, app);
+
+    await expect(page.getByRole('heading', { name: 'Channels', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Channel comparison' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shared runtime spine' })).toBeVisible();
+    await expect(page.getByText('Remote destinations', { exact: true })).toBeVisible();
+
+    const recentEventsRequestPromise = waitForAdminRequest(page, app, '/events/recent', 'GET');
+    await goToUiRoute(page, app, '/events');
+    await expectAdminApiKey(recentEventsRequestPromise, app);
+
+    await expect(page.getByRole('heading', { name: 'Live events', exact: true })).toBeVisible();
+    await page.getByLabel('Search events').fill('browser-e2e-events-search');
+    await expect(page.getByText('/echo/browser-e2e-events-search').first()).toBeVisible();
+
+    const aggregateEventsResponsePromise = waitForAdminResponse(page, app, '/events/aggregate', 'GET');
+    await page.getByRole('tab', { name: 'Trends' }).click();
+    expect((await aggregateEventsResponsePromise).status()).toBe(200);
+
+    await expect(page.getByText('Top paths')).toBeVisible();
+    await expect(page.getByText('/echo/browser-e2e-events-search').first()).toBeVisible();
+  });
+
+  test('creates, tests, updates, and deletes rules through the dedicated rules route', async ({ page }) => {
+    test.slow();
+
+    await preloadSavedAdminKey(page, app);
+    expect((await app.requestProxy('/echo/browser-e2e-rule-match?status=204', { method: 'GET' })).status).toBe(204);
+
+    const rulesRequestPromise = waitForAdminRequest(page, app, '/rules', 'GET');
+    await goToUiRoute(page, app, '/rules');
+    await expectAdminApiKey(rulesRequestPromise, app);
+
+    await expect(page.getByRole('heading', { name: 'Rules', exact: true })).toBeVisible();
+
+    await page.getByLabel('Rule ID').fill('browser-e2e-rule');
+    await page.getByLabel('Path').fill('/echo/browser-e2e-rule-match');
+    await page.getByLabel('Methods').fill('GET');
+
+    const createRuleResponsePromise = waitForAdminResponse(page, app, '/rules', 'POST');
+    await page.getByRole('button', { name: 'Create rule' }).last().click();
+    expect((await createRuleResponsePromise).status()).toBe(201);
+
+    await expect(page.getByText('browser-e2e-rule', { exact: true })).toBeVisible();
+
+    const testRuleResponsePromise = waitForAdminResponse(page, app, '/rules/test', 'POST');
+    await page.getByRole('button', { name: 'Test' }).click();
+    expect((await testRuleResponsePromise).status()).toBe(200);
+
+    await expect(page.getByText('Test result')).toBeVisible();
+    await expect(page.getByText('Raw rule test payload')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await page.getByLabel('Path').fill('/echo/browser-e2e-rule-updated');
+
+    const updateRuleResponsePromise = waitForAdminResponse(page, app, '/rules/browser-e2e-rule', 'PUT');
+    await page.getByRole('button', { name: 'Update rule' }).click();
+    expect((await updateRuleResponsePromise).status()).toBe(200);
+
+    await expect(page.getByText('/echo/browser-e2e-rule-updated')).toBeVisible();
+
+    const deleteRuleResponsePromise = waitForAdminResponse(page, app, '/rules/browser-e2e-rule', 'DELETE');
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await confirmDialogAction(page, /delete this rule/i, 'Delete rule');
+    expect((await deleteRuleResponsePromise).status()).toBe(200);
+
+    await expect(page.getByText('browser-e2e-rule', { exact: true })).toHaveCount(0);
+  });
+
+  test('applies recipes, runs a live Learn API request, and toggles a capability', async ({ page }) => {
+    test.slow();
+
+    await preloadSavedAdminKey(page, app);
+
+    const recipesRequestPromise = waitForAdminRequest(page, app, '/recipes', 'GET');
+    await goToUiRoute(page, app, '/recipes');
+    await expectAdminApiKey(recipesRequestPromise, app);
+
+    await expect(page.getByRole('heading', { name: 'Recipes', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Apply Local Dev' })).toBeVisible();
+
+    const applyRecipeResponsePromise = waitForAdminResponse(page, app, '/recipes/apply', 'POST');
+    await page.getByRole('button', { name: 'Apply Local Dev' }).click();
+    expect((await applyRecipeResponsePromise).status()).toBe(200);
+
+    await expect.poll(async () => (await app.listConfigHistory()).currentRevisionId).not.toBe(app.initialRevisionId);
+
+    const openApiRequestPromise = waitForAdminRequest(page, app, '/api-docs/json', 'GET');
+    await goToUiRoute(page, app, '/learn');
+    await expectAdminApiKey(openApiRequestPromise, app);
+
+    await expect(page.getByRole('heading', { name: 'API reference', exact: true })).toBeVisible();
+    await page.getByLabel('Filter live endpoints').fill('health');
+    await expect(page.getByRole('button', { name: 'Run GET /health' })).toBeVisible();
+
+    const healthResponsePromise = waitForAdminResponse(page, app, '/health', 'GET');
+    await page.getByRole('button', { name: 'Run GET /health' }).click();
+    expect((await healthResponsePromise).status()).toBe(200);
+
+    await expect(page.getByText('200 OK')).toBeVisible();
+    await expect(page.getByText(/"status": "ok"/).first()).toBeVisible();
+
+    const capabilitiesRequestPromise = waitForAdminRequest(page, app, '/capabilities', 'GET');
+    await goToUiRoute(page, app, '/capabilities#capability-stdout');
+    await expectAdminApiKey(capabilitiesRequestPromise, app);
+
+    await expect(page.getByRole('heading', { name: 'Capabilities', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Stdout Logging' })).toBeVisible();
+
+    const stdoutCapabilityRow = page.locator('[data-slot="capability-row"]').filter({ hasText: 'Stdout Logging' }).first();
+    await expect(stdoutCapabilityRow.getByText('Enabled')).toBeVisible();
+
+    const capabilityToggleResponsePromise = waitForAdminResponse(page, app, '/plugins/logging/config/history/apply', 'POST');
+    await stdoutCapabilityRow.getByRole('button', { name: 'Disable Stdout Logging' }).click();
+    expect((await capabilityToggleResponsePromise).status()).toBe(200);
+
+    await expect(stdoutCapabilityRow.getByText('Disabled')).toBeVisible();
+    await expect.poll(async () => (await app.getLoggingPlugin()).config.outputs?.stdout?.enabled === true).toBe(false);
+  });
 });

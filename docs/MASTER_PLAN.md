@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P84-T2
+> **Updated:** 2026-04-12 · **Active task:** P84-T3
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -86,6 +86,7 @@
 <!-- Changed 2026-04-12: completed P129-T10 by making explicit --config startup paths override quick-start --target flags, using the actual bound admin port for quick-start UI URLs after ephemeral admin binds, rejecting interrupted admin API response streams instead of hanging CLI calls, and advancing the active task to P129-T11. -->
 <!-- Changed 2026-04-12: completed P129-T11 by shipping the runtime OpenAPI spec in published npm and Docker artifacts, replacing the brittle OpenAPI breaking-change CLI with a repo-native 3.1-aware comparer plus CI validation/check steps, hardening the OpenAPI/supply-chain scripts for Windows npm/npx shims plus lint coverage, making dist cleanup retry-aware for transient ENOTEMPTY build races, locking the distribution paths with packaging regressions, and advancing the active task to P84-T1. -->
 <!-- Changed 2026-04-12: completed P84-T1 by preloading the browser-tab admin API key across the Playwright happy-path flows, asserting authenticated /health and /sse requests plus an explicit 401 mutation recovery path, and advancing the active task to P84-T2. -->
+<!-- Changed 2026-04-12: completed P84-T2 by expanding Playwright coverage across metrics, delivery/channels, event search/trends, rules CRUD, recipes apply, live Learn API execution, and capability toggles, and advanced the active task to P84-T3. -->
 
 ---
 
