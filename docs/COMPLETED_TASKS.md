@@ -115,6 +115,12 @@
 |-------|-------------|-----------|
 | P96 | Closed the developer-tooling hardening phase by adding the React hooks/jsx-a11y lint gate for the operator UI and migrating the CLI command surface to a shared Pino-backed terminal logger with strict `0–65535` `--port` validation on the `start` and `hub` entrypoints | 2026-04-12 |
 
+## Performance (P97)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P97 | Closed the performance phase by keeping the logging policy-resolution cache regression in place, replacing the old ad hoc benchmark smoke test with a real proxy/body-buffering/plugin-pipeline/rule-scaling suite, and documenting the first local baseline in `docs/PERFORMANCE_BASELINE.md` | 2026-04-12 |
+
 ## Observability Metrics (P107)
 
 | Phase | What shipped | Completed |

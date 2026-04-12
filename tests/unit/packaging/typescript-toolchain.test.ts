@@ -32,6 +32,7 @@ describe('TypeScript toolchain wiring', () => {
     expect(rootTsconfig.include).toEqual(expect.arrayContaining([
       'src/**/*',
       'tests/**/*',
+      'benchmarks/**/*',
     ]));
   });
 

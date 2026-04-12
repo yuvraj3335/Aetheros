@@ -21,6 +21,6 @@
       "@operator-route-manifest": ["src/ui/react-app/src/route-manifest.tsx"]
     }
   },
-  "include": ["src/**/*", "tests/**/*"],
+  "include": ["src/**/*", "tests/**/*", "benchmarks/**/*"],
   "exclude": ["node_modules", "dist"]
 }

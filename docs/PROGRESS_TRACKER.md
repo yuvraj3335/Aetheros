@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-12
-> **Current Phase:** P97 — Performance optimization
-> **Current Task:** P97-T3 — Proxy/plugin/rule benchmarking suite
-> **Overall Status:** 4 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P109 — Config validation and input safety hardening
+> **Current Task:** P109-T2 — CLI TLS verification + URL validation
+> **Overall Status:** 3 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -22,7 +22,7 @@
 | P94 | Dependency security patching | 0 |
 | P95 | Code quality and maintainability hardening | 0 |
 | P96 | Developer tooling and lint hardening | 0 |
-| P97 | Performance optimization | 1 |
+| P97 | Performance optimization | 0 |
 | P98 | API error standardization + syntax highlighting | 1 |
 | P107 | Observability metrics and monitoring foundation | 0 |
 | P108 | Deployment manifest and build hardening | 0 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 4 |
+| Total | Active roadmap | 3 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P97-T3 Benchmarking suite | done | 2026-04-12 | 2026-04-12 | `benchmarks/run.ts`, `package.json`, `tsconfig.json`, `tests/unit/{benchmarks/run,packaging/{npm-package,typescript-toolchain}}.test.ts`, `docs/{MASTER_PLAN,PERFORMANCE_BASELINE,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/benchmarks/run.test.ts tests/unit/packaging/npm-package.test.ts tests/unit/packaging/typescript-toolchain.test.ts`; `npm run benchmark`; `npm run benchmark:policy-cache`; `npm run lint`; `npm run build`; `npm test` | Replaced the old ad hoc benchmark smoke test with a real proxy/plugin/rule suite that measures proxy throughput, buffered-body overhead, plugin-pipeline latency, and 10/100/500-rule matching with percentile reporting, wired it into `npm run benchmark`, and recorded the first local baseline in `docs/PERFORMANCE_BASELINE.md`. |
 | P97-T1 Policy resolution caching | done | 2026-04-12 | 2026-04-12 | `package.json`, `benchmarks/policy-resolution-cache.ts`, `src/{core/{policy-resolution,server}.ts,plugins/{logging/plugin-lifecycle,registry}.ts}`, `tests/{e2e/operator-ui.spec.ts,integration/{logging-v4,rules-pipeline}.test.ts,unit/{admin/admin-api.metrics,core/policy-resolution,plugins/logging/plugin-lifecycle}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run benchmark:policy-cache`; `npm run lint`; `npm run build`; `npm test` | Added a shared logging-policy LRU cache across repeated request matches, reused the request-resolved policy inside the logging hook lifecycle, switched invalidation to live config generations so hot reloads stop serving stale policies while the previous runtime is still closing, and locked the behavior with focused runtime plus browser regressions alongside the dedicated steady-traffic benchmark gate. |
 | P108-T2 Vite code splitting + Docker multi-stage | done | 2026-04-12 | 2026-04-12 | `src/ui/react-app/src/{app,route-manifest{,.eager,.shared}}.tsx`, `{vite,vitest}.config.ts`, `tsconfig.json`, `tests/unit/{ui-react/vite-config,packaging/{dockerfile,ui-bundle}}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/operator-ui-app.test.tsx tests/unit/ui-react/operator-ui-shell.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/vite-config.test.ts tests/unit/packaging/dockerfile.test.ts tests/unit/packaging/ui-bundle.test.ts`; `npm run lint`; `npm run build`; `docker build -t aetheros:p108-t2-test .` | Swapped the operator UI onto route-level lazy page imports behind a suspense-wrapped shell, kept the Vitest harness on an eager manifest so route coverage stays stable, split shared framework/UI vendor bundles so the largest shipped JavaScript asset is now 90.09 KB gzip, and revalidated that the existing multi-stage non-root Docker image with its admin-port `HEALTHCHECK` still builds cleanly. |
 | P108-T1 Kubernetes manifest hardening | done | 2026-04-12 | 2026-04-12 | `deploy/kubernetes-sidecar.yaml`, `tests/unit/packaging/deploy-manifests.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/packaging/deploy-manifests.test.ts`; `kubectl apply --server=http://127.0.0.1:9801 --dry-run=client --validate=false --openapi-patch=false -f deploy/kubernetes-sidecar.yaml`; `npm run lint`; `npm run build`; `npm test` | Added preferred hostname anti-affinity to the shipped sidecar pod, introduced a `PodDisruptionBudget` and a NetworkPolicy that keeps the admin port namespace-local while leaving the proxy reachable, and documented how to tune the demo container and Aetheros resource bounds for real workloads. |
@@ -181,7 +182,7 @@
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P97-T1 Policy resolution caching | done | P86-T2 | Logging policy resolution now reuses an LRU cache across repeated rule matches, invalidates immediately when the active logging config changes or rules rebuild, and is locked by the new `benchmark:policy-cache` steady-traffic regression plus focused runtime tests |
-| P97-T3 Proxy/plugin/rule benchmarking suite | pending | P97-T1 | `benchmarks/policy-resolution-cache.ts` now covers the cache hit-rate regression, but the broader throughput/latency/body-buffering/rule-scaling suite is still missing |
+| P97-T3 Proxy/plugin/rule benchmarking suite | done | P97-T1 | `npm run benchmark` now exercises proxy throughput, buffered body capture, plugin pipeline latency, and 10/100/500-rule matching with p50/p95/p99 reporting, and `docs/PERFORMANCE_BASELINE.md` records the first measured local baseline |
 
 ### P98 — API and UI Polish (functional tasks only)
 

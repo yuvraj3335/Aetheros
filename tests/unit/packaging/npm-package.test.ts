@@ -15,9 +15,11 @@ describe('npm package wiring', () => {
     };
 
     expect(packageJson.bin?.aetheros).toBe('./dist/cli/index.js');
+    expect(packageJson.scripts?.benchmark).toBe('tsx benchmarks/run.ts');
     expect(packageJson.scripts?.clean).toContain('maxRetries: 10');
     expect(packageJson.scripts?.build).toContain("chmodSync('dist/cli/index.js', 0o755)");
     expect(packageJson.scripts?.lint).toContain('scripts/');
+    expect(packageJson.scripts?.lint).toContain('benchmarks/');
   });
 
   it('ships the OpenAPI spec required by the built admin server at runtime', () => {

@@ -57,6 +57,7 @@
   "scripts": {
     "audit:gate": "npm audit --audit-level=high",
     "audit:report": "tsx scripts/run-npm-audit-report.ts",
+    "benchmark": "tsx benchmarks/run.ts",
     "benchmark:policy-cache": "tsx benchmarks/policy-resolution-cache.ts",
     "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });\"",
     "openapi:generate": "openapi-typescript openapi/admin-api.yaml -o src/generated/admin-api.ts",
@@ -75,7 +76,7 @@
     "test:e2e": "npm run test:prepare && playwright test",
     "test:e2e:headed": "npm run test:prepare && playwright test --headed",
     "test": "npm run test:prepare && vitest run && playwright test",
-    "lint": "eslint src/ tests/ scripts/"
+    "lint": "eslint src/ tests/ scripts/ benchmarks/"
   },
   "keywords": [],
   "license": "ISC",
