@@ -62,8 +62,24 @@ function waitForAdminResponse(
 }
 
 async function expectAdminApiKey(requestPromise: Promise<Request>, app: OperatorUiBrowserHarness): Promise<void> {
+  await expectAdminApiKeyValue(requestPromise, app.adminApiKey);
+}
+
+async function expectAdminApiKeyValue(requestPromise: Promise<Request>, expectedApiKey: string): Promise<void> {
   const request = await requestPromise;
-  expect(await request.headerValue('x-api-key')).toBe(app.adminApiKey);
+  expect(await request.headerValue('x-api-key')).toBe(expectedApiKey);
+}
+
+async function saveAdminKeyInPrompt(
+  page: Page,
+  apiKey: string,
+  dialogName: string | RegExp,
+): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: dialogName });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Admin API key').fill(apiKey);
+  await dialog.getByRole('button', { name: 'Save key' }).click();
+  await expect(dialog).toHaveCount(0);
 }
 
 async function chooseComboboxOption(
@@ -326,7 +342,7 @@ test.describe('operator UI browser flows', () => {
     await expect(page.getByText('/echo/browser-e2e-events-search').first()).toBeVisible();
   });
 
-  test('creates, tests, updates, and deletes rules through the dedicated rules route', async ({ page }) => {
+  test('creates, tests, updates, and deletes rules through the dedicated rules route with auth', async ({ page }) => {
     test.slow();
 
     await preloadSavedAdminKey(page, app);
@@ -342,8 +358,10 @@ test.describe('operator UI browser flows', () => {
     await page.getByLabel('Path').fill('/echo/browser-e2e-rule-match');
     await page.getByLabel('Methods').fill('GET');
 
+    const createRuleRequestPromise = waitForAdminRequest(page, app, '/rules', 'POST');
     const createRuleResponsePromise = waitForAdminResponse(page, app, '/rules', 'POST');
     await page.getByRole('button', { name: 'Create rule' }).last().click();
+    await expectAdminApiKey(createRuleRequestPromise, app);
     expect((await createRuleResponsePromise).status()).toBe(201);
 
     await expect(page.getByText('browser-e2e-rule', { exact: true })).toBeVisible();
@@ -370,6 +388,68 @@ test.describe('operator UI browser flows', () => {
     expect((await deleteRuleResponsePromise).status()).toBe(200);
 
     await expect(page.getByText('browser-e2e-rule', { exact: true })).toHaveCount(0);
+  });
+
+  test('applies logging config from the configuration page with auth', async ({ page }) => {
+    const seededRevisionId = await app.seedRemoteHttpOutput();
+    await preloadSavedAdminKey(page, app);
+    await goToUiRoute(page, app, '/configuration');
+
+    await expect(page.getByRole('heading', { name: 'Advanced config' })).toBeVisible();
+    await page.getByLabel('Change summary').fill('Browser E2E config apply');
+
+    const applyConfigRequestPromise = waitForAdminRequest(page, app, '/plugins/logging/config/history/apply', 'POST');
+    const applyConfigResponsePromise = waitForAdminResponse(page, app, '/plugins/logging/config/history/apply', 'POST');
+    await page.getByRole('button', { name: 'Apply config' }).click();
+
+    await expectAdminApiKey(applyConfigRequestPromise, app);
+    expect((await applyConfigResponsePromise).status()).toBe(200);
+    await expect(page.getByText('Logging config applied.')).toBeVisible();
+    await expect.poll(async () => (await app.listConfigHistory()).currentRevisionId).not.toBe(seededRevisionId);
+  });
+
+  test('runs delivery runtime actions with auth and recovers after a mid-session 401', async ({ page }) => {
+    test.slow();
+
+    await app.seedRemoteHttpOutput();
+    await preloadSavedAdminKey(page, app);
+    await goToUiRoute(page, app, '/delivery');
+
+    await expect(page.getByRole('heading', { name: 'Delivery', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pause all' })).toBeEnabled();
+
+    const pauseRequestPromise = waitForAdminRequest(page, app, '/plugins/logging/runtime/actions/pause', 'POST');
+    const pauseResponsePromise = waitForAdminResponse(page, app, '/plugins/logging/runtime/actions/pause', 'POST');
+    await page.getByRole('button', { name: 'Pause all' }).click();
+    await confirmDialogAction(page, /pause delivery/i, 'Pause all');
+
+    await expectAdminApiKey(pauseRequestPromise, app);
+    expect((await pauseResponsePromise).status()).toBe(200);
+    await expect(page.getByRole('button', { name: 'Resume' })).toBeEnabled({ timeout: 5000 });
+
+    await page.getByRole('button', { name: 'Admin key saved' }).click();
+    await saveAdminKeyInPrompt(page, 'stale-browser-key', 'Admin authentication');
+
+    const staleResumeRequestPromise = waitForAdminRequest(page, app, '/plugins/logging/runtime/actions/resume', 'POST');
+    const staleResumeResponsePromise = waitForAdminResponse(page, app, '/plugins/logging/runtime/actions/resume', 'POST');
+    await page.getByRole('button', { name: 'Resume' }).click();
+
+    await expectAdminApiKeyValue(staleResumeRequestPromise, 'stale-browser-key');
+    expect((await staleResumeResponsePromise).status()).toBe(401);
+
+    const expiredDialog = page.getByRole('dialog', { name: 'Session expired' });
+    await expect(expiredDialog).toBeVisible();
+    await expect(expiredDialog.getByText('Admin API authentication required via API key')).toBeVisible();
+    await saveAdminKeyInPrompt(page, app.adminApiKey, 'Session expired');
+
+    await expect(page.getByRole('button', { name: 'Resume' })).toBeEnabled({ timeout: 5000 });
+    const resumeRequestPromise = waitForAdminRequest(page, app, '/plugins/logging/runtime/actions/resume', 'POST');
+    const resumeResponsePromise = waitForAdminResponse(page, app, '/plugins/logging/runtime/actions/resume', 'POST');
+    await page.getByRole('button', { name: 'Resume' }).click();
+
+    await expectAdminApiKey(resumeRequestPromise, app);
+    expect((await resumeResponsePromise).status()).toBe(200);
+    await expect(page.getByRole('button', { name: 'Pause all' })).toBeEnabled({ timeout: 5000 });
   });
 
   test('applies recipes, runs a live Learn API request, and toggles a capability', async ({ page }) => {

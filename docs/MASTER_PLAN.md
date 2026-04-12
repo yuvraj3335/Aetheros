@@ -1,11 +1,12 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P126-T2
+> **Updated:** 2026-04-12 · **Active task:** none — roadmap complete
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
+<!-- Changed 2026-04-12: completed P126-T2 by extending the Playwright operator-ui suite to assert authenticated rule creation, Configuration-page apply, Delivery runtime actions, and stale-key 401 recovery, closing the final active roadmap task. -->
 <!-- Changed 2026-04-12: completed P98-T4 by adding scoped highlight.js-powered syntax highlighting to the shared code/config viewers, covering config previews, history payloads, event inspector evidence, simulator output, and Learn request/response previews without changing the existing layout, and advancing the active task to P126-T2. -->
 <!-- Changed 2026-04-12: completed P109-T2 by making CLI/admin-client HTTPS verification explicit with a `--insecure` opt-out, validating quick-start/admin URLs across CLI and fleet flows, and advancing the active task to P98-T4. -->
 <!-- Changed 2026-04-12: completed P97-T3 by replacing the ad hoc benchmark smoke test with a documented proxy/body-buffering/pipeline/rule-scaling suite plus a measured local baseline in docs/PERFORMANCE_BASELINE.md, and advancing the active task to P109-T2. -->

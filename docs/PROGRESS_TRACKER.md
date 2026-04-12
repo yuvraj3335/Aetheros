@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-12
-> **Current Phase:** P126 — Actual bugs and integration gaps (remaining)
-> **Current Task:** P126-T2 — E2E authenticated mutations
-> **Overall Status:** 1 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** Roadmap complete
+> **Current Task:** None — all active roadmap tasks are done
+> **Overall Status:** 0 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -33,11 +33,11 @@
 | P133 | Enterprise: durable audit trail | 0 |
 | P134 | Enterprise: API key lifecycle management | 0 |
 | P135 | Enterprise: fleet management | 0 |
-| P126 | Actual bugs and integration gaps (remaining) | 1 |
+| P126 | Actual bugs and integration gaps (remaining) | 0 |
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 1 |
+| Total | Active roadmap | 0 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P126-T2 E2E authenticated mutations | done | 2026-04-12 | 2026-04-12 | `tests/e2e/operator-ui.spec.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npm run test:e2e`; `npm test` | Extended the real Playwright operator-ui suite so rule creation, Configuration-page apply, and Delivery runtime actions each prove authenticated admin mutations, then added a stale-key mid-session recovery flow that reopens the shared `Session expired` prompt after a `401` and succeeds after the operator saves the valid key again. |
 | P98-T4 Syntax highlighting in CodeBlock | done | 2026-04-12 | 2026-04-12 | `package{,-lock}.json`, `src/ui/react-app/src/{components/ui.tsx,styles.css}`, `tests/unit/ui-react/{operator-ui-pages,shared-ui-components}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/shared-ui-components.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Added a scoped `highlight.js` core integration to the shared `CodeBlock` and `ConfigViewer` renderers, inferred JSON/YAML/HTTP/plaintext languages from existing viewer metadata so config previews, history payloads, event inspector evidence, simulator output, and Learn request/response previews all inherit syntax coloring without page-specific logic, and refreshed the UI/browser regressions to assert rendered content through highlighted markup instead of brittle raw-text nodes. |
 | P109-T2 CLI TLS verification + URL validation | done | 2026-04-12 | 2026-04-12 | `src/cli/{admin-api-command-options,api-client,fleet,url-validation,commands/{config,plugins,start,status}}.ts`, `tests/unit/cli/{api-client,fleet-command,start-command,status-command}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/cli/*.test.ts tests/integration/hub-server.test.ts`; `npm run lint`; `npm run build`; `npm test` | Made HTTPS admin requests explicitly verify certificates unless `--insecure` is supplied, added validated `--admin-url` overrides plus quick-start/admin URL checks across CLI and fleet flows, and taught the shared CLI admin client to surface the nested `{ error: { message } }` envelope without regressing hub or browser validation. |
 | P97-T3 Benchmarking suite | done | 2026-04-12 | 2026-04-12 | `benchmarks/run.ts`, `package.json`, `tsconfig.json`, `tests/unit/{benchmarks/run,packaging/{npm-package,typescript-toolchain}}.test.ts`, `docs/{MASTER_PLAN,PERFORMANCE_BASELINE,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/benchmarks/run.test.ts tests/unit/packaging/npm-package.test.ts tests/unit/packaging/typescript-toolchain.test.ts`; `npm run benchmark`; `npm run benchmark:policy-cache`; `npm run lint`; `npm run build`; `npm test` | Replaced the old ad hoc benchmark smoke test with a real proxy/plugin/rule suite that measures proxy throughput, buffered-body overhead, plugin-pipeline latency, and 10/100/500-rule matching with percentile reporting, wired it into `npm run benchmark`, and recorded the first local baseline in `docs/PERFORMANCE_BASELINE.md`. |
@@ -258,7 +259,7 @@ Expiry, scopes, rotation, revocation. Backward-compatible: existing config-file 
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P126-T2 E2E authenticated mutations | pending | — | No test covers full auth mutations or 401 mid-session recovery |
+| P126-T2 E2E authenticated mutations | done | — | Playwright now proves authenticated rule creation, Configuration-page apply, Delivery runtime actions, and stale-key `401` recovery through the real auth/UI/admin stack |
 
 ### P128 — Slice-by-Slice Quality Audit and Remediation
 

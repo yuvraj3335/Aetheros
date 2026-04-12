@@ -145,6 +145,12 @@
 |-------|-------------|-----------|
 | P109 | Closed the config-validation hardening phase by complementing the numeric/API-key checks with explicit CLI HTTPS certificate verification, a shared `--insecure` opt-out for admin/fleet requests, validated quick-start and admin URLs, and consistent nested admin-error message surfacing in the CLI admin client | 2026-04-12 |
 
+## Actual Bugs and Integration Gaps (P126)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P126 | Closed the actual-bugs and integration-gap phase by surfacing `proxy.target` in Setup Basics, wiring the logging plugin enable/disable and metrics transitions/admin health gaps, and extending the real Playwright admin-auth suite to prove authenticated rule creation, Configuration-page apply, Delivery runtime actions, and stale-key `401` recovery | 2026-04-12 |
+
 ## UI/Backend Runtime Type Safety (P127)
 
 | Phase | What shipped | Completed |
