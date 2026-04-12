@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-12
 > **Current Phase:** P108 — Deployment hardening
-> **Current Task:** P108-T1 — Kubernetes manifest hardening
-> **Overall Status:** 7 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P108-T2 — Vite code splitting + Docker multi-stage
+> **Overall Status:** 6 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -25,7 +25,7 @@
 | P97 | Performance optimization | 2 |
 | P98 | API error standardization + syntax highlighting | 1 |
 | P107 | Observability metrics and monitoring foundation | 0 |
-| P108 | Deployment manifest and build hardening | 2 |
+| P108 | Deployment manifest and build hardening | 1 |
 | P109 | Config validation and input safety hardening | 1 |
 | P130 | Backend–UI integration completeness | 0 |
 | P131 | DX & UX hardening (functional) | 0 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 7 |
+| Total | Active roadmap | 6 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P108-T1 Kubernetes manifest hardening | done | 2026-04-12 | 2026-04-12 | `deploy/kubernetes-sidecar.yaml`, `tests/unit/packaging/deploy-manifests.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/packaging/deploy-manifests.test.ts`; `kubectl apply --server=http://127.0.0.1:9801 --dry-run=client --validate=false --openapi-patch=false -f deploy/kubernetes-sidecar.yaml`; `npm run lint`; `npm run build`; `npm test` | Added preferred hostname anti-affinity to the shipped sidecar pod, introduced a `PodDisruptionBudget` and a NetworkPolicy that keeps the admin port namespace-local while leaving the proxy reachable, and documented how to tune the demo container and Aetheros resource bounds for real workloads. |
 | P94-T2 Add npm audit gate to CI | done | 2026-04-12 | 2026-04-12 | `.github/workflows/ci.yml`, `package.json`, `SECURITY.md`, `tests/unit/packaging/supply-chain-artifacts.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/packaging/supply-chain-artifacts.test.ts`; `npm run lint`; `npm run build` | Added a first-class `audit:gate` script that runs `npm audit --audit-level=high`, made the standard build path fail fast on high/critical dependency regressions, kept the CI JSON audit artifact reporting intact, and updated the security policy plus packaging regression so the enforced supply-chain posture cannot drift silently. |
 | P96-T2 CLI structured logging migration | done | 2026-04-12 | 2026-04-12 | `src/cli/{logging,port-options,fleet,hub,commands/{config,plugins,start,status}}.ts`, `tests/{unit/cli/{config-command,fleet-command,hub-command,output-helpers,plugins-command,start-command,status-command}.test.ts,e2e/operator-ui.spec.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/cli/*.test.ts`; `npm run lint`; `npm run build`; `npx playwright test tests/e2e/operator-ui.spec.ts -g "runs the welcome-path setup onboarding and applies a real remote destination"`; `npm test` | Replaced the remaining CLI `console.*` output paths with a shared Pino-backed terminal logger that preserves the existing human-readable stdout/stderr UX, centralized strict `0–65535` `--port` parsing for the `start` and `hub` entrypoints, updated the CLI regressions to capture real process streams, and refreshed the setup onboarding Playwright selector so the auth section passes whether the Datadog preset leaves it collapsed or already expanded. |
 | P96-T1 ESLint React hooks + jsx-a11y | done | 2026-04-12 | 2026-04-12 | `eslint.config.js`, `package{,-lock}.json`, `src/ui/react-app/src/{components/admin-auth.tsx,routes/{admin-keys-page,audit-page,dashboard-page,events-page,learn-page,metrics-page,plugins-page,processing-page,recipes-page,reuse-page,setup-page,simulator-page}.tsx}`, `tests/unit/ui-react/{operator-ui-auth,operator-ui-pages}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run lint`; `npx vitest run tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run build` | Added the flat `react-hooks` and `jsx-a11y` recommended presets for the React operator UI/test surface, normalized ESLint to the plugin-supported v9 line, refactored effect-driven dialog/route state syncs into derived state or remounted children without `eslint-disable`, and added focused regressions for admin-auth prompt reset plus guided-setup preflight clearing. |
@@ -198,7 +199,7 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P108-T1 Kubernetes manifest hardening | **pending** | — | Missing NetworkPolicy, PodDisruptionBudget; resource limits unjustified |
+| P108-T1 Kubernetes manifest hardening | done | — | `deploy/kubernetes-sidecar.yaml` now ships preferred hostname anti-affinity, a single-replica `PodDisruptionBudget`, a namespace-scoped admin `NetworkPolicy`, and explicit resource-tuning comments for both containers |
 | P108-T2 Vite code splitting + Docker multi-stage | pending | P108-T1 | Single 571KB JS chunk; single-stage Dockerfile, no non-root user |
 
 ### P109 — Config Validation

@@ -32,28 +32,60 @@ describe('packaging manifests', () => {
     });
   });
 
-  it('keeps the kubernetes sidecar probes and resource bounds in place', () => {
+  it('keeps the kubernetes sidecar hardening controls in place', () => {
+    const manifestText = fs.readFileSync(kubernetesPath, 'utf-8');
     const documents = readYamlDocuments(kubernetesPath) as Array<{
       kind?: string;
       spec?: {
+        minAvailable?: number;
+        podSelector?: {
+          matchLabels?: Record<string, string>;
+        };
+        policyTypes?: string[];
+        ingress?: Array<{
+          from?: Array<{
+            podSelector?: Record<string, unknown>;
+          }>;
+          ports?: Array<{
+            port?: string | number;
+            protocol?: string;
+          }>;
+        }>;
         template?: {
           spec?: {
-            containers?: Array<Record<string, unknown>>;
+            affinity?: {
+              podAntiAffinity?: {
+                preferredDuringSchedulingIgnoredDuringExecution?: Array<{
+                  weight?: number;
+                  podAffinityTerm?: {
+                    topologyKey?: string;
+                    labelSelector?: {
+                      matchLabels?: Record<string, string>;
+                    };
+                  };
+                }>;
+              };
+            };
+            containers?: Array<{
+              name?: string;
+              readinessProbe?: { httpGet?: { path?: string; port?: string | number } };
+              livenessProbe?: { httpGet?: { path?: string; port?: string | number } };
+              resources?: {
+                requests?: Record<string, string>;
+                limits?: Record<string, string>;
+              };
+            }>;
           };
         };
       };
     }>;
     const deployment = documents.find((document) => document.kind === 'Deployment');
-    const aetheros = deployment?.spec?.template?.spec?.containers?.find((container) => container.name === 'aetheros') as
-      | {
-        readinessProbe?: { httpGet?: { path?: string; port?: string | number } };
-        livenessProbe?: { httpGet?: { path?: string; port?: string | number } };
-        resources?: {
-          requests?: Record<string, string>;
-          limits?: Record<string, string>;
-        };
-      }
-      | undefined;
+    const disruptionBudget = documents.find((document) => document.kind === 'PodDisruptionBudget');
+    const networkPolicy = documents.find((document) => document.kind === 'NetworkPolicy');
+    const templateSpec = deployment?.spec?.template?.spec;
+    const aetheros = templateSpec?.containers?.find((container) => container.name === 'aetheros');
+    const antiAffinity =
+      templateSpec?.affinity?.podAntiAffinity?.preferredDuringSchedulingIgnoredDuringExecution?.[0];
 
     expect(aetheros?.readinessProbe?.httpGet).toMatchObject({
       path: '/health',
@@ -71,5 +103,55 @@ describe('packaging manifests', () => {
       cpu: expect.any(String),
       memory: expect.any(String),
     });
+    expect(antiAffinity).toMatchObject({
+      weight: 100,
+      podAffinityTerm: {
+        topologyKey: 'kubernetes.io/hostname',
+        labelSelector: {
+          matchLabels: {
+            app: 'aetheros-sidecar-demo',
+          },
+        },
+      },
+    });
+    expect(disruptionBudget?.spec).toMatchObject({
+      minAvailable: 1,
+      selector: {
+        matchLabels: {
+          app: 'aetheros-sidecar-demo',
+        },
+      },
+    });
+    expect(networkPolicy?.spec?.policyTypes).toEqual(['Ingress']);
+    expect(networkPolicy?.spec?.podSelector?.matchLabels).toEqual({
+      app: 'aetheros-sidecar-demo',
+    });
+    expect(networkPolicy?.spec?.ingress).toMatchObject([
+      {
+        ports: [
+          {
+            port: 3000,
+            protocol: 'TCP',
+          },
+        ],
+      },
+      {
+        from: [
+          {
+            podSelector: {},
+          },
+        ],
+        ports: [
+          {
+            port: 9090,
+            protocol: 'TCP',
+          },
+        ],
+      },
+    ]);
+    expect(manifestText).toContain('# Tune the demo app requests and limits to your real upstream profile.');
+    expect(manifestText).toContain(
+      '# Tune Aetheros for your real traffic shape. Higher request rates, body capture,',
+    );
   });
 });

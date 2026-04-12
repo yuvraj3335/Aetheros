@@ -12,6 +12,15 @@ spec:
       labels:
         app: aetheros-sidecar-demo
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: aetheros-sidecar-demo
+                topologyKey: kubernetes.io/hostname
       containers:
         - name: sample-app
           image: hashicorp/http-echo:1.0.0
@@ -21,6 +30,8 @@ spec:
           ports:
             - containerPort: 8080
               name: app
+          # Tune the demo app requests and limits to your real upstream profile.
+          # This tiny echo server is only here to demonstrate the sidecar wiring.
           resources:
             requests:
               cpu: 25m
@@ -65,6 +76,8 @@ spec:
               name: proxy
             - containerPort: 9090
               name: admin
+          # Tune Aetheros for your real traffic shape. Higher request rates, body capture,
+          # remote delivery sinks, and spillover retention usually need more CPU and memory.
           resources:
             requests:
               cpu: 100m
@@ -105,3 +118,33 @@ spec:
     - name: admin
       port: 9090
       targetPort: admin
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aetheros-sidecar-demo
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: aetheros-sidecar-demo
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aetheros-sidecar-demo
+spec:
+  podSelector:
+    matchLabels:
+      app: aetheros-sidecar-demo
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 3000
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 9090
