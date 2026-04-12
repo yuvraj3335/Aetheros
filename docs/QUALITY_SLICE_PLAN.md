@@ -4,7 +4,7 @@
 > **Purpose:** Break lint, type, and bug-bounty-style runtime cleanup into small slices instead of repo-wide sweeps.
 > **Source of truth:** `docs/MASTER_PLAN.md` + `docs/PROGRESS_TRACKER.md`
 > **Execution rule:** One slice at a time. No repo-wide cleanup passes.
-> **Current slice:** none — `P128` and `P129` are complete; the next active task is `P84-T1` outside the quality-slice workflow
+> **Current slice:** none — `P128` and `P129` are complete; the next active task is `P98-T3` outside the quality-slice workflow
 
 ---
 

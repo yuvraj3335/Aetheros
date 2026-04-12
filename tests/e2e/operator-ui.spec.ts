@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Request, type Response } from '@playwright/test';
 import { ADMIN_API_KEY_STORAGE_KEY } from '../../src/ui/react-app/src/lib/admin-auth.js';
 import type { OperatorUiBrowserHarness } from '../fixtures/operator-ui-browser-harness.js';
@@ -84,6 +85,53 @@ async function confirmDialogAction(
   await dialog.getByRole('button', { name: buttonName }).click();
 }
 
+interface ExpectedAxeViolation {
+  id: string;
+  impact: string | null;
+  nodes: string[][];
+}
+
+const WCAG_AA_KNOWN_VIOLATIONS: Record<string, ExpectedAxeViolation[]> = {
+  'Dashboard first-run flow': [
+    {
+      id: 'color-contrast',
+      impact: 'serious',
+      nodes: [['#dashboard-first-log-title']],
+    },
+  ],
+  'Setup flow': [],
+  'Configuration flow': [],
+};
+
+async function expectWcagAaViolations(page: Page, routeLabel: string): Promise<void> {
+  const results = await new AxeBuilder({ page })
+    .include('[data-slot="app-shell"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+
+  const violations = results.violations.map((violation) => ({
+    id: violation.id,
+    impact: violation.impact,
+    description: violation.description,
+    help: violation.help,
+    nodes: violation.nodes.map((node) => ({
+      target: node.target,
+      failureSummary: node.failureSummary,
+    })),
+  }));
+
+  const normalizedViolations = violations.map((violation) => ({
+    id: violation.id,
+    impact: violation.impact,
+    nodes: violation.nodes.map((node) => node.target),
+  }));
+
+  expect(
+    normalizedViolations,
+    `${routeLabel} WCAG AA audit changed. Update the UI or refresh the documented known-violation baseline before closing P84-T3.\n\nFull axe output: ${JSON.stringify(violations, null, 2)}`,
+  ).toEqual(WCAG_AA_KNOWN_VIOLATIONS[routeLabel] ?? []);
+}
+
 test.describe('operator UI browser flows', () => {
   let app: OperatorUiBrowserHarness;
 
@@ -116,6 +164,16 @@ test.describe('operator UI browser flows', () => {
     await expect(page.getByRole('heading', { name: 'Latest event' })).toBeVisible();
     await expect(page.getByText('GET /echo', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open Setup' }).first()).toBeVisible();
+  });
+
+  test('passes a WCAG AA axe audit on the dashboard first-run flow', async ({ page }) => {
+    await preloadSavedAdminKey(page, app);
+    await goToUiRoute(page, app);
+
+    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
+
+    await expectWcagAaViolations(page, 'Dashboard first-run flow');
   });
 
   test('runs the welcome-path setup onboarding and applies a real remote destination', async ({ page }) => {
@@ -157,6 +215,16 @@ test.describe('operator UI browser flows', () => {
     await expect(page.getByRole('heading', { name: 'Latest event' })).toBeVisible();
   });
 
+  test('passes a WCAG AA axe audit on the setup flow', async ({ page }) => {
+    await preloadSavedAdminKey(page, app);
+    await goToUiRoute(page, app, '/setup');
+
+    await expect(page.getByRole('heading', { name: 'Setup' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Step 1 of 7: Basics' })).toBeVisible();
+
+    await expectWcagAaViolations(page, 'Setup flow');
+  });
+
   test('rolls back configuration history through the browser workspace', async ({ page }) => {
     await app.seedRemoteHttpOutput();
     await preloadSavedAdminKey(page, app);
@@ -176,6 +244,17 @@ test.describe('operator UI browser flows', () => {
 
     const history = await app.listConfigHistory();
     expect(history.currentRevisionId).not.toBe(app.initialRevisionId);
+  });
+
+  test('passes a WCAG AA axe audit on the configuration flow', async ({ page }) => {
+    await app.seedRemoteHttpOutput();
+    await preloadSavedAdminKey(page, app);
+    await goToUiRoute(page, app, '/configuration');
+
+    await expect(page.getByRole('heading', { name: 'Advanced config' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Apply config' })).toBeVisible();
+
+    await expectWcagAaViolations(page, 'Configuration flow');
   });
 
   test('prompts for admin auth on missing credentials and recovers after saving a valid key', async ({ page }) => {

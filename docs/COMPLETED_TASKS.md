@@ -61,6 +61,12 @@
 | P82-T4 | `SECURITY.md`, tracked CycloneDX SBOM, CI audit reporting, and dependency update policy | 2026-04-10 |
 | P82-T5 | Trusted mTLS client certificates now authenticate as `viewer` by default; only certificates with `OU=admin` gain admin-scoped mutation access while preserving CN-based actor audit trails | 2026-04-11 |
 
+## Test Coverage Expansion (P84)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P84 | Playwright admin-auth coverage, broader route/browser-flow coverage, and a WCAG 2.2 AA accessibility baseline for the real dashboard/setup/configuration flows, with the current known dashboard first-run `#dashboard-first-log-title` contrast exception documented in the browser E2E gate | 2026-04-12 |
+
 ## Core Proxy and Admin Concurrency/Safety (P85)
 
 | Phase | What shipped | Completed |

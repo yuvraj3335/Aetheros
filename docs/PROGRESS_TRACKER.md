@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-12
-> **Current Phase:** P84 — Test coverage expansion for enterprise scenarios
-> **Current Task:** P84-T3 — Accessibility (WCAG) test foundation
-> **Overall Status:** 20 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P98 — API and UI polish (functional tasks only)
+> **Current Task:** P98-T3 — API error standardization + request ID
+> **Overall Status:** 19 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -14,7 +14,7 @@
 |-------|------|---------------|
 | P82 | Enterprise security posture — SBOM/supply chain | 0 |
 | P83 | Documentation consistency and staleness cleanup | 3 |
-| P84 | Test coverage expansion for enterprise scenarios | 1 |
+| P84 | Test coverage expansion for enterprise scenarios | 0 |
 | P85 | Core proxy and admin concurrency/safety hardening | 0 |
 | P86 | Logging delivery reliability and safety hardening | 0 |
 | P87 | SSRF and input validation hardening | 0 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 20 |
+| Total | Active roadmap | 19 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P84-T3 Accessibility (WCAG) test foundation | done | 2026-04-12 | 2026-04-12 | `package.json`, `package-lock.json`, `tests/e2e/operator-ui.spec.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npm run test:e2e` | Added `@axe-core/playwright` WCAG 2.2 AA audits for the real dashboard, setup, and configuration browser flows on the auth-enabled Fastify/Vite harness, documented the current known dashboard first-run contrast violation on `#dashboard-first-log-title`, and locked setup/configuration at zero known WCAG AA violations so accessibility regressions surface inside the Playwright gate. |
 | P84-T2 Broader route E2E coverage | done | 2026-04-12 | 2026-04-12 | `tests/e2e/operator-ui.spec.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run test:e2e` | Expanded the Playwright suite to cover the live delivery workspace routes (`/metrics`, `/delivery`, `/channels`, `/events` with Trends), rules CRUD, recipe apply, Learn API execution, and capability toggles through the real admin/auth/plugin stack, using backend request assertions plus harness-side state checks to keep the browser coverage grounded in actual operator flows. |
 | P84-T1 Playwright E2E under admin auth | done | 2026-04-12 | 2026-04-12 | `tests/e2e/operator-ui.spec.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run test:e2e` | Preloaded the browser-tab admin API key into the Playwright happy-path flows so the dashboard/setup/configuration scenarios now run with authenticated `/health` and `/sse` requests from first paint, and added an explicit setup-apply regression that proves mutating requests return `401` before the operator saves a valid key and retries successfully. |
 | P129-T11 OpenAPI/scripts/deploy/integration/packaging final sweep | done | 2026-04-12 | 2026-04-12 | `.github/workflows/ci.yml`, `package.json`, `Dockerfile`, `src/utils/openapi-breaking-check.ts`, `scripts/{cli-command,check-openapi-breaking,generate-sbom,run-npm-audit-report,verify-openapi-compile-drift}.ts`, `tests/unit/packaging/{dockerfile,npm-package,openapi-breaking-check,script-cli-command,supply-chain-artifacts}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/packaging/*.test.ts tests/unit/admin/openapi.test.ts`; `npm run lint`; `npm run build`; `npm test` | Completed the required `Bug review` + `BUG FIX followup` for the platform final sweep by restoring the runtime OpenAPI spec to both published distribution paths, replacing the brittle OpenAPI 3.0-only breaking-diff path with a repo-native 3.1-aware comparer plus CI validation/check steps, hardening the OpenAPI/supply-chain scripts for cross-platform npm/npx resolution, bringing `scripts/` under the lint gate, making `dist` cleanup retry-aware for transient build races, and locking the package/Docker/CI paths with regressions so packaged installs and containers can still build admin route schemas and serve `/api-docs`. |
@@ -138,14 +139,6 @@
 | P83-T1 UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | pending | — | §3 reads as current; agent prompt in §10 references P66/P68 as future |
 | P83-T2 Cross-reference numbering deduplication | pending | P83-T1 | §11.3.1 MASTER_PLAN vs §11 architecture doc — same content, two places |
 | P83-T3 Stale path and change-log cleanup | pending | P83-T2 | Old `src/ui/operator-ui/` paths; remaining HTML comment change entries in arch doc |
-
-### P84 — Test Coverage Expansion
-
-| Task | Status | Dep | Notes |
-|------|--------|-----|-------|
-| P84-T1 Playwright E2E under admin auth | done | — | Existing Playwright happy-path flows now preload the browser-tab admin key, assert authenticated `/health` and `/sse` requests, and prove setup apply returns `401` before recovering after a valid key is saved |
-| P84-T2 Broader route E2E coverage | done | P84-T1 | Playwright now covers metrics, delivery runtime/channels, event search plus Trends, rules CRUD, recipe apply, live Learn API execution, and capability toggles through the real authenticated operator harness |
-| P84-T3 Accessibility (WCAG) test foundation | pending | P84-T2 | No `@axe-core/playwright`; no WCAG target documented |
 
 ### P94 — Dependency Security Patching
 
