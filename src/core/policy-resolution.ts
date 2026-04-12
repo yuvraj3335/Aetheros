@@ -51,6 +51,7 @@ export interface ServerLoggingState {
   registry: PluginRegistry;
   config?: AetherosConfig;
   runtimeMetrics?: RuntimeMetricsRecorder | null;
+  policyCache?: LoggingPolicyResolutionCache | null;
 }
 
 interface RuleDeliveryStateShape {
@@ -62,6 +63,86 @@ interface RuleDeliveryStateShape {
 }
 
 const DEFAULT_MAX_REQUEST_BODY_BYTES = 1024 * 1024;
+const DEFAULT_POLICY_CACHE_ENTRIES = 512;
+const BASE_POLICY_CACHE_KEY = '__base__';
+
+export class LoggingPolicyResolutionCache {
+  private readonly maxEntries: number;
+  private readonly entries = new Map<string, LoggingRuntimePolicyShape>();
+  private readonly overrideTokens = new WeakMap<object, string>();
+  private currentBaseConfigToken: string | null = null;
+
+  constructor(maxEntries = DEFAULT_POLICY_CACHE_ENTRIES) {
+    this.maxEntries = Number.isInteger(maxEntries) && maxEntries > 0
+      ? maxEntries
+      : DEFAULT_POLICY_CACHE_ENTRIES;
+  }
+
+  syncBaseConfigToken(token: string): void {
+    if (this.currentBaseConfigToken === token) {
+      return;
+    }
+
+    this.currentBaseConfigToken = token;
+    this.entries.clear();
+  }
+
+  get(override: PluginConfig | null | undefined): LoggingRuntimePolicyShape | undefined {
+    const key = this.getOverrideToken(override);
+    const cached = this.entries.get(key);
+    if (!cached) {
+      return undefined;
+    }
+
+    // Refresh insertion order so the oldest untouched entry becomes the next eviction candidate.
+    this.entries.delete(key);
+    this.entries.set(key, cached);
+    return cached;
+  }
+
+  set(
+    override: PluginConfig | null | undefined,
+    policy: LoggingRuntimePolicyShape,
+  ): void {
+    const key = this.getOverrideToken(override);
+    if (this.entries.has(key)) {
+      this.entries.delete(key);
+    }
+
+    this.entries.set(key, policy);
+    while (this.entries.size > this.maxEntries) {
+      const oldestKey = this.entries.keys().next().value;
+      if (oldestKey === undefined) {
+        return;
+      }
+      this.entries.delete(oldestKey);
+    }
+  }
+
+  clear(): void {
+    this.currentBaseConfigToken = null;
+    this.entries.clear();
+  }
+
+  private getOverrideToken(override: PluginConfig | null | undefined): string {
+    if (!override || isEmptyPluginConfig(override)) {
+      return BASE_POLICY_CACHE_KEY;
+    }
+
+    if (typeof override === 'object') {
+      const cachedToken = this.overrideTokens.get(override);
+      if (cachedToken) {
+        return cachedToken;
+      }
+
+      const token = stableSerializeConfig(override);
+      this.overrideTokens.set(override, token);
+      return token;
+    }
+
+    return stableSerializeConfig(override);
+  }
+}
 
 export function mergeRequestPluginConfig(
   pluginName: string,
@@ -193,15 +274,28 @@ export function resolveCachedLoggingPolicy(
     return cachedPolicy;
   }
 
+  const override = overrides.get('logging');
+  const policyCache = state.policyCache ?? null;
+  const baseConfigToken = resolveLoggingBaseConfigToken(state);
+  policyCache?.syncBaseConfigToken(baseConfigToken);
+
+  const sharedPolicy = policyCache?.get(override);
+  if (sharedPolicy) {
+    state.runtimeMetrics?.recordPolicyCacheLookup(true);
+    ctx.state.set('_pluginPolicy.logging', sharedPolicy);
+    return sharedPolicy;
+  }
+
   state.runtimeMetrics?.recordPolicyCacheLookup(false);
 
   const effectiveConfig = (ctx.state.get('_pluginConfig.logging') as PluginConfig | undefined)
     ?? mergeRequestPluginConfig(
       'logging',
       getLoggingBaseConfig(state),
-      overrides.get('logging'),
+      override,
     );
   const policy = normalizeConfig(effectiveConfig as LoggingConfig) as LoggingRuntimePolicyShape;
+  policyCache?.set(override, policy);
   ctx.state.set('_pluginPolicy.logging', policy);
   return policy;
 }
@@ -220,4 +314,38 @@ export function resolveEffectiveTraceHeaderPriority(
   return Array.isArray(trace?.headerPriority) && trace.headerPriority.every((header) => typeof header === 'string')
     ? [...trace.headerPriority]
     : undefined;
+}
+
+function isEmptyPluginConfig(value: PluginConfig): boolean {
+  return typeof value === 'object'
+    && !Array.isArray(value)
+    && Object.keys(value).length === 0;
+}
+
+function resolveLoggingBaseConfigToken(state: ServerLoggingState): string {
+  if (state.registry.get('logging')) {
+    return `registry:${state.registry.getConfigGeneration('logging')}`;
+  }
+
+  const configuredLogging = state.config?.plugins.logging?.config;
+  return `config:${stableSerializeConfig(configuredLogging ?? null)}`;
+}
+
+function stableSerializeConfig(value: unknown): string {
+  if (value === null || value === undefined) {
+    return 'null';
+  }
+
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => stableSerializeConfig(entry)).join(',')}]`;
+  }
+
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, entry]) => entry !== undefined)
+      .sort(([left], [right]) => left.localeCompare(right));
+    return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${stableSerializeConfig(entry)}`).join(',')}}`;
+  }
+
+  return JSON.stringify(value);
 }

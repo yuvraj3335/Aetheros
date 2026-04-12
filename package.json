@@ -57,6 +57,7 @@
   "scripts": {
     "audit:gate": "npm audit --audit-level=high",
     "audit:report": "tsx scripts/run-npm-audit-report.ts",
+    "benchmark:policy-cache": "tsx benchmarks/policy-resolution-cache.ts",
     "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });\"",
     "openapi:generate": "openapi-typescript openapi/admin-api.yaml -o src/generated/admin-api.ts",
     "openapi:validate": "tsx scripts/validate-openapi.ts",

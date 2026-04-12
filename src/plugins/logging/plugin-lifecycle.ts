@@ -240,18 +240,27 @@ export function resolveEffectiveLoggingPolicy(
 ): RuntimePolicy {
   const perRequest = ctx.state.get('_pluginConfig.logging') as LoggingConfig | undefined;
   const selectedRule = getSelectedLoggingRule(ctx);
-  const resolved = perRequest
+  const cachedPolicy = ctx.state.get('_pluginPolicy.logging') as RuntimePolicy | undefined;
+  const resolved = cachedPolicy
     ? (() => {
-      const nextConfig = mergeLoggingConfig(state.storedConfig, perRequest);
-      validateLoggingConfig(nextConfig);
-      const nextPolicy = normalizeConfig(nextConfig);
-      const runtimeDifferences = findRequestScopedRuntimeTopologyDifferences(state.policy, nextPolicy);
+      const runtimeDifferences = findRequestScopedRuntimeTopologyDifferences(state.policy, cachedPolicy);
       if (runtimeDifferences.length > 0) {
         throw new Error(formatRequestScopedRuntimeTopologyError(runtimeDifferences));
       }
-      return nextPolicy;
+      return cachedPolicy;
     })()
-    : state.policy;
+    : perRequest
+      ? (() => {
+        const nextConfig = mergeLoggingConfig(state.storedConfig, perRequest);
+        validateLoggingConfig(nextConfig);
+        const nextPolicy = normalizeConfig(nextConfig);
+        const runtimeDifferences = findRequestScopedRuntimeTopologyDifferences(state.policy, nextPolicy);
+        if (runtimeDifferences.length > 0) {
+          throw new Error(formatRequestScopedRuntimeTopologyError(runtimeDifferences));
+        }
+        return nextPolicy;
+      })()
+      : state.policy;
   const auditEnabledOverride = ctx.state.get('_logging.audit.enabled');
   const forceAuditFromRule = selectedRule
     ? hasRuleDeliveryTargetsForChannel(selectedRule, 'audit')

@@ -10,6 +10,7 @@ import { createContext, extractTraceInfo } from './context.js';
 import { PluginPipeline } from './pipeline.js';
 import {
   getLoggingBaseConfig,
+  LoggingPolicyResolutionCache,
   mergeRequestPluginConfig,
   resolveEffectiveTraceHeaderPriority,
   resolveMaxRequestBodyBytes,
@@ -96,6 +97,7 @@ export class AetherosServer {
   private readonly requestMetrics = new RequestMetricsCollector();
   private readonly runtimeMetrics: RuntimeMetricsRecorder;
   private readonly registry: PluginRegistry;
+  private readonly loggingPolicyCache = new LoggingPolicyResolutionCache();
   private readonly logger: Logger;
   private readonly options: ServerOptions;
   private config?: AetherosConfig;
@@ -162,6 +164,7 @@ export class AetherosServer {
     this.assertValidRules(rules);
     const previousStats = this.ruleState.engine?.exportStats();
     this.ruleState = this.createRuleState(rules, previousStats);
+    this.loggingPolicyCache.clear();
 
     if (this.config) {
       this.config.rules = [...this.ruleState.rules];
@@ -376,6 +379,7 @@ export class AetherosServer {
         registry: this.registry,
         config: this.config,
         runtimeMetrics: this.runtimeMetrics,
+        policyCache: this.loggingPolicyCache,
         bufferRequestBody: this.options.bufferRequestBody,
         maxRequestBodyBytes: this.options.maxRequestBodyBytes,
       });
@@ -413,6 +417,7 @@ export class AetherosServer {
           registry: this.registry,
           config: this.config,
           runtimeMetrics: this.runtimeMetrics,
+          policyCache: this.loggingPolicyCache,
         }));
         this.updateUpstreamReachabilityFromContext(ctx);
       }

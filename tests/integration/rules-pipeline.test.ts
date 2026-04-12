@@ -196,4 +196,61 @@ describe('rules + logging pipeline integration', () => {
       }),
     ]));
   });
+
+  it('keeps policy-resolution cache hit rate above 95% under steady traffic and invalidates on config changes', async () => {
+    const registry = new PluginRegistry();
+    registry.register(createLoggingPlugin());
+    await registry.updateConfig('logging', { preset: 'service' });
+
+    const server = new AetherosServer({
+      port: 0,
+      host: '127.0.0.1',
+      proxy: { target: backend.url },
+      logger: pino({ level: 'silent' }),
+      registry,
+      rules: [
+        {
+          plugin: 'logging',
+          match: { path: '/health' },
+          config: {
+            capture: {
+              response: { enabled: false },
+            },
+          },
+        },
+      ],
+    });
+
+    await server.start();
+
+    try {
+      for (let index = 0; index < 24; index += 1) {
+        const response = await httpRequest(`http://127.0.0.1:${server.address!.port}/health`);
+        expect(response.statusCode).toBe(200);
+      }
+
+      const steadyState = server.getRuntimeMetricsCollector().getSnapshot();
+      const hitRate = steadyState.policyCache.hitRate;
+      expect(hitRate).not.toBeNull();
+      expect(hitRate ?? 0).toBeGreaterThan(0.95);
+      expect(steadyState.policyCache.hits).toBeGreaterThan(steadyState.policyCache.misses);
+
+      const missesBeforeConfigChange = steadyState.policyCache.misses;
+
+      await registry.updateConfig('logging', {
+        preset: 'service',
+        service: {
+          name: 'cache-invalidated',
+        },
+      });
+
+      const afterConfigChangeResponse = await httpRequest(`http://127.0.0.1:${server.address!.port}/health`);
+      expect(afterConfigChangeResponse.statusCode).toBe(200);
+
+      const afterConfigChange = server.getRuntimeMetricsCollector().getSnapshot();
+      expect(afterConfigChange.policyCache.misses).toBe(missesBeforeConfigChange + 1);
+    } finally {
+      await server.stop();
+    }
+  });
 });

@@ -79,6 +79,39 @@ describe('logging plugin lifecycle helpers', () => {
     }
   });
 
+  it('reuses the request policy that body-handling already resolved earlier in the request', async () => {
+    const state = createLoggingPluginState();
+    await initializeLoggingPluginState(state, {
+      preset: 'service',
+    });
+
+    try {
+      const ctx = createMockContext();
+      const cachedPolicy = {
+        ...state.policy,
+        capture: {
+          ...state.policy.capture,
+          response: {
+            ...state.policy.capture.response,
+            enabled: false,
+          },
+        },
+      };
+
+      ctx.state.set('_pluginConfig.logging', {
+        capture: {
+          response: { enabled: false },
+        },
+      });
+      ctx.state.set('_pluginPolicy.logging', cachedPolicy);
+
+      const effective = resolveEffectiveLoggingPolicy(state, ctx);
+      expect(effective).toBe(cachedPolicy);
+    } finally {
+      await resetLoggingPluginState(state);
+    }
+  });
+
   it('applies request-scoped audit enable overrides without mutating the base policy', async () => {
     const state = createLoggingPluginState();
     await initializeLoggingPluginState(state, {

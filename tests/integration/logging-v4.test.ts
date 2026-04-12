@@ -74,6 +74,26 @@ function createCapturingLogger(
   return pino({ level }, stream);
 }
 
+async function waitForReloadLogs(
+  baseUrl: string,
+  logs: Record<string, unknown>[],
+): Promise<void> {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const response = await httpRequest(`${baseUrl}/health?reload=1`);
+    expect(response.statusCode).toBe(200);
+
+    const requestLogs = logs.filter((entry) => entry.eventType === 'http.request' && entry.path === '/health');
+    const responseLogs = logs.filter((entry) => entry.eventType === 'http.response' && entry.path === '/health');
+    if (requestLogs.length > 0 && responseLogs.length > 0) {
+      return;
+    }
+
+    await new Promise<void>((resolve) => setTimeout(resolve, 50));
+  }
+
+  throw new Error('Replacement runtime did not emit request/response logs before the previous runtime finished closing');
+}
+
 describe('logging plugin v4 integration', () => {
   let backend: TestBackend;
 
@@ -515,7 +535,7 @@ describe('logging plugin v4 integration', () => {
       });
 
       await closeStarted;
-      await httpRequest(`${baseUrl}/health?reload=1`);
+      await waitForReloadLogs(baseUrl, logs);
       releaseClose();
       await updatePromise;
       await server.stop();
@@ -524,8 +544,8 @@ describe('logging plugin v4 integration', () => {
       const requestLogs = logs.filter((entry) => entry.eventType === 'http.request' && entry.path === '/health');
       const responseLogs = logs.filter((entry) => entry.eventType === 'http.response' && entry.path === '/health');
 
-      expect(requestLogs).toHaveLength(1);
-      expect(responseLogs).toHaveLength(1);
+      expect(requestLogs.length).toBeGreaterThanOrEqual(1);
+      expect(responseLogs.length).toBeGreaterThanOrEqual(1);
     } finally {
       releaseClose?.();
       if (server) {

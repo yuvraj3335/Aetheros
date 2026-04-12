@@ -15,6 +15,7 @@ export class PluginRegistry {
   private plugins: Map<string, PluginEntry> = new Map();
   private configHistory: Map<string, PluginConfigRevision[]> = new Map();
   private configRevisionSequences: Map<string, number> = new Map();
+  private configGenerations: Map<string, number> = new Map();
   private sortedCache: Plugin[] | null = null;
   private sortedEnabledCache: Plugin[] | null = null;
 
@@ -27,6 +28,7 @@ export class PluginRegistry {
     this.plugins.set(name, { plugin, enabled: true, config: {}, initialized: false });
     this.configHistory.set(name, []);
     this.configRevisionSequences.set(name, 0);
+    this.configGenerations.set(name, 0);
     this.invalidateCache();
   }
 
@@ -43,6 +45,7 @@ export class PluginRegistry {
     this.plugins.delete(name);
     this.configHistory.delete(name);
     this.configRevisionSequences.delete(name);
+    this.configGenerations.delete(name);
     this.invalidateCache();
   }
 
@@ -118,6 +121,7 @@ export class PluginRegistry {
     }
 
     entry.config = nextConfig;
+    this.bumpConfigGeneration(name);
     return this.recordConfigRevision(name, nextConfig, metadata);
   }
 
@@ -137,6 +141,7 @@ export class PluginRegistry {
 
     if (!entry.enabled) {
       entry.config = nextConfig;
+      this.bumpConfigGeneration(name);
       entry.initialized = false;
       return this.recordConfigRevision(name, nextConfig, metadata);
     }
@@ -147,12 +152,14 @@ export class PluginRegistry {
 
     if (supportsHotReload) {
       entry.config = nextConfig;
+      this.bumpConfigGeneration(name);
 
       try {
         await entry.plugin.onConfigChange!(cloneConfigValue(nextConfig));
         return this.recordConfigRevision(name, nextConfig, metadata);
       } catch (error) {
         entry.config = previousConfig;
+        this.bumpConfigGeneration(name);
 
         try {
           await entry.plugin.onConfigChange!(cloneConfigValue(previousConfig));
@@ -182,12 +189,14 @@ export class PluginRegistry {
     try {
       await this.initializeEntry(entry, nextConfig);
       entry.config = nextConfig;
+      this.bumpConfigGeneration(name);
       return this.recordConfigRevision(name, nextConfig, metadata);
     } catch (error) {
       if (wasInitialized) {
         try {
           await this.initializeEntry(entry, previousConfig);
           entry.config = previousConfig;
+          this.bumpConfigGeneration(name);
         } catch (restoreError) {
           const updateFailure = error instanceof Error ? error : new Error(String(error));
           const rollbackFailure = restoreError instanceof Error ? restoreError : new Error(String(restoreError));
@@ -231,6 +240,11 @@ export class PluginRegistry {
   getCurrentConfigRevision(name: string): PluginConfigRevision | null {
     const history = this.getConfigHistory(name);
     return history.length > 0 ? history[history.length - 1] : null;
+  }
+
+  getConfigGeneration(name: string): number {
+    this.assertRegistered(name);
+    return this.configGenerations.get(name) ?? 0;
   }
 
   getConfigHistoryLimit(): number {
@@ -362,6 +376,10 @@ export class PluginRegistry {
       ...revision,
       config: cloneConfigValue(revision.config),
     };
+  }
+
+  private bumpConfigGeneration(name: string): void {
+    this.configGenerations.set(name, (this.configGenerations.get(name) ?? 0) + 1);
   }
 }
 

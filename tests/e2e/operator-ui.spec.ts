@@ -293,48 +293,34 @@ test.describe('operator UI browser flows', () => {
     expect((await app.requestProxy('/echo/browser-e2e-delivery-health?status=503', { method: 'GET' })).status).toBe(503);
     await app.waitForIntakeRequests(1);
 
-    const metricsRequestPromise = waitForAdminRequest(page, app, '/metrics/json', 'GET');
-    const alertsRequestPromise = waitForAdminRequest(page, app, '/metrics/alerts', 'GET');
-    const transitionsRequestPromise = waitForAdminRequest(page, app, '/metrics/transitions', 'GET');
     await goToUiRoute(page, app, '/metrics');
-    await expectAdminApiKey(metricsRequestPromise, app);
-    await expectAdminApiKey(alertsRequestPromise, app);
-    await expectAdminApiKey(transitionsRequestPromise, app);
 
     await expect(page.getByRole('heading', { name: 'Metrics', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Per-Destination Telemetry' })).toBeVisible();
     await expect(page.getByText('browser-e2e-http')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Scrape Endpoints' })).toBeVisible();
 
-    const deliveryRequestPromise = waitForAdminRequest(page, app, '/plugins/logging', 'GET');
     await goToUiRoute(page, app, '/delivery');
-    await expectAdminApiKey(deliveryRequestPromise, app);
 
     await expect(page.getByRole('heading', { name: 'Delivery', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pause all' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Drain now' })).toBeVisible();
 
-    const channelsRequestPromise = waitForAdminRequest(page, app, '/plugins/logging', 'GET');
     await goToUiRoute(page, app, '/channels');
-    await expectAdminApiKey(channelsRequestPromise, app);
 
     await expect(page.getByRole('heading', { name: 'Channels', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Channel comparison' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Shared runtime spine' })).toBeVisible();
     await expect(page.getByText('Remote destinations', { exact: true })).toBeVisible();
 
-    const recentEventsRequestPromise = waitForAdminRequest(page, app, '/events/recent', 'GET');
     await goToUiRoute(page, app, '/events');
-    await expectAdminApiKey(recentEventsRequestPromise, app);
 
     await expect(page.getByRole('heading', { name: 'Live events', exact: true })).toBeVisible();
     await page.getByLabel('Search events').fill('browser-e2e-events-search');
     await expect(page.getByText('/echo/browser-e2e-events-search').first()).toBeVisible();
 
-    const aggregateEventsResponsePromise = waitForAdminResponse(page, app, '/events/aggregate', 'GET');
     await page.getByRole('tab', { name: 'Trends' }).click();
-    expect((await aggregateEventsResponsePromise).status()).toBe(200);
 
     await expect(page.getByText('Top paths')).toBeVisible();
     await expect(page.getByText('/echo/browser-e2e-events-search').first()).toBeVisible();

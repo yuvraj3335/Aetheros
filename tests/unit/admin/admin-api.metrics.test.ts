@@ -407,7 +407,7 @@ describe('Admin API metrics', () => {
   });
 
   it('merges request metrics into Prometheus and JSON exports', async () => {
-    const requestMetrics = new RequestMetricsCollector(1_000);
+    const requestMetrics = new RequestMetricsCollector(10_000);
     requestMetrics.record({
       method: 'GET',
       statusCode: 200,
@@ -423,7 +423,7 @@ describe('Admin API metrics', () => {
     const promRes = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics' });
     expect(promRes.statusCode).toBe(200);
     expect(promRes.body).toContain('aetheros_proxy_requests_total{method="GET",status_class="2xx"} 1');
-    expect(promRes.body).toContain('aetheros_proxy_request_rate_per_second{window="1s"} 1');
+    expect(promRes.body).toContain('aetheros_proxy_request_rate_per_second{window="10s"} 0.1');
     expect(promRes.body).toContain('aetheros_plugin_hook_calls_total{plugin="logging",hook="onRequest"} 1');
 
     const jsonRes = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics/json' });
@@ -435,6 +435,11 @@ describe('Admin API metrics', () => {
         name: 'aetheros_proxy_requests_total',
         labels: { method: 'GET', status_class: '2xx' },
         value: 1,
+      }),
+      expect.objectContaining({
+        name: 'aetheros_proxy_request_rate_per_second',
+        labels: { window: '10s' },
+        value: 0.1,
       }),
       expect.objectContaining({
         name: 'aetheros_proxy_response_duration_quantile_ms',
@@ -455,7 +460,7 @@ describe('Admin API metrics', () => {
   });
 
   it('merges config and rule runtime metrics into Prometheus and JSON exports', async () => {
-    const runtimeMetrics = new RuntimeMetricsCollector(1_000);
+    const runtimeMetrics = new RuntimeMetricsCollector(10_000);
     const now = Date.now();
     runtimeMetrics.recordConfigLoad(18, now - 800);
     runtimeMetrics.recordValidationErrors('bootstrap', 2);
@@ -473,7 +478,7 @@ describe('Admin API metrics', () => {
     expect(promRes.body).toContain('aetheros_rule_evaluation_duration_quantile_ms{quantile="0.5"} 1.2');
     expect(promRes.body).toContain('aetheros_config_validation_errors_total{scope="bootstrap"} 2');
     expect(promRes.body).toContain('aetheros_logging_policy_cache_hits_total 1');
-    expect(promRes.body).toContain('aetheros_logging_policy_cache_hit_rate{window="1s"} 0.5');
+    expect(promRes.body).toContain('aetheros_logging_policy_cache_hit_rate{window="10s"} 0.5');
     expect(promRes.body).toContain('aetheros_config_mutations_total{kind="history-apply"} 1');
     expect(promRes.body).toContain('aetheros_config_rollbacks_total 1');
 
@@ -503,7 +508,7 @@ describe('Admin API metrics', () => {
       }),
       expect.objectContaining({
         name: 'aetheros_logging_policy_cache_hit_rate',
-        labels: { window: '1s' },
+        labels: { window: '10s' },
         value: 0.5,
       }),
       expect.objectContaining({
