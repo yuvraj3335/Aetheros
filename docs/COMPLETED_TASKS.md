@@ -97,6 +97,12 @@
 |-------|-------------|-----------|
 | P88 | Route-level error boundaries, shared request timeouts, auth-aware query/SSE recovery, destructive-action confirmations, inline validation affordances, bounded recent-event pagination, a 1 MiB authenticated SSE parser cap, and three-attempt exponential React Query retries | 2026-04-11 |
 
+## Code Quality and Maintainability (P95)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P95 | Closed the code-quality hardening phase by validating rules-engine regex safety plus matcher caching, removing the remaining `as unknown as T` casts, and decomposing the oversized guided Setup route and logging preflight runtime into focused helper modules while keeping their public entrypoints stable | 2026-04-12 |
+
 ## Observability Metrics (P107)
 
 | Phase | What shipped | Completed |
