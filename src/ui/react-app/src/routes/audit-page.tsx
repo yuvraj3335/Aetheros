@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useEffect, useMemo, useState, type FormEvent, type JSX } from 'react';
+import { Fragment, useMemo, useState, type FormEvent, type JSX } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import {
@@ -126,59 +126,22 @@ function describeActiveActor(actor?: string): string {
   return actor ? actor : 'All actors';
 }
 
-export function AuditPage(): JSX.Element {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const actorParam = searchParams.get('actor') ?? '';
-  const sinceParam = searchParams.get('since') ?? '';
-  const untilParam = searchParams.get('until') ?? '';
-  const [draft, setDraft] = useState<AuditFilterDraft>(() => ({
-    actor: actorParam,
-    since: formatDateTimeLocalInput(sinceParam),
-    until: formatDateTimeLocalInput(untilParam),
-  }));
-  const [expandedEntryHmac, setExpandedEntryHmac] = useState<string | null>(null);
-
-  useEffect(() => {
-    setDraft({
-      actor: actorParam,
-      since: formatDateTimeLocalInput(sinceParam),
-      until: formatDateTimeLocalInput(untilParam),
-    });
-  }, [actorParam, sinceParam, untilParam]);
-
-  const activeFilters = useMemo<AuditEntriesQuery>(() => ({
-    ...(actorParam.trim() ? { actor: actorParam.trim() } : {}),
-    ...(sinceParam.trim() ? { since: sinceParam.trim() } : {}),
-    ...(untilParam.trim() ? { until: untilParam.trim() } : {}),
-  }), [actorParam, sinceParam, untilParam]);
-
-  const auditQuery = useQuery(auditEntriesQueryOptions(activeFilters));
-  const entries = auditQuery.data?.entries ?? [];
-  const page = auditQuery.data?.page ?? null;
-  const hasActiveFilters = Boolean(activeFilters.actor || activeFilters.since || activeFilters.until);
-  const auditUnavailable = auditQuery.failureCount > 0 && !auditQuery.data;
-  const auditLoading = !auditUnavailable && auditQuery.isPending && !auditQuery.data;
-
-  useEffect(() => {
-    if (!expandedEntryHmac) {
-      return;
-    }
-
-    if (entries.some((entry) => entry.hmac === expandedEntryHmac)) {
-      return;
-    }
-
-    setExpandedEntryHmac(null);
-  }, [entries, expandedEntryHmac]);
+function AuditFiltersForm({
+  initialDraft,
+  hasActiveFilters,
+  onApply,
+  onClear,
+}: {
+  initialDraft: AuditFilterDraft;
+  hasActiveFilters: boolean;
+  onApply(nextDraft: AuditFilterDraft): void;
+  onClear(): void;
+}): JSX.Element {
+  const [draft, setDraft] = useState(initialDraft);
 
   const submitFilters = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-
-    setSearchParams(buildAuditSearchParams({
-      actor: draft.actor,
-      since: parseDateTimeLocalInput(draft.since),
-      until: parseDateTimeLocalInput(draft.until),
-    }));
+    onApply(draft);
   };
 
   const clearFilters = (): void => {
@@ -187,6 +150,95 @@ export function AuditPage(): JSX.Element {
       since: '',
       until: '',
     });
+    onClear();
+  };
+
+  return (
+    <form className="grid gap-4" onSubmit={submitFilters}>
+      <div className="grid gap-4 min-[720px]:grid-cols-3">
+        <StackedField label="Actor" hint="Exact actor match from the admin auth layer.">
+          <TextInput
+            placeholder="ops-primary"
+            value={draft.actor}
+            onChange={(event) => {
+              const nextValue = event.currentTarget.value;
+              setDraft((current) => ({ ...current, actor: nextValue }));
+            }}
+          />
+        </StackedField>
+        <StackedField label="Since" hint="Inclusive lower bound.">
+          <TextInput
+            type="datetime-local"
+            step={60}
+            value={draft.since}
+            onChange={(event) => {
+              const nextValue = event.currentTarget.value;
+              setDraft((current) => ({ ...current, since: nextValue }));
+            }}
+          />
+        </StackedField>
+        <StackedField label="Until" hint="Exclusive upper bound.">
+          <TextInput
+            type="datetime-local"
+            step={60}
+            value={draft.until}
+            onChange={(event) => {
+              const nextValue = event.currentTarget.value;
+              setDraft((current) => ({ ...current, until: nextValue }));
+            }}
+          />
+        </StackedField>
+      </div>
+      <div className={BUTTON_ROW_CLASS}>
+        <Button tone="primary" type="submit">Apply filters</Button>
+        <Button disabled={!hasActiveFilters} tone="ghost" type="button" onClick={clearFilters}>
+          Clear filters
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function AuditPage(): JSX.Element {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const actorParam = searchParams.get('actor') ?? '';
+  const sinceParam = searchParams.get('since') ?? '';
+  const untilParam = searchParams.get('until') ?? '';
+  const initialDraft = useMemo<AuditFilterDraft>(() => ({
+    actor: actorParam,
+    since: formatDateTimeLocalInput(sinceParam),
+    until: formatDateTimeLocalInput(untilParam),
+  }), [actorParam, sinceParam, untilParam]);
+  const [expandedEntryHmac, setExpandedEntryHmac] = useState<string | null>(null);
+
+  const activeFilters = useMemo<AuditEntriesQuery>(() => ({
+    ...(actorParam.trim() ? { actor: actorParam.trim() } : {}),
+    ...(sinceParam.trim() ? { since: sinceParam.trim() } : {}),
+    ...(untilParam.trim() ? { until: untilParam.trim() } : {}),
+  }), [actorParam, sinceParam, untilParam]);
+
+  const auditQuery = useQuery(auditEntriesQueryOptions(activeFilters));
+  const entriesData = auditQuery.data?.entries;
+  const entries = useMemo(() => entriesData ?? [], [entriesData]);
+  const page = auditQuery.data?.page ?? null;
+  const hasActiveFilters = Boolean(activeFilters.actor || activeFilters.since || activeFilters.until);
+  const auditUnavailable = auditQuery.failureCount > 0 && !auditQuery.data;
+  const auditLoading = !auditUnavailable && auditQuery.isPending && !auditQuery.data;
+  const activeExpandedEntryHmac = useMemo(() => (
+    expandedEntryHmac && entries.some((entry) => entry.hmac === expandedEntryHmac)
+      ? expandedEntryHmac
+      : null
+  ), [entries, expandedEntryHmac]);
+
+  const applyFilters = (draft: AuditFilterDraft): void => {
+    setSearchParams(buildAuditSearchParams({
+      actor: draft.actor,
+      since: parseDateTimeLocalInput(draft.since),
+      until: parseDateTimeLocalInput(draft.until),
+    }));
+  };
+
+  const clearFilters = (): void => {
     setSearchParams(new URLSearchParams());
   };
 
@@ -229,48 +281,13 @@ export function AuditPage(): JSX.Element {
       main={(
         <div className={SURFACE_PANEL_CLASS}>
           <Card title="Filters" subtitle="Filter by actor or a bounded date window before reviewing the durable mutation trail.">
-            <form className="grid gap-4" onSubmit={submitFilters}>
-              <div className="grid gap-4 min-[720px]:grid-cols-3">
-                <StackedField label="Actor" hint="Exact actor match from the admin auth layer.">
-                  <TextInput
-                    placeholder="ops-primary"
-                    value={draft.actor}
-                    onChange={(event) => {
-                      const nextValue = event.currentTarget.value;
-                      setDraft((current) => ({ ...current, actor: nextValue }));
-                    }}
-                  />
-                </StackedField>
-                <StackedField label="Since" hint="Inclusive lower bound.">
-                  <TextInput
-                    type="datetime-local"
-                    step={60}
-                    value={draft.since}
-                    onChange={(event) => {
-                      const nextValue = event.currentTarget.value;
-                      setDraft((current) => ({ ...current, since: nextValue }));
-                    }}
-                  />
-                </StackedField>
-                <StackedField label="Until" hint="Exclusive upper bound.">
-                  <TextInput
-                    type="datetime-local"
-                    step={60}
-                    value={draft.until}
-                    onChange={(event) => {
-                      const nextValue = event.currentTarget.value;
-                      setDraft((current) => ({ ...current, until: nextValue }));
-                    }}
-                  />
-                </StackedField>
-              </div>
-              <div className={BUTTON_ROW_CLASS}>
-                <Button tone="primary" type="submit">Apply filters</Button>
-                <Button disabled={!hasActiveFilters} tone="ghost" type="button" onClick={clearFilters}>
-                  Clear filters
-                </Button>
-              </div>
-            </form>
+            <AuditFiltersForm
+              key={`${actorParam}|${sinceParam}|${untilParam}`}
+              hasActiveFilters={hasActiveFilters}
+              initialDraft={initialDraft}
+              onApply={applyFilters}
+              onClear={clearFilters}
+            />
           </Card>
 
           <Card
@@ -315,7 +332,7 @@ export function AuditPage(): JSX.Element {
                   </TableHeader>
                   <TableBody>
                     {entries.map((entry, index) => {
-                      const expanded = expandedEntryHmac === entry.hmac;
+                      const expanded = activeExpandedEntryHmac === entry.hmac;
                       const detailId = `audit-entry-detail-${index}`;
 
                       return (

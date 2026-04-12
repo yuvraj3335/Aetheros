@@ -154,6 +154,39 @@ describe('React operator UI admin auth', () => {
     expect(await screen.findByRole('button', { name: 'Guided setup applied successfully' })).toBeInTheDocument();
   });
 
+  it('resets the admin auth draft when the prompt closes and reopens', async () => {
+    renderOperatorUiAt('/ui/setup');
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
+
+    fireEvent.click(screen.getByRole('button', { name: /Admin auth|Admin key saved/i }));
+
+    const firstDialog = await screen.findByRole('dialog', { name: 'Admin authentication' });
+    const firstInput = within(firstDialog).getByLabelText('Admin API key');
+    await waitFor(() => {
+      expect(firstInput).toHaveFocus();
+    });
+
+    fireEvent.change(firstInput, {
+      target: { value: 'temporary-admin-key' },
+    });
+    fireEvent.click(within(firstDialog).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Admin authentication' })).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Admin auth|Admin key saved/i }));
+
+    const reopenedDialog = await screen.findByRole('dialog', { name: 'Admin authentication' });
+    const reopenedInput = within(reopenedDialog).getByLabelText('Admin API key');
+    await waitFor(() => {
+      expect(reopenedInput).toHaveFocus();
+    });
+    expect(reopenedInput).toHaveValue('');
+    expect(window.sessionStorage.getItem(ADMIN_API_KEY_STORAGE_KEY)).toBeNull();
+  });
+
   it('prompts for credentials on 401 and recovers once a valid key is saved', async () => {
     installOperatorUiMocks(undefined, (requestUrl, method, init) => (
       requestUrl.pathname === '/plugins/logging/config/history/apply' && method === 'POST'

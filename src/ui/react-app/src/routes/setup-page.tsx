@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dump as toYaml } from 'js-yaml';
-import { useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type JSX, type KeyboardEvent, type SetStateAction } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AuthoringPageTemplate } from '../components/page-templates.js';
 import {
@@ -19,7 +19,7 @@ import {
   OPERATOR_QUERY_KEYS,
   runPreflight,
 } from '../lib/api.js';
-import { downloadTextFile, safeJsonStringify } from '../lib/format.js';
+import { downloadTextFile } from '../lib/format.js';
 import { getLoggingConfig } from '../lib/runtime.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import type { PreflightResponse } from '../types/api.js';
@@ -48,8 +48,6 @@ import {
   STEP_NAV_TRACK_CLASS,
   STEP_WELCOME_CLASS,
   WORKSPACE_HEADER_CLASS,
-  createDefaultDraft,
-  type SetupDestinationRef,
   type SetupDraft,
   withHelpId,
 } from './setup-page/types.js';
@@ -65,12 +63,22 @@ import {
 export function SetupPage(): JSX.Element {
   const location = useLocation();
   const welcomePath = useMemo(() => resolveWelcomeSetupPath(location.search), [location.search]);
+
+  return <SetupPageSession key={welcomePath ?? 'default'} welcomePath={welcomePath} />;
+}
+
+function SetupPageSession({
+  welcomePath,
+}: {
+  welcomePath: ReturnType<typeof resolveWelcomeSetupPath>;
+}): JSX.Element {
   const [step, setStep] = useState(() => (welcomePath ? getWelcomeSetupStep(welcomePath) : 0));
-  const [draft, setDraft] = useState<SetupDraft>(() => createDefaultDraft());
-  const [hydratedDestinationRef, setHydratedDestinationRef] = useState<SetupDestinationRef | null>(null);
-  const [hydrationSignature, setHydrationSignature] = useState(() => serializeSetupDraftForSync(createDefaultDraft()));
-  const [hydrationSourceKey, setHydrationSourceKey] = useState<string | null>(null);
-  const [preflightResult, setPreflightResult] = useState<PreflightResponse | null>(null);
+  const [draftOverride, setDraftOverride] = useState<SetupDraft | null>(null);
+  const [preflightResultState, setPreflightResultState] = useState<{
+    draftSignature: string;
+    result: PreflightResponse;
+  } | null>(null);
+  const [appliedDraftSignature, setAppliedDraftSignature] = useState<string | null>(null);
   const [showApplyHandoff, setShowApplyHandoff] = useState(false);
   const stepButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const hasMountedStepRef = useRef(false);
@@ -80,54 +88,32 @@ export function SetupPage(): JSX.Element {
   const configSnapshot = useMemo(() => asConfigSnapshot(configQuery.data), [configQuery.data]);
   const proxyTarget = useMemo(() => readTrimmedString(configSnapshot?.proxy?.target), [configSnapshot]);
   const liveLoggingConfig = useMemo(() => getLoggingConfig(configSnapshot), [configSnapshot]);
-  const liveLoggingConfigKey = useMemo(
-    () => safeJsonStringify(liveLoggingConfig),
-    [liveLoggingConfig],
+  const hydrated = useMemo(
+    () => hydrateSetupDraft(liveLoggingConfig, welcomePath),
+    [liveLoggingConfig, welcomePath],
   );
+  const liveHydrationSignature = useMemo(
+    () => serializeSetupDraftForSync(hydrated.draft),
+    [hydrated],
+  );
+  const effectiveBaselineSignature = showApplyHandoff && appliedDraftSignature
+    ? appliedDraftSignature
+    : liveHydrationSignature;
+  const draft = draftOverride ?? hydrated.draft;
   const draftSyncSignature = useMemo(() => serializeSetupDraftForSync(draft), [draft]);
-  const draftDirty = draftSyncSignature !== hydrationSignature;
+  const draftDirty = draftSyncSignature !== effectiveBaselineSignature;
+  const preflightResult = preflightResultState?.draftSignature === draftSyncSignature
+    ? preflightResultState.result
+    : null;
   const previewConfig = useMemo(
-    () => buildSetupConfig(draft, liveLoggingConfig, hydratedDestinationRef),
-    [draft, hydratedDestinationRef, liveLoggingConfig],
+    () => buildSetupConfig(draft, liveLoggingConfig, hydrated.destinationRef),
+    [draft, hydrated, liveLoggingConfig],
   );
   const stepGuide = useMemo(
     () => buildStepGuide(step, draft, preflightResult),
     [draft, preflightResult, step],
   );
   const proxyProbeCommand = useMemo(() => buildProxyProbeCommand(configSnapshot), [configSnapshot]);
-
-  useEffect(() => {
-    setStep(welcomePath ? getWelcomeSetupStep(welcomePath) : 0);
-    setPreflightResult(null);
-    setHydrationSourceKey(null);
-    setShowApplyHandoff(false);
-  }, [welcomePath]);
-
-  useEffect(() => {
-    setPreflightResult(null);
-    if (draftDirty) {
-      setShowApplyHandoff(false);
-    }
-  }, [draft, draftDirty]);
-
-  useEffect(() => {
-    const nextHydrationSourceKey = `${welcomePath ?? 'default'}:${liveLoggingConfigKey}`;
-    if (hydrationSourceKey === nextHydrationSourceKey) {
-      return;
-    }
-
-    if (draftDirty && hydrationSourceKey !== null) {
-      return;
-    }
-
-    const hydrated = hydrateSetupDraft(liveLoggingConfig, welcomePath);
-    const nextSignature = serializeSetupDraftForSync(hydrated.draft);
-
-    setDraft(hydrated.draft);
-    setHydratedDestinationRef(hydrated.destinationRef);
-    setHydrationSignature(nextSignature);
-    setHydrationSourceKey(nextHydrationSourceKey);
-  }, [draftDirty, hydrationSourceKey, liveLoggingConfig, liveLoggingConfigKey, welcomePath]);
 
   useEffect(() => {
     if (!hasMountedStepRef.current) {
@@ -137,6 +123,19 @@ export function SetupPage(): JSX.Element {
 
     stepButtonRefs.current[step]?.focus();
   }, [step]);
+
+  const setDraft: Dispatch<SetStateAction<SetupDraft>> = (nextDraft) => {
+    const resolvedDraft = typeof nextDraft === 'function'
+      ? nextDraft(draft)
+      : nextDraft;
+    const nextSignature = serializeSetupDraftForSync(resolvedDraft);
+
+    setPreflightResultState(null);
+    if (showApplyHandoff && appliedDraftSignature && nextSignature !== appliedDraftSignature) {
+      setShowApplyHandoff(false);
+    }
+    setDraftOverride(nextSignature === effectiveBaselineSignature ? null : resolvedDraft);
+  };
 
   const moveToStep = (nextStep: number) => {
     setStep(Math.max(0, Math.min(STEPS.length - 1, nextStep)));
@@ -176,7 +175,7 @@ export function SetupPage(): JSX.Element {
       });
     },
     onSuccess: async () => {
-      setHydrationSignature(draftSyncSignature);
+      setAppliedDraftSignature(draftSyncSignature);
       setShowApplyHandoff(true);
       pushToast('Guided setup applied successfully', 'success');
       await Promise.all([
@@ -199,11 +198,14 @@ export function SetupPage(): JSX.Element {
       });
     },
     onSuccess: (result) => {
-      setPreflightResult(result);
+      setPreflightResultState({
+        draftSignature: draftSyncSignature,
+        result,
+      });
       pushToast('Preflight checks completed', 'success');
     },
     onError: (error) => {
-      setPreflightResult(null);
+      setPreflightResultState(null);
       pushToast(error instanceof Error ? error.message : 'Preflight failed', 'error');
     },
   });

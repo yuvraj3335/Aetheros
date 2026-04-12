@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type JSX } from 'react';
+import { useMemo, useState, type JSX } from 'react';
 import { Link } from 'react-router-dom';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import {
@@ -180,7 +180,8 @@ export function RecipesPage(): JSX.Element {
   const recipesQuery = useRecipesQuery();
   const applyMutation = useApplyRecipeMutation();
   const { pushToast } = useOperatorUiState();
-  const recipes = recipesQuery.data?.recipes ?? [];
+  const recipeList = recipesQuery.data?.recipes;
+  const recipes = useMemo(() => recipeList ?? [], [recipeList]);
   const recipeCollections = useMemo(() => buildRecipeCollections(recipes), [recipes]);
   const recipeTutorials = useMemo(
     () => buildLearnTutorials(recipesQuery.data, undefined),
@@ -202,8 +203,10 @@ export function RecipesPage(): JSX.Element {
   );
 
   const selectedRecipe = useMemo(
-    () => recipes.find((recipe) => recipe.id === selectedRecipeId) ?? null,
-    [recipes, selectedRecipeId],
+    () => recipes.find((recipe) => recipe.id === selectedRecipeId)
+      ?? selectedCollection?.recipes[0]
+      ?? null,
+    [recipes, selectedCollection, selectedRecipeId],
   );
 
   const selectedTutorial = useMemo(
@@ -248,26 +251,34 @@ export function RecipesPage(): JSX.Element {
     setChangeSummary(defaultRecipeChangeSummary(recipe, false));
   };
 
-  useEffect(() => {
-    if (recipeCollections.length === 0) {
+  const selectCollection = (collection: RecipeCollection): void => {
+    if (selectedRecipe && collection.recipes.some((recipe) => recipe.id === selectedRecipe.id)) {
+      setSelectedCollectionId(collection.id);
       return;
     }
 
-    if (!selectedCollectionId || !recipeCollections.some((collection) => collection.id === selectedCollectionId)) {
-      setSelectedCollectionId(recipeCollections[0]!.id);
-    }
-  }, [recipeCollections, selectedCollectionId]);
-
-  useEffect(() => {
-    if (!selectedCollection || selectedCollection.recipes.length === 0) {
+    if (collection.recipes[0]) {
+      selectRecipe(collection.recipes[0]);
       return;
     }
 
-    const selectedStillVisible = selectedCollection.recipes.some((recipe) => recipe.id === selectedRecipeId);
-    if (!selectedRecipeId || !selectedStillVisible) {
-      selectRecipe(selectedCollection.recipes[0]!);
+    setSelectedCollectionId(collection.id);
+    setSelectedRecipeId('');
+    setCustomizeMode(false);
+    setConfigText('');
+    setChangeSummary('');
+  };
+
+  const toggleCustomizeMode = (): void => {
+    if (!customizeMode && selectedRecipe) {
+      setConfigText(JSON.stringify(selectedRecipe.config, null, 2));
+      if (!changeSummary.trim()) {
+        setChangeSummary(defaultRecipeChangeSummary(selectedRecipe, true));
+      }
     }
-  }, [selectedCollection, selectedRecipeId]);
+
+    setCustomizeMode((current) => !current);
+  };
 
   const applyRecipe = async (recipe: ConfigRecipe, customized: boolean, summary?: string) => {
     const response = await applyMutation.mutateAsync({
@@ -336,7 +347,7 @@ export function RecipesPage(): JSX.Element {
                   <button
                     key={collection.id}
                     className={selected ? COLLECTION_CARD_ACTIVE_CLASS : COLLECTION_CARD_CLASS}
-                    onClick={() => setSelectedCollectionId(collection.id)}
+                    onClick={() => selectCollection(collection)}
                     type="button"
                   >
                     <div className="grid gap-1.5">
@@ -375,7 +386,7 @@ export function RecipesPage(): JSX.Element {
                   {selectedCollection.recipes.map((recipe) => {
                     const tutorial = recipeTutorials.find((entry) => entry.recipeId === recipe.id) ?? null;
                     const verification = getRecipeVerification(recipe, tutorial);
-                    const selected = recipe.id === selectedRecipeId;
+                    const selected = recipe.id === selectedRecipe?.id;
 
                     return (
                       <article
@@ -462,7 +473,7 @@ export function RecipesPage(): JSX.Element {
                     >
                       {customizeMode ? `Apply customized ${selectedRecipe.name}` : `Apply ${selectedRecipe.name}`}
                     </Button>
-                    <Button tone="outline" onClick={() => setCustomizeMode((current) => !current)}>
+                    <Button tone="outline" onClick={toggleCustomizeMode}>
                       {customizeMode ? 'Use stock recipe preview' : 'Customize JSON before applying'}
                     </Button>
                     <Button

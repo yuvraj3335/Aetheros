@@ -95,7 +95,6 @@ export function AdminAuthPrompt(): JSX.Element | null {
     promptOpen,
     promptReason,
   } = useAdminAuthState();
-  const [draft, setDraft] = useState('');
   const lastAuthFailureVersionRef = useRef(authFailureVersion);
   const lastCredentialsVersionRef = useRef(credentialsVersion);
 
@@ -117,17 +116,33 @@ export function AdminAuthPrompt(): JSX.Element | null {
     void invalidateAuthQueries(queryClient, 'active');
   }, [credentialsVersion, queryClient]);
 
-  useEffect(() => {
-    if (!promptOpen) {
-      return;
-    }
-
-    setDraft('');
-  }, [promptOpen]);
-
   if (!promptOpen) {
     return null;
   }
+
+  return (
+    <AdminAuthPromptDialog
+      apiKey={apiKey}
+      promptMessage={promptMessage}
+      promptReason={promptReason}
+      pushToast={pushToast}
+    />
+  );
+}
+
+function AdminAuthPromptDialog({
+  apiKey,
+  promptMessage,
+  promptReason,
+  pushToast,
+}: {
+  apiKey: string;
+  promptMessage: string | null;
+  promptReason: ReturnType<typeof useAdminAuthState>['promptReason'];
+  pushToast: ReturnType<typeof useOperatorUiState>['pushToast'];
+}): JSX.Element {
+  const [draft, setDraft] = useState('');
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSave = (): void => {
     if (draft.trim().length === 0) {
@@ -151,13 +166,20 @@ export function AdminAuthPrompt(): JSX.Element | null {
   };
 
   return (
-    <Dialog open={promptOpen} onOpenChange={(nextOpen) => {
+    <Dialog open onOpenChange={(nextOpen) => {
       if (!nextOpen) {
         closeAdminAuthPrompt();
       }
     }}
     >
-      <DialogContent className="max-w-md gap-0 overflow-hidden p-0" showCloseButton={false}>
+      <DialogContent
+        className="max-w-md gap-0 overflow-hidden p-0"
+        showCloseButton={false}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          inputRef.current?.focus();
+        }}
+      >
         <div className="p-6 pb-4">
           <DialogHeader className="grid gap-1.5">
             <DialogTitle className="text-lg font-semibold tracking-tight">
@@ -183,12 +205,12 @@ export function AdminAuthPrompt(): JSX.Element | null {
               </label>
               <TextInput
                 autoComplete="off"
-                autoFocus
                 className="font-mono text-sm"
                 id="admin-api-key"
                 name="admin-api-key"
                 onChange={(event) => setDraft(event.currentTarget.value)}
                 placeholder="paste-admin-api-key"
+                ref={inputRef}
                 type="password"
                 value={draft}
               />

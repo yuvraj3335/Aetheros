@@ -1,6 +1,6 @@
 import { Fragment, type ReactElement } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { CapturedEvent, LoggingConfig } from '../../../../shared/api-types.js';
 import {
@@ -246,14 +246,14 @@ export function DashboardPage(): ReactElement {
   const metricsQuery = useMetricsQuery();
   const alertsQuery = useAlertsQuery();
   const recentEventsQuery = useQuery(recentEventsQueryOptions());
-  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
-  const [dismissalLoaded, setDismissalLoaded] = useState(false);
+  const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
 
   const config = pluginQuery.data?.config;
   const runtime = pluginQuery.data?.runtime;
   const alertsSummary = alertsQuery.data?.summary;
   const remoteDestinations = countRemoteDestinations(runtime);
-  const recentEvents = recentEventsQuery.data?.events ?? [];
+  const recentEventEntries = recentEventsQuery.data?.events;
+  const recentEvents = useMemo(() => recentEventEntries ?? [], [recentEventEntries]);
   const latestEvent = recentEvents[0];
   const latestReachabilityEvent = useMemo(() => getLatestReachabilityEvent(recentEvents), [recentEvents]);
   const configSnapshot = useMemo(() => asConfigSnapshot(configQuery.data), [configQuery.data]);
@@ -287,23 +287,19 @@ export function DashboardPage(): ReactElement {
     && runtime?.deliveryHealth?.overallHealth === 'unconfigured'
     && remoteDestinations === 0
     && isDefaultLocalOnlyConfig(config);
-
-  useEffect(() => {
+  const welcomeDismissalKey = buildDismissalStorageKey(proxyTarget);
+  const welcomeDismissed = useMemo(() => {
     if (!welcomeEligible) {
-      setWelcomeDismissed(false);
-      setDismissalLoaded(true);
-      return;
+      return false;
     }
 
     try {
-      setWelcomeDismissed(window.localStorage.getItem(buildDismissalStorageKey(proxyTarget)) === 'dismissed');
+      return window.localStorage.getItem(welcomeDismissalKey) === 'dismissed';
     } catch {
-      setWelcomeDismissed(false);
+      return false;
     }
-    setDismissalLoaded(true);
-  }, [proxyTarget, welcomeEligible]);
-
-  const showWelcome = welcomeEligible && dismissalLoaded && !welcomeDismissed;
+  }, [welcomeDismissalKey, welcomeEligible]);
+  const showWelcome = welcomeEligible && !welcomeDismissed && dismissedWelcomeKey !== welcomeDismissalKey;
   const latestTrafficSummary = formatEventSummary(latestEvent);
   const adminApiStatus = healthQuery.data?.status ?? (healthQuery.isError ? 'Unavailable' : 'Loading');
   const upstreamReachable = healthQuery.data?.upstreamReachable ?? null;
@@ -450,11 +446,11 @@ export function DashboardPage(): ReactElement {
 
   const dismissWelcome = (): void => {
     try {
-      window.localStorage.setItem(buildDismissalStorageKey(proxyTarget), 'dismissed');
+      window.localStorage.setItem(welcomeDismissalKey, 'dismissed');
     } catch {
       // Ignore storage failures.
     }
-    setWelcomeDismissed(true);
+    setDismissedWelcomeKey(welcomeDismissalKey);
   };
 
   // ── Supporting context Sheet ──────────────────────────────────────────────

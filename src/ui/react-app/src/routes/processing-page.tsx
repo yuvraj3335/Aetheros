@@ -14,7 +14,7 @@ import {
 } from '../components/ui.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
 import { api, readApiErrorMessage, recentEventsQueryOptions } from '../lib/api.js';
-import { parseJsonObject, parseJsonStringRecord } from '../lib/format.js';
+import { parseJsonObject, parseJsonStringRecord, safeJsonStringify } from '../lib/format.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import type { PrivacyPreviewRequest, PrivacyPreviewResponse } from '../types/api.js';
@@ -86,6 +86,12 @@ interface PrivacyPreviewState {
   data: PrivacyPreviewResponse | null;
   error: string | null;
   isLoading: boolean;
+}
+
+interface PrivacyPreviewResultState {
+  requestKey: string;
+  data: PrivacyPreviewResponse | null;
+  error: string | null;
 }
 
 const DEFAULT_PRIVACY_PREVIEW_STATE: PrivacyPreviewState = {
@@ -274,16 +280,31 @@ export function ProcessingPage(): JSX.Element {
   const [privacySource, setPrivacySource] = useState<'recent' | 'sample'>('sample');
   const [privacySeq, setPrivacySeq] = useState('');
   const [privacySample, setPrivacySample] = useState<PrivacySampleDraft>(DEFAULT_PRIVACY_SAMPLE);
-  const [privacyPreview, setPrivacyPreview] = useState<PrivacyPreviewState>(DEFAULT_PRIVACY_PREVIEW_STATE);
+  const [privacyPreviewResult, setPrivacyPreviewResult] = useState<PrivacyPreviewResultState | null>(null);
   const privacyPreviewAbortRef = useRef<AbortController | null>(null);
 
   const config = pluginQuery.data?.config as Record<string, unknown> | undefined;
   const preview = useMemo(() => (config ? applyProcessingDraft(config, draft) : null), [config, draft]);
-  const templates = (config?.templates as Record<string, unknown> | undefined) ?? {};
-  const enrichmentProfiles = (templates.enrichmentProfiles as Record<string, unknown> | undefined) ?? {};
-  const processorTemplates = (templates.processors as Record<string, unknown> | undefined) ?? {};
-  const redactionProfiles = (templates.redactionProfiles as Record<string, unknown> | undefined) ?? {};
-  const maskingProfiles = (templates.maskingProfiles as Record<string, unknown> | undefined) ?? {};
+  const templates = useMemo(
+    () => (config?.templates as Record<string, unknown> | undefined) ?? {},
+    [config?.templates],
+  );
+  const enrichmentProfiles = useMemo(
+    () => (templates.enrichmentProfiles as Record<string, unknown> | undefined) ?? {},
+    [templates],
+  );
+  const processorTemplates = useMemo(
+    () => (templates.processors as Record<string, unknown> | undefined) ?? {},
+    [templates],
+  );
+  const redactionProfiles = useMemo(
+    () => (templates.redactionProfiles as Record<string, unknown> | undefined) ?? {},
+    [templates],
+  );
+  const maskingProfiles = useMemo(
+    () => (templates.maskingProfiles as Record<string, unknown> | undefined) ?? {},
+    [templates],
+  );
   const enrichmentProfileCount = countEntries(enrichmentProfiles);
   const processorTemplateCount = countEntries(processorTemplates);
   const privacyProfileCount = countEntries(redactionProfiles) + countEntries(maskingProfiles);
@@ -375,6 +396,63 @@ export function ProcessingPage(): JSX.Element {
     ? preview.config
     : undefined;
   const waitingForRecentPrivacyEvent = showPrivacyPreview && privacySource === 'recent' && !privacySeq;
+  const privacyPreviewRequestState = useMemo(() => {
+    if (!showPrivacyPreview) {
+      return {
+        error: null,
+        request: null,
+        requestKey: null,
+      };
+    }
+
+    try {
+      const request = buildPrivacyPreviewRequest({
+        privacySource,
+        privacySeq,
+        privacySample,
+        activeConfigOverride,
+      });
+
+      return {
+        error: null,
+        request,
+        requestKey: request ? safeJsonStringify(request) : null,
+      };
+    } catch (error) {
+      return {
+        error: getRequestErrorMessage(error, 'Privacy preview failed'),
+        request: null,
+        requestKey: null,
+      };
+    }
+  }, [activeConfigOverride, privacySample, privacySeq, privacySource, showPrivacyPreview]);
+  const privacyPreview = useMemo<PrivacyPreviewState>(() => {
+    if (!showPrivacyPreview) {
+      return DEFAULT_PRIVACY_PREVIEW_STATE;
+    }
+
+    if (privacyPreviewRequestState.error) {
+      return {
+        data: null,
+        error: privacyPreviewRequestState.error,
+        isLoading: false,
+      };
+    }
+
+    if (!privacyPreviewRequestState.request || !privacyPreviewRequestState.requestKey) {
+      return DEFAULT_PRIVACY_PREVIEW_STATE;
+    }
+
+    const matchingResult = privacyPreviewResult?.requestKey === privacyPreviewRequestState.requestKey
+      ? privacyPreviewResult
+      : null;
+
+    return {
+      data: matchingResult?.data ?? null,
+      error: matchingResult?.error ?? null,
+      isLoading: matchingResult == null,
+    };
+  }, [privacyPreviewRequestState, privacyPreviewResult, showPrivacyPreview]);
 
   const setDraftValue = <Key extends keyof ProcessingDraft>(key: Key, value: ProcessingDraft[Key]) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -435,48 +513,19 @@ export function ProcessingPage(): JSX.Element {
   };
 
   useEffect(() => {
-    if (!showPrivacyPreview) {
+    if (!privacyPreviewRequestState.request || !privacyPreviewRequestState.requestKey) {
       privacyPreviewAbortRef.current?.abort();
       privacyPreviewAbortRef.current = null;
-      setPrivacyPreview(DEFAULT_PRIVACY_PREVIEW_STATE);
       return;
     }
 
-    let request: PrivacyPreviewRequest | null = null;
-    try {
-      request = buildPrivacyPreviewRequest({
-        privacySource,
-        privacySeq,
-        privacySample,
-        activeConfigOverride,
-      });
-    } catch (error) {
-      privacyPreviewAbortRef.current?.abort();
-      privacyPreviewAbortRef.current = null;
-      setPrivacyPreview({
-        data: null,
-        error: getRequestErrorMessage(error, 'Privacy preview failed'),
-        isLoading: false,
-      });
-      return;
-    }
-
-    if (!request) {
-      privacyPreviewAbortRef.current?.abort();
-      privacyPreviewAbortRef.current = null;
-      setPrivacyPreview(DEFAULT_PRIVACY_PREVIEW_STATE);
-      return;
-    }
-
-    setPrivacyPreview({
-      data: null,
-      error: null,
-      isLoading: true,
-    });
-
+    const request = privacyPreviewRequestState.request;
+    const requestKey = privacyPreviewRequestState.requestKey;
     const timeoutId = window.setTimeout(() => {
       const controller = new AbortController();
       privacyPreviewAbortRef.current = controller;
+
+      setPrivacyPreviewResult((current) => (current?.requestKey === requestKey ? null : current));
 
       void api.previewPrivacy(request, { signal: controller.signal })
         .then((response) => {
@@ -484,10 +533,10 @@ export function ProcessingPage(): JSX.Element {
             return;
           }
 
-          setPrivacyPreview({
+          setPrivacyPreviewResult({
+            requestKey,
             data: response,
             error: null,
-            isLoading: false,
           });
         })
         .catch((error) => {
@@ -495,10 +544,10 @@ export function ProcessingPage(): JSX.Element {
             return;
           }
 
-          setPrivacyPreview({
+          setPrivacyPreviewResult({
+            requestKey,
             data: null,
             error: getRequestErrorMessage(error, 'Failed to load privacy preview'),
-            isLoading: false,
           });
         })
         .finally(() => {
@@ -513,7 +562,7 @@ export function ProcessingPage(): JSX.Element {
       privacyPreviewAbortRef.current?.abort();
       privacyPreviewAbortRef.current = null;
     };
-  }, [activeConfigOverride, privacySample, privacySeq, privacySource, showPrivacyPreview]);
+  }, [privacyPreviewRequestState]);
 
   // Suppress unused-variable lint for computed labels used only in future rail
   void activeFocusLabel;

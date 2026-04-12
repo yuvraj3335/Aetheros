@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent, type JSX } from 'react';
+import { useRef, useState, type FormEvent, type JSX } from 'react';
 import { ConfirmationDialog } from '../components/confirmation-dialog.js';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import {
@@ -183,6 +183,7 @@ export function AdminKeysPage(): JSX.Element {
   const [createError, setCreateError] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<AdminKeyResponse | null>(null);
   const [plaintextKeyState, setPlaintextKeyState] = useState<PlaintextKeyState | null>(null);
+  const createNameInputRef = useRef<HTMLInputElement | null>(null);
 
   const invalidateAdminKeys = async (): Promise<void> => {
     await queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.adminKeys });
@@ -529,7 +530,13 @@ export function AdminKeysPage(): JSX.Element {
           setCreateDialogOpen(true);
         }}
       >
-        <DialogContent showCloseButton={!createMutation.isPending}>
+        <DialogContent
+          showCloseButton={!createMutation.isPending}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            createNameInputRef.current?.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Create API key</DialogTitle>
             <DialogDescription>
@@ -539,8 +546,8 @@ export function AdminKeysPage(): JSX.Element {
           <form className="grid gap-4" onSubmit={(event) => void submitCreateKey(event)}>
             <StackedField label="Name" hint="Use a stable name so audit entries and browser recovery prompts stay recognizable.">
               <TextInput
-                autoFocus
                 placeholder="ci-deploy"
+                ref={createNameInputRef}
                 value={createDraft.name}
                 onChange={(event) => {
                   setCreateDraft((current) => ({ ...current, name: event.currentTarget.value }));

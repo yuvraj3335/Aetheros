@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useState, type JSX } from 'react';
+import { useId, useMemo, useState, type JSX } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { asConfigSnapshot, configQueryOptions, recentEventsQueryOptions } from '../lib/api.js';
 import { cn, formatNumber, parseJsonObject, parseJsonStringRecord, safeJsonStringify } from '../lib/format.js';
@@ -222,7 +222,21 @@ export function SimulatorPage(): JSX.Element {
   const [overrideConfig, setOverrideConfig] = useState('');
   const [showOverride, setShowOverride] = useState(false);
   const [sample, setSample] = useState<SimulatorSample>(DEFAULT_SAMPLE);
-  const [selectedEvidenceView, setSelectedEvidenceView] = useState<EvidenceViewId>('routing');
+  const [selectedEvidenceViewPreference, setSelectedEvidenceViewPreference] = useState<EvidenceViewId | null>(null);
+  const sourceInputId = useId();
+  const recentEventInputId = useId();
+  const targetInputId = useId();
+  const eventTypeInputId = useId();
+  const channelInputId = useId();
+  const methodInputId = useId();
+  const statusCodeInputId = useId();
+  const pathInputId = useId();
+  const requestHeadersInputId = useId();
+  const responseHeadersInputId = useId();
+  const requestBodyInputId = useId();
+  const responseBodyInputId = useId();
+  const stateInputId = useId();
+  const overrideConfigInputId = useId();
 
   const loggingConfig = getLoggingConfig(asConfigSnapshot(configQuery.data));
   const targetOptions = buildSimulationTargetOptions(loggingConfig);
@@ -276,6 +290,7 @@ export function SimulatorPage(): JSX.Element {
       pushToast(error instanceof Error ? error.message : 'Simulation failed', 'error');
     },
     onSuccess: () => {
+      setSelectedEvidenceViewPreference(null);
       pushToast('Simulation preview ready', 'success');
     },
   });
@@ -285,15 +300,15 @@ export function SimulatorPage(): JSX.Element {
   const runDisabled = mutation.isPending || (sourceType === 'recent' && (!selectedSeq || recentEventsLoading || recentEventsUnavailable));
   const routingEntries = getRoutingEntries(simulation);
   const evidenceViews = buildEvidenceViews(simulation, routingEntries);
+  const selectedEvidenceView = useMemo(() => (
+    evidenceViews.find((view) => view.id === selectedEvidenceViewPreference)?.id
+      ?? getDefaultEvidenceView(simulation)
+  ), [evidenceViews, selectedEvidenceViewPreference, simulation]);
   const activeEvidence = evidenceViews.find((view) => view.id === selectedEvidenceView) ?? evidenceViews[0];
   const matchedRouteCount = routingEntries.filter((entry) => entry.matched).length;
   const targetOptionCount = Math.max(targetOptions.length - 1, 0);
   const processorCount = simulation?.policy?.processors?.length ?? 0;
   const hasOverride = overrideConfig.trim().length > 0;
-
-  useEffect(() => {
-    setSelectedEvidenceView(getDefaultEvidenceView(simulation));
-  }, [simulation]);
 
   // ─── Setup bar ───────────────────────────────────────────────────────────
   const setupBar = (
@@ -302,8 +317,9 @@ export function SimulatorPage(): JSX.Element {
       <div className="flex flex-wrap items-end gap-3">
         {/* Source type */}
         <div className="grid gap-1 min-w-[9rem]">
-          <label className={FIELD_LABEL_CLASS}>Source</label>
+          <label className={FIELD_LABEL_CLASS} htmlFor={sourceInputId}>Source</label>
           <SelectInput
+            id={sourceInputId}
             aria-label="Simulation source"
             value={sourceType}
             onChange={(event) => setSourceType(event.currentTarget.value as SimulatorSource)}
@@ -316,7 +332,7 @@ export function SimulatorPage(): JSX.Element {
         {/* Event picker (recent mode only) */}
         {sourceType === 'recent' && (
           <div className="grid min-w-[13rem] flex-1 gap-1">
-            <label className={FIELD_LABEL_CLASS}>
+            <label className={FIELD_LABEL_CLASS} htmlFor={recentEventInputId}>
               {recentEventsLoading
                 ? 'Event — loading…'
                 : recentEventsUnavailable
@@ -326,6 +342,7 @@ export function SimulatorPage(): JSX.Element {
             <SelectInput
               aria-label="Recent event"
               disabled={recentEventsLoading || recentEventsUnavailable || recentEvents.length === 0}
+              id={recentEventInputId}
               value={selectedSeq}
               onChange={(event) => setSelectedSeq(event.currentTarget.value)}
             >
@@ -345,12 +362,13 @@ export function SimulatorPage(): JSX.Element {
 
         {/* Target */}
         <div className="grid gap-1 min-w-[12rem]">
-          <label className={FIELD_LABEL_CLASS}>Target</label>
+          <label className={FIELD_LABEL_CLASS} htmlFor={targetInputId}>Target</label>
           {configUnavailable && (
             <p className="m-0 text-[0.72rem] text-[var(--warning)]">Config unavailable</p>
           )}
           <SelectInput
             aria-label="Target output / template"
+            id={targetInputId}
             value={target}
             onChange={(event) => setTarget(event.currentTarget.value)}
           >
@@ -389,8 +407,9 @@ export function SimulatorPage(): JSX.Element {
         <div className="mt-4 grid gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-4">
           <div className="grid grid-cols-2 gap-3 min-[700px]:grid-cols-4">
             <div className="grid gap-1">
-              <label className={FIELD_LABEL_CLASS}>Event type</label>
+              <label className={FIELD_LABEL_CLASS} htmlFor={eventTypeInputId}>Event type</label>
               <SelectInput
+                id={eventTypeInputId}
                 value={sample.eventType}
                 onChange={(event) => setSample((c) => ({ ...c, eventType: event.currentTarget.value }))}
               >
@@ -400,8 +419,9 @@ export function SimulatorPage(): JSX.Element {
               </SelectInput>
             </div>
             <div className="grid gap-1">
-              <label className={FIELD_LABEL_CLASS}>Channel</label>
+              <label className={FIELD_LABEL_CLASS} htmlFor={channelInputId}>Channel</label>
               <SelectInput
+                id={channelInputId}
                 value={sample.channel}
                 onChange={(event) => setSample((c) => ({ ...c, channel: event.currentTarget.value }))}
               >
@@ -410,16 +430,18 @@ export function SimulatorPage(): JSX.Element {
               </SelectInput>
             </div>
             <div className="grid gap-1">
-              <label className={FIELD_LABEL_CLASS}>Method</label>
+              <label className={FIELD_LABEL_CLASS} htmlFor={methodInputId}>Method</label>
               <TextInput
+                id={methodInputId}
                 value={sample.method}
                 onChange={(event) => setSample((c) => ({ ...c, method: event.currentTarget.value }))}
               />
             </div>
             <div className="grid gap-1">
-              <label className={FIELD_LABEL_CLASS}>Status code</label>
+              <label className={FIELD_LABEL_CLASS} htmlFor={statusCodeInputId}>Status code</label>
               <TextInput
                 disabled={responseFieldsDisabled}
+                id={statusCodeInputId}
                 inputMode="numeric"
                 placeholder="200"
                 value={sample.statusCode}
@@ -428,8 +450,9 @@ export function SimulatorPage(): JSX.Element {
             </div>
           </div>
           <div className="grid gap-1">
-            <label className={FIELD_LABEL_CLASS}>Path</label>
+            <label className={FIELD_LABEL_CLASS} htmlFor={pathInputId}>Path</label>
             <TextInput
+              id={pathInputId}
               value={sample.path}
               onChange={(event) => setSample((c) => ({ ...c, path: event.currentTarget.value }))}
             />
@@ -446,25 +469,25 @@ export function SimulatorPage(): JSX.Element {
             <div className="mt-3 grid gap-3">
               <div className="grid grid-cols-1 gap-3 min-[700px]:grid-cols-2">
                 <div className="grid gap-1">
-                  <label className={FIELD_LABEL_CLASS}>Request headers JSON</label>
-                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" rows={3} value={sample.requestHeaders} onChange={(event) => setSample((c) => ({ ...c, requestHeaders: event.currentTarget.value }))} />
+                  <label className={FIELD_LABEL_CLASS} htmlFor={requestHeadersInputId}>Request headers JSON</label>
+                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" id={requestHeadersInputId} rows={3} value={sample.requestHeaders} onChange={(event) => setSample((c) => ({ ...c, requestHeaders: event.currentTarget.value }))} />
                 </div>
                 <div className="grid gap-1">
-                  <label className={FIELD_LABEL_CLASS}>Response headers JSON</label>
-                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" disabled={responseFieldsDisabled} rows={3} value={sample.responseHeaders} onChange={(event) => setSample((c) => ({ ...c, responseHeaders: event.currentTarget.value }))} />
+                  <label className={FIELD_LABEL_CLASS} htmlFor={responseHeadersInputId}>Response headers JSON</label>
+                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" disabled={responseFieldsDisabled} id={responseHeadersInputId} rows={3} value={sample.responseHeaders} onChange={(event) => setSample((c) => ({ ...c, responseHeaders: event.currentTarget.value }))} />
                 </div>
                 <div className="grid gap-1">
-                  <label className={FIELD_LABEL_CLASS}>Request body</label>
-                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" rows={4} value={sample.requestBody} onChange={(event) => setSample((c) => ({ ...c, requestBody: event.currentTarget.value }))} />
+                  <label className={FIELD_LABEL_CLASS} htmlFor={requestBodyInputId}>Request body</label>
+                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" id={requestBodyInputId} rows={4} value={sample.requestBody} onChange={(event) => setSample((c) => ({ ...c, requestBody: event.currentTarget.value }))} />
                 </div>
                 <div className="grid gap-1">
-                  <label className={FIELD_LABEL_CLASS}>Response body</label>
-                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" disabled={responseFieldsDisabled} rows={4} value={sample.responseBody} onChange={(event) => setSample((c) => ({ ...c, responseBody: event.currentTarget.value }))} />
+                  <label className={FIELD_LABEL_CLASS} htmlFor={responseBodyInputId}>Response body</label>
+                  <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" disabled={responseFieldsDisabled} id={responseBodyInputId} rows={4} value={sample.responseBody} onChange={(event) => setSample((c) => ({ ...c, responseBody: event.currentTarget.value }))} />
                 </div>
               </div>
               <div className="grid gap-1">
-                <label className={FIELD_LABEL_CLASS}>State JSON</label>
-                <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" rows={3} value={sample.state} onChange={(event) => setSample((c) => ({ ...c, state: event.currentTarget.value }))} />
+                <label className={FIELD_LABEL_CLASS} htmlFor={stateInputId}>State JSON</label>
+                <TextArea className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]" id={stateInputId} rows={3} value={sample.state} onChange={(event) => setSample((c) => ({ ...c, state: event.currentTarget.value }))} />
               </div>
             </div>
           </details>
@@ -475,13 +498,14 @@ export function SimulatorPage(): JSX.Element {
       {showOverride && (
         <div className="mt-3 grid gap-2">
           <div className="flex items-baseline gap-3">
-            <label className={FIELD_LABEL_CLASS}>Config override JSON</label>
+            <label className={FIELD_LABEL_CLASS} htmlFor={overrideConfigInputId}>Config override JSON</label>
             <span className="text-[0.72rem] text-[var(--text-muted)]">
               {hasOverride ? 'Draft loaded — next run uses this config.' : 'Optional. Simulate a proposed change without applying it.'}
             </span>
           </div>
           <TextArea
             className="[font-family:var(--font-family-mono)] text-[0.79rem] leading-[1.65]"
+            id={overrideConfigInputId}
             placeholder='{ "logging": { ... } }'
             rows={6}
             value={overrideConfig}
@@ -616,7 +640,7 @@ export function SimulatorPage(): JSX.Element {
         <Tabs
           className="grid"
           value={activeEvidence?.id ?? selectedEvidenceView}
-          onValueChange={(nextValue) => setSelectedEvidenceView(nextValue as EvidenceViewId)}
+          onValueChange={(nextValue) => setSelectedEvidenceViewPreference(nextValue as EvidenceViewId)}
         >
           <div className="border-b border-[var(--border-subtle)] pt-5">
             <TabsList
@@ -628,7 +652,7 @@ export function SimulatorPage(): JSX.Element {
                   key={view.id}
                   className="flex h-auto w-full flex-col items-start gap-1 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-3 pt-1 text-left shadow-none transition-[border-color,color] duration-[var(--motion-fast)] hover:border-[var(--border)] hover:text-[var(--text)] data-[state=active]:border-[var(--accent)] data-[state=active]:text-[var(--accent-deep)]"
                   id={`simulation-evidence-tab-${view.id}`}
-                  onClick={() => setSelectedEvidenceView(view.id)}
+                  onClick={() => setSelectedEvidenceViewPreference(view.id)}
                   value={view.id}
                 >
                   <span className="text-[0.84rem] font-[600] leading-[1.3] text-[var(--text)]">{view.tabLabel}</span>
@@ -739,6 +763,7 @@ function getDefaultEvidenceView(simulation: SimulationPreview | undefined): Evid
   if (simulation?.canonicalEvent) {
     return 'canonical';
   }
+
   return 'routing';
 }
 

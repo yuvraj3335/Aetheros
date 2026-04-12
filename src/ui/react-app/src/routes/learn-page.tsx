@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { ChevronDownIcon } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { DiscoveryPageTemplate } from '../components/page-templates.js';
 import {
@@ -131,7 +131,6 @@ function EndpointSwitcherTrigger({
   count,
   open,
   listId,
-  activeDescendantId,
   onToggle,
   onKeyDown,
 }: {
@@ -140,7 +139,6 @@ function EndpointSwitcherTrigger({
   count: number;
   open: boolean;
   listId: string;
-  activeDescendantId: string | undefined;
   onToggle: () => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => void;
 }): JSX.Element {
@@ -150,7 +148,6 @@ function EndpointSwitcherTrigger({
       aria-expanded={open}
       aria-controls={listId}
       aria-haspopup="listbox"
-      aria-activedescendant={open ? activeDescendantId : undefined}
       className={cn(
         SWITCHER_TRIGGER_CLASS,
         open && SWITCHER_TRIGGER_OPEN_CLASS,
@@ -228,6 +225,10 @@ export function LearnPage(): JSX.Element {
 
   const endpointListRef = useRef<HTMLDivElement>(null);
   const endpointListId = 'endpoint-listbox';
+  const pathParamsInputId = useId();
+  const queryParamsInputId = useId();
+  const headersInputId = useId();
+  const bodyInputId = useId();
 
   const setDraftValue = <Key extends keyof LearnApiDraft>(
     key: Key,
@@ -275,9 +276,6 @@ export function LearnPage(): JSX.Element {
   const hasMoreEndpoints =
     !showAllEndpoints && filteredOperations.length > DEFAULT_VISIBLE_ENDPOINT_COUNT;
 
-  // The id of the currently keyboard-focused item (for aria-activedescendant).
-  const focusedOperation = visibleOperations[focusedEndpointIndex] ?? null;
-
   // ── Effects ────────────────────────────────────────────────────────────────
 
   // Hash-driven scroll + selection
@@ -315,7 +313,7 @@ export function LearnPage(): JSX.Element {
     setDraft(createLearnApiDraft(activeOperation));
     setApiResult(null);
     setInputsOpen(false);
-  }, [activeOperation?.id]);
+  }, [activeOperation]);
 
   // Question search resets show-all
   useEffect(() => {
@@ -575,7 +573,6 @@ export function LearnPage(): JSX.Element {
                   count={filteredOperations.length}
                   open={endpointListOpen}
                   listId={endpointListId}
-                  activeDescendantId={focusedOperation?.anchorId}
                   onToggle={() => {
                     setEndpointListOpen((v) => !v);
                     setFocusedEndpointIndex(
@@ -713,8 +710,9 @@ export function LearnPage(): JSX.Element {
                       <div className="grid gap-6 mt-2">
                         <div className="grid gap-6 min-[800px]:grid-cols-3">
                           <div className={INPUT_FIELD_CLASS}>
-                            <label className={INPUT_LABEL_CLASS}>Path params</label>
+                            <label className={INPUT_LABEL_CLASS} htmlFor={pathParamsInputId}>Path params</label>
                             <TextArea
+                              id={pathParamsInputId}
                               className={TEXTAREA_CLASS}
                               value={draft.pathParamsText}
                               onChange={(e) => setDraftValue('pathParamsText', e.currentTarget.value)}
@@ -722,8 +720,9 @@ export function LearnPage(): JSX.Element {
                             />
                           </div>
                           <div className={INPUT_FIELD_CLASS}>
-                            <label className={INPUT_LABEL_CLASS}>Query params</label>
+                            <label className={INPUT_LABEL_CLASS} htmlFor={queryParamsInputId}>Query params</label>
                             <TextArea
+                              id={queryParamsInputId}
                               className={TEXTAREA_CLASS}
                               value={draft.queryText}
                               onChange={(e) => setDraftValue('queryText', e.currentTarget.value)}
@@ -731,8 +730,9 @@ export function LearnPage(): JSX.Element {
                             />
                           </div>
                           <div className={INPUT_FIELD_CLASS}>
-                            <label className={INPUT_LABEL_CLASS}>Headers</label>
+                            <label className={INPUT_LABEL_CLASS} htmlFor={headersInputId}>Headers</label>
                             <TextArea
+                              id={headersInputId}
                               className={TEXTAREA_CLASS}
                               value={draft.headersText}
                               onChange={(e) => setDraftValue('headersText', e.currentTarget.value)}
@@ -741,8 +741,9 @@ export function LearnPage(): JSX.Element {
                           </div>
                         </div>
                         <div className={INPUT_FIELD_CLASS}>
-                          <label className={INPUT_LABEL_CLASS}>Body</label>
+                          <label className={INPUT_LABEL_CLASS} htmlFor={bodyInputId}>Body</label>
                           <TextArea
+                            id={bodyInputId}
                             className={cn(TEXTAREA_CLASS, 'min-h-[200px]')}
                             value={draft.bodyText}
                             onChange={(e) => setDraftValue('bodyText', e.currentTarget.value)}

@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-12
 > **Current Phase:** P96 — Developer tooling and lint hardening
-> **Current Task:** P96-T1 — ESLint React hooks + jsx-a11y
-> **Overall Status:** 10 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P96-T2 — CLI structured logging migration
+> **Overall Status:** 9 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -21,7 +21,7 @@
 | P88 | React UI robustness and error resilience | 0 |
 | P94 | Dependency security patching | 1 |
 | P95 | Code quality and maintainability hardening | 0 |
-| P96 | Developer tooling and lint hardening | 2 |
+| P96 | Developer tooling and lint hardening | 1 |
 | P97 | Performance optimization | 2 |
 | P98 | API error standardization + syntax highlighting | 1 |
 | P107 | Observability metrics and monitoring foundation | 0 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 10 |
+| Total | Active roadmap | 9 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P96-T1 ESLint React hooks + jsx-a11y | done | 2026-04-12 | 2026-04-12 | `eslint.config.js`, `package{,-lock}.json`, `src/ui/react-app/src/{components/admin-auth.tsx,routes/{admin-keys-page,audit-page,dashboard-page,events-page,learn-page,metrics-page,plugins-page,processing-page,recipes-page,reuse-page,setup-page,simulator-page}.tsx}`, `tests/unit/ui-react/{operator-ui-auth,operator-ui-pages}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run lint`; `npx vitest run tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run build` | Added the flat `react-hooks` and `jsx-a11y` recommended presets for the React operator UI/test surface, normalized ESLint to the plugin-supported v9 line, refactored effect-driven dialog/route state syncs into derived state or remounted children without `eslint-disable`, and added focused regressions for admin-auth prompt reset plus guided-setup preflight clearing. |
 | P95-T3 Large file decomposition | done | 2026-04-12 | 2026-04-12 | `src/{plugins/logging/{preflight.ts,preflight/{buffered-sink,connectivity,result,secrets,spillover,types}.ts},ui/react-app/src/routes/{setup-page.tsx,setup-page/{config,guide,review,steps,types,utils,welcome}.ts{x}}}`, `tests/unit/ui-react/setup-draft.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/setup-draft.test.ts tests/unit/plugins/logging/preflight.test.ts tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/admin/admin-api.control-plane.test.ts tests/integration/admin-api.test.ts`; `npm run lint`; `npm run build`; `npm test` | Decomposed the oversized guided Setup route and logging preflight runtime into focused helper modules while keeping the route/admin/plugin entrypoints stable, added direct setup-draft helper regressions for sink nesting and hydration, and advanced the roadmap to `P96-T1`. |
 | P95-T2 Codebase `as unknown as T` audit | done | 2026-04-12 | 2026-04-12 | `src/{cli/quick-start.ts,config/loader.ts,plugins/logging/{config-resolution,plugin-runtime-controls,preflight,runtime-state,simulation,sinks,spillover-operations,transports}.ts,ui/react-app/src/lib/runtime.ts}`, `tests/{integration/{admin-heartbeat,plugins}.test.ts,unit/{admin/services/{events-metrics,helpers,rules}.service.test.ts,config/loader.test.ts,core/hook-timeout.test.ts,plugins/logging/{delivery-spillover,event-inspector,http-delivery,otlp-delivery,plugin-hooks,plugin-test-helpers,processors,routing}.test.ts,ui-react/{operator-ui-shell,test-helpers}.test.tsx}}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `rg -n "as unknown as" src tests --glob '!docs/**'`; `npx vitest run tests/unit/plugins/logging/plugin-emission.test.ts tests/unit/plugins/logging/plugin-hooks.test.ts tests/unit/plugins/logging/processors.test.ts tests/unit/core/hook-timeout.test.ts tests/integration/admin-heartbeat.test.ts tests/integration/plugins.test.ts tests/unit/admin/services/events-metrics.service.test.ts tests/unit/plugins/logging/http-delivery.test.ts tests/unit/config/loader.test.ts tests/unit/ui-react/operator-ui-shell.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Replaced the remaining repo double-casts with concrete guards, typed normalizers, and safer test helpers across config loading, logging runtime/simulation surfaces, the React runtime bridge, and admin/plugin test scaffolding, then verified `src/` + `tests/` no longer contain `as unknown as` sites. |
 | P95-T1 Rules engine ReDoS + regex caching | done | 2026-04-12 | 2026-04-12 | `src/rules/{engine,matchers}.ts`, `tests/unit/rules/{engine-cache,matchers,matchers-safety}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npx vitest run tests/unit/rules/matchers.test.ts tests/unit/rules/matchers-safety.test.ts tests/unit/rules/engine.test.ts tests/unit/rules/engine-cache.test.ts`; `npm test` | Added `safe-regex2` validation for generated glob-path regexes, introduced a bounded per-engine LRU path-matcher cache so duplicate rule patterns compile once per rule-set generation, proved the cache resets when the rule engine rebuilds, and advanced the roadmap to `P95-T2`. |
@@ -167,7 +168,7 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P96-T1 ESLint React hooks + jsx-a11y | pending | P88-T2 | Missing `react-hooks/exhaustive-deps`, `rules-of-hooks`, `jsx-a11y/recommended` |
+| P96-T1 ESLint React hooks + jsx-a11y | done | P88-T2 | Added flat `react-hooks` + `jsx-a11y` recommended presets scoped to the React operator UI/tests, normalized ESLint to the plugin-supported v9 line, and cleared the resulting dialog/route hook+a11y violations without `eslint-disable` |
 | P96-T2 CLI structured logging migration | pending | P96-T1 | 100 `console.log/error` calls across 4 CLI files; no `--port` bounds validation |
 
 ### P97 — Performance

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useDeferredValue, useEffect, useMemo, useState, useTransition, type ReactElement, type ReactNode } from 'react';
+import { useDeferredValue, useMemo, useState, useTransition, type ReactElement, type ReactNode } from 'react';
 import type { CapturedEvent } from '../../../../shared/api-types.js';
 import { ConfirmationDialog } from '../components/confirmation-dialog.js';
 import {
@@ -64,12 +64,11 @@ const TRENDS_TOP_PATHS = '8';
 export function EventsPage(): ReactElement {
   const queryClient = useQueryClient();
   const { eventFilters, setEventFilters, resetEventFilters, pushToast } = useOperatorUiState();
-  const [selectedEventSeq, setSelectedEventSeq] = useState<number | null>(null);
+  const [selectedEventSeqPreference, setSelectedEventSeqPreference] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [pausedSnapshot, setPausedSnapshot] = useState<CapturedEvent[]>([]);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [recentEventsLimit, setRecentEventsLimit] = useState(RECENT_EVENTS_PAGE_SIZE);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeView, setActiveView] = useState<EventsPageView>('buffer');
   const [isPending, startTransition] = useTransition();
@@ -87,10 +86,9 @@ export function EventsPage(): ReactElement {
         return;
       }
       pushToast('Recent events cleared', 'success');
-      setSelectedEventSeq(null);
+      setSelectedEventSeqPreference(null);
       setPausedSnapshot([]);
       setRecentEventsLimit(RECENT_EVENTS_PAGE_SIZE);
-      setLoadingMore(false);
       await queryClient.invalidateQueries({ queryKey: OPERATOR_QUERY_KEYS.eventsRoot });
     },
     onError: (error) => {
@@ -127,7 +125,11 @@ export function EventsPage(): ReactElement {
 
   const aggregateEventsLoading = aggregateEventsQuery.isPending && !aggregateEventsQuery.data;
   const aggregateEventsUnavailable = aggregateEventsQuery.isError && !aggregateEventsQuery.data;
-  const sourceEvents = paused ? pausedSnapshot : (recentEventsQuery.data?.events ?? []);
+  const liveEventEntries = recentEventsQuery.data?.events;
+  const sourceEvents = useMemo(
+    () => (paused ? pausedSnapshot : liveEventEntries ?? []),
+    [liveEventEntries, paused, pausedSnapshot],
+  );
   const filteredEvents = useMemo(
     () => sourceEvents.filter((e) => matchesFilter(e, { ...activeFilters, search })),
     [activeFilters, search, sourceEvents],
@@ -151,16 +153,20 @@ export function EventsPage(): ReactElement {
     eventFilters.method, eventFilters.path, eventFilters.search,
     eventFilters.statusMin, eventFilters.statusMax,
   ]);
-
-  useEffect(() => {
+  const selectedEventSeq = useMemo(() => {
     if (filteredEvents.length === 0) {
-      if (selectedEventSeq !== null) setSelectedEventSeq(null);
-      return;
+      return null;
     }
-    if (selectedEventSeq === null || !filteredEvents.some((e) => e.seq === selectedEventSeq)) {
-      setSelectedEventSeq(filteredEvents[0]?.seq ?? null);
+
+    if (
+      selectedEventSeqPreference !== null
+      && filteredEvents.some((event) => event.seq === selectedEventSeqPreference)
+    ) {
+      return selectedEventSeqPreference;
     }
-  }, [filteredEvents, selectedEventSeq]);
+
+    return filteredEvents[0]?.seq ?? null;
+  }, [filteredEvents, selectedEventSeqPreference]);
 
   const selectedEvent = useMemo(
     () => filteredEvents.find((e) => e.seq === selectedEventSeq) ?? filteredEvents[0] ?? null,
@@ -184,18 +190,14 @@ export function EventsPage(): ReactElement {
     && bufferCount > sourceEvents.length;
 
   const topFailureClass = failureSummary.statusClasses[0];
-
-  useEffect(() => {
-    if (!loadingMore) {
-      return;
-    }
-
-    const loadedCount = recentEventsQuery.data?.events.length ?? 0;
-    const expectedCount = Math.min(recentEventsLimit, recentEventsQuery.data?.stats?.currentCount ?? recentEventsLimit);
-    if (loadedCount >= expectedCount || recentEventsQuery.isError) {
-      setLoadingMore(false);
-    }
-  }, [loadingMore, recentEventsLimit, recentEventsQuery.data, recentEventsQuery.isError]);
+  const loadedCount = recentEventsQuery.data?.events.length ?? 0;
+  const expectedCount = Math.min(
+    recentEventsLimit,
+    recentEventsQuery.data?.stats?.currentCount ?? recentEventsLimit,
+  );
+  const loadingMore = recentEventsLimit > RECENT_EVENTS_PAGE_SIZE
+    && recentEventsQuery.isFetching
+    && loadedCount < expectedCount;
 
   const handleLoadMore = (): void => {
     const nextLimit = Math.min(
@@ -207,7 +209,6 @@ export function EventsPage(): ReactElement {
       return;
     }
 
-    setLoadingMore(true);
     setRecentEventsLimit(nextLimit);
   };
 
@@ -403,34 +404,33 @@ export function EventsPage(): ReactElement {
                         const isSelected = selectedEvent?.seq === entry.seq;
                         const tone = getEventTone(entry);
                         return (
-                          <button
-                            key={entry.seq}
-                            aria-label={`Inspect event #${entry.seq} ${entry.method} ${entry.path}`}
-                            aria-pressed={isSelected}
-                            className={cn(
-                              'group flex w-full min-w-0 items-stretch gap-0 py-0 text-left transition-colors',
-                              isSelected
-                                ? 'bg-[hsl(204_66%_47%_/_0.05)]'
-                                : 'hover:bg-[var(--surface-hover)]',
-                            )}
-                            role="listitem"
-                            type="button"
-                            onClick={() => setSelectedEventSeq(entry.seq)}
-                          >
-                            <span
-                              aria-hidden="true"
+                          <div key={entry.seq} role="listitem">
+                            <button
+                              aria-label={`Inspect event #${entry.seq} ${entry.method} ${entry.path}`}
+                              aria-pressed={isSelected}
                               className={cn(
-                                'mr-3 w-[3px] shrink-0 self-stretch rounded-r-sm',
+                                'group flex w-full min-w-0 items-stretch gap-0 py-0 text-left transition-colors',
                                 isSelected
-                                  ? 'bg-[var(--accent,hsl(204_66%_47%))]'
-                                  : tone === 'error'
-                                    ? 'bg-[var(--error,hsl(5_63%_46%))] opacity-40 group-hover:opacity-70'
-                                    : tone === 'warning'
-                                      ? 'bg-[var(--warning,hsl(34_82%_38%))] opacity-40 group-hover:opacity-70'
-                                      : 'bg-transparent',
+                                  ? 'bg-[hsl(204_66%_47%_/_0.05)]'
+                                  : 'hover:bg-[var(--surface-hover)]',
                               )}
-                            />
-                            <div className="flex min-w-0 flex-1 flex-col gap-1 py-2.5 pr-3">
+                              type="button"
+                              onClick={() => setSelectedEventSeqPreference(entry.seq)}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={cn(
+                                  'mr-3 w-[3px] shrink-0 self-stretch rounded-r-sm',
+                                  isSelected
+                                    ? 'bg-[var(--accent,hsl(204_66%_47%))]'
+                                    : tone === 'error'
+                                      ? 'bg-[var(--error,hsl(5_63%_46%))] opacity-40 group-hover:opacity-70'
+                                      : tone === 'warning'
+                                        ? 'bg-[var(--warning,hsl(34_82%_38%))] opacity-40 group-hover:opacity-70'
+                                        : 'bg-transparent',
+                                )}
+                              />
+                              <div className="flex min-w-0 flex-1 flex-col gap-1 py-2.5 pr-3">
                               <div className="flex min-w-0 items-center gap-2">
                                 <span className={cn(
                                   'shrink-0 rounded-[3px] px-1.5 py-0.5 font-mono text-[0.7rem] font-semibold uppercase tracking-[0.04em]',
@@ -460,8 +460,9 @@ export function EventsPage(): ReactElement {
                                 <span>{entry.channel}</span>
                                 <span>{entry.eventType}</span>
                               </div>
-                            </div>
-                          </button>
+                              </div>
+                            </button>
+                          </div>
                         );
                       })}
                     </div>

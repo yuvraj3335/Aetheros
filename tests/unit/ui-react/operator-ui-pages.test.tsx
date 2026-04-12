@@ -169,6 +169,63 @@ function buildRecentEvents(total: number) {
   });
 }
 
+const PREFLIGHT_SUCCESS_RESPONSE = {
+  ok: true,
+  scope: 'draft',
+  checkedAt: '2026-04-12T10:30:00.000Z',
+  summary: {
+    totalChecks: 1,
+    passed: 1,
+    failed: 0,
+    warnings: 0,
+    skipped: 0,
+    destinationChecks: 0,
+    reusableChecks: 0,
+    connectivityChecksRun: 0,
+    connectivityChecksSkipped: 0,
+  },
+  limits: {
+    maxConnectivityChecks: 10,
+  },
+  categories: {
+    validation: {
+      status: 'pass',
+      summary: '1 passed',
+      checks: [
+        {
+          id: 'validation-ok',
+          status: 'pass',
+          label: 'Logging configuration validation',
+          summary: 'The logging config resolved successfully and is safe to preflight.',
+          details: ['Config validated successfully.'],
+          remediation: [],
+          target: { kind: 'config' },
+        },
+      ],
+    },
+    reusable: {
+      status: 'skip',
+      summary: 'No checks ran',
+      checks: [],
+    },
+    secrets: {
+      status: 'skip',
+      summary: 'No checks ran',
+      checks: [],
+    },
+    spillover: {
+      status: 'skip',
+      summary: 'No checks ran',
+      checks: [],
+    },
+    connectivity: {
+      status: 'skip',
+      summary: 'No checks ran',
+      checks: [],
+    },
+  },
+};
+
 function syncAlertFixtureSummary(
   fixtures: ReturnType<typeof createOperatorUiFixtures>,
 ): void {
@@ -933,6 +990,35 @@ describe('React operator UI pages', () => {
     expect(await screen.findByRole('heading', { name: 'Send one request through Aetheros now' })).toBeInTheDocument();
     expect(screen.getByText('curl -i http://127.0.0.1:3000/')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Live events' })).toHaveAttribute('href', '/ui/events');
+  });
+
+  it('clears stale preflight evidence after the guided setup draft changes', async () => {
+    installOperatorUiMocks(undefined, (requestUrl, method) => (
+      requestUrl.pathname === '/plugins/logging/preflight' && method === 'POST'
+        ? jsonResponse(PREFLIGHT_SUCCESS_RESPONSE)
+        : null
+    ));
+
+    renderOperatorUiAt('/ui/setup');
+
+    await screen.findByRole('heading', { name: 'Setup' });
+    await screen.findByRole('heading', { name: SETUP_DRAFT_HEADING });
+    goToSetupReview();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run preflight' }));
+
+    expect(await screen.findByText('1/1 passed')).toBeInTheDocument();
+    expect(screen.getByText('Preflight result')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Step 1 of 7: Basics/i }));
+    await chooseComboboxOption('Log level', 'debug');
+    goToSetupReview();
+
+    await waitFor(() => {
+      expect(screen.getByText(/Run preflight from the action row above/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText('1/1 passed')).not.toBeInTheDocument();
+    expect(screen.queryByText('Preflight result')).not.toBeInTheDocument();
   });
 
   it('adds the internal-target opt-in when guided setup applies a loopback destination URL', async () => {

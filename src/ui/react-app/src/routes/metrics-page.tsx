@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import {
   Badge,
@@ -128,6 +128,7 @@ export function MetricsPage(): ReactElement {
   const { pushToast } = useToast();
   const [thresholdDialogAlert, setThresholdDialogAlert] = useState<AlertRow | null>(null);
   const [thresholdDraft, setThresholdDraft] = useState('');
+  const thresholdInputRef = useRef<HTMLInputElement | null>(null);
   const metricsQuery = useQuery(metricsQueryOptions());
   const alertsQuery = useQuery(alertsQueryOptions());
   const snapshotTransitions = Array.isArray(metricsQuery.data?.recentTransitions)
@@ -655,7 +656,13 @@ export function MetricsPage(): ReactElement {
         }
       }}
       >
-        <DialogContent showCloseButton={!thresholdMutation.isPending}>
+        <DialogContent
+          showCloseButton={!thresholdMutation.isPending}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            thresholdInputRef.current?.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Adjust threshold</DialogTitle>
             <DialogDescription>
@@ -671,9 +678,9 @@ export function MetricsPage(): ReactElement {
                 hint={`Current threshold: ${formatAlertValue(thresholdDialogAlert.threshold, thresholdDialogAlert.unit)}.`}
               >
                 <TextInput
-                  autoFocus
                   inputMode="decimal"
                   onChange={(event) => setThresholdDraft(event.currentTarget.value)}
+                  ref={thresholdInputRef}
                   value={thresholdDraft}
                 />
               </StackedField>

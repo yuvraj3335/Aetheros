@@ -210,13 +210,34 @@ export function ReusePage(): JSX.Element {
 
   const config = pluginQuery.data?.config as Record<string, unknown> | undefined;
   const preview = useMemo(() => (config ? applyReuseDraft(config, draft) : null), [config, draft]);
-  const remoteDefaults = (config?.remoteDefaults as Record<string, unknown> | undefined) ?? {};
-  const remoteSinkDefaults = (remoteDefaults.sinks as Record<string, unknown> | undefined) ?? {};
-  const templateOutputs = ((config?.templates as Record<string, unknown> | undefined)?.outputs as Record<string, unknown> | undefined) ?? {};
-  const httpTemplates = (templateOutputs.http as Record<string, unknown> | undefined) ?? {};
-  const otlpTemplates = (templateOutputs.otlp as Record<string, unknown> | undefined) ?? {};
-  const sinkTemplates = (templateOutputs.sinks as Record<string, unknown> | undefined) ?? {};
-  const deliveryTemplates = ((config?.templates as Record<string, unknown> | undefined)?.delivery as Record<string, unknown> | undefined) ?? {};
+  const remoteDefaults = useMemo(
+    () => (config?.remoteDefaults as Record<string, unknown> | undefined) ?? {},
+    [config?.remoteDefaults],
+  );
+  const remoteSinkDefaults = useMemo(
+    () => (remoteDefaults.sinks as Record<string, unknown> | undefined) ?? {},
+    [remoteDefaults],
+  );
+  const templateOutputs = useMemo(
+    () => ((config?.templates as Record<string, unknown> | undefined)?.outputs as Record<string, unknown> | undefined) ?? {},
+    [config?.templates],
+  );
+  const httpTemplates = useMemo(
+    () => (templateOutputs.http as Record<string, unknown> | undefined) ?? {},
+    [templateOutputs],
+  );
+  const otlpTemplates = useMemo(
+    () => (templateOutputs.otlp as Record<string, unknown> | undefined) ?? {},
+    [templateOutputs],
+  );
+  const sinkTemplates = useMemo(
+    () => (templateOutputs.sinks as Record<string, unknown> | undefined) ?? {},
+    [templateOutputs],
+  );
+  const deliveryTemplates = useMemo(
+    () => ((config?.templates as Record<string, unknown> | undefined)?.delivery as Record<string, unknown> | undefined) ?? {},
+    [config?.templates],
+  );
   const remoteDefaultCount = Number(Boolean(remoteDefaults.http)) + Number(Boolean(remoteDefaults.otlp)) + countEntries(remoteSinkDefaults);
   const outputTemplateCount = countEntries(httpTemplates) + countEntries(otlpTemplates) + countEntries(sinkTemplates);
   const totalReusableEntries = remoteDefaultCount + outputTemplateCount + countEntries(deliveryTemplates);

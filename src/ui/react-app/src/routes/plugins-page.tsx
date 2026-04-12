@@ -108,7 +108,8 @@ export function PluginsPage(): JSX.Element {
   const [historyError, setHistoryError] = useState<string | null>(null);
 
   const pluginParam = searchParams.get('plugin') ?? '';
-  const plugins = pluginsQuery.data ?? [];
+  const pluginList = pluginsQuery.data;
+  const plugins = useMemo(() => pluginList ?? [], [pluginList]);
   const selectedPluginListItem = useMemo(
     () => plugins.find((plugin) => plugin.name === pluginParam) ?? plugins[0] ?? null,
     [pluginParam, plugins],
