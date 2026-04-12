@@ -5,6 +5,7 @@ import path from 'node:path';
 import { loadConfig } from '../../../src/config/loader.js';
 import { AetherosServer } from '../../../src/core/server.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
+import { RuntimeMetricsCollector } from '../../../src/telemetry/runtime-metrics.js';
 
 describe('AetherosServer config bootstrap', () => {
   const tempPaths: string[] = [];
@@ -53,6 +54,7 @@ rules:
     const server = AetherosServer.fromConfig(configPath);
 
     expect(server.getConfig()?.rules).toHaveLength(1);
+    expect(server.getRuntimeMetricsCollector().getSnapshot().configLoadDurationMs.count).toBe(1);
   });
 
   it('creates a server from a resolved env-only config object', () => {
@@ -84,10 +86,29 @@ rules:
     process.env.AETHEROS_TARGET = 'http://backend:8080';
     process.env.AETHEROS_SERVER_PORT = 'NaN';
     process.env.AETHEROS_PROXY_TIMEOUT = 'Infinity';
+    const runtimeMetrics = new RuntimeMetricsCollector();
 
-    expect(() => AetherosServer.fromConfigObject(loadConfig())).toThrow('Invalid configuration');
-    expect(() => AetherosServer.fromConfigObject(loadConfig())).toThrow('/server/port');
-    expect(() => AetherosServer.fromConfigObject(loadConfig())).toThrow('/proxy/timeout');
+    expect(() => AetherosServer.fromConfigObject(
+      loadConfig(undefined, { metrics: runtimeMetrics }),
+      { runtimeMetrics },
+    )).toThrow('Invalid configuration');
+    expect(() => AetherosServer.fromConfigObject(
+      loadConfig(undefined, { metrics: runtimeMetrics }),
+      { runtimeMetrics },
+    )).toThrow('/server/port');
+    expect(() => AetherosServer.fromConfigObject(
+      loadConfig(undefined, { metrics: runtimeMetrics }),
+      { runtimeMetrics },
+    )).toThrow('/proxy/timeout');
+
+    const snapshot = runtimeMetrics.getSnapshot();
+    expect(snapshot.configLoadDurationMs.count).toBe(3);
+    expect(snapshot.validation).toEqual({
+      totalErrors: 6,
+      scopes: [
+        { scope: 'bootstrap', totalErrors: 6 },
+      ],
+    });
   });
 
   it('returns aligned rule snapshots across rule engine swaps', () => {

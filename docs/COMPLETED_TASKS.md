@@ -91,6 +91,12 @@
 |-------|-------------|-----------|
 | P88 | Route-level error boundaries, shared request timeouts, auth-aware query/SSE recovery, destructive-action confirmations, inline validation affordances, bounded recent-event pagination, a 1 MiB authenticated SSE parser cap, and three-attempt exponential React Query retries | 2026-04-11 |
 
+## Observability Metrics (P107)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P107 | Proxy-side request/response metrics plus shared config/rule observability metrics for bootstrap load timing, validation-error totals, rule-evaluation latency, logging-policy cache hit rate, and config apply/rollback mutation counts across `/metrics`, `/metrics/json`, and the metrics SSE snapshot export | 2026-04-12 |
+
 ## UI/Backend Runtime Type Safety (P127)
 
 | Phase | What shipped | Completed |

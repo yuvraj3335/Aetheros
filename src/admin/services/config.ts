@@ -260,6 +260,7 @@ export function createConfigService(ctx: ConfigServiceContext): ConfigService {
       try {
         await ctx.proxyConfigUpdater({ timeout: update.timeout });
         ctx.config.proxy.timeout = update.timeout;
+        ctx.runtimeMetrics?.recordConfigMutation('runtime-update');
       } catch (error) {
         throw new AdminServiceError(500, `Failed to apply proxy config: ${getErrorMessage(error)}`);
       }
@@ -294,9 +295,11 @@ export function createConfigService(ctx: ConfigServiceContext): ConfigService {
     },
 
     validateConfigDraft(request: RuntimeConfigValidation): ConfigValidationResponse {
-      return getConfigDiagnostics(request.scope, request.config, {
+      const diagnostics = getConfigDiagnostics(request.scope, request.config, {
         resolveSecretReferences: false,
       });
+      ctx.runtimeMetrics?.recordValidationErrors(request.scope, diagnostics.summary.errorCount);
+      return diagnostics;
     },
   };
 }

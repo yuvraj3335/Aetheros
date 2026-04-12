@@ -210,6 +210,7 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
 
       const validation = validateRules([ruleDraft], getRuleValidationBaseConfig());
       if (!validation.valid) {
+        ctx.runtimeMetrics?.recordValidationErrors('rules', validation.errors.length);
         throw new AdminServiceError(400, formatValidationMessage(validation.errors));
       }
 
@@ -288,6 +289,7 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
           maxRules: ctx.maxRules,
         });
         if (!validation.valid) {
+          ctx.runtimeMetrics?.recordValidationErrors('rules', validation.errors.length);
           throw new AdminServiceError(400, formatValidationMessage(validation.errors));
         }
 
@@ -337,6 +339,7 @@ export function createRulesService(ctx: RulesServiceContext): RulesService {
           maxRules: ctx.maxRules,
         });
         if (!validation.valid) {
+          ctx.runtimeMetrics?.recordValidationErrors('rules', validation.errors.length);
           throw new AdminServiceError(400, formatValidationMessage(validation.errors));
         }
 

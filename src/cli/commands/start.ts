@@ -234,6 +234,8 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
     const { AetherosServer } = await import('../../core/server.js');
     const { loadConfig } = await import('../../config/loader.js');
     const { createAdminPluginCatalog } = await import('../../plugins/admin-plugin-catalog.js');
+    const { RuntimeMetricsCollector } = await import('../../telemetry/runtime-metrics.js');
+    const runtimeMetrics = new RuntimeMetricsCollector();
 
     let server: InstanceType<typeof AetherosServer>;
 
@@ -241,6 +243,7 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
       server = AetherosServer.fromConfig(configPath, {
         port: opts.port,
         host: opts.host,
+        runtimeMetrics,
       });
     } else {
       const target = quickStartTarget;
@@ -248,13 +251,14 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
         printMissingTargetHelp();
       }
 
-      const resolvedConfig = loadConfig();
+      const resolvedConfig = loadConfig(undefined, { metrics: runtimeMetrics });
       resolvedConfig.proxy.target = target;
       ensureQuickStartLoggingConfig(resolvedConfig, quickStartPreset);
 
       server = AetherosServer.fromConfigObject(resolvedConfig, {
         port: opts.port,
         host: opts.host,
+        runtimeMetrics,
       });
     }
 
@@ -298,6 +302,9 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
         requestMetrics: typeof server.getRequestMetricsCollector === 'function'
           ? server.getRequestMetricsCollector()
           : undefined,
+        runtimeMetrics: typeof server.getRuntimeMetricsCollector === 'function'
+          ? server.getRuntimeMetricsCollector()
+          : runtimeMetrics,
       });
       cleanupAdminServer = adminServer;
 

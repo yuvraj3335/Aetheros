@@ -81,6 +81,13 @@ vi.mock('../../../src/cli/quick-start.js', () => ({
 
 import { registerRootStartAction, registerStartCommand } from '../../../src/cli/commands/start.js';
 
+function withRuntimeMetrics<T extends Record<string, unknown>>(options: T): Record<string, unknown> {
+  return {
+    ...options,
+    runtimeMetrics: expect.any(Object),
+  };
+}
+
 function createServerInstance(config?: { admin?: { enabled?: boolean; port?: number; host?: string } }) {
   return {
     start: vi.fn().mockResolvedValue(undefined),
@@ -148,10 +155,10 @@ describe('start CLI command', () => {
 
     await program.parseAsync(['node', 'aetheros', 'start']);
 
-    expect(fromConfigMock).toHaveBeenCalledWith(path.resolve('config/default.yaml'), {
+    expect(fromConfigMock).toHaveBeenCalledWith(path.resolve('config/default.yaml'), withRuntimeMetrics({
       port: undefined,
       host: undefined,
-    });
+    }));
     expect(fromConfigObjectMock).not.toHaveBeenCalled();
     expect(openUrlInBrowserMock).not.toHaveBeenCalled();
     expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Aetheros is running'));
@@ -165,10 +172,10 @@ describe('start CLI command', () => {
 
     await program.parseAsync(['node', 'aetheros', 'start', '--config', './configs/aetheros.yaml']);
 
-    expect(fromConfigMock).toHaveBeenCalledWith(path.resolve('./configs/aetheros.yaml'), {
+    expect(fromConfigMock).toHaveBeenCalledWith(path.resolve('./configs/aetheros.yaml'), withRuntimeMetrics({
       port: undefined,
       host: undefined,
-    });
+    }));
   });
 
   it('prefers an explicit --config path over quick-start --target options', async () => {
@@ -187,10 +194,10 @@ describe('start CLI command', () => {
       'http://backend:8080',
     ]);
 
-    expect(fromConfigMock).toHaveBeenCalledWith(path.resolve('./configs/aetheros.yaml'), {
+    expect(fromConfigMock).toHaveBeenCalledWith(path.resolve('./configs/aetheros.yaml'), withRuntimeMetrics({
       port: undefined,
       host: undefined,
-    });
+    }));
     expect(fromConfigObjectMock).not.toHaveBeenCalled();
   });
 
@@ -221,10 +228,10 @@ describe('start CLI command', () => {
           }),
         }),
       },
-    }), {
+    }), withRuntimeMetrics({
       port: undefined,
       host: undefined,
-    });
+    }));
     expect(createAdminPluginCatalogMock).toHaveBeenCalledTimes(1);
     expect(startQuickStartFirstLogWatcherMock).toHaveBeenCalledTimes(1);
     expect(adminConstructorMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -284,10 +291,10 @@ describe('start CLI command', () => {
       proxy: expect.objectContaining({
         target: 'http://backend:8080',
       }),
-    }), {
+    }), withRuntimeMetrics({
       port: undefined,
       host: undefined,
-    });
+    }));
     expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9090/ui');
   });
 
@@ -305,10 +312,10 @@ describe('start CLI command', () => {
       proxy: expect.objectContaining({
         target: 'http://backend:8080',
       }),
-    }), {
+    }), withRuntimeMetrics({
       port: undefined,
       host: undefined,
-    });
+    }));
   });
 
   it('preserves env-driven server host and port in quick-start mode when flags are absent', async () => {
@@ -327,10 +334,10 @@ describe('start CLI command', () => {
         port: 4310,
         host: '127.0.0.1',
       }),
-    }), {
+    }), withRuntimeMetrics({
       port: undefined,
       host: undefined,
-    });
+    }));
   });
 
   it('applies AETHEROS_PRESET to the quick-start logging plugin config', async () => {
@@ -418,10 +425,10 @@ describe('start CLI command', () => {
         host: '0.0.0.0',
         enabled: true,
       },
-    }), {
+    }), withRuntimeMetrics({
       port: undefined,
       host: undefined,
-    });
+    }));
     expect(adminConstructorMock).toHaveBeenCalledWith(expect.objectContaining({
       maxRules: 500,
       config: expect.objectContaining({
@@ -449,10 +456,10 @@ describe('start CLI command', () => {
         host: '127.0.0.1',
         enabled: true,
       },
-    }), {
+    }), withRuntimeMetrics({
       port: undefined,
       host: '0.0.0.0',
-    });
+    }));
 
     const adminOptions = adminConstructorMock.mock.calls[0]?.[0] as Record<string, unknown> | undefined;
     expect(adminOptions).toBeDefined();

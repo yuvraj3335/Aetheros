@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-12
-> **Current Phase:** P107 — Observability metrics and monitoring foundation
-> **Current Task:** P107-T2 — Config validation + rule engine metrics
-> **Overall Status:** 15 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P83 — Documentation consistency and staleness cleanup
+> **Current Task:** P83-T3 — Stale path and change-log cleanup
+> **Overall Status:** 14 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -24,7 +24,7 @@
 | P96 | Developer tooling and lint hardening | 2 |
 | P97 | Performance optimization | 2 |
 | P98 | API error standardization + syntax highlighting | 1 |
-| P107 | Observability metrics and monitoring foundation | 1 |
+| P107 | Observability metrics and monitoring foundation | 0 |
 | P108 | Deployment manifest and build hardening | 2 |
 | P109 | Config validation and input safety hardening | 1 |
 | P130 | Backend–UI integration completeness | 0 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 15 |
+| Total | Active roadmap | 14 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P107-T2 Config validation + rule engine metrics | done | 2026-04-12 | 2026-04-12 | `src/{admin/{bootstrap,context,services/{config,metrics,plugins,rules}}.ts,cli/commands/start.ts,config/loader.ts,core/{policy-resolution,server}.ts,telemetry/runtime-metrics.ts}`, `tests/{integration/admin-api.test.ts,unit/{admin/admin-api.metrics.test.ts,cli/start-command.test.ts,core/{runtime-metrics,server-config}.test.ts}}` | `npx vitest run tests/unit/core/runtime-metrics.test.ts tests/unit/core/server-config.test.ts tests/unit/admin/admin-api.metrics.test.ts tests/unit/cli/start-command.test.ts tests/integration/admin-api.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a shared runtime metrics collector for config/rule observability, recorded bootstrap config-load and validation failures plus per-request rule-evaluation latency and logging-policy cache hits/misses, counted successful config apply/rollback mutations across the admin control plane, and exported the new series through `/metrics`, `/metrics/json`, and the existing `metrics-snapshot` SSE payload path. |
 | P107-T1 Request/response metrics aggregation + export | done | 2026-04-12 | 2026-04-12 | `src/{core/{context,pipeline,proxy,request-metrics,server}.ts,admin/{bootstrap,context,services/metrics}.ts,cli/commands/start.ts,plugins/logging/simulation.ts}`, `tests/{integration/admin-api.test.ts,unit/{admin/admin-api.metrics.test.ts,core/{body-handling,context,hook-timeout,pipeline,request-metrics}.test.ts,plugins/logging/{plugin-hooks,plugin-lifecycle,plugin-test-helpers,processors}.test.ts}}` | `npx vitest run tests/unit/core/request-metrics.test.ts tests/unit/core/context.test.ts tests/unit/core/pipeline.test.ts tests/unit/admin/admin-api.metrics.test.ts`; `npx vitest run tests/integration/admin-api.test.ts`; `npx vitest run tests/unit/cli/start-command.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a bounded proxy-side request metrics collector for request rate, latency/body-size distributions, error-category totals, and per-hook timings; merged the new series into `/metrics`, `/metrics/json`, and the existing `metrics-snapshot` SSE payload; and verified the export fills with live proxied traffic without introducing high-cardinality labels. |
 | P83-T2 Cross-reference numbering deduplication | done | 2026-04-12 | 2026-04-12 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `rg -n "§11\\.3\\.1|MASTER_PLAN Section 11|docs/UI_BACKEND_ARCHITECTURE\\.md §11\\.3|only operator design-quality source of truth" docs/MASTER_PLAN.md docs/PROGRESS_TRACKER.md docs/UI_BACKEND_ARCHITECTURE.md`; `npm run lint`; `npm run build` | Removed the stale roadmap wording that implied a duplicate MASTER_PLAN Section 11 source, clarified that `docs/UI_BACKEND_ARCHITECTURE.md` §11.3 is the sole operator design-quality reference, and advanced the active task to `P83-T3` without changing runtime code. |
 | P83-T1 UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | done | 2026-04-12 | 2026-04-12 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run lint`; `npm run build` | Confirmed Section 3 already carries the required historical-context banner, rewrote the remaining completed-P64-P69 guidance in the architecture doc and reusable agent prompt into current-state language, and advanced the active task to `P83-T2` without changing any runtime behavior. |
@@ -184,7 +185,7 @@
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P107-T1 Request/response metrics aggregation + export | done | P85-T5 | `/metrics`, `/metrics/json`, and the existing `metrics-snapshot` SSE payload now expose bounded proxy-side request rate, latency/body-size distributions, error-category totals, and per-hook timings sourced from a shared request-metrics collector |
-| P107-T2 Config validation + rule engine metrics | pending | P107-T1 | No config load time, rule eval latency, cache hit rate metrics |
+| P107-T2 Config validation + rule engine metrics | done | P107-T1 | `/metrics`, `/metrics/json`, and the existing `metrics-snapshot` SSE payload now expose config-load timing, validation-error totals, rule-evaluation latency, logging-policy cache hit rate, and config apply/rollback mutation counts from a shared runtime metrics collector |
 
 ### P108 — Deployment Hardening
 

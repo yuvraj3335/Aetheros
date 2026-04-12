@@ -8,6 +8,7 @@ import {
 import { getLoggingBaseConfig as getSharedLoggingBaseConfig } from '../plugins/logging/base-config.js';
 import type { Plugin, PluginConfig } from '../plugins/plugin.interface.js';
 import type { PluginRegistry } from '../plugins/registry.js';
+import type { RuntimeMetricsRecorder } from '../telemetry/runtime-metrics.js';
 
 export interface LoggingBodyCapturePolicy {
   maxSize: number;
@@ -49,6 +50,7 @@ export interface LoggingRuntimePolicyShape {
 export interface ServerLoggingState {
   registry: PluginRegistry;
   config?: AetherosConfig;
+  runtimeMetrics?: RuntimeMetricsRecorder | null;
 }
 
 interface RuleDeliveryStateShape {
@@ -187,8 +189,11 @@ export function resolveCachedLoggingPolicy(
 
   const cachedPolicy = ctx.state.get('_pluginPolicy.logging') as LoggingRuntimePolicyShape | undefined;
   if (cachedPolicy) {
+    state.runtimeMetrics?.recordPolicyCacheLookup(true);
     return cachedPolicy;
   }
+
+  state.runtimeMetrics?.recordPolicyCacheLookup(false);
 
   const effectiveConfig = (ctx.state.get('_pluginConfig.logging') as PluginConfig | undefined)
     ?? mergeRequestPluginConfig(

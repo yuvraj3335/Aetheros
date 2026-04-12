@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RequestMetricsCollector } from '../../../src/core/request-metrics.js';
+import { RuntimeMetricsCollector } from '../../../src/telemetry/runtime-metrics.js';
 import {
   createAdminApiHarness,
   type AdminApiHarness,
@@ -449,6 +450,66 @@ describe('Admin API metrics', () => {
         name: 'aetheros_plugin_hook_duration_quantile_ms',
         labels: { plugin: 'logging', hook: 'onRequest', quantile: '0.5' },
         value: 2.5,
+      }),
+    ]));
+  });
+
+  it('merges config and rule runtime metrics into Prometheus and JSON exports', async () => {
+    const runtimeMetrics = new RuntimeMetricsCollector(1_000);
+    const now = Date.now();
+    runtimeMetrics.recordConfigLoad(18, now - 800);
+    runtimeMetrics.recordValidationErrors('bootstrap', 2);
+    runtimeMetrics.recordRuleEvaluation(1.2, now - 600);
+    runtimeMetrics.recordPolicyCacheLookup(false, now - 500);
+    runtimeMetrics.recordPolicyCacheLookup(true, now - 200);
+    runtimeMetrics.recordConfigMutation('history-apply');
+    runtimeMetrics.recordConfigMutation('rollback');
+    await harness.restartAdmin({ runtimeMetrics });
+
+    const promRes = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics' });
+    expect(promRes.statusCode).toBe(200);
+    expect(promRes.body).toContain('aetheros_config_load_duration_ms_count 1');
+    expect(promRes.body).toContain('aetheros_config_load_duration_ms_sum 18');
+    expect(promRes.body).toContain('aetheros_rule_evaluation_duration_quantile_ms{quantile="0.5"} 1.2');
+    expect(promRes.body).toContain('aetheros_config_validation_errors_total{scope="bootstrap"} 2');
+    expect(promRes.body).toContain('aetheros_logging_policy_cache_hits_total 1');
+    expect(promRes.body).toContain('aetheros_logging_policy_cache_hit_rate{window="1s"} 0.5');
+    expect(promRes.body).toContain('aetheros_config_mutations_total{kind="history-apply"} 1');
+    expect(promRes.body).toContain('aetheros_config_rollbacks_total 1');
+
+    const jsonRes = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics/json' });
+    expect(jsonRes.statusCode).toBe(200);
+    const json = jsonRes.json();
+    expect(json.metrics).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        name: 'aetheros_config_load_duration_ms_count',
+        labels: {},
+        value: 1,
+      }),
+      expect.objectContaining({
+        name: 'aetheros_config_load_duration_ms_sum',
+        labels: {},
+        value: 18,
+      }),
+      expect.objectContaining({
+        name: 'aetheros_rule_evaluation_duration_quantile_ms',
+        labels: { quantile: '0.5' },
+        value: 1.2,
+      }),
+      expect.objectContaining({
+        name: 'aetheros_config_validation_errors_total',
+        labels: { scope: 'bootstrap' },
+        value: 2,
+      }),
+      expect.objectContaining({
+        name: 'aetheros_logging_policy_cache_hit_rate',
+        labels: { window: '1s' },
+        value: 0.5,
+      }),
+      expect.objectContaining({
+        name: 'aetheros_config_rollbacks_total',
+        labels: {},
+        value: 1,
       }),
     ]));
   });

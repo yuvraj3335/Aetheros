@@ -26,6 +26,7 @@ import {
   type RequestErrorCategory,
   type RequestHookObservation,
 } from './request-metrics.js';
+import { RuntimeMetricsCollector, type RuntimeMetricsRecorder } from '../telemetry/runtime-metrics.js';
 import { loadConfig } from '../config/loader.js';
 import { DEFAULT_MAX_RULES } from '../config/schema.js';
 import type { AetherosConfig, RuleConfig } from '../config/schema.js';
@@ -46,6 +47,7 @@ export interface ServerOptions {
   logger?: Logger;
   registry?: PluginRegistry;
   rules?: RuleConfig[];
+  runtimeMetrics?: RuntimeMetricsRecorder | null;
 }
 
 export interface RuleRuntimeSnapshot {
@@ -92,6 +94,7 @@ export class AetherosServer {
   private readonly proxyManager: ProxyManager;
   private readonly pipeline: PluginPipeline;
   private readonly requestMetrics = new RequestMetricsCollector();
+  private readonly runtimeMetrics: RuntimeMetricsRecorder;
   private readonly registry: PluginRegistry;
   private readonly logger: Logger;
   private readonly options: ServerOptions;
@@ -104,6 +107,7 @@ export class AetherosServer {
   constructor(options: ServerOptions) {
     this.options = options;
     this.logger = options.logger ?? pino({ level: 'info' });
+    this.runtimeMetrics = options.runtimeMetrics ?? new RuntimeMetricsCollector();
     this.proxyManager = new ProxyManager(options.proxy);
     this.pipeline = new PluginPipeline();
     this.registry = options.registry ?? new PluginRegistry();
@@ -178,6 +182,10 @@ export class AetherosServer {
     return this.requestMetrics;
   }
 
+  getRuntimeMetricsCollector(): RuntimeMetricsRecorder {
+    return this.runtimeMetrics;
+  }
+
   updateProxyOptions(proxyOptions: Partial<ProxyOptions>): void {
     this.options.proxy = { ...this.options.proxy, ...proxyOptions };
     this.proxyManager.updateOptions(proxyOptions);
@@ -237,11 +245,19 @@ export class AetherosServer {
   }
 
   static fromConfig(configPath?: string, overrides: Partial<ServerOptions> = {}): AetherosServer {
-    return AetherosServer.fromConfigObject(loadConfig(configPath), overrides);
+    const runtimeMetrics = overrides.runtimeMetrics ?? new RuntimeMetricsCollector();
+    return AetherosServer.fromConfigObject(loadConfig(configPath, { metrics: runtimeMetrics }), {
+      ...overrides,
+      runtimeMetrics,
+    });
   }
 
   static fromConfigObject(config: AetherosConfig, overrides: Partial<ServerOptions> = {}): AetherosServer {
+    const runtimeMetrics = overrides.runtimeMetrics ?? new RuntimeMetricsCollector();
     const result = validateConfig(config);
+    if (!result.valid) {
+      runtimeMetrics.recordValidationErrors('bootstrap', result.errors.length);
+    }
 
     if (!result.valid) {
       const messages = result.errors.map((error) => `  ${error.path}: ${error.message}`).join('\n');
@@ -269,6 +285,7 @@ export class AetherosServer {
       logger,
       registry,
       rules: overrides.rules ?? config.rules,
+      runtimeMetrics,
     });
 
     server.config = config;
@@ -313,15 +330,21 @@ export class AetherosServer {
 
     try {
       if (ruleEngine) {
-        const evalResults = ruleEngine.evaluate(
-          {
-            path: ctx.request.path,
-            method: ctx.request.method,
-            headers: ctx.request.headers as Record<string, string | string[] | undefined>,
-            clientIp: ctx.request.clientIp,
-          },
-          allPlugins,
-        );
+        const startedAt = process.hrtime.bigint();
+        let evalResults: ReturnType<RuleEngine['evaluate']>;
+        try {
+          evalResults = ruleEngine.evaluate(
+            {
+              path: ctx.request.path,
+              method: ctx.request.method,
+              headers: ctx.request.headers as Record<string, string | string[] | undefined>,
+              clientIp: ctx.request.clientIp,
+            },
+            allPlugins,
+          );
+        } finally {
+          this.runtimeMetrics.recordRuleEvaluation(Number(process.hrtime.bigint() - startedAt) / 1e6);
+        }
 
         plugins = evalResults.map((result) => result.plugin);
         for (const result of evalResults) {
@@ -352,6 +375,7 @@ export class AetherosServer {
       const requestBodyBufferPlan = resolveRequestBodyBufferPlan(ctx, plugins, pluginConfigOverrides, {
         registry: this.registry,
         config: this.config,
+        runtimeMetrics: this.runtimeMetrics,
         bufferRequestBody: this.options.bufferRequestBody,
         maxRequestBodyBytes: this.options.maxRequestBodyBytes,
       });
@@ -388,6 +412,7 @@ export class AetherosServer {
         await this.proxyManager.forward(ctx, resolveProxyResponsePlan(ctx, plugins, {
           registry: this.registry,
           config: this.config,
+          runtimeMetrics: this.runtimeMetrics,
         }));
         this.updateUpstreamReachabilityFromContext(ctx);
       }
@@ -615,9 +640,13 @@ export class AetherosServer {
     const validation = validateRules(rules, getLoggingBaseConfig({
       registry: this.registry,
       config: this.config,
+      runtimeMetrics: this.runtimeMetrics,
     }), {
       maxRules: this.getMaxRules(),
     });
+    if (!validation.valid) {
+      this.runtimeMetrics.recordValidationErrors('rules', validation.errors.length);
+    }
     if (validation.valid) {
       return;
     }

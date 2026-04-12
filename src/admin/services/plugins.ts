@@ -157,6 +157,7 @@ export function createPluginService(
 
         try {
           const revision = await applyConfigUpdate(name, config, metadata);
+          ctx.runtimeMetrics?.recordConfigMutation('plugin-update');
           return {
             ok: true,
             name,
@@ -188,6 +189,7 @@ export function createPluginService(
             actor: authenticatedActor ?? (typeof request.actor === 'string' ? request.actor : undefined),
             changeSummary: typeof request.changeSummary === 'string' ? request.changeSummary : undefined,
           });
+          ctx.runtimeMetrics?.recordConfigMutation('history-apply');
 
           return {
             ok: true,
@@ -222,6 +224,7 @@ export function createPluginService(
             changeSummary: typeof request?.changeSummary === 'string' ? request.changeSummary : undefined,
             rollbackTargetId: revisionId,
           });
+          ctx.runtimeMetrics?.recordConfigMutation('rollback');
 
           return {
             ok: true,

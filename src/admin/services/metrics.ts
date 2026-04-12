@@ -28,6 +28,7 @@ import type {
   MetricsTransitionsResponse,
 } from '../../shared/api-types.js';
 import type { DistributionSummary, RequestMetricsSnapshot } from '../../core/request-metrics.js';
+import type { RuntimeMetricsSnapshot } from '../../telemetry/runtime-metrics.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import type { MetricsServiceContext } from '../context.js';
 import { AdminServiceError } from './errors.js';
@@ -322,6 +323,86 @@ function appendRequestMetrics(
       );
     }
   }
+}
+
+function appendRuntimeMetrics(
+  metrics: DeliveryMetricsSnapshot['metrics'],
+  snapshot: RuntimeMetricsSnapshot | null | undefined,
+): void {
+  if (!snapshot) {
+    return;
+  }
+
+  const windowLabel = formatWindowLabel(snapshot.windowMs);
+
+  appendDistributionMetrics(metrics, {
+    baseName: 'aetheros_config_load_duration_ms',
+    help: 'Configuration load duration in milliseconds',
+    quantileName: 'aetheros_config_load_duration_quantile_ms',
+    avgName: 'aetheros_config_load_duration_avg_ms',
+    maxName: 'aetheros_config_load_duration_max_ms',
+    summary: snapshot.configLoadDurationMs,
+  });
+
+  appendDistributionMetrics(metrics, {
+    baseName: 'aetheros_rule_evaluation_duration_ms',
+    help: 'Rule engine evaluation duration in milliseconds',
+    quantileName: 'aetheros_rule_evaluation_duration_quantile_ms',
+    avgName: 'aetheros_rule_evaluation_duration_avg_ms',
+    maxName: 'aetheros_rule_evaluation_duration_max_ms',
+    summary: snapshot.ruleEvaluationDurationMs,
+  });
+
+  for (const scope of snapshot.validation.scopes) {
+    pushCounter(
+      metrics,
+      'aetheros_config_validation_errors_total',
+      'Total configuration validation errors observed since process start',
+      { scope: scope.scope },
+      scope.totalErrors,
+    );
+  }
+
+  pushCounter(
+    metrics,
+    'aetheros_logging_policy_cache_hits_total',
+    'Total logging policy cache hits since process start',
+    {},
+    snapshot.policyCache.hits,
+  );
+  pushCounter(
+    metrics,
+    'aetheros_logging_policy_cache_misses_total',
+    'Total logging policy cache misses since process start',
+    {},
+    snapshot.policyCache.misses,
+  );
+  if (snapshot.policyCache.hitRate !== null) {
+    pushGauge(
+      metrics,
+      'aetheros_logging_policy_cache_hit_rate',
+      'Rolling logging policy cache hit rate',
+      { window: windowLabel },
+      snapshot.policyCache.hitRate,
+    );
+  }
+
+  for (const mutation of snapshot.configMutations.kinds) {
+    pushCounter(
+      metrics,
+      'aetheros_config_mutations_total',
+      'Total successful config mutations since process start',
+      { kind: mutation.kind },
+      mutation.count,
+    );
+  }
+  pushCounter(
+    metrics,
+    'aetheros_config_rollbacks_total',
+    'Total successful config rollbacks since process start',
+    {},
+    snapshot.configMutations.rollbacks,
+  );
 }
 
 export interface MetricsService {
@@ -695,6 +776,7 @@ export function createMetricsService(ctx: MetricsServiceContext): MetricsService
   function buildMetricsSnapshot(): DeliveryMetricsSnapshot {
     const health = getDeliveryHealth();
     const requestMetrics = ctx.requestMetrics?.getSnapshot() ?? null;
+    const runtimeMetrics = ctx.runtimeMetrics?.getSnapshot() ?? null;
 
     if (!health) {
       const snapshot = {
@@ -707,6 +789,7 @@ export function createMetricsService(ctx: MetricsServiceContext): MetricsService
       } satisfies DeliveryMetricsSnapshot;
 
       appendRequestMetrics(snapshot.metrics, requestMetrics);
+      appendRuntimeMetrics(snapshot.metrics, runtimeMetrics);
       return snapshot;
     }
 
@@ -714,6 +797,7 @@ export function createMetricsService(ctx: MetricsServiceContext): MetricsService
     const sampling = getSamplingInput();
     const snapshot = extractMetrics(health, ctx.getUptime(), ctx.metricsTracker.getTransitions(), sampling);
     appendRequestMetrics(snapshot.metrics, requestMetrics);
+    appendRuntimeMetrics(snapshot.metrics, runtimeMetrics);
     return snapshot;
   }
 
@@ -779,6 +863,7 @@ export function createMetricsService(ctx: MetricsServiceContext): MetricsService
             actor: authenticatedActor,
             changeSummary: buildThresholdChangeSummary(alert, value),
           });
+          ctx.runtimeMetrics?.recordConfigMutation('threshold-update');
         } catch (error) {
           throw new AdminServiceError(400, `Failed to update alert threshold: ${getErrorMessage(error)}`);
         }
@@ -790,6 +875,7 @@ export function createMetricsService(ctx: MetricsServiceContext): MetricsService
     reset(): void {
       ctx.metricsTracker.clear();
       ctx.requestMetrics?.clear();
+      ctx.runtimeMetrics?.clear();
       mutedAlerts.clear();
     },
   };

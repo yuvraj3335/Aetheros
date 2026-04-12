@@ -4,6 +4,7 @@ import type { HealthTransitionTracker } from '../plugins/logging/delivery-metric
 import type { RuleMatchStats } from '../rules/engine.js';
 import type { AdminKeyStore } from './key-store.js';
 import type { RequestMetricsSource } from '../core/request-metrics.js';
+import type { RuntimeMetricsRecorder } from '../telemetry/runtime-metrics.js';
 import type { MutationQueue } from './services/mutation-queue.js';
 
 export interface RuleSnapshot {
@@ -24,6 +25,7 @@ export interface HealthServiceContext {
 export interface PluginServiceContext {
   plugins: IPluginCatalog;
   config?: AetherosConfig;
+  runtimeMetrics?: RuntimeMetricsRecorder | null;
   mutationQueue?: MutationQueue;
 }
 
@@ -41,6 +43,7 @@ export interface RulesServiceContext {
   logging: ILoggingPluginRuntime | null;
   config?: AetherosConfig;
   maxRules?: number;
+  runtimeMetrics?: RuntimeMetricsRecorder | null;
   mutationQueue?: MutationQueue;
   getRules: () => RuleConfig[];
   getRuleSnapshot?: () => RuleSnapshot;
@@ -56,6 +59,7 @@ export interface EventsServiceContext {
 export interface ConfigServiceContext {
   plugins: IPluginCatalog;
   config?: AetherosConfig;
+  runtimeMetrics?: RuntimeMetricsRecorder | null;
   getRules: () => RuleConfig[];
   proxyConfigUpdater?: (proxyConfig: Partial<AetherosConfig['proxy']>) => Promise<void> | void;
 }
@@ -65,6 +69,7 @@ export interface MetricsServiceContext {
   metricsTracker: HealthTransitionTracker;
   getUptime: () => number;
   requestMetrics?: RequestMetricsSource | null;
+  runtimeMetrics?: RuntimeMetricsRecorder | null;
   mutationQueue?: MutationQueue;
 }
 

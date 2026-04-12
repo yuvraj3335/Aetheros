@@ -31,6 +31,7 @@ import {
   DEFAULT_PROXY,
   DEFAULT_SERVER,
 } from './schema.js';
+import type { RuntimeMetricsRecorder } from '../telemetry/runtime-metrics.js';
 
 const ALLOWED_ENV_OVERRIDES = {
   server: new Set(['port', 'host', 'trustProxy', 'bufferRequestBody', 'maxRequestBodyBytes', 'maxRules']),
@@ -533,42 +534,52 @@ function applyEnvironmentLoggingBootstrap(
   plugins.logging = entry;
 }
 
-export function loadConfig(filePath?: string): AetherosConfig {
-  let raw: Record<string, unknown> = {};
+export interface LoadConfigOptions {
+  metrics?: RuntimeMetricsRecorder | null;
+}
 
-  if (filePath) {
-    raw = loadConfigFile(filePath);
+export function loadConfig(filePath?: string, options: LoadConfigOptions = {}): AetherosConfig {
+  const startedAt = process.hrtime.bigint();
+
+  try {
+    let raw: Record<string, unknown> = {};
+
+    if (filePath) {
+      raw = loadConfigFile(filePath);
+    }
+
+    const env = getEnvOverrides();
+    applyEnvOverrides(raw, env);
+
+    const server: ServerConfig = {
+      ...DEFAULT_SERVER,
+      ...(raw.server as Partial<ServerConfig> | undefined),
+    };
+
+    const rawProxy = (raw.proxy ?? {}) as Partial<ProxyConfig>;
+    const envTarget = filePath
+      ? trimEnvValue(env.AETHEROS_PROXY_TARGET)
+      : resolveEnvTarget(env);
+    const proxy: ProxyConfig = {
+      ...DEFAULT_PROXY,
+      ...rawProxy,
+      target: envTarget ?? rawProxy.target ?? 'http://localhost:8080',
+    };
+
+    const admin = normalizeAdminConfig(raw.admin, env);
+
+    const plugins = normalizePlugins(raw.plugins);
+    const rules = (raw.rules ?? []) as AetherosConfig['rules'];
+
+    applyPluginEnvOverrides(plugins, env);
+    if (!filePath) {
+      applyEnvironmentLoggingBootstrap(plugins, env);
+    }
+
+    return { server, proxy, admin, plugins, rules };
+  } finally {
+    options.metrics?.recordConfigLoad(Number(process.hrtime.bigint() - startedAt) / 1e6);
   }
-
-  const env = getEnvOverrides();
-  applyEnvOverrides(raw, env);
-
-  const server: ServerConfig = {
-    ...DEFAULT_SERVER,
-    ...(raw.server as Partial<ServerConfig> | undefined),
-  };
-
-  const rawProxy = (raw.proxy ?? {}) as Partial<ProxyConfig>;
-  const envTarget = filePath
-    ? trimEnvValue(env.AETHEROS_PROXY_TARGET)
-    : resolveEnvTarget(env);
-  const proxy: ProxyConfig = {
-    ...DEFAULT_PROXY,
-    ...rawProxy,
-    target: envTarget ?? rawProxy.target ?? 'http://localhost:8080',
-  };
-
-  const admin = normalizeAdminConfig(raw.admin, env);
-
-  const plugins = normalizePlugins(raw.plugins);
-  const rules = (raw.rules ?? []) as AetherosConfig['rules'];
-
-  applyPluginEnvOverrides(plugins, env);
-  if (!filePath) {
-    applyEnvironmentLoggingBootstrap(plugins, env);
-  }
-
-  return { server, proxy, admin, plugins, rules };
 }
 
 function normalizePlugins(rawPlugins: unknown): PluginsConfig {

@@ -139,6 +139,31 @@ function httpRawRequest(
   });
 }
 
+function readMetricValueFromSnapshot(
+  body: Record<string, unknown>,
+  name: string,
+  labels: Record<string, string> = {},
+): number {
+  const metrics = Array.isArray(body.metrics)
+    ? body.metrics as Array<{
+      name?: unknown;
+      labels?: Record<string, string>;
+      value?: unknown;
+    }>
+    : [];
+
+  return metrics
+    .filter((metric) => {
+      if (metric.name !== name || typeof metric.value !== 'number') {
+        return false;
+      }
+
+      const metricLabels = metric.labels ?? {};
+      return Object.entries(labels).every(([key, value]) => metricLabels[key] === value);
+    })
+    .reduce((sum, metric) => sum + (typeof metric.value === 'number' ? metric.value : 0), 0);
+}
+
 async function createLogIntake(status = 202) {
   const requests: Array<{ path: string; body: string }> = [];
   const server = http.createServer((req, res) => {
@@ -251,6 +276,7 @@ describe('admin API integration', () => {
       ruleMatchTester: (ctx) => server.getRuleEngine()?.testMatch(ctx) ?? [],
       proxyConfigUpdater: (proxyConfig) => server.updateProxyOptions(proxyConfig),
       requestMetrics: server.getRequestMetricsCollector(),
+      runtimeMetrics: server.getRuntimeMetricsCollector(),
     });
     await admin.start();
     adminBaseUrl = `http://127.0.0.1:${admin.address!.port}`;
@@ -2159,6 +2185,135 @@ describe('admin API integration', () => {
         labels: { plugin: 'logging', hook: 'onResponse', quantile: '0.5' },
       }),
     ]));
+  });
+
+  it('populates rule, cache, and config-mutation metrics across the proxy and admin paths', async () => {
+    const baselineMetrics = await httpJsonRequest(adminBaseUrl, '/metrics/json');
+    expect(baselineMetrics.statusCode).toBe(200);
+
+    const baselineRuleEvalCount = readMetricValueFromSnapshot(
+      baselineMetrics.body,
+      'aetheros_rule_evaluation_duration_ms_count',
+    );
+    const baselineCacheHits = readMetricValueFromSnapshot(
+      baselineMetrics.body,
+      'aetheros_logging_policy_cache_hits_total',
+    );
+    const baselineCacheMisses = readMetricValueFromSnapshot(
+      baselineMetrics.body,
+      'aetheros_logging_policy_cache_misses_total',
+    );
+    const baselineHistoryApplyMutations = readMetricValueFromSnapshot(
+      baselineMetrics.body,
+      'aetheros_config_mutations_total',
+      { kind: 'history-apply' },
+    );
+    const baselineRollbackMutations = readMetricValueFromSnapshot(
+      baselineMetrics.body,
+      'aetheros_config_mutations_total',
+      { kind: 'rollback' },
+    );
+    const baselineRollbacks = readMetricValueFromSnapshot(
+      baselineMetrics.body,
+      'aetheros_config_rollbacks_total',
+    );
+
+    const ruleId = 'metrics-observability-rule';
+    const createRuleRes = await httpJsonRequest(adminBaseUrl, '/rules', 'POST', {
+      id: ruleId,
+      plugin: 'logging',
+      match: { path: '/health' },
+      enabled: true,
+    });
+    expect(createRuleRes.statusCode).toBe(201);
+
+    try {
+      const proxied = await httpJsonRequest(proxyBaseUrl, '/health');
+      expect(proxied.statusCode).toBe(200);
+
+      const historyBeforeApply = await httpJsonRequest(adminBaseUrl, '/plugins/logging/config/history');
+      expect(historyBeforeApply.statusCode).toBe(200);
+      expect(historyBeforeApply.body.currentRevisionId).toBeTruthy();
+
+      const pluginDetail = await httpJsonRequest(adminBaseUrl, '/plugins/logging');
+      expect(pluginDetail.statusCode).toBe(200);
+
+      const currentConfig = pluginDetail.body.config as Record<string, unknown>;
+      const currentCapture = currentConfig.capture && typeof currentConfig.capture === 'object'
+        ? currentConfig.capture as Record<string, unknown>
+        : {};
+      const currentResponseCapture = currentCapture.response && typeof currentCapture.response === 'object'
+        ? currentCapture.response as Record<string, unknown>
+        : {};
+
+      const applyRes = await httpJsonRequest(
+        adminBaseUrl,
+        '/plugins/logging/config/history/apply',
+        'POST',
+        {
+          actor: 'integration-test',
+          changeSummary: 'Record config mutation metrics',
+          config: {
+            ...currentConfig,
+            capture: {
+              ...currentCapture,
+              response: {
+                ...currentResponseCapture,
+                enabled: false,
+              },
+            },
+          },
+        },
+      );
+      expect(applyRes.statusCode).toBe(200);
+
+      const rollbackRes = await httpJsonRequest(
+        adminBaseUrl,
+        `/plugins/logging/config/history/${encodeURIComponent(historyBeforeApply.body.currentRevisionId)}/rollback`,
+        'POST',
+        {
+          actor: 'integration-test',
+          changeSummary: 'Record rollback metrics',
+        },
+      );
+      expect(rollbackRes.statusCode).toBe(200);
+
+      const metricsRes = await httpJsonRequest(adminBaseUrl, '/metrics/json');
+      expect(metricsRes.statusCode).toBe(200);
+
+      expect(readMetricValueFromSnapshot(
+        metricsRes.body,
+        'aetheros_rule_evaluation_duration_ms_count',
+      )).toBeGreaterThan(baselineRuleEvalCount);
+      expect(readMetricValueFromSnapshot(
+        metricsRes.body,
+        'aetheros_logging_policy_cache_hits_total',
+      )).toBeGreaterThan(baselineCacheHits);
+      expect(readMetricValueFromSnapshot(
+        metricsRes.body,
+        'aetheros_logging_policy_cache_misses_total',
+      )).toBeGreaterThan(baselineCacheMisses);
+      expect(readMetricValueFromSnapshot(
+        metricsRes.body,
+        'aetheros_config_mutations_total',
+        { kind: 'history-apply' },
+      )).toBe(baselineHistoryApplyMutations + 1);
+      expect(readMetricValueFromSnapshot(
+        metricsRes.body,
+        'aetheros_config_mutations_total',
+        { kind: 'rollback' },
+      )).toBe(baselineRollbackMutations + 1);
+      expect(readMetricValueFromSnapshot(
+        metricsRes.body,
+        'aetheros_config_rollbacks_total',
+      )).toBe(baselineRollbacks + 1);
+      expect(readMetricValueFromSnapshot(
+        metricsRes.body,
+        'aetheros_logging_policy_cache_hit_rate',
+      )).toBeGreaterThan(0);
+    } finally {
+      await httpJsonRequest(adminBaseUrl, `/rules/${encodeURIComponent(ruleId)}`, 'DELETE');
+    }
   });
 
   /* ── Event Inspector ── */
