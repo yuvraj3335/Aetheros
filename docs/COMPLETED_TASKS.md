@@ -121,6 +121,12 @@
 |-------|-------------|-----------|
 | P107 | Proxy-side request/response metrics plus shared config/rule observability metrics for bootstrap load timing, validation-error totals, rule-evaluation latency, logging-policy cache hit rate, and config apply/rollback mutation counts across `/metrics`, `/metrics/json`, and the metrics SSE snapshot export | 2026-04-12 |
 
+## Deployment Hardening (P108)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P108 | Closed the deployment-hardening phase by shipping route-level operator UI code splitting that keeps every built JavaScript asset under 200 KB gzip while revalidating the existing multi-stage non-root Docker image and admin-port `HEALTHCHECK` packaging path | 2026-04-12 |
+
 ## UI/Backend Runtime Type Safety (P127)
 
 | Phase | What shipped | Completed |

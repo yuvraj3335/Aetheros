@@ -17,7 +17,8 @@
     "rootDir": ".",
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/ui/react-app/src/*"]
+      "@/*": ["src/ui/react-app/src/*"],
+      "@operator-route-manifest": ["src/ui/react-app/src/route-manifest.tsx"]
     }
   },
   "include": ["src/**/*", "tests/**/*"],

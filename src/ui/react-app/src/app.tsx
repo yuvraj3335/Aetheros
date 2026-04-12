@@ -5,14 +5,14 @@ import '@fontsource/geist-sans/latin-700.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Component, Fragment, type JSX, type ReactNode, useLayoutEffect, useState } from 'react';
+import { Component, Fragment, Suspense, type JSX, type ReactNode, useLayoutEffect, useState } from 'react';
 import { AdminAuthPrompt } from './components/admin-auth.js';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Button, ButtonLink, EmptyState, ToastViewport } from './components/ui.js';
 import { OperatorSseBridge } from './lib/sse-bridge.js';
 import { OperatorUiStateProvider } from './lib/ui-state.js';
 import { CANONICAL_OPERATOR_ROUTE_PATHS } from './navigation-model.js';
-import { OPERATOR_ROUTE_DEFINITIONS } from './route-manifest.js';
+import { OPERATOR_ROUTE_DEFINITIONS } from '@operator-route-manifest';
 import { AppShell } from './shell.js';
 
 function normalizeLegacyHashRoute(): void {
@@ -169,6 +169,14 @@ export function OperatorRouteBoundary({
   );
 }
 
+function OperatorRouteLoadingFallback({ routeLabel }: { routeLabel: string }): JSX.Element {
+  return (
+    <div className="min-h-24" aria-busy="true" aria-live="polite">
+      <span className="sr-only">{`Loading ${routeLabel}`}</span>
+    </div>
+  );
+}
+
 export function OperatorUiApp(): JSX.Element {
   const [queryClient] = useState(() => createQueryClient());
   const basename = getRouterBasename();
@@ -189,7 +197,9 @@ export function OperatorUiApp(): JSX.Element {
                       index
                       element={(
                         <OperatorRouteBoundary routeLabel={route.navLabel}>
-                          {route.element}
+                          <Suspense fallback={<OperatorRouteLoadingFallback routeLabel={route.navLabel} />}>
+                            {route.element}
+                          </Suspense>
                         </OperatorRouteBoundary>
                       )}
                     />
@@ -200,7 +210,9 @@ export function OperatorUiApp(): JSX.Element {
                       path={route.path.slice(1)}
                       element={(
                         <OperatorRouteBoundary routeLabel={route.navLabel}>
-                          {route.element}
+                          <Suspense fallback={<OperatorRouteLoadingFallback routeLabel={route.navLabel} />}>
+                            {route.element}
+                          </Suspense>
                         </OperatorRouteBoundary>
                       )}
                     />

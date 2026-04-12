@@ -78,6 +78,7 @@ describe('React operator UI Vite config', () => {
 
     expect(normalizedAlias).toMatchObject({
       '@': path.resolve(ROOT_DIR, '../../../src/ui/react-app/src'),
+      '@operator-route-manifest': path.resolve(ROOT_DIR, '../../../src/ui/react-app/src/route-manifest.tsx'),
     });
   });
 

@@ -1,11 +1,12 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P108-T2
+> **Updated:** 2026-04-12 · **Active task:** P97-T1
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
+<!-- Changed 2026-04-12: completed P108-T2 by lazy-loading the operator UI route manifest, splitting shared framework/UI vendor bundles so every shipped JavaScript asset stays below the 200KB gzip budget, revalidating the existing multi-stage non-root HEALTHCHECK Docker image, and advancing the active task to P97-T1. -->
 <!-- Changed 2026-04-12: completed P94-T2 by adding a blocking npm audit high/critical gate to the standard build and CI validation path while retaining JSON audit artifact reporting, and advancing the active task to P108-T1. -->
 <!-- Changed 2026-04-12: completed P108-T1 by hardening the shipped Kubernetes sidecar manifest with preferred hostname anti-affinity, a single-replica PodDisruptionBudget, a namespace-scoped admin ingress policy, and explicit resource-tuning guidance comments, and advancing the active task to P108-T2. -->
 <!-- Changed 2026-04-12: completed P95-T1 by validating glob-based rule path matchers with safe-regex2, deduplicating compiled path matchers through a per-engine LRU cache that invalidates on rule-engine rebuild, and advancing the active task to P95-T2. -->

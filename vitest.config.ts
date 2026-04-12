@@ -1,4 +1,5 @@
 import net from 'node:net';
+import path from 'node:path';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 const LOOPBACK_BOUND_TESTS = [
@@ -30,6 +31,14 @@ export default defineConfig(async () => {
   );
 
   return {
+    resolve: {
+      alias: {
+        '@operator-route-manifest': path.resolve(
+          process.cwd(),
+          'src/ui/react-app/src/route-manifest.eager.tsx',
+        ),
+      },
+    },
     test: {
       globals: true,
       root: '.',

@@ -29,6 +29,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(UI_ROOT, 'src'),
+      '@operator-route-manifest': path.resolve(UI_ROOT, 'src/route-manifest.tsx'),
     },
   },
   server: {
@@ -48,5 +49,38 @@ export default defineConfig({
   build: {
     outDir: UI_OUT_DIR,
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalizedId = id.replaceAll('\\', '/');
+
+          if (!normalizedId.includes('node_modules')) {
+            return undefined;
+          }
+
+          if (
+            normalizedId.includes('/react/')
+            || normalizedId.includes('/react-dom/')
+            || normalizedId.includes('/scheduler/')
+            || normalizedId.includes('/react-router')
+            || normalizedId.includes('/@tanstack/react-query/')
+          ) {
+            return 'framework';
+          }
+
+          if (
+            normalizedId.includes('/@radix-ui/')
+            || normalizedId.includes('/lucide-react/')
+            || normalizedId.includes('/class-variance-authority/')
+            || normalizedId.includes('/clsx/')
+            || normalizedId.includes('/tailwind-merge/')
+          ) {
+            return 'ui-vendor';
+          }
+
+          return 'vendor';
+        },
+      },
+    },
   },
 });

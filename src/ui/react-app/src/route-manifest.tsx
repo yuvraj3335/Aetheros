@@ -1,33 +1,46 @@
-import type { JSX } from 'react';
-import { AdminKeysPage } from './routes/admin-keys-page.js';
-import { CapabilitiesPage } from './routes/capabilities-page.js';
-import { AuditPage } from './routes/audit-page.js';
-import { ChannelsPage } from './routes/channels-page.js';
-import { ConfigurationPage } from './routes/configuration-page.js';
-import { DashboardPage } from './routes/dashboard-page.js';
-import { DeliveryPage } from './routes/delivery-page.js';
-import { EventsPage } from './routes/events-page.js';
-import { FleetPage } from './routes/fleet-page.js';
-import { LearnPage } from './routes/learn-page.js';
-import { MetricsPage } from './routes/metrics-page.js';
-import { OutputsPage } from './routes/outputs-page.js';
-import { PluginsPage } from './routes/plugins-page.js';
-import { ProcessingPage } from './routes/processing-page.js';
-import { RecipesPage } from './routes/recipes-page.js';
-import { RulesPage } from './routes/rules-page.js';
-import { ReusePage } from './routes/reuse-page.js';
-import { SetupPage } from './routes/setup-page.js';
-import { SimulatorPage } from './routes/simulator-page.js';
-import { SpilloverPage } from './routes/spillover-page.js';
-import { OPERATOR_NAV_ITEMS, type OperatorNavItemDefinition } from './navigation-model.js';
+import { lazy, type ComponentType, type JSX, type LazyExoticComponent } from 'react';
+import { createOperatorRouteDefinitions, type OperatorRouteDefinition } from './route-manifest.shared.js';
 
-export interface OperatorRouteDefinition {
-  path: OperatorNavItemDefinition['path'];
-  navLabel: OperatorNavItemDefinition['navLabel'];
-  group: OperatorNavItemDefinition['group'];
-  element: JSX.Element;
-  end?: boolean;
+type RouteComponent = ComponentType<Record<string, never>>;
+
+function lazyNamedRoute<TModule extends Record<string, unknown>>(
+  loader: () => Promise<TModule>,
+  exportName: keyof TModule,
+): LazyExoticComponent<RouteComponent> {
+  return lazy(async () => {
+    const module = await loader();
+    const routeComponent = module[exportName];
+
+    if (typeof routeComponent !== 'function') {
+      throw new TypeError(`Expected ${String(exportName)} to export a route component.`);
+    }
+
+    return {
+      default: routeComponent as RouteComponent,
+    };
+  });
 }
+
+const DashboardPage = lazyNamedRoute(() => import('./routes/dashboard-page.js'), 'DashboardPage');
+const CapabilitiesPage = lazyNamedRoute(() => import('./routes/capabilities-page.js'), 'CapabilitiesPage');
+const AuditPage = lazyNamedRoute(() => import('./routes/audit-page.js'), 'AuditPage');
+const AdminKeysPage = lazyNamedRoute(() => import('./routes/admin-keys-page.js'), 'AdminKeysPage');
+const SetupPage = lazyNamedRoute(() => import('./routes/setup-page.js'), 'SetupPage');
+const RecipesPage = lazyNamedRoute(() => import('./routes/recipes-page.js'), 'RecipesPage');
+const LearnPage = lazyNamedRoute(() => import('./routes/learn-page.js'), 'LearnPage');
+const ChannelsPage = lazyNamedRoute(() => import('./routes/channels-page.js'), 'ChannelsPage');
+const OutputsPage = lazyNamedRoute(() => import('./routes/outputs-page.js'), 'OutputsPage');
+const EventsPage = lazyNamedRoute(() => import('./routes/events-page.js'), 'EventsPage');
+const SimulatorPage = lazyNamedRoute(() => import('./routes/simulator-page.js'), 'SimulatorPage');
+const DeliveryPage = lazyNamedRoute(() => import('./routes/delivery-page.js'), 'DeliveryPage');
+const SpilloverPage = lazyNamedRoute(() => import('./routes/spillover-page.js'), 'SpilloverPage');
+const MetricsPage = lazyNamedRoute(() => import('./routes/metrics-page.js'), 'MetricsPage');
+const ReusePage = lazyNamedRoute(() => import('./routes/reuse-page.js'), 'ReusePage');
+const ProcessingPage = lazyNamedRoute(() => import('./routes/processing-page.js'), 'ProcessingPage');
+const RulesPage = lazyNamedRoute(() => import('./routes/rules-page.js'), 'RulesPage');
+const ConfigurationPage = lazyNamedRoute(() => import('./routes/configuration-page.js'), 'ConfigurationPage');
+const FleetPage = lazyNamedRoute(() => import('./routes/fleet-page.js'), 'FleetPage');
+const PluginsPage = lazyNamedRoute(() => import('./routes/plugins-page.js'), 'PluginsPage');
 
 const ROUTE_ELEMENTS: Record<OperatorRouteDefinition['path'], JSX.Element> = {
   '/': <DashboardPage />,
@@ -52,7 +65,4 @@ const ROUTE_ELEMENTS: Record<OperatorRouteDefinition['path'], JSX.Element> = {
   '/plugins': <PluginsPage />,
 };
 
-export const OPERATOR_ROUTE_DEFINITIONS: OperatorRouteDefinition[] = OPERATOR_NAV_ITEMS.map((route) => ({
-  ...route,
-  element: ROUTE_ELEMENTS[route.path],
-}));
+export const OPERATOR_ROUTE_DEFINITIONS = createOperatorRouteDefinitions(ROUTE_ELEMENTS);
