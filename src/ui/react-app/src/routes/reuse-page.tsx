@@ -10,6 +10,7 @@ import {
   TextInput,
 } from '../components/ui.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
+import { readApiErrorMessage } from '../lib/api.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 
@@ -356,7 +357,7 @@ export function ReusePage(): JSX.Element {
       setDraft(DEFAULT_DRAFT);
       closeActivePanel();
     } else {
-      pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to apply reusable config', 'error');
+      pushToast(readApiErrorMessage(response.body) ?? 'Failed to apply reusable config', 'error');
     }
   };
 
@@ -378,7 +379,7 @@ export function ReusePage(): JSX.Element {
         closeActivePanel();
       }
     } else {
-      pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to remove reusable config', 'error');
+      pushToast(readApiErrorMessage(response.body) ?? 'Failed to remove reusable config', 'error');
     }
   };
 

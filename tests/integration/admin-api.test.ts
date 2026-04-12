@@ -181,6 +181,29 @@ function allowInternalTarget(url: string): { url: string; allowInternalTargets: 
   };
 }
 
+function expectApiErrorBody(
+  body: Record<string, unknown>,
+  options: {
+    code: string;
+    message: string | RegExp;
+  },
+): void {
+  expect(body).toEqual(expect.objectContaining({
+    error: expect.objectContaining({
+      code: options.code,
+      requestId: expect.any(String),
+    }),
+  }));
+
+  const error = body.error as { message?: unknown } | undefined;
+  if (options.message instanceof RegExp) {
+    expect(error?.message).toEqual(expect.stringMatching(options.message));
+    return;
+  }
+
+  expect(error?.message).toBe(options.message);
+}
+
 describe('admin API integration', () => {
   const logger = pino({ level: 'silent' });
   let backend: TestBackend;
@@ -876,8 +899,9 @@ describe('admin API integration', () => {
 
       const throttled = await httpJsonRequest(secureBaseUrl, '/metrics/alerts');
       expect(throttled.statusCode).toBe(429);
-      expect(throttled.body).toEqual({
-        error: 'Admin API rate limit exceeded. Try again later.',
+      expectApiErrorBody(throttled.body, {
+        code: 'rate_limited',
+        message: 'Admin API rate limit exceeded. Try again later.',
       });
     } finally {
       await secureAdmin.stop().catch(() => undefined);
@@ -1255,8 +1279,11 @@ describe('admin API integration', () => {
     });
 
     expect(createRes.statusCode).toBe(400);
-    expect(createRes.body.error).toContain('/config/outputs');
-    expect(createRes.body.error).toContain('rule.delivery.outputs');
+    expectApiErrorBody(createRes.body, {
+      code: 'bad_request',
+      message: /\/config\/outputs/,
+    });
+    expect((createRes.body.error as { message: string }).message).toContain('rule.delivery.outputs');
   });
 
   it('rejects request-scoped presets that would require a different logging runtime topology', async () => {
@@ -1274,8 +1301,11 @@ describe('admin API integration', () => {
     });
 
     expect(createRes.statusCode).toBe(400);
-    expect(createRes.body.error).toContain('/config');
-    expect(createRes.body.error).toContain('default local logger mode would change from shared-request-logger to dedicated');
+    expectApiErrorBody(createRes.body, {
+      code: 'bad_request',
+      message: /\/config/,
+    });
+    expect((createRes.body.error as { message: string }).message).toContain('default local logger mode would change from shared-request-logger to dedicated');
   });
 
   it('creates rules with guided delivery intent and returns resolved delivery summaries', async () => {
@@ -2020,7 +2050,10 @@ describe('admin API integration', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.body.error).toBeDefined();
+    expectApiErrorBody(res.body, {
+      code: 'bad_request',
+      message: /plugin/i,
+    });
   });
 
   /* ── Metrics endpoints ── */

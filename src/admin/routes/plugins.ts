@@ -26,6 +26,7 @@ import {
   buildAdminMutationAuditContext,
   resolveAdminAuditAction,
 } from '../audit-log.js';
+import { sendApiError } from '../api-errors.js';
 import { matchesIfNoneMatch } from '../http-cache.js';
 import { getAdminRouteSchema } from '../openapi.js';
 import type { ConfigHistoryService } from '../services/config-history.js';
@@ -99,9 +100,10 @@ export function registerPluginRoutes(
       const fromToken = request.query.from;
       const toToken = request.query.to;
       if (!fromToken || !toToken) {
-        return reply.status(400).send({
-          error: 'Query params "from" and "to" are required',
-        } satisfies ApiErrorResponse);
+        return sendApiError(reply, {
+          statusCode: 400,
+          message: 'Query params "from" and "to" are required',
+        });
       }
 
       try {
@@ -141,9 +143,10 @@ export function registerPluginRoutes(
     async (request, reply) => {
       const body = request.body;
       if (body !== undefined && (typeof body !== 'object' || body === null || Array.isArray(body))) {
-        return reply.status(400).send({
-          error: 'Runtime action payload must be a JSON object when provided',
-        } satisfies ApiErrorResponse);
+        return sendApiError(reply, {
+          statusCode: 400,
+          message: 'Runtime action payload must be a JSON object when provided',
+        });
       }
 
       try {
@@ -194,9 +197,10 @@ export function registerPluginRoutes(
     async (request, reply) => {
       const body = request.body;
       if (body !== undefined && (typeof body !== 'object' || body === null || Array.isArray(body))) {
-        return reply.status(400).send({
-          error: 'Preflight payload must be a JSON object when provided',
-        } satisfies ApiErrorResponse);
+        return sendApiError(reply, {
+          statusCode: 400,
+          message: 'Preflight payload must be a JSON object when provided',
+        });
       }
 
       try {
@@ -223,9 +227,10 @@ export function registerPluginRoutes(
     async (request, reply) => {
       const newConfig = request.body;
       if (!newConfig || typeof newConfig !== 'object' || Array.isArray(newConfig)) {
-        return reply.status(400).send({
-          error: 'Request body must be a JSON object',
-        } satisfies ApiErrorResponse);
+        return sendApiError(reply, {
+          statusCode: 400,
+          message: 'Request body must be a JSON object',
+        });
       }
 
       try {
@@ -269,9 +274,10 @@ export function registerPluginRoutes(
     async (request, reply) => {
       const body = request.body;
       if (!body || typeof body !== 'object' || Array.isArray(body)) {
-        return reply.status(400).send({
-          error: 'Request body must be a JSON object',
-        } satisfies ApiErrorResponse);
+        return sendApiError(reply, {
+          statusCode: 400,
+          message: 'Request body must be a JSON object',
+        });
       }
 
       try {
@@ -316,9 +322,10 @@ export function registerPluginRoutes(
     async (request, reply) => {
       const body = request.body;
       if (body !== undefined && (typeof body !== 'object' || body === null || Array.isArray(body))) {
-        return reply.status(400).send({
-          error: 'Rollback payload must be a JSON object when provided',
-        } satisfies ApiErrorResponse);
+        return sendApiError(reply, {
+          statusCode: 400,
+          message: 'Rollback payload must be a JSON object when provided',
+        });
       }
 
       try {

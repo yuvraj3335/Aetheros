@@ -18,6 +18,7 @@ import {
 } from '../../../src/admin/oidc-auth.js';
 import {
   createAdminApiHarness,
+  expectApiErrorResponse,
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
@@ -228,8 +229,9 @@ describe('admin OIDC login flow', () => {
     });
 
     expect(mutationRes.statusCode).toBe(403);
-    expect(mutationRes.json()).toEqual({
-      error: 'Admin API requires an admin-scoped credential for this operation',
+    expectApiErrorResponse(mutationRes.json(), {
+      code: 'forbidden',
+      message: 'Admin API requires an admin-scoped credential for this operation',
     });
     expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
     expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
@@ -484,8 +486,9 @@ describe('admin OIDC login flow', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({
-      error: 'OIDC login state is missing or invalid',
+    expectApiErrorResponse(res.json(), {
+      code: 'bad_request',
+      message: 'OIDC login state is missing or invalid',
     });
   });
 });

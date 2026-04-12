@@ -6,6 +6,7 @@ import {
   createGeneratedTlsAssets,
   type GeneratedTlsAssets,
 } from '../../fixtures/tls-assets.js';
+import { expectApiErrorResponse } from './admin-api.helpers.js';
 
 describe('admin auth helpers', () => {
   let tlsAssets: GeneratedTlsAssets | null = null;
@@ -73,8 +74,9 @@ describe('admin auth helpers', () => {
       });
 
       expect(response.statusCode).toBe(401);
-      expect(response.json()).toEqual({
-        error: 'Admin API requires a trusted client certificate',
+      expectApiErrorResponse(response.json(), {
+        code: 'unauthorized',
+        message: 'Admin API requires a trusted client certificate',
       });
     } finally {
       await app.close();

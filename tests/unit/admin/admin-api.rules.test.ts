@@ -7,6 +7,7 @@ import {
   createAdminApiHarness,
   createBaseConfig,
   createCapturedEvent,
+  expectApiErrorResponse,
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
@@ -189,8 +190,9 @@ describe('Admin API rules routes', () => {
       config: { preset: 'service' },
     });
     expect(createRuleResponse.statusCode).toBe(400);
-    expect(createRuleResponse.json()).toEqual({
-      error: expect.stringContaining('default-http'),
+    expectApiErrorResponse(createRuleResponse.json(), {
+      code: 'bad_request',
+      message: /default-http/,
     });
     expect(harness.updatedRules).toEqual([]);
     expect(harness.config.plugins.logging?.config).toEqual({ preset: 'service' });
@@ -220,8 +222,9 @@ describe('Admin API rules routes', () => {
     });
 
     expect(second.statusCode).toBe(400);
-    expect(second.json()).toEqual({
-      error: expect.stringContaining('must contain no more than 1 rule'),
+    expectApiErrorResponse(second.json(), {
+      code: 'bad_request',
+      message: /must contain no more than 1 rule/,
     });
     expect(harness.updatedRules).toHaveLength(1);
   });
@@ -289,7 +292,10 @@ describe('Admin API rules routes', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toContain('"logging"');
+    expectApiErrorResponse(res.json(), {
+      code: 'bad_request',
+      message: /"logging"/,
+    });
   });
 
   it('rejects rule mutations when no runtime updater is configured', async () => {
@@ -308,7 +314,10 @@ describe('Admin API rules routes', () => {
     });
 
     expect(res.statusCode).toBe(501);
-    expect(res.json().error).toContain('not enabled');
+    expectApiErrorResponse(res.json(), {
+      code: 'not_implemented',
+      message: /not enabled/,
+    });
   });
 
   it('GET /rules returns rules with match stats', async () => {
@@ -416,8 +425,9 @@ describe('Admin API rules routes', () => {
     const res = await harness.admin.fastify.inject({ method: 'GET', url: '/rules' });
 
     expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({
-      error: 'Failed to list rules: http destination "default-http" was not found on the default channel',
+    expectApiErrorResponse(res.json(), {
+      code: 'internal_error',
+      message: 'Failed to list rules: http destination "default-http" was not found on the default channel',
     });
   });
 
@@ -557,10 +567,11 @@ describe('Admin API rules routes', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({
-      error: expect.stringContaining('/rules/0/config/outputs'),
+    expectApiErrorResponse(res.json(), {
+      code: 'bad_request',
+      message: /\/rules\/0\/config\/outputs/,
     });
-    expect(res.json().error).toContain('rule.delivery.outputs');
+    expect(res.json().error.message).toContain('rule.delivery.outputs');
   });
 
   it('POST /rules/test rejects request-scoped presets that would change runtime topology', async () => {
@@ -576,10 +587,11 @@ describe('Admin API rules routes', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({
-      error: expect.stringContaining('/rules/0/config'),
+    expectApiErrorResponse(res.json(), {
+      code: 'bad_request',
+      message: /\/rules\/0\/config/,
     });
-    expect(res.json().error).toContain('default local logger mode would change from shared-request-logger to dedicated');
+    expect(res.json().error.message).toContain('default local logger mode would change from shared-request-logger to dedicated');
   });
 
   it('POST /rules/test returns empty when inspector has no events', async () => {
@@ -606,7 +618,10 @@ describe('Admin API rules routes', () => {
     });
 
     expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({ error: 'Failed to load recent events for rule testing: runtime unavailable' });
+    expectApiErrorResponse(res.json(), {
+      code: 'internal_error',
+      message: 'Failed to load recent events for rule testing: runtime unavailable',
+    });
   });
 
   it('PUT /rules/:id toggles rule enabled state', async () => {
@@ -651,7 +666,10 @@ describe('Admin API rules routes', () => {
     });
 
     expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({ error: 'Failed to create runtime rule: rule engine unavailable' });
+    expectApiErrorResponse(res.json(), {
+      code: 'internal_error',
+      message: 'Failed to create runtime rule: rule engine unavailable',
+    });
   });
 
   it('PUT /rules/:id returns structured errors when the runtime rule updater throws', async () => {
@@ -672,7 +690,10 @@ describe('Admin API rules routes', () => {
     });
 
     expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({ error: 'Failed to update rule "toggle-me": update failed' });
+    expectApiErrorResponse(res.json(), {
+      code: 'internal_error',
+      message: 'Failed to update rule "toggle-me": update failed',
+    });
     expect(localRules[0].enabled).toBeUndefined();
   });
 
@@ -693,7 +714,10 @@ describe('Admin API rules routes', () => {
     });
 
     expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({ error: 'Failed to delete rule "delete-me": delete failed' });
+    expectApiErrorResponse(res.json(), {
+      code: 'internal_error',
+      message: 'Failed to delete rule "delete-me": delete failed',
+    });
     expect(localRules).toHaveLength(1);
   });
 });

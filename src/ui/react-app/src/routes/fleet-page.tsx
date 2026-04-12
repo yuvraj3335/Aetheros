@@ -20,7 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/table.js';
-import { ApiError, hubInstancesQueryOptions } from '../lib/api.js';
+import { ApiError, hubInstancesQueryOptions, readApiErrorMessage } from '../lib/api.js';
 import { formatNumber, formatRelativeTime, formatTime, formatUptimeMs } from '../lib/format.js';
 import {
   KEY_VALUE_STACK_CLASS,
@@ -34,7 +34,7 @@ import type { HubInstanceHealthSummary, HubInstanceSummary } from '../types/api.
 
 function getRequestErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
-    return error.body?.error ?? error.message;
+    return readApiErrorMessage(error.body) ?? error.message;
   }
 
   return error instanceof Error ? error.message : fallback;

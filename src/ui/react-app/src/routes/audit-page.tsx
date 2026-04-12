@@ -25,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/table.js';
-import { ApiError, auditEntriesQueryOptions } from '../lib/api.js';
+import { ApiError, auditEntriesQueryOptions, readApiErrorMessage } from '../lib/api.js';
 import { cn, formatNumber, formatRelativeTime, formatTime, safeJsonStringify } from '../lib/format.js';
 import {
   BODY_TEXT_CLASS,
@@ -48,7 +48,7 @@ interface AuditFilterDraft {
 
 function getRequestErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
-    return error.body?.error ?? error.message;
+    return readApiErrorMessage(error.body) ?? error.message;
   }
 
   return error instanceof Error ? error.message : fallback;

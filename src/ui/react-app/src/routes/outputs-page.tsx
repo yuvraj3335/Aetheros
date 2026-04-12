@@ -2,6 +2,7 @@ import { Children, cloneElement, isValidElement, type JSX, type ReactElement, ty
 import type { LoggingPluginDetailResponse } from '../../../../shared/api-types.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
+import { readApiErrorMessage } from '../lib/api.js';
 import { cn, formatBytes, formatNumber, formatPercent } from '../lib/format.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseCommaList, parseJsonText } from '../lib/logging-config.js';
 import { collectDestinationRecords, type DestinationRecord } from '../lib/runtime.js';
@@ -329,7 +330,7 @@ export function OutputsPage(): JSX.Element {
       closeDraft();
       setDraft(createInitialDraft());
     } else {
-      pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to apply destination', 'error');
+      pushToast(readApiErrorMessage(response.body) ?? 'Failed to apply destination', 'error');
     }
   };
   const destinationStats = [

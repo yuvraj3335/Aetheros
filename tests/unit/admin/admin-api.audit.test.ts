@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signAdminAuditEntry } from '../../../src/admin/audit-log.js';
 import {
   createAdminApiHarness,
+  expectApiErrorResponse,
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
@@ -129,8 +130,9 @@ describe('Admin API audit routes', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({
-      error: 'Query parameter "since" must be a valid ISO 8601 timestamp',
+    expectApiErrorResponse(res.json(), {
+      code: 'bad_request',
+      message: 'Query parameter "since" must be a valid ISO 8601 timestamp',
     });
   });
 });

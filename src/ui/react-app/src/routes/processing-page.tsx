@@ -13,7 +13,7 @@ import {
   TextInput,
 } from '../components/ui.js';
 import { useApplyLoggingConfigMutation, useLoggingPluginQuery } from '../hooks/use-operator-data.js';
-import { api, recentEventsQueryOptions } from '../lib/api.js';
+import { api, readApiErrorMessage, recentEventsQueryOptions } from '../lib/api.js';
 import { parseJsonObject, parseJsonStringRecord } from '../lib/format.js';
 import { cloneLoggingConfig, downloadLoggingConfig, parseJsonText } from '../lib/logging-config.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
@@ -430,7 +430,7 @@ export function ProcessingPage(): JSX.Element {
       setDraft(DEFAULT_PROCESSING_DRAFT);
       closeAllPanels();
     } else {
-      pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to apply processing config', 'error');
+      pushToast(readApiErrorMessage(response.body) ?? 'Failed to apply processing config', 'error');
     }
   };
 

@@ -819,8 +819,16 @@ export interface components {
         NullableInteger: number | null;
         NullableNumber: number | null;
         NullableString: string | null;
+        /** @enum {string} */
+        ApiErrorCode: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "unprocessable_entity" | "rate_limited" | "not_implemented" | "bad_gateway" | "service_unavailable" | "gateway_timeout" | "internal_error";
+        ApiErrorDetail: {
+            code: components["schemas"]["ApiErrorCode"];
+            message: string;
+            /** @description Fastify request identifier for this failed request. */
+            requestId: string;
+        };
         ApiErrorResponse: {
-            error: string;
+            error: components["schemas"]["ApiErrorDetail"];
         };
         AuditEntryResponse: {
             timestamp: string;

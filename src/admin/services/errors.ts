@@ -1,10 +1,14 @@
+import type { ApiErrorCode } from '../../shared/api-types.js';
+
 export class AdminServiceError extends Error {
   readonly statusCode: number;
+  readonly errorCode?: ApiErrorCode;
 
-  constructor(statusCode: number, message: string) {
+  constructor(statusCode: number, message: string, errorCode?: ApiErrorCode) {
     super(message);
     this.name = 'AdminServiceError';
     this.statusCode = statusCode;
+    this.errorCode = errorCode;
   }
 }
 

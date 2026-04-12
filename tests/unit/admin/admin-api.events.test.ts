@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createAdminApiHarness,
+  expectApiErrorResponse,
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
@@ -67,7 +68,10 @@ describe('Admin API events routes', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({ error: 'Query parameter "limit" must be an integer' });
+    expectApiErrorResponse(res.json(), {
+      code: 'bad_request',
+      message: 'Query parameter "limit" must be an integer',
+    });
     expect(harness.plugin.controlRuntime).not.toHaveBeenCalled();
   });
 
@@ -78,8 +82,9 @@ describe('Admin API events routes', () => {
     });
 
     expect(recentRes.statusCode).toBe(400);
-    expect(recentRes.json()).toEqual({
-      error: 'Query parameter "statusMin" must be less than or equal to "statusMax"',
+    expectApiErrorResponse(recentRes.json(), {
+      code: 'bad_request',
+      message: 'Query parameter "statusMin" must be less than or equal to "statusMax"',
     });
 
     const aggregateRes = await harness.admin.fastify.inject({
@@ -88,8 +93,9 @@ describe('Admin API events routes', () => {
     });
 
     expect(aggregateRes.statusCode).toBe(400);
-    expect(aggregateRes.json()).toEqual({
-      error: 'Query parameter "statusMin" must be less than or equal to "statusMax"',
+    expectApiErrorResponse(aggregateRes.json(), {
+      code: 'bad_request',
+      message: 'Query parameter "statusMin" must be less than or equal to "statusMax"',
     });
     expect(harness.plugin.controlRuntime).not.toHaveBeenCalled();
   });
@@ -118,7 +124,10 @@ describe('Admin API events routes', () => {
     const res = await harness.admin.fastify.inject({ method: 'GET', url: '/events/recent' });
 
     expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({ error: 'Failed to fetch recent events: inspector offline' });
+    expectApiErrorResponse(res.json(), {
+      code: 'internal_error',
+      message: 'Failed to fetch recent events: inspector offline',
+    });
   });
 
   it('GET /events/aggregate returns inspector aggregation data', async () => {
@@ -189,7 +198,10 @@ describe('Admin API events routes', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({ error: 'Query parameter "topPaths" must be an integer' });
+    expectApiErrorResponse(res.json(), {
+      code: 'bad_request',
+      message: 'Query parameter "topPaths" must be an integer',
+    });
     expect(harness.plugin.controlRuntime).not.toHaveBeenCalled();
   });
 
@@ -213,7 +225,10 @@ describe('Admin API events routes', () => {
     const res = await harness.admin.fastify.inject({ method: 'DELETE', url: '/events' });
 
     expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({ error: 'Failed to clear recent events: clear failed' });
+    expectApiErrorResponse(res.json(), {
+      code: 'internal_error',
+      message: 'Failed to clear recent events: clear failed',
+    });
   });
 
   it('POST /events/simulate forwards simulator requests to the logging plugin', async () => {

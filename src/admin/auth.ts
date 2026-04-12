@@ -28,6 +28,7 @@ import {
   resolveAdminOidcJwtVerificationMetadata,
   sanitizeAdminOidcConfig,
 } from './oidc-auth.js';
+import { sendApiError } from './api-errors.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
 
 declare module 'fastify' {
@@ -241,8 +242,10 @@ export function registerAdminSecurity(
       }, 'Admin authentication succeeded');
 
       if (!isAuthorizedForRequest(request, authAttempt.identity)) {
-        reply.status(403).send({
-          error: buildAuthorizationFailureMessage(request),
+        sendApiError(reply, {
+          statusCode: 403,
+          message: buildAuthorizationFailureMessage(request),
+          requestId: request.id,
         });
         return;
       }
@@ -289,8 +292,10 @@ export function registerAdminSecurity(
       reply.header('www-authenticate', authAttempt.wwwAuthenticateHeader);
     }
 
-    reply.status(401).send({
-      error: buildAuthFailureMessage(security),
+    sendApiError(reply, {
+      statusCode: 401,
+      message: buildAuthFailureMessage(security),
+      requestId: request.id,
     });
   });
 
@@ -908,8 +913,9 @@ function sendRateLimitResponse(
   },
 ): void {
   reply.header('retry-after', Math.max(1, Math.ceil(options.retryAfterMs / 1000)).toString());
-  reply.status(429).send({
-    error: `${options.message}. Try again later.`,
+  sendApiError(reply, {
+    statusCode: 429,
+    message: `${options.message}. Try again later.`,
   });
 }
 

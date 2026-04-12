@@ -119,7 +119,7 @@ export class ApiError extends Error {
   readonly body: ApiErrorResponse | null;
 
   constructor(path: string, status: number, body: ApiErrorResponse | null) {
-    super(body?.error ?? `Request to ${path} failed with status ${status}`);
+    super(readApiErrorMessage(body) ?? `Request to ${path} failed with status ${status}`);
     this.name = 'ApiError';
     this.status = status;
     this.body = body;
@@ -275,7 +275,7 @@ async function requestJson<TResponse>(
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
       reportAdminAuthFailure({
-        message: (body as ApiErrorResponse | null)?.error ?? null,
+        message: readApiErrorMessage(body),
       });
     }
     throw new ApiError(path, response.status, body as ApiErrorResponse | null);
@@ -303,9 +303,19 @@ async function safeRequestJson<TResponse>(path: string, init?: RequestInit): Pro
     return {
       ok: false,
       status: 0,
-      body: { error: error instanceof Error ? error.message : 'Request failed' },
+      body: createSyntheticApiErrorResponse(error instanceof Error ? error.message : 'Request failed'),
     };
   }
+}
+
+export function createSyntheticApiErrorResponse(message: string): ApiErrorResponse {
+  return {
+    error: {
+      code: 'internal_error',
+      message,
+      requestId: 'client',
+    },
+  };
 }
 
 export function readApiErrorMessage(body: unknown): string | null {
@@ -313,7 +323,17 @@ export function readApiErrorMessage(body: unknown): string | null {
     return null;
   }
 
-  return typeof body.error === 'string' ? body.error : null;
+  const errorValue = body.error;
+  if (typeof errorValue === 'string') {
+    return errorValue;
+  }
+
+  if (!errorValue || typeof errorValue !== 'object') {
+    return null;
+  }
+
+  const errorRecord = errorValue as { message?: unknown };
+  return typeof errorRecord.message === 'string' ? errorRecord.message : null;
 }
 
 export function asConfigSnapshot(config: ConfigResponse | null | undefined): ConfigSnapshotResponse | null {

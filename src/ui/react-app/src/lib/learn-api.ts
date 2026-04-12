@@ -179,8 +179,17 @@ function extractApiErrorMessage(rawText: string, contentType: string): string | 
 
   try {
     const parsed = JSON.parse(rawText);
-    if (parsed && typeof parsed === 'object' && 'error' in parsed && typeof parsed.error === 'string') {
-      return parsed.error;
+    if (!parsed || typeof parsed !== 'object' || !('error' in parsed)) {
+      return null;
+    }
+
+    const errorValue = parsed.error;
+    if (typeof errorValue === 'string') {
+      return errorValue;
+    }
+
+    if (errorValue && typeof errorValue === 'object' && typeof errorValue.message === 'string') {
+      return errorValue.message;
     }
   } catch {
     return null;

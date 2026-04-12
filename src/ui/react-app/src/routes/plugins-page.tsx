@@ -21,11 +21,13 @@ import { usePluginsQuery } from '../hooks/use-operator-data.js';
 import {
   ApiError,
   api,
+  createSyntheticApiErrorResponse,
   getPluginConfigHistoryDiff,
   getPluginConfigHistoryRevision,
   OPERATOR_QUERY_KEYS,
   pluginConfigHistoryQueryOptions,
   pluginDetailQueryOptions,
+  readApiErrorMessage,
   setPluginEnabled,
 } from '../lib/api.js';
 import { formatRelativeTime, formatTime } from '../lib/format.js';
@@ -87,9 +89,7 @@ async function asSafeMutationResult<TBody>(
     return {
       ok: false,
       status: 0,
-      body: {
-        error: error instanceof Error ? error.message : 'Request failed',
-      },
+      body: createSyntheticApiErrorResponse(error instanceof Error ? error.message : 'Request failed'),
     };
   }
 }
@@ -248,7 +248,7 @@ export function PluginsPage(): JSX.Element {
 
     if (!response.ok) {
       pushToast(
-        response.body?.error ?? `Failed to apply ${selectedPluginName} config.`,
+        readApiErrorMessage(response.body) ?? `Failed to apply ${selectedPluginName} config.`,
         'error',
       );
       return;
@@ -277,7 +277,7 @@ export function PluginsPage(): JSX.Element {
 
     if (!response.ok) {
       pushToast(
-        response.body?.error ?? `Failed to ${nextEnabled ? 'enable' : 'disable'} ${selectedPlugin.name}.`,
+        readApiErrorMessage(response.body) ?? `Failed to ${nextEnabled ? 'enable' : 'disable'} ${selectedPlugin.name}.`,
         'error',
       );
       return;

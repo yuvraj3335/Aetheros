@@ -1,10 +1,11 @@
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { AdminServer, type AdminServerOptions } from '../../../src/admin/server.js';
 import { resetAdminOidcStateForTests } from '../../../src/admin/oidc-auth.js';
 import type { AetherosConfig } from '../../../src/config/schema.js';
 import type { CapturedEvent } from '../../../src/plugins/logging/event-inspector.js';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
+import type { ApiErrorCode } from '../../../src/shared/api-types.js';
 
 function cloneRules(
   rules: AetherosConfig['rules'],
@@ -175,4 +176,32 @@ export async function createAdminApiHarness(): Promise<AdminApiHarness> {
       resetAdminOidcStateForTests();
     },
   };
+}
+
+export function expectApiErrorResponse(
+  body: unknown,
+  options: {
+    code: ApiErrorCode;
+    message: string | RegExp;
+  },
+): void {
+  expect(body).toEqual(expect.objectContaining({
+    error: expect.objectContaining({
+      code: options.code,
+      requestId: expect.any(String),
+    }),
+  }));
+
+  const error = body as {
+    error?: {
+      message?: unknown;
+    };
+  };
+  const message = error.error?.message;
+  if (options.message instanceof RegExp) {
+    expect(message).toEqual(expect.stringMatching(options.message));
+    return;
+  }
+
+  expect(message).toBe(options.message);
 }

@@ -2,8 +2,8 @@
 
 > **Last Updated:** 2026-04-12
 > **Current Phase:** P98 — API and UI polish (functional tasks only)
-> **Current Task:** P98-T3 — API error standardization + request ID
-> **Overall Status:** 19 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Task:** P98-T4 — Syntax highlighting in CodeBlock
+> **Overall Status:** 18 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -23,7 +23,7 @@
 | P95 | Code quality and maintainability hardening | 3 |
 | P96 | Developer tooling and lint hardening | 2 |
 | P97 | Performance optimization | 2 |
-| P98 | API error standardization + syntax highlighting | 2 |
+| P98 | API error standardization + syntax highlighting | 1 |
 | P107 | Observability metrics and monitoring foundation | 2 |
 | P108 | Deployment manifest and build hardening | 2 |
 | P109 | Config validation and input safety hardening | 1 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 19 |
+| Total | Active roadmap | 18 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P98-T3 API error standardization + request ID | done | 2026-04-12 | 2026-04-12 | `openapi/admin-api.yaml`, `src/{admin/{api-errors,app,auth,oidc-auth,routes/{config,events,keys,plugins,recipes,rules,service-errors},services/errors}.ts,hub/server.ts,shared/api-types.ts,generated/admin-api.ts,ui/react-app/src/{hooks/use-operator-data.ts,lib/{api,learn-api,sse-bridge}.ts,routes/{audit-page,capabilities-page,configuration-page,events-page,fleet-page,outputs-page,plugins-page,processing-page,recipes-page,reuse-page,rules-workspace}.tsx,shell.tsx}}`, `tests/{unit/admin/{admin-api.helpers,admin-api.events,admin-api.rules,admin-api.keys,admin-api.auth,admin-api.audit,admin-api.control-plane,oidc-auth,auth,openapi}.test.ts,integration/{admin-api,logging-remote}.test.ts}` | `npx vitest run tests/unit/admin/admin-api.events.test.ts tests/unit/admin/admin-api.rules.test.ts tests/unit/admin/admin-api.keys.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/admin-api.audit.test.ts tests/unit/admin/admin-api.control-plane.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/oidc-auth.test.ts tests/unit/admin/auth.test.ts tests/integration/admin-api.test.ts`; `npm run lint`; `npm run build`; `npm test` | Standardized admin and fleet-hub JSON failures on `{ error: { code, message, requestId } }`, added OpenAPI-backed machine-readable `ApiErrorCode`/`ApiErrorDetail` schemas plus shared/generated contract updates, aligned the React admin client and downstream tests to the nested envelope, and tightened the shared Fastify error handler so arbitrary thrown `4xx` errors still sanitize to `500` unless Fastify itself produced the request error. |
 | P84-T3 Accessibility (WCAG) test foundation | done | 2026-04-12 | 2026-04-12 | `package.json`, `package-lock.json`, `tests/e2e/operator-ui.spec.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npm run test:e2e` | Added `@axe-core/playwright` WCAG 2.2 AA audits for the real dashboard, setup, and configuration browser flows on the auth-enabled Fastify/Vite harness, documented the current known dashboard first-run contrast violation on `#dashboard-first-log-title`, and locked setup/configuration at zero known WCAG AA violations so accessibility regressions surface inside the Playwright gate. |
 | P84-T2 Broader route E2E coverage | done | 2026-04-12 | 2026-04-12 | `tests/e2e/operator-ui.spec.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run test:e2e` | Expanded the Playwright suite to cover the live delivery workspace routes (`/metrics`, `/delivery`, `/channels`, `/events` with Trends), rules CRUD, recipe apply, Learn API execution, and capability toggles through the real admin/auth/plugin stack, using backend request assertions plus harness-side state checks to keep the browser coverage grounded in actual operator flows. |
 | P84-T1 Playwright E2E under admin auth | done | 2026-04-12 | 2026-04-12 | `tests/e2e/operator-ui.spec.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run test:e2e` | Preloaded the browser-tab admin API key into the Playwright happy-path flows so the dashboard/setup/configuration scenarios now run with authenticated `/health` and `/sse` requests from first paint, and added an explicit setup-apply regression that proves mutating requests return `401` before the operator saves a valid key and retries successfully. |
@@ -172,7 +173,7 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P98-T3 API error standardization + request ID | pending | — | Inconsistent error shapes; no machine-readable codes; no `requestId` in errors |
+| P98-T3 API error standardization + request ID | done | — | Admin and fleet-hub JSON failures now return `{ error: { code, message, requestId } }`, the OpenAPI/shared/generated contracts publish the machine-readable enum/detail schemas, and UI plus downstream tests consume the nested envelope. |
 | P98-T4 Syntax highlighting in CodeBlock | pending | P98-T3 | `ui.tsx:232-244` — `data-language` attr but no highlighting library |
 
 ### P107 — Observability Metrics

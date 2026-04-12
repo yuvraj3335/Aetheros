@@ -18,6 +18,7 @@ import {
   aggregateEventsQueryOptions,
   clearRecentEvents,
   OPERATOR_QUERY_KEYS,
+  readApiErrorMessage,
   recentEventsQueryOptions,
 } from '../lib/api.js';
 import { cn, formatMs, formatNumber, formatTime, safeJsonStringify } from '../lib/format.js';
@@ -1191,11 +1192,7 @@ function isFailure(event: CapturedEvent): boolean {
 }
 
 function getSafeResponseError(response: SafeMutationResponse<unknown>, fallback: string): string {
-  const body = response.body;
-  if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' && body.error.trim()) {
-    return body.error;
-  }
-  return fallback;
+  return readApiErrorMessage(response.body) ?? fallback;
 }
 
 function formatNullableDuration(value: number | null): string {

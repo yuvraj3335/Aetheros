@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import * as oidc from 'openid-client';
 import type { AdminAuthRole, AdminConfig, AdminOidcConfig } from '../config/schema.js';
+import { sendApiError } from './api-errors.js';
 import { getAdminRouteSchema } from './openapi.js';
 
 export const ADMIN_OIDC_LOGIN_PATH = '/admin/login';
@@ -120,8 +121,10 @@ export function registerAdminOidcRoutes(
     const adminConfig = options.getAdminConfig();
     const oidcConfig = adminConfig?.oidc;
     if (!oidcConfig) {
-      reply.status(404).send({
-        error: 'OIDC login is not configured for this admin server',
+      sendApiError(reply, {
+        statusCode: 404,
+        message: 'OIDC login is not configured for this admin server',
+        requestId: request.id,
       });
       return;
     }
@@ -170,8 +173,10 @@ export function registerAdminOidcRoutes(
         err: error,
         route: ADMIN_OIDC_LOGIN_PATH,
       }, 'Failed to start admin OIDC login flow');
-      reply.status(502).send({
-        error: 'Failed to initialize OIDC login',
+      sendApiError(reply, {
+        statusCode: 502,
+        message: 'Failed to initialize OIDC login',
+        requestId: request.id,
       });
     }
   });
@@ -182,8 +187,10 @@ export function registerAdminOidcRoutes(
     const adminConfig = options.getAdminConfig();
     const oidcConfig = adminConfig?.oidc;
     if (!oidcConfig) {
-      reply.status(404).send({
-        error: 'OIDC login is not configured for this admin server',
+      sendApiError(reply, {
+        statusCode: 404,
+        message: 'OIDC login is not configured for this admin server',
+        requestId: request.id,
       });
       return;
     }
@@ -191,8 +198,10 @@ export function registerAdminOidcRoutes(
     const loginClaims = readAdminOidcLoginClaims(request, oidcConfig);
     if (!loginClaims) {
       appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, oidcConfig));
-      reply.status(400).send({
-        error: 'OIDC login state is missing or invalid',
+      sendApiError(reply, {
+        statusCode: 400,
+        message: 'OIDC login state is missing or invalid',
+        requestId: request.id,
       });
       return;
     }
@@ -201,8 +210,10 @@ export function registerAdminOidcRoutes(
     const providerError = callbackUrl.searchParams.get('error');
     if (providerError) {
       appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, oidcConfig));
-      reply.status(400).send({
-        error: callbackUrl.searchParams.get('error_description') ?? providerError,
+      sendApiError(reply, {
+        statusCode: 400,
+        message: callbackUrl.searchParams.get('error_description') ?? providerError,
+        requestId: request.id,
       });
       return;
     }
@@ -243,8 +254,10 @@ export function registerAdminOidcRoutes(
         route: ADMIN_OIDC_CALLBACK_PATH,
       }, 'Failed to complete admin OIDC login flow');
       appendSetCookieHeader(reply, expireAdminCookie(ADMIN_OIDC_LOGIN_COOKIE_NAME, oidcConfig));
-      reply.status(400).send({
-        error: 'OIDC login failed',
+      sendApiError(reply, {
+        statusCode: 400,
+        message: 'OIDC login failed',
+        requestId: request.id,
       });
     }
   });

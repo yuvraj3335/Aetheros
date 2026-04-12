@@ -7,6 +7,7 @@ import {
   capabilitiesQueryOptions,
   configHistoryQueryOptions,
   configQueryOptions,
+  createSyntheticApiErrorResponse,
   createRule,
   deleteRule,
   healthQueryOptions,
@@ -175,9 +176,7 @@ async function asSafeMutationResponse<TBody>(
     return {
       ok: false,
       status: 0,
-      body: {
-        error: error instanceof Error ? error.message : 'Request failed',
-      },
+      body: createSyntheticApiErrorResponse(error instanceof Error ? error.message : 'Request failed'),
     };
   }
 }

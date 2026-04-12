@@ -1767,7 +1767,13 @@ describe('remote logging delivery integration', () => {
         }),
       );
       expect(rejectedPurgeRes.statusCode).toBe(400);
-      expect(JSON.parse(rejectedPurgeRes.body).error).toContain('confirmPurge=true');
+      expect(JSON.parse(rejectedPurgeRes.body)).toEqual(expect.objectContaining({
+        error: expect.objectContaining({
+          code: 'bad_request',
+          requestId: expect.any(String),
+          message: expect.stringContaining('confirmPurge=true'),
+        }),
+      }));
 
       const replayRes = await httpRequest(
         `${adminUrl}/plugins/logging/runtime/actions/replay`,

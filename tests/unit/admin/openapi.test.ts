@@ -8,6 +8,7 @@ import {
 } from '../../../src/config/schema.js';
 import type { Plugin } from '../../../src/plugins/plugin.interface.js';
 import { PluginRegistry } from '../../../src/plugins/registry.js';
+import { expectApiErrorResponse } from './admin-api.helpers.js';
 
 function createBaseConfig(): AetherosConfig {
   return {
@@ -783,6 +784,49 @@ describe('admin OpenAPI integration', () => {
     });
   });
 
+  it('documents structured API error envelopes with machine-readable codes and request IDs', async () => {
+    const res = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      components: {
+        schemas: {
+          ApiErrorCode: {
+            type: 'string',
+            enum: expect.arrayContaining([
+              'bad_request',
+              'unauthorized',
+              'forbidden',
+              'not_found',
+              'rate_limited',
+              'internal_error',
+            ]),
+          },
+          ApiErrorDetail: {
+            type: 'object',
+            required: ['code', 'message', 'requestId'],
+            additionalProperties: false,
+            properties: {
+              code: { $ref: '#/components/schemas/ApiErrorCode' },
+              message: { type: 'string' },
+              requestId: expect.objectContaining({
+                type: 'string',
+              }),
+            },
+          },
+          ApiErrorResponse: {
+            type: 'object',
+            required: ['error'],
+            additionalProperties: false,
+            properties: {
+              error: { $ref: '#/components/schemas/ApiErrorDetail' },
+            },
+          },
+        },
+      },
+    });
+  });
+
   it('documents audit history filters and pagination metadata', async () => {
     const res = await admin.fastify.inject({ method: 'GET', url: '/api-docs/json' });
 
@@ -838,8 +882,9 @@ describe('admin OpenAPI integration', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({
-      error: 'Query parameter "statusMin" must be an integer',
+    expectApiErrorResponse(res.json(), {
+      code: 'bad_request',
+      message: 'Query parameter "statusMin" must be an integer',
     });
   });
 
@@ -850,8 +895,9 @@ describe('admin OpenAPI integration', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({
-      error: 'Query parameter "unexpected" is not supported',
+    expectApiErrorResponse(res.json(), {
+      code: 'bad_request',
+      message: 'Query parameter "unexpected" is not supported',
     });
   });
 
@@ -946,8 +992,9 @@ describe('admin OpenAPI integration', () => {
     });
 
     expect(apply.statusCode).toBe(400);
-    expect(apply.json()).toEqual({
-      error: 'Request body field "config" is required',
+    expectApiErrorResponse(apply.json(), {
+      code: 'bad_request',
+      message: 'Request body field "config" is required',
     });
   });
 
@@ -958,10 +1005,11 @@ describe('admin OpenAPI integration', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toMatchObject({
-      error: expect.stringContaining('Query parameter'),
+    expectApiErrorResponse(res.json(), {
+      code: 'bad_request',
+      message: /Query parameter/,
     });
-    expect(res.json().error).toContain('"from"');
+    expect(res.json().error.message).toContain('"from"');
   });
 
   it('rejects OpenAPI specs that exceed the YAML alias safety limit', async () => {

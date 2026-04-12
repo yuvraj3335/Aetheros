@@ -12,6 +12,7 @@ import {
   useLoggingPluginQuery,
   useSetLoggingPluginEnabledMutation,
 } from '../hooks/use-operator-data.js';
+import { readApiErrorMessage } from '../lib/api.js';
 import { getOperatorRouteLabel } from '../navigation-model.js';
 import {
   BUTTON_ROW_CLASS,
@@ -291,9 +292,7 @@ export function CapabilitiesPage(): JSX.Element {
 
       if (!response.ok) {
         pushToast(
-          response.body && 'error' in response.body
-            ? response.body.error
-            : control.errorMessage ?? `Failed to update ${capabilityName}.`,
+          readApiErrorMessage(response.body) ?? control.errorMessage ?? `Failed to update ${capabilityName}.`,
           'error',
         );
         return;

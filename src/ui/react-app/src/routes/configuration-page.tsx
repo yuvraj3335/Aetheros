@@ -17,7 +17,7 @@ import {
   useUpdateGlobalConfigMutation,
 } from '../hooks/use-operator-data.js';
 import { OperationsPageTemplate } from '../components/page-templates.js';
-import { ApiError, api, hubInstancesQueryOptions } from '../lib/api.js';
+import { ApiError, api, hubInstancesQueryOptions, readApiErrorMessage } from '../lib/api.js';
 import { buildConfigValidationLineAnnotations } from '../lib/config-validation-annotations.js';
 import { downloadTextFile, parseJsonText } from '../lib/logging-config.js';
 import { cn, formatBytes, formatMs, formatNumber, formatRelativeTime, formatTime } from '../lib/format.js';
@@ -724,7 +724,7 @@ export function ConfigurationPage(): JSX.Element {
       setChangeSummary('');
       pushToast('Logging config applied.', 'success');
     } else {
-      pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to apply config', 'error');
+      pushToast(readApiErrorMessage(response.body) ?? 'Failed to apply config', 'error');
     }
   };
 
@@ -918,7 +918,7 @@ export function ConfigurationPage(): JSX.Element {
       setChangeSummary('');
       pushToast('Rollback applied.', 'success');
     } else {
-      pushToast(response.body && 'error' in response.body ? response.body.error : 'Rollback failed', 'error');
+      pushToast(readApiErrorMessage(response.body) ?? 'Rollback failed', 'error');
     }
   };
 
@@ -960,7 +960,7 @@ export function ConfigurationPage(): JSX.Element {
       return;
     }
 
-    pushToast(response.body && 'error' in response.body ? response.body.error : 'Failed to update proxy timeout', 'error');
+    pushToast(readApiErrorMessage(response.body) ?? 'Failed to update proxy timeout', 'error');
   };
 
   const downloadSelectedExport = async () => {

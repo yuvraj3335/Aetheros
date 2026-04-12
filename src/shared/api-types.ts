@@ -69,7 +69,22 @@ type Generated = components['schemas'];
 type AssertTrue<T extends true> = T;
 type IsAssignable<Left, Right> = [Left] extends [Right] ? true : false;
 
+export type ApiErrorCode = Generated['ApiErrorCode'];
+
+export interface ApiErrorDetail {
+  code: ApiErrorCode;
+  message: string;
+  requestId: string;
+}
+
+export interface ApiErrorResponse {
+  error: ApiErrorDetail;
+}
+
 export type GeneratedContractAssertions = [
+  AssertTrue<IsAssignable<Generated['ApiErrorCode'], ApiErrorCode>>,
+  AssertTrue<IsAssignable<Generated['ApiErrorDetail'], ApiErrorDetail>>,
+  AssertTrue<IsAssignable<Generated['ApiErrorResponse'], ApiErrorResponse>>,
   AssertTrue<IsAssignable<Generated['HealthResponse'], HealthResponse>>,
   AssertTrue<IsAssignable<Generated['AdminHubHeartbeatPayload'], AdminHubHeartbeatPayload>>,
   AssertTrue<IsAssignable<Generated['HubInstanceHealthSummary'], HubInstanceHealthSummary>>,
@@ -107,10 +122,6 @@ export type GeneratedContractAssertions = [
   AssertTrue<IsAssignable<AuditEntriesResponse, Generated['AuditEntriesResponse']>>,
   AssertTrue<IsAssignable<AdminKeysListResponse, Generated['AdminKeysListResponse']>>,
 ];
-
-export interface ApiErrorResponse {
-  error: string;
-}
 
 export interface HealthResponse {
   status: 'ok';

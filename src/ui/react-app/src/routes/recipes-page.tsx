@@ -24,6 +24,7 @@ import {
   STACK_TIGHT_CLASS,
   TEXT_LINK_CLASS,
 } from '../lib/ui-classnames.js';
+import { readApiErrorMessage } from '../lib/api.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import type { RecipesResponse } from '../types/api.js';
 
@@ -282,9 +283,7 @@ export function RecipesPage(): JSX.Element {
     }
 
     pushToast(
-      response.body && 'error' in response.body
-        ? response.body.error
-        : `Failed to apply ${recipe.name} recipe`,
+      readApiErrorMessage(response.body) ?? `Failed to apply ${recipe.name} recipe`,
       'error',
     );
   };

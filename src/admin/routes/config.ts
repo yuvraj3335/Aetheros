@@ -15,6 +15,7 @@ import {
   buildAdminMutationAuditContext,
   resolveAdminAuditAction,
 } from '../audit-log.js';
+import { sendApiError } from '../api-errors.js';
 import { getAdminRouteSchema } from '../openapi.js';
 import type { ConfigService } from '../services/config.js';
 import {
@@ -93,9 +94,10 @@ export function registerConfigRoutes(
   }, async (request, reply) => {
     const body = request.body;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return reply.status(400).send({
-        error: 'Request body must be a JSON object',
-      } satisfies ApiErrorResponse);
+      return sendApiError(reply, {
+        statusCode: 400,
+        message: 'Request body must be a JSON object',
+      });
     }
 
     try {

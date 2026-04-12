@@ -7,6 +7,7 @@ import {
   useUpdateRuleMutation,
 } from '../hooks/use-operator-data.js';
 import { parseJsonText } from '../lib/logging-config.js';
+import { readApiErrorMessage } from '../lib/api.js';
 import { cn, formatRelativeTime } from '../lib/format.js';
 import { BUTTON_ROW_CLASS } from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
@@ -158,7 +159,7 @@ export function RulesWorkspace({ className }: { className?: string } = {}): JSX.
       return;
     }
 
-    pushToast(response.body && 'error' in response.body ? response.body.error : 'Delete failed', 'error');
+    pushToast(readApiErrorMessage(response.body) ?? 'Delete failed', 'error');
   };
 
   const submitRule = async () => {
@@ -181,7 +182,7 @@ export function RulesWorkspace({ className }: { className?: string } = {}): JSX.
       pushToast(`Rule ${ruleDraft.mode === 'create' ? 'created' : 'updated'}.`, 'success');
       setRuleDraft(DEFAULT_RULE_DRAFT);
     } else {
-      pushToast(response.body && 'error' in response.body ? response.body.error : 'Rule update failed', 'error');
+      pushToast(readApiErrorMessage(response.body) ?? 'Rule update failed', 'error');
     }
   };
 
@@ -256,7 +257,7 @@ export function RulesWorkspace({ className }: { className?: string } = {}): JSX.
                             setTestResult(response.body);
                           } else {
                             setTestResult(null);
-                            pushToast(response.body && 'error' in response.body ? response.body.error : 'Rule test failed', 'error');
+                            pushToast(readApiErrorMessage(response.body) ?? 'Rule test failed', 'error');
                           }
                           setRuleTestId(null);
                         }}

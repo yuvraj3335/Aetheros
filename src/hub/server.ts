@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
+import { registerApiErrorHandling, sendApiError } from '../admin/api-errors.js';
 import { matchesIfNoneMatch } from '../admin/http-cache.js';
 import { getAdminRouteSchema } from '../admin/openapi.js';
 import { createUiService } from '../admin/services/ui.js';
@@ -165,6 +166,9 @@ export class HubServer {
       },
     });
 
+    registerApiErrorHandling(this.app, this.options.logger, {
+      notFoundMessage: 'Fleet hub route not found',
+    });
     registerOperatorUiStatic(this.app);
     this.registerRoutes();
   }
@@ -242,8 +246,9 @@ export class HubServer {
     }, async (request, reply) => {
       const instance = this.registry.get(request.params.id);
       if (!instance) {
-        return reply.code(404).send({
-          error: `Hub instance "${request.params.id}" not found`,
+        return sendApiError(reply, {
+          statusCode: 404,
+          message: `Hub instance "${request.params.id}" not found`,
         });
       }
 
@@ -263,8 +268,9 @@ export class HubServer {
       try {
         hubPushRequest = resolveHubPushRequest(request.body);
       } catch (error) {
-        return reply.code(400).send({
-          error: getErrorMessage(error),
+        return sendApiError(reply, {
+          statusCode: 400,
+          message: getErrorMessage(error),
         });
       }
 
@@ -275,8 +281,9 @@ export class HubServer {
           hubPushRequest.content,
         );
       } catch (error) {
-        return reply.code(400).send({
-          error: `Failed to resolve fleet config payload: ${getErrorMessage(error)}`,
+        return sendApiError(reply, {
+          statusCode: 400,
+          message: `Failed to resolve fleet config payload: ${getErrorMessage(error)}`,
         });
       }
 

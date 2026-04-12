@@ -11,6 +11,7 @@ import {
 } from '../../fixtures/tls-assets.js';
 import {
   createAdminApiHarness,
+  expectApiErrorResponse,
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
@@ -599,8 +600,9 @@ describe('Admin API control plane', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({
-      error: `Request body field "proxy.timeout" must be <= ${MAX_PROXY_TIMEOUT_MS}`,
+    expectApiErrorResponse(res.json(), {
+      code: 'bad_request',
+      message: `Request body field "proxy.timeout" must be <= ${MAX_PROXY_TIMEOUT_MS}`,
     });
     expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
   });
@@ -762,8 +764,9 @@ service:
     });
 
     expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({
-      error: 'Internal server error',
+    expectApiErrorResponse(res.json(), {
+      code: 'internal_error',
+      message: 'Internal server error',
     });
     expect(res.body).not.toContain('database password leaked');
     expect(res.body).not.toContain('super-secret');

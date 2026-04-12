@@ -21,6 +21,7 @@ import {
   useRulesQuery,
   useSetLoggingPluginEnabledMutation,
 } from './hooks/use-operator-data.js';
+import { readApiErrorMessage } from './lib/api.js';
 import { formatUptime } from './lib/format.js';
 import { getPageLearnContext } from './lib/learn.js';
 import { buildSetupProgress } from './lib/setup-progress.js';
@@ -250,9 +251,7 @@ export function AppShell(): JSX.Element {
 
     if (!response.ok) {
       pushToast(
-        response.body && 'error' in response.body
-          ? response.body.error
-          : `Failed to ${nextEnabled ? 'enable' : 'disable'} logging`,
+        readApiErrorMessage(response.body) ?? `Failed to ${nextEnabled ? 'enable' : 'disable'} logging`,
         'error',
       );
       return;

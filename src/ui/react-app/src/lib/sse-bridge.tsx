@@ -8,7 +8,7 @@ import type {
   OperatorUiSseEventMap,
 } from '../../../../shared/api-types.js';
 import { reportAdminAuthFailure, useAdminAuthState } from './admin-auth.js';
-import { OPERATOR_QUERY_KEYS } from './api.js';
+import { OPERATOR_QUERY_KEYS, readApiErrorMessage } from './api.js';
 import { collectDestinationRecords } from './runtime.js';
 import { useOperatorUiState } from './ui-state.js';
 
@@ -399,9 +399,9 @@ function connectAuthenticatedSse(options: {
 
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
-          const body = await response.json().catch(() => null) as { error?: string } | null;
+          const body = await response.json().catch(() => null);
           reportAdminAuthFailure({
-            message: body?.error ?? 'Admin API authentication required via API key',
+            message: readApiErrorMessage(body) ?? 'Admin API authentication required via API key',
           });
         }
         options.onError();

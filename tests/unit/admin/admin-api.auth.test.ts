@@ -13,6 +13,7 @@ import {
 } from '../../fixtures/tls-assets.js';
 import {
   createAdminApiHarness,
+  expectApiErrorResponse,
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
@@ -334,8 +335,9 @@ describe('Admin API auth', () => {
       },
     });
     expect(unauthenticated.statusCode).toBe(401);
-    expect(unauthenticated.json()).toEqual({
-      error: 'Admin API authentication required via API key',
+    expectApiErrorResponse(unauthenticated.json(), {
+      code: 'unauthorized',
+      message: 'Admin API authentication required via API key',
     });
     expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -389,8 +391,9 @@ describe('Admin API auth', () => {
       });
 
       expect(unauthenticated.statusCode).toBe(401);
-      expect(unauthenticated.json()).toEqual({
-        error: 'Admin API authentication required via API key',
+      expectApiErrorResponse(unauthenticated.json(), {
+        code: 'unauthorized',
+        message: 'Admin API authentication required via API key',
       });
       expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
       expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
@@ -467,8 +470,9 @@ service:
       payload,
     });
     expect(unauthenticated.statusCode).toBe(401);
-    expect(unauthenticated.json()).toEqual({
-      error: 'Admin API authentication required via API key',
+    expectApiErrorResponse(unauthenticated.json(), {
+      code: 'unauthorized',
+      message: 'Admin API authentication required via API key',
     });
 
     const authenticated = await harness.admin.fastify.inject({
@@ -600,8 +604,9 @@ service:
 
       expect(response.statusCode).toBe(401);
       expect(response.headers['www-authenticate']).toBe('API-Key error="expired"');
-      expect(response.json()).toEqual({
-        error: 'Admin API authentication required via API key',
+      expectApiErrorResponse(response.json(), {
+        code: 'unauthorized',
+        message: 'Admin API authentication required via API key',
       });
       expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
     } finally {
@@ -766,8 +771,9 @@ service:
     });
 
     expect(response.statusCode).toBe(403);
-    expect(response.json()).toEqual({
-      error: 'Admin API requires an admin-scoped credential for this operation',
+    expectApiErrorResponse(response.json(), {
+      code: 'forbidden',
+      message: 'Admin API requires an admin-scoped credential for this operation',
     });
     expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
     expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
@@ -841,8 +847,9 @@ service:
     });
 
     expect(response.statusCode).toBe(401);
-    expect(response.json()).toEqual({
-      error: 'Admin API authentication required via Bearer token or OIDC session',
+    expectApiErrorResponse(response.json(), {
+      code: 'unauthorized',
+      message: 'Admin API authentication required via Bearer token or OIDC session',
     });
     expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
     expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
@@ -907,8 +914,9 @@ service:
       },
     });
     expect(mutationRes.statusCode).toBe(401);
-    expect(mutationRes.json()).toEqual({
-      error: 'Admin API authentication required via Bearer token or OIDC session',
+    expectApiErrorResponse(mutationRes.json(), {
+      code: 'unauthorized',
+      message: 'Admin API authentication required via Bearer token or OIDC session',
     });
     expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
     expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
@@ -981,8 +989,9 @@ service:
       },
     });
     expect(mutationRes.statusCode).toBe(403);
-    expect(mutationRes.json()).toEqual({
-      error: 'Admin API requires an admin-scoped credential for this operation',
+    expectApiErrorResponse(mutationRes.json(), {
+      code: 'forbidden',
+      message: 'Admin API requires an admin-scoped credential for this operation',
     });
     expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
     expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
@@ -1085,8 +1094,9 @@ service:
       },
     });
     expect(mutationRes.statusCode).toBe(403);
-    expect(mutationRes.json()).toEqual({
-      error: 'Admin API requires an admin-scoped credential for this operation',
+    expectApiErrorResponse(mutationRes.json(), {
+      code: 'forbidden',
+      message: 'Admin API requires an admin-scoped credential for this operation',
     });
     expect(harness.proxyUpdateSpy).not.toHaveBeenCalled();
     expect(harness.adminAuditLogger.info).toHaveBeenCalledWith(
@@ -1176,8 +1186,9 @@ service:
 
     const throttled = await harness.admin.fastify.inject(requestOptions);
     expect(throttled.statusCode).toBe(429);
-    expect(throttled.json()).toEqual({
-      error: 'Too many failed authentication attempts. Try again later.',
+    expectApiErrorResponse(throttled.json(), {
+      code: 'rate_limited',
+      message: 'Too many failed authentication attempts. Try again later.',
     });
     expect(throttled.headers['retry-after']).toBeDefined();
     expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(
@@ -1253,8 +1264,9 @@ service:
 
     const throttled = await harness.admin.fastify.inject({ method: 'GET', url: '/metrics/alerts' });
     expect(throttled.statusCode).toBe(429);
-    expect(throttled.json()).toEqual({
-      error: 'Admin API rate limit exceeded. Try again later.',
+    expectApiErrorResponse(throttled.json(), {
+      code: 'rate_limited',
+      message: 'Admin API rate limit exceeded. Try again later.',
     });
     expect(throttled.headers['retry-after']).toBeDefined();
     expect(harness.adminAuditLogger.warn).toHaveBeenCalledWith(

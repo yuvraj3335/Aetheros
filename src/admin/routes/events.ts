@@ -16,6 +16,7 @@ import {
   buildAdminMutationAuditContext,
   resolveAdminAuditAction,
 } from '../audit-log.js';
+import { sendApiError } from '../api-errors.js';
 import { getAdminRouteSchema } from '../openapi.js';
 import type { PluginService } from '../services/plugins.js';
 import type { EventsService } from '../services/events.js';
@@ -98,9 +99,10 @@ export function registerEventRoutes(
   }, async (request, reply) => {
     const body = request.body;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return reply.code(400).send({
-        error: 'Simulation request body must be a JSON object',
-      } satisfies ApiErrorResponse);
+      return sendApiError(reply, {
+        statusCode: 400,
+        message: 'Simulation request body must be a JSON object',
+      });
     }
 
     try {
@@ -118,9 +120,10 @@ export function registerEventRoutes(
   }, async (request, reply) => {
     const body = request.body;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return reply.code(400).send({
-        error: 'Privacy preview request body must be a JSON object',
-      } satisfies ApiErrorResponse);
+      return sendApiError(reply, {
+        statusCode: 400,
+        message: 'Privacy preview request body must be a JSON object',
+      });
     }
 
     try {

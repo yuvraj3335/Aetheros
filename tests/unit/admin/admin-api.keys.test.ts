@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAdminKeyStore } from '../../../src/admin/key-store.js';
 import {
   createAdminApiHarness,
+  expectApiErrorResponse,
   type AdminApiHarness,
 } from './admin-api.helpers.js';
 
@@ -154,8 +155,9 @@ describe('Admin API key routes', () => {
       headers: bearerHeaders(viewerOnlyKey.plaintextKey),
     });
     expect(forbidden.statusCode).toBe(403);
-    expect(forbidden.json()).toEqual({
-      error: 'Admin API requires a manage:keys-scoped or admin credential for this operation',
+    expectApiErrorResponse(forbidden.json(), {
+      code: 'forbidden',
+      message: 'Admin API requires a manage:keys-scoped or admin credential for this operation',
     });
   });
 
@@ -205,8 +207,9 @@ describe('Admin API key routes', () => {
     });
     expect(rejected.statusCode).toBe(401);
     expect(rejected.headers['www-authenticate']).toBeUndefined();
-    expect(rejected.json()).toEqual({
-      error: 'Admin API authentication required via API key',
+    expectApiErrorResponse(rejected.json(), {
+      code: 'unauthorized',
+      message: 'Admin API authentication required via API key',
     });
   });
 
@@ -322,8 +325,9 @@ describe('Admin API key routes', () => {
         headers: bearerHeaders(viewerOnlyKey.plaintextKey),
       });
       expect(forbiddenRotate.statusCode).toBe(403);
-      expect(forbiddenRotate.json()).toEqual({
-        error: 'Admin API requires a manage:keys-scoped or admin credential for this operation',
+      expectApiErrorResponse(forbiddenRotate.json(), {
+        code: 'forbidden',
+        message: 'Admin API requires a manage:keys-scoped or admin credential for this operation',
       });
     } finally {
       dateNowSpy.mockRestore();
@@ -343,8 +347,9 @@ describe('Admin API key routes', () => {
     });
 
     expect(rotateRes.statusCode).toBe(409);
-    expect(rotateRes.json()).toEqual({
-      error: 'Admin API key "ops-primary" is managed by admin.auth.apiKeys and must be rotated in config',
+    expectApiErrorResponse(rotateRes.json(), {
+      code: 'conflict',
+      message: 'Admin API key "ops-primary" is managed by admin.auth.apiKeys and must be rotated in config',
     });
   });
 });
