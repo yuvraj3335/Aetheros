@@ -61,6 +61,12 @@
 | P82-T4 | `SECURITY.md`, tracked CycloneDX SBOM, CI audit reporting, and dependency update policy | 2026-04-10 |
 | P82-T5 | Trusted mTLS client certificates now authenticate as `viewer` by default; only certificates with `OU=admin` gain admin-scoped mutation access while preserving CN-based actor audit trails | 2026-04-11 |
 
+## Documentation Consistency and Staleness Cleanup (P83)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P83 | Marked the V1 architecture problem section as historical, consolidated operator design-quality cross-references onto `docs/UI_BACKEND_ARCHITECTURE.md` Section 11.3, removed the last active-doc legacy operator UI path reference, and moved the architecture doc's embedded change-log comments into an appendix so the body reads as current-state guidance | 2026-04-12 |
+
 ## Test Coverage Expansion (P84)
 
 | Phase | What shipped | Completed |

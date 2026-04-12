@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-12
-> **Current Phase:** P83 — Documentation consistency and staleness cleanup
-> **Current Task:** P83-T3 — Stale path and change-log cleanup
-> **Overall Status:** 14 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P95 — Code quality and maintainability hardening
+> **Current Task:** P95-T1 — Rules engine ReDoS + regex caching
+> **Overall Status:** 13 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -13,7 +13,7 @@
 | Phase | Name | Pending Tasks |
 |-------|------|---------------|
 | P82 | Enterprise security posture — SBOM/supply chain | 0 |
-| P83 | Documentation consistency and staleness cleanup | 1 |
+| P83 | Documentation consistency and staleness cleanup | 0 |
 | P84 | Test coverage expansion for enterprise scenarios | 0 |
 | P85 | Core proxy and admin concurrency/safety hardening | 0 |
 | P86 | Logging delivery reliability and safety hardening | 0 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 14 |
+| Total | Active roadmap | 13 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P83-T3 Stale path and change-log cleanup | done | 2026-04-12 | 2026-04-12 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `rg -n "src/ui/operator-ui|<!--" docs/UI_BACKEND_ARCHITECTURE.md`; `npm run lint`; `npm run build` | Removed the last active-doc legacy operator UI path reference, moved the embedded architecture change-log comments into a dedicated appendix, advanced the roadmap to `P95-T1`, and closed the `P83` documentation-cleanup phase. |
 | P107-T2 Config validation + rule engine metrics | done | 2026-04-12 | 2026-04-12 | `src/{admin/{bootstrap,context,services/{config,metrics,plugins,rules}}.ts,cli/commands/start.ts,config/loader.ts,core/{policy-resolution,server}.ts,telemetry/runtime-metrics.ts}`, `tests/{integration/admin-api.test.ts,unit/{admin/admin-api.metrics.test.ts,cli/start-command.test.ts,core/{runtime-metrics,server-config}.test.ts}}` | `npx vitest run tests/unit/core/runtime-metrics.test.ts tests/unit/core/server-config.test.ts tests/unit/admin/admin-api.metrics.test.ts tests/unit/cli/start-command.test.ts tests/integration/admin-api.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a shared runtime metrics collector for config/rule observability, recorded bootstrap config-load and validation failures plus per-request rule-evaluation latency and logging-policy cache hits/misses, counted successful config apply/rollback mutations across the admin control plane, and exported the new series through `/metrics`, `/metrics/json`, and the existing `metrics-snapshot` SSE payload path. |
 | P107-T1 Request/response metrics aggregation + export | done | 2026-04-12 | 2026-04-12 | `src/{core/{context,pipeline,proxy,request-metrics,server}.ts,admin/{bootstrap,context,services/metrics}.ts,cli/commands/start.ts,plugins/logging/simulation.ts}`, `tests/{integration/admin-api.test.ts,unit/{admin/admin-api.metrics.test.ts,core/{body-handling,context,hook-timeout,pipeline,request-metrics}.test.ts,plugins/logging/{plugin-hooks,plugin-lifecycle,plugin-test-helpers,processors}.test.ts}}` | `npx vitest run tests/unit/core/request-metrics.test.ts tests/unit/core/context.test.ts tests/unit/core/pipeline.test.ts tests/unit/admin/admin-api.metrics.test.ts`; `npx vitest run tests/integration/admin-api.test.ts`; `npx vitest run tests/unit/cli/start-command.test.ts`; `npm run lint`; `npm run build`; `npm test` | Added a bounded proxy-side request metrics collector for request rate, latency/body-size distributions, error-category totals, and per-hook timings; merged the new series into `/metrics`, `/metrics/json`, and the existing `metrics-snapshot` SSE payload; and verified the export fills with live proxied traffic without introducing high-cardinality labels. |
 | P83-T2 Cross-reference numbering deduplication | done | 2026-04-12 | 2026-04-12 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `rg -n "§11\\.3\\.1|MASTER_PLAN Section 11|docs/UI_BACKEND_ARCHITECTURE\\.md §11\\.3|only operator design-quality source of truth" docs/MASTER_PLAN.md docs/PROGRESS_TRACKER.md docs/UI_BACKEND_ARCHITECTURE.md`; `npm run lint`; `npm run build` | Removed the stale roadmap wording that implied a duplicate MASTER_PLAN Section 11 source, clarified that `docs/UI_BACKEND_ARCHITECTURE.md` §11.3 is the sole operator design-quality reference, and advanced the active task to `P83-T3` without changing runtime code. |
@@ -143,7 +144,7 @@
 |------|--------|-----|-------|
 | P83-T1 UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | done | — | Section 3 is explicitly historical and the reusable agent prompt now treats P66/P68 as completed background, not future work |
 | P83-T2 Cross-reference numbering deduplication | done | P83-T1 | `docs/UI_BACKEND_ARCHITECTURE.md` §11.3 is now the only operator design-quality source of truth; roadmap docs point to it instead of implying a duplicate MASTER_PLAN section |
-| P83-T3 Stale path and change-log cleanup | pending | P83-T2 | Old `src/ui/operator-ui/` paths; remaining HTML comment change entries in arch doc |
+| P83-T3 Stale path and change-log cleanup | done | P83-T2 | Removed the last active-doc legacy UI path reference and moved the architecture body’s embedded change-log comments into an appendix |
 
 ### P94 — Dependency Security Patching
 
