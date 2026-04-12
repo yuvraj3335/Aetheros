@@ -98,6 +98,47 @@
   --weight-secondary-label: var(--weight-role-label);
 }
 
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs {
+  display: block;
+  background: transparent;
+  color: var(--text-soft);
+}
+
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-comment,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-quote,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-punctuation,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-operator {
+  color: var(--text-muted);
+}
+
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-keyword,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-meta,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-selector-tag,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-type {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-attr,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-attribute,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-property,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-title {
+  color: var(--accent-deep);
+}
+
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-string,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-template-variable,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-section {
+  color: var(--success);
+}
+
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-number,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-literal,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-symbol,
+:where([data-slot="code-block"], [data-slot="config-viewer"]) .hljs-bullet {
+  color: var(--warning);
+}
+
 @media (max-width: 720px) {
   :root {
     --shell-inline-padding: 1rem;

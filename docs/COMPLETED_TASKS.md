@@ -121,6 +121,12 @@
 |-------|-------------|-----------|
 | P97 | Closed the performance phase by keeping the logging policy-resolution cache regression in place, replacing the old ad hoc benchmark smoke test with a real proxy/body-buffering/plugin-pipeline/rule-scaling suite, and documenting the first local baseline in `docs/PERFORMANCE_BASELINE.md` | 2026-04-12 |
 
+## API and UI Polish (P98)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P98 | Closed the API/UI polish phase by standardizing the admin and fleet-hub error envelope and adding scoped `highlight.js`-powered syntax highlighting to the shared code/config viewers so config previews, history payloads, event inspector evidence, simulator output, and Learn request/response previews render with syntax color without changing the existing layout | 2026-04-12 |
+
 ## Observability Metrics (P107)
 
 | Phase | What shipped | Completed |

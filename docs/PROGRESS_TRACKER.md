@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-12
-> **Current Phase:** P98 — API and UI Polish (functional tasks only)
-> **Current Task:** P98-T4 — Syntax highlighting in CodeBlock
-> **Overall Status:** 2 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P126 — Actual bugs and integration gaps (remaining)
+> **Current Task:** P126-T2 — E2E authenticated mutations
+> **Overall Status:** 1 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -23,7 +23,7 @@
 | P95 | Code quality and maintainability hardening | 0 |
 | P96 | Developer tooling and lint hardening | 0 |
 | P97 | Performance optimization | 0 |
-| P98 | API error standardization + syntax highlighting | 1 |
+| P98 | API error standardization + syntax highlighting | 0 |
 | P107 | Observability metrics and monitoring foundation | 0 |
 | P108 | Deployment manifest and build hardening | 0 |
 | P109 | Config validation and input safety hardening | 0 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 2 |
+| Total | Active roadmap | 1 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P98-T4 Syntax highlighting in CodeBlock | done | 2026-04-12 | 2026-04-12 | `package{,-lock}.json`, `src/ui/react-app/src/{components/ui.tsx,styles.css}`, `tests/unit/ui-react/{operator-ui-pages,shared-ui-components}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/shared-ui-components.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run lint`; `npm run build`; `npm test` | Added a scoped `highlight.js` core integration to the shared `CodeBlock` and `ConfigViewer` renderers, inferred JSON/YAML/HTTP/plaintext languages from existing viewer metadata so config previews, history payloads, event inspector evidence, simulator output, and Learn request/response previews all inherit syntax coloring without page-specific logic, and refreshed the UI/browser regressions to assert rendered content through highlighted markup instead of brittle raw-text nodes. |
 | P109-T2 CLI TLS verification + URL validation | done | 2026-04-12 | 2026-04-12 | `src/cli/{admin-api-command-options,api-client,fleet,url-validation,commands/{config,plugins,start,status}}.ts`, `tests/unit/cli/{api-client,fleet-command,start-command,status-command}.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/cli/*.test.ts tests/integration/hub-server.test.ts`; `npm run lint`; `npm run build`; `npm test` | Made HTTPS admin requests explicitly verify certificates unless `--insecure` is supplied, added validated `--admin-url` overrides plus quick-start/admin URL checks across CLI and fleet flows, and taught the shared CLI admin client to surface the nested `{ error: { message } }` envelope without regressing hub or browser validation. |
 | P97-T3 Benchmarking suite | done | 2026-04-12 | 2026-04-12 | `benchmarks/run.ts`, `package.json`, `tsconfig.json`, `tests/unit/{benchmarks/run,packaging/{npm-package,typescript-toolchain}}.test.ts`, `docs/{MASTER_PLAN,PERFORMANCE_BASELINE,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/benchmarks/run.test.ts tests/unit/packaging/npm-package.test.ts tests/unit/packaging/typescript-toolchain.test.ts`; `npm run benchmark`; `npm run benchmark:policy-cache`; `npm run lint`; `npm run build`; `npm test` | Replaced the old ad hoc benchmark smoke test with a real proxy/plugin/rule suite that measures proxy throughput, buffered-body overhead, plugin-pipeline latency, and 10/100/500-rule matching with percentile reporting, wired it into `npm run benchmark`, and recorded the first local baseline in `docs/PERFORMANCE_BASELINE.md`. |
 | P97-T1 Policy resolution caching | done | 2026-04-12 | 2026-04-12 | `package.json`, `benchmarks/policy-resolution-cache.ts`, `src/{core/{policy-resolution,server}.ts,plugins/{logging/plugin-lifecycle,registry}.ts}`, `tests/{e2e/operator-ui.spec.ts,integration/{logging-v4,rules-pipeline}.test.ts,unit/{admin/admin-api.metrics,core/policy-resolution,plugins/logging/plugin-lifecycle}.test.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run benchmark:policy-cache`; `npm run lint`; `npm run build`; `npm test` | Added a shared logging-policy LRU cache across repeated request matches, reused the request-resolved policy inside the logging hook lifecycle, switched invalidation to live config generations so hot reloads stop serving stale policies while the previous runtime is still closing, and locked the behavior with focused runtime plus browser regressions alongside the dedicated steady-traffic benchmark gate. |
@@ -190,7 +191,6 @@
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
 | P98-T3 API error standardization + request ID | done | — | Admin and fleet-hub JSON failures now return `{ error: { code, message, requestId } }`, the OpenAPI/shared/generated contracts publish the machine-readable enum/detail schemas, and UI plus downstream tests consume the nested envelope. |
-| P98-T4 Syntax highlighting in CodeBlock | pending | P98-T3 | `ui.tsx:232-244` — `data-language` attr but no highlighting library |
 
 ### P107 — Observability Metrics
 
@@ -258,7 +258,7 @@ Expiry, scopes, rotation, revocation. Backward-compatible: existing config-file 
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P126-T2 E2E tests for authenticated mutating workflows | pending | — | No test covers full auth mutations or 401 mid-session recovery |
+| P126-T2 E2E authenticated mutations | pending | — | No test covers full auth mutations or 401 mid-session recovery |
 
 ### P128 — Slice-by-Slice Quality Audit and Remediation
 

@@ -1197,8 +1197,8 @@ describe('React operator UI pages', () => {
     expect(await screen.findByText('Entry HMAC')).toBeInTheDocument();
     expect(screen.getByText('Before')).toBeInTheDocument();
     expect(screen.getByText('After')).toBeInTheDocument();
-    expect(screen.getByText(/"timeout": 30000/)).toBeInTheDocument();
-    expect(screen.getByText(/"timeout": 5000/)).toBeInTheDocument();
+    expect(document.body).toHaveTextContent(/"timeout"\s*:\s*30000/);
+    expect(document.body).toHaveTextContent(/"timeout"\s*:\s*5000/);
   });
 
   it('filters the audit history by actor and date window', async () => {
@@ -1410,7 +1410,7 @@ describe('React operator UI pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run GET /health' }));
 
     expect(await screen.findByText('200 OK')).toBeInTheDocument();
-    expect(screen.getAllByText(/"status": "ok"/).length).toBeGreaterThan(0);
+    expect(document.body).toHaveTextContent(/"status"\s*:\s*"ok"/);
   });
 
   it('uses the stored admin key when the Learn API explorer runs an auth-protected endpoint', async () => {
@@ -1690,8 +1690,9 @@ describe('React operator UI pages', () => {
     const selectedPayloadPanel = screen.getByText('Shaped payload').closest('[data-slot="config-viewer"]');
     expect(selectedPayloadPanel).not.toBeNull();
     expect(within(selectedPayloadPanel as HTMLElement).getByText(/upstream timeout/i)).toBeInTheDocument();
-    expect(within(selectedPayloadPanel as HTMLElement).getByText(/"tenant": "acme"/)).toBeInTheDocument();
+    expect(selectedPayloadPanel as HTMLElement).toHaveTextContent(/"tenant"\s*:\s*"acme"/);
     expect((selectedPayloadPanel as HTMLElement).querySelector('pre code')).not.toBeNull();
+    expect((selectedPayloadPanel as HTMLElement).querySelector('.hljs-attr')).not.toBeNull();
   });
 
   it('loads grouped event trends from the aggregate endpoint when the trends tab is opened', async () => {
@@ -1860,6 +1861,7 @@ describe('React operator UI pages', () => {
     const tabPanel = await screen.findByRole('tabpanel');
     expect(screen.getByRole('tab', { name: /Destination payload/i })).toHaveAttribute('aria-selected', 'true');
     expect(tabPanel).toHaveTextContent(/primary-http/);
+    expect(tabPanel.querySelector('.hljs-attr')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: /Canonical event/i }));
     await waitFor(() => {
@@ -2666,12 +2668,16 @@ describe('React operator UI pages', () => {
     expect(within(confirmedDialog).getByText(/Translated config draft/i)).toBeInTheDocument();
     fireEvent.click(within(confirmedDialog).getByRole('button', { name: 'Confirm import preview' }));
 
-    expect(await screen.findByText(/imported-fluentbit/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.body).toHaveTextContent(/imported-fluentbit/i);
+    });
     expect(await screen.findByText(/Generic HTTP outputs were skipped/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Load into editor' })).toBeEnabled();
 
     await chooseComboboxOption('Export format', 'Aetheros JSON');
-    expect(await screen.findByText(/"preset": "service"/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.body).toHaveTextContent(/"preset"\s*:\s*"service"/);
+    });
     expect(document.querySelector('[data-slot="config-viewer"]')).not.toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Load into editor' }));
@@ -2725,10 +2731,14 @@ describe('React operator UI pages', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Translate' }));
     const dialog = await screen.findByRole('dialog', { name: 'Review imported config diff' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm import preview' }));
-    expect(await screen.findByText(/"preset": "service"/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.body).toHaveTextContent(/"preset"\s*:\s*"service"/);
+    });
 
     await chooseComboboxOption('Export format', 'Aetheros JSON');
-    expect(await screen.findByText('{"preset":"service"}')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.body).toHaveTextContent(/\{"preset":"service"\}/);
+    });
     expect(screen.queryByRole('heading', { name: 'Advanced config hit an unexpected error' })).not.toBeInTheDocument();
   });
 
@@ -3318,5 +3328,6 @@ describe('React operator UI pages', () => {
 
     expect(summaryHeading.compareDocumentPosition(previewSection as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(previewSection).not.toBeNull();
+    expect((previewSection as HTMLElement).querySelector('.hljs-attr')).not.toBeNull();
   });
 });

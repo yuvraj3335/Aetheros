@@ -14,6 +14,7 @@ import {
   ButtonLink,
   Card,
   CodeBlock,
+  ConfigViewer,
   DataTable,
   DisclosureSection,
   EmptyState,
@@ -408,6 +409,32 @@ describe('shared UI components', () => {
     expect(codeBlock).toHaveAttribute('data-language', 'yaml');
     expect(codeBlock?.className).toContain('border-[var(--accent-border)]');
     expect(codeBlock?.querySelector('code')?.textContent).toContain('outputs:');
+  });
+
+  it('adds scoped syntax highlighting for shared code and config viewers while preserving plaintext fallback', () => {
+    const { container } = render(
+      <div>
+        <CodeBlock language="yaml" value={'outputs:\n  http:\n    - id: primary\n      enabled: true'} />
+        <ConfigViewer title="JSON preview" meta="JSON" value={'{"ready":true,"count":2}'} />
+        <ConfigViewer title="Request preview" meta="HTTP" value={'POST /events HTTP/1.1\ncontent-type: application/json\n\n{"ok":true}'} />
+        <ConfigViewer title="Secret" meta="Plaintext" value="sk-live-123" />
+      </div>,
+    );
+
+    const codeBlocks = Array.from(container.querySelectorAll('code'));
+    const yamlCode = codeBlocks.find((element) => element.textContent?.includes('outputs:'));
+    const jsonCode = codeBlocks.find((element) => element.textContent?.includes('"ready":true'));
+    const httpCode = codeBlocks.find((element) => element.textContent?.includes('POST /events HTTP/1.1'));
+    const plaintextCode = codeBlocks.find((element) => element.textContent?.includes('sk-live-123'));
+
+    expect(yamlCode).toHaveAttribute('data-highlighted', 'true');
+    expect(yamlCode?.querySelector('.hljs-attr')).not.toBeNull();
+    expect(jsonCode).toHaveAttribute('data-highlighted', 'true');
+    expect(jsonCode?.querySelector('.hljs-literal')).not.toBeNull();
+    expect(httpCode).toHaveAttribute('data-highlighted', 'true');
+    expect(httpCode?.querySelector('.hljs-keyword')).not.toBeNull();
+    expect(plaintextCode).toHaveAttribute('data-highlighted', 'true');
+    expect(plaintextCode?.querySelector('.hljs-string')).toBeNull();
   });
 
   it('certifies styles.css as Tailwind imports plus token variables only', () => {

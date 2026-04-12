@@ -9,6 +9,12 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import hljs from 'highlight.js/lib/core';
+import bashLanguage from 'highlight.js/lib/languages/bash';
+import httpLanguage from 'highlight.js/lib/languages/http';
+import jsonLanguage from 'highlight.js/lib/languages/json';
+import plaintextLanguage from 'highlight.js/lib/languages/plaintext';
+import yamlLanguage from 'highlight.js/lib/languages/yaml';
 import { Link, type LinkProps } from 'react-router-dom';
 import { useCapabilitiesQuery } from '../hooks/use-operator-data.js';
 import { buildCapabilityLearnMoreTo, findCapabilityHelp } from '../lib/capability-help.js';
@@ -96,6 +102,8 @@ type SelectOptionDescriptor = {
   value: string;
 };
 
+type SupportedCodeLanguage = 'bash' | 'http' | 'json' | 'plaintext' | 'yaml';
+
 const EMPTY_SELECT_VALUE = '__aetheros_empty_select__';
 const KEY_VALUE_LIST_CLASS = 'm-0 grid gap-4';
 const KEY_VALUE_ROW_CLASS = 'grid gap-4 min-[720px]:grid-cols-[minmax(0,160px)_1fr]';
@@ -113,11 +121,89 @@ const CODE_BLOCK_CLASS =
 const TEXT_AREA_CLASS =
   'w-full min-w-0 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-field)] px-4 py-2 text-[var(--text-soft)] caret-[var(--accent)] shadow-none transition-[background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] placeholder:text-[var(--text-placeholder)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent)] focus-visible:bg-[var(--bg-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none aria-invalid:border-[var(--error)] aria-invalid:ring-2 aria-invalid:ring-[var(--error-border)]';
 
+let highlightLanguagesRegistered = false;
+
 type FieldControlProps = {
   id?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean | 'true' | 'false';
 };
+
+function ensureHighlightLanguagesRegistered(): void {
+  if (highlightLanguagesRegistered) {
+    return;
+  }
+
+  hljs.registerLanguage('bash', bashLanguage);
+  hljs.registerLanguage('http', httpLanguage);
+  hljs.registerLanguage('json', jsonLanguage);
+  hljs.registerLanguage('plaintext', plaintextLanguage);
+  hljs.registerLanguage('yaml', yamlLanguage);
+  hljs.registerLanguage('yml', yamlLanguage);
+  highlightLanguagesRegistered = true;
+}
+
+function normalizeCodeLanguage(language?: string | null): SupportedCodeLanguage | undefined {
+  const normalized = language?.trim().toLowerCase();
+  switch (normalized) {
+    case 'bash':
+    case 'shell':
+    case 'sh':
+      return 'bash';
+    case 'http':
+      return 'http';
+    case 'json':
+      return 'json';
+    case 'plain text':
+    case 'plaintext':
+    case 'text':
+      return 'plaintext';
+    case 'yaml':
+    case 'yml':
+      return 'yaml';
+    default:
+      return undefined;
+  }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function highlightCodeValue(
+  value: string,
+  language?: string | null,
+): {
+  highlighted: boolean;
+  html: string;
+  language?: SupportedCodeLanguage;
+} {
+  const normalizedLanguage = normalizeCodeLanguage(language);
+
+  if (!normalizedLanguage || value.length === 0) {
+    return {
+      highlighted: false,
+      html: escapeHtml(value),
+      language: normalizedLanguage,
+    };
+  }
+
+  ensureHighlightLanguagesRegistered();
+
+  return {
+    highlighted: true,
+    html: hljs.highlight(value, {
+      ignoreIllegals: true,
+      language: normalizedLanguage,
+    }).value,
+    language: normalizedLanguage,
+  };
+}
 
 function normalizeBadgeTone(tone: BadgeTone): Exclude<BadgeTone, 'default' | 'danger'> {
   if (tone === 'default') {
@@ -473,6 +559,8 @@ export function CodeBlock({
   language?: string;
   className?: string;
 }): JSX.Element {
+  const highlighted = useMemo(() => highlightCodeValue(value, language), [language, value]);
+
   return (
     <pre
       className={cn(
@@ -484,7 +572,12 @@ export function CodeBlock({
       data-language={language}
       data-slot="code-block"
     >
-      <code>{value}</code>
+      <code
+        className={highlighted.highlighted ? 'hljs' : undefined}
+        data-highlighted={highlighted.highlighted ? 'true' : 'false'}
+        data-language={highlighted.language}
+        dangerouslySetInnerHTML={{ __html: highlighted.html }}
+      />
     </pre>
   );
 }
@@ -496,6 +589,7 @@ export function ConfigViewer({
   onDownload,
   error,
   empty,
+  language,
 }: {
   title: string;
   meta?: string;
@@ -503,8 +597,17 @@ export function ConfigViewer({
   onDownload?: () => void;
   error?: string;
   empty?: string;
+  language?: string;
 }): JSX.Element {
   const [copied, setCopied] = useState(false);
+  const codeLanguage = useMemo(
+    () => normalizeCodeLanguage(language) ?? normalizeCodeLanguage(meta),
+    [language, meta],
+  );
+  const highlightedValue = useMemo(
+    () => (value ? highlightCodeValue(value, codeLanguage) : null),
+    [codeLanguage, value],
+  );
 
   const handleCopy = () => {
     if (!value) return;
@@ -554,8 +657,17 @@ export function ConfigViewer({
           <p className="m-0 text-[0.82rem] leading-[1.5] text-[var(--error)]">{error}</p>
         </div>
       ) : value ? (
-        <pre className="m-0 max-h-[32rem] overflow-auto bg-[var(--surface-code)] p-4 text-[0.78rem] leading-[1.65] text-[var(--text-soft)] [font-family:var(--font-family-mono)] [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]">
-          <code>{value}</code>
+        <pre
+          className="m-0 max-h-[32rem] overflow-auto bg-[var(--surface-code)] p-4 text-[0.78rem] leading-[1.65] text-[var(--text-soft)] [font-family:var(--font-family-mono)] [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]"
+          data-code-language={codeLanguage}
+          data-slot="config-viewer-code"
+        >
+          <code
+            className={highlightedValue?.highlighted ? 'hljs' : undefined}
+            data-highlighted={highlightedValue?.highlighted ? 'true' : 'false'}
+            data-language={highlightedValue?.language}
+            dangerouslySetInnerHTML={{ __html: highlightedValue?.html ?? escapeHtml(value) }}
+          />
         </pre>
       ) : (
         <div className="bg-[var(--surface-code)] px-4 py-8 text-center">
