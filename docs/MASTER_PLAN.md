@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P98-T4
+> **Updated:** 2026-04-12 · **Active task:** P83-T2
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -89,6 +89,7 @@
 <!-- Changed 2026-04-12: completed P84-T2 by expanding Playwright coverage across metrics, delivery/channels, event search/trends, rules CRUD, recipes apply, live Learn API execution, and capability toggles, and advanced the active task to P84-T3. -->
 <!-- Changed 2026-04-12: completed P84-T3 by adding @axe-core/playwright WCAG 2.2 AA audits for the real dashboard/setup/configuration flows, documenting the current dashboard first-run contrast exception on #dashboard-first-log-title, and advanced the active task to P98-T3. -->
 <!-- Changed 2026-04-12: completed P98-T3 by standardizing admin and fleet-hub JSON failures on `{ error: { code, message, requestId } }`, publishing the OpenAPI-backed machine-readable error schemas plus shared/generated contract updates, and advancing the active task to P98-T4. -->
+<!-- Changed 2026-04-12: completed P83-T1 by confirming Section 3 is explicitly historical, removing the stale future-tense P66/P68 guidance from the reusable architecture prompt, and advancing the active task to P83-T2. -->
 
 ---
 

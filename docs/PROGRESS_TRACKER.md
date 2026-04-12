@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-12
-> **Current Phase:** P98 — API and UI polish (functional tasks only)
-> **Current Task:** P98-T4 — Syntax highlighting in CodeBlock
-> **Overall Status:** 18 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P83 — Documentation consistency and staleness cleanup
+> **Current Task:** P83-T2 — Cross-reference numbering deduplication
+> **Overall Status:** 17 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -13,7 +13,7 @@
 | Phase | Name | Pending Tasks |
 |-------|------|---------------|
 | P82 | Enterprise security posture — SBOM/supply chain | 0 |
-| P83 | Documentation consistency and staleness cleanup | 3 |
+| P83 | Documentation consistency and staleness cleanup | 2 |
 | P84 | Test coverage expansion for enterprise scenarios | 0 |
 | P85 | Core proxy and admin concurrency/safety hardening | 0 |
 | P86 | Logging delivery reliability and safety hardening | 0 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 18 |
+| Total | Active roadmap | 17 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P83-T1 UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | done | 2026-04-12 | 2026-04-12 | `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run lint`; `npm run build` | Confirmed Section 3 already carries the required historical-context banner, rewrote the remaining completed-P64-P69 guidance in the architecture doc and reusable agent prompt into current-state language, and advanced the active task to `P83-T2` without changing any runtime behavior. |
 | P98-T3 API error standardization + request ID | done | 2026-04-12 | 2026-04-12 | `openapi/admin-api.yaml`, `src/{admin/{api-errors,app,auth,oidc-auth,routes/{config,events,keys,plugins,recipes,rules,service-errors},services/errors}.ts,hub/server.ts,shared/api-types.ts,generated/admin-api.ts,ui/react-app/src/{hooks/use-operator-data.ts,lib/{api,learn-api,sse-bridge}.ts,routes/{audit-page,capabilities-page,configuration-page,events-page,fleet-page,outputs-page,plugins-page,processing-page,recipes-page,reuse-page,rules-workspace}.tsx,shell.tsx}}`, `tests/{unit/admin/{admin-api.helpers,admin-api.events,admin-api.rules,admin-api.keys,admin-api.auth,admin-api.audit,admin-api.control-plane,oidc-auth,auth,openapi}.test.ts,integration/{admin-api,logging-remote}.test.ts}` | `npx vitest run tests/unit/admin/admin-api.events.test.ts tests/unit/admin/admin-api.rules.test.ts tests/unit/admin/admin-api.keys.test.ts tests/unit/admin/admin-api.auth.test.ts tests/unit/admin/admin-api.audit.test.ts tests/unit/admin/admin-api.control-plane.test.ts tests/unit/admin/openapi.test.ts tests/unit/admin/oidc-auth.test.ts tests/unit/admin/auth.test.ts tests/integration/admin-api.test.ts`; `npm run lint`; `npm run build`; `npm test` | Standardized admin and fleet-hub JSON failures on `{ error: { code, message, requestId } }`, added OpenAPI-backed machine-readable `ApiErrorCode`/`ApiErrorDetail` schemas plus shared/generated contract updates, aligned the React admin client and downstream tests to the nested envelope, and tightened the shared Fastify error handler so arbitrary thrown `4xx` errors still sanitize to `500` unless Fastify itself produced the request error. |
 | P84-T3 Accessibility (WCAG) test foundation | done | 2026-04-12 | 2026-04-12 | `package.json`, `package-lock.json`, `tests/e2e/operator-ui.spec.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,QUALITY_SLICE_PLAN,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npm run test:e2e` | Added `@axe-core/playwright` WCAG 2.2 AA audits for the real dashboard, setup, and configuration browser flows on the auth-enabled Fastify/Vite harness, documented the current known dashboard first-run contrast violation on `#dashboard-first-log-title`, and locked setup/configuration at zero known WCAG AA violations so accessibility regressions surface inside the Playwright gate. |
 | P84-T2 Broader route E2E coverage | done | 2026-04-12 | 2026-04-12 | `tests/e2e/operator-ui.spec.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run test:e2e` | Expanded the Playwright suite to cover the live delivery workspace routes (`/metrics`, `/delivery`, `/channels`, `/events` with Trends), rules CRUD, recipe apply, Learn API execution, and capability toggles through the real admin/auth/plugin stack, using backend request assertions plus harness-side state checks to keep the browser coverage grounded in actual operator flows. |
@@ -137,7 +138,7 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P83-T1 UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | pending | — | §3 reads as current; agent prompt in §10 references P66/P68 as future |
+| P83-T1 UI_BACKEND_ARCHITECTURE V1 banner and agent prompt update | done | — | Section 3 is explicitly historical and the reusable agent prompt now treats P66/P68 as completed background, not future work |
 | P83-T2 Cross-reference numbering deduplication | pending | P83-T1 | §11.3.1 MASTER_PLAN vs §11 architecture doc — same content, two places |
 | P83-T3 Stale path and change-log cleanup | pending | P83-T2 | Old `src/ui/operator-ui/` paths; remaining HTML comment change entries in arch doc |
 
