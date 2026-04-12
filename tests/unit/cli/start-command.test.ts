@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Command } from 'commander';
 import path from 'node:path';
+import { captureCliOutput } from './output-helpers.js';
 
 const {
   existsSyncMock,
@@ -105,9 +106,7 @@ function createServerInstance(config?: { admin?: { enabled?: boolean; port?: num
 }
 
 describe('start CLI command', () => {
-  const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-  const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const cliOutput = captureCliOutput();
   const processOnSpy = vi.spyOn(process, 'on').mockReturnValue(process);
   const processOffSpy = vi.spyOn(process, 'off').mockReturnValue(process);
 
@@ -125,9 +124,7 @@ describe('start CLI command', () => {
     openUrlInBrowserMock.mockClear();
     startQuickStartFirstLogWatcherMock.mockClear();
     firstLogWatcherStopMock.mockClear();
-    logSpy.mockClear();
-    errorSpy.mockClear();
-    warnSpy.mockClear();
+    cliOutput.clear();
     processOnSpy.mockClear();
     processOffSpy.mockClear();
     fromConfigObjectMock.mockImplementation((config: unknown) => createServerInstance(config as { admin?: { enabled?: boolean; port?: number; host?: string } }));
@@ -161,7 +158,7 @@ describe('start CLI command', () => {
     }));
     expect(fromConfigObjectMock).not.toHaveBeenCalled();
     expect(openUrlInBrowserMock).not.toHaveBeenCalled();
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Aetheros is running'));
+    expect(cliOutput.getStdout()).toContain('Aetheros is running');
   });
 
   it('resolves explicit --config paths before bootstrapping from disk', async () => {
@@ -251,9 +248,10 @@ describe('start CLI command', () => {
     }));
     expect(adminStartMock).toHaveBeenCalledTimes(1);
     expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9090/ui');
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Aetheros is running'));
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Mode:     quick start'));
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('/ui'));
+    const stdout = cliOutput.getStdout();
+    expect(stdout).toContain('Aetheros is running');
+    expect(stdout).toContain('Mode:     quick start');
+    expect(stdout).toContain('/ui');
   });
 
   it('applies --preset to the quick-start logging plugin config', async () => {
@@ -476,7 +474,7 @@ describe('start CLI command', () => {
     await program.parseAsync(['node', 'aetheros', '--target', 'http://backend:8080', '--no-open']);
 
     expect(openUrlInBrowserMock).not.toHaveBeenCalled();
-    expect(warnSpy).not.toHaveBeenCalled();
+    expect(cliOutput.getStderr()).toBe('');
   });
 
   it('uses the bound admin port when the admin server listens on an ephemeral port', async () => {
@@ -495,8 +493,9 @@ describe('start CLI command', () => {
     await program.parseAsync(['node', 'aetheros']);
 
     expect(openUrlInBrowserMock).toHaveBeenCalledWith('http://localhost:9543/ui');
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Admin:    http://localhost:9543'));
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('UI:       http://localhost:9543/ui'));
+    const stdout = cliOutput.getStdout();
+    expect(stdout).toContain('Admin:    http://localhost:9543');
+    expect(stdout).toContain('UI:       http://localhost:9543/ui');
   });
 
   it('cleans up the proxy server and watcher when admin startup fails after quick-start boot', async () => {
@@ -521,7 +520,7 @@ describe('start CLI command', () => {
     expect(server.stop).toHaveBeenCalledTimes(1);
     expect(adminStopMock).toHaveBeenCalledTimes(1);
     expect(firstLogWatcherStopMock).toHaveBeenCalledTimes(1);
-    expect(errorSpy).toHaveBeenCalledWith('Failed to start: admin port in use');
+    expect(cliOutput.getStderr()).toContain('Failed to start: admin port in use');
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
 
@@ -551,7 +550,8 @@ describe('start CLI command', () => {
     const secondSignal = (sigintHandler as () => Promise<void>)();
 
     expect(firstLogWatcherStopMock).toHaveBeenCalledTimes(1);
-    expect(logSpy.mock.calls.filter(([message]) => message === '\nShutting down...')).toHaveLength(1);
+    const shutdownMessages = cliOutput.getStdout().match(/\nShutting down\.\.\./gu) ?? [];
+    expect(shutdownMessages).toHaveLength(1);
     expect(adminStopMock).toHaveBeenCalledTimes(1);
     expect(server.stop).not.toHaveBeenCalled();
     expect(processOffSpy).toHaveBeenCalledTimes(2);
@@ -565,5 +565,19 @@ describe('start CLI command', () => {
     expect(server.stop).toHaveBeenCalledTimes(1);
     expect(exitSpy).toHaveBeenCalledTimes(1);
     expect(exitSpy).toHaveBeenCalledWith(0);
+  });
+
+  it('rejects out-of-range --port values before bootstrapping the server', async () => {
+    const program = new Command();
+    program.exitOverride();
+    registerStartCommand(program);
+
+    await expect(
+      program.parseAsync(['node', 'aetheros', 'start', '--target', 'http://backend:8080', '--port', '70000']),
+    ).rejects.toMatchObject({ code: 'commander.invalidArgument' });
+
+    expect(fromConfigMock).not.toHaveBeenCalled();
+    expect(fromConfigObjectMock).not.toHaveBeenCalled();
+    expect(cliOutput.getStderr()).toContain('Port must be an integer between 0 and 65535');
   });
 });

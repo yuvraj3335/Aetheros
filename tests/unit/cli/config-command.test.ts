@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Command } from 'commander';
+import { captureCliOutput } from './output-helpers.js';
 
 const { apiRequestMock } = vi.hoisted(() => ({
   apiRequestMock: vi.fn(),
@@ -30,13 +31,11 @@ vi.mock('../../../src/cli/api-client.js', () => ({
 import { registerConfigCommand } from '../../../src/cli/commands/config.js';
 
 describe('config CLI command', () => {
-  let errorSpy: ReturnType<typeof vi.spyOn>;
-  let logSpy: ReturnType<typeof vi.spyOn>;
+  let cliOutput: ReturnType<typeof captureCliOutput>;
 
   beforeEach(() => {
     apiRequestMock.mockReset();
-    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    cliOutput = captureCliOutput();
   });
 
   afterEach(() => {
@@ -58,7 +57,7 @@ describe('config CLI command', () => {
     ).rejects.toThrow('process.exit:1');
 
     expect(apiRequestMock).not.toHaveBeenCalled();
-    expect(errorSpy).toHaveBeenCalledWith('Error: Only proxy.timeout can be updated at runtime');
+    expect(cliOutput.getStderr()).toContain('Error: Only proxy.timeout can be updated at runtime');
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
 
@@ -77,7 +76,7 @@ describe('config CLI command', () => {
       program.parseAsync(['node', 'aetheros', 'config', 'show']),
     ).rejects.toThrow('process.exit:1');
 
-    expect(errorSpy).toHaveBeenCalledWith('Error: admin offline');
+    expect(cliOutput.getStderr()).toContain('Error: admin offline');
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
 
@@ -106,11 +105,12 @@ describe('config CLI command', () => {
       ).rejects.toThrow('process.exit:1');
 
       expect(apiRequestMock).not.toHaveBeenCalled();
-      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('Validation summary for'));
-      expect(errorSpy).toHaveBeenCalledWith('HTTP output #1');
-      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('does not recognize it'));
-      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('Did you mean "splunk-hec"?'));
-      expect(logSpy).not.toHaveBeenCalled();
+      const stderr = cliOutput.getStderr();
+      expect(stderr).toContain('Validation summary for');
+      expect(stderr).toContain('HTTP output #1');
+      expect(stderr).toContain('does not recognize it');
+      expect(stderr).toContain('Did you mean "splunk-hec"?');
+      expect(cliOutput.getStdout()).toBe('');
       expect(exitSpy).toHaveBeenCalledWith(1);
     } finally {
       fs.unlinkSync(filePath);
@@ -136,7 +136,7 @@ describe('config CLI command', () => {
       program.parseAsync(['node', 'aetheros', 'config', 'set', 'proxy.timeout', '5000']),
     ).rejects.toThrow('process.exit:1');
 
-    expect(errorSpy).toHaveBeenCalledWith('Error: upstream unavailable');
+    expect(cliOutput.getStderr()).toContain('Error: upstream unavailable');
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
 });

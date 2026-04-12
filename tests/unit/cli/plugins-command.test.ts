@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { Command } from 'commander';
+import { captureCliOutput } from './output-helpers.js';
 
 const { apiRequestMock } = vi.hoisted(() => ({
   apiRequestMock: vi.fn(),
@@ -23,13 +24,11 @@ vi.mock('../../../src/cli/api-client.js', () => ({
 import { registerPluginsCommand } from '../../../src/cli/commands/plugins.js';
 
 describe('plugins CLI command', () => {
-  let errorSpy: ReturnType<typeof vi.spyOn>;
-  let logSpy: ReturnType<typeof vi.spyOn>;
+  let cliOutput: ReturnType<typeof captureCliOutput>;
 
   beforeEach(() => {
     apiRequestMock.mockReset();
-    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    cliOutput = captureCliOutput();
   });
 
   afterEach(() => {
@@ -55,8 +54,8 @@ describe('plugins CLI command', () => {
       program.parseAsync(['node', 'aetheros', 'plugins', 'enable', 'logging']),
     ).rejects.toThrow('process.exit:1');
 
-    expect(errorSpy).toHaveBeenCalledWith('Error: Failed to enable plugin: downstream unavailable');
-    expect(logSpy).not.toHaveBeenCalledWith('Plugin "logging" enabled');
+    expect(cliOutput.getStderr()).toContain('Error: Failed to enable plugin: downstream unavailable');
+    expect(cliOutput.getStdout()).not.toContain('Plugin "logging" enabled');
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
 
@@ -76,7 +75,7 @@ describe('plugins CLI command', () => {
       program.parseAsync(['node', 'aetheros', 'plugins', 'list']),
     ).rejects.toThrow('process.exit:1');
 
-    expect(errorSpy).toHaveBeenCalledWith('Error: transport disconnected');
+    expect(cliOutput.getStderr()).toContain('Error: transport disconnected');
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
 
@@ -107,7 +106,7 @@ describe('plugins CLI command', () => {
     await program.parseAsync(['node', 'aetheros', 'plugins', 'runtime', 'logging', '--json']);
 
     expect(apiRequestMock).toHaveBeenCalledWith('/plugins/logging');
-    expect(logSpy).toHaveBeenCalledWith(JSON.stringify({
+    expect(cliOutput.getStdout()).toContain(JSON.stringify({
       channels: {
         default: {
           remote: {
@@ -232,20 +231,21 @@ describe('plugins CLI command', () => {
 
     await program.parseAsync(['node', 'aetheros', 'plugins', 'runtime', 'logging']);
 
-    expect(logSpy).toHaveBeenCalledWith('Plugin: logging (v4.0.0)');
-    expect(logSpy).toHaveBeenCalledWith('Status: enabled');
-    expect(logSpy).toHaveBeenCalledWith('Delivery health: degraded');
-    expect(logSpy).toHaveBeenCalledWith('Pressure: elevated');
-    expect(logSpy).toHaveBeenCalledWith(
+    const stdout = cliOutput.getStdout();
+    expect(stdout).toContain('Plugin: logging (v4.0.0)');
+    expect(stdout).toContain('Status: enabled');
+    expect(stdout).toContain('Delivery health: degraded');
+    expect(stdout).toContain('Pressure: elevated');
+    expect(stdout).toContain(
       'Channel default: degraded | pressure:elevated | destinations:2 | queued:3 | spooled:0 | sent:12 | dropped:2 | filtered:4',
     );
-    expect(logSpy).toHaveBeenCalledWith(
+    expect(stdout).toContain(
       '  policy: request-path=bounded-block (250ms), queue-full=flush-then-drop, configured-overflow=block',
     );
-    expect(logSpy).toHaveBeenCalledWith(
+    expect(stdout).toContain(
       '  http: degraded | pressure:elevated | destinations:1 | queued:3 | spooled:0 | sent:12 | dropped:2 | filtered:0',
     );
-    expect(logSpy).toHaveBeenCalledWith(
+    expect(stdout).toContain(
       'Channel audit: disabled | pressure:idle | destinations:0 | queued:0 | spooled:0 | sent:0 | dropped:0 | filtered:0',
     );
   });
@@ -286,8 +286,9 @@ describe('plugins CLI command', () => {
         destinationId: 'remote-main',
       },
     );
-    expect(logSpy).toHaveBeenCalledWith('Plugin "logging" action "pause" executed');
-    expect(logSpy).toHaveBeenCalledWith(JSON.stringify({
+    const stdout = cliOutput.getStdout();
+    expect(stdout).toContain('Plugin "logging" action "pause" executed');
+    expect(stdout).toContain(JSON.stringify({
       ok: true,
       action: 'pause',
     }, null, 2));
@@ -321,7 +322,7 @@ describe('plugins CLI command', () => {
     ).rejects.toThrow('process.exit:1');
 
     expect(apiRequestMock).not.toHaveBeenCalled();
-    expect(errorSpy).toHaveBeenCalledWith(
+    expect(cliOutput.getStderr()).toContain(
       'Error: Purge is destructive. Re-run with --confirm-purge after reviewing the targeted spillover backlog',
     );
     expect(exitSpy).toHaveBeenCalledWith(1);
@@ -491,9 +492,10 @@ describe('plugins CLI command', () => {
       'remote-main',
     ]);
 
-    expect(logSpy).toHaveBeenCalledWith('Plugin "logging" action "pause" executed');
-    expect(logSpy).toHaveBeenCalledWith('Delivery health: paused');
-    expect(logSpy).toHaveBeenCalledWith(
+    const stdout = cliOutput.getStdout();
+    expect(stdout).toContain('Plugin "logging" action "pause" executed');
+    expect(stdout).toContain('Delivery health: paused');
+    expect(stdout).toContain(
       'Channel default: paused | pressure:saturated | destinations:1 | queued:1 | spooled:0 | sent:0 | dropped:0 | filtered:0',
     );
   });

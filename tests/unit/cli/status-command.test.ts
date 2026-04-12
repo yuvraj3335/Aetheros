@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Command } from 'commander';
+import { captureCliOutput } from './output-helpers.js';
 
 const { apiRequestMock } = vi.hoisted(() => ({
   apiRequestMock: vi.fn(),
@@ -28,13 +29,11 @@ vi.mock('../../../src/cli/api-client.js', () => ({
 import { registerStatusCommand } from '../../../src/cli/commands/status.js';
 
 describe('status CLI command', () => {
-  let errorSpy: ReturnType<typeof vi.spyOn>;
-  let logSpy: ReturnType<typeof vi.spyOn>;
+  let cliOutput: ReturnType<typeof captureCliOutput>;
 
   beforeEach(() => {
     apiRequestMock.mockReset();
-    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    cliOutput = captureCliOutput();
     delete process.env.AETHEROS_ADMIN_URL;
   });
 
@@ -59,12 +58,13 @@ describe('status CLI command', () => {
 
     await program.parseAsync(['node', 'aetheros', 'status']);
 
-    expect(logSpy).toHaveBeenCalledWith('Aetheros Status');
-    expect(logSpy).toHaveBeenCalledWith('───────────────');
-    expect(logSpy).toHaveBeenCalledWith('Status:  ok');
-    expect(logSpy).toHaveBeenCalledWith('Uptime:  1h 1m 1s');
-    expect(logSpy).toHaveBeenCalledWith('Plugins: 2');
-    expect(logSpy).toHaveBeenCalledWith('Admin:   http://127.0.0.1:9191');
+    const stdout = cliOutput.getStdout();
+    expect(stdout).toContain('Aetheros Status');
+    expect(stdout).toContain('───────────────');
+    expect(stdout).toContain('Status:  ok');
+    expect(stdout).toContain('Uptime:  1h 1m 1s');
+    expect(stdout).toContain('Plugins: 2');
+    expect(stdout).toContain('Admin:   http://127.0.0.1:9191');
   });
 
   it('reports API errors without claiming the admin API is unreachable', async () => {
@@ -86,7 +86,7 @@ describe('status CLI command', () => {
       program.parseAsync(['node', 'aetheros', 'status']),
     ).rejects.toThrow('process.exit:1');
 
-    expect(errorSpy).toHaveBeenCalledWith('Error: Unauthorized');
+    expect(cliOutput.getStderr()).toContain('Error: Unauthorized');
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
 });

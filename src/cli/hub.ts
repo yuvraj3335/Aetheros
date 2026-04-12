@@ -1,5 +1,7 @@
 import type { Command } from 'commander';
 import { HubServer } from '../hub/server.js';
+import { cliOutput } from './logging.js';
+import { parsePortOption } from './port-options.js';
 import { getErrorMessage } from '../utils/errors.js';
 
 const DEFAULT_HUB_HOST = '127.0.0.1';
@@ -8,10 +10,6 @@ const DEFAULT_HUB_PORT = 9191;
 interface HubStartCommandOptions {
   host?: string;
   port?: number;
-}
-
-function parseIntegerOption(value: string): number {
-  return Number.parseInt(value, 10);
 }
 
 function resolveDisplayHost(host: string | undefined): string {
@@ -34,12 +32,12 @@ function installShutdownHandlers(server: HubServer): void {
     process.off('SIGTERM', shutdown);
 
     shutdownPromise = (async () => {
-      console.log('\nShutting down hub...');
+      cliOutput.info('\nShutting down hub...');
 
       try {
         await server.stop();
       } catch (error) {
-        console.error(`Hub shutdown failed: ${getErrorMessage(error)}`);
+        cliOutput.error(`Hub shutdown failed: ${getErrorMessage(error)}`);
         process.exit(1);
         return;
       }
@@ -55,14 +53,14 @@ function installShutdownHandlers(server: HubServer): void {
 }
 
 function printHubBanner(hubUrl: string, uiUrl: string): void {
-  console.log('');
-  console.log('  Fleet hub is running');
-  console.log('');
-  console.log(`  Hub:     ${hubUrl}`);
-  console.log(`  UI:      ${uiUrl}`);
-  console.log('');
-  console.log('  Open the Fleet Overview page to inspect registered Aetheros instances.');
-  console.log('');
+  cliOutput.info('');
+  cliOutput.info('  Fleet hub is running');
+  cliOutput.info('');
+  cliOutput.info(`  Hub:     ${hubUrl}`);
+  cliOutput.info(`  UI:      ${uiUrl}`);
+  cliOutput.info('');
+  cliOutput.info('  Open the Fleet Overview page to inspect registered Aetheros instances.');
+  cliOutput.info('');
 }
 
 async function runHubStartCommand(options: HubStartCommandOptions): Promise<void> {
@@ -74,7 +72,7 @@ async function runHubStartCommand(options: HubStartCommandOptions): Promise<void
   try {
     await server.start();
   } catch (error) {
-    console.error(`Failed to start fleet hub: ${getErrorMessage(error)}`);
+    cliOutput.error(`Failed to start fleet hub: ${getErrorMessage(error)}`);
     process.exit(1);
     return;
   }
@@ -97,7 +95,7 @@ export function registerHubCommand(program: Command): void {
   hub
     .command('start')
     .description('Start the fleet hub server and operator UI')
-    .option('--port <port>', 'Override hub server port', parseIntegerOption)
+    .option('--port <port>', 'Override hub server port', parsePortOption)
     .option('--host <host>', 'Override hub server host')
     .action(async (options: HubStartCommandOptions) => {
       await runHubStartCommand(options);

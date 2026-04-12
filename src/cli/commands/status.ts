@@ -1,5 +1,6 @@
 import type { Command } from 'commander';
 import { apiRequest, ensureApiSuccess, getAdminUrl } from '../api-client.js';
+import { cliOutput } from '../logging.js';
 import { getErrorMessage } from '../../utils/errors.js';
 
 export function registerStatusCommand(program: Command): void {
@@ -12,14 +13,14 @@ export function registerStatusCommand(program: Command): void {
         ensureApiSuccess(response, 'Failed to fetch admin health');
         const health = response.data as Record<string, unknown>;
 
-        console.log('Aetheros Status');
-        console.log('───────────────');
-        console.log(`Status:  ${health.status}`);
-        console.log(`Uptime:  ${formatUptime(health.uptime as number)}`);
-        console.log(`Plugins: ${health.plugins}`);
-        console.log(`Admin:   ${getAdminUrl()}`);
+        cliOutput.info('Aetheros Status');
+        cliOutput.info('───────────────');
+        cliOutput.info(`Status:  ${health.status}`);
+        cliOutput.info(`Uptime:  ${formatUptime(health.uptime as number)}`);
+        cliOutput.info(`Plugins: ${health.plugins}`);
+        cliOutput.info(`Admin:   ${getAdminUrl()}`);
       } catch (err) {
-        console.error(`Error: ${getErrorMessage(err)}`);
+        cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });

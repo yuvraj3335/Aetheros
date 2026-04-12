@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Command } from 'commander';
 import { openUrlInBrowser } from '../browser.js';
+import { cliOutput } from '../logging.js';
+import { parsePortOption } from '../port-options.js';
 import { startQuickStartFirstLogWatcher } from '../quick-start.js';
 import type { AetherosConfig } from '../../config/schema.js';
 import { getErrorMessage } from '../../utils/errors.js';
@@ -24,10 +26,6 @@ interface StartCommandOptions {
   host?: string;
   preset?: string;
   open?: boolean;
-}
-
-function parseIntegerOption(value: string): number {
-  return Number.parseInt(value, 10);
 }
 
 function resolveStartupConfigPath(configPath?: string): string | undefined {
@@ -101,28 +99,28 @@ function registerStartOptions(command: Command): Command {
   return command
     .option('--config <path>', 'Path to config file')
     .option('--target <url>', 'Upstream service URL (quick-start mode, no config file needed)')
-    .option('--port <port>', 'Override server port', parseIntegerOption)
+    .option('--port <port>', 'Override server port', parsePortOption)
     .option('--host <host>', 'Override server host')
     .option('--preset <preset>', 'Logging preset for quick-start mode (dev, service, high-volume, compliance)')
     .option('--no-open', 'Do not open the Operator UI automatically in quick-start mode');
 }
 
 function printMissingTargetHelp(): never {
-  console.error('');
-  console.error('  No upstream target specified.');
-  console.error('');
-  console.error('  Quick start (no config file):');
-  console.error('    aetheros --target http://localhost:8080');
-  console.error('    npx aetheros --target http://localhost:8080');
-  console.error('');
-  console.error('  With a config file:');
-  console.error('    aetheros --config ./config.yaml');
-  console.error('    aetheros start --config ./config.yaml');
-  console.error('');
-  console.error('  With environment variables:');
-  console.error('    AETHEROS_TARGET=http://localhost:8080 aetheros');
-  console.error('    AETHEROS_TARGET=http://localhost:8080 AETHEROS_PRESET=dev aetheros');
-  console.error('');
+  cliOutput.error('');
+  cliOutput.error('  No upstream target specified.');
+  cliOutput.error('');
+  cliOutput.error('  Quick start (no config file):');
+  cliOutput.error('    aetheros --target http://localhost:8080');
+  cliOutput.error('    npx aetheros --target http://localhost:8080');
+  cliOutput.error('');
+  cliOutput.error('  With a config file:');
+  cliOutput.error('    aetheros --config ./config.yaml');
+  cliOutput.error('    aetheros start --config ./config.yaml');
+  cliOutput.error('');
+  cliOutput.error('  With environment variables:');
+  cliOutput.error('    AETHEROS_TARGET=http://localhost:8080 aetheros');
+  cliOutput.error('    AETHEROS_TARGET=http://localhost:8080 AETHEROS_PRESET=dev aetheros');
+  cliOutput.error('');
   process.exit(1);
 }
 
@@ -135,36 +133,36 @@ function printStartupBanner(options: {
   uiUrl?: string;
   uiAutoOpen: boolean;
 }): void {
-  console.log('');
-  console.log('  Aetheros is running');
-  console.log('');
+  cliOutput.info('');
+  cliOutput.info('  Aetheros is running');
+  cliOutput.info('');
 
   if (options.quickStart) {
-    console.log('  Mode:     quick start');
-    console.log(`  Target:   ${options.target}`);
-    console.log(`  Preset:   ${options.preset ?? QUICK_START_DEFAULT_PRESET}`);
+    cliOutput.info('  Mode:     quick start');
+    cliOutput.info(`  Target:   ${options.target}`);
+    cliOutput.info(`  Preset:   ${options.preset ?? QUICK_START_DEFAULT_PRESET}`);
   }
 
-  console.log(`  Proxy:    ${options.proxyUrl}`);
+  cliOutput.info(`  Proxy:    ${options.proxyUrl}`);
 
   if (options.adminUrl && options.uiUrl) {
-    console.log(`  Admin:    ${options.adminUrl}`);
-    console.log(`  UI:       ${options.uiUrl}`);
+    cliOutput.info(`  Admin:    ${options.adminUrl}`);
+    cliOutput.info(`  UI:       ${options.uiUrl}`);
   }
 
-  console.log('');
+  cliOutput.info('');
 
   if (options.quickStart) {
     if (options.uiAutoOpen && options.uiUrl) {
-      console.log('  Opening the Operator UI in your default browser...');
+      cliOutput.info('  Opening the Operator UI in your default browser...');
     }
-    console.log('  Your first log will appear here as soon as traffic reaches Aetheros.');
-    console.log('');
+    cliOutput.info('  Your first log will appear here as soon as traffic reaches Aetheros.');
+    cliOutput.info('');
     return;
   }
 
-  console.log('  Open the UI to configure logging, inspect events, and manage delivery.');
-  console.log('');
+  cliOutput.info('  Open the UI to configure logging, inspect events, and manage delivery.');
+  cliOutput.info('');
 }
 
 interface ShutdownHandlerOptions {
@@ -186,7 +184,7 @@ function installShutdownHandlers(options: ShutdownHandlerOptions): void {
 
     shutdownPromise = (async () => {
       options.stopFirstLogWatcher.stop();
-      console.log('\nShutting down...');
+      cliOutput.info('\nShutting down...');
 
       const shutdownErrors: string[] = [];
 
@@ -205,7 +203,7 @@ function installShutdownHandlers(options: ShutdownHandlerOptions): void {
       }
 
       if (shutdownErrors.length > 0) {
-        console.error(`Shutdown failed: ${shutdownErrors.join('; ')}`);
+        cliOutput.error(`Shutdown failed: ${shutdownErrors.join('; ')}`);
         process.exit(1);
         return;
       }
@@ -277,11 +275,11 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
     stopFirstLogWatcher = quickStart
       ? startQuickStartFirstLogWatcher(server.getRegistry(), {
         onFirstLog: (message) => {
-          console.log(`  ${message}`);
-          console.log('');
+          cliOutput.info(`  ${message}`);
+          cliOutput.info('');
         },
         onWarning: (message) => {
-          console.warn(`  ${message}`);
+          cliOutput.warn(`  ${message}`);
         },
       })
       : NOOP_FIRST_LOG_WATCHER;
@@ -332,8 +330,8 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
       if (uiAutoOpen) {
         void openUrlInBrowser(uiUrl).catch((error) => {
           const message = error instanceof Error ? error.message : String(error);
-          console.warn(`  Unable to open the Operator UI automatically: ${message}`);
-          console.warn(`  Open it manually at ${uiUrl}`);
+          cliOutput.warn(`  Unable to open the Operator UI automatically: ${message}`);
+          cliOutput.warn(`  Open it manually at ${uiUrl}`);
         });
       }
 
@@ -365,7 +363,7 @@ async function runStartCommand(opts: StartCommandOptions): Promise<void> {
       serverStarted ? startedServer?.stop() : undefined,
     ]);
 
-    console.error(`Failed to start: ${getErrorMessage(err)}`);
+    cliOutput.error(`Failed to start: ${getErrorMessage(err)}`);
     process.exit(1);
   }
 }

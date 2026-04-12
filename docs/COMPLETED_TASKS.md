@@ -103,6 +103,12 @@
 |-------|-------------|-----------|
 | P95 | Closed the code-quality hardening phase by validating rules-engine regex safety plus matcher caching, removing the remaining `as unknown as T` casts, and decomposing the oversized guided Setup route and logging preflight runtime into focused helper modules while keeping their public entrypoints stable | 2026-04-12 |
 
+## Developer Tooling (P96)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P96 | Closed the developer-tooling hardening phase by adding the React hooks/jsx-a11y lint gate for the operator UI and migrating the CLI command surface to a shared Pino-backed terminal logger with strict `0–65535` `--port` validation on the `start` and `hub` entrypoints | 2026-04-12 |
+
 ## Observability Metrics (P107)
 
 | Phase | What shipped | Completed |

@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Command } from 'commander';
+import { captureCliOutput } from './output-helpers.js';
 
 const { apiRequestMock } = vi.hoisted(() => ({
   apiRequestMock: vi.fn(),
@@ -31,14 +32,12 @@ import { registerFleetCommand } from '../../../src/cli/fleet.js';
 
 describe('fleet CLI command', () => {
   let tempDir: string;
-  let errorSpy: ReturnType<typeof vi.spyOn>;
-  let logSpy: ReturnType<typeof vi.spyOn>;
+  let cliOutput: ReturnType<typeof captureCliOutput>;
 
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetheros-fleet-'));
     apiRequestMock.mockReset();
-    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    cliOutput = captureCliOutput();
   });
 
   afterEach(() => {
@@ -120,14 +119,14 @@ describe('fleet CLI command', () => {
       { baseUrl: 'http://healthy.example.com:9090' },
     );
 
-    const output = getLoggedOutput(logSpy);
+    const output = cliOutput.getStdout();
     expect(output).toContain('Fleet Apply');
     expect(output).toContain('Target');
     expect(output).toContain('https://broken.example.com:9443');
     expect(output).toContain('maintenance window');
     expect(output).toContain('http://healthy.example.com:9090');
     expect(output).toContain('applied');
-    expect(errorSpy).toHaveBeenCalledWith('Fleet apply completed with one or more failed targets.');
+    expect(cliOutput.getStderr()).toContain('Fleet apply completed with one or more failed targets.');
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
 
@@ -190,7 +189,7 @@ describe('fleet CLI command', () => {
       { baseUrl: 'https://beta.example.com:9443' },
     );
 
-    const output = getLoggedOutput(logSpy);
+    const output = cliOutput.getStdout();
     expect(output).toContain('Fleet Status');
     expect(output).toContain('http://alpha.example.com:9090');
     expect(output).toContain('https://beta.example.com:9443');
@@ -217,7 +216,7 @@ describe('fleet CLI command', () => {
     ).rejects.toThrow('process.exit:1');
 
     expect(apiRequestMock).not.toHaveBeenCalled();
-    expect(errorSpy).toHaveBeenCalledWith(
+    expect(cliOutput.getStderr()).toContain(
       `Error: Unsupported admin URL protocol "ftp:" on line 1 of "${targetsFile}". Use http:// or https://.`,
     );
     expect(exitSpy).toHaveBeenCalledWith(1);
@@ -229,9 +228,3 @@ describe('fleet CLI command', () => {
     return filePath;
   }
 });
-
-function getLoggedOutput(logSpy: ReturnType<typeof vi.spyOn>): string {
-  return logSpy.mock.calls
-    .map((call: unknown[]) => call.map((value: unknown) => String(value)).join(' '))
-    .join('\n');
-}

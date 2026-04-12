@@ -2,6 +2,7 @@ import type { Command } from 'commander';
 import { buildRuntimeConfigUpdateRequest } from '../../admin/services/config.js';
 import { isAdminServiceError } from '../../admin/services/errors.js';
 import { apiRequest, ensureApiSuccess } from '../api-client.js';
+import { cliOutput } from '../logging.js';
 import { loadConfigFile } from '../../config/loader.js';
 import { getConfigDiagnostics, type ConfigValidationScope } from '../../config/diagnostics.js';
 import { getErrorMessage } from '../../utils/errors.js';
@@ -18,9 +19,9 @@ export function registerConfigCommand(program: Command): void {
       try {
         const response = await apiRequest('/config');
         ensureApiSuccess(response, 'Failed to fetch config');
-        console.log(JSON.stringify(response.data, null, 2));
+        cliOutput.json(response.data);
       } catch (err) {
-        console.error(`Error: ${getErrorMessage(err)}`);
+        cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });
@@ -34,13 +35,13 @@ export function registerConfigCommand(program: Command): void {
         const response = await apiRequest('/config', 'PUT', body as Record<string, unknown>);
         ensureApiSuccess(response, `Failed to update ${path}`);
 
-        console.log(`Updated ${path} = ${value}`);
+        cliOutput.info(`Updated ${path} = ${value}`);
       } catch (err) {
         if (isAdminServiceError(err)) {
-          console.error(`Error: ${err.message}`);
+          cliOutput.error(`Error: ${err.message}`);
           process.exit(1);
         }
-        console.error(`Error: ${getErrorMessage(err)}`);
+        cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });
@@ -64,7 +65,7 @@ export function registerConfigCommand(program: Command): void {
           : requestedScope as ConfigValidationScope;
         diagnostics = getConfigDiagnostics(scope, parsed);
       } catch (err) {
-        console.error(`Error: ${getErrorMessage(err)}`);
+        cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
         return;
       }
@@ -86,7 +87,7 @@ function printValidationDiagnostics(
   file: string,
   diagnostics: ReturnType<typeof getConfigDiagnostics>,
 ): void {
-  const writer = diagnostics.valid ? console.log : console.error;
+  const writer = diagnostics.valid ? cliOutput.info : cliOutput.error;
   const { errorCount, warningCount } = diagnostics.summary;
   const summaryParts = [
     `${errorCount} error${errorCount === 1 ? '' : 's'}`,
@@ -94,7 +95,7 @@ function printValidationDiagnostics(
   ];
 
   if (errorCount === 0 && warningCount === 0) {
-    console.log(`Validation passed for ${file} (${diagnostics.scope} scope).`);
+    cliOutput.info(`Validation passed for ${file} (${diagnostics.scope} scope).`);
     return;
   }
 

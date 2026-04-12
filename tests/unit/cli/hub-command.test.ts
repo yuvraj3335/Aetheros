@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Command } from 'commander';
+import { captureCliOutput } from './output-helpers.js';
 
 const {
   HubServerMock,
@@ -39,15 +40,8 @@ vi.mock('../../../src/hub/server.js', () => ({
 
 import { registerHubCommand } from '../../../src/cli/hub.js';
 
-function getLoggedOutput(logSpy: ReturnType<typeof vi.spyOn>): string {
-  return logSpy.mock.calls
-    .map((call: unknown[]) => call.map((value: unknown) => String(value)).join(' '))
-    .join('\n');
-}
-
 describe('hub CLI command', () => {
-  let logSpy: ReturnType<typeof vi.spyOn>;
-  let errorSpy: ReturnType<typeof vi.spyOn>;
+  let cliOutput: ReturnType<typeof captureCliOutput>;
 
   beforeEach(() => {
     startMock.mockReset();
@@ -55,8 +49,7 @@ describe('hub CLI command', () => {
     hubServerConstructorArgs.length = 0;
     startMock.mockResolvedValue(undefined);
     stopMock.mockResolvedValue(undefined);
-    logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    cliOutput = captureCliOutput();
   });
 
   afterEach(() => {
@@ -89,11 +82,24 @@ describe('hub CLI command', () => {
     expect(processOnSpy).toHaveBeenCalledWith('SIGTERM', expect.any(Function));
     expect(processOffSpy).not.toHaveBeenCalled();
 
-    const output = getLoggedOutput(logSpy);
+    const output = cliOutput.getStdout();
     expect(output).toContain('Fleet hub is running');
     expect(output).toContain('Hub:     http://localhost:9444');
     expect(output).toContain('UI:      http://localhost:9444/ui');
     expect(output).toContain('Fleet Overview');
-    expect(errorSpy).not.toHaveBeenCalled();
+    expect(cliOutput.getStderr()).toBe('');
+  });
+
+  it('rejects out-of-range --port values before starting the hub', async () => {
+    const program = new Command();
+    program.exitOverride();
+    registerHubCommand(program);
+
+    await expect(
+      program.parseAsync(['node', 'aetheros', 'hub', 'start', '--port', '70000']),
+    ).rejects.toMatchObject({ code: 'commander.invalidArgument' });
+
+    expect(startMock).not.toHaveBeenCalled();
+    expect(cliOutput.getStderr()).toContain('Port must be an integer between 0 and 65535');
   });
 });

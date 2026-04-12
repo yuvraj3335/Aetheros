@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Command } from 'commander';
+import { cliOutput } from './logging.js';
 import { loadConfigFile } from '../config/loader.js';
 import { apiRequest, ensureApiSuccess } from './api-client.js';
 import { getErrorMessage } from '../utils/errors.js';
@@ -61,7 +62,7 @@ export function registerFleetCommand(program: Command): void {
 
         finishFleetOperation('Fleet apply', results.some((result) => result.status === 'error'));
       } catch (error) {
-        console.error(`Error: ${getErrorMessage(error)}`);
+        cliOutput.error(`Error: ${getErrorMessage(error)}`);
         process.exit(1);
       }
     });
@@ -86,7 +87,7 @@ export function registerFleetCommand(program: Command): void {
 
         finishFleetOperation('Fleet status', results.some((result) => result.failed));
       } catch (error) {
-        console.error(`Error: ${getErrorMessage(error)}`);
+        cliOutput.error(`Error: ${getErrorMessage(error)}`);
         process.exit(1);
       }
     });
@@ -94,11 +95,11 @@ export function registerFleetCommand(program: Command): void {
 
 function finishFleetOperation(operation: string, hasFailures: boolean): void {
   if (!hasFailures) {
-    console.log(`${operation} completed successfully.`);
+    cliOutput.info(`${operation} completed successfully.`);
     return;
   }
 
-  console.error(`${operation} completed with one or more failed targets.`);
+  cliOutput.error(`${operation} completed with one or more failed targets.`);
   process.exit(1);
 }
 
@@ -256,8 +257,8 @@ function printTable<Row extends object>(
   columns: TableColumn<Row>[],
   rows: Row[],
 ): void {
-  console.log(title);
-  console.log('-'.repeat(title.length));
+  cliOutput.info(title);
+  cliOutput.info('-'.repeat(title.length));
 
   const widths = columns.map((column) => {
     const rowWidth = Math.max(
@@ -272,11 +273,11 @@ function printTable<Row extends object>(
     .join(' | ');
   const separator = widths.map((width) => '-'.repeat(width)).join('-+-');
 
-  console.log(header);
-  console.log(separator);
+  cliOutput.info(header);
+  cliOutput.info(separator);
 
   for (const row of rows) {
-    console.log(columns.map((column, index) => {
+    cliOutput.info(columns.map((column, index) => {
       const value = String(row[column.key]);
       return alignCell(value, widths[index], column.align ?? 'left');
     }).join(' | '));

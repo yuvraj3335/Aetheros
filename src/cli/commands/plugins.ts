@@ -1,5 +1,6 @@
 import type { Command } from 'commander';
 import { apiRequest, ensureApiSuccess } from '../api-client.js';
+import { cliOutput } from '../logging.js';
 import { getErrorMessage } from '../../utils/errors.js';
 
 interface PluginInfo {
@@ -84,7 +85,7 @@ interface LoggingRuntimeSummary {
 }
 
 function printJson(value: unknown): void {
-  console.log(JSON.stringify(value, null, 2));
+  cliOutput.json(value);
 }
 
 function isLoggingRuntimeSummary(value: unknown): value is LoggingRuntimeSummary {
@@ -99,11 +100,11 @@ function printSamplingStats(sampling: LoggingChannelSampling): void {
   const p = sampling.policy;
   const c = sampling.counters;
   const pct = c.totalRequests > 0 ? ((c.sampledResponses / c.totalRequests) * 100).toFixed(1) : '—';
-  console.log(
+  cliOutput.info(
     `  sampling: success=${p.successRate} error=${p.errorRate} slow=${p.slowRequests.rate}`
     + ` (threshold=${p.slowRequests.thresholdMs}ms)`,
   );
-  console.log(
+  cliOutput.info(
     `  counters: total=${c.totalRequests} sampled=${c.sampledResponses} (${pct}%)`
     + ` | dropped: success=${c.droppedBySuccessRate} error=${c.droppedByErrorRate} slow=${c.droppedBySlowRate}`,
   );
@@ -116,8 +117,8 @@ function printLoggingRuntimeSummary(runtime: LoggingRuntimeSummary): void {
     return;
   }
 
-  console.log(`Delivery health: ${summary.overallHealth}`);
-  console.log(`Pressure: ${summary.pressure}`);
+  cliOutput.info(`Delivery health: ${summary.overallHealth}`);
+  cliOutput.info(`Pressure: ${summary.pressure}`);
 
   for (const channelName of ['default', 'audit']) {
     const channel = summary.channels[channelName];
@@ -125,13 +126,13 @@ function printLoggingRuntimeSummary(runtime: LoggingRuntimeSummary): void {
       continue;
     }
 
-    console.log(
+    cliOutput.info(
       `Channel ${channelName}: ${channel.enabled ? channel.overallHealth : 'disabled'} | `
       + `pressure:${channel.pressure} | destinations:${channel.totalDestinations} | `
       + `queued:${channel.totalQueueSize} | spooled:${channel.totalSpooledItems ?? 0} | sent:${channel.sentEvents} | `
       + `dropped:${channel.droppedEvents} | filtered:${channel.filteredEvents}`,
     );
-    console.log(
+    cliOutput.info(
       `  policy: request-path=${formatRequestPathBehavior(channel.pressurePolicy)}, `
       + `queue-full=${channel.pressurePolicy.queueFullBehavior}, `
       + `configured-overflow=${channel.pressurePolicy.overflow}`,
@@ -148,7 +149,7 @@ function printLoggingRuntimeSummary(runtime: LoggingRuntimeSummary): void {
         continue;
       }
 
-      console.log(
+      cliOutput.info(
         `  ${transportName}: ${transport.overallHealth} | pressure:${transport.pressure} | `
         + `destinations:${transport.destinationCount} | queued:${transport.totalQueueSize} | `
         + `spooled:${transport.totalSpooledItems ?? 0} | `
@@ -179,14 +180,14 @@ function printPluginRuntime(plugin: PluginInfo, jsonOnly: boolean | undefined): 
     return;
   }
 
-  console.log(`Plugin: ${plugin.name} (v${plugin.version})`);
-  console.log(`Status: ${plugin.enabled ? 'enabled' : 'disabled'}`);
+  cliOutput.info(`Plugin: ${plugin.name} (v${plugin.version})`);
+  cliOutput.info(`Status: ${plugin.enabled ? 'enabled' : 'disabled'}`);
   if (plugin.name === 'logging' && isLoggingRuntimeSummary(runtime)) {
     printLoggingRuntimeSummary(runtime);
     return;
   }
 
-  console.log('Runtime:');
+  cliOutput.info('Runtime:');
   printJson(runtime);
 }
 
@@ -201,7 +202,7 @@ function printPluginActionResult(
     return;
   }
 
-  console.log(`Plugin "${name}" action "${action}" executed`);
+  cliOutput.info(`Plugin "${name}" action "${action}" executed`);
   if (
     name === 'logging'
     && typeof responseData === 'object'
@@ -256,18 +257,18 @@ export function registerPluginsCommand(program: Command): void {
         const pluginList = response.data as PluginInfo[];
 
         if (pluginList.length === 0) {
-          console.log('No plugins registered.');
+          cliOutput.info('No plugins registered.');
           return;
         }
 
-        console.log('Plugins');
-        console.log('───────');
+        cliOutput.info('Plugins');
+        cliOutput.info('───────');
         for (const p of pluginList) {
           const status = p.enabled ? '\x1b[32menabled\x1b[0m ' : '\x1b[31mdisabled\x1b[0m';
-          console.log(`  ${p.name.padEnd(20)} ${status}  v${p.version}  priority:${p.priority}`);
+          cliOutput.info(`  ${p.name.padEnd(20)} ${status}  v${p.version}  priority:${p.priority}`);
         }
       } catch (err) {
-        console.error(`Error: ${getErrorMessage(err)}`);
+        cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });
@@ -279,9 +280,9 @@ export function registerPluginsCommand(program: Command): void {
       try {
         const response = await apiRequest(`/plugins/${name}/enable`, 'POST');
         ensureApiSuccess(response, `Failed to enable plugin "${name}"`);
-        console.log(`Plugin "${name}" enabled`);
+        cliOutput.info(`Plugin "${name}" enabled`);
       } catch (err) {
-        console.error(`Error: ${getErrorMessage(err)}`);
+        cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });
@@ -293,9 +294,9 @@ export function registerPluginsCommand(program: Command): void {
       try {
         const response = await apiRequest(`/plugins/${name}/disable`, 'POST');
         ensureApiSuccess(response, `Failed to disable plugin "${name}"`);
-        console.log(`Plugin "${name}" disabled`);
+        cliOutput.info(`Plugin "${name}" disabled`);
       } catch (err) {
-        console.error(`Error: ${getErrorMessage(err)}`);
+        cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });
@@ -308,12 +309,12 @@ export function registerPluginsCommand(program: Command): void {
         const response = await apiRequest(`/plugins/${name}`);
         ensureApiSuccess(response, `Failed to fetch plugin "${name}"`);
         const plugin = response.data as PluginInfo;
-        console.log(`Plugin: ${plugin.name} (v${plugin.version})`);
-        console.log(`Status: ${plugin.enabled ? 'enabled' : 'disabled'}`);
-        console.log('Config:');
-        console.log(JSON.stringify(plugin.config, null, 2));
+        cliOutput.info(`Plugin: ${plugin.name} (v${plugin.version})`);
+        cliOutput.info(`Status: ${plugin.enabled ? 'enabled' : 'disabled'}`);
+        cliOutput.info('Config:');
+        cliOutput.json(plugin.config);
       } catch (err) {
-        console.error(`Error: ${getErrorMessage(err)}`);
+        cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });
@@ -329,7 +330,7 @@ export function registerPluginsCommand(program: Command): void {
         const plugin = response.data as PluginInfo;
         printPluginRuntime(plugin, options.json);
       } catch (err) {
-        console.error(`Error: ${getErrorMessage(err)}`);
+        cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });
@@ -350,16 +351,16 @@ export function registerPluginsCommand(program: Command): void {
             printJson(data);
             return;
           }
-          console.log('Alert Recommendations');
-          console.log('─────────────────────');
+          cliOutput.info('Alert Recommendations');
+          cliOutput.info('─────────────────────');
           for (const r of data.recommendations) {
             const sev = r.severity === 'critical' ? '\x1b[31mcritical\x1b[0m' : '\x1b[33mwarning\x1b[0m ';
-            console.log(`  ${sev}  ${r.name}`);
-            console.log(`           metric: ${r.metric}`);
-            console.log(`           condition: ${r.condition}`);
-            console.log(`           promql: ${r.promqlExample}`);
-            console.log(`           ${r.description}`);
-            console.log();
+            cliOutput.info(`  ${sev}  ${r.name}`);
+            cliOutput.info(`           metric: ${r.metric}`);
+            cliOutput.info(`           condition: ${r.condition}`);
+            cliOutput.info(`           promql: ${r.promqlExample}`);
+            cliOutput.info(`           ${r.description}`);
+            cliOutput.info();
           }
           return;
         }
@@ -367,7 +368,7 @@ export function registerPluginsCommand(program: Command): void {
         if (options.prometheus) {
           const response = await apiRequest('/metrics');
           ensureApiSuccess(response, 'Failed to fetch metrics');
-          console.log(typeof response.data === 'string' ? response.data : JSON.stringify(response.data));
+          cliOutput.info(typeof response.data === 'string' ? response.data : JSON.stringify(response.data));
           return;
         }
 
@@ -380,8 +381,8 @@ export function registerPluginsCommand(program: Command): void {
           return;
         }
 
-        console.log(`Delivery: ${data.overallHealth} | pressure: ${data.overallPressure}`);
-        console.log();
+        cliOutput.info(`Delivery: ${data.overallHealth} | pressure: ${data.overallPressure}`);
+        cliOutput.info();
 
         const destMetrics = data.metrics.filter((m) => m.labels.destination);
         const byDest = new Map<string, typeof destMetrics>();
@@ -397,14 +398,14 @@ export function registerPluginsCommand(program: Command): void {
           const health = (['healthy', 'retrying', 'degraded', 'paused'] as const).find(
             (s) => metrics.find((m) => m.name === 'aetheros_delivery_health' && m.labels.state === s)?.value === 1,
           ) ?? 'unknown';
-          console.log(`  ${key}: ${health} | queue:${val('aetheros_delivery_queue_depth')} | sent:${val('aetheros_delivery_sent_events_total')} | dropped:${val('aetheros_delivery_dropped_events_total')} | spilled:${val('aetheros_delivery_spillover_depth')}`);
+          cliOutput.info(`  ${key}: ${health} | queue:${val('aetheros_delivery_queue_depth')} | sent:${val('aetheros_delivery_sent_events_total')} | dropped:${val('aetheros_delivery_dropped_events_total')} | spilled:${val('aetheros_delivery_spillover_depth')}`);
         }
 
         // Sampling metrics
         const samplingMetrics = data.metrics.filter((m) => m.name.startsWith('aetheros_sampling_'));
         if (samplingMetrics.length > 0) {
-          console.log();
-          console.log('Sampling:');
+          cliOutput.info();
+          cliOutput.info('Sampling:');
           for (const ch of ['default', 'audit']) {
             const chMetrics = samplingMetrics.filter((m) => m.labels.channel === ch);
             if (chMetrics.length === 0) continue;
@@ -412,7 +413,7 @@ export function registerPluginsCommand(program: Command): void {
             const total = val('aetheros_sampling_total_requests');
             const sampled = val('aetheros_sampling_sampled_responses');
             const pct = total > 0 ? ((sampled / total) * 100).toFixed(1) : '—';
-            console.log(
+            cliOutput.info(
               `  ${ch}: rates success=${val('aetheros_sampling_success_rate')} error=${val('aetheros_sampling_error_rate')} slow=${val('aetheros_sampling_slow_rate')}`
               + ` | total=${total} sampled=${sampled} (${pct}%)`
               + ` | dropped: success=${val('aetheros_sampling_dropped_by_success_rate')} error=${val('aetheros_sampling_dropped_by_error_rate')} slow=${val('aetheros_sampling_dropped_by_slow_rate')}`,
@@ -421,14 +422,14 @@ export function registerPluginsCommand(program: Command): void {
         }
 
         if (data.recentTransitions.length > 0) {
-          console.log();
-          console.log(`Recent transitions (${data.recentTransitions.length}):`);
+          cliOutput.info();
+          cliOutput.info(`Recent transitions (${data.recentTransitions.length}):`);
           for (const t of data.recentTransitions.slice(-10)) {
-            console.log(`  ${t.timestamp}  ${t.channel}/${t.transport}/${t.destinationId}  ${t.from} -> ${t.to}`);
+            cliOutput.info(`  ${t.timestamp}  ${t.channel}/${t.transport}/${t.destinationId}  ${t.from} -> ${t.to}`);
           }
         }
       } catch (err) {
-        console.error(`Error: ${getErrorMessage(err)}`);
+        cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });
@@ -462,7 +463,7 @@ export function registerPluginsCommand(program: Command): void {
         ensureApiSuccess(response, `Failed to execute runtime action "${action}" for plugin "${name}"`);
         printPluginActionResult(name, action, response.data, options.json);
       } catch (err) {
-        console.error(`Error: ${getErrorMessage(err)}`);
+        cliOutput.error(`Error: ${getErrorMessage(err)}`);
         process.exit(1);
       }
     });

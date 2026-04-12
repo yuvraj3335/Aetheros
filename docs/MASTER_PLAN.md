@@ -1,6 +1,6 @@
 # Aetheros — Task Acceptance Criteria
 
-> **Updated:** 2026-04-12 · **Active task:** P96-T2
+> **Updated:** 2026-04-12 · **Active task:** P94-T2
 > **Architecture reference:** `docs/UI_BACKEND_ARCHITECTURE.md`
 > **Task status / what's pending:** `docs/PROGRESS_TRACKER.md`
 > **What's already done:** `docs/COMPLETED_TASKS.md`
@@ -10,6 +10,7 @@
 <!-- Changed 2026-04-12: completed P95-T2 by replacing the remaining `src/` and `tests/` `as unknown as` double casts with guards plus typed normalizers/test helpers, validating zero remaining matches under those trees, and advancing the active task to P95-T3. -->
 <!-- Changed 2026-04-12: completed P95-T3 by decomposing `setup-page.tsx` and `preflight.ts` into focused helper modules while keeping their public route/runtime entrypoints stable, adding direct setup-draft regressions, and advancing the active task to P96-T1. -->
 <!-- Changed 2026-04-12: completed P96-T1 by adding React Hooks and jsx-a11y flat lint presets for the React operator UI, normalizing ESLint to the plugin-supported v9 line, refactoring effect-driven UI state syncs to satisfy the new rules without disables, and advancing the active task to P96-T2. -->
+<!-- Changed 2026-04-12: completed P96-T2 by routing the CLI command surface through a shared Pino-backed terminal logger, centralizing strict 0-65535 `--port` parsing for the start and hub entrypoints, refreshing the stream-capture CLI regressions plus the setup onboarding Playwright expectation for the already-expanded authentication section, and advancing the active task to P94-T2. -->
 <!-- Changed 2026-04-10: completed P82-T4 with SECURITY.md, CycloneDX SBOM generation, and CI supply-chain reporting; advanced the active task to P82-T5. -->
 <!-- Changed 2026-04-11: completed P82-T5 by making trusted mTLS clients viewer-scoped by default and requiring OU=admin for admin-scoped mutations; advanced the active task to P128-T1. -->
 <!-- Changed 2026-04-11: completed P128-T1 by enabling JSX-aware root typechecking, capturing the real lint/type/build baseline, and fixing the PeerCertificate CN compatibility blocker so build validation passes; advanced the active task to P127-T1. -->
