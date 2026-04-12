@@ -97,6 +97,12 @@
 |-------|-------------|-----------|
 | P88 | Route-level error boundaries, shared request timeouts, auth-aware query/SSE recovery, destructive-action confirmations, inline validation affordances, bounded recent-event pagination, a 1 MiB authenticated SSE parser cap, and three-attempt exponential React Query retries | 2026-04-11 |
 
+## Dependency Security Patching (P94)
+
+| Phase | What shipped | Completed |
+|-------|-------------|-----------|
+| P94 | Closed the dependency-security patching phase by refreshing the audited dependency graph to fixed versions and then promoting the supply-chain posture from report-only to a blocking high/critical `npm audit` gate in the standard build and CI path while retaining the full JSON audit artifact flow | 2026-04-12 |
+
 ## Code Quality and Maintainability (P95)
 
 | Phase | What shipped | Completed |

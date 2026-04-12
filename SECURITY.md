@@ -32,6 +32,7 @@ Aetheros now publishes two supply-chain artifacts from the repository root:
 Local commands:
 
 ```bash
+npm run audit:gate
 npm run sbom:generate
 npm run audit:report
 ```
@@ -57,8 +58,8 @@ npm test
 
 Current CI posture:
 
-- CI always captures an `npm audit` report artifact so dependency drift is visible on every PR and push.
-- The audit step is intentionally reporting-only right now because dependency remediation is tracked separately; once high and critical findings are cleared, CI should tighten to a blocking `npm audit --audit-level=high` gate.
+- CI blocks pull requests and pushes on `npm audit --audit-level=high` through `npm run audit:gate` in the standard build validation path.
+- CI still captures an `npm audit` JSON artifact on every PR and push so the full advisory report remains available even when the high/critical gate fails.
 
 ## SBOM Refresh Checklist
 
@@ -67,5 +68,5 @@ When dependencies change:
 1. Run `npm install` or the minimal update command needed for the change.
 2. Run `npm run sbom:generate`.
 3. Review the generated SBOM diff to confirm the expected package additions, removals, and version changes.
-4. Run `npm run audit:report` locally if the update was security-motivated or changed the toolchain.
+4. Run `npm run audit:gate` locally to catch any high/critical regressions before pushing, and `npm run audit:report` when you need the full advisory JSON report.
 5. Run `npm run lint`, `npm run build`, and `npm test` before merging.

@@ -68,7 +68,9 @@ describe('supply-chain packaging', () => {
     const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')) as PackageJson;
 
     expect(packageJson.files).toEqual(expect.arrayContaining(['SECURITY.md', 'sbom']));
+    expect(packageJson.scripts?.['audit:gate']).toBe('npm audit --audit-level=high');
     expect(packageJson.scripts?.['audit:report']).toBe('tsx scripts/run-npm-audit-report.ts');
+    expect(packageJson.scripts?.build).toContain('npm run audit:gate');
     expect(packageJson.scripts?.['sbom:generate']).toBe('tsx scripts/generate-sbom.ts');
   });
 
@@ -79,6 +81,7 @@ describe('supply-chain packaging', () => {
     expect(workflow).toContain('npm run openapi:validate');
     expect(workflow).toContain('npm run openapi:check-breaking');
     expect(workflow).toContain('npm run lint');
+    expect(workflow).toContain('Build (includes npm audit high/critical gate)');
     expect(workflow).toContain('npm run build');
     expect(workflow).toContain('npm test');
     expect(workflow).toContain('npm run audit:report');
@@ -91,8 +94,10 @@ describe('supply-chain packaging', () => {
     const securityPolicy = fs.readFileSync(securityPolicyPath, 'utf8');
 
     expect(securityPolicy).toContain('GitHub Security Advisories');
+    expect(securityPolicy).toContain('npm run audit:gate');
     expect(securityPolicy).toContain('npm run audit:report');
     expect(securityPolicy).toContain('npm run sbom:generate');
+    expect(securityPolicy).toContain('CI blocks pull requests and pushes on `npm audit --audit-level=high`');
     expect(securityPolicy).toContain('npm run lint');
     expect(securityPolicy).toContain('npm run build');
     expect(securityPolicy).toContain('npm test');

@@ -1,9 +1,9 @@
 # Aetheros Progress Tracker
 
 > **Last Updated:** 2026-04-12
-> **Current Phase:** P94 — Dependency security patching
-> **Current Task:** P94-T2 — Add npm audit gate to CI
-> **Overall Status:** 8 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
+> **Current Phase:** P108 — Deployment hardening
+> **Current Task:** P108-T1 — Kubernetes manifest hardening
+> **Overall Status:** 7 pending · 8 superseded · See `docs/COMPLETED_TASKS.md` for done items
 > **Quality slice protocol:** `docs/QUALITY_SLICE_PLAN.md`
 
 ---
@@ -19,7 +19,7 @@
 | P86 | Logging delivery reliability and safety hardening | 0 |
 | P87 | SSRF and input validation hardening | 0 |
 | P88 | React UI robustness and error resilience | 0 |
-| P94 | Dependency security patching | 1 |
+| P94 | Dependency security patching | 0 |
 | P95 | Code quality and maintainability hardening | 0 |
 | P96 | Developer tooling and lint hardening | 0 |
 | P97 | Performance optimization | 2 |
@@ -37,7 +37,7 @@
 | P127 | UI/Backend runtime type safety (remaining) | 0 |
 | P128 | Slice-by-slice quality audit and remediation | 0 |
 | P129 | Backend and platform bug-bounty audit and remediation | 0 |
-| Total | Active roadmap | 8 |
+| Total | Active roadmap | 7 |
 
 ---
 
@@ -45,6 +45,7 @@
 
 | Task | Status | Started | Completed | Files Changed | Validation | Notes |
 |------|--------|---------|-----------|---------------|------------|-------|
+| P94-T2 Add npm audit gate to CI | done | 2026-04-12 | 2026-04-12 | `.github/workflows/ci.yml`, `package.json`, `SECURITY.md`, `tests/unit/packaging/supply-chain-artifacts.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/packaging/supply-chain-artifacts.test.ts`; `npm run lint`; `npm run build` | Added a first-class `audit:gate` script that runs `npm audit --audit-level=high`, made the standard build path fail fast on high/critical dependency regressions, kept the CI JSON audit artifact reporting intact, and updated the security policy plus packaging regression so the enforced supply-chain posture cannot drift silently. |
 | P96-T2 CLI structured logging migration | done | 2026-04-12 | 2026-04-12 | `src/cli/{logging,port-options,fleet,hub,commands/{config,plugins,start,status}}.ts`, `tests/{unit/cli/{config-command,fleet-command,hub-command,output-helpers,plugins-command,start-command,status-command}.test.ts,e2e/operator-ui.spec.ts}`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/cli/*.test.ts`; `npm run lint`; `npm run build`; `npx playwright test tests/e2e/operator-ui.spec.ts -g "runs the welcome-path setup onboarding and applies a real remote destination"`; `npm test` | Replaced the remaining CLI `console.*` output paths with a shared Pino-backed terminal logger that preserves the existing human-readable stdout/stderr UX, centralized strict `0–65535` `--port` parsing for the `start` and `hub` entrypoints, updated the CLI regressions to capture real process streams, and refreshed the setup onboarding Playwright selector so the auth section passes whether the Datadog preset leaves it collapsed or already expanded. |
 | P96-T1 ESLint React hooks + jsx-a11y | done | 2026-04-12 | 2026-04-12 | `eslint.config.js`, `package{,-lock}.json`, `src/ui/react-app/src/{components/admin-auth.tsx,routes/{admin-keys-page,audit-page,dashboard-page,events-page,learn-page,metrics-page,plugins-page,processing-page,recipes-page,reuse-page,setup-page,simulator-page}.tsx}`, `tests/unit/ui-react/{operator-ui-auth,operator-ui-pages}.test.tsx`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE}.md` | `npm run lint`; `npx vitest run tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/ui-react/operator-ui-pages.test.tsx`; `npm run build` | Added the flat `react-hooks` and `jsx-a11y` recommended presets for the React operator UI/test surface, normalized ESLint to the plugin-supported v9 line, refactored effect-driven dialog/route state syncs into derived state or remounted children without `eslint-disable`, and added focused regressions for admin-auth prompt reset plus guided-setup preflight clearing. |
 | P95-T3 Large file decomposition | done | 2026-04-12 | 2026-04-12 | `src/{plugins/logging/{preflight.ts,preflight/{buffered-sink,connectivity,result,secrets,spillover,types}.ts},ui/react-app/src/routes/{setup-page.tsx,setup-page/{config,guide,review,steps,types,utils,welcome}.ts{x}}}`, `tests/unit/ui-react/setup-draft.test.ts`, `docs/{MASTER_PLAN,PROGRESS_TRACKER,UI_BACKEND_ARCHITECTURE,COMPLETED_TASKS}.md` | `npx vitest run tests/unit/ui-react/setup-draft.test.ts tests/unit/plugins/logging/preflight.test.ts tests/unit/ui-react/operator-ui-pages.test.tsx tests/unit/ui-react/operator-ui-auth.test.tsx tests/unit/admin/admin-api.control-plane.test.ts tests/integration/admin-api.test.ts`; `npm run lint`; `npm run build`; `npm test` | Decomposed the oversized guided Setup route and logging preflight runtime into focused helper modules while keeping the route/admin/plugin entrypoints stable, added direct setup-draft helper regressions for sink nesting and hydration, and advanced the roadmap to `P96-T1`. |
@@ -155,7 +156,7 @@
 
 | Task | Status | Dep | Notes |
 |------|--------|-----|-------|
-| P94-T2 Add npm audit gate to CI | pending | P94-T1 | `npm audit --audit-level=high` as build step; policy documented in `SECURITY.md` |
+| P94-T2 Add npm audit gate to CI | done | P94-T1 | `audit:gate` now runs `npm audit --audit-level=high` through the standard build path, CI still uploads the JSON audit artifact, and `SECURITY.md` documents the enforced policy |
 
 ### P95 — Code Quality
 
