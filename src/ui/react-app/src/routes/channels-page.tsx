@@ -50,7 +50,7 @@ function ComparisonValue({
   badges?: ReactNode;
 }): JSX.Element {
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="grid min-w-0 gap-1.5">
       {badges ? <div className={INLINE_BADGE_ROW_CLASS}>{badges}</div> : null}
       <span className={TABLE_PRIMARY_CLASS}>{primary}</span>
       {secondary ? <span className={TABLE_SUBTLE_CLASS}>{secondary}</span> : null}
@@ -321,7 +321,7 @@ export function ChannelsPage(): JSX.Element {
         />
       )}
       lead={channels ? (
-        <MetricGrid className="gap-x-4 gap-y-2 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+        <MetricGrid className="gap-x-5 gap-y-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
           <MetricCard
             className="border-t border-[var(--border-subtle)] bg-transparent px-0 pt-4"
             label="Default posture"
@@ -332,7 +332,7 @@ export function ChannelsPage(): JSX.Element {
               </div>
             )}
             detail={defaultChannel
-              ? `${formatNumber(defaultSummary?.totalDestinations)} remote destination(s) · ${formatNumber(defaultChannel.sampling.counters.sampledResponses)} sampled response(s)`
+              ? `${formatNumber(defaultSummary?.totalDestinations)} destination(s) · ${formatNumber(defaultChannel.sampling.counters.sampledResponses)} sampled`
               : 'Default channel unavailable'}
           />
           <MetricCard
@@ -345,7 +345,7 @@ export function ChannelsPage(): JSX.Element {
               </div>
             )}
             detail={auditChannel
-              ? `${formatNumber(auditSummary?.totalDestinations)} remote destination(s) · ${formatNumber(auditChannel.sampling.counters.sampledResponses)} sampled response(s)`
+              ? `${formatNumber(auditSummary?.totalDestinations)} destination(s) · ${formatNumber(auditChannel.sampling.counters.sampledResponses)} sampled`
               : 'Audit channel unavailable'}
           />
           <MetricCard
@@ -358,7 +358,7 @@ export function ChannelsPage(): JSX.Element {
             className="border-t border-[var(--border-subtle)] bg-transparent px-0 pt-4"
             label="Sampled responses"
             value={formatNumber(totalSampledResponses)}
-            detail={`${formatNumber(totalObservedRequests)} observed request(s) across default and audit`}
+            detail={`${formatNumber(totalObservedRequests)} observed across default and audit`}
           />
         </MetricGrid>
       ) : undefined}
@@ -375,20 +375,18 @@ export function ChannelsPage(): JSX.Element {
         <Card
           className={SURFACE_CARD_CLASS}
           title="Channel comparison"
-          subtitle="Default and audit now share one row-first comparison surface, so policy differences scan like runtime truth instead of mirrored config slabs."
+          subtitle="Side-by-side runtime posture for default and audit across capture, privacy, and delivery."
         >
           <section className={SURFACE_PANEL_CLASS}>
             <section className={SURFACE_SECTION_CLASS}>
               <div className={SURFACE_SECTION_HEADER_CLASS}>
                 <div className={SURFACE_COPY_CLASS}>
-                  <h3 className={SECTION_TITLE_CLASS}>Shared runtime spine</h3>
+                  <h3 className={SECTION_TITLE_CLASS}>Runtime comparison</h3>
                   <p className={BODY_TEXT_CLASS}>
-                    Every row compares the same signal across both channels, so capture, privacy, and delivery
-                    posture stay in one scan path instead of two competing columns.
+                    Each row compares the same signal across both channels.
                   </p>
                 </div>
                 <div className={INLINE_BADGE_ROW_CLASS}>
-                  <Badge tone="default">Default vs audit</Badge>
                   <Badge tone={nonHealthyChannels.length > 0 ? 'warning' : 'success'}>
                     {nonHealthyChannels.length > 0
                       ? `${formatNumber(nonHealthyChannels.length)} need attention`
@@ -402,12 +400,12 @@ export function ChannelsPage(): JSX.Element {
                   {
                     key: 'signal',
                     header: 'Signal',
-                    className: 'align-top',
+                    className: 'align-top w-[min(16rem,30%)]',
                     render: (row) => (
-                      <div className="grid min-w-0 gap-2">
-                        <div className="grid gap-1">
-                          <span className={TABLE_PRIMARY_CLASS}>{row.label}</span>
-                          <span className={TABLE_SUBTLE_CLASS}>{row.category}</span>
+                      <div className="grid min-w-0 gap-1.5">
+                        <div className="grid gap-0.5">
+                          <span className="text-[0.88rem] font-medium leading-[1.4] text-[var(--text)]">{row.label}</span>
+                          <span className="text-[0.75rem] font-medium tracking-[0.04em] text-[var(--text-muted)] uppercase">{row.category}</span>
                         </div>
                         <p className={BODY_TEXT_CLASS}>{row.detail}</p>
                       </div>

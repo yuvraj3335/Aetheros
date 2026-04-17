@@ -1,15 +1,64 @@
 import { DEFAULT_ADMIN_HUB_HEARTBEAT_INTERVAL_MS } from '../config/schema.js';
 import type { AdminHubHeartbeatPayload, HubInstanceSummary } from '../shared/api-types.js';
+import {
+  INTERNAL_TARGET_DESCRIPTION,
+  parseValidatedTargetUrl,
+  TargetUrlValidationError,
+} from '../utils/target-url-validation.js';
 
 type HubInstanceRecord = Omit<AdminHubHeartbeatPayload, 'configVersion'> & {
   configVersion: string | null;
   lastHeartbeatAt: string;
 };
 
+export interface HubRegistrationUrlValidationOptions {
+  allowInternalAdminUrls?: boolean;
+}
+
+const HUB_ADMIN_URL_BASE_REQUIREMENT =
+  'Hub adminUrl must be a valid absolute http:// or https:// URL pointing to the sidecar admin API.';
+
+function buildHubRegistrationUrlMessage(error: TargetUrlValidationError): string {
+  switch (error.code) {
+    case 'credentials-not-allowed':
+      return `${HUB_ADMIN_URL_BASE_REQUIREMENT} Inline username/password credentials are not allowed.`;
+    case 'internal-target':
+      return `${HUB_ADMIN_URL_BASE_REQUIREMENT} The host must not target ${INTERNAL_TARGET_DESCRIPTION}.`;
+    case 'invalid-url':
+    case 'unsupported-protocol':
+    default:
+      return HUB_ADMIN_URL_BASE_REQUIREMENT;
+  }
+}
+
 function normalizeHeartbeatIntervalMs(value: number | undefined): number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0
     ? value
     : DEFAULT_ADMIN_HUB_HEARTBEAT_INTERVAL_MS;
+}
+
+export function validateHubRegistrationUrl(
+  value: string,
+  options: HubRegistrationUrlValidationOptions = {},
+): string {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    throw new Error(HUB_ADMIN_URL_BASE_REQUIREMENT);
+  }
+
+  try {
+    parseValidatedTargetUrl(trimmed, {
+      allowInternalTargets: options.allowInternalAdminUrls === true,
+    });
+  } catch (error) {
+    if (error instanceof TargetUrlValidationError) {
+      throw new Error(buildHubRegistrationUrlMessage(error), { cause: error });
+    }
+
+    throw error;
+  }
+
+  return trimmed;
 }
 
 function buildInstanceName(adminUrl: string, instanceId: string): string {
@@ -48,9 +97,12 @@ function toSummary(record: HubInstanceRecord): Omit<HubInstanceSummary, 'health'
 export class HubInstanceRegistry {
   private readonly instances = new Map<string, HubInstanceRecord>();
 
+  constructor(private readonly options: HubRegistrationUrlValidationOptions = {}) {}
+
   register(payload: AdminHubHeartbeatPayload, receivedAt = new Date()): Omit<HubInstanceSummary, 'health'> {
     const record: HubInstanceRecord = {
       ...payload,
+      adminUrl: validateHubRegistrationUrl(payload.adminUrl, this.options),
       heartbeatIntervalMs: normalizeHeartbeatIntervalMs(payload.heartbeatIntervalMs),
       configVersion: payload.configVersion ?? null,
       lastHeartbeatAt: receivedAt.toISOString(),

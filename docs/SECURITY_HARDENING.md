@@ -135,6 +135,22 @@ admin:
         - 'https://aetheros-admin.internal.example'
 ```
 
+## Current Fleet Hub Security Caveat
+
+The standalone fleet hub (`aetheros hub start`) is not yet security-equivalent to the admin server.
+
+Current behavior:
+
+- the hub accepts anonymous registration, inventory, and fanout requests today
+- the hub stores sidecar-supplied `adminUrl` values and later probes or pushes config to them
+- the hub does not yet share the admin server's auth and HTTP-hardening stack
+
+Operational guidance:
+
+- keep the hub loopback-only or on a trusted private operator network
+- do not expose it beyond that boundary until the `P136` and `P139` backlog work lands
+- treat sidecar-reported `adminUrl` values as untrusted input even on internal networks
+
 ## Admin API Rate Limiting
 
 Aetheros now ships two in-memory fixed-window rate limiters on the admin surface:

@@ -76,7 +76,7 @@ _select_prompt() {
     echo "modularization"
   elif [[ $slice_num -ge 22 && $slice_num -le 28 ]] || [[ $slice_num -eq 39 ]]; then
     echo "ui-review"
-  elif [[ $slice_num -ge 32 && $slice_num -le 34 ]]; then
+  elif [[ $slice_num -ge 32 && $slice_num -le 34 ]] || [[ $slice_num -eq 44 ]]; then
     echo "security-review"
   elif [[ $slice_num -eq 42 || $slice_num -eq 43 ]]; then
     echo "ui-dark-redesign"

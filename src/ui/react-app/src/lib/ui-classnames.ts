@@ -24,7 +24,7 @@ export const MUTED_COPY_CLASS = `m-0 mt-2 text-[var(--text-muted)] ${BODY_BASE_C
 export const META_TEXT_CLASS =
   'text-[var(--type-role-meta)] font-[var(--weight-role-meta)] leading-[1.5] text-[var(--text-soft)]';
 export const TABLE_SUBTLE_CLASS =
-  'm-0 mt-2 text-[var(--text-muted)] [font-size:calc(var(--type-secondary-label)+0.06rem)] font-semibold leading-[1.5] tracking-[0.06em]';
+  'm-0 mt-1.5 text-[var(--text-muted)] [font-size:calc(var(--type-secondary-label)+0.04rem)] font-medium leading-[1.5] tracking-[0.04em]';
 export const TABLE_PRIMARY_CLASS =
   'text-[var(--type-supporting-meta)] font-[var(--weight-role-meta)] leading-[1.45] text-[var(--text-soft)]';
 // Badge/chip labels: uppercase tracking. Use for short tags, method badges, KV field labels.
@@ -53,13 +53,13 @@ export const STACK_LIST_CLASS = STACK_TIGHT_CLASS;
 
 export const SURFACE_CARD_CLASS =
   'border-0 bg-transparent shadow-none [&_[data-slot=card-header]]:border-b-0 [&_[data-slot=card-header]]:px-[var(--route-content-inline)] [&_[data-slot=card-header]]:pb-5 [&_[data-slot=card-content]]:gap-5 [&_[data-slot=card-content]]:px-[var(--route-content-inline)] [&_[data-slot=card-content]]:pt-4';
-export const SUPPORT_RAIL_CLASS = 'grid content-start gap-4';
-export const SURFACE_PANEL_CLASS = 'grid min-w-0 gap-4';
+export const SUPPORT_RAIL_CLASS = 'grid content-start gap-5';
+export const SURFACE_PANEL_CLASS = 'grid min-w-0 gap-5';
 export const SURFACE_SECTION_CLASS =
-  'grid gap-2 border-t border-[var(--border-subtle)] pt-4 first:border-t-0 first:pt-0';
-export const SURFACE_SECTION_HEAD_CLASS = 'flex flex-wrap items-start justify-between gap-4';
+  'grid gap-3 border-t border-[var(--border-subtle)] pt-5 first:border-t-0 first:pt-0';
+export const SURFACE_SECTION_HEAD_CLASS = 'flex flex-wrap items-start justify-between gap-3';
 export const SURFACE_SECTION_HEADER_CLASS = SURFACE_SECTION_HEAD_CLASS;
-export const SURFACE_COPY_CLASS = 'grid min-w-0 gap-2';
+export const SURFACE_COPY_CLASS = 'grid min-w-0 gap-1';
 
 export const INLINE_BADGE_LIST_CLASS = 'flex flex-wrap items-center gap-2';
 export const INLINE_BADGE_ROW_CLASS = INLINE_BADGE_LIST_CLASS;
@@ -83,7 +83,7 @@ export const SECTION_COPY_CLASS = SURFACE_COPY_CLASS;
 export const RUNTIME_PAGE_CLASS = 'grid gap-6';
 export const RUNTIME_LEAD_STACK_CLASS = 'grid gap-4';
 export const RUNTIME_METRIC_STRIP_CLASS =
-  'gap-x-4 gap-y-2 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]';
+  'gap-x-5 gap-y-3 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]';
 export const RUNTIME_METRIC_STRIP_CARD_CLASS =
   'border-t border-[var(--border-subtle)] bg-transparent px-0 pt-4';
 export const RUNTIME_WORKSPACE_CARD_CLASS = SURFACE_CARD_CLASS;
@@ -101,13 +101,13 @@ export const RUNTIME_DETAIL_METRIC_GRID_CLASS =
   'gap-2 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]';
 export const RUNTIME_DETAIL_METRIC_CARD_CLASS = 'border-0 bg-transparent px-4 py-4 shadow-none';
 export const RUNTIME_GUIDANCE_LIST_CLASS = FEATURE_LIST_CLASS;
-export const RUNTIME_ENDPOINT_LIST_CLASS = STACK_TIGHT_CLASS;
+export const RUNTIME_ENDPOINT_LIST_CLASS = 'grid gap-0';
 export const RUNTIME_ENDPOINT_ROW_CLASS =
-  'flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0';
+  'grid gap-1.5 border-t border-[var(--border-subtle)] py-3 first:border-t-0 first:pt-0';
 export const RUNTIME_CODE_BLOCK_CLASS =
   'bg-[var(--surface-code)]';
 export const RUNTIME_TABLE_INLINE_CLASS =
-  'rounded-none border-0 bg-transparent shadow-none [&_[data-slot=table-head]]:bg-transparent [&_[data-slot=table-head]]:px-0 [&_[data-slot=table-head]:not(:last-child)]:pr-4 [&_[data-slot=table-cell]]:px-0 [&_[data-slot=table-cell]:not(:last-child)]:pr-4';
+  'rounded-none border-0 bg-transparent shadow-none [&_[data-slot=table-head]]:bg-transparent [&_[data-slot=table-head]]:px-0 [&_[data-slot=table-head]:not(:last-child)]:pr-6 [&_[data-slot=table-cell]]:px-0 [&_[data-slot=table-cell]:not(:last-child)]:pr-6 [&_[data-slot=table-cell]]:py-3 [&_[data-slot=table-head]]:py-2';
 
 export const STRIP_METRIC_GRID_CLASS = RUNTIME_METRIC_STRIP_CLASS;
 export const STRIP_METRIC_CARD_CLASS = RUNTIME_METRIC_STRIP_CARD_CLASS;

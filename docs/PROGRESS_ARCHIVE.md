@@ -1,8 +1,6 @@
 # Aetheros Progress Archive
 
-
-
-> Historical tracker detail archived by `P125` on 2026-04-04 so `docs/PROGRESS_TRACKER.md` stays readable for agents. Read the main tracker first; use this archive for completed, superseded, and legacy roadmap context.
+> Historical tracker detail was first archived by `P125` on 2026-04-04 and then became the single completed-work archive on 2026-04-12 when the active docs were reset around the live `P136`–`P138` backlog. Read `docs/MASTER_PLAN.md` and `docs/PROGRESS_TRACKER.md` first; use this file for completed, superseded, and legacy roadmap context only.
 
 
 
@@ -1523,4 +1521,3 @@
 > 53. ~~**DX-first extension P44–P50** — all done.~~
 >
 > The roadmap is now seeded through `P124` plus the `P114–P119` content rebuilds and the hardening phases. `P100–P106` materially improved the product but the 2026-04-04 re-audit found they did not certify it. `P110` completed the docs-only truth reset, `P111–P113` completed the structural recovery, and **`P120–P124` is the active UI path before the route-level Recovery II rebuilds continue through `P114–P119`.** `P82` (security), `P85–P86` (concurrency/reliability), and `P94` (dependency patching) can run in parallel. `P83` documentation cleanup should follow after `P119`. `P98` (frontend polish) now depends on the stabilized post-`P119` visual system.
-

@@ -27,11 +27,9 @@ import {
   ICON_BUTTON_FOCUS_CLASS,
   INLINE_META_CLASS,
   LABEL_TEXT_CLASS,
-  META_TEXT_CLASS,
   MONO_TEXT_CLASS,
   MUTED_COPY_CLASS,
   SECTION_TITLE_CLASS,
-  TABLE_SUBTLE_CLASS,
 } from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 import { Badge as ShadcnBadge } from './ui/badge.js';
@@ -367,20 +365,20 @@ export function PageHeader({
 }): JSX.Element {
   return (
     <header
-      className="grid items-start gap-3 border-b border-[var(--border-subtle)] px-[var(--route-content-inline)] pb-5 min-[960px]:grid-cols-[minmax(0,1fr)_auto] min-[960px]:gap-4"
+      className="grid items-start gap-3 border-b border-[var(--border-subtle)] px-[var(--route-content-inline)] pb-4 min-[960px]:grid-cols-[minmax(0,1fr)_auto] min-[960px]:gap-4"
       data-slot="page-header"
     >
-      <div className="grid min-w-0 gap-1" data-slot="page-header-main">
+      <div className="grid min-w-0 gap-1.5" data-slot="page-header-main">
         <h1
-          className="m-0 text-[1.35rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[var(--text)]"
+          className="m-0 text-[1.3rem] font-semibold leading-[1.1] tracking-[-0.025em] text-[var(--text)]"
           data-slot="page-header-heading"
         >
           {title}
         </h1>
         {subtitle ? (
-          <p className="m-0 text-sm leading-[1.5] text-[var(--text-muted)]" data-slot="page-subtitle">{subtitle}</p>
+          <p className="m-0 text-[0.88rem] leading-[1.55] text-[var(--text-muted)]" data-slot="page-subtitle">{subtitle}</p>
         ) : null}
-        {description ? <div data-slot="page-description">{description}</div> : null}
+        {description ? <div className="mt-1" data-slot="page-description">{description}</div> : null}
       </div>
       <SectionSupport variant="page-header" helpId={helpId} actions={actions} />
     </header>
@@ -421,9 +419,9 @@ export function Card({
       <section data-slot="surface-card">
         {hasHeader ? (
           <ShadcnCardHeader>
-            <div className="grid min-w-0 gap-2" data-slot="card-header-copy">
+            <div className="grid min-w-0 gap-1.5" data-slot="card-header-copy">
               {title ? <h2 className={SECTION_TITLE_CLASS}>{title}</h2> : null}
-              {subtitle ? <p className={cn(TABLE_SUBTLE_CLASS, META_TEXT_CLASS)}>{subtitle}</p> : null}
+              {subtitle ? <p className="m-0 text-[0.85rem] leading-[1.55] text-[var(--text-muted)] font-normal [text-wrap:pretty]">{subtitle}</p> : null}
             </div>
             {actions || helpId ? (
               <ShadcnCardAction>
@@ -452,9 +450,9 @@ export function MetricCard({
   className?: string;
 }): JSX.Element {
   return (
-    <article className={cn('grid gap-3 border-t border-[var(--border-subtle)] px-0 pt-4 first:border-t-0 first:pt-0', className)} data-slot="metric-card">
-      <div className="grid gap-2" data-slot="metric-card-copy">
-        <p className={cn(LABEL_TEXT_CLASS, 'text-[var(--text-muted)] tracking-[0.08em]')} data-slot="metric-label">
+    <article className={cn('grid gap-2.5 border-t border-[var(--border-subtle)] px-0 pt-4 first:border-t-0 first:pt-0', className)} data-slot="metric-card">
+      <div className="grid gap-1.5" data-slot="metric-card-copy">
+        <p className={cn(LABEL_TEXT_CLASS, 'text-[var(--text-muted)] tracking-[0.07em] uppercase')} data-slot="metric-label">
           {label}
         </p>
         <div
@@ -470,7 +468,7 @@ export function MetricCard({
           {value}
         </div>
       </div>
-      {detail ? <p className={BODY_TEXT_CLASS} data-slot="metric-detail">{detail}</p> : null}
+      {detail ? <p className={cn(BODY_TEXT_CLASS, 'text-[0.82rem]')} data-slot="metric-detail">{detail}</p> : null}
     </article>
   );
 }

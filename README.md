@@ -62,6 +62,39 @@ Aetheros-owned deployment settings use the `AETHEROS_` prefix. Partner auth secr
 
 Deployment templates live in [deploy/docker-compose.sidecar.yaml](deploy/docker-compose.sidecar.yaml) and [deploy/kubernetes-sidecar.yaml](deploy/kubernetes-sidecar.yaml).
 
+## Admin Auth
+
+Local quick-start runs can stay unauthenticated, but production-style admin access can also be protected in three ways:
+
+- `AETHEROS_ADMIN_API_KEY` or `admin.auth.apiKeys` for API-key auth
+- optional trusted client certificates on the admin port
+- `admin.oidc` for browser login plus JWT Bearer verification on the admin API
+
+The browser UI supports a tab-scoped API-key prompt today. When OIDC is configured, `/ui` redirects through the provider login flow automatically. The current logout endpoint is `GET /admin/logout`.
+
+Current limitation:
+
+- The backend OIDC flow exists, but the React shell still does not expose a first-class session identity/logout affordance. Operators currently need to use `GET /admin/logout` or their upstream IdP/session tooling directly.
+
+## Fleet Hub
+
+Aetheros also ships a lightweight fleet hub for multi-instance overview and config fanout:
+
+```bash
+npm run build
+node dist/cli/index.js hub start
+```
+
+Sidecars register with the hub by setting `admin.hub.url` and, optionally, `admin.hub.heartbeatIntervalMs` in config.
+
+Today, the hub UI is primarily for Fleet overview and Configuration-page fanout. Sidecar-only runtime workflows such as live delivery, spillover, and per-instance plugin control still belong on each sidecar's own `/ui` surface.
+
+Current limitations:
+
+- Keep the hub on trusted/private networks only today. The standalone hub does not yet enforce the same auth/hardening posture as the admin server.
+- Sidecars currently advertise the admin listener they are bound to, so remote or containerized fleets can still register non-routable `localhost` endpoints until the explicit advertised-URL work lands.
+- Hub inventory is in-memory, and live fleet probes/config fanout are synchronous best-effort operations today, so large or hung fleets can slow `/hub/instances` and related workflows.
+
 ## What You Get
 
 - Structured `http.request`, `http.response`, and `http.error` events

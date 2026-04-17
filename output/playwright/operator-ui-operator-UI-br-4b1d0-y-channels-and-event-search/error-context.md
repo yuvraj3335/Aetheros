@@ -1,0 +1,301 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e5]:
+      - img [ref=e7]:
+        - generic [ref=e15]: Aetheros
+      - navigation "Primary navigation" [ref=e18]:
+        - generic [ref=e19]:
+          - paragraph [ref=e20]: Start Here
+          - generic [ref=e21]:
+            - link "Dashboard" [ref=e22] [cursor=pointer]:
+              - /url: /ui
+              - generic [ref=e23]: Dashboard
+            - link "Setup" [ref=e24] [cursor=pointer]:
+              - /url: /ui/setup
+              - generic [ref=e25]: Setup
+              - generic [ref=e26]: 3/5 complete
+            - link "Starter recipes" [ref=e27] [cursor=pointer]:
+              - /url: /ui/recipes
+              - generic [ref=e28]: Starter recipes
+        - generic [ref=e29]:
+          - paragraph [ref=e30]: Inspect
+          - generic [ref=e31]:
+            - link "Live events" [ref=e32] [cursor=pointer]:
+              - /url: /ui/events
+              - generic [ref=e33]: Live events
+            - link "Payload tests" [ref=e34] [cursor=pointer]:
+              - /url: /ui/simulator
+              - generic [ref=e35]: Payload tests
+        - generic [ref=e36]:
+          - paragraph [ref=e37]: Ship
+          - generic [ref=e38]:
+            - link "Destinations" [ref=e39] [cursor=pointer]:
+              - /url: /ui/outputs
+              - generic [ref=e40]: Destinations
+            - link "Delivery" [ref=e41] [cursor=pointer]:
+              - /url: /ui/delivery
+              - generic [ref=e42]: Delivery
+        - generic [ref=e43]:
+          - paragraph [ref=e44]: Build
+          - link "Rules" [ref=e46] [cursor=pointer]:
+            - /url: /ui/rules
+            - generic [ref=e47]: Rules
+        - generic [ref=e48]:
+          - paragraph [ref=e49]: Reference
+          - generic [ref=e50]:
+            - link "Catalog" [ref=e51] [cursor=pointer]:
+              - /url: /ui/capabilities
+              - generic [ref=e52]: Catalog
+            - link "Fleet" [ref=e53] [cursor=pointer]:
+              - /url: /ui/fleet
+              - generic [ref=e54]: Fleet
+            - link "Plugins" [ref=e55] [cursor=pointer]:
+              - /url: /ui/plugins
+              - generic [ref=e56]: Plugins
+            - link "Audit log" [ref=e57] [cursor=pointer]:
+              - /url: /ui/audit
+              - generic [ref=e58]: Audit log
+            - link "API keys" [ref=e59] [cursor=pointer]:
+              - /url: /ui/admin/keys
+              - generic [ref=e60]: API keys
+            - link "Guides & API" [ref=e61] [cursor=pointer]:
+              - /url: /ui/learn
+              - generic [ref=e62]: Guides & API
+  - main [ref=e63]:
+    - generic [ref=e64]:
+      - generic [ref=e66]:
+        - generic [ref=e67]: Channel policy
+        - generic [ref=e68]: /
+        - generic [ref=e69]: Compare default and audit policy
+      - generic [ref=e70]:
+        - generic [ref=e71]:
+          - generic [ref=e72]: Admin up 12s
+          - generic [ref=e74]: Logging active
+          - generic [ref=e76]: Live updates reconnecting
+        - generic [ref=e79]:
+          - button "Disable logging" [ref=e80]:
+            - generic [ref=e81]: Disable logging
+          - button "Admin key saved" [ref=e82]
+          - link "Help" [ref=e83] [cursor=pointer]:
+            - /url: /ui/learn#question-index
+          - link "Docs" [ref=e84] [cursor=pointer]:
+            - /url: /api-docs
+          - img [ref=e86]
+    - generic [ref=e116]:
+      - paragraph [ref=e118]: Operate delivery
+      - navigation "Delivery workspace navigation" [ref=e120]:
+        - link "Channel policy" [ref=e121] [cursor=pointer]:
+          - /url: /ui/channels
+          - generic [ref=e122]: Channel policy
+        - link "Metrics" [ref=e123] [cursor=pointer]:
+          - /url: /ui/metrics
+          - generic [ref=e124]: Metrics
+        - link "Delivery" [ref=e125] [cursor=pointer]:
+          - /url: /ui/delivery
+          - generic [ref=e126]: Delivery
+        - link "Recovery queue" [ref=e127] [cursor=pointer]:
+          - /url: /ui/spillover
+          - generic [ref=e128]: Recovery queue
+    - generic [ref=e130]:
+      - generic [ref=e132]:
+        - heading "Channels" [level=1] [ref=e133]
+        - paragraph [ref=e134]: Default and audit channel capture, sampling, and remote delivery posture.
+      - generic [ref=e135]:
+        - article [ref=e136]:
+          - generic [ref=e137]:
+            - paragraph [ref=e138]: Default posture
+            - generic [ref=e140]:
+              - generic [ref=e143]: healthy
+              - generic [ref=e146]: idle
+          - paragraph [ref=e147]: 1 destination(s) · 2 sampled
+        - article [ref=e148]:
+          - generic [ref=e149]:
+            - paragraph [ref=e150]: Audit posture
+            - generic [ref=e152]:
+              - generic [ref=e155]: disabled
+              - generic [ref=e158]: idle
+          - paragraph [ref=e159]: 1 destination(s) · 0 sampled
+        - article [ref=e160]:
+          - generic [ref=e161]:
+            - paragraph [ref=e162]: Remote destinations
+            - generic [ref=e163]: "2"
+          - paragraph [ref=e164]: HTTP, OTLP, and sink-backed targets across both channels
+        - article [ref=e165]:
+          - generic [ref=e166]:
+            - paragraph [ref=e167]: Sampled responses
+            - generic [ref=e168]: "2"
+          - paragraph [ref=e169]: 2 observed across default and audit
+      - generic [ref=e170]:
+        - generic [ref=e172]:
+          - heading "Channel comparison" [level=2] [ref=e173]
+          - paragraph [ref=e174]: Side-by-side runtime posture for default and audit across capture, privacy, and delivery.
+        - generic [ref=e177]:
+          - generic [ref=e178]:
+            - generic [ref=e179]:
+              - heading "Runtime comparison" [level=3] [ref=e180]
+              - paragraph [ref=e181]: Each row compares the same signal across both channels.
+            - generic [ref=e185]: 1 need attention
+          - table [ref=e187]:
+            - rowgroup [ref=e188]:
+              - row "Signal Default Audit" [ref=e189]:
+                - columnheader "Signal" [ref=e190]
+                - columnheader "Default" [ref=e191]
+                - columnheader "Audit" [ref=e192]
+            - rowgroup [ref=e193]:
+              - row "Delivery health Runtime Overall runtime health, pressure, and degraded destination count. healthy idle 0 degraded destination(s) 1 remote destination(s) in view disabled idle 0 degraded destination(s) 1 remote destination(s) in view" [ref=e194]:
+                - cell "Delivery health Runtime Overall runtime health, pressure, and degraded destination count." [ref=e195]:
+                  - generic [ref=e196]:
+                    - generic [ref=e197]:
+                      - generic [ref=e198]: Delivery health
+                      - generic [ref=e199]: Runtime
+                    - paragraph [ref=e200]: Overall runtime health, pressure, and degraded destination count.
+                - cell "healthy idle 0 degraded destination(s) 1 remote destination(s) in view" [ref=e201]:
+                  - generic [ref=e202]:
+                    - generic [ref=e203]:
+                      - generic [ref=e206]: healthy
+                      - generic [ref=e209]: idle
+                    - generic [ref=e210]: 0 degraded destination(s)
+                    - generic [ref=e211]: 1 remote destination(s) in view
+                - cell "disabled idle 0 degraded destination(s) 1 remote destination(s) in view" [ref=e212]:
+                  - generic [ref=e213]:
+                    - generic [ref=e214]:
+                      - generic [ref=e217]: disabled
+                      - generic [ref=e220]: idle
+                    - generic [ref=e221]: 0 degraded destination(s)
+                    - generic [ref=e222]: 1 remote destination(s) in view
+              - row "Channel mode Capture Whether the channel is enabled and how it writes locally before remote delivery. enabled local write active shared-request-logger 2 observed request(s) disabled local write active shared-request-logger 0 observed request(s)" [ref=e223]:
+                - cell "Channel mode Capture Whether the channel is enabled and how it writes locally before remote delivery." [ref=e224]:
+                  - generic [ref=e225]:
+                    - generic [ref=e226]:
+                      - generic [ref=e227]: Channel mode
+                      - generic [ref=e228]: Capture
+                    - paragraph [ref=e229]: Whether the channel is enabled and how it writes locally before remote delivery.
+                - cell "enabled local write active shared-request-logger 2 observed request(s)" [ref=e230]:
+                  - generic [ref=e231]:
+                    - generic [ref=e232]:
+                      - generic [ref=e235]: enabled
+                      - generic [ref=e238]: local write active
+                    - generic [ref=e239]: shared-request-logger
+                    - generic [ref=e240]: 2 observed request(s)
+                - cell "disabled local write active shared-request-logger 0 observed request(s)" [ref=e241]:
+                  - generic [ref=e242]:
+                    - generic [ref=e243]:
+                      - generic [ref=e246]: disabled
+                      - generic [ref=e249]: local write active
+                    - generic [ref=e250]: shared-request-logger
+                    - generic [ref=e251]: 0 observed request(s)
+              - row "Sampling volume Sampling Sampled responses versus observed requests and total policy drops. 2 / 2 sampled 0 dropped by policy 0 / 0 sampled 0 dropped by policy" [ref=e252]:
+                - cell "Sampling volume Sampling Sampled responses versus observed requests and total policy drops." [ref=e253]:
+                  - generic [ref=e254]:
+                    - generic [ref=e255]:
+                      - generic [ref=e256]: Sampling volume
+                      - generic [ref=e257]: Sampling
+                    - paragraph [ref=e258]: Sampled responses versus observed requests and total policy drops.
+                - cell "2 / 2 sampled 0 dropped by policy" [ref=e259]:
+                  - generic [ref=e260]:
+                    - generic [ref=e261]: 2 / 2 sampled
+                    - generic [ref=e262]: 0 dropped by policy
+                - cell "0 / 0 sampled 0 dropped by policy" [ref=e263]:
+                  - generic [ref=e264]:
+                    - generic [ref=e265]: 0 / 0 sampled
+                    - generic [ref=e266]: 0 dropped by policy
+              - row "Sampling policy Sampling Success, error, and slow-request capture rates plus slow threshold. Success 1% · Error 1% Slow 1% at 3 s Success 1% · Error 1% Slow 1% at 3 s" [ref=e267]:
+                - cell "Sampling policy Sampling Success, error, and slow-request capture rates plus slow threshold." [ref=e268]:
+                  - generic [ref=e269]:
+                    - generic [ref=e270]:
+                      - generic [ref=e271]: Sampling policy
+                      - generic [ref=e272]: Sampling
+                    - paragraph [ref=e273]: Success, error, and slow-request capture rates plus slow threshold.
+                - cell "Success 1% · Error 1% Slow 1% at 3 s" [ref=e274]:
+                  - generic [ref=e275]:
+                    - generic [ref=e276]: Success 1% · Error 1%
+                    - generic [ref=e277]: Slow 1% at 3 s
+                - cell "Success 1% · Error 1% Slow 1% at 3 s" [ref=e278]:
+                  - generic [ref=e279]:
+                    - generic [ref=e280]: Success 1% · Error 1%
+                    - generic [ref=e281]: Slow 1% at 3 s
+              - row "Privacy posture Privacy Redaction and masking templates plus rule counts. strict masking disabled 6 header rule(s) 8 body-field rule(s) strict masking disabled 6 header rule(s) 8 body-field rule(s)" [ref=e282]:
+                - cell "Privacy posture Privacy Redaction and masking templates plus rule counts." [ref=e283]:
+                  - generic [ref=e284]:
+                    - generic [ref=e285]:
+                      - generic [ref=e286]: Privacy posture
+                      - generic [ref=e287]: Privacy
+                    - paragraph [ref=e288]: Redaction and masking templates plus rule counts.
+                - cell "strict masking disabled 6 header rule(s) 8 body-field rule(s)" [ref=e289]:
+                  - generic [ref=e290]:
+                    - generic [ref=e291]:
+                      - generic [ref=e294]: strict
+                      - generic [ref=e297]: masking disabled
+                    - generic [ref=e298]: 6 header rule(s)
+                    - generic [ref=e299]: 8 body-field rule(s)
+                - cell "strict masking disabled 6 header rule(s) 8 body-field rule(s)" [ref=e300]:
+                  - generic [ref=e301]:
+                    - generic [ref=e302]:
+                      - generic [ref=e305]: strict
+                      - generic [ref=e308]: masking disabled
+                    - generic [ref=e309]: 6 header rule(s)
+                    - generic [ref=e310]: 8 body-field rule(s)
+              - row "Enrichment & processors Enrichment Profiles, processor templates, and static-field count at runtime. 0 processor(s) 0 profile(s) · 0 static field(s) 0 processor(s) 0 profile(s) · 0 static field(s)" [ref=e311]:
+                - cell "Enrichment & processors Enrichment Profiles, processor templates, and static-field count at runtime." [ref=e312]:
+                  - generic [ref=e313]:
+                    - generic [ref=e314]:
+                      - generic [ref=e315]: Enrichment & processors
+                      - generic [ref=e316]: Enrichment
+                    - paragraph [ref=e317]: Profiles, processor templates, and static-field count at runtime.
+                - cell "0 processor(s) 0 profile(s) · 0 static field(s)" [ref=e318]:
+                  - generic [ref=e319]:
+                    - generic [ref=e320]: 0 processor(s)
+                    - generic [ref=e321]: 0 profile(s) · 0 static field(s)
+                - cell "0 processor(s) 0 profile(s) · 0 static field(s)" [ref=e322]:
+                  - generic [ref=e323]:
+                    - generic [ref=e324]: 0 processor(s)
+                    - generic [ref=e325]: 0 profile(s) · 0 static field(s)
+              - row "Local outputs Delivery Whether the channel still writes locally and in which mode. enabled shared-request-logger enabled shared-request-logger" [ref=e326]:
+                - cell "Local outputs Delivery Whether the channel still writes locally and in which mode." [ref=e327]:
+                  - generic [ref=e328]:
+                    - generic [ref=e329]:
+                      - generic [ref=e330]: Local outputs
+                      - generic [ref=e331]: Delivery
+                    - paragraph [ref=e332]: Whether the channel still writes locally and in which mode.
+                - cell "enabled shared-request-logger" [ref=e333]:
+                  - generic [ref=e334]:
+                    - generic [ref=e338]: enabled
+                    - generic [ref=e339]: shared-request-logger
+                - cell "enabled shared-request-logger" [ref=e340]:
+                  - generic [ref=e341]:
+                    - generic [ref=e345]: enabled
+                    - generic [ref=e346]: shared-request-logger
+              - row "Remote mix Delivery HTTP, OTLP, sink, and degraded destination counts per channel. 1 destination(s) 1 HTTP · 0 OTLP · 0 sink group(s) 1 destination(s) 1 HTTP · 0 OTLP · 0 sink group(s)" [ref=e347]:
+                - cell "Remote mix Delivery HTTP, OTLP, sink, and degraded destination counts per channel." [ref=e348]:
+                  - generic [ref=e349]:
+                    - generic [ref=e350]:
+                      - generic [ref=e351]: Remote mix
+                      - generic [ref=e352]: Delivery
+                    - paragraph [ref=e353]: HTTP, OTLP, sink, and degraded destination counts per channel.
+                - cell "1 destination(s) 1 HTTP · 0 OTLP · 0 sink group(s)" [ref=e354]:
+                  - generic [ref=e355]:
+                    - generic [ref=e356]: 1 destination(s)
+                    - generic [ref=e357]: 1 HTTP · 0 OTLP · 0 sink group(s)
+                - cell "1 destination(s) 1 HTTP · 0 OTLP · 0 sink group(s)" [ref=e358]:
+                  - generic [ref=e359]:
+                    - generic [ref=e360]: 1 destination(s)
+                    - generic [ref=e361]: 1 HTTP · 0 OTLP · 0 sink group(s)
+              - row "Queue & spillover Delivery Queue size, batch posture, retry budget, and spillover availability. Queue 5,000 · Batch 200 Retry 5 · Spillover disabled Queue 5,000 · Batch 200 Retry 5 · Spillover disabled" [ref=e362]:
+                - cell "Queue & spillover Delivery Queue size, batch posture, retry budget, and spillover availability." [ref=e363]:
+                  - generic [ref=e364]:
+                    - generic [ref=e365]:
+                      - generic [ref=e366]: Queue & spillover
+                      - generic [ref=e367]: Delivery
+                    - paragraph [ref=e368]: Queue size, batch posture, retry budget, and spillover availability.
+                - cell "Queue 5,000 · Batch 200 Retry 5 · Spillover disabled" [ref=e369]:
+                  - generic [ref=e370]:
+                    - generic [ref=e371]: Queue 5,000 · Batch 200
+                    - generic [ref=e372]: Retry 5 · Spillover disabled
+                - cell "Queue 5,000 · Batch 200 Retry 5 · Spillover disabled" [ref=e373]:
+                  - generic [ref=e374]:
+                    - generic [ref=e375]: Queue 5,000 · Batch 200
+                    - generic [ref=e376]: Retry 5 · Spillover disabled
+```

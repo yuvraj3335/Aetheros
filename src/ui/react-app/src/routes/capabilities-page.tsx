@@ -17,7 +17,6 @@ import { getOperatorRouteLabel } from '../navigation-model.js';
 import {
   BUTTON_ROW_CLASS,
   DISCOVERY_INLINE_META_CLASS,
-  TEXT_LINK_CLASS,
 } from '../lib/ui-classnames.js';
 import { useOperatorUiState } from '../lib/ui-state.js';
 
@@ -89,51 +88,49 @@ const CATEGORY_WORKFLOW_HINTS: Record<string, CategoryWorkflowHint> = {
 
 // ─── Layout constants ───────────────────────────────────────────────────────
 
-// Lead — compact stats + action strip, always visible
 const LEAD_CLASS =
   'border-b border-[var(--border-subtle)] px-[var(--route-content-inline)] py-4';
 
-// Two-column workspace: 15rem fixed nav + flexible content at 1101px+
+// Two-column workspace: 13rem fixed nav + flexible content
 const WORKSPACE_CLASS =
-  'grid gap-6 px-[var(--route-content-inline)] min-[1101px]:grid-cols-[15rem_minmax(0,1fr)] min-[1101px]:gap-8 min-[1101px]:items-start';
+  'grid gap-6 px-[var(--route-content-inline)] min-[1101px]:grid-cols-[13rem_minmax(0,1fr)] min-[1101px]:gap-10 min-[1101px]:items-start';
 
 // Category sidebar nav — sticky on desktop
 const CATEGORY_NAV_CLASS =
-  'grid gap-2.5 min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.25rem)]';
-// Horizontal scroll on mobile → vertical compact list on desktop
+  'grid gap-1 min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-top)+0.25rem)]';
+
+// Horizontal scroll on mobile → vertical list on desktop
 const CATEGORY_NAV_LIST_CLASS =
-  'flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[1101px]:grid min-[1101px]:gap-0.5 min-[1101px]:overflow-visible min-[1101px]:pb-0';
-// Nav item: pill on mobile, compact row on desktop
+  'flex snap-x snap-mandatory gap-1 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[1101px]:grid min-[1101px]:gap-0 min-[1101px]:overflow-visible min-[1101px]:pb-0';
+
+// Nav item: clean text row, no background by default
 const CATEGORY_NAV_ITEM_CLASS =
-  'group snap-start min-w-[11rem] rounded-[var(--radius-sm)] border border-transparent bg-transparent px-3 py-2 text-left no-underline transition-[background-color,border-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 min-[1101px]:min-w-0';
+  'group snap-start min-w-[9rem] rounded-[var(--radius-sm)] px-2.5 py-1.5 text-left no-underline transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 min-[1101px]:min-w-0';
+
 const CATEGORY_NAV_ITEM_ACTIVE_CLASS =
-  'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)]';
+  'bg-[var(--surface-accent-soft)] text-[var(--accent-deep)]';
 
 // Category content area
-const CATEGORY_WORKSPACE_CLASS = 'grid gap-5 min-[721px]:gap-6';
+const CATEGORY_WORKSPACE_CLASS = 'grid gap-6';
 
 // Capability row list
 const CAPABILITY_LIST_CLASS = 'grid gap-0';
-// Two-column at 1101px+: content | 9rem action rail
+
+// Row: content left | 8rem action rail right at desktop
 const CAPABILITY_ROW_CLASS =
-  'grid items-start gap-4 border-t border-[var(--border-subtle)] py-5 first:border-t-0 first:pt-0 min-[1101px]:grid-cols-[minmax(0,1fr)_9rem]';
-// Active deep-link state
+  'group grid items-start gap-4 border-t border-[var(--border-subtle)] py-4 first:border-t-0 first:pt-0 min-[1101px]:grid-cols-[minmax(0,1fr)_8rem]';
+
+// Active deep-link highlight
 const CAPABILITY_ROW_FOCUS_CLASS =
-  'border-[var(--accent-border)] bg-[var(--surface-accent-soft)] shadow-[inset_2px_0_0_var(--accent)]';
+  'border-[var(--accent-border)] bg-[var(--surface-accent-soft)]';
 
-// Right-column action rail — left-bordered on desktop, tighter
+// Right action rail — pt-0.5 aligns top with row title baseline
 const CAPABILITY_ACTIONS_CLASS =
-  'grid content-start gap-2 min-[1101px]:border-l min-[1101px]:border-[var(--border-subtle)] min-[1101px]:pl-4';
+  'grid content-start gap-2 pt-0.5 min-[1101px]:pl-4';
 
-// ─── Quiet route label — replaces the bulky chip ───────────────────────────
-// Renders `GET /ui/setup` as quiet subdued monospace metadata inline with title.
+// Quiet monospace capability ID
 const ROUTE_LABEL_CLASS =
-  'text-[0.72rem] font-[450] leading-none tracking-[0.01em] text-[var(--text-dim)] [font-family:var(--font-family-mono)] select-all';
-
-// ─── Fact row: Why / Example — lighter treatment, no border box ───────────
-// Two columns on wider layout, pure text surface
-const FACT_ROW_CLASS = 'grid gap-x-6 gap-y-3 min-[721px]:grid-cols-2 pt-0.5';
-const FACT_LABEL_CLASS = 'text-[0.7rem] font-semibold uppercase tracking-[0.07em] text-[var(--text-dim)]';
+  'text-[0.7rem] font-[450] leading-none tracking-[0.01em] text-[var(--text-dim)] [font-family:var(--font-family-mono)] select-all';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -186,52 +183,80 @@ function getCategoryWorkflowHint(categoryId: string): CategoryWorkflowHint {
   };
 }
 
-// ─── ExpandableDetails — proper interactive disclosure ───────────────────────
+// ─── CapabilityDetail — collapsed by default, expands on demand ─────────────
 
-function ExpandableDetails({
-  preview,
-  remaining,
+function CapabilityDetail({
+  help,
+  details,
 }: {
-  preview: string[];
-  remaining: string[];
+  help?: { whyItMatters: string; example: string };
+  details: string[];
 }): JSX.Element {
-  const [expanded, setExpanded] = useState(false);
-  const allItems = expanded ? [...preview, ...remaining] : preview;
+  const [open, setOpen] = useState(false);
+
+  const hasContent = !!help || details.length > 0;
+  if (!hasContent) return <></>;
+
+  const hasExpandable = !!help?.example || details.length > 0;
 
   return (
-    <div className="grid gap-1">
-      <ul className="m-0 list-none grid gap-1 pl-0">
-        {allItems.map((detail) => (
-          <li
-            key={detail}
-            className="flex items-baseline gap-2 text-sm text-[var(--text-muted)] leading-relaxed"
+    <div className="grid gap-1.5">
+      {help?.whyItMatters ? (
+        <p className="m-0 text-xs text-[var(--text-soft)] leading-relaxed">
+          {help.whyItMatters}
+        </p>
+      ) : null}
+
+      {hasExpandable ? (
+        <>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => { setOpen((v) => !v); }}
+            className={cn(
+              'w-fit cursor-pointer appearance-none border-0 bg-transparent p-0 text-xs font-medium text-[var(--text-soft)] no-underline',
+              'transition-colors duration-[var(--motion-fast)] hover:text-[var(--accent-deep)]',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 rounded-[2px]',
+            )}
           >
-            <span
-              aria-hidden
-              className="shrink-0 select-none text-xs text-[var(--text-dim)]"
-            >
-              —
-            </span>
-            {detail}
-          </li>
-        ))}
-      </ul>
-      {remaining.length > 0 && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => { setExpanded((v) => !v); }}
-          className={cn(
-            'mt-0.5 ml-[1.25rem] w-fit cursor-pointer appearance-none border-0 bg-transparent p-0 text-xs font-medium leading-none text-[var(--accent-deep)] underline-offset-2',
-            'transition-colors duration-[var(--motion-fast)] hover:text-[var(--accent)] hover:underline',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 rounded-[2px]',
-          )}
-        >
-          {expanded
-            ? 'Show less'
-            : `+${remaining.length} more`}
-        </button>
-      )}
+            {open ? 'Less detail' : 'More detail'}
+          </button>
+
+          {open ? (
+            <div className="mt-2 grid gap-3">
+              {help?.example ? (
+                <div className="grid gap-1">
+                  <span className="text-[0.68rem] font-semibold uppercase tracking-[0.07em] text-[var(--text-dim)]">
+                    Example
+                  </span>
+                  <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">
+                    {help.example}
+                  </p>
+                </div>
+              ) : null}
+
+              {details.length > 0 ? (
+                <ul className="m-0 list-none grid gap-1 pl-0">
+                  {details.map((detail) => (
+                    <li
+                      key={detail}
+                      className="flex items-baseline gap-2 text-sm text-[var(--text-muted)] leading-relaxed"
+                    >
+                      <span
+                        aria-hidden
+                        className="shrink-0 select-none text-xs text-[var(--text-dim)]"
+                      >
+                        —
+                      </span>
+                      {detail}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }
@@ -316,23 +341,25 @@ export function CapabilitiesPage(): JSX.Element {
       )}
       lead={capabilitiesQuery.data ? (
         <section className={LEAD_CLASS} data-slot="catalog-lead">
-          {/* Compact stats strip + CTAs */}
-          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-            <dl className="flex flex-wrap items-start gap-x-8 gap-y-3">
-              <div className="grid gap-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <dl className="flex items-center gap-0">
+              <div className="grid gap-0.5 pr-5">
                 <dt className={DISCOVERY_INLINE_META_CLASS}>Product areas</dt>
-                <dd className="m-0 text-2xl font-bold tracking-tight text-[var(--text)] leading-none">
+                <dd className="m-0 text-lg font-semibold tracking-tight text-[var(--text)] leading-none">
                   {categories.length}
                 </dd>
               </div>
+              <div
+                aria-hidden
+                className="mr-5 h-7 w-px shrink-0 bg-[var(--border-subtle)]"
+              />
               <div className="grid gap-0.5">
                 <dt className={DISCOVERY_INLINE_META_CLASS}>Capabilities</dt>
-                <dd className="m-0 text-2xl font-bold tracking-tight text-[var(--text)] leading-none">
+                <dd className="m-0 text-lg font-semibold tracking-tight text-[var(--text)] leading-none">
                   {totalCapabilities}
                 </dd>
               </div>
             </dl>
-            {/* Lead CTAs — sm size, secondary demoted to ghost */}
             <div className={BUTTON_ROW_CLASS}>
               <ButtonLink size="sm" to="/setup">
                 {`Open ${getOperatorRouteLabel('/setup')}`}
@@ -380,18 +407,13 @@ export function CapabilitiesPage(): JSX.Element {
             className={CATEGORY_NAV_CLASS}
             data-slot="capability-category-nav"
           >
-            {/* Nav label + count */}
-            <div className="flex items-center justify-between px-3">
-              <p className={DISCOVERY_INLINE_META_CLASS}>Product areas</p>
-              <span className="tabular-nums text-xs text-[var(--text-muted)]">
-                {categories.length}
-              </span>
-            </div>
+            {/* Section label */}
+            <p className={cn(DISCOVERY_INLINE_META_CLASS, 'px-2.5 pb-1')}>
+              Product areas
+            </p>
 
-            {/* Nav item list */}
             <div className={CATEGORY_NAV_LIST_CLASS} role="list">
               {categories.map((category) => {
-                const hint = getCategoryWorkflowHint(category.id);
                 const isActive = selectedCategory.id === category.id;
 
                 return (
@@ -401,7 +423,9 @@ export function CapabilitiesPage(): JSX.Element {
                     aria-current={isActive ? 'location' : undefined}
                     className={cn(
                       CATEGORY_NAV_ITEM_CLASS,
-                      isActive && CATEGORY_NAV_ITEM_ACTIVE_CLASS,
+                      isActive
+                        ? CATEGORY_NAV_ITEM_ACTIVE_CLASS
+                        : 'text-[var(--text-soft)]',
                     )}
                     to={{
                       pathname: '/capabilities',
@@ -409,17 +433,18 @@ export function CapabilitiesPage(): JSX.Element {
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium tracking-tight text-[var(--text)] leading-snug">
+                      <span className={cn(
+                        'text-sm leading-snug',
+                        isActive
+                          ? 'font-semibold tracking-tight text-[var(--accent-deep)]'
+                          : 'font-medium tracking-tight text-[var(--text-soft)]',
+                      )}>
                         {category.name}
                       </span>
-                      <span className="shrink-0 tabular-nums text-xs text-[var(--text-muted)]">
+                      <span className="shrink-0 tabular-nums text-[0.72rem] text-[var(--text-dim)]">
                         {category.capabilities.length}
                       </span>
                     </div>
-                    {/* Route hint — desktop only */}
-                    <span className="mt-0.5 hidden text-xs text-[var(--text-dim)] min-[1101px]:block">
-                      {getOperatorRouteLabel(hint.primaryPath)}
-                    </span>
                   </Link>
                 );
               })}
@@ -436,21 +461,15 @@ export function CapabilitiesPage(): JSX.Element {
             data-slot="capability-workspace"
             id={getCategoryAnchorId(selectedCategory.id)}
           >
-            {/* Category header: title + description + single quiet CTA */}
-            <header className="grid gap-2 border-b border-[var(--border-subtle)] pb-4">
+            {/* Category header */}
+            <header className="grid gap-1.5 border-b border-[var(--border-subtle)] pb-4">
               <div className="flex items-start justify-between gap-4">
-                <div className="grid min-w-0 gap-1">
-                  <h2
-                    className="m-0 text-base font-semibold tracking-tight text-[var(--text)]"
-                    id={`${getCategoryAnchorId(selectedCategory.id)}-title`}
-                  >
-                    {selectedCategory.name}
-                  </h2>
-                  <p className="m-0 max-w-[44rem] text-sm text-[var(--text-muted)] leading-relaxed">
-                    {selectedCategory.description}
-                  </p>
-                </div>
-                {/* Category CTA — sm size, less dominant */}
+                <h2
+                  className="m-0 text-base font-semibold tracking-tight text-[var(--text)]"
+                  id={`${getCategoryAnchorId(selectedCategory.id)}-title`}
+                >
+                  {selectedCategory.name}
+                </h2>
                 <ButtonLink
                   className="shrink-0"
                   size="sm"
@@ -459,23 +478,18 @@ export function CapabilitiesPage(): JSX.Element {
                   {getCategoryWorkflowHint(selectedCategory.id).primaryLabel}
                 </ButtonLink>
               </div>
-              {/* Meta row: capability count + route context sentence */}
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 pt-0.5">
-                <span className={DISCOVERY_INLINE_META_CLASS}>
-                  {selectedCategory.capabilities.length} capabilities
-                </span>
-                <span aria-hidden className="text-xs text-[var(--text-dim)]">·</span>
-                <span className="text-xs text-[var(--text-muted)] leading-snug">
-                  {getCategoryWorkflowHint(selectedCategory.id).summary}
-                </span>
-              </div>
+              {/* One-line description + quiet count */}
+              <p className="m-0 max-w-[44rem] text-sm text-[var(--text-muted)] leading-relaxed">
+                {selectedCategory.description}
+              </p>
+              <p className={cn(DISCOVERY_INLINE_META_CLASS, 'mt-0.5')}>
+                {selectedCategory.capabilities.length} {selectedCategory.capabilities.length === 1 ? 'capability' : 'capabilities'}
+              </p>
             </header>
 
             {/* Capability rows */}
             <div className={CAPABILITY_LIST_CLASS}>
               {selectedCategory.capabilities.map((capability) => {
-                const detailPreview = capability.details.slice(0, 2);
-                const remainingDetails = capability.details.slice(2);
                 const hint = getCategoryWorkflowHint(selectedCategory.id);
                 const control = getCapabilityControlState({
                   capabilityId: capability.id,
@@ -497,60 +511,38 @@ export function CapabilitiesPage(): JSX.Element {
                     data-slot="capability-row"
                     id={getCapabilityAnchorId(capability.id)}
                   >
-                    {/* Main body: name, route label, summary, fact rows, details */}
-                    <div className="grid gap-3">
-                      {/* Title row — name + quiet route/id label inline */}
+                    {/* Main body */}
+                    <div className="grid gap-2.5">
+                      {/* Title + ID */}
                       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                         <h3 className="m-0 text-sm font-semibold tracking-tight text-[var(--text)]">
                           {capability.name}
                         </h3>
-                        {/* Capability ID as quiet monospace metadata, not a chip */}
-                        <span
-                          className={ROUTE_LABEL_CLASS}
-                          title="Capability ID"
-                        >
+                        <span className={ROUTE_LABEL_CLASS} title="Capability ID">
                           {capability.configHint ?? capability.id}
                         </span>
                       </div>
 
-                      {/* Summary */}
+                      {/* Summary — single line of context */}
                       <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">
                         {capability.summary}
                       </p>
 
-                      {/* Why it matters / Example — no border box, inline label + prose */}
-                      {capability.help ? (
-                        <div className={FACT_ROW_CLASS}>
-                          <div className="grid gap-1">
-                            <span className={FACT_LABEL_CLASS}>Why it matters</span>
-                            <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">
-                              {capability.help.whyItMatters}
-                            </p>
-                          </div>
-                          <div className="grid gap-1">
-                            <span className={FACT_LABEL_CLASS}>Example</span>
-                            <p className="m-0 text-sm text-[var(--text-muted)] leading-relaxed">
-                              {capability.help.example}
-                            </p>
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {/* Supporting detail bullets with proper expand/collapse */}
-                      {detailPreview.length > 0 ? (
-                        <ExpandableDetails
-                          preview={detailPreview}
-                          remaining={remainingDetails}
-                        />
-                      ) : null}
+                      {/* Progressive disclosure for details + why/example */}
+                      <CapabilityDetail
+                        help={capability.help}
+                        details={capability.details}
+                      />
                     </div>
 
-                    {/* Action rail: quiet link CTA + guides text link */}
+                    {/* Action rail — badge + optional toggle + route link */}
                     <div className={CAPABILITY_ACTIONS_CLASS}>
                       <Badge tone={control.badgeTone}>{control.badgeLabel}</Badge>
-                      <p className="m-0 text-xs leading-snug text-[var(--text-muted)]">
-                        {control.detail}
-                      </p>
+                      {control.kind === 'readonly' && control.detail ? (
+                        <p className="m-0 text-[0.72rem] text-[var(--text-dim)] leading-relaxed">
+                          {control.detail}
+                        </p>
+                      ) : null}
                       {control.kind === 'toggle' ? (
                         <Button
                           aria-label={control.actionAriaLabel}
@@ -564,16 +556,13 @@ export function CapabilitiesPage(): JSX.Element {
                       ) : null}
                       <Link
                         className={cn(
-                          'inline-flex items-center gap-1 text-[0.82rem] font-medium leading-snug text-[var(--text-soft)] no-underline',
+                          'inline-flex items-center gap-1 text-xs font-medium leading-snug text-[var(--text-soft)] no-underline',
                           'transition-colors duration-[var(--motion-fast)] hover:text-[var(--text)]',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-1 rounded-[2px]',
                         )}
                         to={hint.primaryPath}
                       >
                         {hint.primaryLabel}
-                      </Link>
-                      <Link className={TEXT_LINK_CLASS} to="/learn">
-                        Guides
                       </Link>
                     </div>
                   </article>

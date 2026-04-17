@@ -20,6 +20,15 @@ The proxy and admin surfaces are separate listeners in the same process. A degra
 
 For authenticated environments, send `Authorization: Bearer <key>` or `X-API-Key: <key>` to the admin API. Mutating endpoints always require auth when admin auth is enabled. Aetheros also requires auth for the non-mutating `POST /plugins/logging/preflight` and `POST /config/import` workflows whenever admin auth is enabled.
 
+## Current Fleet Hub Caveats
+
+The standalone fleet hub is useful today, but it is not yet an enterprise-grade management plane. Operate it with these current constraints in mind:
+
+- Hub inventory is in-memory only and rebuilds from fresh sidecar heartbeats after a hub restart.
+- Registered instance expiry currently derives from the sidecar-reported `heartbeatIntervalMs`, so stale-record eviction is not yet fully hub-owned.
+- `/hub/instances` performs live best-effort probes and current fanout paths use synchronous outbound calls, so unreachable or large fleets can make hub reads and pushes noticeably slow.
+- Keep `aetheros hub start` on trusted/private networks only until the fleet auth and hardening backlog lands.
+
 ## Runbook: Delivery Degradation And Recovery
 
 ### Symptoms
@@ -198,6 +207,12 @@ POST /plugins/logging/runtime/actions/purge
 - `503` with UI build warning: `dist/operator-ui/index.html` is missing on disk.
 - Connection refused or timeout on admin port while proxy traffic still flows: admin listener problem or port-level network policy problem.
 - Proxy and admin both unavailable: process-level failure, restart loop, or host issue.
+
+For fleet hub deployments, also check:
+
+- whether sidecars registered `localhost` or another non-routable `adminUrl`
+- whether the hub can actually reach the advertised admin endpoint from its own network namespace
+- whether a slow or hung sidecar is stalling `/hub/instances` or `/hub/push-config`
 
 ### Recovery Steps
 

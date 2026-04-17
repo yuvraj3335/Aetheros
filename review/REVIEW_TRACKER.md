@@ -2,17 +2,17 @@
 
 > **System:** Independent from `docs/PROGRESS_TRACKER.md`
 > **DO NOT MODIFY THIS FILE from agent-loop.sh or any feature agent. This is the review system tracker only.**
-> **Last updated:** 2026-03-30
-> **Next recommended slice:** R41 (Product Truth / Docs)
+> **Last updated:** 2026-04-17
+> **Next recommended slice:** R44 (hub/trust-boundary — auth + SSRF)
 
 ## Dashboard
 
 | Metric | Value |
 |--------|-------|
-| Total slices | 43 |
-| Done | 42 |
-| In progress | 1 |
-| Pending | 0 |
+| Total slices | 52 |
+| Done | 43 |
+| In progress | 0 |
+| Pending | 9 |
 | Lint errors (baseline) | 0 |
 | Lint errors (current) | 0 |
 
@@ -60,9 +60,18 @@
 | R38 | modularize/diagnostics-learn | P8 | done | 2026-03-30 | 2026-03-30 | 1 | 1 | pass |
 | R39 | ui/a11y-resilience | P8 | done | 2026-03-30 | 2026-03-30 | 6 | 6 | pass |
 | R40 | ops/dockerfile-k8s | P8 | done | 2026-03-30 | 2026-03-30 | 2 | 2 | pass |
-| R41 | docs/product-truth | P8 | in_progress | 2026-03-30 | - | 2 | 2 | pass |
+| R41 | docs/product-truth | P8 | done | 2026-03-30 | 2026-04-17 | 2 | 2 | pass |
 | R42 | ui-dark-redesign/tokens+shell | P9 | done | 2026-03-30 | 2026-03-30 | 8 | 8 | pass |
 | R43 | ui-dark-redesign/components+density | P9 | done | 2026-03-30 | 2026-03-30 | 14 | 14 | pass |
+| R44 | hub/trust-boundary — auth + SSRF | P10 | pending | - | - | - | - | - |
+| R45 | hub/registry — client-controlled TTL + fanout concurrency | P10 | pending | - | - | - | - | - |
+| R46 | admin/oidc-session-store — in-memory risks + cache eviction | P10 | pending | - | - | - | - | - |
+| R47 | admin/key-store — fsync + persist rollback | P10 | pending | - | - | - | - | - |
+| R48 | admin/audit-log — SIEM retry + file append race | P10 | pending | - | - | - | - | - |
+| R49 | admin/heartbeat — advertisedUrl config + silent version failure | P10 | pending | - | - | - | - | - |
+| R50 | config/loader — env-override silent skip + type coercion | P10 | pending | - | - | - | - | - |
+| R51 | cli/fleet — missing timeout + targets validation | P10 | pending | - | - | - | - | - |
+| R52 | ui-react/ts-strictness + openapi-contract drift | P10 | pending | - | - | - | - | - |
 
 ---
 
@@ -3368,3 +3377,247 @@ _None_
 - lint: PASS (`npm run lint`)
 - browser: PASS (`npm run ui:dev -- --host 127.0.0.1 --port 4173`, then route verification for `/ui`, `/ui/setup`, `/ui/events`, `/ui/configuration`, `/ui/channels`, plus Playwright computed-style checks for the full shared component set)
 - note: admin-backed routes were verified in their loading/error states because the local admin API was not running locally; the shared classes were additionally mounted off-screen in-browser to confirm the final dark styles for wizard steps, docs API items, code blocks, help buttons, dropzones, inputs, badges, capability focus, inline code, and toasts
+
+---
+
+## Phase 10: Second-Pass Security & Reliability (2026-04-17 codebase scan)
+
+> These slices were added after a full codebase re-scan on 2026-04-17. They cover issues not touched by P1-P9 because they either emerged from new features added post-P8, or were in areas the original plan intentionally deferred. Use `review-agent.md` prompt for R44-R51. Use `review-agent.md` for R52.
+
+---
+
+### R44 -- Hub Trust Boundary: Unauthenticated Registration + SSRF
+
+**Files:** `src/hub/server.ts`, `src/hub/registry.ts`, `src/admin/hub-heartbeat.ts`, `openapi/admin-api.yaml`
+
+**Pre-identified findings (confirmed by direct inspection 2026-04-17):**
+
+- **Critical — No auth on any `/hub/*` route:** `HubServer.registerRoutes()` registers `/hub/register` (POST), `/hub/instances` (GET), and `/hub/push-config` (POST) as plain Fastify routes with zero authentication. Any process that can reach the hub port can register a sidecar, enumerate all registered sidecars, and push config to all of them.
+
+- **Critical — SSRF via registered adminUrl:** `probeInstanceHealth()` calls `apiRequest('/health', 'GET', undefined, { baseUrl: instance.adminUrl })` using the raw URL from the registration payload. `validateAdminApiUrl` does not block loopback (`127.x`, `::1`), private RFC1918, link-local (`169.254.x`), or cloud metadata (`169.254.169.254`). A rogue client can trigger probes to internal infrastructure.
+
+- **Critical — No SSRF guard on push-config fanout:** `/hub/push-config` fans new config to all registered `adminUrl` values without re-validating them.
+
+**Planned fixes:**
+- Add `AETHEROS_HUB_SECRET` shared-secret pre-handler on all `/hub/*` routes.
+- Add `validateHubRegistrationUrl()` blocking non-HTTP(S), embedded credentials, loopback, private ranges, link-local, and cloud metadata.
+- Apply SSRF validator before storing `adminUrl` in registry and before every probe/push call.
+
+**Acceptance criteria:**
+- All `/hub/*` routes reject requests without the correct shared secret
+- `validateHubRegistrationUrl` rejects internal IP ranges and metadata endpoints
+- `npm run lint && npm test` pass
+
+---
+
+### R45 -- Hub Registry: Client-Controlled TTL + Unbounded Fanout Concurrency
+
+**Files:** `src/hub/registry.ts`, `src/hub/server.ts`, `src/cli/api-client.ts`
+
+**Pre-identified findings (confirmed by direct inspection 2026-04-17):**
+
+- **High — Client-controlled TTL:** `HubInstanceRegistry.register()` stores `heartbeatIntervalMs` from the client payload. `buildExpiry()` uses `record.heartbeatIntervalMs * 2` as the expiry window. `normalizeHeartbeatIntervalMs()` only guards against `<= 0` — no upper bound. A rogue sidecar advertising `heartbeatIntervalMs: 86400000` stays in the registry for 48 hours without a follow-up heartbeat.
+
+- **High — Unbounded `Promise.all()` fanout:** `src/hub/server.ts` uses `Promise.all(registry.list().map(...))` — one outbound probe per registered instance, all concurrent. 100 registered sidecars = 100 simultaneous outbound calls per request.
+
+- **High — No socket timeout on `apiRequest`:** `src/cli/api-client.ts:71` creates raw `http.request` / `https.request` with no `timeout` option. One stalled sidecar hangs the entire fleet operation indefinitely.
+
+- **Low — Deprecated `res.on('aborted')`:** `src/cli/api-client.ts:122` — deprecated in Node ≥16, removed in Node 18. The `close` handler at line 128 already covers it. Dead code.
+
+**Planned fixes:**
+- Add `HUB_MAX_HEARTBEAT_INTERVAL_MS = 60_000` constant; clamp in `register()`.
+- Cap concurrent fanout at 10 using inline concurrency limiting.
+- Add `socketTimeout` via `req.setTimeout()` + `req.destroy()` in `apiRequest`.
+- Remove the deprecated `res.on('aborted', ...)` handler.
+
+**Acceptance criteria:**
+- `normalizeHeartbeatIntervalMs` clamps to server-controlled max
+- Fanout concurrency capped and socket timeout set
+- `npm run lint && npm test` pass
+
+---
+
+### R46 -- Admin OIDC Session Store: In-Memory Risks + Cache Eviction
+
+**Files:** `src/admin/oidc-auth.ts`, `src/admin/auth.ts`
+
+**Pre-identified findings (confirmed by direct inspection 2026-04-17):**
+
+- **High — Unbounded `oidcSessionStore`:** `src/admin/oidc-auth.ts:89` — `const oidcSessionStore = new Map<string, StoredAdminOidcSession>()`. `pruneExpiredSessions()` must be called explicitly. If the cleanup task stops, sessions accumulate unboundedly on long-running instances.
+
+- **Medium — `oidcDiscoveryCache` never evicted:** `src/admin/oidc-auth.ts:88` — `const oidcDiscoveryCache = new Map<string, Promise<oidc.Configuration>>()`. Successful discovery entries persist forever. Frequent provider reconfiguration leaks old entries.
+
+- **Medium — Hung refresh Promise never cleaned:** `src/admin/oidc-auth.ts:90` — `const oidcSessionRefreshes = new Map<string, Promise<StoredAdminOidcSession | null>>()`. If a refresh Promise hangs (stuck OIDC upstream), that `sessionId` entry stays in the map permanently.
+
+- **Medium — Crash loses all sessions:** All OIDC session state is in-memory. A process restart logs out every authenticated user with no recovery path.
+
+**Planned fixes:**
+- Add `MAX_OIDC_SESSIONS` cap on `oidcSessionStore` with LRU or timestamp-based eviction.
+- Add TTL eviction on `oidcDiscoveryCache` (max age 1 hour or provider hint).
+- Wrap refresh Promise in `Promise.race([refreshPromise, rejectAfterTimeout(30_000)])` to clean `oidcSessionRefreshes` on hung upstreams.
+- Add a comment documenting the in-memory-only session stance.
+
+**Acceptance criteria:**
+- `oidcSessionStore` bounded by size or TTL
+- `oidcDiscoveryCache` entries expire after max 1 hour
+- Hung refresh does not permanently block a session slot
+- `npm run lint && npm test` pass
+
+---
+
+### R47 -- Admin Key Store: Missing fsync Before Rename + Persist Rollback
+
+**Files:** `src/admin/key-store.ts`
+
+**Pre-identified findings (confirmed by direct inspection 2026-04-17):**
+
+- **High — No fsync before rename:** `src/admin/key-store.ts:79-80`:
+  ```typescript
+  fs.writeFileSync(tempFilePath, serialized, 'utf8');
+  fs.renameSync(tempFilePath, storePath);
+  ```
+  `writeFileSync` flushes to OS buffer but does not guarantee persistence. On power loss or kernel crash, the temp file content can be lost, corrupting the key store on next startup.
+
+- **Medium — In-memory/disk divergence on persist failure:** If `writeFileSync` or `renameSync` throws (disk full, permissions), the in-memory key array has already been updated. A restart would lose the key added in the failed persist.
+
+**Planned fixes:**
+- Open temp file with an fd, call `fs.fdatasyncSync(fd)` before `renameSync`.
+- Wrap persist in try/catch; on failure, roll back in-memory state to the pre-mutation snapshot.
+
+**Acceptance criteria:**
+- `fdatasyncSync` called on temp file before rename
+- Failed persist does not leave in-memory state ahead of disk
+- `npm run lint && npm test` pass
+
+---
+
+### R48 -- Admin Audit Log: SIEM Retry + File Append Race
+
+**Files:** `src/admin/audit-log.ts`
+
+**Pre-identified findings (confirmed by direct inspection 2026-04-17):**
+
+- **High — No retry on webhook failure:** `flushQueue()` at line 231 — if `sendAdminAuditWebhookBatch` throws or returns non-2xx, the error is logged and the loop `continue`s. Failed batches are permanently dropped. No retry queue, backoff, or dead-letter sink.
+
+- **Medium — Syslog: single 5s timeout, no retry:** `ADMIN_AUDIT_SIEM_TIMEOUT_MS = 5_000`. UDP and TCP syslog both have this single timeout with no retry. Momentary SIEM unavailability silently drops log entries.
+
+- **Medium — Audit file rotate/append race:** `fs.appendFile()` is atomic per syscall, but concurrent rotation can split log lines across files without an advisory lock.
+
+- **Low — SIEM config not re-validated at runtime:** Config validated at startup only. DNS flip mid-runtime continues to fail silently with no reconfiguration signal.
+
+**Planned fixes:**
+- Add retry loop (max 3 attempts, 250ms / 1s / 4s backoff) around webhook batch delivery.
+- On final retry failure, write the failed batch to the local audit file with a `siem_delivery_failed: true` marker.
+- Document that UDP syslog delivery is inherently lossy.
+
+**Acceptance criteria:**
+- Webhook delivery retries up to 3 times before dropping
+- Final failure recorded in local audit file
+- `npm run lint && npm test` pass
+
+---
+
+### R49 -- Admin Heartbeat: advertisedUrl Config + Silent Config Version Failure
+
+**Files:** `src/admin/server.ts`, `src/admin/hub-heartbeat.ts`, `src/config/schema.ts`, `src/config/loader.ts`
+
+**Pre-identified findings (confirmed by direct inspection 2026-04-17):**
+
+- **High — No `admin.hub.advertisedUrl` config field:** `AdminServer` at `src/admin/server.ts:52-58` derives `adminUrl` from the bound address via `buildAdvertisedAdminUrl()`, which normalizes all loopback-ish hosts to `localhost`. In containerized fleets, `localhost` inside the sidecar container is not routable from the hub container. No config override exists.
+
+- **Medium — Silent config version catch:** `src/admin/server.ts:52-57`:
+  ```typescript
+  this.resolveHubConfigVersion = () => {
+    try {
+      return bootstrap.services.configHistory.getSummary('logging').currentRevisionId;
+    } catch {
+      return null;
+    }
+  };
+  ```
+  If `getSummary` throws, `configVersion` is silently omitted from the heartbeat. Hub config-version comparison silently breaks with no warning log.
+
+**Planned fixes:**
+- Add `admin.hub.advertisedUrl` to `src/config/schema.ts` and the loader whitelist.
+- In `buildAdvertisedAdminUrl()`, prefer `advertisedUrl` when set.
+- Change silent `catch {}` to `catch (err) { logger.warn(err, 'Could not resolve hub config version'); return null; }`.
+
+**Acceptance criteria:**
+- `admin.hub.advertisedUrl` accepted by config schema and used in heartbeat
+- Silent catch emits a warn-level log
+- `npm run lint && npm test` pass
+
+---
+
+### R50 -- Config Loader: Env-Override Silent Skip + Type Coercion
+
+**Files:** `src/config/loader.ts`
+
+**Pre-identified findings (confirmed by direct inspection 2026-04-17):**
+
+- **Medium — Silent skip on unknown override key:** `src/config/loader.ts:273` — if an `AETHEROS_*` env var key does not map to `ALLOWED_ENV_OVERRIDES`, it is silently ignored. A typo (e.g. `AETHEROS_PROXY_TIMOUT`) produces no warning; the default value is used silently. Operators have no way to detect misconfiguration without reading source.
+
+- **Medium — Implicit scientific notation coercion:** `parseEnvValue()` at line 287 tries `Number()` before returning the string. `Number("1e6")` = `1000000`. An operator setting a string value like `"1e6"` (e.g. a tag or regex pattern) gets silently coerced to integer `1000000`.
+
+- **Medium — `ALLOWED_ENV_OVERRIDES` is a static hardcoded whitelist:** New config schema fields are not automatically env-overridable. The whitelist must be manually updated, creating silent gaps as the schema grows.
+
+**Planned fixes:**
+- Emit `logger.warn()` for any `AETHEROS_*` env var that does not resolve to a known override key.
+- Document the number coercion behavior in config schema comments.
+- Optionally add `--strict-env` mode that converts unknown env var warnings to errors.
+
+**Acceptance criteria:**
+- Unknown `AETHEROS_*` env vars emit a warning at startup
+- `parseEnvValue` behavior documented in code comments
+- `npm run lint && npm test` pass
+
+---
+
+### R51 -- CLI Fleet Commands: Missing Timeout + Targets File Validation
+
+**Files:** `src/cli/fleet.ts`, `src/cli/api-client.ts`
+
+**Pre-identified findings (confirmed by direct inspection 2026-04-17):**
+
+- **Medium — No per-target timeout on `fleet status` / `fleet apply`:** Both commands call `apiRequest` against each target with no timeout option. One hung or unreachable target blocks the entire command indefinitely.
+
+- **Medium — No targets file validation before apply:** Targets file is loaded and apply begins without validating that the file is non-empty or structurally valid. An empty or malformed targets file produces a silent no-op with no error output.
+
+- **Low — No progress output on large fleets:** Both commands emit output only after all targets complete. On 100+ targets, the CLI appears hung with no indication of progress.
+
+**Planned fixes:**
+- Pass `socketTimeout` (default 30s) to `apiRequest` from fleet commands. Add `--timeout` flag.
+- Validate targets file on load: reject if empty, if no valid targets parse, or if required fields are missing.
+- Add streaming per-target output so partial results appear as they complete.
+
+**Acceptance criteria:**
+- `fleet status` and `fleet apply` exit within `--timeout` seconds per target
+- Malformed or empty targets file produces a clear error before any network calls
+- `npm run lint && npm test` pass
+
+---
+
+### R52 -- UI React TypeScript Strictness + OpenAPI Contract Drift
+
+**Files:** `src/ui/react-app/src/routes/metrics-page.tsx`, `src/ui/react-app/src/routes/admin-keys-page.tsx`, `src/ui/react-app/src/components/admin-auth.tsx`, `src/shared/api-types.ts`, `tests/unit/shared/api-types.test.ts`, `openapi/admin-api.yaml`
+
+**Pre-identified findings (confirmed by direct inspection 2026-04-17):**
+
+- **TS errors — ref prop type mismatch (3 files):** shadcn `Input` and `TextInput` wrappers are not React 19-compatible for `ref` as a prop. Affects `admin-auth.tsx:213`, `admin-keys-page.tsx:618`, `metrics-page.tsx:675`. `npx tsc --noEmit -p src/ui/react-app/tsconfig.json` fails.
+
+- **TS errors — null guards in metrics-page:** `metrics-page.tsx:135` (`metricsQuery.data` possibly undefined) and `:155-156` (`alertsSummary` possibly null, `alerts` possibly undefined).
+
+- **Medium — Incomplete OpenAPI type coverage:** `tests/unit/shared/api-types.test.ts` verifies ~20 type assertions. `ConfigValidateRequest`, `ConfigImportRequest`, and hub payload types are not covered. Spec-to-TypeScript drift in these types goes undetected until runtime.
+
+- **Low — Enum duplication:** Admin role enum `[admin, viewer]` and syslog facility codes both appear in `openapi/admin-api.yaml` and in TypeScript source. No codegen enforcement keeps them in sync.
+
+**Planned fixes:**
+- Update shadcn `Input`/`TextInput` to use `React.forwardRef` or React 19 `ref`-as-prop pattern.
+- Add null/undefined guards at `metrics-page.tsx:135` and `:155-156`.
+- Add type assertions for missing types in `api-types.test.ts`.
+- Deduplicate enums to single source of truth.
+
+**Acceptance criteria:**
+- `npx tsc --noEmit -p src/ui/react-app/tsconfig.json` exits 0
+- `api-types.test.ts` covers `ConfigValidateRequest`, `ConfigImportRequest`, and hub payload types
+- `npm run lint && npm test` pass

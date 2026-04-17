@@ -266,14 +266,14 @@ export function MetricsPage(): ReactElement {
           <MetricGrid className={RUNTIME_METRIC_STRIP_CLASS}>
             <MetricCard
               className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-              label="Overall Health"
+              label="Overall health"
               value={(
                 <div className="flex flex-wrap items-center gap-2">
                   <HealthBadge health={metrics.overallHealth} />
                   <PressureBadge pressure={metrics.overallPressure} />
                 </div>
               )}
-              detail="Admin metrics and the runtime delivery health tracker are currently aligned"
+              detail="Runtime and admin metrics are aligned"
             />
             <MetricCard
               className={RUNTIME_METRIC_STRIP_CARD_CLASS}
@@ -282,32 +282,32 @@ export function MetricsPage(): ReactElement {
                 ? <ThresholdBadge status={alertsSummary.status} />
                 : <Badge tone="warning">Unavailable</Badge>}
               detail={alertsSummary
-                ? `${formatNumber(alertsSummary.activeAlerts)} active alert(s) in the current posture`
+                ? `${formatNumber(alertsSummary.activeAlerts)} active alert(s)`
                 : 'Alert posture unavailable'}
             />
             <MetricCard
               className={RUNTIME_METRIC_STRIP_CARD_CLASS}
               label="Sent"
               value={formatNumber(totalSent)}
-              detail="Channel-level delivery counter total"
+              detail="Channel-level delivery total"
             />
             <MetricCard
               className={RUNTIME_METRIC_STRIP_CARD_CLASS}
               label="Dropped"
               value={formatNumber(totalDropped)}
-              detail="Events shed under the current pressure posture"
+              detail="Events shed under current pressure"
             />
             <MetricCard
               className={RUNTIME_METRIC_STRIP_CARD_CLASS}
-              label="Queue Depth"
+              label="Queue depth"
               value={formatNumber(totalQueue)}
-              detail={`${formatNumber(totalSpill)} spillover item(s) also staged`}
+              detail={`${formatNumber(totalSpill)} spillover item(s) staged`}
             />
             <MetricCard
               className={RUNTIME_METRIC_STRIP_CARD_CLASS}
               label="Needs Attention"
               value={formatNumber(troubledDestinations)}
-              detail={`${formatNumber(recentTransitions.length)} recent transition(s) in view`}
+              detail={`${formatNumber(recentTransitions.length)} recent transition(s)`}
             />
           </MetricGrid>
         ) : undefined}
@@ -323,10 +323,10 @@ export function MetricsPage(): ReactElement {
         ) : (
           <Card
             title="Telemetry workspace"
-            subtitle="Per-destination telemetry stays primary while alert guidance and scrape posture compress into one narrower utility rail."
+            subtitle="Per-destination health and delivery counters with alert guidance in the support rail."
             className={RUNTIME_WORKSPACE_CARD_CLASS}
           >
-            <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(13rem,15rem)]">
+            <div className="grid items-start gap-6 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(13rem,15rem)]">
               <section className={SURFACE_PANEL_CLASS}>
               <div className={SURFACE_SECTION_HEAD_CLASS}>
                 <div className={SURFACE_COPY_CLASS}>
@@ -414,8 +414,8 @@ export function MetricsPage(): ReactElement {
               <section className={SURFACE_SECTION_CLASS}>
                 <div className={SURFACE_SECTION_HEAD_CLASS}>
                   <div className={SURFACE_COPY_CLASS}>
-                    <h4 className={SECTION_TITLE_CLASS}>Recent health transitions</h4>
-                    <p className={BODY_TEXT_CLASS}>Recent delivery-state changes stay attached to the telemetry table instead of drifting into a detached side module.</p>
+                    <h4 className={SECTION_TITLE_CLASS}>Recent transitions</h4>
+                    <p className={BODY_TEXT_CLASS}>Recent delivery-state changes for queues, destinations, and recovery flows.</p>
                   </div>
                   <Badge tone="default">{formatNumber(recentTransitions.length)} in view</Badge>
                 </div>
@@ -441,7 +441,7 @@ export function MetricsPage(): ReactElement {
                 <div className={SURFACE_SECTION_HEAD_CLASS}>
                   <div className={SURFACE_COPY_CLASS}>
                     <h4 className={SECTION_TITLE_CLASS}>Active alerts</h4>
-                    <p className={BODY_TEXT_CLASS}>Mute noisy alerts for an hour or raise the exact threshold that generated the current breach.</p>
+                    <p className={BODY_TEXT_CLASS}>Mute for an hour or adjust the threshold that generated the current breach.</p>
                   </div>
                   <Badge tone={activeAlertRows.length > 0 ? 'warning' : 'default'}>
                     {formatNumber(activeAlertRows.length)} active
@@ -550,7 +550,7 @@ export function MetricsPage(): ReactElement {
                 {alertsLoading ? (
                   <EmptyState
                     title="Loading alert posture"
-                    message="Aetheros is loading alert posture and recommendations for the current metrics snapshot."
+                    message="Loading alert posture and recommendations."
                     tone="loading"
                   />
                 ) : alerts ? (
@@ -558,7 +558,7 @@ export function MetricsPage(): ReactElement {
                     <div className={INLINE_BADGE_LIST_CLASS}>
                       <ThresholdBadge status={alertsSummary?.status} />
                       <Badge tone={alertsSummary?.noisy ? 'warning' : 'success'}>
-                        {alertsSummary?.noisy ? 'Noisy transitions detected' : 'Quiet posture'}
+                        {alertsSummary?.noisy ? 'Noisy' : 'Quiet posture'}
                       </Badge>
                     </div>
                     <KeyValueList
@@ -567,14 +567,16 @@ export function MetricsPage(): ReactElement {
                         { label: 'Noisy transitions', value: formatNumber(alertsSummary?.noisyTransitions ?? 0) },
                       ]}
                     />
-                    <ul className="m-0 list-none grid gap-1 pl-0">
-                      {alertGuidance.map((item) => (
-                        <li key={item} className="flex items-baseline gap-2 text-sm text-[var(--text-muted)] leading-relaxed">
-                          <span aria-hidden className="shrink-0 select-none text-xs text-[var(--text-dim)]">—</span>
-                          {item}
-                        </li>
-                      ))}
-                    </ul>
+                    {alertGuidance.length > 0 && (
+                      <ul className="m-0 list-none grid gap-1.5 pl-0">
+                        {alertGuidance.map((item) => (
+                          <li key={item} className="flex items-baseline gap-2 text-[0.82rem] text-[var(--text-muted)] leading-[1.55]">
+                            <span aria-hidden className="shrink-0 select-none text-[var(--border-strong)]">—</span>
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {alertRecommendations.length ? (
                       <DisclosureSection
                         className={SURFACE_SECTION_CLASS}
@@ -582,14 +584,14 @@ export function MetricsPage(): ReactElement {
                         meta={`${alertRecommendations.length} rules`}
                         openLabel="Show PromQL rules"
                         closeLabel="Hide PromQL rules"
-                        summary="Keep the concrete alert queries close to the telemetry, but expand them only when you need to copy or review them."
+                        summary="Expand only when you need to copy or review a query."
                         title="PromQL recommendations"
                       >
                         <div className={STACK_TIGHT_CLASS}>
                           {alertRecommendations.map((recommendation) => (
                             <article
                               key={recommendation.name}
-                              className="grid gap-2 border-t border-[var(--border-subtle)] py-2 first:border-t-0 first:pt-0 last:pb-0"
+                              className="grid gap-1.5 border-t border-[var(--border-subtle)] py-2.5 first:border-t-0 first:pt-0 last:pb-0"
                             >
                               <div className={SURFACE_SECTION_HEAD_CLASS}>
                                 <h3 className={SECTION_TITLE_CLASS}>{recommendation.name}</h3>
@@ -609,7 +611,7 @@ export function MetricsPage(): ReactElement {
                   <EmptyState
                     actions={<Button onClick={() => void alertsQuery.refetch()}>Retry loading alerts</Button>}
                     title="Alert posture unavailable"
-                    message="Aetheros could not load threshold guidance for this metrics snapshot."
+                    message="Could not load threshold guidance for this metrics snapshot."
                     tone="error"
                   />
                 )}
@@ -619,27 +621,17 @@ export function MetricsPage(): ReactElement {
                 <div className={SURFACE_SECTION_HEAD_CLASS}>
                   <h4 className={SECTION_TITLE_CLASS}>Scrape Endpoints</h4>
                 </div>
-                <p className={BODY_TEXT_CLASS}>Every runtime surface here maps back to one of these machine-readable endpoints.</p>
                 <div className={RUNTIME_ENDPOINT_LIST_CLASS}>
                   <div className={RUNTIME_ENDPOINT_ROW_CLASS}>
-                    <div className={STACK_TIGHT_CLASS}>
-                      <strong>Prometheus</strong>
-                      <p className={BODY_TEXT_CLASS}>Scrape-ready metrics in Prometheus exposition format.</p>
-                    </div>
+                    <p className="m-0 text-[0.82rem] font-medium text-[var(--text-soft)] leading-[1.4]">Prometheus</p>
                     <code className={INLINE_CODE_CLASS}>GET /metrics</code>
                   </div>
                   <div className={RUNTIME_ENDPOINT_ROW_CLASS}>
-                    <div className={STACK_TIGHT_CLASS}>
-                      <strong>Structured JSON</strong>
-                      <p className={BODY_TEXT_CLASS}>Typed delivery telemetry with per-destination counters and health posture.</p>
-                    </div>
+                    <p className="m-0 text-[0.82rem] font-medium text-[var(--text-soft)] leading-[1.4]">Structured JSON</p>
                     <code className={INLINE_CODE_CLASS}>GET /metrics/json</code>
                   </div>
                   <div className={RUNTIME_ENDPOINT_ROW_CLASS}>
-                    <div className={STACK_TIGHT_CLASS}>
-                      <strong>Health Transitions</strong>
-                      <p className={BODY_TEXT_CLASS}>Recent health-state transitions for queues, destinations, and recovery flows.</p>
-                    </div>
+                    <p className="m-0 text-[0.82rem] font-medium text-[var(--text-soft)] leading-[1.4]">Health transitions</p>
                     <code className={INLINE_CODE_CLASS}>GET /metrics/transitions</code>
                   </div>
                 </div>
