@@ -219,7 +219,7 @@ export function resolveServiceMetadata(config: ServiceConfig | undefined): Recor
   };
 }
 
-function toPlugcoreSchema(event: CanonicalLogEvent): LogEvent {
+function toAetherosSchema(event: CanonicalLogEvent): LogEvent {
   const flattened: LogEvent = {
     msg: event.message,
     eventType: event.eventType,
@@ -259,7 +259,7 @@ function toPlugcoreSchema(event: CanonicalLogEvent): LogEvent {
 }
 
 function toEcsSchema(event: CanonicalLogEvent): LogEvent {
-  const flat = toPlugcoreSchema(event);
+  const flat = toAetherosSchema(event);
   const ecs: LogEvent = {
     '@timestamp': event.timestamp,
     message: event.message,
@@ -327,7 +327,7 @@ function toEcsSchema(event: CanonicalLogEvent): LogEvent {
 }
 
 function toOtelFlatSchema(event: CanonicalLogEvent): LogEvent {
-  const flat = toPlugcoreSchema(event);
+  const flat = toAetherosSchema(event);
   const otel: LogEvent = {
     timestamp: event.timestamp,
     body: event.message,
@@ -400,7 +400,7 @@ export function applySchemaProfile(profile: SchemaProfile, event: CanonicalLogEv
       return toOtelFlatSchema(event);
     case 'aetheros':
     default:
-      return toPlugcoreSchema(event);
+      return toAetherosSchema(event);
   }
 }
 
